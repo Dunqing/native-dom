@@ -14,8 +14,6 @@ import type { Document, Element, Node } from "../index.js";
 import { caretLineOf, lineMoveOf } from "../layout/layout.js";
 
 const ELEMENT_NODE = 1;
-const TEXT_NODE = 3;
-const CDATA_SECTION_NODE = 4;
 
 export interface ModifyPoint {
   node: Node;
@@ -104,7 +102,7 @@ class TextModel {
 
   // The unit index of a DOM boundary point inside the scope.
   indexOf(node: Node, offset: number): number {
-    if (node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE) {
+    if (isTextNode(node)) {
       const start = this.starts.get(node);
       const end = this.ends.get(node);
       if (start === undefined || end === undefined) {
@@ -171,13 +169,9 @@ class TextModel {
 
   #pushBreak(node: Node | null, offset: number, char = "\n"): void {
     this.#trimTrailingSpace();
-    this.#push(kind(node), node, offset, char);
+    this.#push(node !== null && isTextNode(node) ? UNIT_TEXT : UNIT_BREAK, node, offset, char);
     this.#atLineStart = true;
     this.#lastIsCollapsibleSpace = false;
-
-    function kind(breakNode: Node | null): number {
-      return breakNode !== null && isTextNode(breakNode) ? UNIT_TEXT : UNIT_BREAK;
-    }
   }
 
   // A block boundary: a break, unless the line is already empty.
@@ -307,13 +301,11 @@ function childIndex(node: Node): number {
 }
 
 function beforeNode(node: Node): ModifyPoint {
-  const parent = node.parentNode!;
-  return { node: parent, offset: childIndex(node) };
+  return { node: node.parentNode!, offset: childIndex(node) };
 }
 
 function afterNode(node: Node): ModifyPoint {
-  const parent = node.parentNode!;
-  return { node: parent, offset: childIndex(node) + 1 };
+  return { node: node.parentNode!, offset: childIndex(node) + 1 };
 }
 
 // The editing host around a node, or the body when it is not editable.
@@ -408,12 +400,15 @@ export function moveByLine(
   downstream: boolean
 ): { point: ModifyPoint; x: number } | null {
   const moved = lineMoveOf(node, offset, forward, x, downstream);
+  if (!moved) {
+    return null;
+  }
   const editing = editingScope(document, node);
-  if (!moved || !editing) {
+  if (!editing) {
     return null;
   }
   const scope = editing[0];
-  const wrap = (id: number) => (document as unknown as { _wrap(id: number): Node })._wrap(id);
+  const wrap = (id: number) => document._wrap(id);
   // The next (previous) line's position is outside the scope (an inline editing host):
   // the scope's end (start).
   const toScopeEdge = () => {
@@ -492,23 +487,22 @@ function previousGrapheme(text: string, index: number): number {
 
 // Words for caret movement: word-like segments, and runs of other characters
 // that are not white space or breaks, so that symbols move as one word.
-function wordSpans(text: string): [start: number, end: number][] {
+function* wordSpans(text: string): Generator<[start: number, end: number]> {
   words ??= new Intl.Segmenter(undefined, { granularity: "word" });
-  const spans: [number, number][] = [];
   let symbolStart = -1;
   let symbolEnd = -1;
   for (const { segment, index, isWordLike } of words.segment(text)) {
     if (isWordLike) {
       if (symbolStart >= 0) {
-        spans.push([symbolStart, symbolEnd]);
+        yield [symbolStart, symbolEnd];
         symbolStart = -1;
       }
-      spans.push([index, index + segment.length]);
+      yield [index, index + segment.length];
       continue;
     }
     if (/^[\s￼]+$/u.test(segment)) {
       if (symbolStart >= 0) {
-        spans.push([symbolStart, symbolEnd]);
+        yield [symbolStart, symbolEnd];
         symbolStart = -1;
       }
       continue;
@@ -519,9 +513,8 @@ function wordSpans(text: string): [start: number, end: number][] {
     symbolEnd = index + segment.length;
   }
   if (symbolStart >= 0) {
-    spans.push([symbolStart, symbolEnd]);
+    yield [symbolStart, symbolEnd];
   }
-  return spans;
 }
 
 function nextWordEnd(text: string, index: number): number {

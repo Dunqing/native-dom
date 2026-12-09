@@ -11,16 +11,20 @@ import { trustedEvent } from "../events/event.js";
 import {
   commitPendingChange,
   focusElement,
+  isTextSelectionElement,
   notePendingChange,
   pendingChangeValue
 } from "../html-interaction.js";
-import { isContentEditableElement } from "../html-helpers.js";
+import { designModeDocuments } from "../html-helpers.js";
 import { sanitizeInputValue } from "../input-values.js";
 import { DataTransfer } from "../platform/platform.js";
 import {
   applyTypingStyle,
   formatBlockValue,
   formattingState,
+  hasContent,
+  indexOf,
+  isPlaceholderBreak,
   runFormatting,
   takeTypingStyle
 } from "./formatting.js";
@@ -101,10 +105,10 @@ let editing = false;
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
-// Input types whose value the user types: those with the selection API, and email and
-// number, which Chromium edits too (with the caret kept internally here: at the end).
+// Input types whose value the user types: those with the selection API
+// (isTextSelectionElement), and email and number, which Chromium edits too (with the
+// caret kept internally here: at the end).
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password", "email", "number"]);
-const SELECTION_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password"]);
 
 // Chromium's number field takes only these characters; others fire beforeinput only.
 const NUMBER_CHARACTERS = /^[0-9+\-.,eE]*$/;
@@ -144,8 +148,14 @@ function isTextControl(element: Element): element is HTMLInputElement {
   );
 }
 
-function hasSelectionApi(control: HTMLInputElement): boolean {
-  return control.localName === "textarea" || SELECTION_INPUT_TYPES.has(control.type.toLowerCase());
+/** The text the user edits in a text control: its value, or an email or number field's raw text. */
+function controlText(control: HTMLInputElement): string {
+  return isTextSelectionElement(control) ? control.value : rawText(control);
+}
+
+/** Whether an editing host is contenteditable="plaintext-only". */
+function isPlaintextOnly(host: HTMLElement): boolean {
+  return getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only";
 }
 
 function deepActiveElement(document: Document): Element | null {
@@ -156,16 +166,37 @@ function deepActiveElement(document: Document): Element | null {
   return active;
 }
 
-/** The editing host containing `node` (the outermost contenteditable ancestor). */
+/**
+ * The editing host containing `node`: the outermost of the editable elements from it up
+ * (isContentEditableElement's result for each, in one walk up).
+ */
 function editingHostOf(node: Node | null): HTMLElement | null {
   let element: Node | null = node && node.nodeType === 1 ? node : (node?.parentNode ?? null);
+  if (!element || element.nodeType !== 1) {
+    return null;
+  }
+  // designMode makes every element of a connected tree editable (Chromium 158).
+  const document = element.ownerDocument;
+  if (document !== null && designModeDocuments.has(document) && element.isConnected) {
+    while (element.parentNode?.nodeType === 1) {
+      element = element.parentNode;
+    }
+    return element as HTMLElement;
+  }
+  // An element without a valid contenteditable value of its own is editable as its
+  // nearest ancestor with one is: these elements wait for it.
   let host: HTMLElement | null = null;
-  while (element && element.nodeType === 1) {
-    if (!isContentEditableElement(element as HTMLElement)) {
+  for (; element && element.nodeType === 1; element = element.parentNode) {
+    if ((element as Element).namespaceURI !== HTML_NAMESPACE) {
       break;
     }
-    host = element as HTMLElement;
-    element = element.parentNode;
+    const value = getAttributeOf(element as Element, "contenteditable");
+    const state = value === null ? null : value.toLowerCase();
+    if (state === "" || state === "true" || state === "plaintext-only") {
+      host = element as HTMLElement;
+    } else if (state === "false") {
+      break;
+    }
   }
   return host;
 }
@@ -295,8 +326,8 @@ export function userEdit(
   if (
     !fromCommand &&
     inputType === "insertParagraph" &&
-    (target.host ? getAttributeOf(target.host, "contenteditable") : null)?.toLowerCase() ===
-      "plaintext-only"
+    target.host !== undefined &&
+    isPlaintextOnly(target.host)
   ) {
     inputType = "insertLineBreak";
   }
@@ -315,13 +346,17 @@ export function userEdit(
     }
     eventInputType = "";
   }
-  if (!fromCommand && !fireInput(element, "beforeinput", inputType, data, paste)) {
-    return "canceled";
-  }
-  // A beforeinput listener may have moved focus or the selection.
-  const now = editTarget(document);
-  if (!now || (now.control ?? now.host) !== element) {
-    return true;
+  let now = target;
+  if (!fromCommand) {
+    if (!fireInput(element, "beforeinput", inputType, data, paste)) {
+      return "canceled";
+    }
+    // A beforeinput listener may have moved focus or the selection.
+    const after = editTarget(document);
+    if (!after || (after.control ?? after.host) !== element) {
+      return true;
+    }
+    now = after;
   }
   // Typing (text and line breaks) extends one undo step, as Chromium's typing command,
   // whether keys or execCommand type it.
@@ -451,13 +486,18 @@ export function formatBlockOf(document: Document): string {
   return host ? formatBlockValue(document, host) : "";
 }
 
-/** The text of `html` parsed as a fragment, as a text control takes insertHTML. */
-function markupText(document: Document, html: string): string {
+/** `html` parsed as a template's content. */
+function parseMarkup(document: Document, html: string): DocumentFragment {
   const template = document.createElement("template") as HTMLElement & {
     content: DocumentFragment;
   };
   template.innerHTML = html;
-  return template.content.textContent ?? "";
+  return template.content;
+}
+
+/** The text of `html` parsed as a fragment, as a text control takes insertHTML. */
+function markupText(document: Document, html: string): string {
+  return parseMarkup(document, html).textContent ?? "";
 }
 
 /**
@@ -497,7 +537,7 @@ function snapshot(target: EditTarget): ControlState | EditableState {
   if (target.control) {
     const control = target.control;
     const length = control.value.length;
-    return hasSelectionApi(control)
+    return isTextSelectionElement(control)
       ? {
           value: control.value,
           start: control.selectionStart ?? length,
@@ -659,8 +699,7 @@ export function userHistory(document: Document, redo: boolean, fromCommand = fal
   try {
     if ("value" in from && "value" in to) {
       const control = element as HTMLInputElement;
-      const current = hasSelectionApi(control) ? control.value : rawText(control);
-      if (current === from.value) {
+      if (controlText(control) === from.value) {
         const valueBefore = pendingChangeValue(control) ?? control.value;
         setControlText(control, to.value, to.start, to.end);
         notePendingChange(control, valueBefore);
@@ -721,7 +760,7 @@ function setValue(control: HTMLInputElement, text: string): void {
 }
 
 function setControlText(control: HTMLInputElement, text: string, start: number, end: number): void {
-  if (hasSelectionApi(control)) {
+  if (isTextSelectionElement(control)) {
     setValue(control, text);
     control.setSelectionRange(start, end);
     return;
@@ -740,10 +779,12 @@ function editControl(
   inputType: EditInputType,
   data: string | null
 ): string | null | undefined {
-  const value = hasSelectionApi(control) ? control.value : rawText(control);
-  let start = hasSelectionApi(control) ? (control.selectionStart ?? value.length) : value.length;
-  let end = hasSelectionApi(control) ? (control.selectionEnd ?? value.length) : value.length;
-  if (!hasSelectionApi(control) && wholeTextSelected.delete(control)) {
+  const selectionApi = isTextSelectionElement(control);
+  const number = control.type.toLowerCase() === "number";
+  const value = controlText(control);
+  let start = selectionApi ? (control.selectionStart ?? value.length) : value.length;
+  let end = selectionApi ? (control.selectionEnd ?? value.length) : value.length;
+  if (!selectionApi && wholeTextSelected.delete(control)) {
     start = 0;
   }
   let text = "";
@@ -751,18 +792,12 @@ function editControl(
   switch (inputType) {
     case "insertText":
       text = data ?? "";
-      if (control.type.toLowerCase() === "number" && !NUMBER_CHARACTERS.test(text)) {
-        return undefined;
-      }
       break;
     case "insertFromPaste":
       text = (data ?? "").replace(/\r\n?/g, "\n");
       // An input takes pasted lines joined by spaces.
       if (control.localName !== "textarea") {
         text = text.replace(/\n/g, " ");
-      }
-      if (control.type.toLowerCase() === "number" && !NUMBER_CHARACTERS.test(text)) {
-        return undefined;
       }
       break;
     case "deleteByCut":
@@ -784,7 +819,7 @@ function editControl(
           inputType === "deleteContentBackward" || inputType === "deleteWordBackward";
         const word = inputType === "deleteWordBackward" || inputType === "deleteWordForward";
         [start, end] = word
-          ? wordDeletionRange(value, start, end, backward ? "backward" : "forward")
+          ? wordDeletionRange(value, start, backward ? "backward" : "forward")
           : characterRange(value, start, backward);
       }
       if (start === end) {
@@ -794,14 +829,14 @@ function editControl(
     }
   }
   const paste = inputType === "insertFromPaste";
+  if ((inputType === "insertText" || paste) && number && !NUMBER_CHARACTERS.test(text)) {
+    return undefined;
+  }
   if (inputType === "insertText" || paste || text === "\n") {
     // maxlength limits what the selection's replacement adds (Chromium cuts the text,
     // and a cut to nothing still replaces a selection; a paste cut to nothing still
     // fires input).
-    const maxLength =
-      control.localName === "textarea" || control.type.toLowerCase() !== "number"
-        ? control.maxLength
-        : -1;
+    const maxLength = control.localName === "textarea" || !number ? control.maxLength : -1;
     if (maxLength >= 0) {
       const room = Math.max(0, maxLength - (value.length - (end - start)));
       if (text.length > room) {
@@ -840,19 +875,15 @@ function characterRange(value: string, offset: number, backward: boolean): [numb
 const wordChar = /[\p{L}\p{N}\p{M}_]/u;
 
 /**
- * The range Ctrl+Backspace (backward) or Ctrl+Delete (forward) deletes. Chromium on
- * Linux: skip whitespace, then one run of word characters or of punctuation; a
- * selection is deleted as it is.
+ * The range Ctrl+Backspace (backward) or Ctrl+Delete (forward) deletes from a caret at
+ * `start`. Chromium on Linux: skip whitespace, then one run of word characters or of
+ * punctuation (a selection is deleted as it is, without this).
  */
-export function wordDeletionRange(
+function wordDeletionRange(
   value: string,
   start: number,
-  end: number,
   direction: "backward" | "forward"
 ): [number, number] {
-  if (start !== end) {
-    return [start, end];
-  }
   const step = direction === "backward" ? -1 : 1;
   const charAt = (position: number) =>
     value[direction === "backward" ? position - 1 : position] ?? "";
@@ -883,7 +914,7 @@ function pathFrom(host: Node, node: Node, offset: number): [number[], number] | 
     if (!parent) {
       return null;
     }
-    path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    path.unshift(indexOf(current));
     current = parent;
   }
   return current === host ? [path, offset] : null;
@@ -912,24 +943,13 @@ function blockOf(host: HTMLElement, node: Node): Node {
   while (current.parentNode && current.parentNode !== host) {
     current = current.parentNode;
   }
-  return current.parentNode === host && current.nodeType === 1 && isBlock(current as Element)
-    ? current
-    : host;
+  return current.parentNode === host && isBlock(current) ? current : host;
 }
 
 const BLOCKS = new Set(["div", "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre"]);
 
-function isBlock(element: Element): boolean {
-  return BLOCKS.has(element.localName);
-}
-
-function isPlaceholderBreak(node: Node | null): boolean {
-  return (
-    node?.nodeType === 1 &&
-    (node as Element).localName === "br" &&
-    node.parentNode !== null &&
-    node.parentNode.childNodes.length === 1
-  );
+function isBlock(node: Node | null): node is Element {
+  return node?.nodeType === 1 && BLOCKS.has((node as Element).localName);
 }
 
 /** Applies `inputType` at the selection in `host`; returns the input event's data, or undefined for no change. */
@@ -954,9 +974,8 @@ function editEditable(
     hadSelection &&
     range.startContainer === host &&
     range.startOffset === 0 &&
-    host.firstChild?.nodeType === 1 &&
-    isBlock(host.firstChild as Element)
-      ? (host.firstChild as Element)
+    isBlock(host.firstChild)
+      ? host.firstChild
       : null;
   if (hadSelection) {
     range.deleteContents();
@@ -987,8 +1006,7 @@ function editEditable(
   }
   if (inputType === "insertFromPaste") {
     caret(node, offset);
-    const plaintextOnly =
-      getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only";
+    const plaintextOnly = isPlaintextOnly(host);
     const text = (plaintextOnly ? data : paste?.text)?.replace(/\r\n?/g, "\n") ?? "";
     if (plaintextOnly) {
       return editEditable(host, "insertText", text) ?? (hadSelection ? text : undefined);
@@ -1046,10 +1064,7 @@ function editEditable(
     }
     case "insertParagraph":
     case "insertLineBreak": {
-      if (
-        inputType === "insertLineBreak" &&
-        getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only"
-      ) {
+      if (inputType === "insertLineBreak" && isPlaintextOnly(host)) {
         editEditable(host, "insertText", "\n");
         return null;
       }
@@ -1057,7 +1072,7 @@ function editEditable(
         const br = document.createElement("br");
         insertAt(node, offset, br);
         const parent = br.parentNode!;
-        let index = Array.prototype.indexOf.call(parent.childNodes, br) + 1;
+        let index = indexOf(br) + 1;
         // A break at the end of a line needs a second one to show the new line.
         if (!br.nextSibling) {
           parent.appendChild(document.createElement("br"));
@@ -1090,7 +1105,7 @@ function editEditable(
         const value = text.data;
         let [from, to] =
           inputType === "deleteWordBackward" || inputType === "deleteWordForward"
-            ? wordDeletionRange(value, offset, offset, backward ? "backward" : "forward")
+            ? wordDeletionRange(value, offset, backward ? "backward" : "forward")
             : characterRange(value, offset, backward);
         if (from !== to) {
           text.deleteData(from, to - from);
@@ -1127,11 +1142,7 @@ function insertMarkup(
   keepScripts = false
 ): boolean {
   const document = host.ownerDocument!;
-  const template = document.createElement("template") as HTMLElement & {
-    content: DocumentFragment;
-  };
-  template.innerHTML = html;
-  const fragment = template.content;
+  const fragment = parseMarkup(document, html);
   if (!keepScripts) {
     for (const dropped of fragment.querySelectorAll("script, style, meta, title, link")) {
       dropped.remove();
@@ -1147,7 +1158,7 @@ function insertMarkup(
     selection.collapse(last, (last as Text).length);
   } else {
     const parent = last.parentNode!;
-    selection.collapse(parent, Array.prototype.indexOf.call(parent.childNodes, last) + 1);
+    selection.collapse(parent, indexOf(last) + 1);
   }
   return true;
 }
@@ -1213,7 +1224,7 @@ function splitParagraph(host: HTMLElement, node: Node, offset: number): void {
       end = end.parentNode;
     }
     let stop = end;
-    while (stop && !(stop.nodeType === 1 && isBlock(stop as Element))) {
+    while (stop && !isBlock(stop)) {
       stop = stop.nextSibling;
     }
     if (stop) {
@@ -1227,22 +1238,18 @@ function splitParagraph(host: HTMLElement, node: Node, offset: number): void {
   const rest = range.extractContents();
   const line = document.createElement("div");
   line.append(rest);
-  if (!line.textContent && !line.querySelector("br, img")) {
+  if (!hasContent(line)) {
     line.replaceChildren(document.createElement("br"));
   }
   if (block === host) {
     // An emptied first line keeps a <br>.
     const first = host.firstChild;
-    if (!first || (first.nodeType === 1 && isBlock(first as Element))) {
+    if (!first || isBlock(first)) {
       host.insertBefore(document.createElement("br"), first);
     }
-    let after: Node | null = host.firstChild;
-    while (after && !(after.nodeType === 1 && isBlock(after as Element))) {
-      after = after.nextSibling;
-    }
-    host.insertBefore(line, after);
+    host.insertBefore(line, firstBlockChild(host));
   } else {
-    if (!block.textContent && !(block as Element).querySelector("br, img")) {
+    if (!hasContent(block as Element)) {
       block.appendChild(document.createElement("br"));
     }
     host.insertBefore(line, block.nextSibling);
@@ -1254,8 +1261,7 @@ function splitParagraph(host: HTMLElement, node: Node, offset: number): void {
 /** Backspace at the start (or Delete at the end) of a paragraph joins it with its neighbour. */
 function mergeParagraphs(host: HTMLElement, node: Node, backward: boolean): boolean {
   const block = blockOf(host, node);
-  const document = host.ownerDocument!;
-  const selection = document.getSelection();
+  const selection = host.ownerDocument!.getSelection();
   if (backward) {
     if (block === host) {
       return false;
@@ -1264,42 +1270,46 @@ function mergeParagraphs(host: HTMLElement, node: Node, backward: boolean): bool
     if (!previous) {
       return false;
     }
-    const into = previous.nodeType === 1 && isBlock(previous as Element) ? previous : host;
+    const into = isBlock(previous) ? previous : host;
     if (into !== host && isPlaceholderBreak(into.lastChild)) {
       into.lastChild!.remove();
     }
-    const children = [...block.childNodes].filter((child) => !isPlaceholderBreak(child));
-    const caretAt =
-      into === host ? Array.prototype.indexOf.call(host.childNodes, block) : into.childNodes.length;
-    for (const child of children) {
-      into === host ? host.insertBefore(child, block) : into.appendChild(child);
-    }
-    block.remove();
-    selection?.collapse(into, caretAt);
+    joinParagraph(host, selection, into, block);
     return true;
   }
   const next = block === host ? firstBlockChild(host) : block.nextSibling;
-  if (!next || next.nodeType !== 1 || !isBlock(next as Element)) {
+  if (!isBlock(next)) {
     return false;
   }
   if (isPlaceholderBreak(block.lastChild)) {
     block.lastChild!.remove();
   }
-  const children = [...next.childNodes].filter((child) => !isPlaceholderBreak(child));
-  const caretParent = block === host ? host : block;
-  const caretAt =
-    block === host ? Array.prototype.indexOf.call(host.childNodes, next) : block.childNodes.length;
-  for (const child of children) {
-    block === host ? host.insertBefore(child, next) : block.appendChild(child);
-  }
-  next.remove();
-  selection?.collapse(caretParent, caretAt);
+  joinParagraph(host, selection, block, next);
   return true;
 }
 
-function firstBlockChild(host: HTMLElement): Node | null {
+/**
+ * Moves `from`'s content (without a placeholder <br>) to the end of `into`, or, when
+ * `into` is the host, to where `from` is; removes `from` and puts the caret at the join.
+ */
+function joinParagraph(
+  host: HTMLElement,
+  selection: ReturnType<Document["getSelection"]>,
+  into: Node,
+  from: Node
+): void {
+  const children = [...from.childNodes].filter((child) => !isPlaceholderBreak(child));
+  const caretAt = into === host ? indexOf(from) : into.childNodes.length;
+  for (const child of children) {
+    into === host ? host.insertBefore(child, from) : into.appendChild(child);
+  }
+  from.remove();
+  selection?.collapse(into, caretAt);
+}
+
+function firstBlockChild(host: HTMLElement): Element | null {
   for (let child = host.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 1 && isBlock(child as Element)) {
+    if (isBlock(child)) {
       return child;
     }
   }
@@ -1309,7 +1319,7 @@ function firstBlockChild(host: HTMLElement): Node | null {
 /** execCommand("selectAll"): the focused text control's text, or the editing host's or document's content. */
 export function selectAll(document: Document): void {
   const active = deepActiveElement(document);
-  if (active && isTextControl(active) && hasSelectionApi(active)) {
+  if (active && isTextControl(active) && isTextSelectionElement(active)) {
     active.select();
     return;
   }
@@ -1345,7 +1355,7 @@ function selectedContent(
   control: HTMLInputElement | null
 ): { text: string; html: string | null } | null {
   if (control) {
-    if (!hasSelectionApi(control)) {
+    if (!isTextSelectionElement(control)) {
       return null;
     }
     const start = control.selectionStart ?? 0;
@@ -1396,12 +1406,7 @@ export function userClipboard(
   if (control && command !== "paste" && control.type.toLowerCase() === "password") {
     return;
   }
-  const transfer = new DataTransfer();
-  if (command === "paste") {
-    for (const [type, text] of clipboard) {
-      transfer.setData(type, text);
-    }
-  }
+  const transfer = command === "paste" ? dataTransferOf(clipboard) : new DataTransfer();
   const event = trustedEvent(
     new ClipboardEvent(command, {
       bubbles: true,
@@ -1428,10 +1433,7 @@ export function userClipboard(
     if (!target || (!text && html === null)) {
       return;
     }
-    if (
-      target.control ||
-      getAttributeOf(target.host, "contenteditable")?.toLowerCase() === "plaintext-only"
-    ) {
+    if (target.control || isPlaintextOnly(target.host)) {
       userEdit(document, "insertFromPaste", text);
     } else {
       userEdit(document, "insertFromPaste", null, false, { text, html, entries: clipboard });
@@ -1448,11 +1450,11 @@ export function userClipboard(
     if (!target || target.control?.readOnly) {
       return;
     }
-    write(contentEntries(content));
-    userEdit(document, "deleteByCut", null);
-    return;
   }
   write(contentEntries(content));
+  if (command === "cut") {
+    userEdit(document, "deleteByCut", null);
+  }
 }
 
 function clipboardEventTarget(

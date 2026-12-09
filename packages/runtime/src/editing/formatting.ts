@@ -48,8 +48,6 @@ const INPUT_TYPES: Record<string, string> = {
   outdent: "formatOutdent"
 };
 
-export const FORMATTING_COMMANDS: ReadonlySet<string> = new Set(Object.keys(INPUT_TYPES));
-
 // formatBlock's elements (Chromium's FormatBlockCommand::IsElementForFormatBlock).
 const FORMAT_BLOCK_TAGS = new Set([
   "address",
@@ -130,8 +128,14 @@ function isBreak(node: Node | null): boolean {
   return isElement(node) && node.localName === "br";
 }
 
-function indexOf(node: Node): number {
+/** `node`'s index among its parent's children. */
+export function indexOf(node: Node): number {
   return Array.prototype.indexOf.call(node.parentNode!.childNodes, node);
+}
+
+/** A <br> that is its parent's only child: what holds an empty line open. */
+export function isPlaceholderBreak(node: Node | null): boolean {
+  return isBreak(node) && node!.parentNode !== null && node!.parentNode.childNodes.length === 1;
 }
 
 function cssStyled(element: Element, style: InlineStyle): boolean {
@@ -221,9 +225,14 @@ function selectedLeaves(host: Node, range: Range, split: boolean): Node[] {
       return;
     }
     if (isBreak(node) || (isElement(node) && node.localName === "img")) {
-      if (range.intersectsNode(node) && contained(range, node)) {
+      // Visited nodes share the range's root, so contained() can't throw.
+      if (contained(range, node)) {
         leaves.push(node);
       }
+      return;
+    }
+    // Nothing inside an element the range misses intersects it.
+    if (node !== root && !range.intersectsNode(node)) {
       return;
     }
     for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -287,8 +296,9 @@ function unwrap(element: Element): Node[] {
   return children;
 }
 
-function hasContent(fragment: DocumentFragment): boolean {
-  return fragment.textContent !== "" || fragment.querySelector("br, img") !== null;
+/** Whether `node` holds text, a line break or an image. */
+export function hasContent(node: DocumentFragment | Element): boolean {
+  return node.textContent !== "" || node.querySelector("br, img") !== null;
 }
 
 /**
@@ -582,6 +592,11 @@ export interface FormattingResult {
   data: string | null;
 }
 
+/** A command that fires no input event. */
+function noInput(result: boolean): FormattingResult {
+  return { result, inputType: null, data: null };
+}
+
 /** Runs formatting `command` (lower case) on the selection in `host`. */
 export function runFormatting(
   host: HTMLElement,
@@ -609,7 +624,7 @@ export function runFormatting(
       }
       pending.styles.delete(style);
       pending.styles.set(style, !state);
-      return { result: true, inputType: null, data: null };
+      return noInput(true);
     }
     const leaves = selectedLeaves(host, range, true);
     if (leaves.length) {
@@ -627,7 +642,7 @@ export function runFormatting(
     case "createlink": {
       const url = value === undefined ? "" : String(value);
       if (!url) {
-        return { result: false, inputType: null, data: null };
+        return noInput(false);
       }
       if (range.collapsed) {
         const link = document.createElement("a");
@@ -649,7 +664,7 @@ export function runFormatting(
     }
     case "unlink": {
       if (range.collapsed) {
-        return { result: false, inputType: null, data: null };
+        return noInput(false);
       }
       const leaves = selectedLeaves(host, range, true);
       if (leaves.length) {
@@ -659,7 +674,7 @@ export function runFormatting(
       return done();
     }
     default:
-      return blockCommand(host, selection, command, value, done);
+      return done(blockCommand(host, selection, command, value));
   }
 }
 
@@ -811,13 +826,13 @@ function restoreSelection(host: Node, selection: Selection, saved: SavedSelectio
   }
 }
 
+/** formatBlock, the list commands, indent and outdent; returns the command's result. */
 function blockCommand(
   host: HTMLElement,
   selection: Selection,
   command: string,
-  value: string | undefined,
-  done: (result?: boolean) => FormattingResult
-): FormattingResult {
+  value: string | undefined
+): boolean {
   const document = host.ownerDocument!;
   const range = selection.getRangeAt(0);
   const collapsed = range.collapsed;
@@ -829,7 +844,7 @@ function blockCommand(
       const name = String(value).replace(/^<|>$/g, "").toLowerCase();
       // An element formatBlock doesn't take: false, though input still fires (Chromium 158).
       if (!FORMAT_BLOCK_TAGS.has(name)) {
-        return done(false);
+        return false;
       }
       empty = formatBlock(document, paragraphs, name);
       break;
@@ -843,7 +858,7 @@ function blockCommand(
         const text = first.firstChild?.nodeType === 3 ? first.firstChild : null;
         selection.collapse(text ?? first, 0);
       }
-      return done();
+      return true;
     }
     case "indent":
       empty = indent(document, paragraphs);
@@ -856,7 +871,7 @@ function blockCommand(
   if (empty) {
     selection.collapse(empty, 0);
   }
-  return done();
+  return true;
 }
 
 /** formatBlock; returns the new element when it is empty (the caret goes into it). */
@@ -870,10 +885,7 @@ function formatBlock(
   // A list item's paragraph: the list goes into the element (Chromium 158).
   if (paragraphs.length === 1 && "block" in first && first.block.localName === "li") {
     let list: Node = first.block.parentNode!;
-    while (
-      isList(list.parentNode) ||
-      (isElement(list.parentNode) && list.parentNode.localName === "li")
-    ) {
+    while (isNestedList(list)) {
       list = list.parentNode!;
     }
     wrap([list], element);
@@ -897,17 +909,23 @@ function formatBlock(
   return null;
 }
 
+/** The paragraph's list item, when it is an item of a list. */
+function listItemOf(paragraph: Paragraph): Element | null {
+  return "block" in paragraph &&
+    paragraph.block.localName === "li" &&
+    isList(paragraph.block.parentNode)
+    ? paragraph.block
+    : null;
+}
+
 function listItems(paragraphs: readonly Paragraph[]): Element[] | null {
   const items: Element[] = [];
   for (const paragraph of paragraphs) {
-    if (
-      !("block" in paragraph) ||
-      paragraph.block.localName !== "li" ||
-      !isList(paragraph.block.parentNode)
-    ) {
+    const item = listItemOf(paragraph);
+    if (!item) {
       return null;
     }
-    items.push(paragraph.block);
+    items.push(item);
   }
   return items;
 }
@@ -916,7 +934,12 @@ function byList(items: readonly Element[]): Map<Element, Element[]> {
   const lists = new Map<Element, Element[]>();
   for (const item of items) {
     const list = item.parentNode as Element;
-    lists.set(list, [...(lists.get(list) ?? []), item]);
+    const listed = lists.get(list);
+    if (listed) {
+      listed.push(item);
+    } else {
+      lists.set(list, [item]);
+    }
   }
   return lists;
 }
@@ -942,21 +965,24 @@ function removeItems(document: Document, list: Element, items: readonly Element[
     if (index > 0) {
       lines.push(document.createElement("br"));
     }
-    lines.push(
-      ...Array.from(item.childNodes).filter((node, _, all) => !(isBreak(node) && all.length === 1))
-    );
+    lines.push(...Array.from(item.childNodes).filter((node) => !isPlaceholderBreak(node)));
     item.remove();
   });
   if (rest) {
     lines.push(document.createElement("br"));
   }
   list.after(...lines);
+  removeIfEmpty(list);
+}
+
+/** Removes a list left with no items. */
+function removeIfEmpty(list: Element): void {
   if (!list.querySelector("li")) {
     list.remove();
   }
 }
 
-function isNestedList(list: Element): boolean {
+function isNestedList(list: Node): boolean {
   const outer = list.parentNode;
   return isList(outer) || (isElement(outer) && outer.localName === "li");
 }
@@ -965,9 +991,7 @@ function isNestedList(list: Element): boolean {
 function outdentItem(list: Element, item: Element): void {
   splitListAfter(list, item);
   list.after(item);
-  if (!list.querySelector("li")) {
-    list.remove();
-  }
+  removeIfEmpty(list);
 }
 
 /** Groups paragraphs that follow each other in one parent: the runs a blockquote or list takes. */
@@ -1012,9 +1036,7 @@ function toggleList(
         const converted = document.createElement(name);
         converted.append(...selected);
         list.after(converted);
-        if (!list.querySelector("li")) {
-          list.remove();
-        }
+        removeIfEmpty(list);
       }
     }
     return null;
@@ -1067,10 +1089,10 @@ function indent(document: Document, paragraphs: readonly Paragraph[]): Element |
   let empty: Element | null = null;
   const others: Paragraph[] = [];
   for (const paragraph of paragraphs) {
-    const item = "block" in paragraph ? paragraph.block : null;
-    if (item?.localName === "li" && isList(item.parentNode)) {
+    const item = listItemOf(paragraph);
+    if (item) {
       // A list item goes into a nested list of the same kind: the one before it, or a new one.
-      const kind = item.parentNode.localName;
+      const kind = (item.parentNode as Element).localName;
       const previous = item.previousSibling;
       if (isList(previous) && previous.localName === kind) {
         previous.append(item);
@@ -1108,11 +1130,10 @@ function outdent(host: Node, paragraphs: readonly Paragraph[]): void {
   const topItems: Element[] = [];
   const quoted = new Map<Element, Node[]>();
   for (const paragraph of paragraphs) {
-    const item = "block" in paragraph ? paragraph.block : null;
-    if (item?.localName === "li" && isList(item.parentNode)) {
-      const list = item.parentNode;
-      const outer = list.parentNode;
-      if (outer !== host && isNestedList(list)) {
+    const item = listItemOf(paragraph);
+    if (item) {
+      const list = item.parentNode as Element;
+      if (list.parentNode !== host && isNestedList(list)) {
         outdentItem(list, item);
       } else {
         topItems.push(item);
@@ -1134,14 +1155,20 @@ function outdent(host: Node, paragraphs: readonly Paragraph[]): void {
         child = child.parentNode;
       }
     }
-    if (quote && quote !== child) {
-      const nodes =
-        "block" in paragraph && paragraph.block === child
-          ? [child]
-          : childLine(quote, child, paragraph);
-      quoted.set(quote as Element, [...(quoted.get(quote as Element) ?? []), ...nodes]);
-    } else if (quote) {
-      quoted.set(quote as Element, quoted.get(quote as Element) ?? []);
+    if (quote) {
+      let nodes = quoted.get(quote as Element);
+      if (!nodes) {
+        nodes = [];
+        quoted.set(quote as Element, nodes);
+      }
+      // The quote's children the paragraph takes: its block, or its line's nodes.
+      if (quote !== child) {
+        nodes.push(
+          ...("block" in paragraph
+            ? [child]
+            : paragraph.nodes.filter((node) => node.parentNode === quote))
+        );
+      }
     }
   }
   for (const [list, items] of byList(topItems)) {
@@ -1174,12 +1201,4 @@ function outdent(host: Node, paragraphs: readonly Paragraph[]): void {
     });
     unwrap(quote);
   }
-}
-
-/** The quote's children a line paragraph takes. */
-function childLine(quote: Node, child: Node, paragraph: Paragraph): Node[] {
-  if ("block" in paragraph) {
-    return [child];
-  }
-  return paragraph.nodes.filter((node) => node.parentNode === quote);
 }
