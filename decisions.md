@@ -571,3 +571,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~08:00 relayed from the t508 session: "yes, do 1 now and file 2" -> t508 landed bccc775 (slow-suite docs) and t520 filed (re-measure README benchmarks on settled main; also evaluates the proposed release perf criteria, which the user hasn't approved yet).
 
 - 2026-12-09 ~08:03 relayed from the t508 session: "we don't need to mention the early version. it is still private" -> README names no earlier version (bbea9a7); t520 drops the 3ed8b2a/0.0.10 comparisons, keeps 134257f only as an internal regression check.
+
+- 2026-12-09 ~08:09 relayed from the t508 session: "yes, queue it" (after "we can remove all of them") -> t521 removes the 0.0.11 removed-option checks and env switches.

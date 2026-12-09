@@ -1,0 +1,14 @@
+{
+  "id": "t521",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/window-options.ts",
+    "packages/runtime/src/register-globals.ts",
+    "packages/vitest/src/",
+    "packages/jest-environment/src/",
+    "docs/options.md"
+  ],
+  "brief": "User decision relayed by the t508 session 2026-12-09 ~08:09, quoted: \"yes, queue it\" (after \"we can remove all of them\", about the 0.0.10/0.0.11 history; the project is still private, no outside users). Remove the checks for options removed in 0.0.11 (a90c9e1 deleted the \"Removed options\" docs section): the throw for new Window({ innerWidth, innerHeight }) (window-options.ts checkRemovedWindowOptions); the timers: \"window\" checks in Window, register()/createWindowGlobals(), the Vitest and Jest environments; the env-var switches NATIVE_DOM_CODE_CACHE and NATIVE_DOM_SHARE_SHEETS (window-options.ts ~332), NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA and NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER (vitest src); comments citing migration.md \"Removed options\"; tests expecting these errors. `timers`: since the user said remove all of them, make it an unknown option handled like any other unknown option (unless that breaks something valid; then keep it as an accepted no-op and say why), and update docs/options.md to match. Checks: full gate; docs:links; no WPT (valid-option behavior unchanged); /code-review medium. Land on main yourself; commit as Dunqing. Details: results/t508-a1.json follow_ups (938eb79)."
+}
