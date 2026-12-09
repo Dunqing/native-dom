@@ -869,36 +869,6 @@ fn replace_child_swaps_nodes_without_losing_sibling_links() {
 }
 
 #[test]
-fn replace_children_from_imports_a_detached_subtree() {
-    let mut target = DocumentStore::new();
-    let host = target.create_element("section");
-    let old = target.create_element("span");
-    target.append_child(target.body(), host).unwrap();
-    target.append_child(host, old).unwrap();
-
-    let mut source = DocumentStore::new();
-    let paragraph = source.create_element("p");
-    let text = source.create_text("Hello");
-    source.set_attribute(paragraph, "id", "copy").unwrap();
-    source.append_child(paragraph, text).unwrap();
-    source.append_child(source.body(), paragraph).unwrap();
-
-    target
-        .replace_children_from(host, &source, source.body())
-        .unwrap();
-
-    assert_eq!(target.node(old).unwrap().parent, None);
-    assert_eq!(target.children(host).unwrap().len(), 1);
-    let imported = target.children(host).unwrap()[0];
-    assert_eq!(target.node_name(imported).unwrap(), "P");
-    assert_eq!(
-        target.get_attribute(imported, "id").unwrap().as_deref(),
-        Some("copy")
-    );
-    assert_eq!(target.elements_by_id("copy"), vec![imported]);
-}
-
-#[test]
 fn replaces_children_with_existing_nodes_in_one_native_operation() {
     let mut store = DocumentStore::new();
     let host = store.create_element("section");

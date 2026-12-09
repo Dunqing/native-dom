@@ -528,25 +528,6 @@ impl DocumentStore {
         }
     }
 
-    pub fn replace_children_from(
-        &mut self,
-        parent: NodeId,
-        source: &DocumentStore,
-        source_parent: NodeId,
-    ) -> Result<(), StoreError> {
-        self.ensure_parent_node(parent)?;
-        source.ensure_parent_node(source_parent)?;
-
-        self.clear_children(parent)?;
-        let mut child = source.node(source_parent)?.first_child;
-        while let Some(child_id) = child {
-            let next_child = source.node(child_id)?.next_sibling;
-            self.append_subtree_from(parent, source, child_id)?;
-            child = next_child;
-        }
-        Ok(())
-    }
-
     pub fn set_text_content(
         &mut self,
         node_id: NodeId,
@@ -594,55 +575,6 @@ impl DocumentStore {
             child = next_child;
         }
         Ok(())
-    }
-
-    fn append_subtree_from(
-        &mut self,
-        parent: NodeId,
-        source: &DocumentStore,
-        source_id: NodeId,
-    ) -> Result<NodeId, StoreError> {
-        let source_node = source.node(source_id)?;
-        match &source_node.kind {
-            NodeKind::Document | NodeKind::DocumentFragment => {
-                let mut last = None;
-                let mut child = source.node(source_id)?.first_child;
-                while let Some(child_id) = child {
-                    let next_child = source.node(child_id)?.next_sibling;
-                    last = Some(self.append_subtree_from(parent, source, child_id)?);
-                    child = next_child;
-                }
-                return last.ok_or(StoreError::InvalidNode(source_id));
-            }
-            _ => {}
-        }
-
-        let (kind, source_template_content) = cloneable_kind(&source_node.kind);
-        let id = self.insert_node(kind);
-        if matches!(self.node(id)?.kind, NodeKind::Element(_)) {
-            self.index_node(id);
-        }
-        self.append_child(parent, id)?;
-
-        if let Some(source_content) = source_template_content {
-            let content = self.create_document_fragment();
-            self.set_template_content(id, content)?;
-            let mut child = source.node(source_content)?.first_child;
-            while let Some(child_id) = child {
-                let next_child = source.node(child_id)?.next_sibling;
-                self.append_subtree_from(content, source, child_id)?;
-                child = next_child;
-            }
-        }
-
-        let mut child = source.node(source_id)?.first_child;
-        while let Some(child_id) = child {
-            let next_child = source.node(child_id)?.next_sibling;
-            self.append_subtree_from(id, source, child_id)?;
-            child = next_child;
-        }
-
-        Ok(id)
     }
 
     fn clone_children_into(&mut self, parent: NodeId, source: NodeId) -> Result<(), StoreError> {
