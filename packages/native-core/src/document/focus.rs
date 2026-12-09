@@ -35,7 +35,10 @@ impl DocumentStore {
                         out.push(id);
                     }
                 }
-                next = self.following_in(id, root, descend);
+                next = match node.first_child.filter(|_| descend) {
+                    Some(child) => Some(child),
+                    None => self.next_skipping_children(root, id).ok().flatten(),
+                };
             }
         }
     }
@@ -45,33 +48,8 @@ impl DocumentStore {
         if element.namespace != ElementNamespace::Html || local_name(element) != "slot" {
             return false;
         }
-        let mut current = id;
-        while let Some(parent) = self.node(current).ok().and_then(|n| n.parent) {
-            current = parent;
-        }
-        self.shadow_host_of(current).is_some()
-    }
-
-    /// The node after `id` in tree order within `root`'s inclusive subtree, skipping `id`'s
-    /// children unless `descend`.
-    fn following_in(&self, id: NodeId, root: NodeId, descend: bool) -> Option<NodeId> {
-        let mut node = self.node(id).ok()?;
-        if descend {
-            if let Some(child) = node.first_child {
-                return Some(child);
-            }
-        }
-        let mut current = id;
-        loop {
-            if current == root {
-                return None;
-            }
-            if let Some(sibling) = node.next_sibling {
-                return Some(sibling);
-            }
-            current = node.parent?;
-            node = self.node(current).ok()?;
-        }
+        self.shadow_host_of(self.root_node(id).unwrap_or(id))
+            .is_some()
     }
 }
 

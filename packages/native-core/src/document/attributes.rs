@@ -1,6 +1,7 @@
 use super::*;
 use crate::node::string_heap_bytes;
 use compact_str::CompactString;
+use std::cmp::Ordering;
 
 impl DocumentStore {
     pub fn set_attribute(
@@ -204,11 +205,12 @@ impl DocumentStore {
             if candidate != root && !self.is_descendant_of(candidate, root)? {
                 continue;
             }
-            if best.is_none()
-                || self.first_in_document_order(root, candidate, best.unwrap())? == Some(candidate)
-            {
-                best = Some(candidate);
-            }
+            best = match best {
+                Some(current) if self.compare_tree_order(candidate, current)? != Ordering::Less => {
+                    Some(current)
+                }
+                _ => Some(candidate),
+            };
         }
         Ok(best)
     }
@@ -308,22 +310,7 @@ impl DocumentStore {
             }
             current = match node.first_child {
                 Some(child) => Some(child),
-                None => {
-                    let mut next = None;
-                    let mut ancestor = id;
-                    while ancestor != root {
-                        let node = self.node(ancestor)?;
-                        if let Some(sibling) = node.next_sibling {
-                            next = Some(sibling);
-                            break;
-                        }
-                        match node.parent {
-                            Some(parent) => ancestor = parent,
-                            None => break,
-                        }
-                    }
-                    next
-                }
+                None => self.next_skipping_children(root, id)?,
             };
         }
         Ok(result)

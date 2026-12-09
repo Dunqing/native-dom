@@ -181,19 +181,7 @@ impl DocumentStore {
     }
 
     pub(super) fn following_within(&self, node: NodeId, root: NodeId) -> Option<NodeId> {
-        let data = self.node(node).ok()?;
-        if let Some(child) = data.first_child {
-            return Some(child);
-        }
-        let mut current = node;
-        while current != root {
-            let data = self.node(current).ok()?;
-            if let Some(next) = data.next_sibling {
-                return Some(next);
-            }
-            current = data.parent?;
-        }
-        None
+        self.next_in_tree_order(root, node).ok().flatten()
     }
 
     fn preceding_within(&self, node: NodeId, root: NodeId) -> Option<NodeId> {

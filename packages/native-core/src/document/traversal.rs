@@ -163,9 +163,18 @@ impl DocumentStore {
         root: NodeId,
         id: NodeId,
     ) -> Result<Option<NodeId>, StoreError> {
-        if let Some(child) = self.node(id)?.first_child {
-            return Ok(Some(child));
+        match self.node(id)?.first_child {
+            Some(child) => Ok(Some(child)),
+            None => self.next_skipping_children(root, id),
         }
+    }
+
+    /// The node after `id`'s subtree in tree order within `root`'s subtree.
+    pub(crate) fn next_skipping_children(
+        &self,
+        root: NodeId,
+        id: NodeId,
+    ) -> Result<Option<NodeId>, StoreError> {
         let mut current = id;
         loop {
             if current == root {
@@ -428,26 +437,14 @@ impl DocumentStore {
                     }
                 }
             }
-            if let Some(child) = node.first_child {
-                id = child;
-                continue;
-            }
             // Next in tree order within `root`, without a stack.
-            let mut current = id;
-            loop {
-                if current == root {
-                    return Ok(false);
-                }
-                let node = self.node(current)?;
-                if let Some(next) = node.next_sibling {
-                    id = next;
-                    break;
-                }
-                match node.parent {
-                    Some(parent) => current = parent,
+            id = match node.first_child {
+                Some(child) => child,
+                None => match self.next_skipping_children(root, id)? {
+                    Some(next) => next,
                     None => return Ok(false),
-                }
-            }
+                },
+            };
         }
     }
 
@@ -486,27 +483,19 @@ impl DocumentStore {
                     subtree.has_frames = true;
                 }
             }
-            if let Some(child) = node.first_child {
-                id = child;
-                continue;
-            }
-            loop {
-                if id == root {
-                    let found = !subtree.names.is_empty()
-                        || !subtree.name_values.is_empty()
-                        || !subtree.forms.is_empty()
-                        || subtree.has_frames;
-                    return Ok(found.then_some(subtree));
-                }
-                let node = self.node(id)?;
-                if let Some(next) = node.next_sibling {
-                    id = next;
-                    break;
-                }
-                // A node below `root` has a parent.
-                id = node.parent.ok_or(StoreError::InvalidParent(id))?;
-            }
+            id = match node.first_child {
+                Some(child) => child,
+                None => match self.next_skipping_children(root, id)? {
+                    Some(next) => next,
+                    None => break,
+                },
+            };
         }
+        let found = !subtree.names.is_empty()
+            || !subtree.name_values.is_empty()
+            || !subtree.forms.is_empty()
+            || subtree.has_frames;
+        Ok(found.then_some(subtree))
     }
 
     /// The window's named objects for `name` (see `WindowNamedObjects`), read from
@@ -738,11 +727,13 @@ impl DocumentStore {
             left = left_parent.ok_or(StoreError::InvalidNode(left))?;
             right = right_parent.ok_or(StoreError::InvalidNode(right))?;
         }
-        Ok(if self.sibling_precedes(left, right)? {
-            DOCUMENT_POSITION_FOLLOWING
-        } else {
-            DOCUMENT_POSITION_PRECEDING
-        })
+        Ok(
+            if self.compare_sibling_order(left, right)? == Ordering::Less {
+                DOCUMENT_POSITION_FOLLOWING
+            } else {
+                DOCUMENT_POSITION_PRECEDING
+            },
+        )
     }
 
     /// The node's root and its number of ancestors.
@@ -1132,89 +1123,6 @@ impl DocumentStore {
         }
         self.collect_descendant_elements_matching(root, &mut result, &mut labels)?;
         Ok(result)
-    }
-
-    pub(super) fn first_in_document_order(
-        &self,
-        root: NodeId,
-        first: NodeId,
-        second: NodeId,
-    ) -> Result<Option<NodeId>, StoreError> {
-        if root == first || root == second {
-            self.node(root)?;
-            return Ok(Some(root));
-        }
-
-        // Walk up from each node instead of searching the subtree, so the
-        // cost depends on tree depth and sibling distance, not tree size.
-        let first_path = self.path_from(root, first)?;
-        let second_path = self.path_from(root, second)?;
-        let (first_path, second_path) = match (first_path, second_path) {
-            (None, None) => return Ok(None),
-            (Some(_), None) => return Ok(Some(first)),
-            (None, Some(_)) => return Ok(Some(second)),
-            (Some(first_path), Some(second_path)) => (first_path, second_path),
-        };
-
-        // Both paths start at `root`'s child that contains the node. In
-        // pre-order an ancestor comes first; otherwise the order of the two
-        // diverging children decides.
-        let shared = first_path
-            .iter()
-            .zip(&second_path)
-            .take_while(|(left, right)| left == right)
-            .count();
-        if shared == first_path.len() {
-            return Ok(Some(first));
-        }
-        if shared == second_path.len() {
-            return Ok(Some(second));
-        }
-        let first_branch = first_path[shared];
-        let second_branch = second_path[shared];
-        Ok(Some(
-            if self.sibling_precedes(first_branch, second_branch)? {
-                first
-            } else {
-                second
-            },
-        ))
-    }
-
-    /// The ancestors of `node` below `root`, root-side first and ending with
-    /// `node`, or `None` when `node` is not a descendant of `root`.
-    fn path_from(&self, root: NodeId, node: NodeId) -> Result<Option<Vec<NodeId>>, StoreError> {
-        let mut path = vec![node];
-        let mut current = self.node(node)?.parent;
-        while let Some(id) = current {
-            if id == root {
-                path.reverse();
-                return Ok(Some(path));
-            }
-            path.push(id);
-            current = self.node(id)?.parent;
-        }
-        Ok(None)
-    }
-
-    /// Whether `left` comes before `right`, two distinct children of the same
-    /// parent. Both are walked forward in lockstep, so the cost is bounded by
-    /// the distance between them or the distance to the end of the list.
-    fn sibling_precedes(&self, left: NodeId, right: NodeId) -> Result<bool, StoreError> {
-        let mut from_left = self.node(left)?.next_sibling;
-        let mut from_right = self.node(right)?.next_sibling;
-        loop {
-            match from_left {
-                Some(id) if id == right => return Ok(true),
-                None => return Ok(false),
-                Some(id) => from_left = self.node(id)?.next_sibling,
-            }
-            match from_right {
-                Some(id) if id == left => return Ok(false),
-                None => return Ok(true),
-                Some(id) => from_right = self.node(id)?.next_sibling,
-            }
-        }
     }
 
     fn first_labelable_descendant(&self, root: NodeId) -> Result<Option<NodeId>, StoreError> {

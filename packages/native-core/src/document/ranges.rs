@@ -215,27 +215,9 @@ impl DocumentStore {
             if let Some(node_keys) = by_node.get(&id) {
                 keys.extend_from_slice(node_keys);
             }
-            current = self.next_in_subtree(id, root);
+            current = self.following_within(id, root);
         }
         keys
-    }
-
-    fn next_in_subtree(&self, id: NodeId, root: NodeId) -> Option<NodeId> {
-        let node = self.node(id).ok()?;
-        if let Some(first) = node.first_child {
-            return Some(first);
-        }
-        let mut current = id;
-        loop {
-            if current == root {
-                return None;
-            }
-            let node = self.node(current).ok()?;
-            if let Some(next) = node.next_sibling {
-                return Some(next);
-            }
-            current = node.parent?;
-        }
     }
 
     pub(super) fn is_inclusive_ancestor_of(&self, ancestor: NodeId, node: NodeId) -> bool {

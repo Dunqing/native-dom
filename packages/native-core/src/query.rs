@@ -396,7 +396,7 @@ impl Walk {
         };
         self.next = match store.node(id)?.first_child {
             Some(child) => Some(child),
-            None => next_outside_subtree(store, self.root, id)?,
+            None => store.next_skipping_children(self.root, id)?,
         };
         Ok(Some(id))
     }
@@ -778,9 +778,7 @@ fn shorter<'a>(left: &'a [NodeId], right: &'a [NodeId]) -> &'a [NodeId] {
     }
 }
 
-/// Visits the descendants of `root` in tree order until `visitor` returns false.
-/// The walk follows parent and sibling links, so it needs no stack or recursion.
-/// Whether `root` has fewer than `limit` descendants. The id, class and tag indexes hold
+/// Whether `root` has at most `limit` descendants. The id, class and tag indexes hold
 /// every element in the store, detached ones included, so a query on a small subtree (a
 /// detached fragment a script is building, often) walks it rather than every candidate.
 fn subtree_smaller_than(
@@ -788,54 +786,23 @@ fn subtree_smaller_than(
     root: NodeId,
     limit: usize,
 ) -> Result<bool, SelectorError> {
-    let mut remaining = limit;
-    let mut smaller = true;
-    visit_descendants(store, root, &mut |_| {
-        if remaining == 0 {
-            smaller = false;
-            return false;
-        }
-        remaining -= 1;
-        true
-    })?;
-    Ok(smaller)
+    Ok(!Walk::new(store, root)?.skip(store, limit.saturating_add(1))?)
 }
 
+/// Visits the descendants of `root` in tree order until `visitor` returns false.
+/// The walk follows parent and sibling links, so it needs no stack or recursion.
 fn visit_descendants(
     store: &DocumentStore,
     root: NodeId,
     visitor: &mut impl FnMut(NodeId) -> bool,
 ) -> Result<(), SelectorError> {
-    let mut current = store.node(root)?.first_child;
-    while let Some(id) = current {
+    let mut walk = Walk::new(store, root)?;
+    while let Some(id) = walk.advance(store)? {
         if !visitor(id) {
-            return Ok(());
+            break;
         }
-        let node = store.node(id)?;
-        current = match node.first_child {
-            Some(child) => Some(child),
-            None => next_outside_subtree(store, root, id)?,
-        };
     }
     Ok(())
-}
-
-/// The node after `id`'s subtree in tree order, staying within `root`.
-fn next_outside_subtree(
-    store: &DocumentStore,
-    root: NodeId,
-    mut id: NodeId,
-) -> Result<Option<NodeId>, SelectorError> {
-    loop {
-        let node = store.node(id)?;
-        if let Some(next) = node.next_sibling {
-            return Ok(Some(next));
-        }
-        match node.parent {
-            Some(parent) if parent != root => id = parent,
-            _ => return Ok(None),
-        }
-    }
 }
 
 fn matches_selector_chain(
