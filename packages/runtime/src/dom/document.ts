@@ -2124,6 +2124,15 @@ export class Document extends Node {
   }
 
   /**
+   * Marks an iframe's initial about:blank document loaded. Chromium creates it
+   * synchronously and complete, so script never sees it loading and no
+   * readystatechange fires.
+   */
+  _completeInitialAboutBlank(): void {
+    this.#readyState = "complete";
+  }
+
+  /**
    * Wraps the shadow roots the parser attached from `<template shadowrootmode>` (declarative
    * shadow DOM): a whole-document parse attaches them natively, before any script runs.
    */

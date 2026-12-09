@@ -288,6 +288,33 @@ it("exposes element-specific event handler attributes on dedicated prototypes", 
   expect(iframe.tabIndex).toBe(3);
 });
 
+it("creates an iframe's initial about:blank document complete, as Chromium does", async () => {
+  const window = new Window();
+  const states: string[] = [];
+  for (const src of [null, "", "about:blank"]) {
+    const iframe = window.document.createElement("iframe") as HTMLIFrameElement;
+    if (src !== null) {
+      iframe.setAttribute("src", src);
+    }
+    iframe.onload = () => states.push(`load:${iframe.contentDocument!.readyState}`);
+    window.document.body.append(iframe);
+    const frameDocument = iframe.contentDocument!;
+    states.push(frameDocument.readyState);
+    frameDocument.addEventListener("readystatechange", () => states.push("readystatechange"));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  // Load fires synchronously on insertion; the document never goes back to loading.
+  expect(states).toEqual(Array(3).fill(["load:complete", "complete"]).flat());
+
+  // A src document still loads, completing in a later task.
+  const iframe = window.document.createElement("iframe") as HTMLIFrameElement;
+  iframe.src = "https://example.com/frame.html";
+  window.document.body.append(iframe);
+  expect(iframe.contentDocument!.readyState).toBe("interactive");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(iframe.contentDocument!.readyState).toBe("complete");
+});
+
 it("supports common reflected attributes on element, area, base, source, meter, and progress", async () => {
   const window = new Window({ url: "https://www.somesite.com/test.html" });
   const element = window.document.createElement("div");

@@ -186,10 +186,13 @@ export class HTMLIFrameElement extends HTMLElement {
       return null;
     }
     if (!this.#contentWindow) {
-      this.#contentWindow = new Window(this.srcdoc || "", this.src || "about:blank");
+      const frame = new Window(this.srcdoc || "", this.src || "about:blank");
       // A frame's documents lay out like its parent's.
-      this.#contentWindow._nativeLayout =
-        this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
+      frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
+      if (this.#showsInitialAboutBlank()) {
+        frame.document._completeInitialAboutBlank();
+      }
+      this.#contentWindow = frame;
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
     const frame = this.#contentWindow;
@@ -233,12 +236,20 @@ export class HTMLIFrameElement extends HTMLElement {
         this.dispatchEvent(new Event("load"));
       }
     };
-    const src = getAttributeOf(this, "src");
-    if (!hasAttributeOf(this, "srcdoc") && (src === null || src === "" || src === "about:blank")) {
+    if (this.#showsInitialAboutBlank()) {
       fireLoad();
       return;
     }
     this[NODE_DOCUMENT]._associatedWindow.setTimeout(fireLoad, 0);
+  }
+
+  /**
+   * Whether the frame keeps its initial about:blank document, with no srcdoc or src
+   * document to navigate to.
+   */
+  #showsInitialAboutBlank(): boolean {
+    const src = getAttributeOf(this, "src");
+    return !hasAttributeOf(this, "srcdoc") && (src === null || src === "" || src === "about:blank");
   }
 }
 
