@@ -1,0 +1,30 @@
+{
+ "task": "t537",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "5aa0e93",
+ "gate": "passed: full AGENTS.md gate plus the native-core-layout/native-core-package jobs (root package.json changed) and release:packages:pack on ff33f03 (data/gate1.log on the wip branch). Rebased over 4fdd36a (README-only) as 5aa0e93: code identical to ff33f03; reran fmt, docs:links and src/browser/index.test.ts (28 passed). /code-review medium: 4 important (stale setup-file tests; Windows path compare in fetchEntriesAhead; requested.clear() on the first entry; unconsumed ahead results kept on snapshot hits/reused files) and 2 nits (docs understated unused-prefetch cost; pack:js:check missing the entry), all fixed with regression tests.",
+ "summary": {
+  "profile": "c23f490, Preact browser mode, per-fetch trace in an instrumented install: Vitest's warm-modules snapshot had 0 hits (it holds only fs-module-cache files and externals; fsModuleCache is off by default and in both suites), so every module (~23 per file) was a serial server round trip: the runner fetches a module, evaluates it, then fetches its first import. The test file's entry (resolve + fetch, ~45 ms mean server transform) started only after all setup files, and this package's own inlined browser dist (setup.js graph) was also fetched serially before the bdd7af5 wrapper existed. Per file: fetch wait 89.5 ms (setup 19, collect 69 of collect's 91 ms).",
+  "change": "5aa0e93 perf(vitest): a first setup file (browser/fetch-ahead.ts) installs the rpc wrapper and resolves+fetches the later setup files and the test file at once (one-file workers only); every module the server returns as code has its static __vite_ssr_import__ imports fetched in parallel; the runner's fetch/resolve of a module is answered from the request already made (same id+environment, importer too for bare ids, not when the runner sends cached); a failed ahead request is redone with the runner's own args so errors are unchanged. bdd7af5's second snapshot kept. Drop-in: no option, no global, same pass/fail sets.",
+  "fetch_wait_and_wall": {
+   "preact_main_251ebfe": "parent 251ebfe (A2, A/A B2) vs ff33f03 (E2, = 5aa0e93 code), release --features layout binding md5 7cbd0135, warmup + 6 interleaved rounds: fetch wait 80.4 -> 49.7 ms/file (B2 80.5; collect 60.2 -> 13.6, setup 18.2 -> 34.5 as the entry transform moved into setup); wall median 13.68 -> 13.37 s (-2.3%; B2 13.93 s, so within the A/A spread here; 4/6 paired rounds faster, median -0.44 s); peak PSS 574 / 577 / 574.5 MB; 1485 passed on all sides.",
+   "preact_main_c23f490": "parent c23f490 (A, A/A B) vs c23f490 + change (E, pre-review version), binding md5 48df37ef, warmup + 6 rounds: fetch wait 89.5 -> 55.7 ms/file (B 91.7); wall 15.71 -> 14.92 s (-5.0%; B 16.28 s), E faster than A in 6/6 paired rounds; peak PSS 565.5 / 579.5 / 580.5 MB.",
+   "base_ui_solid_main_c23f490": "same run, warmup + 3 rounds: fetch wait 48.5 -> 40.5 ms/file (B 50.7; collect 41.8 -> 27.3); wall 225.7 / 238.9 / 232.4 s (A/B/E): no wall change resolvable; peak PSS 2337 / 2207 / 2169 MB; the same 6 failing tests on every native side (as at baseline)."
+  },
+  "ratio_vs_chromium": "Chromium/native-dom, one run each: Preact 251ebfe 0.811 -> 0.830 (A/A 0.797; Chromium 11.10 s); Preact c23f490 0.737 -> 0.776 (A/A 0.711; Chromium 11.58 s); base-ui-solid c23f490 0.952 / 0.900 (A/A) / 0.925 (Chromium 214.9 s).",
+  "screen": "base c23f490 vs head (pre-review code), 3 runs: only dist counters CHANGED (browser entries closure 76.1k -> 81.1k bytes, the added code); import-runtime, env-setup, retention counters within spread."
+ },
+ "follow_ups": [
+  "base-ui-solid's per-file cost is load, not fetch: summed setup 258 ms/file vs Chromium 49 ms, of which fetch wait is only 5-13 ms (matches t518's finding that @testing-library/dom and aria-query are required through Node's CJS loader uncached, ~95 ms/file). A code cache for Node-required externals or loading them through Vite is a separate task; both need a drop-in check (module instances, the V8 < 13.7 class hazard).",
+  "Preact's remaining fetch wait (~50 ms/file) is mostly the test file's own server transform, now overlapped with setup; with 4 workers the main process transforms serially, so the next lever there is server-side (fsModuleCache, which nativeDomBrowser can't turn on as a drop-in: it writes a persistent cache).",
+  "fetch-ahead only starts entries for one-file workers (default isolation); reused workers still get the parallel static-import fetches but not the early entry."
+ ],
+ "gotchas": [
+  "Vitest 5's file tasks carry setupFetchDuration/collectFetchDuration: a 20-line reporter (scripts/fetch-reporter.mjs on the wip branch) gives per-file fetch wait without patching Vitest.",
+  "A worker sets up its environment on Vitest's 'start' message, before the 'run' message names its test file: the environment can't start the test file's fetch; the first setup file is the earliest point.",
+  "This package's browser dist is inlined (fetched through Vite), so code that must run early has to be its own setup file: bundled into setup.js, it would run only after setup.js's whole import graph was fetched.",
+  "An A/B of a packages/vitest-only change can share one bench:real:install: copy the install and swap node_modules/@native-dom/vitest/dist in the top level and each suites/browser-<p> copy (fresh files, no in-place edits)."
+ ],
+ "wip_branch": "wip/perf-2-t537 (tip 3ab8e56: t537/ scripts, ab1/ab2 bm.jsonl + per-file fetch jsonl + compressed reports, traces, screen, gate log, NOTES.md)"
+}
