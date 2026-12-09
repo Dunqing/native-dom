@@ -169,38 +169,44 @@ impl LinkMirror {
 
     /// Whether the runtime pinned the node at `index`: it keeps the id without a wrapper.
     pub(crate) fn is_pinned(&self, index: usize) -> bool {
-        self.held_for(index).is_some_and(|chunk| {
-            let bit = index % LINK_CHUNK_NODES;
-            chunk.read(HELD_WORDS + bit / 32) & (1 << (bit % 32)) != 0
-        })
+        self.held_bit(index, HELD_WORDS)
     }
 
     /// Whether the node at `index` has a wrapper mark.
     pub(crate) fn is_wrapped(&self, index: usize) -> bool {
-        self.held_for(index).is_some_and(|chunk| {
-            let bit = index % LINK_CHUNK_NODES;
-            chunk.read(bit / 32) & (1 << (bit % 32)) != 0
-        })
+        self.held_bit(index, 0)
     }
 
     /// Whether the runtime holds the wrapper of the node at `index` weakly, in a group.
     pub(crate) fn is_grouped(&self, index: usize) -> bool {
+        self.held_bit(index, GROUPED_OFFSET)
+    }
+
+    /// The bit of the node at `index` in the held-mark words starting at `offset`.
+    fn held_bit(&self, index: usize, offset: usize) -> bool {
         self.held_for(index).is_some_and(|chunk| {
             let bit = index % LINK_CHUNK_NODES;
-            chunk.read(GROUPED_OFFSET + bit / 32) & (1 << (bit % 32)) != 0
+            chunk.read(offset + bit / 32) & (1 << (bit % 32)) != 0
         })
+    }
+
+    /// Clears the bits of the node at `index` in the held-mark words starting at each
+    /// of `offsets`.
+    fn clear_held_bits(&self, index: usize, offsets: &[usize]) {
+        if let Some(chunk) = self.held_for(index) {
+            let bit = index % LINK_CHUNK_NODES;
+            let mask = !(1 << (bit % 32));
+            for &offset in offsets {
+                let word = offset + bit / 32;
+                chunk.write(word, chunk.read(word) & mask);
+            }
+        }
     }
 
     /// Clears the wrapper and group marks of the node at `index`, whose wrapper was
     /// collected.
     pub(crate) fn clear_wrapped(&self, index: usize) {
-        if let Some(chunk) = self.held_for(index) {
-            let bit = index % LINK_CHUNK_NODES;
-            let mask = !(1 << (bit % 32));
-            chunk.write(bit / 32, chunk.read(bit / 32) & mask);
-            let grouped = GROUPED_OFFSET + bit / 32;
-            chunk.write(grouped, chunk.read(grouped) & mask);
-        }
+        self.clear_held_bits(index, &[0, GROUPED_OFFSET]);
     }
 
     /// Zeroes a freed slot's links and held marks.
@@ -211,15 +217,7 @@ impl LinkMirror {
                 chunk.write(base + slot, 0);
             }
         }
-        if let Some(chunk) = self.held_for(index) {
-            let bit = index % LINK_CHUNK_NODES;
-            let mask = !(1 << (bit % 32));
-            chunk.write(bit / 32, chunk.read(bit / 32) & mask);
-            chunk.write(
-                HELD_WORDS + bit / 32,
-                chunk.read(HELD_WORDS + bit / 32) & mask,
-            );
-        }
+        self.clear_held_bits(index, &[0, HELD_WORDS]);
     }
 
     /// The held-mark chunk `chunk`, allocated on first use.
