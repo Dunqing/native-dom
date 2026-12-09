@@ -1,3 +1,5 @@
+import http from "node:http";
+import https from "node:https";
 import { setFlagsFromString } from "node:v8";
 import { createContext, runInContext, runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -544,6 +546,54 @@ describe("@native-dom/jest-environment", () => {
       )
     ).toEqual([false, false, false, false]);
     await second.teardown();
+  });
+
+  it("undoes a file's patches to Node's http and https modules", async () => {
+    // Every file of a worker shares Node's built-in modules. nock replaces these members in
+    // each file that loads it and calls the ones it found, so without the restore each
+    // file's patch keeps the previous file's, and with them every earlier file's context.
+    const members = [http, https].flatMap((module) =>
+      (["request", "get"] as const).map((name) => [module, name] as const)
+    );
+    const originals = [http.ClientRequest, ...members.map(([module, name]) => module[name])];
+    try {
+      const patch = await (async (): Promise<WeakRef<Function>> => {
+        const environment = createEnvironment();
+        await environment.setup();
+        const request = run<(modules: object[]) => Function>(
+          environment,
+          `(([http, https]) => {
+             const { ClientRequest } = http;
+             http.ClientRequest = function (...args) { return new ClientRequest(...args); };
+             for (const module of [http, https]) {
+               const { request, get } = module;
+               module.request = (...args) => request(...args);
+               module.get = (...args) => get(...args);
+             }
+             http.fileAgent = {};
+             return http.request;
+           })`
+        )([http, https]);
+        const patchRequest = new WeakRef(request);
+        await environment.teardown();
+        return patchRequest;
+      })();
+      [http.ClientRequest, ...members.map(([module, name]) => module[name])].forEach(
+        (member, index) => expect(member).toBe(originals[index])
+      );
+      expect(Object.hasOwn(http, "fileAgent")).toBe(false);
+      for (let collection = 0; collection < 2; collection++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        collectGarbage({ type: "major" });
+      }
+      expect(patch.deref()).toBeUndefined();
+    } finally {
+      Reflect.deleteProperty(http, "fileAgent");
+      http.ClientRequest = originals[0] as typeof http.ClientRequest;
+      members.forEach(([module, name], index) => {
+        (module as Record<string, unknown>)[name] = originals[index + 1];
+      });
+    }
   });
 
   it("doesn't keep the worker's first window alive", async () => {

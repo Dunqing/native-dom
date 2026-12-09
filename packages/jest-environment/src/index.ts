@@ -1,3 +1,5 @@
+import http from "node:http";
+import https from "node:https";
 import { setFlagsFromString } from "node:v8";
 import { TestEnvironment } from "jest-environment-node";
 import {
@@ -190,6 +192,17 @@ export default class NativeDomEnvironment extends TestEnvironment {
  * join the baseline. A few constructors are made per window (`Audio`, `Image`,
  * `DOMParser`, …) and close over its document; the second setup drops what isn't in its
  * own globals, so the baseline doesn't keep the first window and its file alive.
+ *
+ * Jest gives each file a new module registry but Node's built-in modules are the worker's,
+ * so `require("http")` in every file returns the same object. HTTP mocking libraries
+ * replace its members: nock sets `http.ClientRequest`, `request` and `get` (and https's)
+ * and calls the ones it found, so each file's nock keeps the previous file's, and the
+ * chain keeps every file that loaded it. The `http` and `https` modules join the baseline,
+ * so each file's nock starts from Node's own. The baseline is what the first native-dom
+ * file found, so a patch a file of another environment left in the same worker before it
+ * stays. `http.globalAgent` is an accessor, so assigning it isn't undone, and other
+ * built-ins aren't covered: no measured suite's files patch them (docs/design/defaults.md,
+ * "Jest built-in module restore").
  */
 let interfaceBaseline: Map<object, Map<PropertyKey, PropertyDescriptor>> | null = null;
 let interfaceBaselineShared = false;
@@ -264,7 +277,10 @@ function sameDescriptor(current: PropertyDescriptor, original: PropertyDescripto
   );
 }
 
-/** The interface objects a file can patch: the window's classes and the worker's typed arrays. */
+/**
+ * The shared objects a file can patch: the window's classes, the worker's typed arrays and
+ * Node's `http` and `https` modules.
+ */
 function interfaceTargets(global: object, globals: ReadonlyMap<string, unknown>): Set<object> {
   const targets = new Set<object>();
   const add = (target: unknown) => {
@@ -292,6 +308,8 @@ function interfaceTargets(global: object, globals: ReadonlyMap<string, unknown>)
     // %TypedArray%, where polyfills of the methods every typed array shares go.
     addClass(Object.getPrototypeOf(shared.Uint8Array));
   }
+  add(http);
+  add(https);
   return targets;
 }
 

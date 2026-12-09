@@ -624,8 +624,8 @@ binding without layout; live heap after a major collection per worker, then fini
 contexts alive after one), 883379f without the flag 1583/1611 MB and 28/26 contexts, with
 the flag 939/804 MB and 18/16; the fix without the flag 1204/1053 and 1041/959 MB (two runs)
 and 13-24 contexts, the fix with the flag 865/976 MB. Most contexts the fixed build still
-keeps are held by Mattermost's own patches of Node's shared `http` and `fs` modules (nock's
-`ClientRequest`, graceful-fs), with or without the flag (t482).
+keeps were held by nock's patches of Node's shared `http` and `https` modules, with or
+without the flag; teardown now undoes those ("Jest built-in module restore").
 
 Full suites, one container and one install of 74c55c4 (main 1e80a60 plus t478), default
 workers (3 on 4 cores), the flag preloaded with `v8.setFlagsFromString` on one side, runs
@@ -649,6 +649,49 @@ keeps the heap as a regular collection left it. The Jest test of this path
 (`packages/jest-environment/src/index.test.ts`) didn't reproduce the retention on Node 22.23
 or 24.22, so `html-element.test.ts` also checks that the element prototypes have no own
 `dispatchEvent`, as in Chromium.
+
+## Jest built-in module restore
+
+`@native-dom/jest-environment` adds Node's `http` and `https` module objects to the
+baseline its teardown restores (the interface baseline in
+`packages/jest-environment/src/index.ts`): a member a file replaced goes back, one it
+added is removed, one it deleted comes back. Jest gives each file a new module registry,
+but `require("http")` returns the worker's one module in every file. nock replaces
+`http.ClientRequest`, `request` and `get` and `https.request` and `get` in each file that
+loads it, and its replacements call the members they found, so each file's nock kept the
+previous file's, and the chain kept every such file's context. After the restore, each
+file's nock starts from Node's own. jest-environment-jsdom doesn't do this (Node's
+modules are shared under it too); it goes beyond parity for memory, and only undoes what a
+finished file left behind. Taken in t482 on the user's request ("yes, file the built-in
+modules restore as a board task").
+
+What files patch, from a probe environment that diffs the own property descriptors of
+every built-in module (and its exported classes' prototypes) at each teardown
+(`research/t482` on `wip/perf-2-t482`): on t464's 300-file Mattermost slice, in workers and
+in band, files change only nock's five members, through 7 nock installs (2 and 5 per
+worker with two workers); no file changes `fs`, which t478's snapshot attributed contexts
+to through graceful-fs. The worker's `process`
+gets `emit`, `cwd` and `chdir` from Jest's own modules, not from files (a file sees a copy
+of `process`). Full Mantine: no file changes a built-in. So other modules aren't covered;
+add one when a suite's files are measured patching it. Not covered either: a setter that
+keeps its value inside Node (`http.globalAgent = agent`), changes inside a member
+(`http.globalAgent.maxSockets`), and a patch a file of another environment left in the same
+worker before the first native-dom file, which the baseline then records.
+
+Numbers, release binding without layout, Node 22.23, main 1420438 against it plus the
+change (one container, packed once per side and installed before each run):
+
+- Slice, two workers, a full `gc()` after each file's teardown (the probe's), mean over
+  files per worker: native contexts alive 7.7 and 8.4 without, 5.4 and 5.0 with; live heap
+  517 and 476 MB without, 390 and 324 MB with. Pass counts equal (4480 passed, the 2 known
+  `file_actions` failures).
+- Full Mattermost, default workers (3 on 4 cores), alternated after a discarded warmup;
+  peak tree PSS, largest process, wall: without 5347 and 5271 MB, 2211 and 2027 MB, 547 and
+  459 s; with 3947 and 4082 MB, 1407 and 1497 MB, 508 and 470 s. About 1.3 GB (25%) less
+  peak PSS, wall within noise; 18537/18605 on every run, the same AppsForm test failing on
+  both sides.
+- Full Mantine, three alternated pairs: without 2065, 2071 and 1964 MB, 94, 88 and 107 s;
+  with 1937, 2083 and 2037 MB, 87, 86 and 92 s. No difference; 15351/17275 on every run.
 
 ## Jest export conditions
 
