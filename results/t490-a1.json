@@ -1,0 +1,14 @@
+{
+  "task": "t490",
+  "status": "landed",
+  "sha": "37999d9",
+  "gate": "passed on 37999d9 (full AGENTS.md gate plus release:packages:pack); WPT html/semantics/forms + css/cssom 5687/6846, 0 unexpected (on 504d908, pre-rebase, same change); happy-dom upstream 5076/5463 pass, 387 expected-fail, no new failures; svelte suite with the spread-element-input-select entry removed: exit 0, 8649/8805, 116 known failures (5 runs, release binding, 504d908)",
+  "summary": "WebIDL @@iterator for indexed-getter interfaces that lacked one: HTMLSelectElement and HTMLFormElement (iterate their options/elements collection, live, past the 256 indexed accessors; so not Array.prototype.values by identity, labeled in html-helpers.ts), CSSKeyframesRule (iterates its keyframes; it has no indexed getter yet), MimeTypeArray, PluginArray and Plugin (Array.prototype.values). Regression tests in forms.test.ts, cssom.test.ts, window.test.ts. Svelte known-failure entry removed. Storage and TimeRanges correctly stay non-iterable. /code-review medium: applied the label, _rules read and option-typed iterator; declined routing select through NodeCollection._values (its iterator isn't an Array Iterator).",
+  "gotchas": [
+    "Follow-ups found, not fixed (outside one finding): CSSKeyframesRule has no indexed getter (rule[0] undefined; Chromium returns the keyframe); location.ancestorOrigins is missing (Chromium: DOMStringList); navigator.plugins/mimeTypes are empty (Chromium 158 lists 5 PDF plugins); TouchList's @@iterator is a generator, not Array.prototype.values; select/form indexed accessors stop at index 255.",
+    "jest-environment and vitest tests read @native-dom/runtime from dist: after a rebase that brings in runtime changes, run pnpm -w build before pnpm -w test or new main tests fail (seen with 5847510's Blob test).",
+    "animations.test.ts 'keeps the timeline's time through a frame's callbacks' flaked once in pnpm -w test (2.27e-13 vs 0); passed 5/5 on rerun.",
+    "A gate run as `( set -e; ... ) > log` let pnpm -w check failures through; check each step's exit code explicitly."
+  ],
+  "wip_branch": "wip/perf-2-t490"
+}
