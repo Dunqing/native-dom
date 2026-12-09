@@ -1,0 +1,19 @@
+{
+  "task": "t488",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5847510 fix(runtime): make Node's Blob and File instances of the window's; 2a8e872 test(bench): drop the Blob identity known failures (on a1309d8)",
+  "gate": "Full AGENTS.md gate passed on eae93c6 (same source as the landed commits; on d15b0b3), including the layout build and package tests and release:packages:pack. The rebase onto a1309d8 brought in d4f7233, cc6c6c4 and a1309d8, none touching these files: pnpm -w check, pnpm -w build and the runtime platform/register/forms, jest-environment and vitest package tests passed again (85, 31, 112) before the push. happy-dom upstream on eae93c6: 211 files, 5079/5463 pass, 384 expected-fail, none unexpected. WPT not run: the manifest has no FileAPI folder. Real-world on eae93c6 (release binding, native-dom only, 1 run each, known-failure entries removed): react-hook-form exit 0, 2006/2012, 6 known skipped (the 8 Blob tests pass); element-web exit 0, 8324/8475, 128 known + 1 accepted (attachUrlPreviews passes); mattermost exit 0, 18537/18605; mantine exit 0, 15351/17275. /code-review medium twice (full diff, then the rework); fixes below.",
+  "summary": "Reproduced both on d15b0b3: under Jest a test file's Blob/File were Node's globals (jest-environment and register() only install window members the global lacks), so the window's FormData stored them as '[object Blob]'/'[object File]'; everywhere, Node's Response/Request blob() returned Node's Blob, not instanceof the window's Blob. Fix in platform/file.ts: the window's Blob and File count Node's as instances via Symbol.hasInstance (subclasses keep the ordinary check), and the window's File now extends Node's File, so name/lastModified stay prototype getters (an intermediate version with own data properties broke react-hook-form's getValues toEqual on two Files, as review round 2 predicted). FormData (form-data.ts) stores Node's Blob/File as the window's File, keeping lastModified on rename (Chromium 158 checked). register-globals.ts installs Blob and File in createWindowGlobals, so Jest and register() give test files the window's, as Vitest did. File constructor matches Chromium 158: lastModified as long long, null options accepted, 'Failed to construct 'File': 2 arguments required' TypeError. Decision recorded in docs/design/defaults.md 'One Blob', including the accepted cost: Object.getPrototypeOf(File) is Node's File, not the window's Blob. Regression tests: runtime file.test.ts, jest-environment index.test.ts, vitest index.test.ts (each failed before the fix). Known-failure groups removed from react-hook-form.json and element-web.json.",
+  "follow_ups": [
+    "Not done, documented in defaults.md 'One Blob': Response/Request blob() and fetch() still return Node's Blob, so blob().constructor !== Blob and toStrictEqual against a window Blob fails; doing it means wrapping undici's Response (fetch results, clone(), static methods).",
+    "Node's structuredClone (and the window's, which uses it) turns any File into a plain Blob; Chromium keeps the File. Pre-existing on main.",
+    "Pre-existing (review): new FormData(form) pushes input.files / ElementInternals setFormValue entries without normalizing, so a Node File set there stays Node's File."
+  ],
+  "gotchas": [
+    "Editing the checkout while bench:real:raw runs makes later suites refuse the install; stop the run before editing, or use a worktree.",
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json (timestamp and a timing value); revert it unless the change is meant to update the report.",
+    "Chromium checks run quickly with the preinstalled Playwright (require('playwright'), chromium.launch()), version 158.0.8127.88."
+  ],
+  "wip_branch": "wip/perf-2-t488 and wip/perf-2-t488-r2; both superseded by main, can be deleted"
+}
