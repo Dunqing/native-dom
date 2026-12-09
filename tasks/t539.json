@@ -1,0 +1,12 @@
+{
+  "id": "t539",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t533"
+  ],
+  "files": [
+    "packages/runtime build (bundle split), packages/runtime/src/ cold features"
+  ],
+  "brief": "User decision 2026-12-09 ~10:05, quoted: \"yes, queue 1 and 3+4 now, 2 after t533\" (after \"need to find other optimizations\"; drop-in only: no user-visible behavior change, no change users must make; realm-per-file and reuseWorkers are out). Item 2: split the runtime bundle so cold features (editing, svg, media, XHR/WebSocket, observers, ...) load on first use instead of being evaluated for every file. The bundle grew 1.13 -> 1.59 MB and its top-level evaluation (11.8 ms/worker at t516) tracks it. Build on t533's result (results/t533-a1.json): start from what t533 made lazy and measured. Keep the code cache effective for the split pieces. Measure per-file cost with t516's method plus Preact (browser) and vueuse (Node) wall vs the parent; also check a test that touches every feature doesn't get slower overall. Rules: docs/design/performance.md (screen first; time only what the screen can't see), AGENTS.md \"Performance measurements\" (release --features layout binding, interleaved rounds, A/A control, same-run comparisons, commit and build per number), default isolation only, memory-first (no retained-bytes or peak PSS regression), no observable behavior change (globals, descriptors, timing order). Land each verified gain on main yourself; full gate; /code-review medium; commit as Dunqing."
+}

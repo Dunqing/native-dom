@@ -1,0 +1,11 @@
+{
+  "id": "t538",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/host-globals.ts, register-globals.ts, window-options.ts (lazy host globals)",
+    "packages/vitest/src/browser/ (code cache)"
+  ],
+  "brief": "User decision 2026-12-09 ~10:05, quoted: \"yes, queue 1 and 3+4 now, 2 after t533\" (after \"need to find other optimizations\"; drop-in only: no user-visible behavior change, no change users must make; realm-per-file and reuseWorkers are out). Items 3+4. (3) Lazy host globals: register()/the Jest window read BroadcastChannel/MessageChannel/MessagePort/WebSocket/fetch through additionalWindowGlobalNames and load undici per process (host-globals estimate ~20 ms; t505 follow-up), and workers pay a 5-7 ms exit-time full GC once undici or webstreams are loaded (t516 follow-up 2). Install them as lazy accessors that load on first use, keeping the same descriptors as seen by tests (check with a descriptor dump before/after) in Node mode and browser mode. (4) Code cache for native-dom's own browser modules: t516's prototype vm code cache took the inlined browser setup graph from 9.9 to ~6 ms per worker (results/t516-a1.json follow_ups[3]); cache what native-dom owns (@native-dom/vitest/browser and the runtime pieces it loads), safely keyed and invalidated. Measure per-file cost with t516's method plus Preact (browser) and vueuse (Node) wall vs the parent. Rules: docs/design/performance.md (screen first; time only what the screen can't see), AGENTS.md \"Performance measurements\" (release --features layout binding, interleaved rounds, A/A control, same-run comparisons, commit and build per number), default isolation only, memory-first (no retained-bytes or peak PSS regression), no observable behavior change (globals, descriptors, timing order). Land each verified gain on main yourself; full gate; /code-review medium; commit as Dunqing."
+}
