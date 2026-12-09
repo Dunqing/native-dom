@@ -538,3 +538,10 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - Optional (only if a real project hits it): land e237a86 (keyword maps) and 93191e6 (StaticRangeInit conversion) from wip/perf-2-t524; both passed the full gate and WPT with 6aed6c9's parent fix.
 - Pre-existing (review): DOMTokenList.forEach and NodeList.forEach replace an undefined/null thisArg with the window, so a strict-mode callback sees window (Chromium: undefined / null).
 - Pre-existing (review): Range/StaticRange Node checks duck-type nodeType, so {nodeType: 1} passes where Chromium throws.
+
+## From t522, 2026-12-09
+
+- Pre-existing: an element in a connected shadow tree that gets an id through setAttribute becomes a window named candidate (element.ts installs on isConnected, which is shadow-including), so `"id" in window` is true though the lookup excludes shadow trees, and removing its host leaves the name (the removal walk doesn't enter shadow roots). Install names only for document-tree elements.
+- Without external buffers (Electron) removedWindowNamesFlag is null, so every mutation in a document with a named element calls takeLostWindowNames (one napi call per bump). Mutation calls could report a pending flag instead if Electron matters.
+- Removal of a non-leaf subtree from a detached parent in a watched document now walks to the root (is_connected) first; no screen or timing was run (a behavior fix with no allocation on that path). Worth a bench screen if removal-heavy suites move.
+- The cross-realm-callback-report-exception named subtests (dom/nodes MutationObserver, custom-elements, intersection-observer, resize-observer) ran but failed in this container, so they're recorded under fail; t512/t524 reported them passing. Check whether they flip between runs or environments.
