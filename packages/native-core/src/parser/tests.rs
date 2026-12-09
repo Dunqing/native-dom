@@ -929,3 +929,46 @@ fn the_parser_fills_selectedcontent_from_the_selected_option() {
     assert_eq!(contents("e"), vec!["A"]);
     assert_eq!(contents("f"), vec![""]);
 }
+
+/// insertAdjacentHTML and outerHTML parse into a fragment script never sees: once emptied
+/// into the document it is freed with what it inserted, so a body filled by many such calls
+/// and emptied gives its whole arena back, as one filled by a single call does.
+#[test]
+fn html_insertion_fragments_are_freed() {
+    for replace in [false, true] {
+        let mut store = crate::DocumentStore::new();
+        store.link_chunk(0);
+        store.enable_node_freeing();
+        let body = store.body();
+        let start = store.arena_len();
+        let markup = "<b></b>".repeat(100);
+        for _ in 0..50 {
+            if replace {
+                let placeholder = store.create_element("i");
+                store.append_child(body, placeholder).unwrap();
+                assert!(
+                    replace_with_html_fragment(&mut store, placeholder, &markup, "body").unwrap()
+                );
+            } else {
+                insert_html_fragment(&mut store, body, None, &markup, "body").unwrap();
+            }
+        }
+        assert_eq!(store.children(body).unwrap().len(), 5000);
+        store.clear_children(body).unwrap();
+        store.reclaim_detached();
+        assert_eq!(store.live_slot_count(), start, "replace: {replace}");
+        assert_eq!(store.arena_len(), start, "replace: {replace}");
+    }
+
+    // A failed insertion leaves the parsed nodes in the fragment, which go with it.
+    let mut store = crate::DocumentStore::new();
+    store.link_chunk(0);
+    store.enable_node_freeing();
+    let body = store.body();
+    let elsewhere = store.create_element("i");
+    let start = store.live_slot_count();
+    assert!(insert_html_fragment(&mut store, body, Some(elsewhere), "<b>x</b>", "body").is_err());
+    assert!(store.live_slot_count() > start);
+    store.reclaim_detached();
+    assert_eq!(store.live_slot_count(), start);
+}

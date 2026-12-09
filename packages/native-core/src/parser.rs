@@ -117,7 +117,10 @@ pub fn create_html_fragment(
     }
     // A fragment isn't in the document: its parse leaves the document's pointers as they
     // were.
-    parse_fragment_into(store, fragment, html, context)?;
+    if let Err(error) = parse_fragment_into(store, fragment, html, context) {
+        release_parse_fragment(store, fragment);
+        return Err(error);
+    }
     Ok(fragment)
 }
 
@@ -162,6 +165,7 @@ pub fn insert_html_fragment(
     let fragment = store.create_document_fragment();
     let result = parse_fragment_into(store, fragment, html, context)
         .and_then(|()| store.insert_document_fragment(parent, fragment, reference));
+    release_parse_fragment(store, fragment);
     refresh_pointers_after_insertion(store, parent);
     result
 }
@@ -182,16 +186,38 @@ pub fn replace_with_html_fragment(
         None
     } else {
         let fragment = store.create_document_fragment();
-        parse_fragment_into(store, fragment, html, context)?;
+        if let Err(error) = parse_fragment_into(store, fragment, html, context) {
+            release_parse_fragment(store, fragment);
+            return Err(error);
+        }
         Some(fragment)
     };
-    let reference = store.node(node)?.next_sibling;
-    store.remove_child(parent, node)?;
+    let result = store
+        .node(node)
+        .map(|node| node.next_sibling)
+        .and_then(|reference| {
+            store.remove_child(parent, node)?;
+            match fragment {
+                Some(fragment) => store.insert_document_fragment(parent, fragment, reference),
+                None => Ok(true),
+            }
+        });
     if let Some(fragment) = fragment {
-        store.insert_document_fragment(parent, fragment, reference)?;
+        release_parse_fragment(store, fragment);
     }
+    result?;
     refresh_pointers_after_insertion(store, parent);
     Ok(true)
+}
+
+/// Records a fragment a parse made that no script will reach, for freeing
+/// (docs/design/node-lifetime.md): the one `insert_html_fragment` and
+/// `replace_with_html_fragment` empty into the parent, or any of them left with its children
+/// when the parse or the insertion failed. It is a parentless root nothing else records,
+/// which would otherwise stay in the arena for the document's life and stop the free slots
+/// after it from being given back.
+fn release_parse_fragment(store: &mut DocumentStore, fragment: NodeId) {
+    store.note_parser_roots(std::iter::once(fragment.index()));
 }
 
 fn parse_options(scripting: bool, quirks: bool) -> ParseOpts {
