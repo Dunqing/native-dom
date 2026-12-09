@@ -764,11 +764,10 @@ impl<'a> El<'a> {
 
 /// The shadow host of the shadow tree that holds `id`, if any.
 fn containing_shadow_host(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
-    let mut current = id;
-    while let Some(parent) = store.node(current).ok()?.parent {
-        current = parent;
-    }
-    store.shadow_host_of(current)
+    store
+        .root_node(id)
+        .ok()
+        .and_then(|root| store.shadow_host_of(root))
 }
 
 fn namespace_uri(namespace: ElementNamespace) -> &'static str {

@@ -371,10 +371,7 @@ impl DocumentStore {
 
     /// The shadow root whose tree holds `id`, if any.
     fn containing_shadow_root(&self, id: NodeId) -> Option<NodeId> {
-        let mut root = id;
-        while let Some(parent) = self.node(root).ok()?.parent {
-            root = parent;
-        }
+        let root = self.root_node(id).ok()?;
         self.shadow_hosts.contains_key(&root).then_some(root)
     }
 

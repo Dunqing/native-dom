@@ -312,10 +312,7 @@ impl DocumentStore {
     /// when the slot isn't in a shadow tree or nothing is assigned to it.
     /// Manual slot assignment is not supported, as in the style engine.
     fn slot_assigned_nodes(&self, slot: NodeId, element: &ElementData) -> Option<Vec<NodeId>> {
-        let mut root = slot;
-        while let Some(parent) = self.node(root).ok()?.parent {
-            root = parent;
-        }
+        let root = self.root_node(slot).ok()?;
         let host = self.shadow_host_of(root)?;
         let name = element.attributes.get("name").unwrap_or("");
         let slot_name = |id: NodeId| match &self.node(id).ok()?.kind {

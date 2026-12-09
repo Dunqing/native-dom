@@ -93,7 +93,7 @@ impl DocumentStore {
             let is_connected = match connected.get(&root) {
                 Some(&known) => known,
                 None => {
-                    let known = self.tree_is_connected(root);
+                    let known = self.is_connected(root).unwrap_or(false);
                     connected.insert(root, known);
                     known
                 }
@@ -111,23 +111,6 @@ impl DocumentStore {
         let changed = changed_trees(&self.sheet_owners.last, &current);
         self.sheet_owners.scratch = std::mem::replace(&mut self.sheet_owners.last, current);
         changed
-    }
-
-    /// Whether `root`, the root of a tree, is the document or a shadow root whose host is
-    /// connected.
-    fn tree_is_connected(&self, mut root: NodeId) -> bool {
-        loop {
-            if root == self.document_node {
-                return true;
-            }
-            let Some(mut node) = self.shadow_host_of(root) else {
-                return false;
-            };
-            while let Some(parent) = self.node(node).ok().and_then(|data| data.parent) {
-                node = parent;
-            }
-            root = node;
-        }
     }
 }
 

@@ -1343,11 +1343,7 @@ impl DocumentStore {
     /// Whether `id` is inside a template element's contents, whose document
     /// has no browsing context: custom elements there are never upgraded.
     pub fn is_in_template_contents(&self, id: NodeId) -> bool {
-        let mut current = id;
-        while let Some(parent) = self.node(current).ok().and_then(|node| node.parent) {
-            current = parent;
-        }
-        self.template_contents.contains_key(&current)
+        self.is_template_content(self.root_node(id).unwrap_or(id))
     }
 
     pub(crate) fn set_template_content(

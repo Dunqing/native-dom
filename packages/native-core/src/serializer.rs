@@ -235,14 +235,7 @@ fn scripting_enabled_for(store: &DocumentStore, id: NodeId) -> bool {
     if !store.scripting {
         return false;
     }
-    let mut current = id;
-    while let Ok(node) = store.node(current) {
-        match node.parent {
-            Some(parent) => current = parent,
-            None => break,
-        }
-    }
-    !store.is_template_content(current)
+    !store.is_template_content(store.root_node(id).unwrap_or(id))
 }
 
 /// The tag name to write. Element names are stored lowercase, so SVG names that
