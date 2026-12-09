@@ -500,6 +500,8 @@ enableComputedDeclarations(computedStyleFor, usedStyleValue);
 
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
+  /** The named properties objects of environment globals (`_installNamedPropertiesObject`). */
+  #namedPropertiesObjects: Set<{ add(name: string): void; reset(): void }> | null = null;
   /** Callbacks waiting for the next animation frame, by handle, in request order. */
   readonly #animationFrames = new Map<number, (time: number) => void>();
   #cancelAnimationFrameTask: (() => void) | null = null;
@@ -1829,39 +1831,105 @@ export class Window extends EventTarget {
   /**
    * Gives `global`, a test environment's global that this window's properties were
    * copied onto, the window's named properties: a named properties object, as the HTML
-   * Standard's, between the global and its prototype. Bare identifiers and `global[name]`
-   * then find elements by id or name live, including after removal and renaming, with no
-   * work per inserted element. A name the global has itself shadows it, as an own
-   * property of the window does. Returns a function that restores the prototype.
+   * Standard's, between the global and its prototype. It has an accessor for each name an
+   * element of the document has had as an id or exposed name and for each frame index,
+   * added as the document first sees the name; the accessor looks the name up when read,
+   * so bare identifiers and `global[name]` find elements live, including after renaming.
+   * A name no element has had isn't on it, so assigning it in strict code throws a
+   * ReferenceError, as in Chromium. A Proxy would answer `in` for removed names too,
+   * but V8 doesn't call a `has` trap in the global's prototype chain for an assignment
+   * to an undeclared name, so every such assignment would create a global. A name the
+   * global has itself shadows it, as an own property of the window does. Returns a
+   * function that restores the prototype.
    */
   _installNamedPropertiesObject(global: object): () => void {
     const previous = Reflect.getPrototypeOf(global);
-    const target: object = Object.create(previous);
+    const namedProperties: Record<string, unknown> = Object.create(previous);
+    // V8 copies a fast-mode prototype's property table on every addition; deleting a
+    // property first switches it to dictionary mode, where each name is cheap to add.
+    namedProperties.__nativeDomDictionaryMode = true;
+    delete namedProperties.__nativeDomDictionaryMode;
     // A window's indexed properties (its child navigables) come before its named ones.
-    const named = (key: string | symbol): unknown =>
-      typeof key !== "string"
-        ? undefined
-        : (this._indexedFrame(key) ?? this.document._windowNamedValue(key));
-    const namedProperties = new Proxy(target, {
-      // `in` counts the frames without making their windows.
-      has: (target, key) =>
-        (typeof key === "string" && isFrameIndex(key)
-          ? Number(key) < childFrameElements(this).length
-          : named(key) !== undefined) || Reflect.has(target, key),
-      get: (target, key, receiver) => named(key) ?? Reflect.get(target, key, receiver),
-      getOwnPropertyDescriptor: (target, key) => {
-        const value = named(key);
-        return value === undefined
-          ? Reflect.getOwnPropertyDescriptor(target, key)
-          : { value, writable: true, enumerable: false, configurable: true };
+    const named = (key: string): unknown =>
+      this._indexedFrame(key) ?? this.document._windowNamedValue(key);
+    const add = (name: string): void => {
+      if (Object.hasOwn(namedProperties, name)) {
+        return;
       }
-    });
+      Object.defineProperty(namedProperties, name, {
+        configurable: true,
+        enumerable: false,
+        get(this: object): unknown {
+          const value = named(name);
+          return value !== undefined || previous === null
+            ? value
+            : Reflect.get(previous, name, this);
+        },
+        // As the HTML Standard's named properties object, whose named properties are
+        // data properties: assigning one gives the receiver its own property.
+        set(this: object, value: unknown): void {
+          if (named(name) === undefined && previous !== null) {
+            Reflect.set(previous, name, value, this);
+            return;
+          }
+          Object.defineProperty(this, name, {
+            configurable: true,
+            enumerable: true,
+            writable: true,
+            value
+          });
+        }
+      });
+    };
+    // The names of the window's document and its frames' indices.
+    const reset = (): void => {
+      for (const name of Object.getOwnPropertyNames(namedProperties)) {
+        delete namedProperties[name];
+      }
+      for (const name of this.document._windowNamedCandidates()) {
+        add(name);
+      }
+      for (let index = childFrameElements(this).length - 1; index >= 0; index--) {
+        add(String(index));
+      }
+    };
+    const entry = { add, reset };
+    (this.#namedPropertiesObjects ??= new Set()).add(entry);
+    reset();
     Reflect.setPrototypeOf(global, namedProperties);
     return () => {
+      this.#namedPropertiesObjects?.delete(entry);
       if (Reflect.getPrototypeOf(global) === namedProperties) {
         Reflect.setPrototypeOf(global, previous);
       }
     };
+  }
+
+  /**
+   * Adds `name`, a name an element of the document now has or an index of a child
+   * navigable, to the named properties objects of the environment globals.
+   */
+  _addNamedPropertyName(name: string): void {
+    const objects = this.#namedPropertiesObjects;
+    if (objects !== null) {
+      for (const { add } of objects) {
+        add(name);
+      }
+    }
+  }
+
+  /**
+   * Sets the named properties objects' names back to those of the window's document, as a
+   * document resets its names. A document that isn't the window's (one replaced by
+   * navigation) may have added names that nothing else removes.
+   */
+  _resetNamedPropertyNames(): void {
+    const objects = this.#namedPropertiesObjects;
+    if (objects !== null) {
+      for (const { reset } of objects) {
+        reset();
+      }
+    }
   }
 
   /**
@@ -1886,6 +1954,7 @@ export class Window extends EventTarget {
       if (Object.getOwnPropertyDescriptor(this, index)?.get !== descriptor.get) {
         Object.defineProperty(this, index, descriptor);
       }
+      this._addNamedPropertyName(String(index));
     }
   }
 

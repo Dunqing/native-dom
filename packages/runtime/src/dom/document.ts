@@ -407,8 +407,8 @@ export class Document extends Node {
   /**
    * Every name an element in this document has had as an id or exposed name while
    * connected, whether or not the window got a property for it: the names the
-   * environment global's named properties object (`installWindowNamedPropertiesObject`)
-   * looks up. A superset; the lookup reads the tree.
+   * environment global's named properties object (`_installNamedPropertiesObject`)
+   * has accessors for. A superset; the lookup reads the tree.
    */
   readonly #windowNamedCandidates = new Set<string>();
   /** The candidates that came from a `name` attribute, which the lookup also checks. */
@@ -3218,7 +3218,10 @@ export class Document extends Node {
     if (fromNameAttribute) {
       this.#windowNameAttributeNames.add(property);
     }
-    this.#windowNamedCandidates.add(property);
+    if (!this.#windowNamedCandidates.has(property)) {
+      this.#windowNamedCandidates.add(property);
+      this._associatedWindow._addNamedPropertyName(property);
+    }
     if (this.#windowNamedProperties.has(property)) {
       return;
     }
@@ -3303,6 +3306,14 @@ export class Document extends Node {
     this.#windowNamedProperties.clear();
     this.#windowNamedCandidates.clear();
     this.#windowNameAttributeNames.clear();
+    if (!this._withoutBrowsingContext) {
+      this._associatedWindow._resetNamedPropertyNames();
+    }
+  }
+
+  /** The names the environment globals' named properties objects have accessors for. */
+  _windowNamedCandidates(): Iterable<string> {
+    return this.#windowNamedCandidates;
   }
 
   /**

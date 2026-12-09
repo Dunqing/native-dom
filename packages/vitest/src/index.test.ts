@@ -29,6 +29,36 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("throws a ReferenceError for a strict assignment to an undeclared name, as Chromium", () => {
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const global = globalThis as unknown as Record<string, unknown>;
+    try {
+      const document = global.document as Document;
+      document.body.innerHTML = "<div id=named></div>";
+      expect(() => (0, eval)('"use strict"; undeclaredGlobal = 1')).toThrow(ReferenceError);
+      expect(Object.hasOwn(global, "undeclaredGlobal")).toBe(false);
+      // Sloppy code and member assignments still create globals.
+      (0, eval)("undeclaredGlobal = 1");
+      expect(Object.getOwnPropertyDescriptor(global, "undeclaredGlobal")).toEqual({
+        value: 1,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
+      global.memberGlobal = 2;
+      expect((0, eval)('"use strict"; memberGlobal')).toBe(2);
+      // A named property is a binding, so strict code reads and assigns it.
+      expect((0, eval)('"use strict"; named')).toBe(document.getElementById("named"));
+      (0, eval)('"use strict"; named = 3');
+      expect(Object.getOwnPropertyDescriptor(global, "named")?.value).toBe(3);
+    } finally {
+      delete global.undeclaredGlobal;
+      delete global.memberGlobal;
+      delete global.named;
+      result.teardown(globalThis);
+    }
+  });
+
   it("leaves Node's lazy globals unloaded", async () => {
     // Reading one of them loads its module: undici, about 20 ms, for FormData,
     // Headers, Request, Response, MessageEvent and WebSocket. Nothing in this

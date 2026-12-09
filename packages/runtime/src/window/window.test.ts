@@ -105,15 +105,18 @@ it("gives an environment global the window's named objects, live", () => {
   expect(bare("host")).toBe(host);
   expect("host" in global).toBe(true);
 
-  // Removal and renaming update the names, with no stale property left behind.
+  // Removal and renaming update the values. The names stay, reading undefined, as the
+  // window's own named properties do.
   container.innerHTML = "";
-  expect("host" in global).toBe(false);
+  expect(global.host).toBeUndefined();
   expect(bare("host")).toBeUndefined();
   container.insertAdjacentHTML("beforeend", "<p id=one></p>");
   const one = document.getElementById("one")!;
   one.id = "two";
-  expect("one" in global).toBe(false);
+  expect(global.one).toBeUndefined();
   expect(global.two).toBe(one);
+  // A name no element has had isn't there.
+  expect("never" in global).toBe(false);
 
   // The names of embed, form, img and object elements count, in tree order with ids.
   container.innerHTML = "<img name=n><div name=n></div><form name=n></form><b id=n></b>";
@@ -140,8 +143,13 @@ it("gives an environment global the window's named objects, live", () => {
   global.two = 5;
   expect(global.two).toBe(5);
 
+  // Replacing the document, as Vitest resets the window between files, drops the old names.
+  document._replaceWithHtml("<p id=fresh></p>");
+  expect("n" in global).toBe(false);
+  expect(global.fresh).toBe(document.getElementById("fresh"));
+
   restore();
-  expect("m" in global).toBe(false);
+  expect("fresh" in global).toBe(false);
 });
 
 it("lists the document-tree iframes' windows as window.frames, without cycles", () => {

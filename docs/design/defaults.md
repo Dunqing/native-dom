@@ -450,14 +450,23 @@ deeper tree. Trees script builds node by node have no limit.
 
 A test environment's global (Vitest's, Jest's, `register`'s) is not the window,
 so it gets the window's named properties from a named properties object put
-between the global and its prototype. The object looks each
-name up in the tree when it is read: the window of the first frame with that
-name, otherwise the elements with that id or with that name on an HTML embed,
-form, img or object element, in tree order, outside shadow trees, as Chromium
-does. Bare identifiers and `"name" in window` then follow insertion by any
-path, removal and renaming. Inserting an element only adds its id or name to a
-set, and a lookup of a name no element has had is one set lookup. The global's
-own properties shadow named ones. The `Window` object itself still gets an own
+between the global and its prototype. The object has an accessor for each name
+an element of the document has had as an id or exposed name, and for each frame
+index, added when the document first sees the name. The accessor looks the name
+up in the tree when it is read: the window of the first frame with that name,
+otherwise the elements with that id or with that name on an HTML embed, form,
+img or object element, in tree order, outside shadow trees, as Chromium does.
+Bare identifiers then follow insertion by any path, removal and renaming. A name
+stays on the object after its last element goes and reads undefined (Chromium's
+`"name" in window` is false then), as the window's own named properties do,
+until the document is replaced (as Vitest resets it between files). Dropping it
+when its last element goes would need the removal path to report such names.
+Inserting an element adds its id or name to a set, and a name new to the
+document also adds an accessor. The object isn't a Proxy, which could answer
+`in` for removed names: V8 doesn't call a `has` trap in the global's prototype
+chain for an assignment to an undeclared name, so with a Proxy there strict code
+creates a global instead of throwing a ReferenceError. The global's own
+properties shadow named ones. The `Window` object itself still gets an own
 accessor per name, which stays after its last element goes (it then reads
 undefined) and costs about 300 B per distinct name for the window's life. The
 accessor pairs are shared by every window through a process-wide cache of 1024
