@@ -494,6 +494,24 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("makes Response and Request blob() results the window's Blob, as in Chromium", async () => {
+    const { global, teardown } = await setupEnvironment();
+    try {
+      const { Blob, File, FormData, Request, Response } = global;
+      const blob = await new Response("x").blob();
+      expect(blob).toEqual(expect.any(Blob));
+      expect(
+        await new Request("http://localhost:3000/upload", { method: "POST", body: "y" }).blob()
+      ).toBeInstanceOf(Blob);
+      const formData = new FormData();
+      formData.append("blob", blob);
+      expect(formData.get("blob")).toBeInstanceOf(File);
+      expect((formData.get("blob") as File).name).toBe("blob");
+    } finally {
+      await teardown();
+    }
+  });
+
   it("starts with a standards-mode document", async () => {
     const { global, teardown } = await setupEnvironment();
     try {

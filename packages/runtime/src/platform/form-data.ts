@@ -1,5 +1,5 @@
 import { DOMException } from "../errors.js";
-import { Blob, File } from "./file.js";
+import { Blob, File, isWindowFile } from "./file.js";
 import { HTMLElement } from "../index.js";
 
 export type FormDataEntryValue = File | string;
@@ -131,9 +131,16 @@ function normalizeFormDataValue(
   filename: string | undefined,
   method: "append" | "set"
 ): FormDataEntryValue {
+  // Node's Blob and File count as Blobs (file.ts) and become the window's File.
   if (value instanceof Blob) {
-    if (value instanceof File && filename === undefined) {
+    if (filename === undefined && isWindowFile(value)) {
       return value;
+    }
+    if (value instanceof File) {
+      return new File([value], filename ?? value.name, {
+        type: value.type,
+        lastModified: value.lastModified
+      });
     }
     return new File([value], filename ?? "blob", { type: value.type });
   }

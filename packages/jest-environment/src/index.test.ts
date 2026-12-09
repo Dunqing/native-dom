@@ -3,6 +3,7 @@ import https from "node:https";
 import { setFlagsFromString } from "node:v8";
 import { createContext, runInContext, runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { Blob as WindowBlob, File as WindowFile } from "@native-dom/runtime";
 import NativeDomEnvironment from "./index.js";
 
 type EnvironmentConfig = ConstructorParameters<typeof NativeDomEnvironment>[0];
@@ -79,6 +80,31 @@ describe("@native-dom/jest-environment", () => {
     ).toEqual([true, true, true, "[object DOMException]"]);
     await environment.teardown();
     expect(new DOMException("x")).toBeInstanceOf(Error);
+  });
+
+  it("gives a test file the window's Blob and File, which take Node's, as in Chromium", async () => {
+    // Node's own Blob and File globals stayed, so FormData stored them as strings.
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      expect(run(environment, "Blob")).toBe(WindowBlob);
+      expect(run(environment, "File")).toBe(WindowFile);
+      const result = run<Promise<unknown[]>>(
+        environment,
+        `(async () => {
+          const formData = new FormData();
+          formData.append("blob", new Blob(["x"]));
+          formData.append("file", new File(["y"], "a.txt"));
+          formData.append("response", await new Response("z").blob());
+          const values = ["blob", "file", "response"].map((name) => formData.get(name));
+          return [...values.map((value) => value instanceof File && value.name),
+            await values[2].text(), (await new Response("z").blob()) instanceof Blob];
+        })()`
+      );
+      expect(await result).toEqual(["blob", "a.txt", "blob", "z", true]);
+    } finally {
+      await environment.teardown();
+    }
   });
 
   it("runs detached EventTarget methods on the window, as in Chromium", async () => {

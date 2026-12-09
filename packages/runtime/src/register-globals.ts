@@ -142,6 +142,7 @@ import {
   WheelEvent,
   XMLSerializer
 } from "./index.js";
+import { Blob, File } from "./platform/file.js";
 import { checkLayoutBinding } from "./layout/layout.js";
 import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
@@ -493,6 +494,8 @@ export const nativeDomGlobalNames = [
   "outerWidth",
   "outerHeight",
   "devicePixelRatio",
+  "Blob",
+  "File",
   "FormData",
   "Storage",
   "Location",
@@ -740,6 +743,10 @@ export function createWindowGlobals(
   globals.set("outerWidth", window.outerWidth);
   globals.set("outerHeight", window.outerHeight);
   globals.set("devicePixelRatio", window.devicePixelRatio);
+  // The window's, which Node's count as (platform/file.ts): Node's own Blob and File
+  // globals would leave FormData and input.files a separate class.
+  globals.set("Blob", Blob);
+  globals.set("File", File);
   globals.set("FormData", FormData);
   globals.set("Storage", Storage);
   globals.set("Location", Location);

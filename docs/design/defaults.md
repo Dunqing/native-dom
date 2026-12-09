@@ -587,6 +587,28 @@ Vitest's browser mode in Chromium 158. The Jest environment and `register()` ins
 window member, `reportError` included; the Jest environment has done so since before the
 operations became own properties.
 
+## One Blob
+
+Chromium has one `Blob` and one `File`. The window's extend Node's: Node converts the
+parts as Chromium does, Node APIs that take Blobs and Files take them, and a File's `name`
+and `lastModified` stay Node's prototype getters, so `toEqual` and inspect treat it as
+Node's File (a File with own data properties broke React Hook Form's `toEqual` on two
+Files). The cost is that `Object.getPrototypeOf(File)` is Node's `File`, not the window's
+`Blob`, so a patch to the window's `Blob.prototype` doesn't reach Files.
+
+Node still hands out its own: `Response` and `Request` (Node's) return Node's Blob from
+`blob()`, and `formData()` and Node's `File` constructor give Node's File. So the window's
+`Blob` and `File` count Node's as instances (`Symbol.hasInstance`; a subclass of them
+keeps the ordinary check), which makes `instanceof`, `expect.any(Blob)`, `FileReader` and
+`XMLHttpRequest` take them, and `FormData` stores them as the window's `File`, as Chromium
+stores a File. Every environment installs the window's `Blob` and `File` as globals (the
+Vitest environment already did; the Jest environment and `register()` since t488), so a
+test's own Blobs are the window's. Wrapping Node's `Response` to return the window's Blob
+was not done: it would also have to cover `fetch()` results, `clone()` and the static
+methods, which undici builds, so `blob().constructor` is still Node's Blob and
+`toStrictEqual` against a window Blob fails. Node's structured clone turns any File into a
+plain Blob; Chromium keeps the File.
+
 ## Jest map retention
 
 `@native-dom/jest-environment` turns off V8's map retention (`--retain-maps-for-n-gc=0`)
