@@ -633,3 +633,10 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 - A count-recorded file that times out before any subtest now reports '(harness)' as lost plus N-1 missing (before: N missing); still a drop, only the label differs.
 - Pre-existing: a timeout that drops some (not all) of a file's subtests still shrinks the record when accepted with --allow-pass-drops; the unreached names come back as 'added'.
 - EventListener-incumbent-global-1/-2 now spend the full runner timeout on every dom/events run (no cross-origin subframe loading).
+
+## From t518 (base-ui-solid perf), 2026-12-09
+
+- Layout is O(document) per change: after a style change on one absolutely positioned element, the next geometry read takes 32 us (empty document), 170 us (200 rows), 1.9 ms (2000 rows), because the box tree is rebuilt on every layout (layout/reuse.rs) and the containing block's children are walked again (micro/scale.mjs). Small on base-ui-solid's documents, large on big ones; an incremental box-tree build is a large native project.
+- Inline style setProperty (3-3.7 us) re-serializes the whole declaration block on every write (css_text, about half of the napi call), then Stylo re-parses the style attribute on the next flush; Chromium serializes the attribute lazily. About 7 ms/file on base-ui-solid; a fix needs the native attribute store to hold the CSSOM block.
+- Pre-existing, backlog (no real suite hits it): the CSSStyleDeclaration length and cssText accessors called with the Proxy as receiver, e.g. Reflect.get(CSSStyleDeclaration.prototype, 'length', el.style), throw 'Cannot read private member' where Chromium returns the value.
+- Flaky test: packages/runtime/src/animations/animations.test.ts:921 got 2.2737e-13 for an animation's currentTime where 0 is expected, once, under the gate's load (34ccf79c); it passed 5 of 5 reruns.
