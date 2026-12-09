@@ -266,6 +266,11 @@ impl Builder<'_> {
             && matches!(inside, DisplayInside::Flow | DisplayInside::FlowRoot)
             && crate::stylo::forms::is_editing_host(self.store, id);
         let index = self.push_box(b);
+        if let Some(replaced::Replaced::Select { rows, .. }) = replaced {
+            if rows > 0.0 {
+                self.list_box_children(index, id);
+            }
+        }
         if replaced.is_some() {
             return index;
         }
@@ -282,6 +287,57 @@ impl Builder<'_> {
             self.mark_rendered_legend(index);
         }
         index
+    }
+
+    /// The rows of list box select `index` (`multiple` or a `size` above 1), which its
+    /// replaced layout sizes and [`super::tree`] lays out as a block container: Chromium
+    /// gives each option and optgroup a block box there, where a drop-down select's
+    /// options have none. Other block-level children (an `<hr>`) are ordinary boxes;
+    /// text and inline-level elements have none.
+    fn list_box_children(&mut self, index: u32, id: NodeId) {
+        for child in self.children_of(id, &self.box_style(index)) {
+            let Child::Element(c, style) = child else {
+                continue;
+            };
+            let b = match self.local_name(c) {
+                Some(("option", ElementNamespace::Html)) => self.option_row(c, style, index),
+                Some(("optgroup", ElementNamespace::Html)) => {
+                    let group = self.push_box(LBox::new(Some(c), Kind::Element, style, index));
+                    // The group's label: one row above its options, as tall as an option
+                    // (Chromium's `-internal-optgroup-label` part).
+                    let label_style = self.styles.list_box_label_style(&self.box_style(group));
+                    let mut label = LBox::new(None, Kind::Anonymous, label_style, group);
+                    label.inline = Some(Box::new(super::inline::InlineContent::default()));
+                    label.line_if_empty = true;
+                    let label = self.push_box(label);
+                    self.engine.boxes[group as usize].children.push(label);
+                    for option in self.children_of(c, &self.box_style(group)) {
+                        if let Child::Element(o, style) = option {
+                            if matches!(
+                                self.local_name(o),
+                                Some(("option", ElementNamespace::Html))
+                            ) {
+                                let row = self.option_row(o, style, group);
+                                self.engine.boxes[group as usize].children.push(row);
+                            }
+                        }
+                    }
+                    group
+                }
+                _ if self.level(c, &style) != Level::Inline => self.element_box(c, style, index),
+                _ => continue,
+            };
+            self.engine.boxes[index as usize].children.push(b);
+        }
+    }
+
+    /// An option of a list box: a block one line tall. Chromium lays out the option's
+    /// label in its shadow tree, so its child nodes have no boxes.
+    fn option_row(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
+        let mut b = LBox::new(Some(id), Kind::Element, style, parent);
+        b.inline = Some(Box::new(super::inline::InlineContent::default()));
+        b.line_if_empty = true;
+        self.push_box(b)
     }
 
     /// Marks fieldset box `index`'s rendered legend: its first child box that is a

@@ -746,6 +746,52 @@ fn form_controls_have_chromium_sizes() {
     assert!((w - 74.17).abs() < 0.05 && h == 53.0, "{w}x{h}");
 }
 
+/// Chromium 158 gives each option and optgroup of a list box a row box, at the font's
+/// 1.2em plus 1px of padding, and none to a drop-down select's options.
+#[test]
+fn list_box_options_are_rows() {
+    let doc = layout(
+        "<!doctype html><select id=list size=2>\
+         <optgroup id=group label=Fruits><option id=apple>Apple</option></optgroup>\
+         <option id=empty></option><option id=hidden hidden>Hidden</option>\
+         <option id=last>Fig <b id=bold>b</b></option></select>\
+         <select id=menu><option id=item>Apple</option></select>",
+        "body { margin: 8px }",
+    );
+    let width = doc.rect("list").2 - 2.0;
+    assert!((width - 56.09).abs() < 0.05, "{width}");
+    assert_eq!(doc.rect("group"), (9.0, 9.0, width, 34.0));
+    assert_eq!(doc.rect("apple"), (9.0, 26.0, width, 17.0));
+    assert_eq!(doc.rect("empty"), (9.0, 43.0, width, 17.0));
+    assert_eq!(doc.rect("last"), (9.0, 60.0, width, 17.0));
+    // Chromium lays out an option's label, not its child nodes.
+    for id in ["hidden", "bold", "item"] {
+        assert!(doc.layout.geometry(doc.id(id)).is_none(), "{id}");
+    }
+    // A bold optgroup label wider than the options widens the list box; without
+    // optgroups, nothing is indented.
+    let doc2 = layout(
+        "<!doctype html><select id=long size=3><optgroup label='A very long group label'>\
+         <option>x</option></optgroup></select><select id=plain size=3><option>a</option></select>",
+        "",
+    );
+    let (_, _, long, _) = doc2.rect("long");
+    assert!((long - 153.63).abs() < 0.6, "{long}");
+    let (_, _, plain, _) = doc2.rect("plain");
+    assert!((plain - 13.42).abs() < 0.05, "{plain}");
+    let top = |doc: &Doc, y| doc.layout.hit_test(12.0, y, (0.0, 0.0), false, |_| false);
+    assert_eq!(top(&doc, 20.0), vec![doc.id("group")]);
+    assert_eq!(top(&doc, 30.0), vec![doc.id("apple")]);
+    // The rows scroll inside the select's 34px content box.
+    let mut doc = doc;
+    doc.layout.set_scroll(doc.id("list"), 0.0, 30.0);
+    doc.relayout(1.0);
+    let empty = doc.layout.geometry(doc.id("empty")).unwrap();
+    assert_eq!(empty.transformed.top, 13.0);
+    assert_eq!(top(&doc, 20.0), vec![doc.id("empty")]);
+    assert_eq!(top(&doc, 40.0), vec![doc.id("last")]);
+}
+
 #[test]
 fn hit_testing_honours_clip_path_shapes() {
     let doc = layout(

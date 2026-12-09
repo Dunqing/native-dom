@@ -347,6 +347,27 @@ impl StyleEngine {
         )
     }
 
+    /// The style of a list box optgroup's label row, from the optgroup's `style`: sized as
+    /// an option, with the UA sheet's `min-block-size: 1.2em` and 1px bottom padding.
+    #[cfg(feature = "layout")]
+    pub fn list_box_label_style(&self, style: &ComputedValues) -> Arc<ComputedValues> {
+        use style::values::computed::{Length, LengthPercentage, Size};
+        use style::values::generics::NonNegative;
+        let anonymous = self.anonymous_box_style(style);
+        let mut builder = style::properties::StyleBuilder::for_derived_style(
+            self.stylist.device(),
+            Some(&self.stylist),
+            &anonymous,
+            None,
+        );
+        let em = style.get_font().font_size.computed_size().px();
+        builder.set_min_height(Size::LengthPercentage(NonNegative(
+            LengthPercentage::new_length(Length::new(1.2 * em)),
+        )));
+        builder.set_padding_bottom(NonNegative(LengthPercentage::new_length(Length::new(1.0))));
+        builder.build()
+    }
+
     /// `style` with `aspect-ratio: auto`: the style layout gives Taffy for an image whose
     /// natural ratio overrides the `auto w / h` ratio its width and height attributes
     /// hint. Taffy's flex and grid algorithms would otherwise treat a size the ratio

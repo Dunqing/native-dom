@@ -135,9 +135,16 @@ pub(crate) fn classify(
         "select" => {
             // Sized to the widest option.
             let font = font();
+            let bold = FontMetrics { bold: true, ..font };
             let mut widest: f32 = 0.0;
+            // In a list box, its optgroups' bold labels and their options, which the UA
+            // sheet indents by 20px of padding where other options have 2px (author
+            // padding on the options isn't taken into account).
+            let mut widest_label: Option<f32> = None;
+            let mut widest_grouped: Option<f32> = None;
             let mut stack = vec![id];
             while let Some(node) = stack.pop() {
+                let grouped = node != id;
                 let Ok(data) = store.node(node) else { continue };
                 let mut child = data.first_child;
                 while let Some(c) = child {
@@ -147,8 +154,17 @@ pub(crate) fn classify(
                             let text =
                                 crate::serializer::text_content(store, c).unwrap_or_default();
                             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                            widest = widest.max(font.measure(&text));
-                        } else if e.local_name == html5ever::local_name!("optgroup") {
+                            let width = font.measure(&text);
+                            if grouped {
+                                widest_grouped = Some(widest_grouped.unwrap_or(0.0).max(width));
+                            } else {
+                                widest = widest.max(width);
+                            }
+                        } else if !grouped && e.local_name == html5ever::local_name!("optgroup") {
+                            // Options of a nested optgroup aren't the select's.
+                            let label = attr(store, c, "label").unwrap_or("");
+                            let width = bold.measure(label);
+                            widest_label = Some(widest_label.unwrap_or(0.0).max(width));
                             stack.push(c);
                         }
                     }
@@ -162,6 +178,13 @@ pub(crate) fn classify(
                 size.unwrap_or(4.0).floor()
             } else {
                 0.0
+            };
+            let widest = if rows > 0.0 {
+                widest
+                    .max(widest_label.unwrap_or(0.0))
+                    .max(widest_grouped.map_or(0.0, |w| w + 18.0))
+            } else {
+                widest.max(widest_grouped.unwrap_or(0.0))
             };
             Replaced::Select {
                 text_width: widest,

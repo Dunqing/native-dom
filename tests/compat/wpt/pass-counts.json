@@ -20830,13 +20830,13 @@
   },
   "html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html": {
     "pass": [
-      "Setup"
+      "Setup",
+      "UA styles of base appearance <optgroup>.",
+      "UA styles of base appearance <option> in <optgroup>."
     ],
     "fail": [
       "UA styles of base appearance ::picker(select)",
       "UA styles of base appearance <legend>.",
-      "UA styles of base appearance <optgroup>.",
-      "UA styles of base appearance <option> in <optgroup>.",
       "UA styles of base appearance <option>.",
       "UA styles of base appearance <select>.",
       "UA styles of base appearance option::checkmark.",

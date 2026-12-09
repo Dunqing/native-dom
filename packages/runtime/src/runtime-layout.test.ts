@@ -224,6 +224,31 @@ describe.skipIf(!hasLayout)("text control content", () => {
     expect(document.getElementById("u")!.scrollHeight).toBe(44);
   });
 
+  it("gives a list box's options rows, and a drop-down's options no boxes", () => {
+    const window = page(
+      "body { margin: 8px }",
+      `<select id=list size=2><option id=a>Apple</option><option id=b>Banana</option><option id=c>Cherry</option></select><select id=menu><option id=d>Apple</option></select>`
+    );
+    const { document } = window;
+    const option = (id: string) => document.getElementById(id) as HTMLElement;
+    const rects = (id: string) =>
+      [...option(id).getClientRects()].map((r) => [r.x, r.y, Math.round(r.width), r.height]);
+    // Chromium 158: one 17px row per option across the select's content box.
+    expect(option("a").checkVisibility()).toBe(true);
+    expect(rects("a")).toEqual([[9, 9, 50, 17]]);
+    expect(rects("c")).toEqual([[9, 43, 50, 17]]);
+    expect(option("d").checkVisibility()).toBe(false);
+    expect(rects("d")).toEqual([]);
+    expect(document.elementFromPoint(12, 30)).toBe(option("b"));
+    // The rows scroll with the select, which can scroll its third row into view.
+    const list = option("list");
+    expect([list.scrollHeight, list.clientHeight]).toEqual([51, 34]);
+    list.scrollTop = 100;
+    expect(list.scrollTop).toBe(17);
+    expect(rects("c")).toEqual([[9, 26, 50, 17]]);
+    expect(document.elementFromPoint(12, 30)).toBe(option("c"));
+  });
+
   it("sizes text controls without a width from the font's average character width", () => {
     const window = page(
       "body { margin: 0 } input, textarea { padding: 0; border: 0 }",

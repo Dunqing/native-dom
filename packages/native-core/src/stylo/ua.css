@@ -317,15 +317,27 @@ select {
 }
 
 /* https://html.spec.whatwg.org/#the-select-element-2: options are blocks. Chromium: one
- * line each, with 2px side and 1px bottom padding and a minimum size; options of a
+ * line each, at least 1.2em tall, with 2px side and 1px bottom padding; options of a
  * drop-down select (no `multiple`, `size` at most 1) are at least 24px square. */
 option {
   display: block;
+  font-weight: normal;
   padding-inline: 2px;
   padding-block-end: 1px;
-  min-inline-size: 1.2em;
+  min-block-size: 1.2em;
   white-space: nowrap;
   cursor: default;
+}
+
+/* Chromium: an optgroup is a bold block (its options reset the weight); in a list box
+ * its options are indented 20px. */
+optgroup {
+  display: block;
+  font-weight: bolder;
+}
+
+select:is([multiple], [size]:not([size="0"], [size="1"])) optgroup option {
+  padding-inline-start: 20px;
 }
 
 select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option {

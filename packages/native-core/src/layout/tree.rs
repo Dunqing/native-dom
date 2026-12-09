@@ -113,7 +113,23 @@ impl LayoutPass<'_> {
             return LayoutOutput::HIDDEN;
         }
         if b.replaced().is_some() {
-            return super::replaced::compute(self, node, inputs);
+            let has_children = !b.children.is_empty();
+            let mut output = super::replaced::compute(self, node, inputs);
+            // A list box select sizes as a replaced element, then lays its rows out as a
+            // block container of that size ([`super::build`]).
+            if has_children && inputs.run_mode == RunMode::PerformLayout {
+                let rows = compute_block_layout(
+                    self,
+                    node,
+                    LayoutInput {
+                        known_dimensions: output.size.map(Some),
+                        ..inputs
+                    },
+                    None,
+                );
+                output.scrollable_overflow_rect = rows.scrollable_overflow_rect;
+            }
+            return output;
         }
         if b.inline.is_some() {
             return super::inline::compute(self, node, inputs, block_ctx);
@@ -186,7 +202,7 @@ fn end_margins_overflow(
     let b = pass.lbox(node);
     let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     if b.inline.is_some()
-        || b.replaced().is_some()
+        || (b.replaced().is_some() && b.children.is_empty())
         || !(scrolls(b.style.clone_overflow_x()) || scrolls(b.style.clone_overflow_y()))
         || !matches!(
             b.style.clone_display().inside(),
