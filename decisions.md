@@ -577,3 +577,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~08:36 asked whether the proposed perf criteria gate the release (t520): "no". t520 reports the numbers only; the user decides from them.
 
 - 2026-12-09 ~08:50 asked whether to keep queuing every verified Chromium difference: "only the ones real projects hit". Fix tasks are queued only for bugs a real-world suite or a common library hits (or a regression); other Chromium differences go to backlog.md. Applied: t514, t523, t527, t531, t532 backlogged; running workers told to land only such items and list the rest.
+
+- 2026-12-09 ~09:00 "yes, time them with reuseWorkers too": t517 and t518 add a reuseWorkers side to their browser-mode runs vs Chromium (measurement only; reuseWorkers stays opt-in).
