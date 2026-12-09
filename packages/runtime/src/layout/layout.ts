@@ -8,6 +8,7 @@ import {
   bumpRenderInputs,
   computedStyleFor,
   flushStyloControls,
+  nodeIdOf,
   renderInputsVersion,
   styloBindingFor,
   syncAnimationClockForFlush,
@@ -181,7 +182,7 @@ function nativeFor(element: Element): Native | null {
   const document = element.ownerDocument as unknown as { _styleVersion(): number };
   return {
     binding,
-    id: (element as unknown as { _nativeId: number })._nativeId,
+    id: nodeIdOf(element),
     version: document._styleVersion()
   };
 }
@@ -243,12 +244,7 @@ export function layoutBoxOf(element: Element): LayoutBox | null | undefined {
     cached.mutationVersion = mutationVersion;
     cached.inputs = inputs;
   }
-  cached.box = readLayoutBox(
-    binding,
-    document,
-    (element as unknown as { _nativeId: number })._nativeId,
-    cached
-  );
+  cached.box = readLayoutBox(binding, document, nodeIdOf(element), cached);
   return cached.box;
 }
 
@@ -782,7 +778,7 @@ function svgTransform(element: Element): string | null {
   if (!size) {
     return null;
   }
-  const id = (element as unknown as { _nativeId: number })._nativeId;
+  const id = nodeIdOf(element);
   const version = (element.ownerDocument as unknown as { _styleVersion(): number })._styleVersion();
   return binding.styloTransform(id, version, size[0], size[1]);
 }
@@ -864,7 +860,7 @@ function caretNative(node: Node): { native: Native; id: number } | null {
   if (!native || typeof native.binding.layoutLineMove !== "function") {
     return null;
   }
-  return { native, id: (node as unknown as { _nativeId: number })._nativeId };
+  return { native, id: nodeIdOf(node) };
 }
 
 /**
@@ -1020,7 +1016,7 @@ export function pushScrollOffset(element: Element, x: number, y: number): void {
     native.layoutSetViewportScroll?.(x, y);
     return;
   }
-  native.layoutSetScroll((element as unknown as { _nativeId: number })._nativeId, x, y);
+  native.layoutSetScroll(nodeIdOf(element), x, y);
 }
 
 /** Node ids under a client point, topmost first; undefined without native layout. */

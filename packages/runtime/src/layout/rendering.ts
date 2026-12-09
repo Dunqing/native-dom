@@ -22,7 +22,7 @@ import {
   setSheetsParseMediaSettings
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
-import { happyDOMApiOf, CREATION_ORDER } from "../internal-symbols.js";
+import { happyDOMApiOf, CREATION_ORDER, NODE_ID } from "../internal-symbols.js";
 import {
   controlStateFlags,
   enableStyloControlTracking,
@@ -59,6 +59,11 @@ import {
   type KeyframeEffect,
   type NativeCssAnimation
 } from "../animations/animations.js";
+
+/** A node's native id (the `_nativeId` getter without the getter call). */
+export function nodeIdOf(node: object): number {
+  return (node as unknown as { [NODE_ID]: number })[NODE_ID];
+}
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const nativeCore = createRequire(import.meta.url)(
@@ -325,7 +330,7 @@ function pushShadowSheets(
     const changed = new Set(changedTrees);
     for (const reference of shadowRoots.roots) {
       const root = reference.deref();
-      if (root && changed.has((root as unknown as { _nativeId: number })._nativeId)) {
+      if (root && changed.has(nodeIdOf(root))) {
         styloPushedShadowSheets.delete(root);
       }
     }
@@ -337,7 +342,7 @@ function pushShadowSheets(
       shadowRoots.roots.delete(reference);
       continue;
     }
-    const rootId = (root as unknown as { _nativeId: number })._nativeId;
+    const rootId = nodeIdOf(root);
     const pushed = styloPushedShadowSheets.get(root);
     const ownersChanged = pushed === undefined;
     if (!all && !ownersChanged) {
@@ -898,7 +903,7 @@ function sendWebAnimations(
         state.buffer = grown;
       }
       const buffer = state.buffer;
-      buffer[length] = (target as unknown as { _nativeId: number })._nativeId;
+      buffer[length] = nodeIdOf(target);
       buffer[length + 1] = id;
       buffer[length + 2] = progress;
       buffer[length + 3] = before ? 1 : 0;
@@ -998,7 +1003,7 @@ function scriptAnimationHost(create: () => NativeDeclarations) {
       state.version++;
       bumpRenderInputs();
       const css = binding.styloWebEffectValues(
-        (element as unknown as { _nativeId: number })._nativeId,
+        nodeIdOf(element),
         effect._nativeId,
         document._styleVersion()
       );
@@ -1012,7 +1017,7 @@ function scriptAnimationHost(create: () => NativeDeclarations) {
       }
       const style = create();
       style.setCssText(element.getAttribute("style") ?? "");
-      const id = (element as unknown as { _nativeId: number })._nativeId;
+      const id = nodeIdOf(element);
       // Chromium writes them in its own order: these are written by name, last first.
       const longhands = [...effect._longhands()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
       for (const longhand of longhands) {
@@ -1046,11 +1051,7 @@ function hasTopLevelComma(text: string): boolean {
 function isRendered(element: Element, binding: StyloBinding): boolean {
   const version = (element.ownerDocument as Document)._styleVersion();
   for (let current: Element | null = element; current; current = current.parentElement) {
-    const display = binding.styloComputedValue(
-      (current as unknown as { _nativeId: number })._nativeId,
-      "display",
-      version
-    );
+    const display = binding.styloComputedValue(nodeIdOf(current), "display", version);
     if (display === null || display === "none") {
       return false;
     }
@@ -1067,7 +1068,7 @@ function styloComputedStyleFor(
   if (!binding) {
     return null;
   }
-  const id = (element as unknown as { _nativeId: number })._nativeId;
+  const id = nodeIdOf(element);
   // null for an element without a style or a pseudoElt that names no pseudo-element,
   // which get an empty declaration, as in Chromium.
   const display = binding.styloComputedValue(id, "display", version, pseudo);
@@ -1457,12 +1458,7 @@ export function noteMayAnimate(document: Document): void {
     if (binding) {
       binding.styloSetAnimationTime(documentTime(document));
       clearAnimationTimeMemo();
-      binding.styloComputedValue(
-        (root as unknown as { _nativeId: number })._nativeId,
-        "display",
-        document._styleVersion(),
-        undefined
-      );
+      binding.styloComputedValue(nodeIdOf(root), "display", document._styleVersion(), undefined);
     }
   }
   noteStyleMutation(document);
@@ -1846,7 +1842,7 @@ setCssAnimationHost({
       return;
     }
     const done = binding.styloControlCssAnimation(
-      (target as unknown as { _nativeId: number })._nativeId,
+      nodeIdOf(target),
       native.pseudo ?? "",
       native.transition,
       native.name,
@@ -1871,7 +1867,7 @@ setCssAnimationHost({
       return;
     }
     const held = binding.styloHoldCssAnimation(
-      (target as unknown as { _nativeId: number })._nativeId,
+      nodeIdOf(target),
       native.pseudo ?? "",
       native.transition,
       native.name,
