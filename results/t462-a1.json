@@ -1,0 +1,13 @@
+{
+  "status": "landed",
+  "sha": "e2dbd33",
+  "gate": "pass: full AGENTS.md gate + native-core-layout and native-core-package jobs on the pre-rebase tree (clippy fixed and rechecked); after rebasing onto dc83a7a (no overlapping files) fmt, typecheck, build, layout binding and runtime editing/layout/range tests (191) pass. WPT selection: 33839/34103 subtests, 0 unexpected failures. Screen vs 93ed56d (release layout,alloc-counter, 3 runs): no CHANGED row; layout rustCallsPerOp 782 vs 782, jsBytesPerOp +0.1%, time within spread. /code-review medium: 7 findings, 6 fixed, 1 kept as a limitation (below).",
+  "summary": "Selection.modify('move'|'extend', dir, 'line') follows Chromium 158 with layout on, no-op without. New native query (layout/caret.rs; napi layoutCaretLine, layoutLineMove) rebuilds the caret's IFC with per-atom text sources (ContentBuilder::recording, Builder query mode) and re-breaks lines with place_lines (shares align_offset/place_line with compute); nothing stored. Crosses blocks in box order, enters/leaves inline-blocks, keeps the x across consecutive line moves (cleared when the selection changes or a mutation moves the focus), range moves per Chromium (forward from end, staying at a line start; backward from start, downstream; x of focus), past the last/first line to the end/start of the caret's line (host edge for inline hosts). Regression test replays 48 Chromium-recorded cases (packages/runtime/src/editing/selection-modify-line.test.ts) plus 2 native tests; docs/design/defaults.md updated.",
+  "gotchas": [
+    "Known differences: moving back from the line after an absolutely positioned box's placeholder, Chromium enters the box (native-dom stays in the outer flow); a point over an atomic inline always goes before it (Chromium's hit test uses the line's y, matching images shorter than the line); span padding percentages in place_lines resolve against the root's content width while compute uses the available width (differs only for shrink-to-fit roots).",
+    "Chromium recordings need font-family \"Courier New\" or \"Arial\" (Liberation Mono/Sans in the container) to match native-dom's font model; Chromium rounds a point halfway across a character to the earlier side.",
+    "A one-folder WPT run rewrites tests/compat/wpt/report.json with only that folder: restore it rather than committing.",
+    "Running the screen setup builds in the same checkout while editing captures half-edited code; build the head side after the last edit."
+  ],
+  "wip_branch": "wip/perf-2-t462"
+}
