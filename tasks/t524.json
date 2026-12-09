@@ -10,5 +10,6 @@
   ],
   "brief": "Standing fix approval (12-03). From t504 (results/t504-a1.json follow_ups 0, 1, 7): Bug (pre-existing, Chromium mismatch): DOMTokenList iterators and forEach walk a snapshot; Chromium/WebIDL iterate the live list by index (className='a b c'; for (t of classList) classList.remove(t) leaves class=\"b\" in Chromium, \"\" here). attributes.ts values/entries/keys/forEach/[Symbol.iterator]. | Bug: idl-reflection inheritedKeyword/autocorrect index plain object maps, so translate=\"constructor\" or \"__proto__\" makes el.translate/spellcheck/autocorrect/writingSuggestions return a function/object; use null-prototype maps. | Bug: StaticRange's constructor errors say \"Failed to execute 'constructor' on 'Range'\" instead of \"Failed to construct 'StaticRange'\". Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing.",
   "session": "session_018ogydcFc4dKLF4wjdMEndH",
-  "wip_branch": "wip/perf-2-t524"
+  "wip_branch": "wip/perf-2-t524",
+  "archived": true
 }

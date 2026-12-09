@@ -613,3 +613,10 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 - Scavenges during runtime import (about 3.3 ms, 4 scavenges): everything the top level allocates survives, so each scavenge copies it. Cutting top-level allocation (defineStyleAttributes' 1,566 accessors and their closures, the 256 indexed accessors per installIndexedCollectionAccessors call) or a larger starting semi-space for workers would remove some; t516's young-generation follow-up covers the latter.
 - defineStyleAttributes (2.0 ms excluding GC) can't become lazy without changing CSSStyleDeclaration.prototype's own keys before the first instance; a cheaper build needs fewer defineProperty calls, for example from an object-literal boilerplate, which also changes getter identity across the 2-3 names of one property (now shared).
 - Preact's wall time doesn't move: the saved 4-6 ms per file is under 1% of a 4-worker run. Larger per-file costs there are Vitest's own (t516: GC 42 ms, module compile).
+
+## Parked finished work on remote branches (checked 2026-12-09 10:23)
+
+- wip/perf-2-t524 93191e6 (keyword maps e237a86, StaticRange 93191e6)
+- wip/perf-2-t529-full cd4da78 (six below-the-bar platform fixes)
+- wip/perf-2-t526-deferred 1dbd6fc (list-box float context, rtl legend)
+- wip/perf-2-t534 0e032a9 (realm-per-file prototype, not shipping)
