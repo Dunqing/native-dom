@@ -1,6 +1,6 @@
 {
   "id": "t539",
-  "status": "running",
+  "status": "landed",
   "attempts": 1,
   "depends_on": [
     "t533"
