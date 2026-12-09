@@ -177,8 +177,6 @@ import { liveElementChildren } from "../html/script-running.js";
 import type { ShadowRootInit } from "./shadow-root.js";
 import { HTMLElement, ShadowRoot } from "../index.js";
 
-// Merges with the AriaReflectedProperties interface below.
-// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 // The attribute removeAttributeNS() is removing through removeAttribute(), by local name and
 // namespace, for its mutation record; null otherwise.
 let removedAttributeIdentity: { localName: string; namespace: string } | null = null;
@@ -205,6 +203,8 @@ function withExactAttributeName<T>(action: () => T): T {
 // `super` (performance.md; defaults.md, "Jest map retention").
 const nodeIsIsolated = Node.prototype._isIsolated;
 
+// Merges with the AriaReflectedProperties interface below.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Element extends Node {
   #attributes: NamedNodeMap | null = null;
   #children: HTMLCollection<Element> | null = null;

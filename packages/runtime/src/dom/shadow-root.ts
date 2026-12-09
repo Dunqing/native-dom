@@ -123,7 +123,7 @@ export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
   readonly #clonable: boolean;
   readonly #delegatesFocus: boolean;
-  #host: Element;
+  readonly #host: Element;
   readonly #mode: "open" | "closed";
   readonly #serializable: boolean;
   readonly #slotAssignment: "manual" | "named";
@@ -141,14 +141,13 @@ export class ShadowRoot extends DocumentFragment {
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
     document._noteShadowRoot();
-    const options = init;
     this.#host = host;
     this.#mode = init.mode;
-    this.#clonable = Boolean(options.clonable);
-    this.#delegatesFocus = Boolean(options.delegatesFocus);
-    this.#serializable = Boolean(options.serializable);
-    this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
-    const registry = options.customElementRegistry ?? null;
+    this.#clonable = Boolean(init.clonable);
+    this.#delegatesFocus = Boolean(init.delegatesFocus);
+    this.#serializable = Boolean(init.serializable);
+    this.#slotAssignment = init.slotAssignment === "manual" ? "manual" : "named";
+    const registry = init.customElementRegistry ?? null;
     this[SHADOW_REGISTRY] =
       registry === document._associatedWindow?.customElements ? null : registry;
     if (this[SHADOW_REGISTRY] !== null) {
@@ -183,11 +182,6 @@ export class ShadowRoot extends DocumentFragment {
     this.#styleSheetOwnersVersion = -1;
     // The new document now holds a shadow tree: event paths retarget, slots signal.
     this[NODE_DOCUMENT]._noteShadowRoot();
-  }
-
-  /** Points the root at a new wrapper for its host, which an upgrade creates. */
-  _setHost(host: Element): void {
-    this.#host = host;
   }
 
   get mode(): "open" | "closed" {

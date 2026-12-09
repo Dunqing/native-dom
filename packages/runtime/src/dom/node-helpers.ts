@@ -92,14 +92,12 @@ export function toDOMString(value: unknown): string {
   return String(value);
 }
 
-/** WebIDL's TypeError for an argument that isn't a Node (null and undefined pass as nullable). */
-export function requireNodeArgument(
-  value: unknown,
-  method: string,
-  interfaceName: string,
-  isNode: boolean
-): void {
-  if (!isNode && value != null) {
+/**
+ * WebIDL's TypeError for a nullable Node argument that isn't a Node: callers pass only
+ * values that failed `instanceof Node`, so anything but null and undefined throws.
+ */
+export function requireNodeArgument(value: unknown, method: string, interfaceName: string): void {
+  if (value != null) {
     throw new TypeError(
       `Failed to execute '${method}' on '${interfaceName}': parameter 1 is not of type 'Node'.`
     );
@@ -318,7 +316,6 @@ export const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 export const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 export const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 export const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
-// `elementNamespaceCode` results 0 to 2; other codes have no entry.
 /**
  * The SVG element names the HTML parser adjusts to camel case ("adjust SVG tag names"), by
  * their lowercase form, which is how the native store keeps them.
@@ -365,6 +362,7 @@ export const SVG_ADJUSTED_TAG_NAMES: ReadonlyMap<string, string> = new Map(
   ].map((name) => [name.toLowerCase(), name])
 );
 
+// `elementNamespaceCode` results 0 to 2; other codes have no entry.
 export const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
   HTML_NAMESPACE,
   SVG_NAMESPACE,
@@ -372,7 +370,6 @@ export const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
 ];
 const elementIsValueSymbol = Symbol.for("isValue");
 
-/** Splits a qualified name into its prefix (null when unprefixed) and local name. */
 /**
  * The DOM Standard's "validate and extract" for an element: the namespace
  * (null for ""), prefix and local name of `qualifiedName`, throwing
@@ -385,7 +382,7 @@ export function validateAndExtractElementName(
   method: string
 ): { namespace: string | null; prefix: string | null; localName: string } {
   const normalizedNamespace = namespace === "" ? null : namespace;
-  let [prefix, localName] = splitQualifiedName(qualifiedName);
+  const [prefix, localName] = splitQualifiedName(qualifiedName);
   const fail = (name: "InvalidCharacterError" | "NamespaceError", detail: string) =>
     new DOMException(`Failed to execute '${method}' on 'Document': ${detail}`, name);
   if (prefix !== null && (prefix === "" || /[\t\n\f\r \0/>]/.test(prefix))) {
@@ -409,10 +406,10 @@ export function validateAndExtractElementName(
         : "The XMLNS namespace requires the 'xmlns' name or prefix."
     );
   }
-  localName ??= qualifiedName;
   return { namespace: normalizedNamespace, prefix, localName };
 }
 
+/** Splits a qualified name into its prefix (null when unprefixed) and local name. */
 export function splitQualifiedName(
   qualifiedName: string
 ): [prefix: string | null, localName: string] {

@@ -1380,7 +1380,7 @@ export class Node extends EventTarget {
   contains(other: Node | null): boolean {
     if (!(other instanceof Node)) {
       requireArguments(arguments.length, 1, "contains", "Node");
-      requireNodeArgument(other, "contains", "Node", false);
+      requireNodeArgument(other, "contains", "Node");
       return false;
     }
     if (other[NODE_DOCUMENT] !== this[NODE_DOCUMENT]) {
@@ -1414,7 +1414,7 @@ export class Node extends EventTarget {
   isEqualNode(other: Node | null): boolean {
     if (!(other instanceof Node)) {
       requireArguments(arguments.length, 1, "isEqualNode", "Node");
-      requireNodeArgument(other, "isEqualNode", "Node", false);
+      requireNodeArgument(other, "isEqualNode", "Node");
       return false;
     }
     if (this.nodeType !== other.nodeType) {
@@ -1963,7 +1963,6 @@ export class Node extends EventTarget {
     }
   }
 
-  /** Unchecks the radios an inserted checked radio takes out of their group. */
   /**
    * After an append that applied the child's pending init: a checked radio in the child's
    * subtree unchecks its group. A childless element other than an input has none, and the
@@ -1979,6 +1978,7 @@ export class Node extends EventTarget {
     }
   }
 
+  /** Unchecks the radios an inserted checked radio takes out of their group. */
   #uncheckRadiosForInsertedNode(inserted: Node): void {
     this[NODE_DOCUMENT]._uncheckRadiosForInsertion(
       this[NODE_ID],
@@ -2100,8 +2100,6 @@ Object.defineProperties(Node.prototype, {
     value: Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
   }
 });
-
-/** Runs disconnectedCallback for the custom elements in `children`' subtrees, now removed. */
 
 /**
  * Runs `read` with first wraps creating un-upgraded elements: elements the parser made for
