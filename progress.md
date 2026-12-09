@@ -970,3 +970,4 @@
 - 2026-12-09 05:37 r8 (dispatcher): t485 landed (Mattermost classification; see result). Claimed t490.
 - 2026-12-09 05:37 r8 (dispatcher): t485 on main a1309d8 (Mattermost: 14 classified; 1 native-dom bug (textarea caret) fixed by t486; 5 now pass and removed; 9 reclassified with Chromium evidence). Started t490 (session_018ogydcmZN9cXhS1MGwJ6hk). Running t488, t489, t490 (3/3); next t491-t496.
 - 2026-12-09 05:48 r8 (dispatcher): t488 landed (one Blob identity; see result). Claimed t491.
+- 2026-12-09 05:48 r8 (dispatcher): t488 on main 5847510, 2a8e872 (window Blob/File accept Node's via Symbol.hasInstance; File extends Node's; FormData under Jest and Response.blob() fixed; known failures removed; worker-reported). Started t491 (session_018ogydZqA5bep2HsZ8oW1VN). Running t489, t490, t491 (3/3); next t492-t496.
