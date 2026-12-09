@@ -525,3 +525,10 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - t527: see tasks/t527.json brief.
 - t531: see tasks/t531.json brief.
 - t532: see tasks/t532.json brief.
+
+## From t516 (Preact browser mode), 2026-12-09
+
+- Young generation in browser mode: the largest per-file lever left (GC about 42 ms per file in Preact's workers; the retiming worker measured nativeDom()'s 32-64 MB semi-space at 11.84 -> 11.31 s for +37 MB PSS on Preact). defaults.md keeps it off for Vuetify's +340 MB peak PSS. A smaller starting semi-space (for example 4-8 MB) might take most of the load-phase scavenges for a fraction of the memory; it needs Vuetify, Umbraco.UI and base-ui-solid PSS and wall before any default changes (t517/t518 territory, memory-first).
+- Runtime top-level evaluation (11.8 ms per worker, about 1.5 MB allocated) grows with every feature: installInterfaceTags defines Symbol.toStringTag on about 400 prototypes per worker (2 ms, 190 KB) and defineStyleAttributes builds about 1,600 accessors (1.5 ms, 0.5 MB). Making tags part of the class definitions, or building the style accessors from fewer closures, is a broad refactor with a few ms per file at stake; worth a task only together with a budget for per-file load (for example a screen counter for import-runtime jsAllocatedBytes in CI).
+- Exit-time full GC: native-dom workers end with a 5-7 ms Mark-Compact ('external finalize; GC in old space requested') once undici or webstreams are loaded next to the runtime (a plain worker or the runtime alone doesn't). Off the load path, but CPU every file pays on a busy 4-core run; cause not identified (timeboxed).
+- Vitest's inlined browser setup graph (@vitest/browser context, locators, expect-element and @native-dom/vitest/browser, about 300 KB) compiles without a code cache in every worker: 9.9 ms per worker; a prototype vm code cache took it to 6.4 ms. Not pursued: it needs a vm.runInThisContext patch and the V8 < 13.7 code-cache miscompile hazard applies to code native-dom doesn't check at build time.
