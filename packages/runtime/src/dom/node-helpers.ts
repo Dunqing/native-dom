@@ -195,27 +195,21 @@ export function ensurePreInsertionValidity(
       "NotFoundError"
     );
   }
-  const type = node.nodeType;
-  const isCharacterData =
-    type === Node.TEXT_NODE ||
-    type === Node.CDATA_SECTION_NODE ||
-    type === Node.COMMENT_NODE ||
-    type === Node.PROCESSING_INSTRUCTION_NODE;
   if (
-    type !== Node.DOCUMENT_FRAGMENT_NODE &&
-    type !== Node.DOCUMENT_TYPE_NODE &&
-    type !== Node.ELEMENT_NODE &&
-    !isCharacterData
+    nodeType !== Node.DOCUMENT_FRAGMENT_NODE &&
+    nodeType !== Node.DOCUMENT_TYPE_NODE &&
+    nodeType !== Node.ELEMENT_NODE &&
+    !isCharacterDataNodeType(nodeType)
   ) {
     throw hierarchyRequestError(
       method,
       `Nodes of type '${node.nodeName}' may not be inserted inside nodes of type '${parent.nodeName}'.`
     );
   }
-  const isText = type === Node.TEXT_NODE || type === Node.CDATA_SECTION_NODE;
+  const isText = nodeType === Node.TEXT_NODE || nodeType === Node.CDATA_SECTION_NODE;
   if (
     (isText && parentType === Node.DOCUMENT_NODE) ||
-    (type === Node.DOCUMENT_TYPE_NODE && parentType !== Node.DOCUMENT_NODE)
+    (nodeType === Node.DOCUMENT_TYPE_NODE && parentType !== Node.DOCUMENT_NODE)
   ) {
     throw hierarchyRequestError(
       method,
@@ -229,19 +223,15 @@ export function ensurePreInsertionValidity(
   const children = Array.from(parent.childNodes).filter((existing) => existing !== replaced);
   const hasElement = children.some((existing) => existing.nodeType === Node.ELEMENT_NODE);
   const hasDoctype = children.some((existing) => existing.nodeType === Node.DOCUMENT_TYPE_NODE);
-  const childIndex = child ? Array.prototype.indexOf.call(parent.childNodes, child) : -1;
-  const siblings = Array.from(parent.childNodes);
-  const doctypeFollowsChild =
-    child !== null &&
-    siblings.slice(childIndex + 1).some((sibling) => sibling.nodeType === Node.DOCUMENT_TYPE_NODE);
+  const doctypeFollowsChild = child !== null && doctypeFollows(child);
   const elementPrecedesChild =
     child !== null &&
-    siblings
-      .slice(0, childIndex)
+    Array.from(parent.childNodes)
+      .slice(0, Array.prototype.indexOf.call(parent.childNodes, child))
       .some((sibling) => sibling !== replaced && sibling.nodeType === Node.ELEMENT_NODE);
   const childIsDoctype = child?.nodeType === Node.DOCUMENT_TYPE_NODE && child !== replaced;
   const elementRejected = () => hasElement || childIsDoctype || doctypeFollowsChild;
-  if (type === Node.DOCUMENT_FRAGMENT_NODE) {
+  if (nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
     const fragmentChildren = Array.from(node.childNodes);
     const elements = fragmentChildren.filter((item) => item.nodeType === Node.ELEMENT_NODE).length;
     if (
@@ -256,11 +246,11 @@ export function ensurePreInsertionValidity(
         "Only one element and no text can be children of a document."
       );
     }
-  } else if (type === Node.ELEMENT_NODE) {
+  } else if (nodeType === Node.ELEMENT_NODE) {
     if (elementRejected()) {
       throw hierarchyRequestError(method, "Only one element on document allowed.");
     }
-  } else if (type === Node.DOCUMENT_TYPE_NODE) {
+  } else if (nodeType === Node.DOCUMENT_TYPE_NODE) {
     const doctypeRejected = hasDoctype || elementPrecedesChild || (child === null && hasElement);
     if (doctypeRejected) {
       throw hierarchyRequestError(
@@ -524,18 +514,7 @@ export function shadowIncludingRoot(node: Node): Node {
   return root;
 }
 
-/** Whether `ancestor` is `node` or an ancestor of it, across shadow hosts. */
-export function isHostIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
-  let current: Node | null = node;
-  while (current) {
-    if (current === ancestor) {
-      return true;
-    }
-    current = current.parentNode ?? (current instanceof ShadowRoot ? current.host : null);
-  }
-  return false;
-}
-
+/** Whether a doctype follows `child` among its siblings. */
 export function doctypeFollows(child: Node): boolean {
   for (let next = child.nextSibling; next; next = next.nextSibling) {
     if (next.nodeType === Node.DOCUMENT_TYPE_NODE) {

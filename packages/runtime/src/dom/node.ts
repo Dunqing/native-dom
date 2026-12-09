@@ -7,6 +7,7 @@ import {
   LINK_PREVIOUS_SIBLING
 } from "../tree-links.js";
 import type { WrapperGroup } from "../wrapper-groups.js";
+import { isShadowIncludingInclusiveAncestor } from "../dom-utils.js";
 import {
   Attr,
   compareDocumentPositionWithAttributes,
@@ -65,7 +66,6 @@ import {
   hierarchyRequestError,
   isCharacterDataNodeType,
   isDefaultNamespaceOf,
-  isHostIncludingInclusiveAncestor,
   lazyEventPaths,
   lookupNamespacePrefix,
   lookupNamespaceURIFor,
@@ -784,7 +784,7 @@ export class Node extends EventTarget {
         "HierarchyRequestError"
       );
     }
-    if (isHostIncludingInclusiveAncestor(node, this)) {
+    if (isShadowIncludingInclusiveAncestor(node, this)) {
       fail("The new child element contains the parent.", "HierarchyRequestError");
     }
     if (child && child.parentNode !== this) {

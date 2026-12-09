@@ -3,7 +3,7 @@
 // applies here, so sinks also take plain strings, as in a Chromium page without
 // `require-trusted-types-for`.
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
-import { defineToStringTags } from "./window-members.js";
+import { defineToStringTags, windowObject } from "./window-members.js";
 
 abstract class TrustedValue {
   readonly #data: string;
@@ -206,14 +206,11 @@ defineToStringTags({
   TrustedTypePolicyFactory
 });
 
-const factories = new WeakMap<object, TrustedTypePolicyFactory>();
-
 /** A window's trustedTypes, made on first read. */
 export function trustedTypesOf(window: object): TrustedTypePolicyFactory {
-  let factory = factories.get(window);
-  if (factory === undefined) {
-    factory = new TrustedTypePolicyFactory(ILLEGAL_CONSTRUCTOR_SYMBOL);
-    factories.set(window, factory);
-  }
-  return factory;
+  return windowObject(
+    window,
+    "trustedTypes",
+    () => new TrustedTypePolicyFactory(ILLEGAL_CONSTRUCTOR_SYMBOL)
+  );
 }

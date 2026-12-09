@@ -57,10 +57,7 @@ function serializeNodeHTMLWithShadowRoots(
   options: ShadowHTMLSerializationOptions
 ): string {
   // The native serializer escapes text by its parent, so raw-text contents stay raw.
-  if (!(node instanceof Element)) {
-    return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
-  }
-  if (!elementHasSerializableShadowRoot(node, options)) {
+  if (!(node instanceof Element) || !elementHasSerializableShadowRoot(node, options)) {
     return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
   }
   const attributes = node
@@ -69,9 +66,7 @@ function serializeNodeHTMLWithShadowRoots(
     .join("");
   const shadowRoot = serializableShadowRootFor(node, options);
   const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
-  const children = Array.from(node.childNodes)
-    .map((child) => serializeNodeHTMLWithShadowRoots(child, options))
-    .join("");
+  const children = serializeChildren(node, options);
   if (
     !shadowHTML &&
     !children &&
@@ -137,7 +132,7 @@ function serializeShadowRootTemplate(
 }
 
 function escapeHTMLAttribute(value: string): string {
-  return String(value)
+  return value
     .replaceAll("&", "&amp;")
     .replaceAll(" ", "&nbsp;")
     .replaceAll('"', "&quot;")

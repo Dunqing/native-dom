@@ -240,9 +240,14 @@ export class ShadowRoot extends DocumentFragment {
     if (!isConnectedForFocus(this.host)) {
       return null;
     }
-    // The focused element retargeted against this root: it, or the shadow
-    // host in this tree whose shadow tree, at any depth, holds it.
-    let node: Element | null = this[NODE_DOCUMENT]._activeElementRaw();
+    return this.#retarget(this[NODE_DOCUMENT]._activeElementRaw());
+  }
+
+  /**
+   * `node` retargeted against this root: it, or the shadow host in this tree whose shadow
+   * tree, at any depth, holds it; null when neither is in this tree.
+   */
+  #retarget(node: Element | null): Element | null {
     while (node) {
       const root = node.getRootNode();
       if (root === this) {
@@ -263,15 +268,9 @@ export class ShadowRoot extends DocumentFragment {
 
   /** The pointer-lock element retargeted against this root, as activeElement is. */
   get pointerLockElement(): Element | null {
-    let node = this.host.isConnected ? this[NODE_DOCUMENT]._pointerLockElementRaw() : null;
-    while (node) {
-      const root = node.getRootNode();
-      if (root === this) {
-        return node;
-      }
-      node = root instanceof ShadowRoot ? root.host : null;
-    }
-    return null;
+    return this.host.isConnected
+      ? this.#retarget(this[NODE_DOCUMENT]._pointerLockElementRaw())
+      : null;
   }
 
   getAnimations(): Animation[] {

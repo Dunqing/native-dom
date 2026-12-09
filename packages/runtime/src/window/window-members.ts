@@ -44,7 +44,7 @@ export function extendAbstractRange(
 /** The Window members of one window that hold an object of their own, made on first read. */
 const windowObjects = new WeakMap<object, Map<string, object>>();
 
-function windowObject<T extends object>(window: object, name: string, create: () => T): T {
+export function windowObject<T extends object>(window: object, name: string, create: () => T): T {
   let objects = windowObjects.get(window);
   if (objects === undefined) {
     objects = new Map();
