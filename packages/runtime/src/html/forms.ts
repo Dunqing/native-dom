@@ -1,18 +1,24 @@
 // Form elements: form, fieldset, legend, label, input, button, select and its options,
 // datalist, textarea, output, meter and progress.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
-import { nodeTextContent } from "../dom/node.js";
+import { Node, nodeTextContent, removeNode } from "../dom/node.js";
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
-import { optionText, outputDefaultValueOverrides, setOptionAtIndex } from "./form-controls.js";
-import { Node, removeNode } from "../dom/node.js";
+import {
+  appendNewOptions,
+  formActionUrl,
+  optionText,
+  outputDefaultValueOverrides,
+  setOptionAtIndex
+} from "./form-controls.js";
 import { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
 import {
   positiveWithFallbackAttributeValue,
   reflectedKeyword,
-  reflectedPositiveWithFallback
+  reflectedPositiveWithFallback,
+  unsignedLongAttributeValue
 } from "../idl-reflection.js";
 import { formEnctypeKeyword, formMethodKeyword } from "../forms.js";
 import { DOMException } from "../errors.js";
@@ -164,16 +170,7 @@ export class HTMLFormElement extends HTMLElement {
   }
 
   get action(): string {
-    const value = getAttributeOf(this, "action");
-    if (value === null) {
-      return this.ownerDocument?.URL ?? "";
-    }
-    const base = this.ownerDocument?.URL ?? "about:blank";
-    try {
-      return new globalThis.URL(value, base).href;
-    } catch {
-      return base.startsWith("about:") ? "" : value;
-    }
+    return formActionUrl(this, getAttributeOf(this, "action"));
   }
 
   set action(value: string) {
@@ -327,13 +324,10 @@ export class HTMLInputElement extends HTMLElement {
       return null;
     }
     const root = this.getRootNode();
-    if (root instanceof Document || root instanceof DocumentFragment) {
-      const candidate = root.getElementById(id);
-      return candidate instanceof HTMLElement && candidate.localName === "datalist"
-        ? candidate
-        : null;
-    }
-    const candidate = this.ownerDocument?.getElementById(id);
+    const candidate =
+      root instanceof Document || root instanceof DocumentFragment
+        ? root.getElementById(id)
+        : this.ownerDocument?.getElementById(id);
     return candidate instanceof HTMLElement && candidate.localName === "datalist"
       ? candidate
       : null;
@@ -653,11 +647,7 @@ export class HTMLSelectElement extends HTMLElement {
       removeNode(options[index]);
     }
     if (options.length < nextLength) {
-      const fragment = this[NODE_DOCUMENT].createDocumentFragment();
-      for (let count = options.length; count < nextLength; count++) {
-        fragment._appendChild(this[NODE_DOCUMENT].createElement("option"));
-      }
-      this._appendChild(fragment);
+      appendNewOptions(this, nextLength - options.length);
     }
   }
 
@@ -691,8 +681,7 @@ export class HTMLSelectElement extends HTMLElement {
 
   // An unsigned long's setter: values past a long's range set the default, 0.
   set size(value: number) {
-    const size = Number(value) >>> 0;
-    setAttributeOf(this, "size", String(size <= 2147483647 ? size : 0));
+    setAttributeOf(this, "size", unsignedLongAttributeValue(value, 0));
   }
 }
 

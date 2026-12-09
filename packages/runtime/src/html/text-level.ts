@@ -3,7 +3,6 @@ import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { resolveElementUrl } from "../dom-utils.js";
-import type { Event } from "../events/event.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "../url-elements.js";
 
 // Elements whose interfaces add nothing native-dom implements still get their

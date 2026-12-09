@@ -57,7 +57,7 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
-import { isContentEditableElement } from "../html-helpers.js";
+import { isContentEditableElement, toggleBooleanAttribute } from "../html-helpers.js";
 import { ValidityState, type ValidityStateFlags } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import {
@@ -73,8 +73,7 @@ import {
   htmlElementState,
   htmlElementToStringTag,
   type SelectionDirection,
-  setSelectorFormState,
-  styloDirtyControls
+  setSelectorFormState
 } from "../html-state.js";
 import {
   blurElement,
@@ -132,7 +131,7 @@ import {
   layoutOffsetParent,
   cssomPx
 } from "../layout/layout.js";
-import { flushStyloControls, renderedInnerText } from "../layout/rendering.js";
+import { renderedInnerText } from "../layout/rendering.js";
 import {
   optionElementsFor,
   optionExplicitSelected,
@@ -158,6 +157,7 @@ import {
   chromiumValidationMessage,
   cleanInputValueBase,
   forgetCleanInputValue,
+  formActionUrl,
   labelsLists,
   optionsCollections,
   optionText,
@@ -169,6 +169,7 @@ import {
 import type { Document } from "../dom/document.js";
 import { Element, focusWithOptions } from "../dom/element.js";
 import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
+import { elementIsValueSymbol } from "../element-symbols.js";
 
 /** Element.autocapitalize's own state for an attribute value: "" when missing or empty. */
 function autocapitalizeState(value: string | null): string {
@@ -176,6 +177,42 @@ function autocapitalizeState(value: string | null): string {
     return "";
   }
   return AUTOCAPITALIZE_STATES.get(value.toLowerCase()) ?? "sentences";
+}
+
+/** The form whose autocapitalize state an element without its own inherits, if any. */
+function autocapitalizeFormOwner(element: Element): HTMLElement | null {
+  return AUTOCAPITALIZE_INHERITING_ELEMENTS.has(element.localName)
+    ? sharedHTMLElementMember(element as HTMLElement, "form")
+    : null;
+}
+
+/**
+ * The end of every selection change through the selection APIs: records the value length the
+ * selection was set for, then notes the change for editing, selectionchange and select.
+ */
+function commitSelectionChange(
+  element: HTMLElement,
+  state: { selectionValueLength?: number },
+  before: string,
+  length: number
+): void {
+  state.selectionValueLength = length;
+  noteSelectionMoved(element);
+  noteSelectionChange(element, before);
+  noteSelectEvent(element, before);
+}
+
+/** A select's selected index over `options`, its list of options. */
+function selectedIndexOf(select: HTMLElement, options: readonly HTMLElement[]): number {
+  if (!hasAttributeOf(select, "multiple")) {
+    return selectedIndexOfSingleSelect(select, options);
+  }
+  for (let index = 0; index < options.length; index++) {
+    if (optionExplicitSelected(options[index]!)) {
+      return index;
+    }
+  }
+  return -1;
 }
 
 // Nonces script set through the nonce property, which the attribute doesn't show, with the
@@ -217,7 +254,7 @@ export class HTMLElement extends Element {
       throw new TypeError("Illegal constructor");
     }
     const construction = currentCustomElementConstruction();
-    if (construction && construction.definition === defined?.definition) {
+    if (construction && construction.definition === defined.definition) {
       if (construction.element === null) {
         const previous = construction.previous;
         if (previous) {
@@ -246,8 +283,8 @@ export class HTMLElement extends Element {
     // `new MyElement()` for a defined custom element creates an element
     // with the defined name, already in the custom state, as the HTML
     // Standard's HTMLElement constructor does.
-    const definition = defined?.definition;
-    const active = defined?.document ?? activeDocument();
+    const definition = defined.definition;
+    const active = defined.document ?? activeDocument();
     const localName = definition?.extends ?? definition?.name ?? "div";
     const elementId = active._native.createElement(localName);
     super(active, elementId, null);
@@ -256,7 +293,7 @@ export class HTMLElement extends Element {
       setCustomElementDefinition(this, definition);
     }
     if (definition?.extends !== undefined) {
-      (this as unknown as Record<symbol, unknown>)[Symbol.for("isValue")] = definition.name;
+      (this as unknown as Record<symbol, unknown>)[elementIsValueSymbol] = definition.name;
       active._native.setIsValue(elementId, definition.name);
     }
   }
@@ -356,10 +393,10 @@ export class HTMLElement extends Element {
 
   get autocapitalize(): string {
     const own = autocapitalizeState(getAttributeOf(this, "autocapitalize"));
-    if (own !== "" || !AUTOCAPITALIZE_INHERITING_ELEMENTS.has(this.localName)) {
+    if (own !== "") {
       return own;
     }
-    const form = sharedHTMLElementMember(this, "form");
+    const form = autocapitalizeFormOwner(this);
     return form ? autocapitalizeState(getAttributeOf(form, "autocapitalize")) : "";
   }
 
@@ -372,11 +409,7 @@ export class HTMLElement extends Element {
   }
 
   set hidden(value: boolean) {
-    if (value) {
-      setAttributeOf(this, "hidden", "");
-    } else {
-      removeAttributeOf(this, "hidden");
-    }
+    toggleBooleanAttribute(this, "hidden", value);
   }
 
   get inert(): boolean {
@@ -597,16 +630,7 @@ export class HTMLElement extends Element {
   }
 
   get formAction(): string {
-    const value = getAttributeOf(this, "formaction");
-    if (value === null) {
-      return this.ownerDocument?.URL ?? "";
-    }
-    const base = this.ownerDocument?.URL ?? "about:blank";
-    try {
-      return new globalThis.URL(value, base).href;
-    } catch {
-      return base.startsWith("about:") ? "" : value;
-    }
+    return formActionUrl(this, getAttributeOf(this, "formaction"));
   }
 
   set formAction(value: string) {
@@ -707,7 +731,8 @@ export class HTMLElement extends Element {
       return raw.includes("\r") ? raw.replace(/\r\n?/g, "\n") : raw;
     }
     if (this.localName === "input") {
-      if (this.type.toLowerCase() === "file") {
+      const type = this.type.toLowerCase();
+      if (type === "file") {
         const file = getHTMLElementState(this).files?.[0];
         const name =
           typeof file === "object" && file !== null ? (file as { name?: unknown }).name : "";
@@ -717,11 +742,8 @@ export class HTMLElement extends Element {
       const stateValue = htmlElementState.get(this)?.value;
       if (stateValue !== undefined && stateValue !== null) {
         // Setting or removing `multiple` sanitizes an email input's value again.
-        return this.type.toLowerCase() === "email"
-          ? sanitizeInputValue(this, stateValue)
-          : stateValue;
+        return type === "email" ? sanitizeInputValue(this, stateValue) : stateValue;
       }
-      const type = this.type.toLowerCase();
       if (isAttributeBackedInputType(type)) {
         return (
           getAttributeOf(this, "value") ?? (type === "checkbox" || type === "radio" ? "on" : "")
@@ -855,10 +877,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "select") {
       return -1;
     }
-    const options = optionElementsFor(this);
-    return hasAttributeOf(this, "multiple")
-      ? options.findIndex((option) => optionExplicitSelected(option))
-      : selectedIndexOfSingleSelect(this, options);
+    return selectedIndexOf(this, optionElementsFor(this));
   }
 
   set selectedIndex(value: number) {
@@ -872,13 +891,14 @@ export class HTMLElement extends Element {
     // Every other option's selectedness becomes false. One without state or a selected
     // attribute already is, and stays free to follow a selected attribute set later, as an
     // option whose dirtiness is false does.
-    options.forEach((option, index) => {
+    for (let index = 0; index < options.length; index++) {
+      const option = options[index]!;
       if (inRange && index === selectedIndex) {
         setSelectorFormState(option, "selected", true);
       } else if (optionExplicitSelected(option)) {
         setSelectorFormState(option, "selected", false);
       }
-    });
+    }
   }
 
   get options(): HTMLCollection<HTMLElement> | undefined {
@@ -947,12 +967,20 @@ export class HTMLElement extends Element {
         this[NODE_DOCUMENT],
         () => {
           const options = optionElementsFor(this);
-          const selected = hasAttributeOf(this, "multiple")
-            ? options.filter((option) => optionExplicitSelected(option))
-            : [options[selectedIndexOfSingleSelect(this, options)]].filter(
-                (option) => option !== undefined
-              );
-          return selected.map((option) => option._nativeId);
+          const ids: NodeId[] = [];
+          if (hasAttributeOf(this, "multiple")) {
+            for (const option of options) {
+              if (optionExplicitSelected(option)) {
+                ids.push(option._nativeId);
+              }
+            }
+          } else {
+            const option = options[selectedIndexOfSingleSelect(this, options)];
+            if (option !== undefined) {
+              ids.push(option._nativeId);
+            }
+          }
+          return ids;
         },
         undefined,
         { uncached: true }
@@ -987,13 +1015,12 @@ export class HTMLElement extends Element {
     syncSelectionForCurrentValue(this);
     const before = selectionKey(state);
     const start = clampSelectionOffset(value, this.value.length);
-    const end = clampSelectionOffset(state.selectionEnd, this.value.length);
+    // Read again: converting `value` can run its valueOf, which can set the value.
+    const length = this.value.length;
+    const end = clampSelectionOffset(state.selectionEnd, length);
     state.selectionStart = start;
     state.selectionEnd = Math.max(start, end);
-    state.selectionValueLength = this.value.length;
-    noteSelectionMoved(this);
-    noteSelectionChange(this, before);
-    noteSelectEvent(this, before);
+    commitSelectionChange(this, state, before, length);
   }
 
   get selectionEnd(): number | null {
@@ -1013,13 +1040,12 @@ export class HTMLElement extends Element {
     syncSelectionForCurrentValue(this);
     const before = selectionKey(state);
     const end = clampSelectionOffset(value, this.value.length);
-    const start = clampSelectionOffset(state.selectionStart, this.value.length);
+    // Read again: converting `value` can run its valueOf, which can set the value.
+    const length = this.value.length;
+    const start = clampSelectionOffset(state.selectionStart, length);
     state.selectionEnd = end;
     state.selectionStart = Math.min(start, end);
-    state.selectionValueLength = this.value.length;
-    noteSelectionMoved(this);
-    noteSelectionChange(this, before);
-    noteSelectEvent(this, before);
+    commitSelectionChange(this, state, before, length);
   }
 
   get selectionDirection(): SelectionDirection | null {
@@ -1069,6 +1095,7 @@ export class HTMLElement extends Element {
     const state = getHTMLElementState(this);
     syncSelectionForCurrentValue(this);
     const before = selectionKey(state);
+    // The value is read again after each argument's conversion, whose valueOf can set it.
     state.selectionStart = clampSelectionOffset(start, this.value.length);
     state.selectionEnd = clampSelectionOffset(end, this.value.length);
     if (state.selectionEnd < state.selectionStart) {
@@ -1076,10 +1103,7 @@ export class HTMLElement extends Element {
     }
     state.selectionDirection =
       direction === "backward" || direction === "forward" ? direction : "none";
-    state.selectionValueLength = this.value.length;
-    noteSelectionMoved(this);
-    noteSelectionChange(this, before);
-    noteSelectEvent(this, before);
+    commitSelectionChange(this, state, before, this.value.length);
   }
 
   setRangeText(
@@ -1354,7 +1378,7 @@ export class HTMLElement extends Element {
       return customMessage;
     }
     // One snapshot of the flags for the message, rather than a native read per flag.
-    return chromiumValidationMessage(this, new ValidityState(this.#validityFlags()));
+    return chromiumValidationMessage(this, this.#validityFlags());
   }
 
   get willValidate(): boolean | undefined {
@@ -1405,7 +1429,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return;
     }
-    if (submitter !== null && submitter !== undefined) {
+    if (submitter !== null) {
       if (!isSubmitButton(submitter)) {
         throw new TypeError(
           "Failed to execute 'requestSubmit' on 'HTMLFormElement': The specified element is not a submit button."
@@ -1418,7 +1442,7 @@ export class HTMLElement extends Element {
         );
       }
     }
-    submitForm(this, submitter ?? null, false);
+    submitForm(this, submitter, false);
   }
 
   reset(): void {
@@ -1505,11 +1529,7 @@ export class HTMLElement extends Element {
   }
 }
 
-installHTMLElementIDLAttributes(HTMLElement.prototype, (element) =>
-  AUTOCAPITALIZE_INHERITING_ELEMENTS.has(element.localName)
-    ? sharedHTMLElementMember(element as HTMLElement, "form")
-    : null
-);
+installHTMLElementIDLAttributes(HTMLElement.prototype, autocapitalizeFormOwner);
 
 /**
  * Members that the `HTMLElement` class body implements once for the interfaces
@@ -1699,10 +1719,8 @@ setClickActivation({
       return dispatch();
     }
     const element = target as HTMLElement;
-    if (
-      !(element instanceof HTMLInputElement) ||
-      !["checkbox", "radio"].includes(element.type.toLowerCase())
-    ) {
+    const type = element instanceof HTMLInputElement ? element.type.toLowerCase() : "";
+    if (type !== "checkbox" && type !== "radio") {
       const result = dispatch();
       if (result) {
         runActivationBehavior(element, clicked, event);
@@ -1742,7 +1760,6 @@ setClickActivation({
     }
     // A checkbox or radio's legacy-pre-activation behavior toggles it before dispatch,
     // and a canceled click restores it.
-    const type = element.type.toLowerCase();
     const group =
       type === "radio"
         ? radioGroupElementsFor(element).map((radio) => [radio, radio.checked] as const)
@@ -1766,7 +1783,9 @@ setClickActivation({
       getHTMLElementState(element).indeterminate = previousIndeterminate;
       return result;
     }
-    if (!["checkbox", "radio"].includes(element.type.toLowerCase())) {
+    // Read again: a listener may have changed the type.
+    const typeAfterDispatch = element.type.toLowerCase();
+    if (typeAfterDispatch !== "checkbox" && typeAfterDispatch !== "radio") {
       // A listener changed the input's type: as in Chromium, the new type's
       // activation behavior runs (WPT form-double-submit-input-type-change.html).
       runActivationBehavior(element, clicked, event);

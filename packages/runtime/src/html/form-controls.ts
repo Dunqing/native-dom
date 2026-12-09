@@ -4,11 +4,13 @@ import type { HTMLCollection, NativeNodeList } from "../collections.js";
 import { DOMException } from "../errors.js";
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { asciiLowercase } from "../element-names.js";
-import type { ValidityState } from "../layout/geometry.js";
+import { VALID_INPUT_TYPES } from "../html-constants.js";
+import type { ValidityStateFlags } from "../layout/geometry.js";
 import { getHTMLElementState } from "../html-state.js";
 import { isTextSelectionInputType } from "../html-interaction.js";
 import { optionElementsFor } from "../select-options.js";
 import type { HTMLInputElement } from "../index.js";
+import { NODE_DOCUMENT } from "../internal-symbols.js";
 import { HTML_NAMESPACE, nativeCore, require, SVG_NAMESPACE } from "../dom/node-helpers.js";
 import { removeNode } from "../dom/node.js";
 import type { Element } from "../dom/element.js";
@@ -17,45 +19,6 @@ import { HTMLElement, Node } from "../index.js";
 
 nativeCore.setPatternEvaluator?.(evaluatePattern);
 
-const inputTypes = new Set([
-  "hidden",
-  "text",
-  "search",
-  "tel",
-  "url",
-  "email",
-  "password",
-  "date",
-  "month",
-  "week",
-  "time",
-  "datetime-local",
-  "number",
-  "range",
-  "color",
-  "checkbox",
-  "radio",
-  "file",
-  "submit",
-  "image",
-  "reset",
-  "button"
-]);
-// Types the readonly attribute applies to.
-const readonlyInputTypes = new Set([
-  "text",
-  "search",
-  "url",
-  "tel",
-  "email",
-  "password",
-  "date",
-  "month",
-  "week",
-  "time",
-  "datetime-local",
-  "number"
-]);
 const inputValueModeTypes = new Set([
   "text",
   "search",
@@ -76,7 +39,7 @@ const inputValueModeTypes = new Set([
 /** The input's type state: its type attribute, ASCII-lowercased, or text. */
 export function canonicalInputType(input: HTMLElement): string {
   const type = asciiLowercase(getAttributeOf(input, "type") ?? "");
-  return inputTypes.has(type) ? type : "text";
+  return VALID_INPUT_TYPES.has(type) ? type : "text";
 }
 
 function inputValueMode(type: string): "value" | "default" | "default/on" | "filename" {
@@ -184,11 +147,7 @@ export function setOptionAtIndex(select: HTMLElement, index: number, value: unkn
     );
   }
   if (index > options.length) {
-    const fragment = select.ownerDocument!.createDocumentFragment();
-    for (let count = options.length; count < index; count++) {
-      fragment._appendChild(select.ownerDocument!.createElement("option"));
-    }
-    select._appendChild(fragment);
+    appendNewOptions(select, index - options.length);
   }
   if (index >= options.length) {
     select._appendChild(value);
@@ -196,6 +155,16 @@ export function setOptionAtIndex(select: HTMLElement, index: number, value: unkn
   }
   const current = options[index]!;
   current.parentNode?._replaceChild(value, current);
+}
+
+/** Appends `count` new option elements to `select`, through one fragment. */
+export function appendNewOptions(select: HTMLElement, count: number): void {
+  const document = select[NODE_DOCUMENT];
+  const fragment = document.createDocumentFragment();
+  for (let created = 0; created < count; created++) {
+    fragment._appendChild(document.createElement("option"));
+  }
+  select._appendChild(fragment);
 }
 
 export const selectedOptionsLists = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>();
@@ -252,7 +221,10 @@ export function throwSelectionNotSupported(element: HTMLElement, action: string)
  * The message Chromium (in English) shows for a control's first failing
  * constraint, in Chromium's order; empty when the control is valid.
  */
-export function chromiumValidationMessage(element: HTMLElement, validity: ValidityState): string {
+export function chromiumValidationMessage(
+  element: HTMLElement,
+  validity: ValidityStateFlags
+): string {
   const type = element.localName === "input" ? canonicalInputType(element) : element.localName;
   const value = (element as HTMLInputElement).value ?? "";
   if (validity.valueMissing) {
@@ -433,5 +405,21 @@ function createPatternTest() {
 /** The HTML Standard's valid email address. */
 const VALID_EMAIL =
   /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
+
+/**
+ * A form's action or a submit button's formAction: `value`, its content attribute, parsed
+ * against the document's URL, or that URL when the attribute is missing.
+ */
+export function formActionUrl(element: HTMLElement, value: string | null): string {
+  if (value === null) {
+    return element.ownerDocument?.URL ?? "";
+  }
+  const base = element.ownerDocument?.URL ?? "about:blank";
+  try {
+    return new globalThis.URL(value, base).href;
+  } catch {
+    return base.startsWith("about:") ? "" : value;
+  }
+}
 
 export const outputDefaultValueOverrides = new WeakMap<HTMLElement, string>();
