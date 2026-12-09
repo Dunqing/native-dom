@@ -12,6 +12,7 @@
 //! they compute to "" (see docs/design/stylo-servo-gaps.md).
 
 use std::borrow::Cow;
+use std::fmt::Write;
 
 /// The prefix of every carrier's name.
 pub(super) const PREFIX: &str = "--_nd-";
@@ -281,12 +282,13 @@ pub(super) fn computed_side(
     mapped: [usize; 4],
     read: &dyn Fn(&str) -> String,
 ) -> Option<String> {
-    let physical = match group_side(name) {
-        None => return computed(name, &read(&carrier(name))),
-        Some((_, Side::Physical(p))) => p,
-        Some((_, Side::Logical(l))) => mapped[l],
+    let Some((group, side)) = group_side(name) else {
+        return computed(name, &read(&carrier(name)));
     };
-    let (group, _) = group_side(name)?;
+    let physical = match side {
+        Side::Physical(p) => p,
+        Side::Logical(l) => mapped[l],
+    };
     let logical = mapped.iter().position(|p| *p == physical)?;
     let side = if read(&pair_carrier(group, physical, logical)).trim() == "l" {
         LOGICAL[logical]
@@ -314,11 +316,11 @@ pub(super) fn is_carried(name: &str) -> bool {
 }
 
 /// The carried longhands of `name` (itself, for a longhand).
-pub(super) fn longhands(name: &str) -> Option<Vec<&'static str>> {
+pub(super) fn longhands(name: &str) -> Option<&'static [&'static str]> {
     if let Some(carried) = carried(name) {
-        return Some(vec![carried.name]);
+        return Some(std::slice::from_ref(&carried.name));
     }
-    shorthand(name).map(|longhands| longhands.to_vec())
+    shorthand(name)
 }
 
 /// The carrier of the carried longhand `name`.
@@ -612,8 +614,10 @@ pub(super) fn computed_names() -> impl Iterator<Item = &'static str> {
 
 /// Finds the end of a declaration value starting at `start`: the `;` or `}` that ends
 /// it outside parentheses, brackets and strings, the `)` that closes an enclosing
-/// `@supports` condition, or the end of the text.
-pub(super) fn value_end(css: &str, start: usize) -> usize {
+/// `@supports` condition, or the end of the text. A custom property's value (`custom`)
+/// may hold `{}` blocks: it ends at the `;` outside blocks, parentheses and strings, or
+/// the `}`, `]` or `)` that closes an enclosing one.
+pub(super) fn value_end(css: &str, start: usize, custom: bool) -> usize {
     let bytes = css.as_bytes();
     let mut depth = 0usize;
     let mut i = start;
@@ -629,14 +633,21 @@ pub(super) fn value_end(css: &str, start: usize) -> usize {
                 continue;
             }
             b'(' | b'[' => depth += 1,
+            b'{' if custom => depth += 1,
             b')' | b']' if depth == 0 => return i,
             b')' | b']' => depth -= 1,
+            b'}' if custom && depth > 0 => depth -= 1,
             b';' | b'}' | b'{' if depth == 0 => return i,
             _ => {}
         }
         i += 1;
     }
     bytes.len()
+}
+
+/// Whether `b` can be part of an identifier (non-ASCII bytes included).
+fn is_ident_char(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80
 }
 
 /// The index after the string that opens at `start`.
@@ -660,35 +671,6 @@ fn comment_end(bytes: &[u8], start: usize) -> usize {
         Some(at) => start + 2 + at + 2,
         None => bytes.len(),
     }
-}
-
-/// `value_end` for a custom property's value, which may hold `{}` blocks: the `;` that
-/// ends it outside blocks, parentheses and strings, the `}`, `]` or `)` that closes an
-/// enclosing one, or the end of the text.
-pub(super) fn custom_value_end(css: &str, start: usize) -> usize {
-    let bytes = css.as_bytes();
-    let mut depth = 0usize;
-    let mut i = start;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'"' | b'\'' => {
-                i = string_end(bytes, i);
-                continue;
-            }
-            b'\\' => i += 1,
-            b'/' if bytes.get(i + 1) == Some(&b'*') => {
-                i = comment_end(bytes, i);
-                continue;
-            }
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' if depth == 0 => return i,
-            b')' | b']' | b'}' => depth -= 1,
-            b';' if depth == 0 => return i,
-            _ => {}
-        }
-        i += 1;
-    }
-    bytes.len()
 }
 
 /// `text` without trailing whitespace and comments.
@@ -790,7 +772,6 @@ fn rewrite_declarations<'a>(
         return Cow::Borrowed(css);
     }
     let bytes = css.as_bytes();
-    let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80;
     let mut out = String::new();
     let mut copied = 0;
     let mut i = 0;
@@ -854,17 +835,17 @@ fn rewrite_declarations<'a>(
             b'@' if start == Some(Context::Block) && depth == 0 => {
                 let end = bytes[i + 1..]
                     .iter()
-                    .position(|&b| !ident_char(b))
+                    .position(|&b| !is_ident_char(b))
                     .map_or(bytes.len(), |at| i + 1 + at);
                 supports = css[i + 1..end].eq_ignore_ascii_case("supports");
                 start = None;
                 i = end;
                 continue;
             }
-            _ if ident_char(b) => {
+            _ if is_ident_char(b) => {
                 let name_start = i;
                 let mut end = i;
-                while end < bytes.len() && ident_char(bytes[end]) {
+                while end < bytes.len() && is_ident_char(bytes[end]) {
                     end += 1;
                 }
                 i = end;
@@ -883,13 +864,13 @@ fn rewrite_declarations<'a>(
                 }
                 if name.starts_with("--") {
                     // A custom property's value is not CSS to rewrite, braces and all.
-                    i = custom_value_end(css, colon + 1);
+                    i = value_end(css, colon + 1, true);
                     continue;
                 }
                 if !wants(name) {
                     continue;
                 }
-                let value_stop = value_end(css, colon + 1);
+                let value_stop = value_end(css, colon + 1, false);
                 let (value, important) = split_priority(&css[colon + 1..value_stop]);
                 let important = if important { " !important" } else { "" };
                 let Some(replacement) = rewrite(name, value, important, context) else {
@@ -956,11 +937,11 @@ pub(super) fn carry(css: &str, condition: bool) -> Cow<'_, str> {
                 if !declarations.is_empty() {
                     declarations.push_str("; ");
                 }
-                declarations.push_str(&format!("{}: {side}{important}", carrier(longhand)));
+                let _ = write!(declarations, "{}: {side}{important}", carrier(longhand));
             }
             for (longhand, _) in &sides {
                 for (pair, value) in precedence(longhand) {
-                    declarations.push_str(&format!("; {pair}: {value}{important}"));
+                    let _ = write!(declarations, "; {pair}: {value}{important}");
                 }
             }
             Some(declarations)
@@ -1088,7 +1069,6 @@ pub(super) fn uncarry(css: String) -> String {
         return css;
     }
     let bytes = css.as_bytes();
-    let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80;
     let mut out = String::with_capacity(css.len());
     let mut block = BlockEdits::default();
     // Where a declaration may start, and whether it is in a supports condition.
@@ -1112,11 +1092,11 @@ pub(super) fn uncarry(css: String) -> String {
             b';' => start = Some(Context::Block),
             b'(' => start = Some(Context::Supports),
             _ if b.is_ascii_whitespace() => {}
-            _ if ident_char(b) && start.is_some() => {
+            _ if is_ident_char(b) && start.is_some() => {
                 let context = start.take().unwrap_or(Context::Block);
                 let name_start = i;
                 let mut end = i;
-                while end < bytes.len() && ident_char(bytes[end]) {
+                while end < bytes.len() && is_ident_char(bytes[end]) {
                     end += 1;
                 }
                 i = end;
@@ -1126,11 +1106,8 @@ pub(super) fn uncarry(css: String) -> String {
                 }
                 let value_start = end + 2;
                 let carried = name.strip_prefix(PREFIX);
-                let value_stop = if name.starts_with("--") && carried.is_none() {
-                    custom_value_end(&css, value_start)
-                } else {
-                    value_end(&css, value_start)
-                };
+                let custom = name.starts_with("--") && carried.is_none();
+                let value_stop = value_end(&css, value_start, custom);
                 let decl_end = if bytes.get(value_stop) == Some(&b';') {
                     value_stop + 1
                 } else {

@@ -194,28 +194,22 @@ pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
     };
     match e.local_name.as_str() {
         "option" => {
-            if e.attributes.get("disabled").is_some() {
-                return true;
-            }
-            match option_list_ancestor(store, id) {
-                Some(p) if is(store, p, "optgroup") => {
-                    attr(store, p, "disabled").is_some()
-                        || option_list_ancestor(store, p)
-                            .is_some_and(|s| is(store, s, "select") && is_disabled(store, s))
-                }
-                Some(p) => is(store, p, "select") && is_disabled(store, p),
-                None => false,
-            }
+            e.attributes.get("disabled").is_some()
+                || option_list_ancestor(store, id).is_some_and(|p| {
+                    (is(store, p, "optgroup") || is(store, p, "select")) && is_disabled(store, p)
+                })
         }
         "optgroup" => {
             e.attributes.get("disabled").is_some()
                 || option_list_ancestor(store, id)
                     .is_some_and(|s| is(store, s, "select") && is_disabled(store, s))
         }
-        "button" | "input" | "select" | "textarea" | "fieldset" => {
-            e.attributes.get("disabled").is_some() || in_disabled_fieldset(store, id)
-        }
-        local if is_form_associated_custom_element(store, id, local) => {
+        local
+            if matches!(
+                local,
+                "button" | "input" | "select" | "textarea" | "fieldset"
+            ) || is_form_associated_custom_element(store, id, local) =>
+        {
             e.attributes.get("disabled").is_some() || in_disabled_fieldset(store, id)
         }
         _ => false,
@@ -275,11 +269,7 @@ pub(crate) fn is_form_associated_custom_element(
 /// The root of `id`'s tree: the document, a shadow root, a fragment or the top of a
 /// disconnected subtree.
 fn tree_root(store: &DocumentStore, id: NodeId) -> NodeId {
-    let mut current = id;
-    while let Some(p) = parent(store, current) {
-        current = p;
-    }
-    current
+    store.root_node(id).unwrap_or(id)
 }
 
 /// The form owner (https://html.spec.whatwg.org/#reset-the-form-owner): with a `form`
@@ -330,7 +320,7 @@ fn control_value(store: &DocumentStore, id: NodeId) -> String {
     if is(store, id, "textarea") {
         return children(store, id)
             .filter_map(|c| match &store.node(c).ok()?.kind {
-                NodeKind::Text(text) => Some(text.clone()),
+                NodeKind::Text(text) => Some(text.as_str()),
                 _ => None,
             })
             .collect();
@@ -346,12 +336,8 @@ fn select_options(store: &DocumentStore, select: NodeId) -> Vec<NodeId> {
 /// The number of rows a select shows: its `size`, else 4 with `multiple`, else 1.
 fn select_display_size(store: &DocumentStore, select: NodeId) -> u32 {
     attr(store, select, "size")
-        .map(|s| s.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']))
-        .map(|s| s.strip_prefix('+').unwrap_or(s))
-        .and_then(|s| {
-            let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
-            s[..end].parse::<u32>().ok()
-        })
+        .and_then(validity::non_negative_integer)
+        .and_then(|size| u32::try_from(size).ok())
         .filter(|size| *size > 0)
         .unwrap_or(if attr(store, select, "multiple").is_some() {
             4
@@ -432,7 +418,7 @@ fn option_value(store: &DocumentStore, option: NodeId) -> String {
     }
     let text: String = descendants(store, option)
         .filter_map(|c| match &store.node(c).ok()?.kind {
-            NodeKind::Text(t) => Some(t.clone()),
+            NodeKind::Text(t) => Some(t.as_str()),
             _ => None,
         })
         .collect();
@@ -995,9 +981,8 @@ fn is_editable_keyword(value: &str) -> bool {
 /// editable while its parent is not.
 pub(crate) fn is_editing_host(store: &DocumentStore, id: NodeId) -> bool {
     let editable_attr = attr(store, id, "contenteditable").is_some_and(is_editable_keyword);
-    editable_attr
-        && matches!(&store.node(id).map(|n| &n.kind), Ok(NodeKind::Element(e)) if e.namespace == ElementNamespace::Html)
-        && !parent(store, id).is_some_and(|p| is_content_editable(store, p))
+    // `attr` reads only HTML elements.
+    editable_attr && !parent(store, id).is_some_and(|p| is_content_editable(store, p))
 }
 
 /// Form and editing states of an HTML element (`local`).
@@ -1035,21 +1020,21 @@ pub(crate) fn form_states_with_cache(
         };
     }
     let readonly = attr(store, id, "readonly").is_some();
+    let required_or_optional = |applies: bool| {
+        if applies && attr(store, id, "required").is_some() {
+            ElementState::REQUIRED
+        } else {
+            ElementState::OPTIONAL_
+        }
+    };
     match local {
         "input" => {
             let kind = input_type(store, id);
-            if !matches!(
+            let excluded = matches!(
                 kind,
                 "hidden" | "range" | "color" | "submit" | "reset" | "button" | "image"
-            ) {
-                state |= if attr(store, id, "required").is_some() {
-                    ElementState::REQUIRED
-                } else {
-                    ElementState::OPTIONAL_
-                };
-            } else {
-                state |= ElementState::OPTIONAL_;
-            }
+            );
+            state |= required_or_optional(!excluded);
             if is_text_like(kind) && !readonly && !disabled {
                 state |= ElementState::READWRITE;
             } else {
@@ -1099,6 +1084,7 @@ pub(crate) fn form_states_with_cache(
             // Chromium: an empty steppable value is in range; one with a value is in or
             // out of range only when the input has a minimum or a maximum.
             if want.intersects(ElementState::INRANGE | ElementState::OUTOFRANGE)
+                && validity::step_parameters(kind).is_some()
                 && will_validate(store, id)
             {
                 let value = input_value(store, id, kind);
@@ -1116,11 +1102,7 @@ pub(crate) fn form_states_with_cache(
             }
         }
         "textarea" => {
-            state |= if attr(store, id, "required").is_some() {
-                ElementState::REQUIRED
-            } else {
-                ElementState::OPTIONAL_
-            };
+            state |= required_or_optional(true);
             state |= if !readonly && !disabled {
                 ElementState::READWRITE
             } else {
@@ -1133,11 +1115,7 @@ pub(crate) fn form_states_with_cache(
         // A select is :read-write only where it is editable (Chromium 158: inside an
         // editing host), as the elements below.
         "select" => {
-            state |= if attr(store, id, "required").is_some() {
-                ElementState::REQUIRED
-            } else {
-                ElementState::OPTIONAL_
-            };
+            state |= required_or_optional(true);
         }
         "option" => {
             if option_selected(store, id, cache) {

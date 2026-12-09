@@ -232,11 +232,7 @@ fn rewrite_declarations(
     while let Some(colon) = css[at..].find(": ") {
         let name = &css[at..at + colon];
         let value_start = at + colon + 2;
-        let value_stop = if name.starts_with("--") {
-            super::carried::custom_value_end(&css, value_start)
-        } else {
-            super::carried::value_end(&css, value_start)
-        };
+        let value_stop = super::carried::value_end(&css, value_start, name.starts_with("--"));
         let value = &css[value_start..value_stop];
         let (value, priority) = match value.strip_suffix(" !important") {
             Some(value) => (value, " !important"),

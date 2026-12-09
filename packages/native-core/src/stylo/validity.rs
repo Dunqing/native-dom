@@ -258,7 +258,7 @@ fn parse_time(value: &str) -> Option<(i64, i64, i64, i64)> {
         if fraction.is_empty() || fraction.len() > 3 {
             return None;
         }
-        digits(&format!("{fraction:0<3}"), 3)?
+        digits(fraction, 1)? * 10i64.pow(3 - fraction.len() as u32)
     } else {
         0
     };
@@ -533,6 +533,7 @@ mod tests {
 }
 
 /// What the runtime's pattern evaluator answers for a `(pattern, value)` pair.
+#[cfg_attr(test, allow(dead_code))] // Read only by the napi evaluator.
 const PATTERN_MATCH: u32 = 0;
 const PATTERN_MISMATCH: u32 = 1;
 const PATTERN_INVALID: u32 = 2;
