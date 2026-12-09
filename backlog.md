@@ -532,3 +532,9 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - Runtime top-level evaluation (11.8 ms per worker, about 1.5 MB allocated) grows with every feature: installInterfaceTags defines Symbol.toStringTag on about 400 prototypes per worker (2 ms, 190 KB) and defineStyleAttributes builds about 1,600 accessors (1.5 ms, 0.5 MB). Making tags part of the class definitions, or building the style accessors from fewer closures, is a broad refactor with a few ms per file at stake; worth a task only together with a budget for per-file load (for example a screen counter for import-runtime jsAllocatedBytes in CI).
 - Exit-time full GC: native-dom workers end with a 5-7 ms Mark-Compact ('external finalize; GC in old space requested') once undici or webstreams are loaded next to the runtime (a plain worker or the runtime alone doesn't). Off the load path, but CPU every file pays on a busy 4-core run; cause not identified (timeboxed).
 - Vitest's inlined browser setup graph (@vitest/browser context, locators, expect-element and @native-dom/vitest/browser, about 300 KB) compiles without a code cache in every worker: 9.9 ms per worker; a prototype vm code cache took it to 6.4 ms. Not pursued: it needs a vm.runInThisContext patch and the V8 < 13.7 code-cache miscompile hazard applies to code native-dom doesn't check at build time.
+
+## From t524, 2026-12-09
+
+- Optional (only if a real project hits it): land e237a86 (keyword maps) and 93191e6 (StaticRangeInit conversion) from wip/perf-2-t524; both passed the full gate and WPT with 6aed6c9's parent fix.
+- Pre-existing (review): DOMTokenList.forEach and NodeList.forEach replace an undefined/null thisArg with the window, so a strict-mode callback sees window (Chromium: undefined / null).
+- Pre-existing (review): Range/StaticRange Node checks duck-type nodeType, so {nodeType: 1} passes where Chromium throws.
