@@ -326,6 +326,10 @@ pub(crate) enum StyleChange {
     /// control's value or validity, `:defined` of a form-associated custom element)
     /// changed: the flush recomputes every form state, as for a form attribute change.
     FormState(NodeId),
+    /// A control's mirrored state (value, indeterminate, custom error, edits, playback)
+    /// changed: its own states, and the validity of its form owner and fieldset
+    /// ancestors, which read it.
+    Control(NodeId),
 }
 
 #[cfg(feature = "stylo")]
@@ -648,7 +652,7 @@ impl DocumentStore {
         }
         self.advance_layout_version();
         #[cfg(feature = "stylo")]
-        self.note_form_style_state(id);
+        self.note_control_style_state(id);
         Ok(true)
     }
 
@@ -739,6 +743,13 @@ impl DocumentStore {
     pub(crate) fn note_style_state(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::State(id));
+    }
+
+    /// `note_style_state` for a control's mirrored state (`StyleChange::Control`).
+    #[cfg(feature = "stylo")]
+    pub(crate) fn note_control_style_state(&mut self, id: NodeId) {
+        self.advance_rendered_style_changes();
+        self.style_log.push(StyleChange::Control(id));
     }
 
     /// `note_style_state` for a state other elements' form states can read.

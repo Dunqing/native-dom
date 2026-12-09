@@ -591,6 +591,7 @@ impl StyleEngine {
         self.form_cache = forms::FormCache::default();
         let mut form_changed = false;
         let mut entered = false;
+        let mut controls = Vec::new();
         if full {
             self.ensure_entry(store.document_node());
             self.sync_subtree(store, root, &focus_within);
@@ -610,12 +611,19 @@ impl StyleEngine {
                 // state: the element's own sync below reads its states afresh. Counting
                 // them made every focus() resync every form control in the document.
                 StyleChange::State(_) => false,
+                // A control's own state reaches only the validity of its form owner and
+                // fieldsets, which are resynced below.
+                StyleChange::Control(_) => false,
             });
             for change in changes.drain(..) {
                 let (StyleChange::Attributes(id)
                 | StyleChange::State(id)
                 | StyleChange::FormState(id)
+                | StyleChange::Control(id)
                 | StyleChange::Children(id)) = change;
+                if matches!(change, StyleChange::Control(_)) {
+                    controls.push(id);
+                }
                 // A sync reads the store as it is now, so syncing an element again in
                 // the same flush finds nothing new.
                 if self.synced_in.get(id.index()) == Some(&self.flush_count)
@@ -668,6 +676,21 @@ impl StyleEngine {
         }
         changes.clear();
         self.change_scratch = changes;
+        // The form owners and fieldsets whose validity read a changed control's.
+        if !form_changed {
+            for control in controls {
+                if !is_connected(store, control) {
+                    continue;
+                }
+                for id in forms::validity_dependents(store, control) {
+                    if self.synced_in.get(id.index()) != Some(&self.flush_count)
+                        && is_connected(store, id)
+                    {
+                        self.sync_node(store, id, &focus_within);
+                    }
+                }
+            }
+        }
         // A named radio, a form or an element with a `form` attribute that entered or left
         // a tree through a parent outside any form changes the states of its radio group
         // or its form, which no logged change named.

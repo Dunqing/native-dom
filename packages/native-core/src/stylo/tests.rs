@@ -1675,6 +1675,48 @@ fn recomputes_form_states_only_for_form_changes() {
     assert_matches_fresh_with(&mut store, &mut engine, css, "form id");
 }
 
+/// A control's value reaches its own states and the validity of its form owner and
+/// fieldset ancestors, without recomputing every form state.
+#[test]
+fn control_state_updates_its_form_and_fieldsets_only() {
+    let css = "input:invalid { margin-left: 1px } input:placeholder-shown { margin-top: 2px } \
+               form:invalid { padding-left: 3px } fieldset:invalid { padding-top: 4px } \
+               button:default { outline-width: 5px; outline-style: solid }";
+    let mut store = parse_html_document(
+        "<form id=f><fieldset id=outer><fieldset id=inner>\
+         <input id=a required placeholder=p></fieldset></fieldset><button id=b>s</button></form>\
+         <input id=linked form=f required><input id=lone required>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, css, "initial");
+    let sweeps = engine.form_sweeps();
+    let value = |text: &str| crate::document::ControlState {
+        value: Some(text.into()),
+        ..Default::default()
+    };
+    let (a, linked, lone) = (
+        by_id(&store, "a"),
+        by_id(&store, "linked"),
+        by_id(&store, "lone"),
+    );
+    for (id, text, step) in [
+        (a, "x", "nested control filled"),
+        (linked, "x", "form attribute control filled"),
+        (lone, "x", "control outside a form filled"),
+        (a, "", "nested control emptied"),
+    ] {
+        store.set_control_state(id, value(text)).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, css, step);
+    }
+    assert_eq!(
+        engine.form_sweeps(),
+        sweeps,
+        "a control's value recomputed every form state"
+    );
+}
+
 /// Inserting a checked radio unchecks the rest of its group, whether the inserted
 /// subtrees are walked (smaller than the set of elements that may be checked) or the set
 /// is searched.

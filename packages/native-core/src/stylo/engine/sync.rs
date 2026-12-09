@@ -832,7 +832,10 @@ impl StyleEngine {
                     light_tree_changed = true;
                 }
                 // `slot` and `name` attributes are checked above.
-                StyleChange::Attributes(_) | StyleChange::State(_) | StyleChange::FormState(_) => {}
+                StyleChange::Attributes(_)
+                | StyleChange::State(_)
+                | StyleChange::FormState(_)
+                | StyleChange::Control(_) => {}
             }
         }
         light_tree_changed && self.connected_hosts(store) != self.shadow_connected_hosts

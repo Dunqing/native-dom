@@ -307,6 +307,21 @@ fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId>
     None
 }
 
+/// The elements whose `:valid` and `:invalid` read `id`'s validity: its fieldset
+/// ancestors and its form owner (see `form_states_with_cache`).
+pub(super) fn validity_dependents(store: &DocumentStore, id: NodeId) -> Vec<NodeId> {
+    let mut dependents = Vec::new();
+    let mut current = parent(store, id);
+    while let Some(p) = current {
+        if is(store, p, "fieldset") {
+            dependents.push(p);
+        }
+        current = parent(store, p);
+    }
+    dependents.extend(form_of(store, id));
+    dependents
+}
+
 /// `id`'s form owner.
 fn form_of(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
     form_owner(store, id, tree_root(store, id))
