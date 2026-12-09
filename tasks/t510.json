@@ -1,0 +1,10 @@
+{
+  "id": "t510",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/register-globals.ts"
+  ],
+  "brief": "Standing fix approval (12-03). Found by t505's /simplify read (results/t505-a1.json follow_ups 9 and 10), unverified: (a) Possible bug: unregister() without a live register() deletes Node's own globals (setTimeout, Event, Blob, ...) because installedGlobals is cleared; register.test.ts calls unregister() twice. (b) Possible bug: register() installs innerWidth/innerHeight/outerWidth/outerHeight/devicePixelRatio as fixed values, so they don't follow setViewport/resetWindow (jest-environment forwards them live). One coherent item: the register()/unregister() global install in packages/runtime/src/register-globals.ts. Reproduce each with a small script against main; fix so unregister() without a live register() is a no-op that never deletes Node's own globals, and the viewport values installed by register() follow setViewport/resetWindow as jest-environment's do (or record why not). Regression tests. Checks: full gate; happy-dom upstream (runtime API); one Jest real-world suite as a behavior check; /code-review medium. WPT not needed (no spec-defined behavior)."
+}
