@@ -1,0 +1,26 @@
+{
+  "id": "t540",
+  "attempt": 1,
+  "status": "done",
+  "sha": "56e9c7e (on main)",
+  "gate": "Full gate passed on 56e9c7e (rebased on 762ec40), including release:packages:pack and the layout-build package tests. /code-review medium: one nit (the window === global identity checks in the new tests were always true), fixed before the final gate.",
+  "summary": {
+    "confirmed": "Before (50c5d3e): under the Vitest environment, globalThis.TransformStream/WritableStream were node:stream's Transform/Writable (new TransformStream() had no readable/writable; the global's descriptor was the environment's forwarding accessor). Jest (jest-environment-node global) and register() already gave Node's WHATWG classes: their install skips names the global already has, so only Vitest (Node and browser mode, via installWindowGlobals) and direct `new Window()` users were affected. Chromium: WHATWG streams, descriptors non-enumerable/configurable/writable.",
+    "fix": "Window.WritableStream and TransformStream are now lazy host accessors (host-globals.ts windowLazyHostProperties), like ReadableStream, so isUntouchedHostGlobal leaves Node's own globals in place. node-helpers.ts's nodeStream require removed (no other user).",
+    "descriptors": "Vitest Node-mode dump (t538's dump.test.ts, 743 own keys): only TransformStream and WritableStream changed, from {e:false,c:true,get,set} to Node's own {e:false,c:true,w:true} data property, as ReadableStream already was and Chromium has; read values now WHATWG. A code-cache symbol (Symbol(native-dom.codeCache.windowClosed)) varied between two runs of the same build, unrelated. Jest dump (728 keys) and probe identical before/after. register(): globals and window streams are Node's WHATWG classes; unregister restores.",
+    "other_stream_classes": "Under all three environments ReadableStream, the reader/writer/controller classes, queuing strategies, TextEncoder/DecoderStream and (De)CompressionStream are Node's own globals (WHATWG). A bare `new Window()` doesn't define the reader/controller/queuing-strategy/encoding/compression stream classes at all (follow_ups[0]).",
+    "tests": "window.test.ts expects Node's WHATWG classes; Vitest and Jest environment tests pipe a Response body through TextDecoderStream and a TransformStream into a WritableStream (the Vitest one fails on the old code).",
+    "wpt": "domparsing (the only manifest folder using these streams; no streams folder): 641/3635 subtests, 36 unexpected, identical with main's runtime source (A/B on one build); the 36 are pre-existing (follow_ups[1]).",
+    "happy_dom_upstream": "BrowserWindow get WritableStream()/TransformStream() expect Node's classes: recorded as expected failures (Chromium-correct). After: 211 files, 5463 tests, 5071 pass, 392 expected-fail, 0 unexpected.",
+    "realworld": "Release binding, native-dom only, 5 runs after a warmup each, on 295857c's tree (same runtime change): vueuse (Vitest, msw streams) 925/932 every run, exit 0 (known failures only), wall 25.2-25.9 s; react-hook-form (Jest) 2006/2012 every run, exit 0, wall 11.4-12.0 s. Correctness check only, no timing comparison."
+  },
+  "follow_ups": [
+    "Chromium difference (backlog unless a real project hits it): a bare `new Window()` lacks ReadableStreamDefaultReader, ReadableStreamBYOBReader/BYOBRequest, ReadableByteStreamController, ReadableStreamDefaultController, WritableStreamDefaultWriter/Controller, TransformStreamDefaultController, ByteLengthQueuingStrategy, CountQueuingStrategy, TextEncoderStream, TextDecoderStream, CompressionStream, DecompressionStream, which Chromium's window has. The Vitest/Jest/register globals have them (Node's own). Adding them as lazy host accessors is a few lines but adds per-Window defineProperty work.",
+    "Pre-existing WPT: domparsing/DOMParser-parseFromString-url{,-base,-pushstate,-base-pushstate}.html each lose 9 recorded subtests ('... created using another iframe's DOMParser from that frame') and report 36 '(a recorded subtest)' as added, on main (50c5d3e runtime) as well, so `wpt --folders=domparsing` exits 1 on main. Looks like the recorded subtest names in pass-counts.json no longer match what the runner reports; not investigated."
+  ],
+  "gotchas": [
+    "Running packages/vitest/src/index.test.ts with -t makes 'restores the real global object exactly on teardown' fail (location left over); the whole file passes. Run the whole file.",
+    "Running a package's test file from the workspace root with vp test run <paths> silently runs only the files in the root project (2 of 4 here); run package tests from the package directory."
+  ],
+  "wip_branch": "wip/perf-2-t540 (same commit as main's 56e9c7e; can be deleted)"
+}
