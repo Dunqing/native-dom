@@ -1,0 +1,20 @@
+{
+  "id": "t488",
+  "title": "Jest env: FormData stores Blob and File values as strings",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/platform/form-data.ts",
+    "packages/jest-environment (only if the Blob identity must be fixed there; t482 is editing jest-environment/src/index.ts, so tell the dispatcher first)"
+  ],
+  "brief": "Found by the ecosystem harness session's new real-world suites (worker session_018ogydcj44TR6XVy525Muju, native-dom 5a81174 release binding, Chromium = Playwright 158.0.8127.88); recorded as a known failure meanwhile: remove that entry once fixed and confirm the suite. Repro: fd.append('b', new Blob(['x'])); typeof fd.get('b') -> 'string' ('[object Blob]'); same for a File. Chromium and @native-dom/vitest: a File named 'blob' / 'a.txt'. Cause: under Jest, window.Blob isn't the global Blob, so instanceof Blob in platform/form-data.ts normalizeFormDataValue fails. Suite: react-hook-form, 8 tests ('Form > send a url-encoded body…' x3, '…text/plain body…' x4, '…include file values in the submitted FormData'). Fix as Chromium behaves, with a regression test. Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

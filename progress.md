@@ -956,3 +956,4 @@
 - 2026-12-09 03:12 r8 (dispatcher): started t483 (session_018ogydb2w36Fc8Vj8fpeo9y) and t484 (session_018ogydaz7NibV4t7qv7wp4y). Running t482, t483, t484 (3/3); next t485, t486, t487.
 - 2026-12-09 03:50 r8 (dispatcher): t483 landed on main f659703 (n8n: all 24 classified; 11 already pass on main and were removed, 13 reclassified with Chromium evidence; no native-dom bug; worker-reported). Claimed t485.
 - 2026-12-09 03:50 r8 (dispatcher): started t485 (session_018ogydb1tn97LWKK69rbsbC). Running t482, t484, t485 (3/3); next t486, t487.
+- 2026-12-09 03:53 r8 (dispatcher): queued t488-t494 from the new suites' findings (standing fix approval): FormData Blob under Jest, enumerable node internals, select not iterable, strict undeclared global under Vitest, muted reflection, about:blank readyState, border:none serialization.

@@ -1,0 +1,19 @@
+{
+  "id": "t492",
+  "title": "HTMLMediaElement.muted reflects to the muted attribute",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html (media element)"
+  ],
+  "brief": "Found by the ecosystem harness session's new real-world suites (worker session_018ogydcj44TR6XVy525Muju, native-dom 5a81174 release binding, Chromium = Playwright 158.0.8127.88); recorded as a known failure meanwhile: remove that entry once fixed and confirm the suite. Repro: v.muted = true; v.hasAttribute('muted') -> true. Chromium: false (the content attribute is defaultMuted; muted is IDL state). Suite: svelte css 'omit-scoping-attribute-attribute-selector'. Fix as Chromium behaves, with a regression test. Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
