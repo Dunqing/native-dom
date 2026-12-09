@@ -517,3 +517,11 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 
 - lh/rlh resolve to 0 under line-height: normal, in SVG lengths as in all CSS lengths: the Stylo font-metrics gap in docs/design/stylo-servo-gaps.md. Chromium gives 1lh 18 at 16px.
 - SVGLength numbers aren't float32: Chromium's valueInSpecifiedUnits for 0.1 is 0.10000000149011612, and value clamps huge lengths (1e21 -> 33554428).
+
+## Backlogged 2026-12-09 ~08:50 by the user's rule "only the ones real projects hit" (verified or suspected Chromium differences no real-world suite or common library is known to hit)
+
+- t514: see tasks/t514.json brief.
+- t523: see tasks/t523.json brief.
+- t527: see tasks/t527.json brief.
+- t531: see tasks/t531.json brief.
+- t532: see tasks/t532.json brief.

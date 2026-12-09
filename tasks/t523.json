@@ -1,6 +1,6 @@
 {
   "id": "t523",
-  "status": "todo",
+  "status": "backlogged",
   "attempts": 0,
   "depends_on": [
     "t513"
