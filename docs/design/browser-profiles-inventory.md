@@ -111,6 +111,7 @@ Rule used for the serialization patches: Firefox's CSSOM output _is_ Stylo's (Ge
 - `stylo/declarations.rs:249`: D?. `transform-origin` without z drops the `0px`. This depends on what Stylo writes (Firefox = Stylo); unverified.
 - `stylo/declarations.rs:494`, `:546`, `:549`, `:717`: `outline` shorthand in color/style/width order with the given components. Firefox uses Stylo's (initial values omitted).
 - `stylo/declarations.rs:502`, `:532`, `:535`, `:722`: `text-emphasis` drops the implicit color. Firefox uses Stylo's `filled currentcolor`.
+- `stylo/declarations.rs:712`, `:751`, `:777`: `border`, its sides, `border-block` and `border-inline` serialize as "" when every longhand has its initial value (and `border-block`/`border-inline` also when the sides differ), and cssText falls back to `border-width`/`border-style`/`border-color`/`border-image`, the sides or the longhands. Firefox uses Stylo's `border: medium`.
 - `stylo/declarations.rs:850`: `removeProperty(shorthand)` returns "". CSSOM and Firefox return the shorthand's serialized value.
 - `stylo/serialize.rs:4`, `:5`, `:110`: these call sites apply the Chromium patches above.
 - `stylo/mod.rs:219`, `:220`: a colon-less `pseudoElt` ("before") is treated as a legacy pseudo-element. Per CSSOM, Firefox ignores an argument without a colon and returns the element's own style.

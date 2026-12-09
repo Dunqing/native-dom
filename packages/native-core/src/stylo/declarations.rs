@@ -21,8 +21,8 @@ use style::properties::declaration_block::{
     append_serialization, parse_one_declaration_into, AppendableValue,
 };
 use style::properties::{
-    Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
-    PropertyId, ShorthandId, SourcePropertyDeclaration,
+    Importance, LonghandId, NonCustomPropertyId, PropertyDeclaration, PropertyDeclarationBlock,
+    PropertyDeclarationId, PropertyId, ShorthandId, SourcePropertyDeclaration,
 };
 use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
@@ -217,6 +217,56 @@ fn explicit_longhands(
         }
     }
     Some(explicit)
+}
+
+/// `css`, a serialized declaration list, with each declaration that `replace` returns
+/// text for replaced by that text. `replace` gets the declaration's name, its value
+/// without the priority, and the priority (` !important` or empty).
+fn rewrite_declarations(
+    css: String,
+    mut replace: impl FnMut(&str, &str, &str) -> Option<String>,
+) -> String {
+    let mut out: Option<String> = None;
+    let mut copied = 0;
+    let mut at = 0;
+    while let Some(colon) = css[at..].find(": ") {
+        let name = &css[at..at + colon];
+        let value_start = at + colon + 2;
+        let value_stop = if name.starts_with("--") {
+            super::carried::custom_value_end(&css, value_start)
+        } else {
+            super::carried::value_end(&css, value_start)
+        };
+        let value = &css[value_start..value_stop];
+        let (value, priority) = match value.strip_suffix(" !important") {
+            Some(value) => (value, " !important"),
+            None => (value, ""),
+        };
+        if let Some(replacement) = replace(name, value, priority) {
+            let out = out.get_or_insert_with(|| String::with_capacity(css.len()));
+            out.push_str(&css[copied..at]);
+            out.push_str(&replacement);
+            copied = value_stop;
+        }
+        // Past the `; ` that ends the declaration.
+        at = (value_stop + 2).min(css.len());
+    }
+    match out {
+        Some(mut out) => {
+            out.push_str(&css[copied..]);
+            out
+        }
+        None => css,
+    }
+}
+
+/// The start and end side shorthands of `border-block` or `border-inline`.
+fn border_sides(shorthand: ShorthandId) -> [ShorthandId; 2] {
+    if shorthand == ShorthandId::BorderBlock {
+        [ShorthandId::BorderBlockStart, ShorthandId::BorderBlockEnd]
+    } else {
+        [ShorthandId::BorderInlineStart, ShorthandId::BorderInlineEnd]
+    }
 }
 
 /// Splits a serialized list at its top-level commas.
@@ -659,6 +709,9 @@ impl Declarations {
                 1,
             );
         }
+        if super::profile::is_chromium() && css.contains("border") {
+            css = self.chromium_border_fallback(css);
+        }
         if !self.implicit.is_empty() {
             css = self.implicit_as_initial(css);
         }
@@ -686,39 +739,73 @@ impl Declarations {
                     .find(|shorthand| shorthand.name() == name)
                     .is_some_and(|shorthand| shorthand.longhands().all(implicit))
         };
-        let mut out: Option<String> = None;
-        let mut copied = 0;
-        let mut at = 0;
-        while let Some(colon) = css[at..].find(": ") {
-            let name = &css[at..at + colon];
-            let value_start = at + colon + 2;
-            let value_stop = if name.starts_with("--") {
-                super::carried::custom_value_end(&css, value_start)
-            } else {
-                super::carried::value_end(&css, value_start)
+        rewrite_declarations(css, |name, _, priority| {
+            reads_initial(name).then(|| format!("{name}: initial{priority}"))
+        })
+    }
+
+    /// Whether Chromium leaves the border shorthand `shorthand` unserialized (empty) where
+    /// Stylo serializes it as `stylo`: when every longhand has its initial value (`border:
+    /// none`, which Stylo writes as `medium`), and for `border-block` and `border-inline`
+    /// also when the two sides differ (Stylo writes the start side).
+    fn chromium_omits_border(&self, shorthand: ShorthandId, stylo: &str) -> bool {
+        if !super::profile::is_chromium() {
+            return false;
+        }
+        match shorthand {
+            ShorthandId::Border
+            | ShorthandId::BorderTop
+            | ShorthandId::BorderRight
+            | ShorthandId::BorderBottom
+            | ShorthandId::BorderLeft => stylo == "medium",
+            ShorthandId::BorderBlock | ShorthandId::BorderInline => {
+                let [start, end] = border_sides(shorthand);
+                stylo == "medium"
+                    || start.longhands().zip(end.longhands()).any(|(start, end)| {
+                        self.stylo_value(&PropertyId::NonCustom(start.into()))
+                            != self.stylo_value(&PropertyId::NonCustom(end.into()))
+                    })
+            }
+            _ => false,
+        }
+    }
+
+    /// `css` with the border shorthands Chromium leaves unserialized (see
+    /// `chromium_omits_border`) written as Chromium falls back to: `border` as
+    /// `border-width`, `border-style`, `border-color` and `border-image`, `border-block`
+    /// and `border-inline` as their two sides, and a side as its longhands.
+    fn chromium_border_fallback(&self, css: String) -> String {
+        rewrite_declarations(css, |name, value, priority| {
+            if !name.starts_with("border") {
+                return None;
+            }
+            let shorthand = Self::property_id(name)?.as_shorthand().ok()?;
+            if !self.chromium_omits_border(shorthand, value) {
+                return None;
+            }
+            let parts: Vec<NonCustomPropertyId> = match shorthand {
+                ShorthandId::Border => [
+                    ShorthandId::BorderWidth,
+                    ShorthandId::BorderStyle,
+                    ShorthandId::BorderColor,
+                    ShorthandId::BorderImage,
+                ]
+                .map(Into::into)
+                .to_vec(),
+                ShorthandId::BorderBlock | ShorthandId::BorderInline => {
+                    border_sides(shorthand).map(Into::into).to_vec()
+                }
+                _ => shorthand.longhands().map(Into::into).collect(),
             };
-            if reads_initial(name) {
-                let priority = if css[value_start..value_stop].ends_with(" !important") {
-                    " !important"
-                } else {
-                    ""
-                };
-                let out = out.get_or_insert_with(|| String::with_capacity(css.len()));
-                out.push_str(&css[copied..value_start]);
-                out.push_str("initial");
-                out.push_str(priority);
-                copied = value_stop;
-            }
-            // Past the `; ` that ends the declaration.
-            at = (value_stop + 2).min(css.len());
-        }
-        match out {
-            Some(mut out) => {
-                out.push_str(&css[copied..]);
-                out
-            }
-            None => css,
-        }
+            let parts: Vec<String> = parts
+                .into_iter()
+                .map(|part| {
+                    let value = self.stylo_value(&PropertyId::NonCustom(part));
+                    format!("{}: {value}{priority}", part.name())
+                })
+                .collect();
+            Some(parts.join("; "))
+        })
     }
 
     /// The `text-emphasis` shorthand as Chromium serializes it, which leaves out the color
@@ -951,6 +1038,13 @@ impl Declarations {
                 if non_custom.as_shorthand() == Some(ShorthandId::TextEmphasis) =>
             {
                 self.chromium_text_emphasis().unwrap_or(value)
+            }
+            PropertyId::NonCustom(non_custom)
+                if non_custom
+                    .as_shorthand()
+                    .is_some_and(|shorthand| self.chromium_omits_border(shorthand, &value)) =>
+            {
+                String::new()
             }
             _ => value,
         }
@@ -1618,6 +1712,67 @@ mod tests {
             partial.css_text(),
             "outline-color: initial; outline-width: initial;"
         );
+    }
+
+    #[test]
+    fn serializes_initial_borders_like_chromium() {
+        // (input, cssText, shorthand, its value)
+        let cases = [
+            (
+                "border: none",
+                "border-width: medium; border-style: none; border-color: currentcolor; \
+                 border-image: none;",
+                "border",
+                "",
+            ),
+            (
+                "color: red; border: medium none currentcolor !important; width: 1px",
+                "color: red; width: 1px; border-width: medium !important; \
+                 border-style: none !important; border-color: currentcolor !important; \
+                 border-image: none !important;",
+                "border-top",
+                "",
+            ),
+            (
+                "border-top: none; border-left: 1px",
+                "border-top-width: medium; border-top-style: none; \
+                 border-top-color: currentcolor; border-left: 1px;",
+                "border-top",
+                "",
+            ),
+            // Chromium writes each side as `medium none currentcolor` here: it keeps the
+            // components a logical side was given, which Stylo's side value doesn't.
+            (
+                "border-inline: none",
+                "border-inline-start: medium; border-inline-end: medium;",
+                "border-inline",
+                "",
+            ),
+            (
+                "border-block-start: 1px; border-block-end: 2px",
+                "border-block-start: 1px; border-block-end: 2px;",
+                "border-block",
+                "",
+            ),
+            ("border: 2px none", "border: 2px;", "border", "2px"),
+            ("border: none red", "border: red;", "border", "red"),
+            ("border-top: 0", "border-top: 0px;", "border-top", "0px"),
+            (
+                "border-block: solid",
+                "border-block: solid;",
+                "border-block",
+                "solid",
+            ),
+            ("border: initial", "border: initial;", "border", "initial"),
+        ];
+        for (input, css_text, shorthand, value) in cases {
+            let block = parsed(input);
+            assert_eq!(block.css_text(), css_text, "{input}");
+            assert_eq!(block.property_value(shorthand), value, "{input}");
+        }
+        let border = parsed("border: none");
+        assert_eq!(border.property_value("border-width"), "medium");
+        assert_eq!(border.property_value("border-image"), "none");
     }
 
     #[test]
