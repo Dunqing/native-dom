@@ -1136,6 +1136,23 @@ describe("focusing elements that are not rendered", () => {
     expect(input.value).toBe("zz");
   });
 
+  // Chromium 158 inserts before the text node: no empty Text node is left in front.
+  it("inserts a line break or markup at a text node's start without an empty Text node", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<div id=ce contenteditable>abc</div>`;
+    const ce = document.getElementById("ce")!;
+    const run = (command: string, value?: string) => {
+      ce.innerHTML = "abc";
+      ce.focus();
+      document.getSelection()!.collapse(ce.firstChild, 0);
+      document.execCommand(command, false, value);
+      return [...ce.childNodes].map((node) => node.nodeName);
+    };
+    expect(run("insertLineBreak")).toEqual(["BR", "#text"]);
+    expect(run("insertHTML", "<b>x</b>")).toEqual(["B", "#text"]);
+  });
+
   // Measured in Chromium 158 (t255 repro/editing/ed1.mjs and its follow-ups).
   it("runs execCommand's paragraph, line break and markup commands", () => {
     const window = new Window();

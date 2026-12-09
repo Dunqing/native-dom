@@ -137,7 +137,7 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
@@ -186,7 +186,11 @@ export class HTMLIFrameElement extends HTMLElement {
       return null;
     }
     if (!this.#contentWindow) {
-      const frame = new Window(this.srcdoc || "", this.src || "about:blank");
+      // A missing or empty src navigates to about:blank, not to the base URL `src` reflects.
+      const frame = new Window(
+        this.srcdoc || "",
+        getAttributeOf(this, "src") ? this.src : "about:blank"
+      );
       // A frame's documents lay out like its parent's.
       frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
       if (this.#showsInitialAboutBlank()) {
@@ -270,7 +274,7 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
@@ -414,7 +418,7 @@ export class HTMLEmbedElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
@@ -450,7 +454,7 @@ export class HTMLObjectElement extends HTMLElement {
   }
 
   get data(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "data") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "data"));
   }
 
   set data(value: string) {

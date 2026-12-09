@@ -160,7 +160,7 @@ export class HTMLScriptElement extends HTMLElement {
   #blocking: DOMTokenList | null = null;
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {

@@ -161,7 +161,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
@@ -239,12 +239,12 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get currentSrc(): string {
-    const src = this.src;
-    if (src) {
-      return src;
+    // An empty src selects no resource: "", where `src` reflects the base URL.
+    if (getAttributeOf(this, "src")) {
+      return this.src;
     }
     const source = this.querySelector("source");
-    return source instanceof HTMLSourceElement ? source.src : "";
+    return source instanceof HTMLSourceElement && getAttributeOf(source, "src") ? source.src : "";
   }
 
   get volume(): number {
@@ -418,7 +418,7 @@ export class HTMLVideoElement extends HTMLMediaElement {
   }
 
   get poster(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "poster") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "poster"));
   }
 
   set poster(value: string) {
@@ -460,7 +460,7 @@ export class HTMLSourceElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
@@ -933,7 +933,7 @@ export class HTMLTrackElement extends HTMLElement {
   }
 
   get src(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "src") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {

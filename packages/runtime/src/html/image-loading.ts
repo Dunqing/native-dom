@@ -233,7 +233,8 @@ function naturalImageSize(element: HTMLImageElement, dimension: "width" | "heigh
 
 export function imageCurrentSrc(element: HTMLImageElement): string {
   if (!loadsImages(element)) {
-    return resolveElementUrl(element, getAttributeOf(element, "src") ?? "");
+    // An empty src selects no source: currentSrc stays "" (Chromium 158).
+    return resolveElementUrl(element, getAttributeOf(element, "src") || null);
   }
   return ensureImageRequest(element)?.url ?? "";
 }

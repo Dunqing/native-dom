@@ -2822,3 +2822,76 @@ it("selecting an option updates only its own select, reading the multiple attrib
   expect([single.options![0]!.selected, single.options![1]!.selected]).toEqual([false, true]);
   expect(single.selectedIndex).toBe(1);
 });
+
+// Measured in Chromium 158: a, area and URL-reflecting attributes resolve against the
+// document's base URL, an empty attribute to that URL; action and formAction fall back to
+// the document's URL (with its fragment) when missing or empty.
+it("resolves form actions and hyperlinks against the base URL", () => {
+  const window = new Window({ url: "https://example.test/dir/page.html#frag" });
+  const { document } = window;
+  document.head.innerHTML = `<base href="https://base.test/b/">`;
+  document.body.innerHTML =
+    `<form id=f action="act"><button id=b formaction="fa"></button></form><form id=g action=" "></form>` +
+    `<a id=a href="x?q#h"></a><a id=e href=""></a><area id=r href="p"><img id=i src="">` +
+    `<input id=n type=image src="i.png"><video id=v src=""></video><video id=w><source src=""></video>` +
+    `<iframe id=fr src=""></iframe>`;
+  const $ = (id: string) => document.getElementById(id) as unknown as Record<string, unknown>;
+  const create = (name: string) =>
+    document.createElement(name) as unknown as Record<string, unknown>;
+  expect($("f").action).toBe("https://base.test/b/act");
+  expect($("b").formAction).toBe("https://base.test/b/fa");
+  expect($("g").action).toBe("https://example.test/dir/page.html#frag");
+  expect(create("form").action).toBe("https://example.test/dir/page.html#frag");
+  expect([$("a").host, $("a").pathname, $("a").origin]).toEqual([
+    "base.test",
+    "/b/x",
+    "https://base.test"
+  ]);
+  expect([$("e").href, $("e").pathname]).toEqual(["https://base.test/b/", "/b/"]);
+  expect([$("r").pathname, $("i").src]).toEqual(["/b/p", "https://base.test/b/"]);
+  expect([create("a").href, create("img").src]).toEqual(["", ""]);
+  expect($("n").src).toBe("https://base.test/b/i.png");
+  // An empty src selects nothing: currentSrc stays "" and the frame is about:blank.
+  expect([$("i").currentSrc, $("v").currentSrc, $("w").currentSrc]).toEqual(["", "", ""]);
+  const frame = document.getElementById("fr") as unknown as { contentWindow: Window };
+  expect(frame.contentWindow.location.href).toBe("about:blank");
+  ($("a") as unknown as HTMLElement & { search: string }).search = "?z";
+  expect(document.getElementById("a")!.getAttribute("href")).toBe("https://base.test/b/x?z#h");
+});
+
+// Mutation versions count per document, so a cache read in one document can't answer in
+// another (Chromium has no cache: the moved button is always f1 of its own document).
+it("recomputes a control's form owner and button type after it moves to another document", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = `<form id=f1></form><button id=b form=f1></button>`;
+  const button = document.getElementById("b") as HTMLButtonElement;
+  expect([button.form?.id, button.type]).toEqual(["f1", "submit"]);
+  const other = document.implementation.createHTMLDocument("");
+  other.body.innerHTML = `<form id=f1 class=other></form>`;
+  other.body.appendChild(button);
+  // Both caches are read at a version `document` reaches after the move back.
+  type AnyDocument = typeof document;
+  const version = (doc: AnyDocument) =>
+    (doc as unknown as { _mutationVersion(): number })._mutationVersion();
+  const bump = (doc: AnyDocument, to: number) => {
+    const marker = doc.createComment("");
+    while (version(doc) < to) {
+      if (marker.parentNode) {
+        marker.remove();
+      } else {
+        doc.body.append(marker);
+      }
+    }
+  };
+  bump(other, version(document) + 100);
+  button.setAttribute("type", "reset");
+  expect([button.form?.className, button.type]).toEqual(["other", "reset"]);
+  const cached = version(other);
+  button.removeAttribute("type");
+  document.body.appendChild(button);
+  bump(document, cached);
+  expect(version(document)).toBe(cached);
+  expect(button.form?.ownerDocument).toBe(document);
+  expect(button.type).toBe("submit");
+});

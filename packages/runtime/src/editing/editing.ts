@@ -1166,6 +1166,12 @@ function insertMarkup(
 function insertAt(container: Node, offset: number, child: Node): void {
   if (container.nodeType === 3) {
     const text = container as Text;
+    // At the text's start the child goes before it: splitting there would leave an empty
+    // Text node in front, which Chromium doesn't.
+    if (offset === 0 && text.length > 0) {
+      text.parentNode!.insertBefore(child, text);
+      return;
+    }
     const rest = text.splitText(offset);
     rest.parentNode!.insertBefore(child, rest);
     if (!rest.length) {

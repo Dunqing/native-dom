@@ -406,15 +406,19 @@ function createPatternTest() {
 const VALID_EMAIL =
   /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
 
+const ONLY_ASCII_WHITESPACE = /^[\t\n\f\r ]*$/;
+
 /**
  * A form's action or a submit button's formAction: `value`, its content attribute, parsed
- * against the document's URL, or that URL when the attribute is missing.
+ * against the document's base URL, or the document's URL when the attribute is missing or
+ * empty (HTML; Chromium 158 strips ASCII whitespace first).
  */
 export function formActionUrl(element: HTMLElement, value: string | null): string {
-  if (value === null) {
-    return element.ownerDocument?.URL ?? "";
+  const document = element.ownerDocument;
+  if (value === null || ONLY_ASCII_WHITESPACE.test(value)) {
+    return document?.URL ?? "";
   }
-  const base = element.ownerDocument?.URL ?? "about:blank";
+  const base = document?.baseURI ?? "about:blank";
   try {
     return new globalThis.URL(value, base).href;
   } catch {

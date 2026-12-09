@@ -30,7 +30,7 @@ export class HTMLAnchorElement extends HTMLElement {
   }
 
   get href(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "href") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "href"));
   }
 
   set href(value: string) {
@@ -225,7 +225,7 @@ export class HTMLTimeElement extends HTMLElement {
 
 export class HTMLModElement extends HTMLElement {
   get cite(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "cite") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "cite"));
   }
 
   set cite(value: string) {
@@ -243,7 +243,7 @@ export class HTMLModElement extends HTMLElement {
 
 export class HTMLQuoteElement extends HTMLElement {
   get cite(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "cite") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "cite"));
   }
 
   set cite(value: string) {

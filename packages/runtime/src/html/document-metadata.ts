@@ -129,7 +129,7 @@ export class HTMLLinkElement extends HTMLElement {
   #sheetDisabledAttribute = false;
 
   get href(): string {
-    return resolveElementUrl(this, getAttributeOf(this, "href") ?? "");
+    return resolveElementUrl(this, getAttributeOf(this, "href"));
   }
 
   set href(value: string) {

@@ -60,9 +60,13 @@ export function serializeNonNegativeNumber(value: unknown, fallback = 0): string
   return String(Number.isFinite(number) && number >= 0 ? number : fallback);
 }
 
-/** Resolves an element's URL attribute against its document's base URL. */
-export function resolveElementUrl(element: Element, value: string): string {
-  if (!value) {
+/**
+ * A reflected URL attribute: `value`, the content attribute, resolved against the
+ * document's base URL, or "" when the attribute is missing (an empty one resolves to the
+ * base URL, as in the HTML Standard and Chromium).
+ */
+export function resolveElementUrl(element: Element, value: string | null): string {
+  if (value === null) {
     return "";
   }
   return resolveUrlAgainst(value, element.ownerDocument?.baseURI ?? "about:blank");

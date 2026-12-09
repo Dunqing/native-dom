@@ -241,6 +241,7 @@ export class HTMLElement extends Element {
   declare writingSuggestions: string;
   declare outerText: string;
   #formOwnerCacheVersion = -1;
+  #formOwnerCacheDocumentSerial = -1;
   #formOwnerCache: HTMLElement | null = null;
 
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
@@ -1248,8 +1249,13 @@ export class HTMLElement extends Element {
     if (!isFormAssociatedElement(this)) {
       return null;
     }
-    const mutationVersion = this[NODE_DOCUMENT]._mutationVersion();
-    if (this.#formOwnerCacheVersion === mutationVersion) {
+    // Versions count per document: an adopted control checks which document it read.
+    const document = this[NODE_DOCUMENT];
+    const mutationVersion = document._mutationVersion();
+    if (
+      this.#formOwnerCacheVersion === mutationVersion &&
+      this.#formOwnerCacheDocumentSerial === document._serial
+    ) {
       return this.#formOwnerCache;
     }
     const formId = getAttributeOf(this, "form");
@@ -1258,17 +1264,18 @@ export class HTMLElement extends Element {
     // form attribute takes the form with that ID (none for an empty one);
     // any other takes its nearest ancestor form.
     if (formId !== null && this.isConnected) {
-      const candidate = formId === "" ? null : this[NODE_DOCUMENT].getElementById(formId);
+      const candidate = formId === "" ? null : document.getElementById(formId);
       form = candidate instanceof HTMLElement && candidate.localName === "form" ? candidate : null;
     } else {
       // The form the parser associated the control with (`<table><form><tr><td><input>`),
       // while that holds, or else the nearest form ancestor.
-      const formNode = this[NODE_DOCUMENT]._native.formOwnerWithoutFormAttribute(this[NODE_ID]);
-      const candidate = formNode == null ? null : this[NODE_DOCUMENT]._wrap(formNode);
+      const formNode = document._native.formOwnerWithoutFormAttribute(this[NODE_ID]);
+      const candidate = formNode == null ? null : document._wrap(formNode);
       form = candidate instanceof HTMLElement ? candidate : null;
     }
     this.#formOwnerCache = form;
     this.#formOwnerCacheVersion = mutationVersion;
+    this.#formOwnerCacheDocumentSerial = document._serial;
     return form;
   }
 

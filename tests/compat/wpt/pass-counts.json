@@ -19427,15 +19427,7 @@
   "html/semantics/forms/the-fieldset-element/fieldset-validity.html": 1,
   "html/semantics/forms/the-fieldset-element/fieldset-willvalidate.html": 1,
   "html/semantics/forms/the-fieldset-element/HTMLFieldSetElement.html": 4,
-  "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html": {
-    "pass": [
-      "A missing action content attribute should cause the IDL attribute to return the document's URL (not the document's base URL)",
-      "An empty-string action content attribute should cause the IDL attribute to return the document's URL (not the document's base URL)"
-    ],
-    "fail": [
-      "An action URL should be resolved relative to the document's base URL (not the document's URL)"
-    ]
-  },
+  "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html": 3,
   "html/semantics/forms/the-form-element/form-action-reflection.html": 3,
   "html/semantics/forms/the-form-element/form-action-submission-with-base-url.html": {
     "pass": [],

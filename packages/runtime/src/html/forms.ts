@@ -21,6 +21,7 @@ import {
   unsignedLongAttributeValue
 } from "../idl-reflection.js";
 import { formEnctypeKeyword, formMethodKeyword } from "../forms.js";
+import { resolveElementUrl } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes } from "../events/event.js";
 import { VALID_INPUT_TYPES } from "../html-constants.js";
@@ -38,6 +39,7 @@ const BUTTON_TYPES = ["submit", "reset", "button"] as const;
 
 export class HTMLButtonElement extends HTMLElement {
   #typeCacheVersion = -1;
+  #typeCacheDocumentSerial = -1;
   #typeCache = "submit";
 
   get disabled(): boolean {
@@ -49,13 +51,19 @@ export class HTMLButtonElement extends HTMLElement {
   }
 
   get type(): string {
-    const mutationVersion = this[NODE_DOCUMENT]._mutationVersion();
-    if (this.#typeCacheVersion === mutationVersion) {
+    // Versions count per document: an adopted button checks which document it read.
+    const document = this[NODE_DOCUMENT];
+    const mutationVersion = document._mutationVersion();
+    if (
+      this.#typeCacheVersion === mutationVersion &&
+      this.#typeCacheDocumentSerial === document._serial
+    ) {
       return this.#typeCache;
     }
     // An enumerated attribute, ASCII case-insensitive; Chromium 158 has no menu state.
     this.#typeCache = reflectedKeyword(getAttributeOf(this, "type"), BUTTON_TYPES, "submit");
     this.#typeCacheVersion = mutationVersion;
+    this.#typeCacheDocumentSerial = document._serial;
     return this.#typeCache;
   }
 
@@ -388,7 +396,7 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get src(): string {
-    return getAttributeOf(this, "src") ?? "";
+    return resolveElementUrl(this, getAttributeOf(this, "src"));
   }
 
   set src(value: string) {
