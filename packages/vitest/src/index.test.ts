@@ -1040,28 +1040,6 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
-  it("fails with the replacement for removed options and environment variables", async () => {
-    await expect(setupEnvironment({ nativeDom: { timers: "window" } })).rejects.toThrow(
-      'environmentOptions.nativeDom.timers "window" was removed'
-    );
-    for (const name of [
-      "NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA",
-      "NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER"
-    ]) {
-      process.env[name] = "1";
-      try {
-        await expect(setupEnvironment()).rejects.toThrow(`${name} was removed; remove`);
-        // Values that left the old switch off still work.
-        for (const off of ["0", "", "false"]) {
-          process.env[name] = off;
-          await (await setupEnvironment()).teardown();
-        }
-      } finally {
-        delete process.env[name];
-      }
-    }
-  });
-
   it("restores the globals when closing the window throws", async () => {
     const { global, teardown } = await setupEnvironment();
     expect(Object.hasOwn(global, "document")).toBe(true);

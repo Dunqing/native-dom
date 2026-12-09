@@ -480,7 +480,7 @@ const registerLayoutSetting: LayoutSetting = {
 
 /** Checks `options` under `method`'s name; returns the browser to emulate. */
 function checkRegisterOptions(options: RegisterOptions, method: string) {
-  checkOptionNames(options, `${method}(options)`, ["browser", "layout", "url", "html"], ["timers"]);
+  checkOptionNames(options, `${method}(options)`, ["browser", "layout", "url", "html"]);
   checkBooleanOption(options?.layout, `${method}(options).layout`);
   return checkBrowserOption(options?.browser, `${method}(options).browser`);
 }
@@ -497,8 +497,6 @@ function windowGlobals(
     html: options.html ?? "<!DOCTYPE html>",
     url: options.url ?? "http://localhost:3000",
     layout: options.layout === true,
-    // Throws for the removed `timers: "window"`, naming the replacement.
-    timers: (options as { timers?: "node" }).timers,
     // Uncaught errors fail the test, as under jsdom and happy-dom.
     uncaughtErrors: "host"
   });

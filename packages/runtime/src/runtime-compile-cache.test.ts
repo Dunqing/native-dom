@@ -38,7 +38,7 @@ const script = (dist: string) => `
 function run(env: Record<string, string> = {}, execArgv: string[] = []) {
   return spawnSync(process.execPath, [...execArgv, "--input-type=module", "-e", script(distDir)], {
     encoding: "utf8",
-    env: { ...process.env, NATIVE_DOM_CODE_CACHE: "", NATIVE_DOM_SHARE_SHEETS: "", ...env }
+    env: { ...process.env, ...env }
   });
 }
 
@@ -117,8 +117,7 @@ describe("runtime code cache", () => {
     `;
     const runClosing = () =>
       spawnSync(process.execPath, ["--input-type=module", "-e", closing(distDir)], {
-        encoding: "utf8",
-        env: { ...process.env, NATIVE_DOM_CODE_CACHE: "" }
+        encoding: "utf8"
       });
     rmSync(cacheDir, { recursive: true, force: true });
     expectRuns(runClosing(), "cold");
@@ -169,9 +168,7 @@ describe("runtime code cache", () => {
         { length: 6 },
         () =>
           new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
-            const child = spawn(process.execPath, ["--input-type=module", "-e", script(distDir)], {
-              env: { ...process.env, NATIVE_DOM_CODE_CACHE: "" }
-            });
+            const child = spawn(process.execPath, ["--input-type=module", "-e", script(distDir)]);
             let stdout = "";
             let stderr = "";
             child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
@@ -187,14 +184,6 @@ describe("runtime code cache", () => {
     expect(cacheFiles()).toHaveLength(1);
     expectRuns(run(), "after");
   }, 60_000);
-
-  it("fails with a clear error for the removed NATIVE_DOM_CODE_CACHE and NATIVE_DOM_SHARE_SHEETS", () => {
-    for (const name of ["NATIVE_DOM_CODE_CACHE", "NATIVE_DOM_SHARE_SHEETS"]) {
-      const result = run({ [name]: "0" });
-      expect(result.status, name).not.toBe(0);
-      expect(result.stderr, name).toContain(`${name} was removed`);
-    }
-  });
 
   it("reports a class V8 before 13.7 miscompiles from a cache", () => {
     const dist = join(root, "hazard");

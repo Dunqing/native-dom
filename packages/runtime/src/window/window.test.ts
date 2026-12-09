@@ -12,7 +12,6 @@ import {
   Window
 } from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
-import { type WindowOptions } from "../window-options.js";
 
 /**
  * Runs `body` with the process's uncaught exception and unhandled rejection listeners
@@ -768,15 +767,6 @@ it("accepts happy-dom style window options", () => {
   expect(request.url).toBe("https://example.test/base/child?x=1");
   expect(viewportWindow.innerWidth).toBe(320);
   expect(viewportWindow.innerHeight).toBe(480);
-  expect(() => new Window({ innerWidth: 640 } as unknown as WindowOptions)).toThrow(
-    "the Window option `innerWidth` was removed; use `width`"
-  );
-  expect(() => new Window({ innerHeight: 360 } as unknown as WindowOptions)).toThrow(
-    "the Window option `innerHeight` was removed; use `height`"
-  );
-  expect(() => new Window({ timers: "window" } as unknown as WindowOptions)).toThrow(
-    'the Window option `timers: "window"` was removed'
-  );
 });
 
 it("supports basic window open and closed lifecycle", () => {

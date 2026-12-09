@@ -420,11 +420,10 @@ runs from after `window.happyDOM` was removed.
 
 ## Options
 
-One user-facing timer mode (Node `Timeout` objects; integer ids only inside browser mode), `url` and `html` as environment options, and no
-A/B switches for settled features (`NATIVE_DOM_CODE_CACHE`, `NATIVE_DOM_SHARE_SHEETS`) or
-compatibility switches a setup file can replace (`NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA`,
-`_DISABLE_RESIZE_OBSERVER`). Removed options throw with their replacement rather than
-being ignored. Kept, after checking: the Window's happy-dom `settings` object (the happy-dom
+One timer mode (Node `Timeout` objects; integer ids only inside browser mode, set internally,
+so no `timers` option), `url` and `html` as environment options, and no A/B switches for
+settled features or compatibility switches a setup file can replace. Removed options aren't
+kept as errors naming their replacement: the project had no outside users when they went. Kept, after checking: the Window's happy-dom `settings` object (the happy-dom
 upstream comparison passes happy-dom's settings through it, and the runtime reads its
 script and style sheet flags), with its `viewport`; and
 `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`, developer-only, since the gate's `pnpm -w test`, CI's

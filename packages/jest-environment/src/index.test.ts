@@ -221,12 +221,6 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
-  it("fails with the replacement for the removed nativeDom.timers: 'window'", () => {
-    expect(() => createEnvironment({ nativeDom: { timers: "window" } })).toThrow(
-      'testEnvironmentOptions.nativeDom.timers "window" was removed'
-    );
-  });
-
   it("resolves packages with the browser export condition, as jest-environment-jsdom", () => {
     expect(createEnvironment().exportConditions()).toEqual(["browser"]);
     expect(

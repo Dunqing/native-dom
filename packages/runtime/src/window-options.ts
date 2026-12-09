@@ -38,13 +38,6 @@ export interface WindowOptions {
     };
   };
   /**
-   * What setTimeout and setInterval return: Node's Timeout objects, for Node code that calls
-   * `unref()` or `ref()` on them once the window's timers are the globals. `"node"` is the
-   * only value; `"window"` (integer ids) was removed, and only @native-dom/vitest/browser
-   * selects integer ids, internally, for browser mode.
-   */
-  timers?: "node";
-  /**
    * Where errors nothing handled go: an exception a callback or listener throws, once its
    * `error` event isn't canceled, and a rejection nothing handles, once its
    * `unhandledrejection` event isn't. `"console"` (the default) writes them to the window's
@@ -122,7 +115,6 @@ export function normalizeWindowOptions(
 ): NormalizedWindowOptions {
   // Markup alone takes every default.
   const options: WindowOptions = isRecord(htmlOrOptions) ? htmlOrOptions : { html: htmlOrOptions };
-  checkRemovedWindowOptions(options);
   const viewport = options.settings?.viewport;
   const width = numberOption(options.width ?? viewport?.width, 1024);
   const height = numberOption(options.height ?? viewport?.height, 768);
@@ -142,28 +134,6 @@ export function normalizeWindowOptions(
     url: options.url ?? url,
     width
   };
-}
-
-/** Throws for an option that was removed, naming its replacement (docs/migration.md). */
-function checkRemovedWindowOptions(options: WindowOptions): void {
-  const removed = options as { innerHeight?: unknown; innerWidth?: unknown; timers?: unknown };
-  for (const [name, replacement] of [
-    ["innerWidth", "width"],
-    ["innerHeight", "height"]
-  ] as const) {
-    if (removed[name] !== undefined) {
-      throw new TypeError(
-        `@native-dom/runtime: the Window option \`${name}\` was removed; use \`${replacement}\`.`
-      );
-    }
-  }
-  if (removed.timers !== undefined && removed.timers !== "node") {
-    throw new TypeError(
-      `@native-dom/runtime: the Window option \`timers: ${JSON.stringify(removed.timers)}\` was ` +
-        "removed; timers return Node's Timeout objects. Leave `timers` out, or browser mode " +
-        "(@native-dom/vitest/browser) for integer timer ids."
-    );
-  }
 }
 
 function numberOption(value: unknown, fallback: number): number {
@@ -327,19 +297,6 @@ export function createRequestConstructor(location: { href: string }): typeof glo
   };
 
   return NativeDOMRequest as typeof globalThis.Request;
-}
-
-// Switches that were removed once their features settled (docs/migration.md, "Removed
-// options"): fail loudly rather than ignore a setting that no longer does anything.
-for (const [name, replacement] of [
-  ["NATIVE_DOM_CODE_CACHE", "the runtime's V8 code cache is always on"],
-  ["NATIVE_DOM_SHARE_SHEETS", "style sheet sharing is always on"]
-] as const) {
-  const value = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-    ?.env?.[name];
-  if (value !== undefined && value !== "") {
-    throw new Error(`@native-dom/runtime: ${name} was removed; ${replacement}. Unset it.`);
-  }
 }
 
 // Node's own fetch, before test code or libraries replace the global.

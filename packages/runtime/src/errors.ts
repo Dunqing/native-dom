@@ -37,14 +37,12 @@ export function navigationError(
 /**
  * Checks an options object of native-dom's against the options it takes, so a misspelled or
  * unknown option fails instead of doing nothing. TypeError, as WebIDL throws for a value of
- * the wrong type. `subject` names the object, as "environmentOptions.nativeDom"; `removed`
- * are names another check reports with their replacement.
+ * the wrong type. `subject` names the object, as "environmentOptions.nativeDom".
  */
 export function checkOptionNames(
   options: unknown,
   subject: string,
-  known: readonly string[],
-  removed: readonly string[] = []
+  known: readonly string[]
 ): void {
   if (options === undefined || options === null) {
     return;
@@ -56,7 +54,7 @@ export function checkOptionNames(
     );
   }
   for (const name of Object.keys(options)) {
-    if (known.includes(name) || removed.includes(name)) {
+    if (known.includes(name)) {
       continue;
     }
     const suggestion = closestName(name, known);

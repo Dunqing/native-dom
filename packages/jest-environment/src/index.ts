@@ -88,30 +88,22 @@ export default class NativeDomEnvironment extends TestEnvironment {
       nativeDom?: {
         browser?: unknown;
         layout?: unknown;
-        timers?: unknown;
         url?: unknown;
         html?: unknown;
       };
     };
     const nativeDom = options?.nativeDom;
-    checkOptionNames(
-      nativeDom,
-      "testEnvironmentOptions.nativeDom",
-      ["browser", "layout", "url", "html"],
-      ["timers"]
-    );
+    checkOptionNames(nativeDom, "testEnvironmentOptions.nativeDom", [
+      "browser",
+      "layout",
+      "url",
+      "html"
+    ]);
     checkBooleanOption(nativeDom?.layout, "testEnvironmentOptions.nativeDom.layout");
     const browser = checkBrowserOption(
       nativeDom?.browser,
       "testEnvironmentOptions.nativeDom.browser"
     );
-    if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
-      throw new Error(
-        "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.timers " +
-          `${JSON.stringify(nativeDom.timers)} was removed; timers return Node's Timeout ` +
-          "objects. Remove the option."
-      );
-    }
     this.#options = {
       browser,
       layout: nativeDom?.layout === true,

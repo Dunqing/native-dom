@@ -403,7 +403,6 @@ interface NativeDomOptions {
   layout?: unknown;
   url?: unknown;
   html?: unknown;
-  timers?: unknown;
 }
 
 function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
@@ -459,45 +458,11 @@ function documentOptions(nativeDom: NativeDomOptions | undefined): { url: string
   };
 }
 
-/**
- * Throws for an unknown or misspelled `nativeDom` option, a `layout` that isn't a boolean, and an
- * option or environment variable that was removed, naming its replacement (docs/migration.md,
- * "Removed options").
- */
-function checkRemovedOptions(nativeDom: NativeDomOptions | undefined): void {
-  checkOptionNames(
-    nativeDom,
-    "environmentOptions.nativeDom",
-    ["browser", "layout", "url", "html"],
-    ["timers"]
-  );
+/** Throws for an unknown or misspelled `nativeDom` option and a `layout` that isn't a boolean. */
+function checkNativeDomOptions(nativeDom: NativeDomOptions | undefined): void {
+  checkOptionNames(nativeDom, "environmentOptions.nativeDom", ["browser", "layout", "url", "html"]);
   checkBooleanOption(nativeDom?.layout, "environmentOptions.nativeDom.layout");
-  if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
-    throw new Error(
-      `@native-dom/vitest: environmentOptions.nativeDom.timers ${JSON.stringify(nativeDom.timers)} ` +
-        "was removed; timers return Node's Timeout objects. Remove the option; browser mode " +
-        "(@native-dom/vitest/browser) returns integer timer ids."
-    );
-  }
-  // Only the values that turned the old switches on (0.0.10 read them as /^(1|true|yes)$/i), so a
-  // CI config that sets them to 0 or leaves them empty keeps working.
-  for (const [name, replacement] of removedEnvironmentVariables) {
-    if (envFlag(name)) {
-      throw new Error(`@native-dom/vitest: ${name} was removed; ${replacement}`);
-    }
-  }
 }
-
-const removedEnvironmentVariables: [string, string][] = [
-  [
-    "NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA",
-    'remove matchMedia in a setup file instead: vi.stubGlobal("matchMedia", undefined).'
-  ],
-  [
-    "NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER",
-    "remove ResizeObserver in a setup file instead: delete globalThis.ResizeObserver."
-  ]
-];
 
 const timerKeys = [
   "setTimeout",
@@ -523,7 +488,7 @@ export const environment: Environment = {
     }
 
     const nativeDom = nativeDomOptions(options);
-    checkRemovedOptions(nativeDom);
+    checkNativeDomOptions(nativeDom);
     const createWindowStart = mark(profile);
     const document = documentOptions(nativeDom);
     const window = new Window({
