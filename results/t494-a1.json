@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "0c51efb",
+  "gate": "pass: full gate plus native-core-layout and native-core-package jobs and release:packages:pack on 029535b (same tree, before rebasing onto d3eb07a, which touches only runtime media files); runtime build+test recheck after the rebase: 904 passed",
+  "summary": "Owner: native-core Stylo (packages/native-core/src/stylo/declarations.rs), not style-declaration.ts. Chromium profile: border, border-top/right/bottom/left, border-block and border-inline serialize as \"\" when every longhand is initial (Stylo wrote \"medium\"), and cssText falls back to border-width/style/color/image, the sides or the longhands, matching Chromium 158 on 30 probed inputs. border-block/border-inline are also \"\" when the sides differ: Stylo wrote the start side, so cssText for border-block-start: 1px; border-block-end: 2px lost the end side (data loss, fixed). Regression test serializes_initial_borders_like_chromium; inventory entry in docs/design/browser-profiles-inventory.md. WPT css/cssom 1805/2129, 0 unexpected, no per-file change (border-shorthand-serialization 3/3); happy-dom upstream no status change; tiptap 2607/2619 with known failures, and the 2 extended table attributes tests now fail as in Chromium (expected \"\" to contain \"none\"), so their entry is reclassified Chromium-correct, not removed. /code-review medium: 7 findings; the two claiming Chromium writes initial were refuted by probing Chromium 158; inventory entry, squash and a cheap name filter applied.",
+  "follow_ups": [
+    "Logical side shorthands (border-block-start/end, border-inline-start/end) keep source components in Chromium (border-block-start: none -> \"none\"; from border-block: none -> \"medium none currentcolor\") and report omitted longhands as initial (border-block: initial initial for two all-implicit sides); native-dom gives Stylo form (\"medium\"). Needs implicit tracking like outline.",
+    "column-rule is unsupported (cssText \"\" for column-rule: 1px solid; Chromium column-rule: 1px solid, column-rule: none -> medium)."
+  ],
+  "gotchas": [
+    "Chromium is installed with Playwright: probe exact serialization there (scratch probe compares Chromium vs native-dom JSON per input) instead of trusting memory; the reviewer recalled initial-valued longhands wrongly.",
+    "Local main ref in this container was stale (130 behind per the reviewer) while origin/main matched HEAD; compare with origin/main.",
+    "The WPT runner overwrites tests/compat/wpt/report.json with only the folders run; compare per file against git HEAD and restore it."
+  ],
+  "wip_branch": "wip/perf-2-t494"
+}
