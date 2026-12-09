@@ -37,6 +37,8 @@ cargo fmt --all -- --check
 checks for changes under `packages/native-core`. Other workspace scripts:
 
 - `pnpm -w fmt` checks formatting only, Markdown included; `pnpm -w fmt:fix` fixes it.
+- `pnpm -w docs:links` checks the links between the docs (`scripts/check-docs-links.mjs`):
+  relative links, links to `main` on GitHub, and their heading anchors.
 - `pnpm -w staged` runs the Vite+ staged fixer on files already staged in git.
 - `pnpm -w pack:js:check` and `pnpm -w release:packages:pack` check what the JS
   packages would publish.

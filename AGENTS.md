@@ -30,8 +30,9 @@ The last two lines leave a debug layout binding in `packages/native-core`; rebui
 `build:native` before WPT or timing. Quote `'./packages/*'` when running the gate through
 `eval` or a loop, or the shell expands it.
 
-For a docs-only change, `pnpm -w fmt` is the gate: it checks Markdown formatting without
-rebuilding the native binding.
+For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` are the gate: they check
+Markdown formatting and the docs' relative links and heading anchors without rebuilding the
+native binding.
 
 The workspace configuration files are `package.json`, `pnpm-lock.yaml`,
 `pnpm-workspace.yaml`, `tsconfig.base.json` and `vite.config.ts`. When a change touches
