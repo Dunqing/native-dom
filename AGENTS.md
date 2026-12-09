@@ -207,6 +207,9 @@ Real-world harness and timing:
 - When timing a commit from before the Stylo-only switch (`411344f`), strip the
   `bindingFeatures: ["stylo"]` tag from known failures on that side. Its binding has no
   `stylo` feature, so those entries aren't skipped and the two sides run different tests.
+- monitor-native-dom's sync script replays native-dom's harness commits, and can't once
+  monitor has commits of its own that diverge: merge the filtered trees file by file
+  instead, as one "Sync" commit, and update `NATIVE_DOM_SYNC`.
 - Real-world suites installed with pnpm 11 keep their packages in its global virtual
   store, so editing an installed file in place (a Vitest patch) changes it for every
   install sharing the inode: write a new file and rename it over the original.
