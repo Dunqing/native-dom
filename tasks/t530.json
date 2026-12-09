@@ -9,5 +9,6 @@
   ],
   "brief": "Standing fix approval (12-03). Chromium-verified by t512 (results/t512-a1.json follow_ups 2, 3): A class change made before any style read of a just-inserted element starts no transition in native-dom, even two frames later (button.f transition; no transitionrun, getAnimations() 0); Chromium starts one. The frame restyle (styloTickAnimations) doesn't seem to give newly inserted elements a before-change style. | Transition event timing for a class change from a timer: native-dom dispatches transitionrun before the next rAF callback, Chromium after it (in the frame after). focus() matches Chromium (before) since Chromium's focus() updates style itself. Fix following Chromium with regression tests. Checks: full gate (layout tests); WPT css-transitions / css-contain / cssom-view folders reached; element-plus bench:real (frame timing, AGENTS.md); /code-review medium. Land on main yourself; commit as Dunqing.",
   "session": "session_018ogydYyxt7VfZDYZsFcozZ",
-  "wip_branch": "wip/perf-2-t530"
+  "wip_branch": "wip/perf-2-t530",
+  "archived": true
 }

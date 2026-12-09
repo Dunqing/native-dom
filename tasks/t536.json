@@ -8,5 +8,6 @@
   ],
   "brief": "Regression (no regressions rule; standing fix approval). From t530 (results/t530-a1.json follow_ups[4]): WPT: dom/events/EventListener-incumbent-global-1/-2.sub.html lose their recorded subtest on main (6aed6c9f and later, without this change); the observer callback-cross-realm records still need --update-pass-counts (t512 follow-up). Bisect with those two WPT files (release binding, pnpm -w build first) from the commit pass-counts.json last recorded them passing to current main, find the culprit, fix the cause with a regression test, rerun dom/events and record pass counts. Checks: full gate; /code-review medium. Land on main yourself; commit as Dunqing.",
   "session": "session_018ogydYeHwzxR1mPHVfG9do",
-  "wip_branch": "wip/perf-2-t536"
+  "wip_branch": "wip/perf-2-t536",
+  "archived": true
 }
