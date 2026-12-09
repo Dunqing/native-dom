@@ -10,6 +10,8 @@ import {
   isHookCall,
   isTestCall,
   memberChain,
+  nearestOwner,
+  staticPropertyName,
   statementOf,
   unwrap,
   type Comment,
@@ -119,12 +121,7 @@ export const noRealDelay: Rule = {
         // `page.waitForTimeout(ms)`, awaited or not. Fake timers in the
         // test runner do not affect the browser's clock.
         const callee = node.callee as Node;
-        if (
-          callee.type === "MemberExpression" &&
-          callee.computed !== true &&
-          (callee.property as Node).type === "Identifier" &&
-          (callee.property as Identifier).name === "waitForTimeout"
-        ) {
+        if (callee.type === "MemberExpression" && staticPropertyName(callee) === "waitForTimeout") {
           const ms = (node.arguments as Node[])[0];
           delays.push({
             node,
@@ -183,13 +180,7 @@ export const noRealDelay: Rule = {
 
     /** The nearest test or hook call that contains `node`. */
     function ownerOf(node: Node): Node | undefined {
-      let child = node;
-      for (let current = node.parent; current; child = current, current = current.parent) {
-        if (child !== current.callee && (testSet.has(current) || hookSet.has(current))) {
-          return current;
-        }
-      }
-      return undefined;
+      return nearestOwner(node, (call) => testSet.has(call) || hookSet.has(call));
     }
 
     /**
@@ -244,9 +235,7 @@ export const noRealDelay: Rule = {
       if (callee.type === "Identifier") return true;
       return (
         callee.type === "MemberExpression" &&
-        callee.computed !== true &&
-        (callee.property as Node).type === "Identifier" &&
-        (callee.property as Identifier).name === "setTimeout" &&
+        staticPropertyName(callee) === "setTimeout" &&
         unwrap(callee.object as Node).type === "Identifier"
       );
     }
@@ -260,12 +249,7 @@ export const noRealDelay: Rule = {
           ) ?? false
         );
       }
-      if (
-        callee.type === "MemberExpression" &&
-        callee.computed !== true &&
-        (callee.property as Node).type === "Identifier" &&
-        (callee.property as Identifier).name === "setTimeout"
-      ) {
+      if (callee.type === "MemberExpression" && staticPropertyName(callee) === "setTimeout") {
         const object = unwrap(callee.object as Node);
         return (
           timerModules.size > 0 &&

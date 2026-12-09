@@ -7,6 +7,8 @@ import {
   HelperGraph,
   isTestCall,
   isValueReference,
+  nearestOwner,
+  staticPropertyName,
   memberChain,
   unwrap,
   type Identifier,
@@ -300,13 +302,7 @@ export const weakAssertionsOnly: Rule = {
 
     /** The nearest test call or named function that contains `node`. */
     function ownerOf(node: Node): Node | undefined {
-      let child = node;
-      for (let current = node.parent; current; child = current, current = current.parent) {
-        if (child !== current.callee && testSet.has(current)) return current;
-        const helper = graph.byFunction.get(current);
-        if (helper) return helper;
-      }
-      return undefined;
+      return nearestOwner(node, (call) => testSet.has(call), graph);
     }
   }
 };
@@ -463,11 +459,9 @@ function isRealCheck(node: Node): boolean {
   if (node.type !== "CallExpression") return false;
   const callee = unwrap(node.callee as Node);
   if (callee.type === "Identifier") return PREDICATE_PREFIX.test(callee.name as string);
-  if (callee.type !== "MemberExpression" || callee.computed === true) return false;
-  const property = callee.property as Node;
-  if (property.type !== "Identifier") return false;
-  const name = property.name as string;
-  return PREDICATE_METHODS.has(name) || PREDICATE_PREFIX.test(name);
+  if (callee.type !== "MemberExpression") return false;
+  const name = staticPropertyName(callee);
+  return name !== undefined && (PREDICATE_METHODS.has(name) || PREDICATE_PREFIX.test(name));
 }
 
 /**

@@ -109,16 +109,21 @@ export function isStatementList(node: Node): boolean {
   return node.type === "Program" || node.type === "BlockStatement" || node.type === "SwitchCase";
 }
 
+/** TypeScript expressions that wrap a value: `x as T`, `x!`, `x satisfies T`, `<T>x`. */
+const TS_VALUE_WRAPPERS = new Set([
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion"
+]);
+
 export function isTypePosition(node: Node): boolean {
   const parent = node.parent;
   return (
     parent !== null &&
     parent !== undefined &&
     parent.type.startsWith("TS") &&
-    parent.type !== "TSAsExpression" &&
-    parent.type !== "TSNonNullExpression" &&
-    parent.type !== "TSSatisfiesExpression" &&
-    parent.type !== "TSTypeAssertion"
+    !TS_VALUE_WRAPPERS.has(parent.type)
   );
 }
 
@@ -139,7 +144,7 @@ export function isFunction(node: Node): boolean {
  */
 export function hasTestBody(call: Node): boolean {
   const args = call.arguments as Node[];
-  if (args.slice(1).some(isFunction)) return true;
+  for (let index = 1; index < args.length; index++) if (isFunction(args[index]!)) return true;
   const title = args[0];
   const last = args[args.length - 1];
   return (
@@ -194,40 +199,20 @@ export function memberChain(node: Node): { root: string; members: string[] } | u
  * (see `hasTestBody`).
  */
 export function isTestCall(call: Node): boolean {
-  if (!hasTestBody(call)) return false;
-  let callee = call.callee as Node;
-  let factory = false;
-  if (callee.type === "CallExpression") {
-    callee = callee.callee as Node;
-    factory = true;
-  } else if (callee.type === "TaggedTemplateExpression") {
-    callee = callee.tag as Node;
-    factory = true;
-  }
-  const chain = memberChain(callee);
-  if (!chain || !TEST_NAMES.has(chain.root)) return false;
-  const members = [...chain.members];
-  if (factory) {
-    const last = members.pop();
-    if (last === undefined || !TEST_FACTORIES.has(last)) return false;
-  }
-  return members.every((member) => TEST_MODIFIERS.has(member));
+  const chain = factoryChain(call);
+  return (
+    chain !== undefined &&
+    TEST_NAMES.has(chain.root) &&
+    chain.members.every((member) => TEST_MODIFIERS.has(member)) &&
+    hasTestBody(call)
+  );
 }
 
 /** `describe(...)`, `test.describe(...)` and their modifier and `.each` forms. */
 export function isDescribeCall(call: Node): boolean {
-  let callee = call.callee as Node;
-  let factory = false;
-  if (callee.type === "CallExpression") {
-    callee = callee.callee as Node;
-    factory = true;
-  } else if (callee.type === "TaggedTemplateExpression") {
-    callee = callee.tag as Node;
-    factory = true;
-  }
-  const chain = memberChain(callee);
+  const chain = factoryChain(call);
   if (!chain) return false;
-  const members = [...chain.members];
+  const { members } = chain;
   if (chain.root === "describe") {
     // `describe` itself is the root.
   } else if (TEST_NAMES.has(chain.root) && members[0] === "describe") {
@@ -235,11 +220,52 @@ export function isDescribeCall(call: Node): boolean {
   } else {
     return false;
   }
-  if (factory) {
-    const last = members.pop();
-    if (last === undefined || !TEST_FACTORIES.has(last)) return false;
-  }
   return members.every((member) => DESCRIBE_MODIFIERS.has(member));
+}
+
+/**
+ * The member chain of a call's callee, with a `.each`-style factory
+ * (`test.each(table)(...)`, `test.each\`table\`(...)`) unwrapped and its
+ * name dropped. Undefined for other shapes or an unknown factory.
+ */
+function factoryChain(call: Node): { root: string; members: string[] } | undefined {
+  const callee = call.callee as Node;
+  const factory =
+    callee.type === "CallExpression"
+      ? (callee.callee as Node)
+      : callee.type === "TaggedTemplateExpression"
+        ? (callee.tag as Node)
+        : undefined;
+  const chain = memberChain(factory ?? callee);
+  if (chain && factory && !TEST_FACTORIES.has(chain.members.pop() ?? "")) return undefined;
+  return chain;
+}
+
+/**
+ * The nearest call that contains `node`, other than as its callee, for
+ * which `isOwner` holds, or the nearer helper declaration `graph` maps an
+ * enclosing function to.
+ */
+export function nearestOwner(
+  node: Node,
+  isOwner: (call: Node) => boolean,
+  graph?: HelperGraph
+): Node | undefined {
+  let child = node;
+  for (let current = node.parent; current; child = current, current = current.parent) {
+    if (child !== current.callee && isOwner(current)) return current;
+    const helper = graph?.byFunction.get(current);
+    if (helper) return helper;
+  }
+  return undefined;
+}
+
+/** The name of a non-computed member's identifier property, as `b` in `a.b`. */
+export function staticPropertyName(member: Node): string | undefined {
+  const property = member.property as Node;
+  return member.computed !== true && property.type === "Identifier"
+    ? (property.name as string)
+    : undefined;
 }
 
 /**
@@ -265,10 +291,7 @@ export function definitionsOf(
 export function unwrap(node: Node): Node {
   let current = node;
   while (
-    current.type === "TSAsExpression" ||
-    current.type === "TSNonNullExpression" ||
-    current.type === "TSSatisfiesExpression" ||
-    current.type === "TSTypeAssertion" ||
+    TS_VALUE_WRAPPERS.has(current.type) ||
     current.type === "ParenthesizedExpression" ||
     current.type === "ChainExpression"
   ) {

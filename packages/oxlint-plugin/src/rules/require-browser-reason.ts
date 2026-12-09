@@ -14,6 +14,7 @@ import {
   isTestCall,
   isTypePosition,
   isValueReference,
+  nearestOwner,
   statementOf,
   type Comment,
   type Identifier,
@@ -272,14 +273,8 @@ export const requireBrowserReason: Rule = {
         // the checks below, which run the file's scope analysis.
         const candidates = tests.filter((test) => {
           if (ownersWithSignal.has(test) || hasReason(statementOf(test))) return false;
-          for (let current = test.parent; current; current = current.parent) {
-            if (
-              current.type === "CallExpression" &&
-              isDescribeCall(current) &&
-              hasReason(statementOf(current))
-            ) {
-              return false;
-            }
+          for (let scope = enclosingDescribe(test); scope; scope = enclosingDescribe(scope)) {
+            if (hasReason(statementOf(scope))) return false;
           }
           return true;
         });
@@ -317,15 +312,7 @@ export const requireBrowserReason: Rule = {
      * `node`, or undefined for other code.
      */
     function ownerOf(node: Node): Node | undefined {
-      let child = node;
-      for (let current = node.parent; current; child = current, current = current.parent) {
-        if (child !== current.callee && (testSet.has(current) || hookSet.has(current))) {
-          return current;
-        }
-        const helper = graph.byFunction.get(current);
-        if (helper) return helper;
-      }
-      return undefined;
+      return nearestOwner(node, (call) => testSet.has(call) || hookSet.has(call), graph);
     }
   }
 };

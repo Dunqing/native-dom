@@ -4,6 +4,7 @@
 import {
   definitionsOf,
   isFunction,
+  memberChain,
   unwrap,
   type Identifier,
   type Node,
@@ -93,14 +94,10 @@ export const noConstantMirror: Rule = {
 
 /** `expect` or `expect.soft`. */
 function isExpect(callee: Node): boolean {
-  const node = unwrap(callee);
-  if (node.type === "Identifier") return node.name === "expect";
+  const chain = memberChain(unwrap(callee));
   return (
-    node.type === "MemberExpression" &&
-    node.computed !== true &&
-    (node.object as Node).type === "Identifier" &&
-    (node.object as Identifier).name === "expect" &&
-    (node.property as Identifier).name === "soft"
+    chain?.root === "expect" &&
+    (chain.members.length === 0 || (chain.members.length === 1 && chain.members[0] === "soft"))
   );
 }
 
