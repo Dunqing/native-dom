@@ -621,6 +621,36 @@ runs before keeping it; the leaks are listed in the
 sets, recommends and leaves to Vitest or Node, with the measurements behind each, including
 reused workers and `isolatedFiles`.
 
+### If the suite is slower
+
+Compare equal runs: run the suite twice on each side and compare the second runs, since
+the first run fills Vitest's module cache (`fsModuleCache`):
+
+```sh
+pnpm exec vitest run --environment=happy-dom   # or jsdom: the old environment, twice
+pnpm exec vitest run                           # native-dom, twice
+```
+
+Vitest prints the wall time as `Duration`, with the share spent setting up environments
+(`environment 63%`). For browser mode, compare with the project on Chromium.
+
+When native-dom is slower:
+
+1. Check whether a library now takes its real-browser path, which can be slower by design:
+   `@ariakit/test` waits 150 ms instead of 4 ms after each interaction once it doesn't see
+   happy-dom ([Ariakit](#ariakit)).
+2. Outside browser mode, add the `nativeDom()` plugin.
+3. Try `nativeDom({ reuseWorkers: true })` (in browser mode with `youngGeneration: false`)
+   and keep it only if the suite passes the same tests over six or more runs, listing files
+   that leak in `isolatedFiles`. Per-file isolation is most of a small file's time: in
+   browser mode it made the default slower than Chromium, and reuse ran the measured suites'
+   passing files 1.8–2.0x faster than Chromium
+   ([reused workers in browser mode](../packages/vitest/README.md#reused-workers-in-browser-mode)).
+4. If it's still slower, open an [issue](https://github.com/Dunqing/native-dom/issues) with
+   both `Duration` lines, the versions, the number of test files, and the output of
+   `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`, which prints the
+   environment's setup and teardown times per file (`[native-dom:vitest-profile]` lines).
+
 ## Tests that stay on a real browser
 
 Some tests check what only a browser does: [pixels, fonts, media, navigation, service

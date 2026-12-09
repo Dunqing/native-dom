@@ -241,6 +241,9 @@ browser mode to a Chromium project, with a comment that links the issue.
 
 ## After the suite passes
 
+- Report the wall time before and after next to the pass counts. If native-dom is slower,
+  follow [If the suite is slower](migration.md#if-the-suite-is-slower); change speed
+  settings only where pass counts stay the same.
 - [Speed settings](migration.md#speed-settings): the `nativeDom()` plugin, reused workers
   and their `isolatedFiles`.
 - [Tests that stay on a real browser](migration.md#tests-that-stay-on-a-real-browser):

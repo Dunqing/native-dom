@@ -322,7 +322,11 @@ the first run's 1.42x didn't reproduce; its first round was likely partly cold.
 `e5495283`, release `--features layout` binding); the row is `134257f`'s.
 
 On whole projects native-dom is 0.68–1.68x Chromium's speed and uses 0.32 (VueUse) to
-0.78 (Vuetify) of its peak memory.
+0.78 (Vuetify) of its peak memory. These runs isolate every file, which is most of a small
+file's time; with reused workers, native-dom ran the passing files of base-ui-solid,
+bits-ui and Vuetify 1.8–2.0x faster than Chromium, though only bits-ui passed the same
+tests on its whole project
+([reused workers in browser mode](packages/vitest/README.md#reused-workers-in-browser-mode)).
 
 **Web platform tests.** On the full selection in [`tests/compat/wpt`](tests/compat/wpt/README.md)
 (2,631 files), native-dom passes 99,462 of 106,663 subtests (93.2%) at `a06134b`, without
