@@ -1,9 +1,6 @@
 import { getAttributeOf } from "./attribute-access.js";
+import { HTML_NAMESPACE, SVG_NAMESPACE, XML_NAMESPACE } from "./dom/node-helpers.js";
 import { Document, DocumentType, DOMException, Element, Window, type Node } from "./index.js";
-
-const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
-const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const HTML_VOID_ELEMENTS = new Set([
   "area",
   "base",
@@ -22,7 +19,7 @@ const HTML_VOID_ELEMENTS = new Set([
 ]);
 
 export class DOMImplementation {
-  readonly #document: Document | null;
+  readonly #document: Document;
 
   constructor(document: Document) {
     // Only a document makes its implementation, as in Chromium.
@@ -86,7 +83,7 @@ export class DOMImplementation {
         "InvalidCharacterError"
       );
     }
-    const document = this.#document ?? new Window().document;
+    const document = this.#document;
     return document._wrap(
       document._native.createDocumentType(String(name), String(publicId), String(systemId))
     ) as DocumentType;
@@ -157,18 +154,15 @@ function serializeXmlNode(
   isRoot: boolean,
   inheritedPrefixes: ReadonlyMap<string, string> = new Map()
 ): string {
-  if (node instanceof Document) {
-    return Array.from(node.childNodes)
-      .map((child) => serializeXmlNode(child, null, true))
-      .join("");
-  }
   if (node instanceof Element) {
     return serializeXmlElement(node, inheritedDefaultNamespace, isRoot, inheritedPrefixes);
   }
-  if (node.nodeType === 11) {
-    return Array.from(node.childNodes)
-      .map((child) => serializeXmlNode(child, null, true))
-      .join("");
+  if (node instanceof Document || node.nodeType === 11) {
+    let output = "";
+    for (const child of node.childNodes) {
+      output += serializeXmlNode(child, null, true);
+    }
+    return output;
   }
   if (node.nodeType === 3) {
     return escapeXmlText(node.nodeValue ?? "");
@@ -228,16 +222,15 @@ function serializeXmlElement(
     attributes.push(` ${attribute.name}="${escapeXmlAttribute(attribute.value ?? "")}"`);
   }
 
-  const templateContent = (element as unknown as { content?: { childNodes: Iterable<Node> } })
-    .content;
-  const childSource: Iterable<Node> =
-    namespace === HTML_NAMESPACE && element.localName === "template" && templateContent
-      ? templateContent.childNodes
-      : element.childNodes;
+  const templateContent =
+    namespace === HTML_NAMESPACE && element.localName === "template"
+      ? (element as unknown as { content?: { childNodes: Iterable<Node> } }).content
+      : undefined;
   // XML serialization escapes text everywhere, script and style included (DOM Parsing).
-  const children = Array.from(childSource)
-    .map((child) => serializeXmlNode(child, defaultNamespace, false, prefixes ?? inheritedPrefixes))
-    .join("");
+  let children = "";
+  for (const child of templateContent ? templateContent.childNodes : element.childNodes) {
+    children += serializeXmlNode(child, defaultNamespace, false, prefixes ?? inheritedPrefixes);
+  }
   if (
     namespace === HTML_NAMESPACE &&
     children === "" &&
@@ -270,9 +263,6 @@ function escapeXmlAttribute(value: string): string {
 function isXmlContentType(contentType: string): boolean {
   const normalized = contentType.toLowerCase();
   return (
-    normalized === "application/xml" ||
-    normalized === "text/xml" ||
-    normalized.endsWith("+xml") ||
-    normalized === "image/svg+xml"
+    normalized === "application/xml" || normalized === "text/xml" || normalized.endsWith("+xml")
   );
 }
