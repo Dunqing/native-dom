@@ -474,3 +474,10 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - The @next install commands in every README and the new guides 404: npm has only latest=0.0.10 (backlog t200). They work once 0.0.11-next.1 is published; agents.md tells agents to stop if there is no next tag.
 - Not run: pnpm exec playwright install chromium / the Chromium-classification route in agents.md (relies on migration.md's split-by-file-name config, verified at cbad2366); --environment=happy-dom (only the jsdom form was run).
 - README's WPT and benchmark numbers are dated by commit (a06134b, 134257f) and weren't remeasured.
+
+## From the ecosystem session's browser-mode retiming vs Chromium (d15b0b3), 2026-12-09, awaiting the user
+
+Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 134257f, different run), Umbraco.UI 0.76, base-ui-solid 0.86, VueUse 0.93, Vuetify 0.97, Bootstrap 1.24, bits-ui 1.71. Peak PSS 0.4-0.75x Chromium. Data: research branch research/browser-mode/data/baselines/d15b0b30....json.
+- Preact: per-file fixed cost (loadRuntime ~39 ms/file + Window setup); A/B 134257f vs d15b0b3 in one run before bisecting.
+- Umbraco.UI: Lit DOM work (readLayoutBox/layoutGenerationOf ~0.4 s each, Stylo computed style, _wrap, element reactions).
+- base-ui-solid: style and layout reads from positioning code (inline style setProperty, styloComputedStyleFor, readLayoutBox).
