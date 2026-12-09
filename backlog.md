@@ -489,3 +489,13 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 ## From t509, 2026-12-09
 
 - collect_select_options (native-core) does not stop at an hr while ownerSelectOf and stylo option_select do (select > hr > option built via DOM): check Chromium and align.
+
+## From t504 (/simplify runtime forms/attributes/ranges/collections), 2026-12-09
+
+- Perf (needs screen/timing): Range boundary comparisons make 2-3 native compareDocumentPosition calls per comparison (inSameTree + isFollowing + swapped recursion) and walk ancestors; one call's bits answer all, pass it from setStart/setEnd/Selection #select.
+- Perf: selectionStart/selectionEnd reads go through getHTMLElementState, which marks the element Stylo-dirty (queueMicrotask + native setControlState) though only selection fields change; add a no-style accessor for syncSelectionForCurrentValue/setSelectionToEnd/updateSelectionAtomically/textareaChildrenChanged.
+- Perf: proxy->target WeakMaps for DOMTokenList, NamedNodeMap and NodeList/HTMLCollection (one surviving ephemeron per list); a module symbol answered by each handler's get could replace them (screen it).
+- Perf (observable, matches Chromium): Range instances get 4 own constant fields plus an enumerable Symbol.for("ownerDocument"); constants belong on Range.prototype.
+- Perf: optionSelectedness looks up the option-list cache twice per option.selected read (React updateOptions).
+- Perf: aria*Elements getters recompute the attribute name and create per-element state on a plain read.
+- Outside t504's area (t501's html/ and others): html/html-element.ts #toggleBooleanAttribute duplicates html-helpers' toggleBooleanAttribute; top-layer.ts captures its own hostSetTimeout; inputValueAsNumber's element parameter is unused (caller html/html-element.ts); mediaTimeRange only wraps createTimeRanges (callers html/media.ts); dom/character-data.ts isTextNode and dom/shadow-root.ts isShadowIncludingInclusiveAncestor duplicate character-data-utils/dom-utils; HTML/SVG namespace constants redefined in html-interaction, attributes, forms, table-helpers, collections.

@@ -1002,3 +1002,4 @@
 - 2026-12-09 t511 landed f93ffb7, d6af015, 56f79b1 (non-ASCII transform panic, shadow may_animate after in-place edit, option text skips script). Follow-up to backlog.
 - 2026-12-09 t509 landed cad9462 (only HTML form/option/select/label/datalist count, Chromium 158 match). Found a WPT regression from a /simplify commit -> t522; document.forms etc. matching SVG -> t523; select>hr to backlog.
 - 2026-12-09 t521 landed 0a2bc08 (removed-option checks and env switches dropped; timers is now an unknown option that throws, removed from WindowOptions and options.md).
+- 2026-12-09 t504 landed 088781b..ab7225f (/simplify runtime forms/attributes/ranges/collections, +275/-399; gate pass). Bugs -> t524 (token lists, reflection, StaticRange) and t525 (focus/forms parsing); perf ideas to backlog.

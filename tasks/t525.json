@@ -1,0 +1,13 @@
+{
+  "id": "t525",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html-interaction.ts",
+    "packages/runtime/src/forms.ts",
+    "packages/runtime/src/select-options.ts",
+    "packages/runtime/src/input-values.ts"
+  ],
+  "brief": "Standing fix approval (12-03). From t504 (results/t504-a1.json follow_ups 2-6, 8), focus and form-control parsing: Bug: html-interaction isFocusableArea/sequentialTabIndex test tabindex with /^\\s*[+-]?\\d+/ (Unicode whitespace); HTML integer parsing and Chromium allow ASCII whitespace only (tabindex=\"\\u00A01\"). | Bug: isFocusableArea trims the input type before comparing with \"hidden\"; forms.ts hasActivationBehavior/isInteractiveContent don't (type=\" hidden\"). | Bug: select-options syncOwnerSelectAfterOptionSelected uses option.closest(\"select\") and page-overridable select.multiple, unlike ownerSelectOf (which since cad9462 also skips non-HTML ancestors) and hasAttributeOf; an option under select > datalist sets selectedIndex -1. | Bug: forms activateDetailsForClick toggles the parent details for any summary child, not only its first summary. | Bug: input-values allowedValueStep uses Number.parseFloat (Unicode leading whitespace) instead of the HTML float rules (numeric-elements parseHTMLFloat). | Bug: defaultTabIndexFor's first-summary test lacks the HTML-namespace check isFocusableArea's firstSummaryChild makes. Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+}
