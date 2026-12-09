@@ -583,7 +583,7 @@ Move the test to a real browser project until it's fixed.
 
 ### Reused workers
 
-`nativeDom({ reuseWorkers: true, youngGeneration: false })` next to `nativeDomBrowser()`
+`nativeDom({ reuseWorkers: true })` next to `nativeDomBrowser()`
 is the recommended way to reuse workers; of three measured browser-mode suites, only
 bits-ui passed the same tests with it as by default
 ([reused workers in browser mode](../packages/vitest/README.md#reused-workers-in-browser-mode)).
@@ -596,18 +596,21 @@ runs before keeping it; the leaks are listed in the
 
 ## Speed settings
 
-- `nativeDom()` from `@native-dom/vitest/config` gives Vitest's workers a larger young
-  generation: about 32% less garbage collection on Nuxt UI's suite and 13-18% on
-  Ariakit's, for about 90-130 MB more peak heap per worker (forked workers, f093fc7). Not for browser-mode
-  projects, where it raised Vuetify's peak memory by about a quarter at the same wall
-  time.
+- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` gives Vitest's
+  workers a larger young generation, an opt-in for suites whose CPU profiles show heavy
+  garbage collection while files start: about 32% less garbage collection on Nuxt UI's
+  suite and 13-18% on Ariakit's, for about 90-130 MB more peak heap per worker (forked
+  workers, f093fc7). In browser mode it raised Vuetify's peak memory by about a quarter at
+  the same wall time; see the
+  [`@native-dom/vitest` README](../packages/vitest/README.md#young-generation) for smaller
+  sizes.
 - `nativeDom({ reuseWorkers: true })` reuses workers and evaluates the project's modules
   again for each file; files that still leak state go in its `isolatedFiles`. VueUse ran at
   0.25x the default's wall time and tldraw-editor at 0.32x, with the default's pass counts,
   at about 1.5x its peak RSS (c43bdf2). Keep it only where the suite passes the same tests
   as by default over six or more runs; see the
   [`@native-dom/vitest` README](../packages/vitest/README.md#nativedom-reuseworkers-true-).
-  In browser mode, add it next to `nativeDomBrowser()` with `youngGeneration: false`.
+  In browser mode, add it next to `nativeDomBrowser()`.
 - In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer: it
   changed no result and cut bits-ui's run by 12–13%. Don't turn it on for
   `environment: "native-dom"`, where it loaded Solid twice in solid-query and failed more
@@ -636,8 +639,9 @@ When native-dom is slower:
 1. Check whether a library now takes its real-browser path, which can be slower by design:
    `@ariakit/test` waits 150 ms instead of 4 ms after each interaction once it doesn't see
    happy-dom ([Ariakit](#ariakit)).
-2. Outside browser mode, add the `nativeDom()` plugin.
-3. Try `nativeDom({ reuseWorkers: true })` (in browser mode with `youngGeneration: false`)
+2. Outside browser mode, if a CPU profile shows heavy garbage collection while files
+   start, try `nativeDom({ youngGeneration: true })`.
+3. Try `nativeDom({ reuseWorkers: true })` (in browser mode next to `nativeDomBrowser()`)
    and keep it only if the suite passes the same tests over six or more runs, listing files
    that leak in `isolatedFiles`. Per-file isolation is most of a small file's time: in
    browser mode it made the default slower than Chromium, and reuse ran the measured suites'

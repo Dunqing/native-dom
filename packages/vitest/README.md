@@ -36,7 +36,7 @@ the page's URL, as `fetch` does.
 
 ## Young generation
 
-Vitest starts a fresh worker for each test file with V8's default 1 MB young generation, so the module loading at the start of every file causes many scavenges, and scavenge time grows with what survives. Add the `nativeDom()` plugin to start workers with `--min-semi-space-size=32 --max-semi-space-size=64`:
+Vitest starts a fresh worker for each test file with V8's default 1 MB young generation, so the module loading at the start of every file causes many scavenges, and scavenge time grows with what survives. For a suite whose CPU profiles show heavy garbage collection while files start, opt in with `nativeDom({ youngGeneration: true })` to start workers with `--min-semi-space-size=32 --max-semi-space-size=64`:
 
 ```ts
 // vitest.config.ts
@@ -44,18 +44,19 @@ import { defineConfig } from "vitest/config";
 import { nativeDom } from "@native-dom/vitest/config";
 
 export default defineConfig({
-  plugins: [nativeDom()],
+  plugins: [nativeDom({ youngGeneration: true })],
   test: {
     environment: "native-dom"
   }
 });
 ```
 
-This cuts garbage collection by about 32% on Nuxt UI's suite (wall time by about 3%) and by 13-18% on Ariakit's (wall time by up to 5%) in forked workers, and by about 22% on Nuxt UI's with `pool: "threads"` (Ariakit wasn't measured on threads). The cost is about 90-130 MB more peak heap per worker: 93 MB on Nuxt UI's suite and 130 MB on Ariakit's, in forked workers (f093fc7, main b26febf plus the plugin). It helps any DOM environment equally.
+This cut garbage collection by about 32% on Nuxt UI's suite (wall time by about 3%) and by 13-18% on Ariakit's (wall time by up to 5%) in forked workers, and by about 22% on Nuxt UI's with `pool: "threads"` (Ariakit wasn't measured on threads). The cost is about 90-130 MB more peak heap per worker: 93 MB on Nuxt UI's suite and 130 MB on Ariakit's, in forked workers (f093fc7, main b26febf plus the plugin). It helps any DOM environment equally.
 
-- `forks` and `vmForks` (the default is `forks`): the plugin appends the flags to `test.execArgv`, at the root and in each inline project, skipping any flag you already set there or a project inherits, so your own values win. Projects listed by file or glob don't see the root's plugins; add `nativeDom()` to their own configs.
+- `forks` and `vmForks` (the default is `forks`): the plugin appends the flags to `test.execArgv`, at the root and in each inline project, skipping any flag you already set there or a project inherits, so your own values win. Projects listed by file or glob don't see the root's plugins; add `nativeDom({ youngGeneration: true })` to their own configs.
 - `threads` and `vmThreads`: Node refuses V8 flags in a worker thread's `execArgv`, but a new thread reads the process's V8 flags, so the plugin sets them in Vitest's main process. Flags Node itself was started with win.
-- Opt out with `nativeDom({ youngGeneration: false })`, or leave the plugin out.
+- It's off by default: V8 flags apply to the whole process (with thread pools, Vitest's main process), and they spend memory to save GC time, which is the suite's call. Without the option, workers keep V8's defaults. Earlier versions turned it on by default: a config with a bare `nativeDom()` now adds no flags, so add `youngGeneration: true` to keep the old sizes.
+- In browser mode the plugin's sizes added about a quarter to Vuetify's peak memory without changing wall time (see [Browser mode](#browser-mode)). Thread-pool workers there already start with 4 MB semi-spaces; smaller sizes set by hand on the `node` command (`--min-semi-space-size=4` or `8`) took about 3.5% off base-ui-solid's wall time with no peak memory change beyond run-to-run noise (126f186), and 8-16 MB took 1-4% off Umbraco.UI's for 23-34 MB more peak memory, within noise (21efe7a).
 
 Vitest gives an environment no say over how its workers start, which is why this is a plugin rather than part of `environment: "native-dom"`. `@native-dom/vitest/config` doesn't load the runtime.
 
@@ -106,7 +107,7 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   fc32079; release binding).
   In browser mode this matters most: per-file isolation dominates a small suite, enough to
   make the default slower than Chromium. Add
-  `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to `nativeDomBrowser()` on
+  `nativeDom({ reuseWorkers: true })` next to `nativeDomBrowser()` on
   the same terms; of three larger suites, only bits-ui passed the same tests (see
   [Reused workers in browser mode](#reused-workers-in-browser-mode)).
 - **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
@@ -365,7 +366,7 @@ export default defineConfig({
 });
 ```
 
-It doesn't add `nativeDom()` from `@native-dom/vitest/config`: on Vuetify's browser-mode suite its larger young generation added about a quarter to peak memory and didn't change wall time.
+It doesn't size the young generation, nor does `nativeDom()` unless asked (see [Young generation](#young-generation)): on Vuetify's browser-mode suite `nativeDom({ youngGeneration: true })` added about a quarter to peak memory and didn't change wall time.
 
 With `test.projects`, put the plugin in the browser project's own `plugins`: Vitest doesn't give projects the root config's plugins.
 
@@ -432,7 +433,7 @@ in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
 
 `isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works in browser mode too; it is optional. List the reset first among the project's `test.setupFiles` (see "Reused workers" above). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.
 
-`nativeDom({ reuseWorkers: true })` is the recommended way to reuse workers in browser mode, on the same terms as outside it: keep it when the suite passes the same tests with it as by default over six or more runs. Add it next to `nativeDomBrowser()`, with `youngGeneration: false`, which `nativeDomBrowser()` leaves out (see above):
+`nativeDom({ reuseWorkers: true })` is the recommended way to reuse workers in browser mode, on the same terms as outside it: keep it when the suite passes the same tests with it as by default over six or more runs. Add it next to `nativeDomBrowser()`:
 
 ```ts
 import { defineConfig } from "vitest/config";
@@ -440,7 +441,7 @@ import { nativeDom } from "@native-dom/vitest/config";
 import { nativeDomBrowser } from "@native-dom/vitest/browser";
 
 export default defineConfig({
-  plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true, youngGeneration: false })]
+  plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true })]
 });
 ```
 

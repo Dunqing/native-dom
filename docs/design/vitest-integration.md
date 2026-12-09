@@ -14,11 +14,6 @@ say which of them native-dom sets, which it recommends, and which are upstream's
 
 ## What native-dom sets by default
 
-- `nativeDom()` (`@native-dom/vitest/config`) sets the young-generation flags
-  (`--min-semi-space-size=32 --max-semi-space-size=64`) for Node-run suites, as "Garbage
-  collection" in `performance.md` describes. Both alternatives were checked and neither works.
-  The environment can't set the flags, because V8 reads them only when an isolate starts.
-  `NODE_OPTIONS` can't set them either, because it refuses `--min-semi-space-size` (v02).
 - `nativeDomBrowser()` keeps `pool: "threads"`. On bits-ui it ties forks on wall time (0.93-1.06
   against an A/A spread of 0.90-1.01) and uses less memory (v03). Forks wait longer on module
   fetch because a process pipe costs 2-3x a `MessagePort` per reply. That is Node's cost of
@@ -152,6 +147,12 @@ say which of them native-dom sets, which it recommends, and which are upstream's
 
 ## What native-dom recommends
 
+- Young-generation sizing, as an opt-in for suites whose profiles show heavy startup GC:
+  `nativeDom({ youngGeneration: true })` (`@native-dom/vitest/config`) sets
+  `--min-semi-space-size=32 --max-semi-space-size=64`, as "Garbage collection" in
+  `performance.md` describes. Off by default ("Young generation" in `defaults.md`). Only a
+  plugin can set them: the environment can't, because V8 reads them only when an isolate
+  starts, and `NODE_OPTIONS` refuses `--min-semi-space-size` (v02).
 - Reused workers, through `nativeDom({ reuseWorkers: true, isolatedFiles })` (see "Reused
   workers" in `defaults.md` for the pool). With plain `isolate: false`, the reset, a Testing
   Library cleanup and the files that leak module state split into a second project,

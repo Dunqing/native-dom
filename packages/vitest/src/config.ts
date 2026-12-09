@@ -6,7 +6,10 @@ import { type ReuseBase, reusePool, reusePoolNames, type VitestNode } from "./no
 import { missingYoungGenerationFlags, youngGenerationFlags } from "./node/young-generation.js";
 
 export interface NativeDomPluginOptions {
-  /** Size the workers' young generation (32 MB to 64 MB semi-spaces). Default `true`. */
+  /**
+   * Size the workers' young generation (32 MB to 64 MB semi-spaces), an opt-in for suites whose
+   * profiles show heavy startup GC. Default `false`.
+   */
   youngGeneration?: boolean;
   /**
    * Reuse workers and reset the project's modules before each file: a per-file module
@@ -142,8 +145,8 @@ function reuseWorkers(
 }
 
 /**
- * Applies native-dom's defaults to a Vitest config. Process pools (`forks`,
- * `vmForks`) get the flags through `test.execArgv`, after the user's own, at
+ * Applies native-dom's settings to a Vitest config. With `youngGeneration`, process pools
+ * (`forks`, `vmForks`) get the flags through `test.execArgv`, after the user's own, at
  * the root and in each inline project (Vitest reads `execArgv` per project and
  * doesn't give projects the root's plugins or plugin-added config). Node
  * refuses V8 flags in a worker thread's `execArgv`, but a thread's isolate
@@ -155,7 +158,7 @@ function reuseWorkers(
  */
 export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
   checkPluginOptions(options);
-  const youngGeneration = options.youngGeneration ?? true;
+  const youngGeneration = options.youngGeneration ?? false;
   const reuse = options.reuseWorkers ?? false;
   const isolatedFiles = [...(options.isolatedFiles ?? [])];
   return {

@@ -11,7 +11,9 @@ type Test = {
   setupFiles?: string | string[];
 };
 
-function apply(test: Test, options?: Parameters<typeof nativeDom>[0]): Test {
+const youngGeneration = { youngGeneration: true };
+
+function apply(test: Test, options: Parameters<typeof nativeDom>[0] = youngGeneration): Test {
   const config = { test };
   (nativeDom(options).config as (config: object) => void)(config);
   return config.test;
@@ -59,7 +61,7 @@ describe("nativeDom plugin", () => {
       execArgv: ["--inspect", ...youngGenerationFlags],
       setupFiles: []
     };
-    const hook = nativeDom().configureVitest as (context: object) => Promise<void>;
+    const hook = nativeDom(youngGeneration).configureVitest as (context: object) => Promise<void>;
     await hook({ project: { config } });
     expect(config.execArgv).toEqual(["--inspect"]);
     const forks = { pool: "forks", execArgv: [...youngGenerationFlags], setupFiles: [] };
@@ -97,8 +99,15 @@ describe("nativeDom plugin", () => {
     expect(projects[2]!.test.execArgv).toBeUndefined();
   });
 
-  test("can be turned off", () => {
+  test("is off by default", async () => {
+    expect(apply({}, {}).execArgv).toBeUndefined();
     expect(apply({}, { youngGeneration: false }).execArgv).toBeUndefined();
+    expect(apply({ projects: [{ test: {} }] }, {}).projects).toEqual([{ test: {} }]);
+    const threads = { pool: "threads", execArgv: [...youngGenerationFlags], setupFiles: [] };
+    await (nativeDom().configureVitest as (context: object) => Promise<void>)({
+      project: { config: threads }
+    });
+    expect(threads.execArgv).toEqual(youngGenerationFlags);
   });
 
   test("missingYoungGenerationFlags ignores unrelated flags", () => {
@@ -108,9 +117,11 @@ describe("nativeDom plugin", () => {
   });
 });
 
-async function applyReuse(test: Test): Promise<Test> {
+async function applyReuse(test: Test, options = {}): Promise<Test> {
   const config = { test };
-  await (nativeDom({ reuseWorkers: true }).config as (config: object) => Promise<void>)(config);
+  await (nativeDom({ reuseWorkers: true, ...options }).config as (config: object) => Promise<void>)(
+    config
+  );
   return config.test;
 }
 
@@ -158,10 +169,13 @@ describe("nativeDom({ reuseWorkers: true })", () => {
   });
 
   test("keeps the young-generation flags off thread pools", async () => {
-    const threads = await applyReuse({ pool: "threads" });
+    const threads = await applyReuse({ pool: "threads" }, youngGeneration);
     expect(threads.execArgv).toBeUndefined();
-    expect((await applyReuse(threads)).execArgv).toBeUndefined();
-    expect((await applyReuse({ pool: "forks" })).execArgv).toEqual(youngGenerationFlags);
+    expect((await applyReuse(threads, youngGeneration)).execArgv).toBeUndefined();
+    expect((await applyReuse({ pool: "forks" }, youngGeneration)).execArgv).toEqual(
+      youngGenerationFlags
+    );
+    expect((await applyReuse({ pool: "forks" })).execArgv).toBeUndefined();
   });
 
   test("allows Vite to serve the setup files from wherever the package is", () => {

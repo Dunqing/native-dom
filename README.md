@@ -25,17 +25,13 @@ current version is on the `next` tag:
 pnpm add -D @native-dom/vitest@next vitest-environment-native-dom@next
 ```
 
-Set the environment in `vitest.config.ts`. The `nativeDom()` plugin is optional; it
-starts Vitest's workers with a larger young generation, which cuts garbage collection
-([details](packages/vitest/README.md#young-generation)):
+Set the environment in `vitest.config.ts`:
 
 ```ts
 // vitest.config.ts
 import { defineConfig } from "vitest/config";
-import { nativeDom } from "@native-dom/vitest/config";
 
 export default defineConfig({
-  plugins: [nativeDom()],
   test: {
     environment: "native-dom"
   }
@@ -142,10 +138,11 @@ A file can pick its environment with a `// @vitest-environment native-dom` docbl
 
 `nativeDom()` from `@native-dom/vitest/config` takes:
 
-- `youngGeneration` (default `true`): start workers with
-  `--min-semi-space-size=32 --max-semi-space-size=64`. About 32% less GC time on Nuxt
-  UI's suite, for about 90-130 MB more peak heap per worker (Nuxt UI and Ariakit, forked
-  workers, f093fc7).
+- `youngGeneration` (default `false`): opt in to start workers with
+  `--min-semi-space-size=32 --max-semi-space-size=64`, for suites whose profiles show
+  heavy garbage collection while files start. About 32% less GC time on Nuxt UI's suite,
+  for about 90-130 MB more peak heap per worker (Nuxt UI and Ariakit, forked workers,
+  f093fc7).
 - `reuseWorkers` (default `false`): reuse workers between test files and reset your
   project's modules before each file. 0.23–0.83x of the default's wall time on the
   measured suites, but only where no state leaks between files: compare pass counts

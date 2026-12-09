@@ -103,7 +103,8 @@ turns `test.browser` off for that project (see the package README). Decisions:
   The consumer test installs the browser project's packages outside its workspace root.
 - `pool: "threads"` unless the project sets a pool: as fast as forks or faster
   with less memory and the same pass counts.
-- No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):
+- No young-generation flags (`nativeDom({ youngGeneration: true })` from
+  `@native-dom/vitest/config`, off by default everywhere; see "Young generation"):
   on Vuetify's suite they raised peak PSS from 1279 to 1619 MB with the same
   wall time.
 - Testing Library is not inlined: Vite transforming it per file cost Vuetify
@@ -366,7 +367,7 @@ default mode didn't change. Data: `research/vitest/data/2026-12-02-v24/` and
 ### Reused workers in browser mode
 
 Recommended on the same terms as outside browser mode, opt-in (v22): the package README
-recommends `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to
+recommends `nativeDom({ reuseWorkers: true })` next to
 `nativeDomBrowser()` for suites that pass the same tests with it as by default over six or more
 runs. Of the three measured suites only bits-ui does, so it is not the default; it also costs
 memory.
@@ -399,6 +400,26 @@ fail with `--maxWorkers=3`, and pass when their files run alone under reuse. `be
 base-ui-solid both ways (`base-ui-solid` and `base-ui-solid-reuse`), so a change in either pass
 count shows; `benchmarks/realworld-baselines.json` records the timed numbers under
 `browserMode`. Data: `research/vitest/data/2026-12-03-v22/` on the research branch.
+
+## Young generation
+
+Off by default, in browser mode and outside it (t542, 2026-12-09): `nativeDom()` sizes the
+workers' young generation (`--min-semi-space-size=32 --max-semi-space-size=64`) only with
+`youngGeneration: true`. Until then the plugin turned it on by default, and
+`nativeDomBrowser()` left the plugin out. The flags are V8 flags for the whole process (with
+thread pools they are set in Vitest's main process), and they spend memory to save GC time:
+about 90-130 MB more peak heap per worker for about 32% less GC time on Nuxt UI (forked
+workers, f093fc7), and about a quarter more peak memory at the same wall time on Vuetify's
+browser-mode suite. How much memory a suite may spend is the user's call, so native-dom
+doesn't size V8's heap unless asked; the package README presents the option as an opt-in
+for suites whose profiles show heavy startup GC.
+
+Smaller sizes in browser mode, set by hand on the `node` command (thread-pool workers already
+start with 4 MB semi-spaces, the main thread with 1 MB): 4-8 MB took about 3.5% off
+base-ui-solid's wall time with no peak PSS change beyond the A/A spread (126f186, t518), and
+8-16 MB took 1-4% off Umbraco.UI's for 23-34 MB more peak PSS, within the A/A spread
+(21efe7a, t517). Neither was made a default; neither measured Vuetify's peak memory at
+those sizes.
 
 ## happy-dom's window API
 

@@ -246,9 +246,10 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
  * project's `test.browser.instances` name (`environmentOptions.nativeDom.browser`, which
  * wins when set; docs/design/browser-profiles.md).
  *
- * It leaves out `nativeDom()` from `@native-dom/vitest/config`: in browser
- * mode on threads its young-generation size added about a quarter to peak
- * memory without changing wall time (docs/design/defaults.md, "Browser mode").
+ * It doesn't size the young generation (`nativeDom({ youngGeneration: true })`
+ * from `@native-dom/vitest/config`, off by default): in browser mode on threads
+ * it added about a quarter to peak memory without changing wall time
+ * (docs/design/defaults.md, "Young generation").
  */
 export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
