@@ -1,0 +1,71 @@
+{
+  "task": "t485",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a1309d8 test(bench): classify Mattermost's unclassified known failures against Chromium (on cc6c6c4)",
+  "gate": "Known-failures-only change (benchmarks/realworld-known-failures/mattermost.json), so the suite run was the check: bench:real:raw --suite=mattermost --dom=native-dom --runner-arg=--maxWorkers=3 on a1309d8, release stylo+layout binding, layout off: exit 0, 18542/18605 passed, 51 known failures skipped, 2 accepted in place, 530 s wall, peak PSS 4.0 GB. vp fmt --check on the file passed. main had no new commits at push time, so no rebase after the run. The runtime fix I wrote (wip/perf-2-t485, f90b765 + fixups, gated only by forms.test.ts and a /code-review medium) was not landed: the dispatcher held it because t486 fixed the same bug (d4f7233); Mattermost's emoji test passes on d4f7233.",
+  "summary": {
+    "outcome": "All 14 classified (plus the act group's reason). One native-dom bug found (textarea caret), fixed on main by t486's d4f7233; no other native-dom bug. 5 tests now pass and were removed; 9 were reclassified with evidence. Checked against Chromium 158.0.8127.88 with Playwright.",
+    "groups": [
+      {
+        "group": "FilterCheckbox label click (1), GroupsList link/unlink/toggle (3)",
+        "class": "fixed on main already",
+        "evidence": "All pass on native-dom at f659703 and a1309d8; removed. Not bisected."
+      },
+      {
+        "group": "advanced_text_editor emoji in the middle of text (1)",
+        "class": "native-dom bug, fixed (d4f7233, t486)",
+        "evidence": "React sets defaultValue on every render of a controlled textarea; native-dom's textarea textContent setter moved the selection to the end even when the value was dirty, so after typing ' ' at offset 3 selectionStart read 7 and the emoji went to the end. Chromium 158 leaves a dirty textarea's value and selection alone on any child-text change. My fix duplicated t486's and was dropped; the test passes on d4f7233 (66/66 in its file); removed."
+      },
+      {
+        "group": "AppsForm 'should use the server value when a field returns as a matrix' (1)",
+        "class": "fixed on main already",
+        "evidence": "Passes in the whole file on native-dom; removed from the runInPlace act group."
+      },
+      {
+        "group": "act group: AppsForm 'field that became an action button', PostAttributesFieldPicker 'dropping below five fields' (2)",
+        "class": "Chromium-same (test environment)",
+        "evidence": "React's re-render removes the focused element during commit; native-dom fires blur and focusout synchronously, as Chromium 158 does on removal (jsdom fires none). user-event's capture listener on the document wraps them in RTL's act(), re-entering act while React flushes (traced with a stack from react's flushActQueue), and React logs 'suspended inside an act scope', which Mattermost's setup turns into a failure. PostAttributesFieldPicker moved into the runInPlace group, reason rewritten."
+      },
+      {
+        "group": "Login gitlab/openid button names (2)",
+        "class": "Chromium-same styles; library differs",
+        "evidence": "dom-accessibility-api 0.6.3 joins inline children without a space. native-dom computes the spans as display: inline as Chromium does, giving 'Gitlab IconGitLab 2'; jsdom's empty display makes the library add spaces. Chromium 158's own AX tree names the link 'Gitlab Icon GitLab 2' (space around the svg). New group."
+      },
+      {
+        "group": "SendPostOptions blocked-reason tooltips (2)",
+        "class": "Chromium-same (the test relies on jsdom)",
+        "evidence": "@floating-ui/react 0.27.20 useFocus opens only when the target matches :focus-visible, except on jsdom (isJSDOM by user agent). fireEvent.focus doesn't focus, so :focus-visible is false in Chromium 158 and native-dom. New group."
+      },
+      {
+        "group": "SendPostOptions desktop view preset time (1)",
+        "class": "Chromium-same",
+        "evidence": "MUI Grow starts a 150 ms opacity transition from 0; getComputedStyle reads opacity 0 right after the change in Chromium 158 and native-dom (jest-dom toBeVisible checks opacity). jsdom has no transitions. New group."
+      },
+      {
+        "group": "SidebarList scroll to top on team change (1)",
+        "class": "Chromium-same (the test relies on jsdom)",
+        "evidence": "The Scrollbars mock installs jest.fn() scrollTo only if the element has none; Element.prototype.scrollTo exists in Chromium 158 and native-dom, undefined in jsdom. New group."
+      },
+      {
+        "group": "nested iframe postMessage (2), flaky ChannelInfoAttributes/ClassificationAttribute (2)",
+        "class": "not attempted",
+        "evidence": "Iframes stay out of scope (not cheap). The 2 flaky tests passed in one 4-file run here; left as recorded."
+      }
+    ],
+    "fixes_landed": [
+      "none by t485; the textarea caret fix landed as t486's d4f7233"
+    ],
+    "follow_ups": [
+      "From /code-review on my duplicate fix, check against d4f7233: other ways of changing a textarea's child text (Text.nodeValue/textContent on the child, appendChild, removeChild, replaceChildren, innerHTML, innerText) should clamp a clean textarea's selection as Chromium does. Dispatcher says d4f7233 removed the end-following sync; unverified here.",
+      "Node.textContent has no same-text shortcut: Chromium 158 keeps a lone text child whose data equals the new text (same node, no mutation record); native-dom replaces it for every element.",
+      "packages/bench/README.md says 'Two AppsForm tests run in place'; it is now one AppsForm test and one PostAttributesFieldPicker test (harness docs, ecosystem session's area)."
+    ]
+  },
+  "gotchas": [
+    "bench:real:install takes no --suite and wipes .native-dom-install/suites; run the harness once with --runner-arg=<one file> to recreate the suite copy before running Jest directly with --testEnvironment <copy>/@native-dom/jest-environment/dist/index.js.",
+    "Mattermost's console is silenced; use process.stdout.write in debug copies. To find what triggers React's 'suspended inside an act scope', temporarily log a stack in flushActQueue when it is entered while isFlushing (node_modules/react/cjs/react.development.js, npm install, so a backup and restore is safe).",
+    "Full native-dom Mattermost run with --maxWorkers=3: 530-600 s, peak PSS 4-5.5 GB on a 4-core 15 GB container."
+  ],
+  "wip_branch": "wip/perf-2-t485 (duplicate runtime fix, not landed; can be deleted), wip/perf-2-t485-land (a1309d8, now on main; can be deleted)"
+}
