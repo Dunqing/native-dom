@@ -1,0 +1,11 @@
+{
+  "id": "t543",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "kind": "research",
+  "files": [
+    "research only: wip/perf-2-t543"
+  ],
+  "brief": "User decision 2026-12-09 ~12:42, answering \"research how testing libraries load in browser mode now, or leave it until after the release?\" with \"Yes\" (taken as: research now). RESEARCH ONLY, nothing lands on main (t520a-c are measuring pinned commit 2ea2d75 now). Question: base-ui-solid's per-file cost in browser mode is load, not fetch: summed setup 258 ms/file vs Chromium 49 ms (results/t537-a1.json follow_ups[0], results/t518-a1.json follow_ups[0]): @testing-library/dom, aria-query and similar externals are required through Node's CJS loader in every fresh worker and compiled without a cache (Node's compile cache stays off for the V8 < 13.7 class bug, docs/design/performance.md). Prototype and measure, drop-in only (no user config change, same pass/fail sets): (A) a code cache for Node-required externals that native-dom's browser mode loads, limited to code the class-bug hazard check covers, keyed and invalidated safely; (B) loading such externals through Vite's pre-bundle/module runner like Chromium does. Per option: per-file setup ms, wall on base-ui-solid and Preact vs the parent, interleaved with an A/A control, release layout binding, default isolation; pass counts over 3 runs; peak PSS; risks (correctness, cache invalidation, Vitest-version coupling). Time box about 3-4 hours of work. Report go/no-go per option with a rough build cost; the user decides. Commit as Dunqing."
+}

@@ -595,3 +595,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~11:30 young generation: "I think this should be set by the user rather than our." nativeDomBrowser() keeps leaving it out; no default change; t541 stopped (partial data on wip/perf-2-t541). Open question to the user: nativeDom() (Node mode) defaults youngGeneration: true today.
 - 2026-12-09 ~11:32 "leave it off too, let users opt in": nativeDom()'s youngGeneration default becomes false (t542); the option stays as an opt-in.
 - 2026-12-09 ~11:35 "No need to mention, this api never publish": no release note or upgrade note for the youngGeneration default; the vitest README's upgrade sentence removed.
+
+- 2026-12-09 ~12:42 "Yes" to researching how testing libraries load in browser mode now: t543 research spike (code cache for Node-required externals vs loading them through Vite), prototype only, go/no-go for the user.
