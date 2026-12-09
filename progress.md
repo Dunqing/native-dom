@@ -969,3 +969,4 @@
 - 2026-12-09 05:36 r8 (dispatcher; own 05:35Z check): archived t483 ($4.9), t484 ($11.6), t482 ($6.4), t487 ($4.5); t486 next pass. Check trig_01Q7csjWKS3z9X8PdpobTWuE at 06:57Z. Running t485, t488, t489 (3/3).
 - 2026-12-09 05:37 r8 (dispatcher): t485 landed (Mattermost classification; see result). Claimed t490.
 - 2026-12-09 05:37 r8 (dispatcher): t485 on main a1309d8 (Mattermost: 14 classified; 1 native-dom bug (textarea caret) fixed by t486; 5 now pass and removed; 9 reclassified with Chromium evidence). Started t490 (session_018ogydcmZN9cXhS1MGwJ6hk). Running t488, t489, t490 (3/3); next t491-t496.
+- 2026-12-09 05:48 r8 (dispatcher): t488 landed (one Blob identity; see result). Claimed t491.
