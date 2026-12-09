@@ -463,3 +463,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 
 - Pre-existing, possible bug: unregister() restores a saved original as a plain writable data property, so a Node accessor global (navigator on Node 21+) comes back as a data property. Saving Object.getOwnPropertyDescriptor in recordOriginalGlobal would restore it exactly and also avoid running lazy getters (the undici load README line 75 and decision D8 of the t258 audit describe); revisit D8 before changing.
 - Possible bug, low: resetWindow doesn't delete own innerWidth/innerHeight values a [Replaceable] assignment left on a reused window (jest-environment and register() both forward assignments to the window), so a Vitest reuseWorkers run that assigns innerWidth in one file sees it in the next. Check whether the Vitest environment reuses windows that way.
+
+## From t507 (SVG parsing), 2026-12-09
+
+- Attribute-backed SVGPoint/SVGMatrix/SVGTransform sync paths (#syncFromAttribute with getAttribute) have no callers that pass getAttribute: dead code
