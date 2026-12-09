@@ -246,8 +246,10 @@ function userViewport(svg: Element): Viewport {
   return box ? { width: box[2], height: box[3] } : viewportSize(svg);
 }
 
-/** The transform an element applies to its children's coordinates, within its parent's user space. */
-/** The transform an element applies itself: an <svg>'s viewport mapping, else its transform. */
+/**
+ * The transform an element applies itself, within its parent's user space: an <svg>'s
+ * viewport mapping, else its transform attribute.
+ */
 function ownTransform(element: Element): Matrix {
   const name = localName(element);
   if (name === "svg") {
@@ -969,10 +971,6 @@ const SHAPES = new Set([
   "use"
 ]);
 
-/**
- * The topmost SVG element painted at a client point inside the outermost <svg> `root`, in paint
- * order (later siblings on top), or null when only the <svg> itself is there.
- */
 /** SVG elements hit testing skips with their subtrees: they never render in place. */
 const NEVER_HIT = new Set([
   "defs",
@@ -991,6 +989,10 @@ const NEVER_HIT = new Set([
   "script"
 ]);
 
+/**
+ * The topmost SVG element painted at a client point inside the outermost <svg> `root`, in paint
+ * order (later siblings on top), or null when only the <svg> itself is there.
+ */
 export function svgHitTest(root: Element, clientX: number, clientY: number): Element | null {
   const visit = (element: Element): Element | null => {
     const children = Array.from(element.children) as Element[];
