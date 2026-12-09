@@ -367,72 +367,7 @@ impl Default for DocumentStore {
 
 impl DocumentStore {
     pub fn new() -> Self {
-        let mut store = Self {
-            nodes: Vec::new(),
-            document_node: NodeId::new(0, 0),
-            document_element: NodeId::new(0, 0),
-            head: NodeId::new(0, 0),
-            body: NodeId::new(0, 0),
-            id_index: NodeIndex::default(),
-            class_index: NodeIndex::default(),
-            tag_index: NodeIndex::default(),
-            selector_form_states: FxHashMap::default(),
-            control_states: FxHashMap::default(),
-            selector_focus: Vec::new(),
-            selector_active: Vec::new(),
-            selector_focus_visible: true,
-            selector_target: None,
-            design_mode: false,
-            shadow_roots: FxHashMap::default(),
-            shadow_hosts: FxHashMap::default(),
-            slot_changes: slots::SlotChanges::default(),
-            defined_custom_elements: FxHashSet::default(),
-            form_associated_custom_elements: FxHashSet::default(),
-            undefined_custom_elements: FxHashSet::default(),
-            custom_states: FxHashMap::default(),
-            top_layer: Vec::new(),
-            template_contents: FxHashMap::default(),
-            constructed_custom_elements: FxHashSet::default(),
-            is_values: FxHashMap::default(),
-            cdata_sections: FxHashSet::default(),
-            processing_instructions: FxHashMap::default(),
-            namespaced_xml_lang: FxHashSet::default(),
-            is_html_document: true,
-            quirks_mode: false,
-            scripting: true,
-            allows_declarative_shadow_roots: false,
-            parser_form_owners: FxHashMap::default(),
-            declarative_shadow_roots: Vec::new(),
-            content_language: None,
-            page_color_scheme_dark: false,
-            event_handler_attributes: 0,
-            string_bytes: 0,
-            sweep_string_bytes: 0,
-            checked_candidates: FxHashSet::default(),
-            stats: StoreStats::default(),
-            link_mirror: LinkMirror::default(),
-            live_ranges: LiveRanges::default(),
-            node_iterators: NodeIterators::default(),
-            children_stamps: FxHashMap::default(),
-            children_stamp_counter: 0,
-            sheet_owners: sheet_owners::SheetOwners::default(),
-            slot_attribute_changes: 0,
-            layout_version: 0,
-            layout_version_read: Cell::new(false),
-            rendered_style_changes: 0,
-            rendered_style_changes_read: Cell::new(false),
-            #[cfg(feature = "stylo")]
-            style_log: StyleLog::new(),
-            free_slots: Vec::new(),
-            freed_slots: Vec::new(),
-            detached_roots: Vec::new(),
-            wrapped_detached: Vec::new(),
-            reclaim_scratch: Vec::new(),
-            reclaim_keys: Vec::new(),
-            released_generations: lifetime::ReleasedGenerations::default(),
-            class_tokens: Vec::new(),
-            node_freeing: FreeingSwitch(false),
-        };
+        let mut store = Self::without_nodes();
 
         let document = store.insert_node(NodeKind::Document);
         let html = store.create_element("html");
@@ -453,7 +388,19 @@ impl DocumentStore {
     }
 
     pub(crate) fn new_empty_document() -> Self {
-        let mut store = Self {
+        let mut store = Self::without_nodes();
+        let document = store.insert_node(NodeKind::Document);
+        store.document_node = document;
+        store.document_element = document;
+        store.head = document;
+        store.body = document;
+        store
+    }
+
+    /// A store with no nodes yet; the document pointers are placeholders until
+    /// the caller inserts the document node.
+    fn without_nodes() -> Self {
+        Self {
             nodes: Vec::new(),
             document_node: NodeId::new(0, 0),
             document_element: NodeId::new(0, 0),
@@ -518,13 +465,7 @@ impl DocumentStore {
             released_generations: lifetime::ReleasedGenerations::default(),
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
-        };
-        let document = store.insert_node(NodeKind::Document);
-        store.document_node = document;
-        store.document_element = document;
-        store.head = document;
-        store.body = document;
-        store
+        }
     }
 
     /// Number of node slots ever allocated, live or not. Every node created
