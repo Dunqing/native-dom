@@ -995,3 +995,4 @@
 - 2026-12-09 t500 landed 8767d75..17a8e0d (/simplify runtime dom/window, +317/-474; gate pass, screen flat). Descendant insertion steps bug -> t513; argument/selector error bugs -> t514; rest to backlog.
 - 2026-12-09 t510 landed 5629cc6 (register()/unregister(): undo only recorded globals, viewport live; both bugs real). Follow-ups to backlog.
 - 2026-12-09 t507 landed 4d12b3e (SVG scale(1 2), pt/pc factors, invalid transform lists; Chromium-checked). Chromium-verified SVG length/transform gaps -> t515; dead sync paths to backlog.
+- 2026-12-09 t508 landed 76bd616 + dea52de (docs refresh, 'Migrate in five steps', docs/agents.md, llms.txt, docs:links check; closes backlog t205 and t179 docs item). CI docs:links step proposed to the user (process change).

@@ -467,3 +467,10 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 ## From t507 (SVG parsing), 2026-12-09
 
 - Attribute-backed SVGPoint/SVGMatrix/SVGTransform sync paths (#syncFromAttribute with getAttribute) have no callers that pass getAttribute: dead code
+
+## From t508 (docs), 2026-12-09
+
+- Closed by t508: t205 (docs link check committed as pnpm -w docs:links) and t179's user-event docs item.
+- The @next install commands in every README and the new guides 404: npm has only latest=0.0.10 (backlog t200). They work once 0.0.11-next.1 is published; agents.md tells agents to stop if there is no next tag.
+- Not run: pnpm exec playwright install chromium / the Chromium-classification route in agents.md (relies on migration.md's split-by-file-name config, verified at cbad2366); --environment=happy-dom (only the jsdom form was run).
+- README's WPT and benchmark numbers are dated by commit (a06134b, 134257f) and weren't remeasured.
