@@ -1291,7 +1291,7 @@ function clampScrollRange(element: Element, value: number, axis: "width" | "heig
 }
 
 /** The element's parent, or its host when the parent is a shadow root. */
-function composedParent(element: Element): Element | null {
+export function composedParent(element: Element): Element | null {
   const parent = element.parentNode as (Node & { host?: Element }) | null;
   if (!parent) {
     return null;

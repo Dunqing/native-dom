@@ -14,6 +14,7 @@
 import { computedStyleFor } from "./rendering.js";
 import {
   clampScroll,
+  composedParent,
   hasNativeLayout,
   layoutBoxOf,
   layoutClientRect,
@@ -413,7 +414,7 @@ function snapTypeOf(element: Element): SnapType | null {
   return x || y ? { x, y, mandatory: strictness === "mandatory" } : null;
 }
 
-function px(value: string): number {
+export function px(value: string): number {
   const number = parseFloat(value);
   return Number.isFinite(number) ? number : 0;
 }
@@ -482,22 +483,9 @@ function isScrollContainer(element: Element): boolean {
 
 /** The element's parent in the flat tree (through slots and shadow hosts). */
 export function flatParent(element: Element): Element | null {
-  const node = element as unknown as {
-    assignedSlot: Element | null;
-    parentNode: { nodeType: number; host?: Element } | null;
-  };
-  const slot = node.assignedSlot;
-  if (slot) {
-    return slot;
-  }
-  const parent = node.parentNode;
-  if (!parent) {
-    return null;
-  }
-  if (parent.nodeType === 11) {
-    return parent.host ?? null;
-  }
-  return parent.nodeType === 1 ? (parent as unknown as Element) : null;
+  return (
+    (element as unknown as { assignedSlot: Element | null }).assignedSlot || composedParent(element)
+  );
 }
 
 /** The nearest ancestor scroll container of `element`, or the root element (the viewport). */

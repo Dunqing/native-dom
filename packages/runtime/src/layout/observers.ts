@@ -1,7 +1,8 @@
 import { DOMRectReadOnly } from "./geometry.js";
 import { computedStyleFor } from "./rendering.js";
-import { scheduleScrollClamps } from "./scrolling.js";
+import { px, scheduleScrollClamps } from "./scrolling.js";
 import {
+  composedParent,
   isInlineBox,
   layoutBoxOf,
   layoutClientRect,
@@ -437,12 +438,7 @@ function longhandPixels(
   style: { getPropertyValue(name: string): string } | null,
   property: string
 ): number {
-  return style ? pixelValue(style.getPropertyValue(property)) : 0;
-}
-
-function pixelValue(value: string): number {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+  return style ? px(style.getPropertyValue(property)) : 0;
 }
 
 export interface IntersectionObserverInit {
@@ -934,18 +930,6 @@ function thresholdIndex(entry: { intersectionRatio: number }, thresholds: number
     }
   }
   return count;
-}
-
-/** The element's parent, or its host when the parent is a shadow root. */
-function composedParent(element: Element): Element | null {
-  const parent = element.parentNode as (Node & { host?: Element }) | null;
-  if (!parent) {
-    return null;
-  }
-  if (parent.nodeType === 11) {
-    return parent.host ?? null;
-  }
-  return parent.nodeType === 1 ? (parent as unknown as Element) : null;
 }
 
 /** Whether `ancestor` is a shadow-including ancestor of `element`. */

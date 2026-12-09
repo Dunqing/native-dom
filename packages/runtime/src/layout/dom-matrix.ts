@@ -9,6 +9,7 @@ import {
   type DOMPointInit,
   dictionary,
   matrixFromInit,
+  member,
   transformPoint
 } from "./geometry.js";
 
@@ -209,7 +210,7 @@ export class DOMMatrixReadOnly {
   }
 
   scaleNonUniform(scaleX?: number, scaleY?: number): DOMMatrix {
-    return scaleSelf(copy(this), arg(scaleX, 1), arg(scaleY, 1), 1, 0, 0, 0);
+    return scaleSelf(copy(this), member(scaleX, 1), member(scaleY, 1), 1, 0, 0, 0);
   }
 
   scale3d(scale?: number, originX?: number, originY?: number, originZ?: number): DOMMatrix {
@@ -229,11 +230,11 @@ export class DOMMatrixReadOnly {
   }
 
   skewX(sx?: number): DOMMatrix {
-    return skewSelf(copy(this), arg(sx, 0), 0);
+    return skewSelf(copy(this), member(sx, 0), 0);
   }
 
   skewY(sy?: number): DOMMatrix {
-    return skewSelf(copy(this), 0, arg(sy, 0));
+    return skewSelf(copy(this), 0, member(sy, 0));
   }
 
   multiply(other?: DOMMatrixInit): DOMMatrix {
@@ -241,11 +242,11 @@ export class DOMMatrixReadOnly {
   }
 
   flipX(): DOMMatrix {
-    return postMultiply(copy(this), [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    return postMultiply(copy(this), scaling(-1, 1, 1));
   }
 
   flipY(): DOMMatrix {
-    return postMultiply(copy(this), [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    return postMultiply(copy(this), scaling(1, -1, 1));
   }
 
   inverse(): DOMMatrix {
@@ -257,10 +258,10 @@ export class DOMMatrixReadOnly {
       point,
       "Failed to execute 'transformPoint' on 'DOMMatrixReadOnly'"
     );
-    const x = init.x === undefined ? 0 : Number(init.x);
-    const y = init.y === undefined ? 0 : Number(init.y);
-    const z = init.z === undefined ? 0 : Number(init.z);
-    const w = init.w === undefined ? 1 : Number(init.w);
+    const x = member(init.x, 0);
+    const y = member(init.y, 0);
+    const z = member(init.z, 0);
+    const w = member(init.w, 1);
     return transformPoint(this.#m, x, y, z, w);
   }
 
@@ -553,11 +554,11 @@ export class DOMMatrix extends DOMMatrixReadOnly {
   }
 
   skewXSelf(sx?: number): DOMMatrix {
-    return skewSelf(this, arg(sx, 0), 0);
+    return skewSelf(this, member(sx, 0), 0);
   }
 
   skewYSelf(sy?: number): DOMMatrix {
-    return skewSelf(this, 0, arg(sy, 0));
+    return skewSelf(this, 0, member(sy, 0));
   }
 
   invertSelf(): DOMMatrix {
@@ -578,11 +579,6 @@ export class DOMMatrix extends DOMMatrixReadOnly {
     setIs2D(this, parsed.is2D);
     return this;
   }
-}
-
-/** An optional `unrestricted double` argument: undefined takes the default. */
-function arg(value: number | undefined, fallback: number): number {
-  return value === undefined ? fallback : Number(value);
 }
 
 /** The 16 values of a 2D matrix from its 6 values a, b, c, d, e, f. */
@@ -684,10 +680,10 @@ function translateSelf<T extends DOMMatrixReadOnly>(
   ty: number | undefined,
   tz: number | undefined
 ): T {
-  const x = arg(tx, 0);
-  const y = arg(ty, 0);
-  const z = arg(tz, 0);
-  postMultiply(matrix, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+  const x = member(tx, 0);
+  const y = member(ty, 0);
+  const z = member(tz, 0);
+  postMultiply(matrix, translation(x, y, z));
   if (z !== 0) {
     setIs2D(matrix, false);
   }
@@ -703,14 +699,14 @@ function scaleSelf<T extends DOMMatrixReadOnly>(
   originY: number | undefined,
   originZ: number | undefined
 ): T {
-  const sx = arg(scaleX, 1);
-  const sy = arg(scaleY, sx);
-  const sz = arg(scaleZ, 1);
-  const ox = arg(originX, 0);
-  const oy = arg(originY, 0);
-  const oz = arg(originZ, 0);
+  const sx = member(scaleX, 1);
+  const sy = member(scaleY, sx);
+  const sz = member(scaleZ, 1);
+  const ox = member(originX, 0);
+  const oy = member(originY, 0);
+  const oz = member(originZ, 0);
   translateSelf(matrix, ox, oy, oz);
-  postMultiply(matrix, [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0, 0, 0, 0, 1]);
+  postMultiply(matrix, scaling(sx, sy, sz));
   translateSelf(matrix, -ox, -oy, -oz);
   setIs2D(matrix, is2DOf(matrix) && sz === 1 && oz === 0);
   return matrix;
@@ -723,15 +719,8 @@ function scale3dSelf<T extends DOMMatrixReadOnly>(
   originY: number | undefined,
   originZ: number | undefined
 ): T {
-  const s = arg(scale, 1);
-  const ox = arg(originX, 0);
-  const oy = arg(originY, 0);
-  const oz = arg(originZ, 0);
-  translateSelf(matrix, ox, oy, oz);
-  postMultiply(matrix, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
-  translateSelf(matrix, -ox, -oy, -oz);
-  setIs2D(matrix, is2DOf(matrix) && s === 1 && oz === 0);
-  return matrix;
+  const s = member(scale, 1);
+  return scaleSelf(matrix, s, s, s, originX, originY, originZ);
 }
 
 /** [sin, cos] of an angle in degrees, exact for multiples of 90 degrees (Chromium). */
@@ -801,9 +790,9 @@ function rotateSelf<T extends DOMMatrixReadOnly>(
   rotY: number | undefined,
   rotZ: number | undefined
 ): T {
-  let x = arg(rotX, 0);
-  let y = arg(rotY, 0);
-  let z = arg(rotZ, 0);
+  let x = member(rotX, 0);
+  let y = member(rotY, 0);
+  let z = member(rotZ, 0);
   // rotate(angle) rotates about the z axis.
   if (rotY === undefined && rotZ === undefined) {
     z = x;
@@ -824,8 +813,8 @@ function rotateFromVectorSelf<T extends DOMMatrixReadOnly>(
   vectorX: number | undefined,
   vectorY: number | undefined
 ): T {
-  const x = arg(vectorX, 0);
-  const y = arg(vectorY, 0);
+  const x = member(vectorX, 0);
+  const y = member(vectorY, 0);
   const degrees = x === 0 && y === 0 ? 0 : (Math.atan2(y, x) * 180) / Math.PI;
   return postMultiply(matrix, rotation(0, 0, 1, degrees));
 }
@@ -837,9 +826,9 @@ function rotateAxisAngleSelf<T extends DOMMatrixReadOnly>(
   axisZ: number | undefined,
   angle: number | undefined
 ): T {
-  const x = arg(axisX, 0);
-  const y = arg(axisY, 0);
-  postMultiply(matrix, rotation(x, y, arg(axisZ, 0), arg(angle, 0)));
+  const x = member(axisX, 0);
+  const y = member(axisY, 0);
+  postMultiply(matrix, rotation(x, y, member(axisZ, 0), member(angle, 0)));
   if (x !== 0 || y !== 0) {
     setIs2D(matrix, false);
   }
@@ -847,9 +836,7 @@ function rotateAxisAngleSelf<T extends DOMMatrixReadOnly>(
 }
 
 function skewSelf<T extends DOMMatrixReadOnly>(matrix: T, sx: number, sy: number): T {
-  const tanX = Math.tan((sx * Math.PI) / 180);
-  const tanY = Math.tan((sy * Math.PI) / 180);
-  return postMultiply(matrix, [1, tanY, 0, 0, tanX, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  return postMultiply(matrix, skewing(sx, sy));
 }
 
 /** Inverts the matrix, or sets every value to NaN (and the matrix 3D) if it has no inverse. */
@@ -1200,11 +1187,11 @@ class ArgumentParser {
       }
       this.next();
       const right = this.#product();
-      if (kindOf(left) !== kindOf(right)) {
+      if (left.kind !== right.kind) {
         throw invalid(this.#context);
       }
       left = {
-        kind: kindOf(left),
+        kind: left.kind,
         value: token.value === "+" ? left.value + right.value : left.value - right.value
       };
     }
@@ -1253,10 +1240,6 @@ class ArgumentParser {
     // Inside calc(), a unitless 0 is a number.
     return value.zero ? { kind: "number", value: 0 } : value;
   }
-}
-
-function kindOf(value: Value): Kind {
-  return value.kind;
 }
 
 function dimension(token: Token, context: string): Value {

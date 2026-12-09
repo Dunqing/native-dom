@@ -162,8 +162,11 @@ function dictionaryName(context: string): string {
         : "DOMMatrixInit";
 }
 
-/** An `unrestricted double` dictionary member: absent (undefined) takes the default. */
-function member(value: unknown, fallback: number): number {
+/**
+ * An `unrestricted double` dictionary member or optional argument: absent (undefined) takes
+ * the default.
+ */
+export function member(value: unknown, fallback: number): number {
   return value === undefined ? fallback : Number(value);
 }
 
