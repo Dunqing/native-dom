@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { happyDOMApiOf } from "./internal-symbols.js";
 import { nativeDomGlobalNames, register, unregister } from "./register-globals.js";
+import { resetWindow } from "./window-reset.js";
 
 describe("register", () => {
   afterEach(() => unregister());
@@ -268,6 +270,51 @@ describe("register", () => {
     const next = register({ url: "https://example.test/other" });
     expect(globalThis.location).toBe(next.location);
     expect(Object.getOwnPropertyDescriptor(globalThis, "location")!.get).toBe(descriptor.get);
+  });
+
+  it("leaves Node's own globals in place when unregister() runs without a live register()", () => {
+    const own = { setTimeout, Event, Blob, URL, fetch };
+    register();
+    expect(globalThis.Event).not.toBe(own.Event);
+    unregister();
+    unregister();
+    for (const [name, value] of Object.entries(own)) {
+      expect((globalThis as Record<string, unknown>)[name], name).toBe(value);
+    }
+  });
+
+  it("undoes a register() from another copy of the module", async () => {
+    const own = Event;
+    register();
+    // A second instance of the module, as after vi.resetModules().
+    // @ts-expect-error -- the query makes a separate module; TypeScript doesn't resolve it.
+    const copy = (await import("./register-globals.js?copy")) as {
+      unregister: typeof unregister;
+    };
+    copy.unregister();
+    expect(globalThis.Event).toBe(own);
+    expect("document" in globalThis).toBe(false);
+  });
+
+  it("keeps the viewport globals live through setViewport and resetWindow", () => {
+    const window = register();
+    const global = globalThis as unknown as Record<string, unknown>;
+    const viewport = () =>
+      ["innerWidth", "innerHeight", "outerWidth", "outerHeight", "devicePixelRatio"].map(
+        (name) => global[name]
+      );
+    expect(viewport()).toEqual([1024, 768, 1024, 768, 1]);
+    happyDOMApiOf(window)!.setViewport({ width: 500, height: 400, devicePixelRatio: 2 });
+    expect(viewport()).toEqual([500, 400, 500, 400, 2]);
+    resetWindow(window);
+    expect(viewport()).toEqual([1024, 768, 1024, 768, 1]);
+    // [Replaceable]: the assignment reaches the window, as on a browser's global, and
+    // shadows its value; the viewport stays.
+    global.innerWidth = 300;
+    expect([global.innerWidth, window.innerWidth]).toEqual([300, 300]);
+    expect(window.matchMedia("(min-width: 1000px)").matches).toBe(true);
+    unregister();
+    expect("innerWidth" in globalThis).toBe(false);
   });
 
   it("can unregister globals", () => {

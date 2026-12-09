@@ -14,8 +14,6 @@ import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
-const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
-
 const additionalWindowGlobalNames = [
   "Audio",
   "AudioProcessingEvent",
@@ -639,8 +637,25 @@ export function clearTestAssignments(document: object): void {
   }
 }
 
-/** Undoes the named properties object the last `register` gave the global. */
-let restoreNamedProperties: (() => void) | null = null;
+/** What `register` changed on the global, for `unregister` to undo. */
+interface RegisterState {
+  /** Each global it defined, with whether the global had it before and its value. */
+  originals: Map<string, { exists: boolean; value: unknown }>;
+  /** The window members `installRemainingWindowMembers` gave the global. */
+  windowMemberNames: Set<string>;
+  /** Undoes the named properties object the last `register` gave the global. */
+  restoreNamedProperties: (() => void) | null;
+}
+
+// On the global, not in this module: an `unregister` from another copy of the runtime
+// (after vi.resetModules(), say) undoes this copy's `register`, as for `location`.
+const registerStateKey = Symbol.for("@native-dom/runtime:register");
+
+function registerStateOf(global: object): RegisterState | undefined {
+  return Object.getOwnPropertyDescriptor(global, registerStateKey)?.value as
+    | RegisterState
+    | undefined;
+}
 
 export function register(options: RegisterOptions = {}): Window {
   const { window, globals } = windowGlobals(
@@ -648,29 +663,43 @@ export function register(options: RegisterOptions = {}): Window {
     checkRegisterOptions(options, "register"),
     registerLayoutSetting
   );
+  let state = registerStateOf(globalThis);
+  if (!state) {
+    state = { originals: new Map(), windowMemberNames: new Set(), restoreNamedProperties: null };
+    Object.defineProperty(globalThis, registerStateKey, { configurable: true, value: state });
+  }
+  const target = window as unknown as Record<string, unknown>;
   for (const [name, value] of globals) {
     if (name === "location") {
       installUnforgeableLocation(globalThis, window);
+    } else if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+      // Window state such as innerWidth stays live, following setViewport and
+      // resetWindow, as under the Jest environment.
+      recordOriginalGlobal(state, name);
+      forwardGlobal(target, name);
     } else {
-      installGlobal(name, value);
+      recordOriginalGlobal(state, name);
+      Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
     }
   }
-  installRemainingWindowMembers(window, globals);
+  installRemainingWindowMembers(state, window, globals);
   // Elements by id or name, as bare identifiers, looked up live through the global's
   // prototype chain.
-  restoreNamedProperties?.();
-  restoreNamedProperties = window._installNamedPropertiesObject(globalThis);
+  state.restoreNamedProperties?.();
+  state.restoreNamedProperties = window._installNamedPropertiesObject(globalThis);
   return window;
 }
 
 export function unregister(): void {
   releaseUnforgeableLocation(globalThis);
-  for (const name of [...nativeDomGlobalNames, ...installedWindowMemberNames]) {
-    if (name === "location") {
-      continue;
-    }
-    const original = installedGlobals.get(name);
-    if (original?.exists) {
+  // Only what register() installed: without a live register(), this leaves Node's own
+  // globals (setTimeout, Event, Blob, ...) in place.
+  const state = registerStateOf(globalThis);
+  if (!state) {
+    return;
+  }
+  for (const [name, original] of state.originals) {
+    if (original.exists) {
       Object.defineProperty(globalThis, name, {
         configurable: true,
         writable: true,
@@ -680,14 +709,9 @@ export function unregister(): void {
       Reflect.deleteProperty(globalThis, name);
     }
   }
-  installedGlobals.clear();
-  installedWindowMemberNames.clear();
-  restoreNamedProperties?.();
-  restoreNamedProperties = null;
+  state.restoreNamedProperties?.();
+  Reflect.deleteProperty(globalThis, registerStateKey);
 }
-
-/** The window members `installRemainingWindowMembers` gave the global. */
-const installedWindowMemberNames = new Set<string>();
 
 /**
  * Gives the global the rest of the window's members, as a browser's global has them
@@ -696,6 +720,7 @@ const installedWindowMemberNames = new Set<string>();
  * URL, console, ...) stay; `in` doesn't run a lazy global's getter, so this loads none.
  */
 function installRemainingWindowMembers(
+  state: RegisterState,
   window: Window,
   globals: ReadonlyMap<string, unknown>
 ): void {
@@ -710,7 +735,7 @@ function installRemainingWindowMembers(
         globals.has(name) ||
         name === "constructor" ||
         name.startsWith("_") ||
-        (name in globalThis && !installedWindowMemberNames.has(name))
+        (name in globalThis && !state.windowMemberNames.has(name))
       ) {
         continue;
       }
@@ -718,51 +743,42 @@ function installRemainingWindowMembers(
       if (typeof descriptor.value === "function") {
         // Interfaces as themselves, operations bound: a bare call has no window `this`.
         const value = descriptor.value as (...args: unknown[]) => unknown;
-        recordOriginalGlobal(name);
+        recordOriginalGlobal(state, name);
         Object.defineProperty(globalThis, name, {
           configurable: true,
           writable: true,
           value: /^[A-Z]/.test(name) ? value : value.bind(window)
         });
       } else {
-        recordOriginalGlobal(name);
-        Object.defineProperty(globalThis, name, {
-          configurable: true,
-          get: () => target[name],
-          set(value: unknown) {
-            // A read-only member is replaced on the global, as a [Replaceable] one is.
-            if (!Reflect.set(target, name, value)) {
-              Object.defineProperty(globalThis, name, {
-                configurable: true,
-                writable: true,
-                value
-              });
-            }
-          }
-        });
+        recordOriginalGlobal(state, name);
+        forwardGlobal(target, name);
       }
-      installedWindowMemberNames.add(name);
+      state.windowMemberNames.add(name);
     }
   }
 }
 
-function recordOriginalGlobal(name: string): void {
-  if (!installedGlobals.has(name)) {
-    installedGlobals.set(name, { exists: false, value: undefined });
-  }
-}
-
-function installGlobal(name: string, value: unknown): void {
-  if (!installedGlobals.has(name)) {
-    installedGlobals.set(name, {
+/** Records the global's own `name` before the first register() replaces it. */
+function recordOriginalGlobal(state: RegisterState, name: string): void {
+  if (!state.originals.has(name)) {
+    state.originals.set(name, {
       exists: name in globalThis,
       value: (globalThis as Record<string, unknown>)[name]
     });
   }
+}
+
+/** Defines `name` on the global as an accessor reading and writing the window's. */
+function forwardGlobal(target: Record<string, unknown>, name: string): void {
   Object.defineProperty(globalThis, name, {
     configurable: true,
-    writable: true,
-    value
+    get: () => target[name],
+    set(value: unknown) {
+      // A read-only member is replaced on the global, as a [Replaceable] one is.
+      if (!Reflect.set(target, name, value)) {
+        Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+      }
+    }
   });
 }
 
