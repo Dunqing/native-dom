@@ -182,3 +182,39 @@ it("reads movementX and movementY from the init dictionary as WebIDL longs, as C
   expect(new window.MouseEvent("mousemove", { movementX: Number.NaN }).movementX).toBe(0);
   expect(new window.WheelEvent("wheel").movementY).toBe(0);
 });
+
+it("computes toElement and fromElement as Chromium does, and leaves them null on a PointerEvent", () => {
+  const window = new Window();
+  const target = window.document.createElement("div");
+  const related = window.document.createElement("span");
+  window.document.body.append(target, related);
+  const read = (event: InstanceType<typeof window.MouseEvent>) => {
+    target.dispatchEvent(event);
+    return [event.toElement, event.fromElement];
+  };
+
+  for (const type of ["mouseout", "mouseleave"]) {
+    expect(read(new window.MouseEvent(type, { relatedTarget: related }))).toEqual([
+      related,
+      target
+    ]);
+    expect(read(new window.MouseEvent(type))).toEqual([null, target]);
+  }
+  for (const type of ["mouseover", "mouseenter", "click", "pointerout"]) {
+    expect(read(new window.MouseEvent(type, { relatedTarget: related }))).toEqual([
+      target,
+      related
+    ]);
+  }
+  expect(read(new window.WheelEvent("mouseleave"))).toEqual([null, target]);
+  // Each is null unless it is a node.
+  const onWindow = new window.MouseEvent("mouseover", { relatedTarget: window });
+  window.dispatchEvent(onWindow);
+  expect([onWindow.toElement, onWindow.fromElement]).toEqual([null, null]);
+  // React's enter/leave plugin falls back to toElement when a pointerout has no relatedTarget,
+  // as Testing Library's fireEvent.pointerLeave dispatches it; a target there cancels the leave.
+  for (const type of ["pointerout", "pointerover", "mouseout"]) {
+    expect(read(new window.PointerEvent(type, { relatedTarget: related }))).toEqual([null, null]);
+    expect(read(new window.PointerEvent(type))).toEqual([null, null]);
+  }
+});

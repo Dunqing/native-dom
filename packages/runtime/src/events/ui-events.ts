@@ -290,12 +290,23 @@ export class MouseEvent extends UIEvent {
     return this.pageY;
   }
 
+  // Legacy IE members, as Chromium computes them: mouseout and mouseleave move from the
+  // target to the related target, every other type the other way; each is null unless it is a
+  // node, and a PointerEvent has neither (Chromium's PointerEvent overrides both to return
+  // null). React's enter/leave plugin reads toElement when a pointerout has no relatedTarget,
+  // so a non-null value there stops onPointerLeave.
   get fromElement(): EventTarget | null {
-    return this.type === "mouseout" ? this._internalTarget : this.relatedTarget;
+    if (isPointerEvent(this)) return null;
+    return nodeOrNull(
+      isLeavingType(this._internalType) ? this._internalTarget : this.#relatedTarget
+    );
   }
 
   get toElement(): EventTarget | null {
-    return this.type === "mouseout" ? this.relatedTarget : this._internalTarget;
+    if (isPointerEvent(this)) return null;
+    return nodeOrNull(
+      isLeavingType(this._internalType) ? this.#relatedTarget : this._internalTarget
+    );
   }
 
   get y(): number {
@@ -327,6 +338,17 @@ export class MouseEvent extends UIEvent {
     return this.clientY - target.getBoundingClientRect().top - target.clientTop;
   }
 }
+
+function isLeavingType(type: string): boolean {
+  return type === "mouseout" || type === "mouseleave";
+}
+
+function nodeOrNull(target: EventTarget | null): EventTarget | null {
+  return typeof (target as { nodeType?: unknown } | null)?.nodeType === "number" ? target : null;
+}
+
+// Set by PointerEvent's static block: a brand check a page can't fake with the prototype.
+let isPointerEvent: (event: MouseEvent) => boolean;
 
 interface GeometryElement {
   getBoundingClientRect(): { left: number; top: number };
@@ -420,6 +442,10 @@ export class WheelEvent extends MouseEvent {
 }
 
 export class PointerEvent extends MouseEvent {
+  static {
+    isPointerEvent = (event) => #pointerId in event;
+  }
+
   #height: number;
   #isPrimary: boolean;
   #pointerId: number;
