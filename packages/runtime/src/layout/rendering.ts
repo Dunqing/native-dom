@@ -525,8 +525,17 @@ interface StyloSheetInputs {
   treeVersion: number;
   ownerAttributes: number;
   cssVersion: number;
-  viewport: string;
+  // The viewport the sheets' media were evaluated at: its rounded size and the device
+  // settings (styloMediaSettings), compared as numbers so a read builds no key string.
+  width: number;
+  height: number;
+  mediaSettings: number;
   shadowRoots: number;
+}
+
+/** `a === b`, with NaN equal to itself, as the string keys these replaced compared. */
+function sameNumber(a: number, b: number): boolean {
+  return a === b || (a !== a && b !== b);
 }
 
 const styloSheetInputs = new WeakMap<object, StyloSheetInputs>();
@@ -721,9 +730,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   syncStyloMediaSettings(view);
   const width = view?._viewportWidth ?? 1024;
   const height = view?._viewportHeight ?? 768;
-  const size = `${Math.round(width)}x${Math.round(height)}`;
-  // The inputs' key: a device settings change evaluates the sheets' media again (below).
-  const viewport = styloMediaSettings === 0 ? size : `${size}:${styloMediaSettings}`;
+  const roundedWidth = Math.round(width);
+  const roundedHeight = Math.round(height);
   const known = styloSheetInputs.get(document);
   const mutationVersion = document._mutationVersion();
   const attached = styloShadowRoots.get(document)?.attached ?? 0;
@@ -732,7 +740,10 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     known === undefined ||
     known.binding !== binding ||
     known.cssVersion !== cssMutationVersion() ||
-    known.viewport !== viewport;
+    !sameNumber(known.width, roundedWidth) ||
+    !sameNumber(known.height, roundedHeight) ||
+    // A device settings change evaluates the sheets' media again (below).
+    known.mediaSettings !== styloMediaSettings;
   if (!all && known.mutationVersion === mutationVersion && known.shadowRoots === attached) {
     syncWebAnimations(document, binding);
     return binding;
@@ -763,9 +774,13 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     treeVersion,
     ownerAttributes,
     cssVersion: 0,
-    viewport,
+    width: roundedWidth,
+    height: roundedHeight,
+    mediaSettings: styloMediaSettings,
     shadowRoots: attached
   };
+  const size = `${roundedWidth}x${roundedHeight}`;
+  const viewport = styloMediaSettings === 0 ? size : `${size}:${styloMediaSettings}`;
   // The store reported these changes once: if a push below throws, the next read
   // collects every tree, and the changed roots' elements again.
   styloSheetInputs.delete(document);
