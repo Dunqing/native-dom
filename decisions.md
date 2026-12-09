@@ -579,3 +579,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~08:50 asked whether to keep queuing every verified Chromium difference: "only the ones real projects hit". Fix tasks are queued only for bugs a real-world suite or a common library hits (or a regression); other Chromium differences go to backlog.md. Applied: t514, t523, t527, t531, t532 backlogged; running workers told to land only such items and list the rest.
 
 - 2026-12-09 ~09:00 "yes, time them with reuseWorkers too": t517 and t518 add a reuseWorkers side to their browser-mode runs vs Chromium (measurement only; reuseWorkers stays opt-in).
+
+- 2026-12-09 ~09:08 user: "reuseWorkers performance gains from Vitest rather than native-dom, i can't convince them to use" then "yes, do all three": (1) t520 measures default isolation only, no reuseWorkers comparison; (2) t517/t518 drop their reuseWorkers side; (3) t533 queued: make runtime load and Window setup lazy/cheaper (native-dom's own ~22 ms per file). Speed claims compare equal Vitest settings only.
