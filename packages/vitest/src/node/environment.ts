@@ -717,6 +717,14 @@ export function installWindowGlobals(
       });
       continue;
     }
+    // The window's own value wins below, so the host's isn't needed: reading it would load
+    // its module (TransformStream loads web streams, about 0.6 ms per test file).
+    if (
+      hostLazyGlobalNames.has(key) &&
+      typeof (window as unknown as Record<string, unknown>)[key] !== "undefined"
+    ) {
+      continue;
+    }
     const value = (global as Record<string, unknown>)[key];
     if (typeof value !== "undefined") {
       hostCompatValues.set(key, value);
