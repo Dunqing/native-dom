@@ -1,0 +1,24 @@
+{
+  "id": "t482",
+  "title": "Jest environment: undo per-file patches of Node's shared built-in modules at teardown, so finished files' contexts are released",
+  "depends_on": [
+    "t478"
+  ],
+  "files": [
+    "packages/jest-environment/src/index.ts",
+    "packages/jest-environment tests",
+    "docs/design/defaults.md",
+    "packages/jest-environment/README.md"
+  ],
+  "brief": "User request in t478's worker session (relayed by that worker), quoted: \"yes, file the built-in modules restore as a board task\". t478 attempt 1's after-GC heap snapshot of Mattermost in band on the fixed build: 16 finished files' contexts alive; 2 held by map retention (t478's fix), 14 held strongly by Mattermost's own patches of Node's shared modules (nock replaces http.ClientRequest, graceful-fs patches fs). Jest gives each file a new module registry but shares Node's built-ins across a worker's files, so each patch keeps its file's vm context; --retain-maps-for-n-gc=0 doesn't release them. jest-environment already restores HTMLElement.prototype and other interfaces from a descriptor baseline at teardown (recordInterfaces in packages/jest-environment/src/index.ts). Do: (1) measure first on t464's 300-file Mattermost slice with research/t478's probe scripts (wip/perf-2-t478-r2) or equivalents: which built-in modules and members files patch, and how many contexts each holds. (2) If the win is material, extend the baseline restore to the patched built-ins (likely http, https, fs, maybe net) from descriptors recorded at first setup. (3) Check suites still pass: graceful-fs guards double patching with a global marker and nock keeps state across files, so a restore can break a suite relying on a patch surviving between files; compare pass counts on full Mattermost and Mantine. (4) Report live heap after a major GC on the slice, and full-suite peak PSS and wall, with and without the change in the same container (bench:real records Jest peak PSS). Done when Mattermost and Mantine pass the same tests and the slice's finished contexts held by built-in patches drop; otherwise record a no-go with the numbers in docs/design/defaults.md. jsdom's environment doesn't do this (beyond parity): record the decision in defaults.md. Regression test required. Gate per AGENTS.md; /code-review medium; one finding per worker; past ~350k context, push and write status failed with a handoff. Land on main yourself; commit as Dunqing.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

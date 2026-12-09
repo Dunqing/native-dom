@@ -555,3 +555,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-08 ~23:30, test suites overwriting read-only members. The user, quoted: "1", answering: (1) allow it in tests only: native-dom keeps Chromium's behavior, but the Vitest and Jest environments let a test overwrite these members (tldraw document.fonts, Element Web CanvasRenderingContext2D via vitest-canvas-mock, fullscreenElement, InputEvent dataTransfer); vs (2) strict Chromium with known failures. -> t477, first in queue.
 
 - 2026-12-08 ~23:30, Jest map retention. The user (relayed by the ecosystem harness session), quoted: "Yes, fix root cause rather than work around by a flag". -> t478: fix what makes long-lived runtime code retain finished files' contexts so V8's default map retention suffices; then remove 5f93e0a's flag or keep it as a documented backstop (decision in defaults.md).
+
+- 2026-12-09 ~01:37, built-in module restore in jest-environment. The user (in t478's worker session, relayed), quoted: "yes, file the built-in modules restore as a board task". -> t482, depends on t478.
