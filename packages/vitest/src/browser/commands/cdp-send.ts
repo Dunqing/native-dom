@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { asTrustedInput, moveTo, press, release, setModifiers } from "../input/pointer.js";
 import { dispatchTouch, type TouchPointInput } from "../input/touch.js";
 import { deepElementFromPoint, hasLayout } from "./actionability.js";
-import { NeedsBrowserError, providerLatency, realSetImmediate } from "./support.js";
+import { NeedsBrowserError, nextTask, providerLatency } from "./support.js";
 
 const SUPPORTED = [
   "Input.dispatchMouseEvent",
@@ -140,7 +140,7 @@ export async function send(method: string, params?: unknown): Promise<unknown> {
       (globalThis as any).document?._sweepDetachedWrappers?.();
       // In a task of its own, as over CDP: objects the test's current job read through a
       // WeakRef, including the sweep's, stay alive until the job ends.
-      await new Promise<void>((done) => realSetImmediate(done));
+      await nextTask();
       collectGarbage();
       break;
     default:

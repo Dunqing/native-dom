@@ -24,7 +24,7 @@ import {
 } from "./commands/locate.js";
 import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./commands/main.js";
 import { optionsToSelect, selectOptions } from "./commands/select.js";
-import { NeedsBrowserError, providerLatency, realNow, sleep } from "./commands/support.js";
+import { NeedsBrowserError, providerLatency, realNow, retryWait } from "./commands/support.js";
 import { mimeTypeOf, setInputFiles } from "./commands/upload.js";
 import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
@@ -34,16 +34,12 @@ export { cdpSession } from "./commands/cdp.js";
 export { clickAtPoint } from "./commands/click.js";
 export {
   createLocator,
-  ELEMENT_ENGINE,
   elementSelector,
-  generatedSelector,
   installLocators,
   locatorsInstalled,
-  resolveSelector,
-  waitForSelector
+  resolveSelector
 } from "./commands/locate.js";
 export { NeedsBrowserError, nativeWindowApi, realSetTimeout } from "./commands/support.js";
-export { caretDestination } from "./input/caret.js";
 
 type Handler = (...args: any[]) => unknown;
 
@@ -65,22 +61,10 @@ const builtins: Record<string, Handler> = {
     await clickAction("click", selector, options, 3);
   },
   async __vitest_fill(selector: any, text: string, options?: any) {
-    const { element } = await actionable(
-      "fill",
-      selector,
-      ["visible", "enabled", "editable"],
-      options
-    );
-    await fill(retarget(element), text);
+    await fillAction("fill", selector, text, options);
   },
   async __vitest_clear(selector: any, options?: any) {
-    const { element } = await actionable(
-      "clear",
-      selector,
-      ["visible", "enabled", "editable"],
-      options
-    );
-    await fill(retarget(element), "");
+    await fillAction("clear", selector, "", options);
   },
   async __vitest_hover(selector: any, options?: any) {
     const timeout = actionTimeout(options);
@@ -127,7 +111,7 @@ const builtins: Record<string, Handler> = {
       if (realNow() >= deadline) {
         throw new ActionTimeoutError("selectOption", timeout, chosen);
       }
-      await sleep(Math.min([0, 20, 100, 100][attempt] ?? 500, Math.max(0, deadline - realNow())));
+      await retryWait(attempt, deadline);
     }
   },
   async __vitest_upload(selector: any, files: any[], options?: any) {
@@ -265,6 +249,17 @@ const custom: Record<string, Handler> = {};
  */
 export function registerCommands(commands: Record<string, Handler>): void {
   Object.assign(custom, commands);
+}
+
+/** Playwright's fill() and clear(): wait for an editable element, then fill it. */
+async function fillAction(action: string, selector: any, text: string, options?: any) {
+  const { element } = await actionable(
+    action,
+    selector,
+    ["visible", "enabled", "editable"],
+    options
+  );
+  await fill(retarget(element), text);
 }
 
 let main: ReturnType<typeof connectMainCommands> | null | undefined;

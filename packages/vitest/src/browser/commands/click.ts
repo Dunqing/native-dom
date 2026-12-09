@@ -2,7 +2,7 @@
 import { controlOrMeta, moveTo, press, release, setModifiers } from "../input/pointer.js";
 import { actionable, deepElementFromPoint } from "./actionability.js";
 import { keyboardSession, loadedKeyboard } from "./keys.js";
-import { NeedsBrowserError, realSetImmediate } from "./support.js";
+import { NeedsBrowserError, nextTask } from "./support.js";
 
 // Playwright's keyboard.ensureModifiers around an action with `modifiers`: holds exactly
 // those modifier keys down (keydown for each not held, keyup for each held but not
@@ -58,9 +58,9 @@ async function clickTarget(
     moveTo(target, point);
     for (let count = 1; count <= clicks; count++) {
       press(target, point, button, count);
-      await new Promise<void>((done) => realSetImmediate(done));
+      await nextTask();
       release(target, point, button, count);
-      if (count < clicks) await new Promise<void>((done) => realSetImmediate(done));
+      if (count < clicks) await nextTask();
     }
   } finally {
     setModifiers({});

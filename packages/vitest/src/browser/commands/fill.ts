@@ -2,6 +2,7 @@
 
 import { userInputHook } from "../input/pointer.js";
 import { keyboardSession } from "./keys.js";
+import { fireInputAndChange } from "./support.js";
 
 function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const proto = Object.getPrototypeOf(el);
@@ -60,9 +61,7 @@ export async function fill(el: any, text: string) {
       el.focus?.();
       el.value = text;
       if (el.value !== text) throw new Error("fill: Malformed value");
-      const EventCtor = (globalThis as any).Event;
-      el.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
-      el.dispatchEvent(new EventCtor("change", { bubbles: true }));
+      fireInputAndChange(el);
       return;
     }
   } else if (el.localName !== "textarea" && !el.isContentEditable) {

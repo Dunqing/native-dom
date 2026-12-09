@@ -5,11 +5,11 @@
 // sequential navigation) or here (activation, implicit submission). Probed against
 // Chromium 158; see docs/design/editing.md.
 
-import { realSetImmediate } from "../commands/support.js";
+import { nextTask } from "../commands/support.js";
 import { controlKeyDefault, escapeDefault } from "./key-defaults.js";
 import { controlOrMeta, userInputHook } from "./pointer.js";
 
-// realSetImmediate is Node's own, taken when the eagerly loaded support.ts loads, before a
+// nextTask uses Node's own setImmediate, taken when the eagerly loaded support.ts loads, before a
 // test's fake timers can replace it: this module loads on a file's first keyboard action.
 /**
  * A keyboard action reaches the page as input after the page's pending microtasks and
@@ -17,7 +17,7 @@ import { controlOrMeta, userInputHook } from "./pointer.js";
  * item after mounting has done so by the first key). Once per action, not per key: a
  * task per key event kept Vuetify's browser suite about 130 MB higher at its peak.
  */
-export const nextInputTask = () => new Promise<void>((done) => realSetImmediate(done));
+export const nextInputTask = nextTask;
 
 type LayoutEntry = [
   keyCode: number,

@@ -6,7 +6,7 @@ import {
   waitForSelector
 } from "./locate.js";
 import { deepElementFromPoint, hasLayout } from "../input/pointer.js";
-import { realNow, sleep } from "./support.js";
+import { realNow, retryWait } from "./support.js";
 
 export { deepElementFromPoint, hasLayout };
 
@@ -196,7 +196,6 @@ export async function actionable(
 ): Promise<{ element: Element; point: ActionPoint | null }> {
   const timeout = actionTimeout(options);
   const deadline = realNow() + timeout;
-  const delays = [0, 20, 100, 100, 500];
   // Pointer-action retries (a point outside the viewport or an intercepted hit), which
   // pick the scroll alignment as Playwright's do; waiting for a state doesn't count.
   let pointerRetry = 0;
@@ -241,7 +240,7 @@ export async function actionable(
     }
     if (!reason) return { element, point };
     if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, reason);
-    await sleep(Math.min(delays[attempt] ?? 500, Math.max(0, deadline - realNow())));
+    await retryWait(attempt, deadline);
   }
 }
 

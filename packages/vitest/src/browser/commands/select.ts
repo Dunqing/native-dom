@@ -1,5 +1,6 @@
 // Playwright's selectOption.
 import { isDisabled } from "./actionability.js";
+import { fireInputAndChange } from "./support.js";
 
 // Playwright's normalizeWhiteSpace, with which it also matches option labels.
 const normalizeWhiteSpace = (text: string) =>
@@ -44,7 +45,5 @@ export function optionsToSelect(
 export function selectOptions(select: HTMLSelectElement, chosen: HTMLOptionElement[]) {
   for (const option of select.options) option.selected = false;
   for (const option of chosen) option.selected = true;
-  const EventCtor = (globalThis as any).Event;
-  select.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
-  select.dispatchEvent(new EventCtor("change", { bubbles: true }));
+  fireInputAndChange(select);
 }

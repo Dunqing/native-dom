@@ -95,11 +95,6 @@ export function resetTouches() {
   gesture = newGesture();
 }
 
-/** Whether a touch sequence is in progress. */
-export function touchActive(): boolean {
-  return touches.size > 0;
-}
-
 function lowestFreeIdentifier(): number {
   const used = new Set([...touches.values()].map((t) => t.identifier));
   let id = 0;

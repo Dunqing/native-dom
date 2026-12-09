@@ -1,4 +1,5 @@
 import { extname } from "node:path";
+import { fireInputAndChange } from "./support.js";
 
 // As Playwright's setInputFiles: a file input gets the files (replacing its selection, even
 // with the same files), then input and change; other inputs are left alone.
@@ -12,9 +13,7 @@ export function setInputFiles(el: Element, files: File[]) {
   const transfer = new (globalThis as any).DataTransfer();
   for (const file of files) transfer.items.add(file);
   input.files = transfer.files;
-  const EventCtor = (globalThis as any).Event;
-  input.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
-  input.dispatchEvent(new EventCtor("change", { bubbles: true }));
+  fireInputAndChange(input);
 }
 
 // The types Chromium gives common file extensions (Playwright's buffers without a type, and
