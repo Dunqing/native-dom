@@ -2159,22 +2159,7 @@ export class Document extends Node {
     this.#bodyId = this._native.body();
     this.#cacheHtmlDocumentNamespaces();
     this.#tagNameCache.clear();
-    // A document without a browsing context has nothing to load.
-    this.#readyState = this._withoutBrowsingContext ? "complete" : "interactive";
-    this.#mutationVersion++;
-    this.#styleVersion++;
-    this.#treeVersion++;
-    this.#eventPaths = null;
-    this.#textContents = null;
-    this.#queryAllCache.clear();
-    this.#queryOneCache.clear();
-    this.#classNameCache.clear();
-    this.#matchesCache.clear();
-    this.#closestCache.clear();
-    this.#lastQueryAllRootId = null;
-    this.#lastQueryOneRootId = null;
-    this.#lastClassNameRootId = null;
-    this.#lastClosestId = null;
+    this.#resetForNewTree();
     this.#resetWindowNamedProperties();
     this._installWindowNamedPropertiesForSubtree(this);
   }
@@ -2229,18 +2214,8 @@ export class Document extends Node {
     this.#treeRootsVersion = -1;
   }
 
-  #resetDocumentForReplacement(contentType: string): void {
-    this._native.clearChildren(this.#documentNodeId);
-    this.#contentType = contentType;
-    this._native.setHtmlDocument(contentType === "text/html");
-    // A document created by script is in no-quirks mode.
-    this._native.setQuirksMode(false);
-    this.#resetWrappers();
-    this._setActiveElement(null);
-    this.#namespaces.clear();
-    this.#localNames.clear();
-    this.#prefixes.clear();
-    this.#tagNameCache.clear();
+  /** The state both replacements reset: readiness, versions and the tree's query caches. */
+  #resetForNewTree(): void {
     // A document without a browsing context has nothing to load.
     this.#readyState = this._withoutBrowsingContext ? "complete" : "interactive";
     this.#mutationVersion++;
@@ -2257,6 +2232,21 @@ export class Document extends Node {
     this.#lastQueryOneRootId = null;
     this.#lastClassNameRootId = null;
     this.#lastClosestId = null;
+  }
+
+  #resetDocumentForReplacement(contentType: string): void {
+    this._native.clearChildren(this.#documentNodeId);
+    this.#contentType = contentType;
+    this._native.setHtmlDocument(contentType === "text/html");
+    // A document created by script is in no-quirks mode.
+    this._native.setQuirksMode(false);
+    this.#resetWrappers();
+    this._setActiveElement(null);
+    this.#namespaces.clear();
+    this.#localNames.clear();
+    this.#prefixes.clear();
+    this.#tagNameCache.clear();
+    this.#resetForNewTree();
     this.#lastContainsAncestorId = null;
     this.#lastContainsNodeId = null;
     this.#lastCompareLeftId = null;
@@ -2799,14 +2789,7 @@ export class Document extends Node {
       this.#groupRegistry?.unregister(node);
       if (node[LIFETIME_GROUP] === group) {
         node[LIFETIME_GROUP] = null;
-        const id = node._nativeId;
-        const index = (id & NODE_ID_INDEX_MASK) - 1;
-        if (this.#weakWrapperFor(id, index) === node) {
-          this.#weakGroups[index] = undefined;
-          this.#weakCount--;
-          this.#wrappers[index] = node;
-          this._links.setGrouped(id, false);
-        }
+        this.#holdUngrouped(node, node._nativeId);
       }
       return;
     }
@@ -2826,18 +2809,22 @@ export class Document extends Node {
           continue;
         }
         node[LIFETIME_GROUP] = null;
-        const id = ids[position]!;
-        const index = (id & NODE_ID_INDEX_MASK) - 1;
-        if (this.#weakWrapperFor(id, index) === node) {
-          this.#weakGroups[index] = undefined;
-          this.#weakCount--;
-          this.#wrappers[index] = node;
-          this._links.setGrouped(id, false);
-        }
+        this.#holdUngrouped(node, ids[position]!);
       }
       if (current.links !== null) {
         pending.push(...current.links);
       }
+    }
+  }
+
+  /** Holds `node`, whose group dissolved, strongly again if the store still has it weakly. */
+  #holdUngrouped(node: Node, id: NodeId): void {
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    if (this.#weakWrapperFor(id, index) === node) {
+      this.#weakGroups[index] = undefined;
+      this.#weakCount--;
+      this.#wrappers[index] = node;
+      this._links.setGrouped(id, false);
     }
   }
 
@@ -3958,48 +3945,43 @@ export class Document extends Node {
       return existing;
     }
 
+    let nodeName: string;
+    let wrapper: Node;
     if (knownNodeName != null) {
-      const wrapper =
-        knownNodeName === "#text"
-          ? new Text(this, id, knownNodeName)
-          : knownNodeName === "#cdata-section"
-            ? new CDATASection(this, id, knownNodeName)
-            : knownNodeName === "#comment"
-              ? new Comment(this, id, knownNodeName)
-              : knownNodeName === "#document-fragment"
-                ? new DocumentFragment(this, id, knownNodeName)
-                : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
-      this.#rememberFound(id, wrapper);
-      if (runtimeStats.enabled) {
-        recordWrapperCreated(knownNodeName);
-      }
-      if (knownNodeName === "FORM") {
-        this.#initializeFormWrapper(wrapper);
-      }
-      return wrapper;
+      nodeName = knownNodeName;
+      wrapper =
+        nodeName === "#text"
+          ? new Text(this, id, nodeName)
+          : nodeName === "#cdata-section"
+            ? new CDATASection(this, id, nodeName)
+            : nodeName === "#comment"
+              ? new Comment(this, id, nodeName)
+              : nodeName === "#document-fragment"
+                ? new DocumentFragment(this, id, nodeName)
+                : this.#createElementWrapper(id, nodeName, this._namespaceFor(id));
+    } else {
+      nodeName = this._native.readNodeMetadata(id, wrapMetadata);
+      const nodeType = wrapMetadata[0];
+      wrapper =
+        nodeType === Node.TEXT_NODE
+          ? new Text(this, id, nodeName)
+          : nodeType === Node.CDATA_SECTION_NODE
+            ? new CDATASection(this, id, nodeName)
+            : nodeType === Node.COMMENT_NODE
+              ? new Comment(this, id, nodeName)
+              : nodeType === Node.PROCESSING_INSTRUCTION_NODE
+                ? new ProcessingInstruction(this, id, nodeName)
+                : nodeType === Node.DOCUMENT_TYPE_NODE
+                  ? new DocumentType(this, id, nodeName)
+                  : nodeType === Node.DOCUMENT_FRAGMENT_NODE
+                    ? new DocumentFragment(this, id, nodeName)
+                    : this.#createElementWrapper(
+                        id,
+                        nodeName,
+                        // Same as `_namespaceFor(id)`, reusing the namespace code read above.
+                        this.#recordedOrStoreNamespace(id, wrapMetadata[1])
+                      );
     }
-
-    const nodeName = this._native.readNodeMetadata(id, wrapMetadata);
-    const nodeType = wrapMetadata[0];
-    const wrapper =
-      nodeType === Node.TEXT_NODE
-        ? new Text(this, id, nodeName)
-        : nodeType === Node.CDATA_SECTION_NODE
-          ? new CDATASection(this, id, nodeName)
-          : nodeType === Node.COMMENT_NODE
-            ? new Comment(this, id, nodeName)
-            : nodeType === Node.PROCESSING_INSTRUCTION_NODE
-              ? new ProcessingInstruction(this, id, nodeName)
-              : nodeType === Node.DOCUMENT_TYPE_NODE
-                ? new DocumentType(this, id, nodeName)
-                : nodeType === Node.DOCUMENT_FRAGMENT_NODE
-                  ? new DocumentFragment(this, id, nodeName)
-                  : this.#createElementWrapper(
-                      id,
-                      nodeName,
-                      // Same as `_namespaceFor(id)`, reusing the namespace code read above.
-                      this.#recordedOrStoreNamespace(id, wrapMetadata[1])
-                    );
     this.#rememberFound(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);
