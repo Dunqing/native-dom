@@ -111,14 +111,12 @@ let nodeMovingWithFocus: Node | null = null;
  * moveBefore(). Returns whether it did, since the listeners can change the tree.
  */
 function blurMovedFocus(node: Node): boolean {
+  if (node === nodeMovingWithFocus || node.parentNode === null) {
+    return false;
+  }
   // A moved active element stops being :active as a removed one does.
-  if (node !== nodeMovingWithFocus && node.parentNode !== null) removeActive(node);
-  return (
-    (node.ownerDocument?._activeElementRaw() ?? null) !== null &&
-    node !== nodeMovingWithFocus &&
-    node.parentNode !== null &&
-    blurRemovedFocus(node)
-  );
+  removeActive(node);
+  return (node.ownerDocument?._activeElementRaw() ?? null) !== null && blurRemovedFocus(node);
 }
 
 export class Node extends EventTarget {
@@ -258,10 +256,11 @@ export class Node extends EventTarget {
   }
 
   get textContent(): string {
-    if (isCharacterDataNodeType(this.nodeType)) {
+    const nodeType = this.nodeType;
+    if (isCharacterDataNodeType(nodeType)) {
       return this.nodeValue ?? "";
     }
-    if (this.nodeType === 9 || this.nodeType === 10) {
+    if (nodeType === 9 || nodeType === 10) {
       return null as unknown as string;
     }
     const pendingInit = this[PENDING_INIT];
@@ -292,35 +291,30 @@ export class Node extends EventTarget {
   /** The textContent setter's steps. */
   _setTextContent(value: string): void {
     // Documents and doctypes have no text content to set.
-    if (this.nodeType === 9 || this.nodeType === 10) {
+    const nodeType = this.nodeType;
+    if (nodeType === 9 || nodeType === 10) {
       return;
     }
     // A nullable DOMString: null and undefined both mean the empty string here.
     const nextValue = value == null ? "" : String(value);
-    const characterData = isCharacterDataNodeType(this.nodeType);
-    if (!characterData) {
-      blurRemovedFocusInChildren(this);
-    }
-    if (characterData) {
-      if (!hasMutationObservers(this[NODE_DOCUMENT])) {
-        this[NODE_DOCUMENT]._native.setNodeValue(this[NODE_ID], nextValue);
-        this[NODE_DOCUMENT]._bumpMutationVersion();
-        return;
-      }
-
-      const oldValue = this.nodeValue;
+    if (isCharacterDataNodeType(nodeType)) {
+      const observed = hasMutationObservers(this[NODE_DOCUMENT]);
+      const oldValue = observed ? this.nodeValue : null;
       this[NODE_DOCUMENT]._native.setNodeValue(this[NODE_ID], nextValue);
       this[NODE_DOCUMENT]._bumpMutationVersion();
-      notifyMutation({
-        type: "characterData",
-        target: this,
-        addedNodes: [],
-        removedNodes: [],
-        attributeName: null,
-        oldValue
-      });
+      if (observed) {
+        notifyMutation({
+          type: "characterData",
+          target: this,
+          addedNodes: [],
+          removedNodes: [],
+          attributeName: null,
+          oldValue
+        });
+      }
       return;
     }
+    blurRemovedFocusInChildren(this);
 
     const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
     if (hasObservers) {
@@ -570,14 +564,7 @@ export class Node extends EventTarget {
       } catch (error) {
         this.#rethrowAppendMutationError(child, error);
       }
-      this[NODE_DOCUMENT]._bumpMutationVersion();
-      this.#installWindowNamedPropertiesForInsertedNode(child);
-      this.#addInsertedFormNamedProperties(child);
-      if (appendedPendingInit) {
-        this.#uncheckRadiosForInitAppend(child);
-      } else if (uncheckedRadios !== null) {
-        this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-      }
+      this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
       if (childMayHaveCustomElementCandidates) {
         markCustomElementCandidateSubtree(this);
       }
@@ -610,14 +597,7 @@ export class Node extends EventTarget {
     } catch (error) {
       this.#rethrowAppendMutationError(child, error);
     }
-    this[NODE_DOCUMENT]._bumpMutationVersion();
-    this.#installWindowNamedPropertiesForInsertedNode(child);
-    this.#addInsertedFormNamedProperties(child);
-    if (appendedPendingInit) {
-      this.#uncheckRadiosForInitAppend(child);
-    } else if (uncheckedRadios !== null) {
-      this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-    }
+    this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -628,16 +608,7 @@ export class Node extends EventTarget {
       if (removal) {
         notifyMutation(removal);
       }
-      notifyMutation({
-        type: "childList",
-        target: this,
-        addedNodes: [child],
-        removedNodes: [],
-        attributeName: null,
-        oldValue: null,
-        previousSibling: child.previousSibling,
-        nextSibling: null
-      });
+      notifyMutation(childListRecord(this, [child], [], child.previousSibling, null));
     }
     queueCustomElementUpgradesInSubtree(child);
     return child;
@@ -672,16 +643,7 @@ export class Node extends EventTarget {
           this[NODE_ID],
           children.map((node) => node._nativeId)
         );
-        if (moved !== false) {
-          this[NODE_DOCUMENT]._bumpMutationVersion();
-          for (const child of children) {
-            this.#installWindowNamedPropertiesForInsertedNode(child);
-          }
-          this.#addInsertedFormNamedPropertiesForAll(children);
-          if (moved !== true) {
-            this[NODE_DOCUMENT]._uncheckRadios(moved);
-          }
-        }
+        this.#finishBatchInsertion(children, moved);
         return;
       }
     }
@@ -941,12 +903,7 @@ export class Node extends EventTarget {
         child._nativeId,
         referenceNode?._nativeId ?? null
       );
-      this[NODE_DOCUMENT]._bumpMutationVersion();
-      this.#installWindowNamedPropertiesForInsertedNode(child);
-      this.#addInsertedFormNamedProperties(child);
-      if (uncheckedRadios !== null) {
-        this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-      }
+      this.#finishInsertion(child, uncheckedRadios, false);
       return child;
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
@@ -957,12 +914,7 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
-    this[NODE_DOCUMENT]._bumpMutationVersion();
-    this.#installWindowNamedPropertiesForInsertedNode(child);
-    this.#addInsertedFormNamedProperties(child);
-    if (uncheckedRadios !== null) {
-      this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-    }
+    this.#finishInsertion(child, uncheckedRadios, false);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -970,17 +922,16 @@ export class Node extends EventTarget {
       if (removal) {
         notifyMutation(removal);
       }
-      notifyMutation({
-        type: "childList",
-        target: this,
-        addedNodes: [child],
-        removedNodes: [],
-        attributeName: null,
-        oldValue: null,
-        previousSibling: child.previousSibling,
-        // insertBefore(x, x) inserts before x's next sibling.
-        nextSibling: referenceNode === child ? child.nextSibling : (referenceNode ?? null)
-      });
+      notifyMutation(
+        childListRecord(
+          this,
+          [child],
+          [],
+          child.previousSibling,
+          // insertBefore(x, x) inserts before x's next sibling.
+          referenceNode === child ? child.nextSibling : (referenceNode ?? null)
+        )
+      );
     }
     return child;
   }
@@ -1036,32 +987,17 @@ export class Node extends EventTarget {
     }
     const hasCustomElements = this[NODE_DOCUMENT]._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
-    if (suppressObservers || !hasMutationObservers(this[NODE_DOCUMENT])) {
-      this[NODE_DOCUMENT]._native.removeChild(this[NODE_ID], child._nativeId);
-      this[NODE_DOCUMENT]._bumpMutationVersion();
-      if (hasCustomElements && wasConnected) {
-        notifyCustomElementDisconnected(child);
-      }
-      return true;
-    }
-
-    const previousSibling = child.previousSibling;
-    const nextSibling = child.nextSibling;
+    const observed = !suppressObservers && hasMutationObservers(this[NODE_DOCUMENT]);
+    const previousSibling = observed ? child.previousSibling : null;
+    const nextSibling = observed ? child.nextSibling : null;
     this[NODE_DOCUMENT]._native.removeChild(this[NODE_ID], child._nativeId);
     this[NODE_DOCUMENT]._bumpMutationVersion();
-    if (hasCustomElements && wasConnected) {
+    if (wasConnected) {
       notifyCustomElementDisconnected(child);
     }
-    notifyMutation({
-      type: "childList",
-      target: this,
-      addedNodes: [],
-      removedNodes: [child],
-      attributeName: null,
-      oldValue: null,
-      previousSibling,
-      nextSibling
-    });
+    if (observed) {
+      notifyMutation(childListRecord(this, [], [child], previousSibling, nextSibling));
+    }
     return true;
   }
 
@@ -1082,12 +1018,11 @@ export class Node extends EventTarget {
   _replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
     // The focused element loses focus when it, or an ancestor, is replaced or moved here.
-    if (newChild !== oldChild && oldChild instanceof Node) removeActive(oldChild);
-    if (
-      newChild !== oldChild &&
-      (blurMovedFocus(newChild) || (oldChild instanceof Node && blurRemovedFocus(oldChild)))
-    ) {
-      this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+    if (newChild !== oldChild) {
+      if (oldChild instanceof Node) removeActive(oldChild);
+      if (blurMovedFocus(newChild) || (oldChild instanceof Node && blurRemovedFocus(oldChild))) {
+        this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+      }
     }
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
@@ -1126,13 +1061,8 @@ export class Node extends EventTarget {
       newChild._nativeId,
       oldChild._nativeId
     );
-    this[NODE_DOCUMENT]._bumpMutationVersion();
-    this.#installWindowNamedPropertiesForInsertedNode(newChild);
-    this.#addInsertedFormNamedProperties(newChild);
-    if (uncheckedRadios !== null) {
-      this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-    }
-    if (hasCustomElements && oldWasConnected) {
+    this.#finishInsertion(newChild, uncheckedRadios, false);
+    if (oldWasConnected) {
       notifyCustomElementDisconnected(oldChild);
     }
     if (hasCustomElements) {
@@ -1270,16 +1200,7 @@ export class Node extends EventTarget {
           this[NODE_ID],
           children.map((node) => node._nativeId)
         );
-        if (moved !== false) {
-          this[NODE_DOCUMENT]._bumpMutationVersion();
-          for (const child of children) {
-            this.#installWindowNamedPropertiesForInsertedNode(child);
-          }
-          this.#addInsertedFormNamedPropertiesForAll(children);
-          if (moved !== true) {
-            this[NODE_DOCUMENT]._uncheckRadios(moved);
-          }
-        }
+        this.#finishBatchInsertion(children, moved);
         return;
       }
     }
@@ -1958,6 +1879,44 @@ export class Node extends EventTarget {
         this[NODE_ID],
         inserted.map((node) => node._nativeId)
       );
+    }
+  }
+
+  /**
+   * The steps after a native call inserted `child` here: named properties, and the radios
+   * a checked radio in it unchecks, which the call returned or, when `appendedPendingInit`,
+   * the child's applied init holds.
+   */
+  #finishInsertion(
+    child: Node,
+    uncheckedRadios: NodeId[] | null,
+    appendedPendingInit: boolean
+  ): void {
+    this[NODE_DOCUMENT]._bumpMutationVersion();
+    this.#installWindowNamedPropertiesForInsertedNode(child);
+    this.#addInsertedFormNamedProperties(child);
+    if (appendedPendingInit) {
+      this.#uncheckRadiosForInitAppend(child);
+    } else if (uncheckedRadios !== null) {
+      this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
+    }
+  }
+
+  /**
+   * The steps after a native call moved `children` here, which returned false when nothing
+   * moved, else true or the radios the insertion unchecks.
+   */
+  #finishBatchInsertion(children: readonly Node[], moved: boolean | NodeId[]): void {
+    if (moved === false) {
+      return;
+    }
+    this[NODE_DOCUMENT]._bumpMutationVersion();
+    for (const child of children) {
+      this.#installWindowNamedPropertiesForInsertedNode(child);
+    }
+    this.#addInsertedFormNamedPropertiesForAll(children);
+    if (moved !== true) {
+      this[NODE_DOCUMENT]._uncheckRadios(moved);
     }
   }
 
