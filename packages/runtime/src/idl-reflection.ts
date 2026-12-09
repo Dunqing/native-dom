@@ -3,14 +3,10 @@
 // the obsolete presentational attributes of the "Obsolete features" section,
 // which Chromium still exposes. Each one is an accessor on its interface's
 // prototype, enumerable as Web IDL attributes are.
-import {
-  getAttributeOf,
-  hasAttributeOf,
-  removeAttributeOf,
-  setAttributeOf
-} from "./attribute-access.js";
+import { getAttributeOf, hasAttributeOf, setAttributeOf } from "./attribute-access.js";
 import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { resolveUrlAgainst } from "./dom-utils.js";
+import { toggleBooleanAttribute } from "./html-helpers.js";
 import { DOMException } from "./errors.js";
 import type { CharacterData, Document, DocumentFragment, Element, Node } from "./index.js";
 
@@ -148,38 +144,31 @@ export function reflectedKeyword(
     return missing;
   }
   const lower = value.toLowerCase();
-  return keywords.find((keyword) => keyword === lower) ?? invalid;
+  return keywords.includes(lower) ? lower : invalid;
 }
 
 function descriptorFor(name: string, entry: Reflection | ReflectedAttribute): PropertyDescriptor {
-  const { type, attribute = name.toLowerCase() } =
+  const { type, attribute: content = name.toLowerCase() } =
     typeof entry === "object" && "type" in entry ? entry : { type: entry, attribute: undefined };
-  const content = attribute ?? name.toLowerCase();
   let get: (this: Element) => unknown;
   let set: (this: Element, value: unknown) => void = function (value) {
     setAttributeOf(this, content, String(value));
   };
-  if (type === "string") {
+  if (type === "string" || type === "string?") {
     get = function () {
       return getAttributeOf(this, content) ?? "";
     };
-  } else if (type === "string?") {
-    get = function () {
-      return getAttributeOf(this, content) ?? "";
-    };
-    set = function (value) {
-      setAttributeOf(this, content, value === null ? "" : String(value));
-    };
+    if (type === "string?") {
+      set = function (value) {
+        setAttributeOf(this, content, value === null ? "" : String(value));
+      };
+    }
   } else if (type === "boolean") {
     get = function () {
       return hasAttributeOf(this, content);
     };
     set = function (value) {
-      if (value) {
-        setAttributeOf(this, content, "");
-      } else {
-        removeAttributeOf(this, content);
-      }
+      toggleBooleanAttribute(this, content, Boolean(value));
     };
   } else if (type === "url") {
     get = function () {
@@ -417,6 +406,9 @@ function inheritedKeyword(
 }
 
 const TEXT_CONTROL_AUTOCORRECT_OFF = new Set(["email", "password", "url"]);
+const YES_NO_KEYWORDS: Record<string, boolean> = { "": true, yes: true, no: false };
+const TRUE_FALSE_KEYWORDS: Record<string, boolean> = { "": true, true: true, false: false };
+const ON_OFF_KEYWORDS: Record<string, boolean> = { "": true, on: true, off: false };
 
 /**
  * HTMLElement attributes with their own getter rules: translate, draggable,
@@ -435,7 +427,7 @@ export function installHTMLElementIDLAttributes(
     });
   define("translate", {
     get(this: HTMLElementLike) {
-      return inheritedKeyword(this, "translate", { "": true, yes: true, no: false }, true);
+      return inheritedKeyword(this, "translate", YES_NO_KEYWORDS, true);
     },
     set(this: HTMLElementLike, value: unknown) {
       setAttributeOf(this, "translate", value ? "yes" : "no");
@@ -455,7 +447,7 @@ export function installHTMLElementIDLAttributes(
   });
   define("spellcheck", {
     get(this: HTMLElementLike) {
-      return inheritedKeyword(this, "spellcheck", { "": true, true: true, false: false }, true);
+      return inheritedKeyword(this, "spellcheck", TRUE_FALSE_KEYWORDS, true);
     },
     set(this: HTMLElementLike, value: unknown) {
       setAttributeOf(this, "spellcheck", value ? "true" : "false");
@@ -469,10 +461,9 @@ export function installHTMLElementIDLAttributes(
       ) {
         return false;
       }
-      const keywords: Record<string, boolean> = { "": true, on: true, off: false };
       for (const element of [this, formOwner(this)]) {
         const state = element
-          ? keywords[getAttributeOf(element, "autocorrect")?.toLowerCase() ?? "-"]
+          ? ON_OFF_KEYWORDS[getAttributeOf(element, "autocorrect")?.toLowerCase() ?? "-"]
           : undefined;
         if (state !== undefined) {
           return state;
@@ -486,12 +477,7 @@ export function installHTMLElementIDLAttributes(
   });
   define("writingSuggestions", {
     get(this: HTMLElementLike) {
-      const enabled = inheritedKeyword(
-        this,
-        "writingsuggestions",
-        { "": true, true: true, false: false },
-        true
-      );
+      const enabled = inheritedKeyword(this, "writingsuggestions", TRUE_FALSE_KEYWORDS, true);
       return enabled ? "true" : "false";
     },
     set(this: HTMLElementLike, value: unknown) {
