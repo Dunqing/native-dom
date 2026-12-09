@@ -134,11 +134,7 @@ function reuseWorkers(
 ) {
   if (test.browser?.enabled) return;
   const base = poolName(test.pool ?? inheritedPool) ?? "forks";
-  if (base !== "threads" && base !== "forks") {
-    throw new Error(
-      `nativeDom({ reuseWorkers: true }) supports the "threads" and "forks" pools, not "${base}".`
-    );
-  }
+  if (base !== "threads" && base !== "forks") throw unsupportedPool(base, "");
   test.isolate = false;
   test.pool = reusePool(base as ReuseBase, vitestNode, isolatedFiles);
   const own = typeof test.setupFiles === "string" ? [test.setupFiles] : (test.setupFiles ?? []);
@@ -195,10 +191,7 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       if (test.browser?.enabled || !test.setupFiles.includes(resetFile)) return;
       if (isReusePool(test.pool) && test.poolRunner?.name === test.pool) return;
       if (test.pool !== "threads" && test.pool !== "forks") {
-        throw new Error(
-          `nativeDom({ reuseWorkers: true }) supports the "threads" and "forks" pools, not ` +
-            `"${test.pool}" (set with --pool?).`
-        );
+        throw unsupportedPool(test.pool, " (set with --pool?)");
       }
       const vitestNode: VitestNode = await import("vitest/node");
       const pool = reusePool(test.pool, vitestNode, isolatedFiles);
@@ -214,21 +207,40 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       if (!reuse) return;
       const vitestNode: VitestNode = await import("vitest/node");
       reuseWorkers(root, undefined, vitestNode, isolatedFiles);
-      for (const project of root.projects ?? []) {
-        if (typeof project !== "object" || project === null) continue;
-        const inline = project as InlineProject;
-        const inherits = inline.extends === undefined || inline.extends === true;
+      for (const { test, inherits } of inlineProjects(root)) {
         // A project inheriting the root's `setupFiles` gets them before its own, so the reset
         // comes after the root's setup files there.
-        reuseWorkers(
-          (inline.test ??= {}),
-          inherits ? rootPool : undefined,
-          vitestNode,
-          isolatedFiles
-        );
+        reuseWorkers(test, inherits ? rootPool : undefined, vitestNode, isolatedFiles);
       }
     }
   };
+}
+
+function unsupportedPool(pool: string, hint: string): Error {
+  return new Error(
+    `nativeDom({ reuseWorkers: true }) supports the "threads" and "forks" pools, ` +
+      `not "${pool}"${hint}.`
+  );
+}
+
+/**
+ * Each inline project of the root config, with its `test` options (created if missing) and
+ * whether it inherits the root's: `extends` true or unset does; a string names another file.
+ */
+function* inlineProjects(root: TestOptions): Generator<{ test: TestOptions; inherits: boolean }> {
+  for (const project of root.projects ?? []) {
+    if (typeof project !== "object" || project === null) continue;
+    const inline = project as InlineProject;
+    yield {
+      test: (inline.test ??= {}),
+      inherits: inline.extends === undefined || inline.extends === true
+    };
+  }
+}
+
+/** Sets the young-generation flags Node wasn't started with on this process, for thread pools. */
+function setProcessFlags(): void {
+  for (const flag of missingYoungGenerationFlags(process.execArgv)) setFlagsFromString(flag);
 }
 
 /** Moves the young-generation flags out of a thread pool's `execArgv` into the process's. */
@@ -236,7 +248,7 @@ function moveFlagsToProcess(test: { execArgv: string[] }): void {
   const ours = new Set(youngGenerationFlags);
   if (!test.execArgv.some((flag) => ours.has(flag))) return;
   test.execArgv = test.execArgv.filter((flag) => !ours.has(flag));
-  for (const flag of missingYoungGenerationFlags(process.execArgv)) setFlagsFromString(flag);
+  setProcessFlags();
 }
 
 /** The young-generation half of {@link nativeDom}'s config hook. */
@@ -246,12 +258,7 @@ function addYoungGenerationFlags(root: TestOptions): void {
   const rootExecArgv = [...(root.execArgv ?? [])];
   let threads = isThreadPool(root.pool);
   if (!threads) addFlags(root, []);
-  for (const project of root.projects ?? []) {
-    if (typeof project !== "object" || project === null) continue;
-    const inline = project as InlineProject;
-    const test = (inline.test ??= {});
-    // `extends` true or unset inherits the root config; a string names another file.
-    const inherits = inline.extends === undefined || inline.extends === true;
+  for (const { test, inherits } of inlineProjects(root)) {
     const pool = test.pool ?? (inherits ? root.pool : undefined);
     if (isThreadPool(pool)) {
       threads = true;
@@ -259,9 +266,5 @@ function addYoungGenerationFlags(root: TestOptions): void {
     }
     addFlags(test, inherits ? rootExecArgv : []);
   }
-  if (threads) {
-    for (const flag of missingYoungGenerationFlags(process.execArgv)) {
-      setFlagsFromString(flag);
-    }
-  }
+  if (threads) setProcessFlags();
 }

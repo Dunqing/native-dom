@@ -401,16 +401,14 @@ export function nativeDomBrowser(): Plugin {
       // The resolved config Vitest reads its test options from, after every plugin's config hook
       // (nativeDom() adds its setup files there).
       const test = (config as unknown as { test?: TestOptions }).test;
-      if (test) {
-        const deps = ((test.server ??= {}).deps ??= {});
-        if (deps.inline !== true) {
-          dependencyCopies.configure(resolveDifferences(config as ResolvedViteConfig));
-          deps.inline = [...toArray(deps.inline), dependencyCopies];
-        }
+      if (!test) return;
+      const deps = ((test.server ??= {}).deps ??= {});
+      if (deps.inline !== true) {
+        dependencyCopies.configure(resolveDifferences(config as ResolvedViteConfig));
+        deps.inline = [...toArray(deps.inline), dependencyCopies];
       }
-      if (test && toArray(test.setupFiles).some((file) => reuseResetFiles.has(file))) {
+      if (toArray(test.setupFiles).some((file) => reuseResetFiles.has(file))) {
         test.setupFiles = [ownModule("reuse"), ...toArray(test.setupFiles)];
-        const deps = ((test.server ??= {}).deps ??= {});
         if (deps.inline !== true) {
           deps.inline = [
             ...reuseInlineDependencies,
