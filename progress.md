@@ -997,3 +997,4 @@
 - 2026-12-09 t507 landed 4d12b3e (SVG scale(1 2), pt/pc factors, invalid transform lists; Chromium-checked). Chromium-verified SVG length/transform gaps -> t515; dead sync paths to backlog.
 - 2026-12-09 t508 landed 76bd616 + dea52de (docs refresh, 'Migrate in five steps', docs/agents.md, llms.txt, docs:links check; closes backlog t205 and t179 docs item). CI docs:links step proposed to the user (process change).
 - 2026-12-09 t496 landed 4bb7a33 (clean textarea runs children-changed steps on every child mutation; selection clamped). No follow-ups. Unblocks t501, t504.
+- 2026-12-09 t495 landed df03343 (list-box select options get layout rows, Chromium 158 match). No follow-ups. Unblocks t498.
