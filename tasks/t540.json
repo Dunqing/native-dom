@@ -1,11 +1,13 @@
 {
   "id": "t540",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "packages/runtime/src/window/window.ts",
     "packages/vitest/src/ and packages/jest-environment/src/ (global install)"
   ],
-  "brief": "Standing fix approval (12-03); meets the real-project bar: streaming code (fetch body pipes, AI SDK/eventsource parsers, msw) constructs TransformStream/WritableStream. From t538 (results/t538-a1.json follow_ups[2]): Chromium difference (backlog per the 2026-12-09 ~08:50 decision, unless a real project hits it): window.WritableStream and window.TransformStream are Node's stream.Writable and stream.Transform (packages/runtime/src/window/window.ts), not WHATWG streams, and the Vitest and Jest environments install them as the globals (a test's `new TransformStream()` gets a Node Transform). Chromium's are WHATWG streams, as Node's own globals are. Confirm in a test under both environments and Chromium, then make window.WritableStream/TransformStream (and check ReadableStream and the other stream classes) the WHATWG ones, consistent with the window's fetch/Response bodies and Node's own globals. Keep descriptors otherwise identical. Checks: full gate; WPT streams folders if the runner covers them; happy-dom upstream; one Vitest and one Jest real-world suite; /code-review medium. Land on main yourself; commit as Dunqing."
+  "brief": "Standing fix approval (12-03); meets the real-project bar: streaming code (fetch body pipes, AI SDK/eventsource parsers, msw) constructs TransformStream/WritableStream. From t538 (results/t538-a1.json follow_ups[2]): Chromium difference (backlog per the 2026-12-09 ~08:50 decision, unless a real project hits it): window.WritableStream and window.TransformStream are Node's stream.Writable and stream.Transform (packages/runtime/src/window/window.ts), not WHATWG streams, and the Vitest and Jest environments install them as the globals (a test's `new TransformStream()` gets a Node Transform). Chromium's are WHATWG streams, as Node's own globals are. Confirm in a test under both environments and Chromium, then make window.WritableStream/TransformStream (and check ReadableStream and the other stream classes) the WHATWG ones, consistent with the window's fetch/Response bodies and Node's own globals. Keep descriptors otherwise identical. Checks: full gate; WPT streams folders if the runner covers them; happy-dom upstream; one Vitest and one Jest real-world suite; /code-review medium. Land on main yourself; commit as Dunqing.",
+  "session": "session_018ogydai2Uv3Z1UeThbZwmc",
+  "wip_branch": "wip/perf-2-t540"
 }
