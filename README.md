@@ -261,24 +261,18 @@ most of a suite's wall time. Peak memory is the PSS of the whole process tree.
 | vueuse               |                6.3 s |                  5.23x |             12.85x | 582 / 595 / 709                             |
 
 Own cost is 1.6–5.2x lower than happy-dom's and 2.0–12.9x lower than jsdom's at
-134257f. At [`3ed8b2a`](https://github.com/Dunqing/native-dom/commit/3ed8b2a990a6420260624605a43336f627ac6223),
-the 0.0.11-next.1 release commit, the same runs gave 1.5–4.6x and 2.0–11.2x: the runtime
-allocates more while it loads, which moves one young-generation collection into
-environment setup in nearly every worker, and small suites show it most (tanstack-react-query
-3.71x → 3.25x against happy-dom). Their wall time and worker CPU didn't change.
+134257f.
 
 Peak memory is noisier: the A/A run differed from its pair by up to 7% (mui-material,
 reka-ui-core), so read a difference under about 5% as a tie. Against happy-dom, native-dom's
 peak PSS was clearly lower in six suites (11–28% lower: ariakit, element-plus, mantine,
 mui-material, nuxt-ui, tldraw-ui), higher in reka-ui-core (+18%), and within about ±5% in
-lexical, tanstack-react-query, tldraw-editor and vueuse. tanstack-solid-query was 10% lower
-here and 12% higher at 3ed8b2a (622 against 557 MB). Against jsdom, it was clearly lower in
+lexical, tanstack-react-query, tldraw-editor and vueuse, and 10% lower in
+tanstack-solid-query. Against jsdom, it was clearly lower in
 seven of ten suites (8–30% lower), higher in reka-ui-core (+37%) and mantine (+13%), and
-within noise in lexical (−1% here, +8% at 3ed8b2a). In the peak-memory runs of seven
-suites, native-dom and jsdom also run tests that happy-dom's known failures skip. ariakit
-and nuxt-ui have no jsdom setup. The 3ed8b2a numbers:
-[`research/browser-mode/data/2026-12-02-t191/`](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-02-t191)
-on the research branch.
+within noise in lexical (−1%). In the peak-memory runs of seven suites, native-dom and
+jsdom also run tests that happy-dom's known failures skip. ariakit and nuxt-ui have no
+jsdom setup.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
 Chromium 158. Speed is Chromium's wall time over native-dom's, so above 1 means

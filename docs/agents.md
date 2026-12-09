@@ -59,7 +59,7 @@ pnpm add -D @native-dom/vitest@next @vitest/browser-playwright          # Vitest
 Use the project's package manager (`npm install -D`, `yarn add -D`). Until 0.0.11 is
 released, the packages are on the `next` tag. If `npm view @native-dom/vitest dist-tags`
 lists no `next`, the prerelease isn't published yet: stop and say so rather than
-installing 0.0.10, which these docs don't describe.
+installing another version, which these docs don't describe.
 
 - Vitest: set `test.environment: "native-dom"` where the config named `jsdom` or
   `happy-dom`, in every project that used them. Docblocks such as
@@ -229,7 +229,7 @@ browser mode to a Chromium project, with a comment that links the issue.
 - Don't bring the old environment's behavior back: don't define `window.happyDOM`, and
   don't load `scripts/happy-dom-upstream-compat.mjs`, which is only for running happy-dom's
   own test suite.
-- Don't add compatibility code for Vitest 3 or 4, or pin native-dom to 0.0.10 to keep an
+- Don't add compatibility code for Vitest 3 or 4, or pin an older native-dom to keep an
   old behavior.
 - Don't edit native-dom's files in `node_modules` or patch them with `patch-package`.
 - Don't set native-dom's developer-only variables ([`docs/options.md`](options.md#developer-only)),
