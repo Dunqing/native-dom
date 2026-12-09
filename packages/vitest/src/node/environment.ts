@@ -873,7 +873,14 @@ function populateWindowGlobals(
   }
 
   for (const key of keys as Set<string>) {
-    const value = isClassLikeName(key) ? undefined : win[key];
+    // Every accessor but document's goes on the global live, without running its getter
+    // (pageXOffset and length would run a scroll read and a query in every test file):
+    // only a function is captured, and the window's accessors that return functions are
+    // classes (index.test.ts checks).
+    const value =
+      isClassLikeName(key) || (!unforgeableValueKeys.has(key) && isAccessor(window, key))
+        ? undefined
+        : win[key];
     captureOriginal(global, key, originals);
     if (hostLazyGlobalNames.has(key)) {
       // Redefining one of Node's lazy globals loads its module; deleting it doesn't.
@@ -1104,6 +1111,17 @@ function vitestWindowKeys(): ReadonlySet<string> {
 
 function isClassLikeName(name: string): boolean {
   return name[0] === name[0].toUpperCase();
+}
+
+// Whether `key` is an accessor on `object` or the nearest prototype that has it.
+function isAccessor(object: object, key: string): boolean {
+  for (let current: object | null = object; current; current = Object.getPrototypeOf(current)) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, key);
+    if (descriptor) {
+      return !("value" in descriptor);
+    }
+  }
+  return false;
 }
 
 /**

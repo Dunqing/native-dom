@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { hostLazyGlobalNames } from "@native-dom/runtime/internal";
-import { Window } from "@native-dom/runtime";
+import { Element, Window } from "@native-dom/runtime";
 import { register, unregister } from "@native-dom/runtime/register";
 import { environment } from "./index.js";
 import { fileResetKey, type FileReset } from "./node/file-reset.js";
@@ -617,6 +617,42 @@ describe("native-dom Vitest environment", () => {
 
       expect(calls).toEqual(["custom"]);
     } finally {
+      await teardown();
+    }
+  });
+
+  it("installs the window's accessors on the global without running their getters", async () => {
+    // pageXOffset reads the root element's scrollLeft.
+    const getter = vi.spyOn(Element.prototype, "scrollLeft", "get");
+    const { global, teardown } = await setupEnvironment();
+    try {
+      expect(getter).not.toHaveBeenCalled();
+      expect(global.pageXOffset).toBe(0);
+      expect(getter).toHaveBeenCalledTimes(1);
+      // Setup binds the window's functions only where they are data properties: an accessor
+      // that returned one would reach the global unbound.
+      const window = (global.document as unknown as { _associatedWindow: object })
+        ._associatedWindow;
+      const accessorsReturningFunctions: string[] = [];
+      for (
+        let object: object | null = window;
+        object && object !== Object.prototype;
+        object = Object.getPrototypeOf(object)
+      ) {
+        for (const key of Object.getOwnPropertyNames(object)) {
+          const descriptor = Object.getOwnPropertyDescriptor(object, key)!;
+          if (
+            descriptor.get &&
+            key[0] !== key[0].toUpperCase() &&
+            typeof descriptor.get.call(window) === "function"
+          ) {
+            accessorsReturningFunctions.push(key);
+          }
+        }
+      }
+      expect(accessorsReturningFunctions).toEqual([]);
+    } finally {
+      getter.mockRestore();
       await teardown();
     }
   });
