@@ -1,19 +1,13 @@
-const blobBufferSymbol = Symbol.for("buffer");
-
+// The window's Blob is Node's, subclassed so that slice() returns the
+// window's Blob. Node converts the parts as Chromium does (a part that isn't a
+// buffer or a Blob becomes its string, so new Blob([undefined]) holds
+// "undefined"), and keeps the bytes, which slice() reads from.
 export class Blob extends globalThis.Blob {
-  readonly [blobBufferSymbol]: Buffer;
-
-  constructor(blobParts: BlobPart[] = [], options: BlobPropertyBag = {}) {
-    super(blobParts, options);
-    this[blobBufferSymbol] = Buffer.concat(blobParts.map(blobPartToBuffer));
-  }
-
   slice(start?: number, end?: number, contentType?: string): Blob {
-    const size = this[blobBufferSymbol].length;
+    const size = this.size;
     const normalizedStart = normalizeSliceIndex(start, size, 0);
     const normalizedEnd = normalizeSliceIndex(end, size, size);
-    const bytes = new Uint8Array(this[blobBufferSymbol].subarray(normalizedStart, normalizedEnd));
-    return new Blob([bytes], {
+    return new Blob([super.slice(normalizedStart, Math.max(normalizedStart, normalizedEnd))], {
       type: contentType
     });
   }
@@ -37,23 +31,6 @@ export class File extends Blob {
   get [Symbol.toStringTag](): string {
     return "File";
   }
-}
-
-function blobPartToBuffer(part: BlobPart): Buffer {
-  if (typeof part === "string") {
-    return Buffer.from(part);
-  }
-  if (part instanceof ArrayBuffer) {
-    return Buffer.from(part);
-  }
-  if (ArrayBuffer.isView(part)) {
-    return Buffer.from(part.buffer, part.byteOffset, part.byteLength);
-  }
-  const buffer = (part as unknown as { [blobBufferSymbol]?: Buffer })[blobBufferSymbol];
-  if (buffer) {
-    return buffer;
-  }
-  return Buffer.alloc(0);
 }
 
 function normalizeSliceIndex(value: number | undefined, size: number, fallback: number): number {
