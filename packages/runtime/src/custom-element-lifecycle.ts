@@ -403,17 +403,17 @@ function customElementCandidateIds(document: Document, node: Node): readonly Nod
   return document._native.customElementCandidateIds(node._nativeId) ?? [];
 }
 
-/**
- * Wraps the candidates `ids` names that have no wrapper as un-upgraded elements, and
- * returns every candidate's wrapper. The ids are held while reactions that may remove them
- * run.
- */
 /** The candidates among `node`'s descendants: the inclusive ones, which list `node` first. */
 function candidateIdsBelow(document: Document, node: Node): readonly NodeId[] {
   const ids = customElementCandidateIds(document, node);
   return ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids;
 }
 
+/**
+ * Wraps the candidates `ids` names that have no wrapper as un-upgraded elements, and
+ * returns every candidate's wrapper. The ids are held while reactions that may remove them
+ * run.
+ */
 function wrapCandidates(document: Document, ids: readonly NodeId[]): Node[] {
   if (ids.length > 1) {
     document._holdIds(ids);

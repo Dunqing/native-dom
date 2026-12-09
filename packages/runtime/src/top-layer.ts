@@ -183,7 +183,7 @@ export function popoverState(element: Element): "auto" | "manual" | "hint" | nul
   if (value === null) {
     return null;
   }
-  return value === null ? null : stateOf(value);
+  return stateOf(value);
 }
 
 export function isPopoverShowing(element: Element): boolean {
