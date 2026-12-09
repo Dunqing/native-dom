@@ -1,0 +1,77 @@
+{
+  "task": "t543",
+  "status": "done",
+  "wip_branch": "wip/perf-2-t543",
+  "measured_on": {
+    "commit": "2ea2d75",
+    "build": "bench:real:install copy, release binding stylo+layout (md5 03e5d83c7536f536b847d1c309b81e95), default isolation, Node 22.23.5 / V8 12.4",
+    "method": "5 cp -a copies of one install (A main, B main A/A, C option A, D option B) + Chromium; interleaved rotated order, 1 warm-up per side discarded; base-ui-solid 3 runs, Preact 5; medians. Data wip/perf-2-t543:t543/data/ab1 (summary.json), notes t543/NOTES.md"
+  },
+  "baseline": {
+    "base-ui-solid": {
+      "A_main": {
+        "wallS": 278.8,
+        "peakPssMB": 2344,
+        "setupMsPerFile": 328
+      },
+      "B_main_AA": {
+        "wallS": 289.3,
+        "peakPssMB": 2151,
+        "setupMsPerFile": 342
+      },
+      "chromium": {
+        "wallS": 263.4,
+        "peakPssMB": 3274,
+        "setupMsPerFile": 67
+      },
+      "aa_spread": "wall 3.8%, setup 4.5%, PSS 8%"
+    },
+    "preact": {
+      "A_main": {
+        "wallS": 15.9,
+        "peakPssMB": 583,
+        "setupMsPerFile": 68.5
+      },
+      "B_main_AA": {
+        "wallS": 16,
+        "peakPssMB": 581,
+        "setupMsPerFile": 67.7
+      }
+    }
+  },
+  "pass_counts": "Identical on every native side and run. base-ui-solid: 10163 passed, 6 failed (the same 6 tests in all 12 reports, main known failures a raw run does not skip), 475 skipped; Chromium 10166/478 skipped. Preact 1485 passed, 12 skipped everywhere.",
+  "options": {
+    "A_cjs_code_cache": {
+      "verdict": "no-go",
+      "summary": "Module.prototype._compile wrapper for CJS under node_modules: vm.Script + cachedData, keyed by Node/V8/platform/execArgv/NODE_OPTIONS, per-entry source and data CRC32, temp+rename, refuses files over the V8<13.7 hazard threshold (>58 distinct #names; none hit). Works (366 hits/worker, 0 misses/rejects) but saves nothing: base-ui-solid wall 276.5 s, PSS 2233 MB, setup 334 ms/file, all inside the A/A spread; Preact 16.6 s (about +0.5 s in 4 of 5 rounds, not investigated). Microbenchmark of the 470 files: 166 ms without, 160 ms + 7 ms install with a warm cache. The time is module bodies (aria-query maps) and resolution, not compile.",
+      "risks": [
+        "Couples to Node internals (_compile, statCache, kIsExecuting, require(esm) detection) and adds a stack frame",
+        "Process-wide hook in every worker; invalidation is ours to get right",
+        "Hazard check is a heuristic gate for V8 < 13.7"
+      ],
+      "cost_to_build": "about 1-2 days plus tests; not worth it for 0 gain"
+    },
+    "B_vite_prebundle": {
+      "verdict": "go",
+      "summary": "Add the testing-library externals to nativeDomBrowser() client optimizer include (@solidjs/testing-library > @testing-library/dom, @testing-library/user-event, @testing-library/jest-dom/vitest), as Chromium pre-bundles them: 7 pre-bundled files (~1.2 MB) replace ~366 CJS files per worker. base-ui-solid: wall 255.7 s (-8% vs A, -12% vs B, below both in every run), setup 220 ms/file (-108, -33%), import 177 ms/file (-30), peak PSS 1983 MB (-15% vs A, -8% vs B). Preact 16.2 s, unchanged (no CJS externals). Pass counts unchanged. Remaining gap to Chromium setup: 220 vs 67 ms/file, not profiled.",
+      "risks": [
+        "Dual @testing-library/dom instance if any CJS importer outside the include list still requires it through Node (configure()/asyncWrapper split): every framework wrapper needs a nested parent > dep entry, or a runtime check for a second copy",
+        "cacheDir must be inside the project, or the bundle cannot resolve its bare vitest import",
+        "Vitest coupling: test.deps.optimizer.client with noDiscovery (explicit include only), Vite nested include syntax, and the existing rolldown mapping of @testing-library/dom to its ESM build",
+        "Writes more to Vite optimizer cache (already used for solid-js); invalidated by Vite optimizer hash"
+      ],
+      "cost_to_build": "about 1.5-2 days: default include list for known testing-library packages present in the project, with nested entries for wrappers (react/vue/preact/solid/svelte testing-library) and an opt-out; a duplicate-instance check; tests; a docs/design/vitest-integration.md note; bench:browser over every browser-mode suite"
+    }
+  },
+  "follow_ups": [
+    "Implement option B in packages/vitest nativeDomBrowser() with the wrapper list and a duplicate-instance check, then run bench:browser on all browser-mode suites",
+    "Profile the remaining 220 ms/file setup under option B against Chromium 67 ms",
+    "Drop option A; revisit a CJS code cache only if a profile shows compile time"
+  ],
+  "gotchas": [
+    "Option B cacheDir outside the checkout breaks bare vitest imports in the pre-bundle",
+    "CC=0 is truthy for a process.env check in the microbenchmark; unset it",
+    "realworld-phase-reporter.ts does not load as a reporter in Preact config; strip types to .mjs",
+    "A raw vitest run of base-ui-solid shows main 6 known failures on every native side; compare failed sets, not exit codes"
+  ]
+}
