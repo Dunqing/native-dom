@@ -32,7 +32,7 @@ import {
 } from "./subtest-records.js";
 import { projectRoot } from "../realworld-native-dom.js";
 import { splitOption } from "../cli.js";
-import type { FileResult, WorkerInput } from "./worker.ts";
+import type { FileResult, WorkerBudget, WorkerInput } from "./worker.ts";
 
 type Dom = WorkerInput["dom"];
 
@@ -461,12 +461,17 @@ function runFile(dom: Dom, file: string): Promise<FileResult> {
       durationMs: performance.now() - started
     });
     // The worker reports a TIMEOUT itself; this catches one that never
-    // yields, such as an infinite loop.
-    const kill = setTimeout(
-      () => finish(failure("TIMEOUT", "worker did not finish")),
-      options.timeoutMs + 5000
+    // yields, such as an infinite loop. It runs from the worker's budget once
+    // the worker sends it, and until then from the normal timeout.
+    let kill: NodeJS.Timeout;
+    const armKill = (ms: number): void => {
+      clearTimeout(kill);
+      kill = setTimeout(() => finish(failure("TIMEOUT", "worker did not finish")), ms + 5000);
+    };
+    armKill(options.timeoutMs);
+    child.on("message", (message: FileResult | WorkerBudget) =>
+      "budgetMs" in message ? armKill(message.budgetMs) : finish(message)
     );
-    child.on("message", (result: FileResult) => finish(result));
     child.on("error", (error) =>
       finish(failure("ERROR", `worker error: ${String(error).slice(0, 300)}`))
     );

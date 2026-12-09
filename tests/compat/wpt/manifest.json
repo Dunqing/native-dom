@@ -510,6 +510,10 @@
       "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
+      "file": "css/cssom/HTMLLinkElement-disabled-001.html",
+      "reason": "1 of 2 subtests fail; first: TIMEOUT: a stylesheet link whose disabled attribute is removed loads its data: URL sheet without a load event"
+    },
+    {
       "file": "css/selectors/active-toplayer-001.html",
       "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
     },
@@ -2164,6 +2168,34 @@
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-blocked.html",
+      "reason": "1 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block inline style, so no error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-both-blocked.html",
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-script-only.html",
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-blocked.html",
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-style-src-blocked-script-src-allowed.html",
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+    },
+    {
+      "file": "html/semantics/document-metadata/the-style-element/style_events.html",
+      "reason": "1 of 2 subtests fail; first: TIMEOUT: a style element whose sheet fails to load fires no error event"
     },
     {
       "file": "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html",

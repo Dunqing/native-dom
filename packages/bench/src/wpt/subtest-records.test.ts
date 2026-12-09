@@ -59,6 +59,20 @@ describe("diffRecord", () => {
     expect(diffRecord(1, createNames(["a", "b"], [])).added).toEqual([unnamedSubtest]);
   });
 
+  test("a subtest a timeout now names is added to a count record, not lost", () => {
+    // focus-visible-018.html passed its one reported subtest; once the harness
+    // timed out first, the unfinished one reports as TIMEOUT too.
+    const diff = diffRecord(1, createNames(["a"], ["timed out"]));
+    expect(diff).toEqual({ lost: [], missing: [], gained: [], added: ["timed out"] });
+    expect(isDrop(diff)).toBe(false);
+    expect(diffRecord(1, createNames([], ["b", "c"]))).toEqual({
+      lost: ["b"],
+      missing: [],
+      gained: [],
+      added: ["c"]
+    });
+  });
+
   test("a harness failure before any subtest reported is recorded as one", () => {
     // EventListener-incumbent-global-1.sub.html timed out before its one subtest
     // reported; a count of 0 would read as a lost "(harness)" on the next run.

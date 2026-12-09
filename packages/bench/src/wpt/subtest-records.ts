@@ -13,8 +13,9 @@ export interface SubtestNames {
 /**
  * A file that passed every subtest is recorded as its subtest count: the
  * generated dom/ranges and selection files run thousands each, and their names
- * would make up most of the record. Any failure in such a file is a lost pass,
- * and a shortfall in the count is missing subtests, named `unnamedSubtest`.
+ * would make up most of the record. A shortfall in the pass count is lost
+ * passes, one per failure, and then missing subtests, named `unnamedSubtest`;
+ * failures past it are added subtests.
  */
 export type SubtestRecord = SubtestNames | number;
 
@@ -71,10 +72,23 @@ export function recordedSubtestCount(record: SubtestRecord): number {
  */
 export function diffRecord(recorded: SubtestRecord, current: SubtestNames): RecordDiff {
   if (typeof recorded === "number") {
-    const ran = current.pass.length + current.fail.length;
-    const diff: RecordDiff = { lost: [...current.fail], missing: [], gained: [], added: [] };
-    repeat(diff.missing, unnamedSubtest, Math.max(0, recorded - ran));
-    repeat(diff.added, unnamedSubtest, Math.max(0, ran - recorded));
+    // The record names no subtest, so only the pass count shows a drop: the
+    // recorded passes it is short of failed (as many as there are failures)
+    // or did not run. Failures beyond those are subtests the record did not
+    // have, such as ones a timeout now names. A harness failure is always
+    // lost: the file no longer completes.
+    const short = Math.max(0, recorded - current.pass.length);
+    const harness = current.fail.filter((name) => name === harnessSubtest);
+    const failures = current.fail.filter((name) => name !== harnessSubtest);
+    const lost = Math.min(short, failures.length);
+    const diff: RecordDiff = {
+      lost: [...harness, ...failures.slice(0, lost)],
+      missing: [],
+      gained: [],
+      added: failures.slice(lost)
+    };
+    repeat(diff.missing, unnamedSubtest, Math.max(0, short - lost - harness.length));
+    repeat(diff.added, unnamedSubtest, Math.max(0, current.pass.length - recorded));
     return diff;
   }
   const recordedPass = countNames(recorded.pass);

@@ -12,8 +12,29 @@ export interface WorkerInput {
   wptRoot: string;
   file: string;
   dom: "native-dom" | "jsdom" | "happy-dom";
+  /**
+   * The longest a file may run. testharness.js's own timeout (10 s, or 60 s
+   * with a long timeout meta) ends it first when it is shorter.
+   */
   timeoutMs: number;
 }
+
+/** The worker's first message: how long it gives the file before the runner's own timeout. */
+export interface WorkerBudget {
+  budgetMs: number;
+}
+
+/** testharness.js's own timeouts (`settings.harness_timeout`). */
+const harnessTimeouts = { normal: 10_000, long: 60_000 };
+
+/**
+ * How long the runner waits past testharness.js's timeout, or past
+ * `timeoutMs` when that is shorter. The harness reports a timeout itself,
+ * naming each unfinished subtest; the runner's timeout stops a file whose
+ * harness never completes, such as one with `explicit_timeout`, and a long
+ * file past `timeoutMs`, and names the unfinished subtests too.
+ */
+const runnerGraceMs = 2_000;
 
 export interface SubtestResult {
   name: string;
@@ -32,6 +53,7 @@ export interface FileResult {
 const input = JSON.parse(process.env.WPT_WORKER_INPUT!) as WorkerInput;
 const statusNames = ["PASS", "FAIL", "TIMEOUT", "NOTRUN", "PRECONDITION_FAILED"];
 const harnessNames = ["OK", "ERROR", "TIMEOUT", "PRECONDITION_FAILED"];
+const harnessTimeoutStatus = harnessNames.indexOf("TIMEOUT");
 const start = performance.now();
 let posted = false;
 
@@ -106,13 +128,37 @@ if (input.dom === "native-dom") {
 // on the global the test scripts run in.
 global.self = globalThis;
 
+// testharness.js gives a file its long timeout when the first timeout meta says so.
+const timeoutMeta = window.document.querySelector('meta[name="timeout"]');
+const harnessTimeoutMs =
+  timeoutMeta?.getAttribute("content") === "long" ? harnessTimeouts.long : harnessTimeouts.normal;
+const budgetMs = Math.min(harnessTimeoutMs, input.timeoutMs) + runnerGraceMs;
+process.send!({ budgetMs } satisfies WorkerBudget);
 const timer = setTimeout(
-  () => post({ harness: "TIMEOUT", message: "runner timeout", subtests: collected() }),
-  input.timeoutMs
+  () =>
+    post({ harness: "TIMEOUT", message: "runner timeout", subtests: timedOut("runner timeout") }),
+  budgetMs
 );
+
+interface HarnessTest {
+  name: string;
+  status: number;
+  message?: string | null;
+}
 const results: SubtestResult[] = [];
-function collected(): SubtestResult[] {
-  return results;
+// Every test the harness registered, and those that reported a result.
+const registered = new Set<HarnessTest>();
+const reported = new Set<HarnessTest>();
+/**
+ * The reported results, then each registered test that never finished, as
+ * TIMEOUT, as Chromium's WPT baselines list a timed-out file's subtests.
+ */
+function timedOut(message: string): SubtestResult[] {
+  const unfinished = [...registered].filter((test) => !reported.has(test));
+  return [
+    ...results,
+    ...unfinished.map((test) => ({ name: test.name, status: "TIMEOUT", message }))
+  ];
 }
 
 const document = window.document as Document;
@@ -171,27 +217,34 @@ window.dispatchEvent(new (window as unknown as { Event: typeof Event }).Event("l
 
 function hookHarness(): void {
   const addResult = global.add_result_callback as
-    | ((cb: (test: { name: string; status: number; message?: string }) => void) => void)
+    | ((cb: (test: HarnessTest) => void) => void)
     | undefined;
   const addCompletion = global.add_completion_callback as
-    | ((cb: (tests: unknown[], status: { status: number; message?: string }) => void) => void)
+    | ((cb: (tests: HarnessTest[], status: { status: number; message?: string }) => void) => void)
+    | undefined;
+  const addTestState = global.add_test_state_callback as
+    | ((cb: (test: HarnessTest) => void) => void)
     | undefined;
   if (!addResult || !addCompletion) {
     return;
   }
+  addTestState?.((test) => registered.add(test));
   addResult((test) => {
+    reported.add(test);
     results.push({
       name: test.name,
       status: statusNames[test.status] ?? String(test.status),
       ...(test.message ? { message: String(test.message).slice(0, 300) } : {})
     });
   });
-  addCompletion((_tests, status) => {
+  addCompletion((tests, status) => {
     clearTimeout(timer);
+    // A harness timeout completes its unfinished tests without a result.
+    for (const test of tests) registered.add(test);
     post({
       harness: harnessNames[status.status] ?? String(status.status),
       ...(status.message ? { message: String(status.message).slice(0, 300) } : {}),
-      subtests: results
+      subtests: status.status === harnessTimeoutStatus ? timedOut("Test timed out") : results
     });
   });
 }
@@ -213,8 +266,10 @@ function scriptTestMarkup(source: string): string {
     match[1].trim()
   );
   const title = /^\/\/\s*META:\s*title=(.+)$/m.exec(source)?.[1] ?? "";
+  const long = /^\/\/\s*META:\s*timeout=long\s*$/m.test(source);
   return [
     "<!doctype html>",
+    ...(long ? ['<meta name="timeout" content="long">'] : []),
     `<title>${title}</title>`,
     '<script src="/resources/testharness.js"></script>',
     '<script src="/resources/testharnessreport.js"></script>',
