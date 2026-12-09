@@ -585,3 +585,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~09:12 "yes, propose the budget after t533": once t533 lands, the dispatcher proposes (does not add) a per-file setup budget (runtime load + setup ms and allocated bytes, via the screen's env-setup counters and --fail-on-changed), with its time cost, for the user to approve.
 
 - 2026-12-09 ~09:18 "yes, queue the realm spike after t533": t534 research spike (fresh vm realm per test file instead of a fresh worker), time-boxed, prototype only, go/no-go for the user. Queued after t533; does not block t520.
+- 2026-12-09 ~09:20 "start now, research only for now": t534 starts now, not after t533; research only.
