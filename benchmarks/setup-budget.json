@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "commit": "50c5d3e1c6cd5277731dfde99c3b0250e0aff471",
+    "since": "2026-12-09",
+    "reason": "Perf-board task t533 cut the per-file environment cost to 51.8 ms in browser mode and 49.7 ms in Node mode (t516's load bench, one 4-core container), after it had crept up from about 40 ms over some 500 commits."
+  },
+  "thresholds": {
+    "loadPercent": 5,
+    "allocationPercent": 10
+  }
+}
