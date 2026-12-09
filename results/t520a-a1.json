@@ -1,0 +1,36 @@
+{
+  "task": "t520a",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "60b7efa6 docs(readme): real-world benchmark numbers at 2ea2d75 (Test environments section only)",
+    "wip": "78fc0468 (wip/perf-2-t520a: research/t520a/{scripts,data,summary.json,table.txt})"
+  },
+  "measured_at_main": "2ea2d75 + measurement-only harness patch (scripts/harness.patch: native-only A/A and 134257f sides apply the happy-dom/jsdom-scoped known failures, so every side runs the same tests). Release binding with --features layout, md5 03e5d83c7536f536b847d1c309b81e95 on every install and shard (layout off in Node mode). 4-vCPU cloud containers: s1 (this session) and s3/s4 Xeon 2.10 GHz, s2 Xeon 2.30 GHz; Node 22.23.5. Default isolation, equal Vitest/Jest settings, per-install module cache, interleaved rounds (2 for small suites, 1 for large), A/A second install, 134257f third install on s1's suites.",
+  "summary": {
+    "per_suite": "README table (own cost N with H/N and J/N ratios, wall N with H/N and J/N, peak PSS N/H/J) for 23 suites; full numbers in research/t520a/table.txt and summary.json on wip/perf-2-t520a.",
+    "own_cost": "native-dom lower than happy-dom in all 21 suites measured (1.20x svelte .. 4.74x vueuse) and lower than jsdom in all 18 measured (1.59x mattermost .. 12.24x vueuse; element-web >5.1x lower bound). n8n: only native-dom's own cost measured (happy-dom profile lost, jsdom never profiled).",
+    "wall": "lower than happy-dom in 20 of 22 suites, lower than jsdom in 19 of 20. Exceptions: ariakit 0.50x vs happy-dom (test code 1427 s vs 568 s summed; own cost still 2.37x lower; 134257f equally slow), react-hook-form (Jest) 0.94x vs happy-dom, 0.96x vs jsdom (A/A wall 1.7%). A/A wall noise up to 6.7%; directus -14% and n8n -16% (one round, n8n A/A not interleaved).",
+    "peak_pss": "vs happy-dom: 9-29% lower in 9 suites, +6.9% reka-ui-core, within 6% elsewhere; element-web inconclusive (runs of one build swung up to 1.9x: N 1676-3127, H 1870-3113, J 1873-2006 MB). vs jsdom: lower in 16 of 19, higher in reka-ui-core +24%, svelte +8%, mantine +1.6%. A/A PSS noise up to 9.4% (element-web 43%).",
+    "regression_vs_134257f": "12 suites with a 134257f side (s1's: ariakit, element-plus, lexical, mantine, mui-material, nuxt-ui, reka-ui-core, tanstack-react-query, tanstack-solid-query, tldraw-editor, tldraw-ui, vueuse). Wall -6.7..+8.3%, peak PSS -4.4..+6.3%: within the suites' A/A spread (wall up to 6.7%, PSS up to 9.4%) except mui-material (+8.3% wall, +6.3% PSS against its own A/A -2.0%/-2.8%), with nuxt-ui (+6.2% wall) borderline. Vitest environment setup time is +7..+27% at 2ea2d75 in 10 of 11 Vitest suites (nuxt-ui +26.5%, mui-material +21.6%, tanstack-react-query +18.5%, element-plus +17.8%, lexical +17.2%, vueuse +14.7%), beyond A/A env noise (mostly under 8%); ariakit -13.4%. 134257f fails ariakit combobox-textarea 'typing on the textarea' on every try (passes at 2ea2d75); its timings are kept.",
+    "criteria": "Not a release gate; for reference. (1) Own cost lower than happy-dom and jsdom on every suite: met where measured. Wall no worse: not met in ariakit (vs happy-dom) and react-hook-form (vs both). (2) Nothing slower or heavier than 134257f beyond A/A noise: mui-material is +8.3% wall and +6.3% PSS (one A/A pair), and environment setup time is up 7-27% in 10 suites; the rest is within noise. (3) Peak PSS at most 10% above happy-dom: met everywhere (max reka-ui-core +6.9%); element-web inconclusive."
+  },
+  "follow_ups": [
+    "ariakit: native-dom's test execution is 2.5x happy-dom's (wall 518 s vs 259 s) although own cost is 2.4x lower; profile what the tests hit (same at 134257f).",
+    "Vitest environment setup (environmentMs) is 7-27% slower at 2ea2d75 than 134257f in 10 suites; bisect with bench:load.",
+    "mui-material: wall +8.3% and peak PSS +6.3% vs 134257f (A/A -2.0%/-2.8%); confirm with more rounds.",
+    "react-hook-form (Jest): wall 6% behind happy-dom, 4% behind jsdom.",
+    "svelte: native-dom's DOM CPU time (7.8 s) is above happy-dom's (7.0 s); own cost only 1.20x lower.",
+    "Harness: --compare stops timed and profiled runs at the first failing DOM, so one DOM's known test failures (happy-dom in svelte, jsdom in element-web) lose the others' own cost; and jsdom wrote no own-cost profile for element-web's failing run. Worth an option to keep going.",
+    "element-web peak PSS swings up to 1.9x between runs of one build; needs several rounds before any PSS claim."
+  ],
+  "gotchas": [
+    "Native-only runs (A/A, old) skip fewer tests than --compare runs since ac2e89b; apply the happy-dom/jsdom-scoped known failures (harness.patch, T520A_KNOWN_FAILURE_DOMS) or counts differ.",
+    "--runs=0 --warmup=1 writes no JSON; treat exit 0 as success.",
+    "${x:+VAR=v} before a command isn't an assignment (exit 127); use env.",
+    "A round whose run exits 1 leaves only .json.try<n>; the timings in it are complete.",
+    "Bash reads a running script incrementally: don't edit all.sh/suite.sh while a chain runs.",
+    "bench:real:setup clone of mattermost failed once with 'remote did not send all necessary objects'; a clean retry worked (s4)."
+  ],
+  "wip_branch": "wip/perf-2-t520a (merged data of all shards), wip/perf-2-t520a-s2, wip/perf-2-t520a-s3, wip/perf-2-t520a-s4; delete when done."
+}
