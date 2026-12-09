@@ -117,12 +117,19 @@ impl Builder<'_> {
 
     fn replaced_kind(&self, id: NodeId, style: &ComputedValues) -> Option<replaced::Replaced> {
         let (local, ns) = self.local_name(id)?;
+        let display_none = |c| {
+            self.styles
+                .computed_values(self.store, c)
+                .is_some_and(|s| s.clone_display().is_none())
+        };
         let kind = match ns {
-            ElementNamespace::Html => replaced::classify(self.store, id, local, style),
+            ElementNamespace::Html => {
+                replaced::classify(self.store, id, local, style, &display_none)
+            }
             // An `<svg>` in HTML content is a replaced element; any other foreign element
             // lays out as a box of its own.
             ElementNamespace::Svg if local == "svg" => {
-                replaced::classify(self.store, id, "svg", style)
+                replaced::classify(self.store, id, "svg", style, &display_none)
             }
             _ => None,
         };

@@ -427,6 +427,8 @@ fn relayout_skips_attribute_writes_that_neither_styles_nor_layout_read() {
         .set_attribute(boxed, "data-state", "open")
         .unwrap();
     doc.store.set_attribute(boxed, "aria-label", "x").unwrap();
+    // Layout reads `label` only on options and optgroups.
+    doc.store.set_attribute(boxed, "label", "x").unwrap();
     doc.store.remove_attribute(boxed, "data-state").unwrap();
     assert_eq!(relayout(&mut doc, 1.0), 0);
 
@@ -1607,4 +1609,105 @@ fn line_moves_keep_the_caret_x() {
         .caret_line(&doc.store, &doc.styles, text, 7, true)
         .unwrap();
     assert!(start.line_start);
+}
+
+/// Chromium 158 sizes a select by the labels in its list of options: a drop-down measures
+/// every option, a list box only the ones with a box, and options inside other elements
+/// count as the select's own.
+#[test]
+fn select_widths_follow_the_list_of_options() {
+    let long = "a much much longer option";
+    let mut doc = layout(
+        &format!(
+            "<select id=short><option>ab</option></select>\
+             <select id=long><option>ab</option><option>{long}</option></select>\
+             <select id=none><option>ab</option><option style='display:none'>{long}</option></select>\
+             <select id=wrapped><option>ab</option></select>\
+             <select id=wrapped-none><option>ab</option></select>\
+             <select id=list-short multiple><option>ab</option></select>\
+             <select id=list-long multiple><option>ab</option><option id=long-option>{long}</option></select>\
+             <select id=list-none multiple><option>ab</option><option style='display:none'>{long}</option></select>\
+             <select id=list-label multiple><option label='{long}'>ab</option></select>\
+             <select id=list-group-none multiple><option>ab</option>\
+               <optgroup label='{long}' style='display:none'><option>{long}</option></optgroup></select>\
+             <select id=list-wrapped multiple><option>ab</option></select>\
+             <select id=list-contents multiple><option>ab</option></select>\
+             <select id=list-wrapped-none multiple><option>ab</option></select>\
+             <select id=spaces><option>&nbsp;&nbsp;&nbsp;Child</option></select>\
+             <select id=no-spaces><option> Child </option></select>\
+             <select id=group-spaces size=2><optgroup label='  Group    A  '></optgroup></select>\
+             <select id=group size=2><optgroup label='Group A'></optgroup></select>"
+        ),
+        "body { margin: 0; font: 16px sans-serif }",
+    );
+    // The parser keeps a `<div>` out of a select; script can put one there.
+    for (id, wrapper) in [
+        ("wrapped", "display:block"),
+        ("wrapped-none", "display:none"),
+        ("list-wrapped", "display:block"),
+        ("list-contents", "display:contents"),
+        ("list-wrapped-none", "display:none"),
+    ] {
+        let select = doc.id(id);
+        let div = doc.store.create_element("div");
+        doc.store.set_attribute(div, "style", wrapper).unwrap();
+        let option = doc.store.create_element("option");
+        let text = doc.store.create_text(long);
+        doc.store.append_child(option, text).unwrap();
+        doc.store.append_child(div, option).unwrap();
+        doc.store.append_child(select, div).unwrap();
+    }
+    doc.relayout(2.0);
+    let width = |id| doc.rect(id).2;
+    // Chromium: 37 and 183 wide drop-downs, 20.83 and 166.78 wide list boxes.
+    assert!(width("long") > width("short") + 100.0);
+    for id in ["none", "wrapped", "wrapped-none"] {
+        assert_eq!(width(id), width("long"), "{id}");
+    }
+    for id in ["list-label", "list-wrapped", "list-contents"] {
+        assert_eq!(width(id), width("list-long"), "{id}");
+    }
+    for id in ["list-none", "list-group-none", "list-wrapped-none"] {
+        assert_eq!(width(id), width("list-short"), "{id}");
+    }
+    // Labels collapse ASCII white space only (Chromium: 75 and 53 wide).
+    assert!(width("spaces") > width("no-spaces") + 10.0);
+    assert_eq!(width("group-spaces"), width("group"));
+    // An option that stops having a box no longer widens a list box.
+    let long_option = doc.id("long-option");
+    doc.store
+        .set_attribute(long_option, "style", "display:none")
+        .unwrap();
+    doc.relayout(3.0);
+    assert_eq!(doc.rect("list-long").2, doc.rect("list-short").2);
+}
+
+/// Attributes layout reads itself re-lay out at the same style version, as the runtime
+/// keeps it for attributes no selector reads (an optgroup's or option's `label`).
+#[test]
+fn relayout_follows_the_attributes_layout_reads() {
+    let html = |placeholder: &str, label: &str, multiple: &str| {
+        format!(
+            "<input id=field placeholder='{placeholder}' style='field-sizing:content'>\
+             <select id=list size=3><optgroup id=group label='{label}'><option id=option label='{label}'>a</option></optgroup></select>\
+             <select id=menu {multiple}><option>ab</option></select>"
+        )
+    };
+    let long = "a much longer label";
+    let mut doc = layout(&html("ab", "x", ""), "body { margin: 0 }");
+    let (field, group, option, menu) = (
+        doc.id("field"),
+        doc.id("group"),
+        doc.id("option"),
+        doc.id("menu"),
+    );
+    doc.store.set_attribute(field, "placeholder", long).unwrap();
+    doc.store.set_attribute(group, "label", long).unwrap();
+    doc.store.set_attribute(option, "label", long).unwrap();
+    doc.store.set_attribute(menu, "multiple", "").unwrap();
+    doc.relayout(1.0);
+    let fresh = layout(&html(long, long, "multiple"), "body { margin: 0 }");
+    for id in ["field", "list", "menu"] {
+        assert_eq!(doc.rect(id), fresh.rect(id), "{id}");
+    }
 }

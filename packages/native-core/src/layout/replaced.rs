@@ -4,7 +4,7 @@ use taffy::{compute_leaf_layout, LayoutInput, LayoutOutput, NodeId, Size};
 
 use super::text::{line_height, FontMetrics};
 use super::tree::{resolve_calc, LayoutPass};
-use crate::{DocumentStore, NodeId as DomId, NodeKind};
+use crate::{DocumentStore, ElementNamespace, NodeId as DomId, NodeKind};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Replaced {
@@ -71,6 +71,91 @@ fn attr<'a>(store: &'a DocumentStore, id: DomId, name: &str) -> Option<&'a str> 
     store.attribute(id, name).ok().flatten()
 }
 
+/// The widest labels in a select's list of options, by kind.
+struct WidestLabels<'a> {
+    font: FontMetrics,
+    /// Leaves an element out with its subtree.
+    skip: &'a dyn Fn(DomId) -> bool,
+    /// Options outside an optgroup.
+    options: Option<f32>,
+    /// Options in an optgroup.
+    grouped: Option<f32>,
+    /// Optgroup labels, which are bold.
+    optgroups: Option<f32>,
+}
+
+impl WidestLabels<'_> {
+    /// Measures the options and optgroups of `select`, walking it as
+    /// [`DocumentStore::option_element_ids`] does (without recursion: script can nest
+    /// elements in a select as deep as it likes).
+    fn walk(&mut self, store: &DocumentStore, select: DomId) {
+        let max = |widest: &mut Option<f32>, width: f32| {
+            *widest = Some(widest.map_or(width, |w| w.max(width)));
+        };
+        // Elements whose children to visit, and whether they are in an optgroup.
+        let mut stack = vec![(select, false)];
+        while let Some((parent, grouped)) = stack.pop() {
+            let mut child = store.node(parent).ok().and_then(|n| n.first_child);
+            while let Some(c) = child {
+                let Ok(data) = store.node(c) else { break };
+                child = data.next_sibling;
+                let NodeKind::Element(e) = &data.kind else {
+                    continue;
+                };
+                if (self.skip)(c) {
+                    continue;
+                }
+                if e.namespace != ElementNamespace::Html {
+                    stack.push((c, grouped));
+                    continue;
+                }
+                match e.local_name.as_str() {
+                    "option" => {
+                        let width = self.font.measure(&option_label(store, c));
+                        let widest = if grouped {
+                            &mut self.grouped
+                        } else {
+                            &mut self.options
+                        };
+                        max(widest, width);
+                    }
+                    "select" | "datalist" => {}
+                    "optgroup" if grouped => {}
+                    "optgroup" => {
+                        let bold = FontMetrics {
+                            bold: true,
+                            ..self.font
+                        };
+                        let label = collapse_white_space(attr(store, c, "label").unwrap_or(""));
+                        max(&mut self.optgroups, bold.measure(&label));
+                        stack.push((c, true));
+                    }
+                    _ => stack.push((c, grouped)),
+                }
+            }
+        }
+    }
+}
+
+/// An option's label: its `label` attribute unless empty, else its text.
+fn option_label(store: &DocumentStore, option: DomId) -> String {
+    match attr(store, option, "label") {
+        Some(label) if !label.is_empty() => collapse_white_space(label),
+        _ => collapse_white_space(
+            &crate::serializer::text_content(store, option).unwrap_or_default(),
+        ),
+    }
+}
+
+/// `text` with ASCII white space stripped and collapsed, as option and optgroup labels
+/// show it (a no-break space stays).
+fn collapse_white_space(text: &str) -> String {
+    text.split(|c: char| c.is_ascii_whitespace())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Whether [`classify`] classifies an HTML element named `local`.
 pub(crate) fn is_replaced_name(local: &str) -> bool {
     matches!(
@@ -96,6 +181,7 @@ pub(crate) fn classify(
     id: DomId,
     local: &str,
     style: &style::properties::ComputedValues,
+    display_none: &dyn Fn(DomId) -> bool,
 ) -> Option<Replaced> {
     let font = || FontMetrics::from_style(style);
     let image = |default_width, default_height| Replaced::Image {
@@ -143,44 +229,6 @@ pub(crate) fn classify(
                 .unwrap_or(2.0),
         },
         "select" => {
-            // Sized to the widest option.
-            let font = font();
-            let bold = FontMetrics { bold: true, ..font };
-            let mut widest: f32 = 0.0;
-            // In a list box, its optgroups' bold labels and their options, which the UA
-            // sheet indents by 20px of padding where other options have 2px (author
-            // padding on the options isn't taken into account).
-            let mut widest_label: Option<f32> = None;
-            let mut widest_grouped: Option<f32> = None;
-            let mut stack = vec![id];
-            while let Some(node) = stack.pop() {
-                let grouped = node != id;
-                let Ok(data) = store.node(node) else { continue };
-                let mut child = data.first_child;
-                while let Some(c) = child {
-                    let Ok(child_data) = store.node(c) else { break };
-                    if let NodeKind::Element(e) = &child_data.kind {
-                        if e.local_name == html5ever::local_name!("option") {
-                            let text =
-                                crate::serializer::text_content(store, c).unwrap_or_default();
-                            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                            let width = font.measure(&text);
-                            if grouped {
-                                widest_grouped = Some(widest_grouped.unwrap_or(0.0).max(width));
-                            } else {
-                                widest = widest.max(width);
-                            }
-                        } else if !grouped && e.local_name == html5ever::local_name!("optgroup") {
-                            // Options of a nested optgroup aren't the select's.
-                            let label = attr(store, c, "label").unwrap_or("");
-                            let width = bold.measure(label);
-                            widest_label = Some(widest_label.unwrap_or(0.0).max(width));
-                            stack.push(c);
-                        }
-                    }
-                    child = child_data.next_sibling;
-                }
-            }
             // Chromium shows a list box for `multiple` or a `size` above 1, four rows
             // tall unless `size` says otherwise.
             let size = attr_px(store, id, "size").filter(|s| *s > 0.0);
@@ -189,12 +237,27 @@ pub(crate) fn classify(
             } else {
                 0.0
             };
+            // Sized to the widest label in its list of options. A list box leaves out the
+            // options and optgroups that have no box, as Chromium 158 does; a drop-down
+            // measures every option.
+            let mut labels = WidestLabels {
+                font: font(),
+                skip: if rows > 0.0 { display_none } else { &|_| false },
+                options: None,
+                grouped: None,
+                optgroups: None,
+            };
+            labels.walk(store, id);
+            let options = labels.options.unwrap_or(0.0);
+            // In a list box, its optgroups' bold labels too, and its grouped options are
+            // indented by the UA sheet's 20px of padding where other options have 2px
+            // (author padding on the options isn't taken into account).
             let widest = if rows > 0.0 {
-                widest
-                    .max(widest_label.unwrap_or(0.0))
-                    .max(widest_grouped.map_or(0.0, |w| w + 18.0))
+                options
+                    .max(labels.optgroups.unwrap_or(0.0))
+                    .max(labels.grouped.map_or(0.0, |w| w + 18.0))
             } else {
-                widest.max(widest_grouped.unwrap_or(0.0))
+                options.max(labels.grouped.unwrap_or(0.0))
             };
             Replaced::Select {
                 text_width: widest,

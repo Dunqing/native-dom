@@ -796,8 +796,15 @@ impl DocumentStore {
 
     /// Records an attribute change, which layout sees only through styles unless it
     /// reads the attribute itself.
-    pub(crate) fn note_attribute_changed(&mut self, name: &str) {
-        if layout_reads_attribute(name) {
+    pub(crate) fn note_attribute_changed(&mut self, id: NodeId, name: &str) {
+        // Custom elements often take a `label`; layout reads only an option's and an
+        // optgroup's.
+        let read = if name == "label" {
+            self.is_html_element_named(id, "option") || self.is_html_element_named(id, "optgroup")
+        } else {
+            layout_reads_attribute(name)
+        };
+        if read {
             self.advance_layout_version();
         }
     }
@@ -1505,9 +1512,10 @@ pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
 }
 
 /// The attributes `layout` reads directly rather than through computed styles: replaced
-/// and form-control sizes (`layout/replaced.rs`), table cell spans (`layout/build.rs`), slot
-/// assignment, which shapes the flat tree, and `hidden` and `dir`, which layout also reads
-/// outside styles. Keep it in step with those reads.
+/// and form-control sizes and their text (`layout/replaced.rs`: a select's `multiple`, and
+/// options' and optgroups' `label`, which `note_attribute_changed` checks), placeholders, editing hosts and table cell spans
+/// (`layout/build.rs`), slot assignment, which shapes the flat tree, and `hidden` and
+/// `dir`, which layout also reads outside styles. Keep it in step with those reads.
 fn layout_reads_attribute(name: &str) -> bool {
     matches!(
         name,
@@ -1524,5 +1532,8 @@ fn layout_reads_attribute(name: &str) -> bool {
             | "name"
             | "hidden"
             | "dir"
+            | "multiple"
+            | "placeholder"
+            | "contenteditable"
     )
 }

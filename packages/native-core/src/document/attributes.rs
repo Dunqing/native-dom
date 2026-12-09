@@ -89,7 +89,7 @@ impl DocumentStore {
         new: Option<&str>,
     ) {
         self.bump_mutation();
-        self.note_attribute_changed(name);
+        self.note_attribute_changed(element_id, name);
         self.note_sheet_owner_attribute(element_id);
         if name == "slot" || name == "name" {
             self.slot_attribute_changes += 1;
