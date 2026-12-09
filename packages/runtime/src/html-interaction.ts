@@ -26,6 +26,7 @@ import {
   resetRemovedScrollOffsets,
   scrollIntoViewIfNeeded
 } from "./layout/scrolling.js";
+import { hostSetTimeout } from "./window/host-timers.js";
 
 /**
  * What the :focus-visible heuristics track of the user's input: a key press, a pointer
@@ -827,7 +828,6 @@ export function selectionKey(state: {
   return `${state.selectionStart},${state.selectionEnd},${state.selectionDirection ?? "none"}`;
 }
 
-const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const pendingSelectionChanges = new WeakSet<HTMLElement>();
 let selectionChangesHeld = 0;
 

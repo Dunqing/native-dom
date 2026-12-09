@@ -13,6 +13,7 @@ import {
 } from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
+import { hostSetTimeout } from "./window/host-timers.js";
 
 const ATTRIBUTE_NODE = 2;
 const PROCESSING_INSTRUCTION_NODE = 7;
@@ -222,9 +223,7 @@ export class Selection {
       return;
     }
 
-    const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(range, node, offset, node, offset);
-    this.#associateRange(range, this.#keptDirection());
+    this.#collapseAt(node, offset);
   }
 
   setPosition(node: Node | null, offset: number = 0): void {
@@ -236,9 +235,7 @@ export class Selection {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
     const [, , endNode, endOffset] = this.#composedPoints();
-    const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(range, endNode, endOffset, endNode, endOffset);
-    this.#associateRange(range, this.#keptDirection());
+    this.#collapseAt(endNode, endOffset);
   }
 
   collapseToStart(): void {
@@ -246,8 +243,13 @@ export class Selection {
       throw new DOMException("There is no selection to collapse.", "InvalidStateError");
     }
     const [startNode, startOffset] = this.#composedPoints();
+    this.#collapseAt(startNode, startOffset);
+  }
+
+  /** Selects a new collapsed range at (`node`, `offset`), keeping the direction. */
+  #collapseAt(node: Node, offset: number): void {
     const range = new Range(this.#ownerDocument);
-    setRangeBoundaries(range, startNode, startOffset, startNode, startOffset);
+    setRangeBoundaries(range, node, offset, node, offset);
     this.#associateRange(range, this.#keptDirection());
   }
 
@@ -623,7 +625,6 @@ export class Selection {
 // Documents with a selectionchange already queued. Like Chromium, a change
 // queues the event as a task, and further changes before it runs share it.
 const pendingSelectionChanges = new WeakSet<Document>();
-const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 
 /**
  * Queues `selectionchange` at `document` unless one is already queued. Text
@@ -773,42 +774,23 @@ export class Range {
   }
 
   setStartBefore(node: Node): void {
-    const parent = node.parentNode;
-    if (!parent) {
-      throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
-    }
-    this.setStart(parent, nodeIndex(node));
+    this.setStart(parentOrThrow(node), nodeIndex(node));
   }
 
   setStartAfter(node: Node): void {
-    const parent = node.parentNode;
-    if (!parent) {
-      throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
-    }
-    this.setStart(parent, nodeIndex(node) + 1);
+    this.setStart(parentOrThrow(node), nodeIndex(node) + 1);
   }
 
   setEndBefore(node: Node): void {
-    const parent = node.parentNode;
-    if (!parent) {
-      throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
-    }
-    this.setEnd(parent, nodeIndex(node));
+    this.setEnd(parentOrThrow(node), nodeIndex(node));
   }
 
   setEndAfter(node: Node): void {
-    const parent = node.parentNode;
-    if (!parent) {
-      throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
-    }
-    this.setEnd(parent, nodeIndex(node) + 1);
+    this.setEnd(parentOrThrow(node), nodeIndex(node) + 1);
   }
 
   selectNode(node: Node): void {
-    const parent = node.parentNode;
-    if (!parent) {
-      throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
-    }
+    const parent = parentOrThrow(node);
     const index = nodeIndex(node);
     this.setStart(parent, index);
     this.setEnd(parent, index + 1);
@@ -894,12 +876,7 @@ export class Range {
     }
 
     if (this.startContainer === this.endContainer && isCharacterData(this.startContainer)) {
-      const clone = this.startContainer.cloneNode(false);
-      setCharacterData(
-        clone,
-        getCharacterData(this.startContainer).slice(this.startOffset, this.endOffset)
-      );
-      fragment._appendChild(clone);
+      fragment._appendChild(cloneDataSlice(this.startContainer, this.startOffset, this.endOffset));
       return fragment;
     }
 
@@ -966,12 +943,7 @@ export class Range {
       return fragment;
     }
     if (this.startContainer === this.endContainer && isCharacterData(this.startContainer)) {
-      const clone = this.startContainer.cloneNode(false);
-      setCharacterData(
-        clone,
-        getCharacterData(this.startContainer).slice(this.startOffset, this.endOffset)
-      );
-      fragment._appendChild(clone);
+      fragment._appendChild(cloneDataSlice(this.startContainer, this.startOffset, this.endOffset));
       replaceCharacterData(
         this.startContainer,
         this.startOffset,
@@ -1186,9 +1158,7 @@ export class Range {
     }
 
     if (firstPartialContainedChild && isCharacterData(firstPartialContainedChild)) {
-      const clone = this.startContainer.cloneNode(false);
-      setCharacterData(clone, getCharacterData(this.startContainer).slice(this.startOffset));
-      fragment._appendChild(clone);
+      fragment._appendChild(cloneDataSlice(this.startContainer, this.startOffset));
       if (extract) {
         replaceCharacterData(
           this.startContainer,
@@ -1216,8 +1186,7 @@ export class Range {
     // order is the same either way. Chromium-specific.
     let lastTextClone: Node | null = null;
     if (lastPartialContainedChild && isCharacterData(lastPartialContainedChild)) {
-      lastTextClone = this.endContainer.cloneNode(false);
-      setCharacterData(lastTextClone, getCharacterData(this.endContainer).slice(0, this.endOffset));
+      lastTextClone = cloneDataSlice(this.endContainer, 0, this.endOffset);
       if (extract) {
         replaceCharacterData(this.endContainer, 0, this.endOffset, "");
       }
@@ -1268,8 +1237,32 @@ function rangeNodeLength(node: Node): number {
   return isCharacterData(node) ? (node.nodeValue ?? "").length : node.childNodes.length;
 }
 
+/** `node`'s index in its parent's children, counted over its previous siblings, or -1. */
 function nodeIndex(node: Node): number {
-  return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
+  if (!node.parentNode) {
+    return -1;
+  }
+  let index = 0;
+  for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
+    index++;
+  }
+  return index;
+}
+
+/** A clone of character data `node` holding its data from `start` to `end`. */
+function cloneDataSlice(node: Node, start: number, end?: number): Node {
+  const clone = node.cloneNode(false);
+  setCharacterData(clone, getCharacterData(node).slice(start, end));
+  return clone;
+}
+
+/** `node`'s parent, for the boundary steps that need one (setStartBefore and the like). */
+function parentOrThrow(node: Node): Node {
+  const parent = node.parentNode;
+  if (!parent) {
+    throw new DOMException("Node has no parent.", "InvalidNodeTypeError");
+  }
+  return parent;
 }
 
 /**
@@ -1581,10 +1574,8 @@ function isContained(node: Node, range: Range): boolean {
 
 function isPartiallyContained(node: Node, range: Range): boolean {
   return (
-    (isInclusiveAncestor(node, range.startContainer) &&
-      !isInclusiveAncestor(node, range.endContainer)) ||
-    (!isInclusiveAncestor(node, range.startContainer) &&
-      isInclusiveAncestor(node, range.endContainer))
+    isInclusiveAncestor(node, range.startContainer) !==
+    isInclusiveAncestor(node, range.endContainer)
   );
 }
 
