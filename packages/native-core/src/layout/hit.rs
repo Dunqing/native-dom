@@ -101,7 +101,7 @@ fn paint_of(style: &ComputedValues, parent_is_flex_or_grid: bool) -> Paint {
         Paint::Context(z.unwrap_or(0))
     } else if positioned {
         Paint::Positioned
-    } else if style.get_box().float != style::computed_values::float::T::None {
+    } else if style.clone_float().is_floating() {
         Paint::Float
     } else {
         Paint::Flow

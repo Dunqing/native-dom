@@ -162,11 +162,7 @@ impl LBox {
     }
 
     fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
-        let out_of_flow = matches!(
-            style.clone_position(),
-            style::computed_values::position::T::Absolute
-                | style::computed_values::position::T::Fixed
-        ) && kind != Kind::Span;
+        let out_of_flow = style.clone_position().is_absolutely_positioned() && kind != Kind::Span;
         Self {
             node,
             kind,
@@ -369,11 +365,7 @@ impl LayoutEngine {
         let reuse = if same_viewport {
             reuse::carry_over(&mut self.boxes, &mut old_boxes, &old_node_box)
         } else {
-            reuse::Reuse {
-                root_clean: false,
-                clean_boxes: 0,
-                clean: Vec::new(),
-            }
+            reuse::Reuse::default()
         };
         drop(old_boxes);
         if !reuse.root_clean {
@@ -767,8 +759,7 @@ impl LayoutEngine {
             // them after layout).
             let range = self.scroll_range(index);
             let (sx, sy) = clamp_scroll_offset(&b.layout, range, sx, sy);
-            child_transform =
-                transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx as f64, -sy as f64]));
+            child_transform = transform.compose(&Affine::translate(-sx as f64, -sy as f64));
         }
         self.state(state, child_transform, child_clip)
     }
@@ -1248,7 +1239,7 @@ fn is_table_part(style: &ComputedValues) -> bool {
 
 /// Whether a box with `style` is a scroll container: `overflow` other than `visible` or
 /// `clip` on either axis.
-fn is_scroll_container(style: &ComputedValues) -> bool {
+pub(super) fn is_scroll_container(style: &ComputedValues) -> bool {
     use style::computed_values::overflow_x::T as Overflow;
     let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     scrolls(style.clone_overflow_x()) || scrolls(style.clone_overflow_y())

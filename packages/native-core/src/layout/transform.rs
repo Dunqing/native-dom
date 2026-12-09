@@ -14,7 +14,7 @@ pub(crate) struct Affine(pub [f64; 6]);
 impl Affine {
     pub const IDENTITY: Self = Self([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
-    fn translate(x: f64, y: f64) -> Self {
+    pub(super) fn translate(x: f64, y: f64) -> Self {
         Self([1.0, 0.0, 0.0, 1.0, x, y])
     }
 

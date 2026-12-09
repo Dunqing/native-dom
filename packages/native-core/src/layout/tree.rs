@@ -196,13 +196,11 @@ fn end_margins_overflow(
     inputs: LayoutInput,
     output: &mut LayoutOutput,
 ) {
-    use style::computed_values::overflow_x::T as Overflow;
     use taffy::{CoreStyle as _, ResolveOrZero as _};
     let b = pass.lbox(node);
-    let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     if b.inline.is_some()
         || (b.replaced().is_some() && b.children.is_empty())
-        || !(scrolls(b.style.clone_overflow_x()) || scrolls(b.style.clone_overflow_y()))
+        || !super::is_scroll_container(&b.style)
         || !matches!(
             b.style.clone_display().inside(),
             style::values::specified::box_::DisplayInside::Flow
@@ -223,7 +221,7 @@ fn end_margins_overflow(
     let (mut right, mut bottom) = (overflow.right(), overflow.bottom());
     for &child in &b.children {
         let c = &pass.engine.boxes[child as usize];
-        if c.out_of_flow || c.style.clone_float() != style::computed_values::float::T::None {
+        if c.out_of_flow || c.style.clone_float().is_floating() {
             continue;
         }
         let l = &c.layout;
@@ -255,13 +253,11 @@ fn end_margins_overflow(
 }
 
 fn establishes_bfc(style: &ComputedValues) -> bool {
-    use style::computed_values::overflow_x::T as Overflow;
     use style::values::specified::box_::DisplayOutside;
     let display = style.clone_display();
     display.outside() == DisplayOutside::Inline
-        || !matches!(style.clone_overflow_x(), Overflow::Visible | Overflow::Clip)
-        || !matches!(style.clone_overflow_y(), Overflow::Visible | Overflow::Clip)
-        || style.clone_float() != style::computed_values::float::T::None
+        || super::is_scroll_container(style)
+        || style.clone_float().is_floating()
 }
 
 pub(crate) struct ChildIter<'a> {

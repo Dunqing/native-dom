@@ -943,8 +943,7 @@ pub(crate) fn compute(
                 m.margin = margin;
                 m.advance = margin.left + margin.right + output.size.width;
                 m.height = margin.top + margin.bottom + output.size.height;
-                let scrolls =
-                    !matches!(overflow.y, taffy::Overflow::Visible | taffy::Overflow::Clip);
+                let scrolls = overflow.y.is_scroll_container();
                 let replaced = pass.lbox(child).replaced();
                 // A scroll container's baseline is its bottom margin edge (CSS 2.1 §10.8.1).
                 // Chromium lets text inputs, selects and buttons ignore their `overflow` for

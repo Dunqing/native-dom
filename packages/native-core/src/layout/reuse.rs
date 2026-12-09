@@ -31,6 +31,7 @@ use super::inline::InlineContent;
 use super::{Kind, LBox, NONE};
 
 /// The result of [`carry_over`]: whether the whole tree was unchanged.
+#[derive(Default)]
 pub(super) struct Reuse {
     pub root_clean: bool,
     pub clean_boxes: usize,
@@ -40,13 +41,8 @@ pub(super) struct Reuse {
 
 /// Moves the caches and layout results of `old`'s boxes to the clean boxes of `new`.
 pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32]) -> Reuse {
-    let none = Reuse {
-        root_clean: false,
-        clean_boxes: 0,
-        clean: Vec::new(),
-    };
     if new.is_empty() || old.is_empty() {
-        return none;
+        return Reuse::default();
     }
     let matched = match_boxes(new, old, old_node_box);
     let old_blocked = blocked(old, new);
@@ -261,10 +257,7 @@ fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
             i as u32
         };
         let b = &boxes[i];
-        if b.parent != NONE
-            && b.kind != Kind::Span
-            && b.style.clone_float() != style::computed_values::float::T::None
-        {
+        if b.parent != NONE && b.kind != Kind::Span && b.style.clone_float().is_floating() {
             has_floats[context[b.parent as usize] as usize] = true;
         }
     }

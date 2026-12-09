@@ -59,23 +59,16 @@ pub(crate) enum DateTimeKind {
 }
 
 fn attr_px(store: &DocumentStore, id: DomId, name: &str) -> Option<f32> {
-    let NodeKind::Element(element) = &store.node(id).ok()?.kind else {
-        return None;
-    };
-    let value = element.attributes.get(name)?.trim();
-    let number: String = value
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
-    let parsed = number.parse::<f32>().ok()?;
+    let value = attr(store, id, name)?.trim();
+    let end = value
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(value.len());
+    let parsed = value[..end].parse::<f32>().ok()?;
     (!value.ends_with('%')).then_some(parsed)
 }
 
 fn attr<'a>(store: &'a DocumentStore, id: DomId, name: &str) -> Option<&'a str> {
-    let NodeKind::Element(element) = &store.node(id).ok()?.kind else {
-        return None;
-    };
-    element.attributes.get(name)
+    store.attribute(id, name).ok().flatten()
 }
 
 /// The replaced-content kind of element `id`, if it is a replaced element or a form

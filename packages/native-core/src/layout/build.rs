@@ -112,10 +112,7 @@ impl Builder<'_> {
     }
 
     fn attr(&self, id: NodeId, name: &str) -> Option<&str> {
-        match &self.store.node(id).ok()?.kind {
-            NodeKind::Element(e) => e.attributes.get(name),
-            _ => None,
-        }
+        self.store.attribute(id, name).ok().flatten()
     }
 
     fn replaced_kind(&self, id: NodeId, style: &ComputedValues) -> Option<replaced::Replaced> {
@@ -196,18 +193,13 @@ impl Builder<'_> {
         display.outside() == DisplayOutside::Inline
             && display.inside() == DisplayInside::Flow
             && self.replaced_kind(id, style).is_none()
-            && !matches!(
-                self.local_name(id),
-                Some(("button", ElementNamespace::Html))
-            )
+            && !self.store.is_html_element_named(id, "button")
     }
 
     fn has_block_descendant(&self, id: NodeId, style: &Arc<ComputedValues>) -> bool {
         for child in self.children_of(id, style) {
             if let Child::Element(c, style) = child {
-                if is_out_of_flow(&style)
-                    || style.clone_float() != style::computed_values::float::T::None
-                {
+                if is_out_of_flow(&style) || style.clone_float().is_floating() {
                     continue;
                 }
                 if style.clone_display().outside() != DisplayOutside::Inline {
@@ -223,10 +215,7 @@ impl Builder<'_> {
 
     fn element_box(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
         let replaced = self.replaced_kind(id, &style);
-        let is_button = matches!(
-            self.local_name(id),
-            Some(("button", ElementNamespace::Html))
-        );
+        let is_button = self.store.is_html_element_named(id, "button");
         let inside = style.clone_display().inside();
         let mut b = LBox::new(Some(id), Kind::Element, style, parent);
         if replaced.is_some() {
@@ -277,12 +266,7 @@ impl Builder<'_> {
             DisplayInside::Flex | DisplayInside::Grid => self.item_children(index, id),
             _ => self.flow_children(index, id),
         }
-        if inside == DisplayInside::Flow
-            && matches!(
-                self.local_name(id),
-                Some(("fieldset", ElementNamespace::Html))
-            )
-        {
+        if inside == DisplayInside::Flow && self.store.is_html_element_named(id, "fieldset") {
             self.mark_rendered_legend(index);
         }
         index
@@ -312,10 +296,7 @@ impl Builder<'_> {
                     self.engine.boxes[group as usize].children.push(label);
                     for option in self.children_of(c, &self.box_style(group)) {
                         if let Child::Element(o, style) = option {
-                            if matches!(
-                                self.local_name(o),
-                                Some(("option", ElementNamespace::Html))
-                            ) {
+                            if self.store.is_html_element_named(o, "option") {
                                 let row = self.option_row(o, style, group);
                                 self.engine.boxes[group as usize].children.push(row);
                             }
@@ -350,10 +331,9 @@ impl Builder<'_> {
                 let b = &self.engine.boxes[c as usize];
                 !b.out_of_flow
                     && b.kind == Kind::Element
-                    && b.style.clone_float() == style::computed_values::float::T::None
-                    && b.node.is_some_and(|n| {
-                        matches!(self.local_name(n), Some(("legend", ElementNamespace::Html)))
-                    })
+                    && !b.style.clone_float().is_floating()
+                    && b.node
+                        .is_some_and(|n| self.store.is_html_element_named(n, "legend"))
             });
         if let Some(legend) = legend {
             self.engine.boxes[legend as usize].rendered_legend = true;
@@ -554,7 +534,7 @@ impl Builder<'_> {
                     content.push_text(*t, text, parent_style);
                 }
                 Child::Element(e, s) => {
-                    if matches!(self.local_name(*e), Some(("br", ElementNamespace::Html))) {
+                    if self.store.is_html_element_named(*e, "br") {
                         let br = if self.query {
                             self.built_box(*e)
                         } else {
@@ -565,7 +545,7 @@ impl Builder<'_> {
                         content.push_break(br);
                         continue;
                     }
-                    if matches!(self.local_name(*e), Some(("wbr", ElementNamespace::Html))) {
+                    if self.store.is_html_element_named(*e, "wbr") {
                         // A break opportunity with no box. Chromium breaks there even under
                         // `white-space: nowrap` (`LayoutWordBreak`).
                         content.push_break_opportunity(true);
@@ -619,8 +599,5 @@ fn wraps(style: &ComputedValues) -> bool {
 }
 
 fn is_out_of_flow(style: &ComputedValues) -> bool {
-    matches!(
-        style.clone_position(),
-        style::computed_values::position::T::Absolute | style::computed_values::position::T::Fixed
-    )
+    style.clone_position().is_absolutely_positioned()
 }
