@@ -1,0 +1,10 @@
+{
+  "id": "t529",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/platform/"
+  ],
+  "brief": "Standing fix approval (12-03). Possible bugs t501's /simplify read found in platform APIs (results/t501-a1.json follow_ups[3]), unverified: Possible bugs (platform): FileReader on* handlers invoked twice (own fields + manual calls) with undispatched events; FileReader.abort doesn't cancel pending read and fires when not LOADING; readAs* while LOADING doesn't throw; Permissions.query throws synchronously; Clipboard.read returns internal array; FormData.entries yields internal tuples; FormData get/getAll/has convert name per entry; XHR send(document) unserialized, responseType accepts invalid values, loaded counts UTF-16 units, open() during send resets #aborted; cookie path-match lacks '/' boundary, empty Domain= rejects the cookie; navigator.languages new array per read. Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+}

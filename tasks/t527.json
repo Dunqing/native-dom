@@ -1,0 +1,10 @@
+{
+  "id": "t527",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html/ (media, track)"
+  ],
+  "brief": "Standing fix approval (12-03). Possible bugs t501's /simplify read found in media and text tracks (results/t501-a1.json follow_ups[1]), unverified: Possible bugs (not fixed, Chromium check needed): VTTCue.getCueAsHTML creates a new Window per call; textTracks/cues/activeCues new object per read; new TextTrack('captions') allowed (illegal ctor in Chromium); media/track IDL constants on constructors writable+configurable; crossOrigin/referrerPolicy/loading/decoding reflection inconsistencies (case, limited-to-known, null vs '') across img/script/link/media; img useMap/isMap camelCase attribute names in XML docs; table caption/tHead/tFoot use querySelector (matches nested tables); table insertRow/deleteRow/insertCell/deleteCell convert index after snapshot; deleteCell() without argument deletes last cell instead of TypeError. Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+}
