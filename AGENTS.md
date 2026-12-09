@@ -191,8 +191,9 @@ Real-world harness and timing:
 - A fresh container has no real-world suites: set them up with `bench:real:setup` and run
   `bench:real` once. It skips a missing suite ("skip <suite>: missing") and still exits 0,
   so check the log.
-- `bench:real` stops at the first failing suite, so when several may fail, run them one at
-  a time.
+- A single-DOM `bench:real` run stops at the first failing suite, so when several may
+  fail, run them one at a time. A run with more than one DOM (`--compare`, `--dom=a,b`)
+  keeps going past a failing DOM, marks it `failing`, and still exits 1.
 - `bench:real:install` wipes the per-suite install copies
   (`.native-dom-install/suites/<suite>`), so an ad-hoc Vitest run against one needs a
   harness run of that suite first.
