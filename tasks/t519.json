@@ -1,12 +1,13 @@
 {
   "id": "t519",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     ".github/workflows/ci.yml",
     "AGENTS.md",
     "docs/contributing.md"
   ],
-  "brief": "User decision 2026-12-09 ~08:00, quoted: \"yes to both, start with the Preact A/B\" (to queueing the three browser-mode performance proposals from the ecosystem session's retiming vs Chromium, and to adding the docs link check to CI and the gate). This task: run pnpm -w docs:links (added by t508, dea52de) in ci.yml's workspace job and in AGENTS.md's gate (both the full gate and the docs-only gate), and mention it in docs/contributing.md where the gate/CI jobs are described. No workflow runs or settings changes (the release is paused; editing ci.yml is fine). Checks: pnpm -w fmt, pnpm -w docs:links, a YAML parse of ci.yml; docs-only gate otherwise. Land on main yourself; commit as Dunqing."
+  "brief": "User decision 2026-12-09 ~08:00, quoted: \"yes to both, start with the Preact A/B\" (to queueing the three browser-mode performance proposals from the ecosystem session's retiming vs Chromium, and to adding the docs link check to CI and the gate). This task: run pnpm -w docs:links (added by t508, dea52de) in ci.yml's workspace job and in AGENTS.md's gate (both the full gate and the docs-only gate), and mention it in docs/contributing.md where the gate/CI jobs are described. No workflow runs or settings changes (the release is paused; editing ci.yml is fine). Checks: pnpm -w fmt, pnpm -w docs:links, a YAML parse of ci.yml; docs-only gate otherwise. Land on main yourself; commit as Dunqing.",
+  "session": "session_018ogydYEqZpjjp3m1pf2MQV"
 }
