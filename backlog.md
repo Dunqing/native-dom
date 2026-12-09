@@ -673,3 +673,9 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t520b, 2026-12-09
 
 - packages/bench/README.md ('Browser-mode suites') still says the latest numbers are in the 134257f shared baseline and points to the research branch's rotating scripts. It is outside t520b's file area; the t520b scripts (scripts/bm.sh, bothpass.cjs, summ.cjs, mem-run.mjs on the research branch) could replace that pointer.
+
+## From t545, 2026-12-09
+
+- dlopen and init of the 18 MB native_dom_native_core .node takes 1.5-2.1 ms per worker in a real Vitest worker, and its JS-side init allocates about 326 KB (14 exports, 317 class members). Linker relocation packing (-z pack-relative-relocs) or fewer exported members might cut it. Native-core packaging, so it needs its own task.
+- Real Vitest workers reach the old-generation limit around the runtime import (mark-compact right after it in forks, incremental marking inside it in threads). The code cache's deserialized objects land in old space; how much of that GC the runtime triggers vs just shifts hasn't been measured.
+- installSVGElementAccessors still allocates about 400 KB per import, mostly descriptor objects from getOwnPropertyDescriptor/spread per member, which are garbage. It could define from the holder's descriptors without copying. A small win; garbage barely affects scavenge time.
