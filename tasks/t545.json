@@ -1,0 +1,11 @@
+{
+  "id": "t545",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime (ESM wrapper, code-cache loader, top level)",
+    "packages/native-core/index.js resolution path"
+  ],
+  "brief": "User decision 2026-12-09 ~15:45, quoted: \"yes, queue both\" (speedups that don't touch the user's configuration or how their dependencies load; decisions.md 15:30 principle: no hidden loading changes). Startup: cut native-dom's own per-file load (about 49-51 ms with t533/t539's bench:load). From results/t539-a1.json follow_ups: (1) the ESM wrapper and code-cache loader run before the runtime, preLoader about 5-7 ms in a bare worker: the ESM import of node:fs as a namespace loads fs/promises, streams, readline; node:module loads more; import only what's used (or require via process.getBuiltinModule). (2) top-level allocation: about 3 ms of scavenges copying 3.8 MB that all survives (defineStyleAttributes' 1,566 accessors and closures the largest; per-statement allocation list in t539's data on wip/perf-2-t539); cut allocation without changing CSSStyleDeclaration.prototype's own keys or descriptors. (3) resolving @native-dom/native-core, 0.6-1.6 ms. Measure with pnpm --filter @native-dom/bench bench:load (Node and browser options) against the parent, plus the setup-budget baseline in benchmarks/setup-budget.json. Rules: docs/design/performance.md (screen first; time only what the screen can't see); AGENTS.md \"Performance measurements\" (release --features layout binding, interleaved, A/A control, same-run comparisons, commit and build per number); default isolation; memory-first (no retained-bytes or peak PSS regression; the CI screen blocks counters CHANGED >2% unless the commit says why); no observable behavior change (globals, descriptors, own keys, event order). Full gate; /code-review medium. Land each verified gain on main yourself; commit as Dunqing. t520a is measuring pinned 2ea2d75 and is unaffected."
+}

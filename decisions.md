@@ -603,3 +603,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
   Reason, user: "it is like a black box under native-do[m]". Principle (with youngGeneration and realm-per-file): native-dom does not silently change how a user's dependencies load or how their processes are configured; such levers are user opt-ins.
 - 2026-12-09 ~15:32 "give up pre-bundle solution": the pre-bundle idea is dropped entirely (no automation, no docs note, no further investigation). Existing nativeDomBrowser() optimizer behavior is left as it is.
 - 2026-12-09 ~15:28 "shard it": t520a split into s1 (t520a itself: mantine, reka-ui-core, lexical, ariakit), s2 (tiptap, directus, chatwoot, element-web), s3 (svelte, n8n, mattermost); ~4 h each.
+
+- 2026-12-09 ~15:45 "yes, queue both": t545 (native-dom startup: ESM wrapper imports, top-level allocation, native package resolution) and t546 (DOM hot paths: layout invalidation scope, inline setProperty, querySelectorAll results, computed-style bookkeeping). No user config or loading changes.
