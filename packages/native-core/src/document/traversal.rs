@@ -31,6 +31,16 @@ pub(crate) fn exposes_window_name(element: &ElementData) -> bool {
         )
 }
 
+fn is_html_form(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && element.local_name == html5ever::local_name!("form")
+}
+
+fn is_html_label(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && element.local_name == html5ever::local_name!("label")
+}
+
 fn is_frame(element: &ElementData) -> bool {
     element.namespace == ElementNamespace::Html
         && matches!(element.local_name.as_str(), "iframe" | "frame")
@@ -455,7 +465,7 @@ impl DocumentStore {
                         subtree.name_values.push(name.to_owned());
                     }
                 }
-                if element.local_name == html5ever::local_name!("form") {
+                if is_html_form(element) {
                     subtree.forms.push(id);
                 }
                 // Frame elements get no browsing context (see `HTMLFrameElement`).
@@ -788,16 +798,19 @@ impl DocumentStore {
     /// select's list, as Chromium 158 builds it for customizable selects
     /// (HTMLSelectElement::OptionList): option descendants in tree order, without the
     /// descendants of an option, a nested select or datalist, or an optgroup inside another
-    /// optgroup.
+    /// optgroup. Only HTML elements count as any of these: same-named elements in other
+    /// namespaces are walked through, and an SVG `select` root gets its option descendants.
     pub fn option_element_ids(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let node = self.node(root)?;
         let mut result = Vec::new();
-        if matches!(&node.kind, NodeKind::Element(element) if element.local_name == html5ever::local_name!("select"))
+        if matches!(&node.kind, NodeKind::Element(element) if element.namespace == ElementNamespace::Html
+            && element.local_name == html5ever::local_name!("select"))
         {
             self.collect_select_options(root, false, &mut result)?;
         } else {
             self.collect_descendant_elements_matching(root, &mut result, &mut |_, element| {
-                element.local_name == html5ever::local_name!("option")
+                element.namespace == ElementNamespace::Html
+                    && element.local_name == html5ever::local_name!("option")
             })?;
         }
         Ok(result)
@@ -816,6 +829,12 @@ impl DocumentStore {
             let NodeKind::Element(element) = &node.kind else {
                 continue;
             };
+            // Only HTML elements are options, optgroups, selects and datalists; any other
+            // element is walked through like a div (`IsA<HTMLOptionElement>` and so on).
+            if element.namespace != ElementNamespace::Html {
+                self.collect_select_options(child_id, in_optgroup, result)?;
+                continue;
+            }
             match element.local_name.as_str() {
                 "option" => result.push(child_id),
                 "select" | "datalist" => {}
@@ -833,7 +852,7 @@ impl DocumentStore {
     /// nearest ancestor form.
     pub fn form_control_ids(&self, form: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let form_element = self.element_data(form)?;
-        if form_element.local_name != html5ever::local_name!("form") {
+        if !is_html_form(form_element) {
             return Err(StoreError::InvalidNode(form));
         }
         let connected = self.is_connected(form)?;
@@ -911,8 +930,7 @@ impl DocumentStore {
                     result.push(child_id);
                 }
             }
-            let is_form = element.local_name == html5ever::local_name!("form")
-                && element.namespace == ElementNamespace::Html;
+            let is_form = is_html_form(element);
             // Below another form, only controls that name this form by ID can belong to it.
             if is_form && walk.form_id.is_none() {
                 continue;
@@ -949,12 +967,8 @@ impl DocumentStore {
         let mut current = self.node(control).ok()?.parent;
         while let Some(id) = current {
             let node = self.node(id).ok()?;
-            if let NodeKind::Element(element) = &node.kind {
-                if element.local_name == html5ever::local_name!("form")
-                    && element.namespace == ElementNamespace::Html
-                {
-                    return Some(id);
-                }
+            if matches!(&node.kind, NodeKind::Element(element) if is_html_form(element)) {
+                return Some(id);
             }
             current = node.parent;
         }
@@ -1003,8 +1017,7 @@ impl DocumentStore {
         let mut current = Some(parent);
         while let Some(id) = current {
             let node = self.node(id)?;
-            if matches!(&node.kind, NodeKind::Element(element) if element.local_name == html5ever::local_name!("form"))
-            {
+            if matches!(&node.kind, NodeKind::Element(element) if is_html_form(element)) {
                 form = Some(id);
                 break;
             }
@@ -1021,7 +1034,7 @@ impl DocumentStore {
         let mut controls = Vec::new();
         for &root in roots {
             if let NodeKind::Element(element) = &self.node(root)?.kind {
-                if element.local_name == html5ever::local_name!("form") {
+                if is_html_form(element) {
                     continue;
                 }
                 if is_form_elements_member(element)
@@ -1051,7 +1064,7 @@ impl DocumentStore {
 
     pub fn label_control_id(&self, label: NodeId) -> Result<Option<NodeId>, StoreError> {
         let label_element = self.element_data(label)?;
-        if label_element.local_name != html5ever::local_name!("label") {
+        if !is_html_label(label_element) {
             return Err(StoreError::InvalidNode(label));
         }
 
@@ -1076,7 +1089,7 @@ impl DocumentStore {
         let control_id = control_element.attributes.get("id");
         let root = self.root_node(control)?;
         let mut labels = |id: NodeId, element: &ElementData| {
-            if element.local_name != html5ever::local_name!("label") {
+            if !is_html_label(element) {
                 return false;
             }
             if let Some(for_id) = element.attributes.get("for") {

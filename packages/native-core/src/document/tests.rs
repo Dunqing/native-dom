@@ -169,6 +169,102 @@ fn returns_filter_scoped_nodes_in_document_order() {
 }
 
 #[test]
+fn only_html_elements_are_forms_options_and_labels() {
+    use crate::node::ElementNamespace;
+    // Chromium checks IsA<HTMLFormElement>, IsA<HTMLOptionElement> and so on, so
+    // createElementNS(svgNS, "form") is an ordinary element, walked through like a div.
+    let mut store = DocumentStore::new();
+    let svg = |store: &mut DocumentStore, name: &str| {
+        let id = store.create_element(name);
+        store
+            .set_element_namespace(id, ElementNamespace::Svg)
+            .unwrap();
+        id
+    };
+
+    // A select's options: an SVG option isn't one, and SVG optgroups, selects and datalists
+    // don't stop the walk.
+    let select = store.create_element("select");
+    let svg_option = svg(&mut store, "option");
+    let option = store.create_element("option");
+    let svg_optgroup = svg(&mut store, "optgroup");
+    let optgroup = store.create_element("optgroup");
+    let grouped = store.create_element("option");
+    let svg_select = svg(&mut store, "select");
+    let in_svg_select = store.create_element("option");
+    for child in [svg_option, option, svg_optgroup, svg_select] {
+        store.append_child(select, child).unwrap();
+    }
+    store.append_child(svg_optgroup, optgroup).unwrap();
+    store.append_child(optgroup, grouped).unwrap();
+    store.append_child(svg_select, in_svg_select).unwrap();
+    assert_eq!(
+        store.option_element_ids(select).unwrap(),
+        vec![option, grouped, in_svg_select]
+    );
+    let datalist = store.create_element("datalist");
+    let svg_option = svg(&mut store, "option");
+    store.append_child(datalist, svg_option).unwrap();
+    assert!(store.option_element_ids(datalist).unwrap().is_empty());
+    // An SVG select's descendants are the descendant-option list, not a select's.
+    assert_eq!(
+        store.option_element_ids(svg_select).unwrap(),
+        vec![in_svg_select]
+    );
+
+    // A control below an SVG form below an HTML form belongs to the HTML form.
+    let form = store.create_element("form");
+    let svg_form = svg(&mut store, "form");
+    let input = store.create_element("input");
+    store.set_attribute(input, "name", "inner").unwrap();
+    store.append_child(store.body(), form).unwrap();
+    store.append_child(form, svg_form).unwrap();
+    assert_eq!(
+        store
+            .inserted_form_control_names(svg_form, &[input])
+            .unwrap(),
+        Some((vec![form], vec![(input, "inner".to_owned())]))
+    );
+    store.append_child(svg_form, input).unwrap();
+    assert_eq!(store.form_control_ids(form).unwrap(), vec![input]);
+    // Inserting the SVG form itself adds its controls to the HTML form.
+    store.remove_child(form, svg_form).unwrap();
+    assert_eq!(
+        store
+            .inserted_form_control_names(form, &[svg_form])
+            .unwrap(),
+        Some((vec![form], vec![(input, "inner".to_owned())]))
+    );
+    assert!(store.form_control_ids(svg_form).is_err());
+    let lone = svg(&mut store, "form");
+    store.append_child(store.body(), lone).unwrap();
+    let below_lone = store.create_element("input");
+    assert_eq!(
+        store
+            .inserted_form_control_names(lone, &[below_lone])
+            .unwrap(),
+        None
+    );
+    // Window named properties sync HTML forms only.
+    assert!(store.window_named_properties(lone).unwrap().is_none());
+
+    // An SVG label labels nothing.
+    let control = store.create_element("input");
+    store.set_attribute(control, "id", "c").unwrap();
+    let svg_label = svg(&mut store, "label");
+    store.set_attribute(svg_label, "for", "c").unwrap();
+    let wrapped = store.create_element("input");
+    let wrapping = svg(&mut store, "label");
+    store.append_child(wrapping, wrapped).unwrap();
+    for child in [control, svg_label, wrapping] {
+        store.append_child(store.body(), child).unwrap();
+    }
+    assert!(store.label_ids_for_control(control).unwrap().is_empty());
+    assert!(store.label_ids_for_control(wrapped).unwrap().is_empty());
+    assert!(store.label_control_id(svg_label).is_err());
+}
+
+#[test]
 fn form_controls_follow_the_form_owner_in_tree_order() {
     let mut store = DocumentStore::new();
     let before = store.create_element("button");

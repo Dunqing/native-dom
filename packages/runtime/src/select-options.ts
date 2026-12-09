@@ -2,6 +2,7 @@ import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { htmlElementState, setSelectorFormState } from "./html-state.js";
 import type { Document, Element } from "./index.js";
 import { HTMLElement } from "./index.js";
+import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
 
 export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boolean): void {
@@ -112,11 +113,14 @@ export function optionExplicitSelected(option: HTMLElement): boolean {
  * The select whose list of options holds `option` (native-core's optionElementIds and
  * `stylo::forms::option_select`): its nearest select ancestor, unless a datalist, an
  * option, an hr or a second optgroup comes first. Chromium 158 lists
- * `select > div > option` too.
+ * `select > div > option` too, and walks through same-named elements outside HTML.
  */
 export function ownerSelectOf(option: HTMLElement): HTMLElement | null {
   let optgroups = 0;
   for (let parent = option.parentElement; parent; parent = parent.parentElement) {
+    if (parent.namespaceURI !== HTML_NAMESPACE) {
+      continue;
+    }
     switch (parent.localName) {
       case "select":
         return parent instanceof HTMLElement ? parent : null;
@@ -152,7 +156,11 @@ export function isOptionDisabled(option: HTMLElement): boolean {
     return true;
   }
   const parent = option.parentElement;
-  return parent?.localName === "optgroup" && hasAttributeOf(parent, "disabled");
+  return (
+    parent?.localName === "optgroup" &&
+    parent.namespaceURI === HTML_NAMESPACE &&
+    hasAttributeOf(parent, "disabled")
+  );
 }
 
 /**

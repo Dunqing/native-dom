@@ -2717,3 +2717,67 @@ it("leaves script descendants out of an option's text for a required select", ()
     expect(window.getComputedStyle(select).color).toBe("rgb(255, 0, 0)");
   }
 });
+
+it("treats same-named elements outside HTML as ordinary elements in forms, options and labels", () => {
+  // Chromium 158: IsA<HTMLFormElement>, IsA<HTMLOptionElement> and so on, so an SVG form,
+  // option, optgroup, select or label is walked through like a div.
+  const window = new Window();
+  const { document } = window;
+  const svg = (name: string) => document.createElementNS("http://www.w3.org/2000/svg", name);
+
+  const select = document.createElement("select") as HTMLSelectElement;
+  const option = document.createElement("option") as HTMLOptionElement;
+  select.append(svg("option"), option);
+  const svgOptgroup = svg("optgroup");
+  const optgroup = svgOptgroup.appendChild(document.createElement("optgroup"));
+  const grouped = optgroup.appendChild(document.createElement("option")) as HTMLOptionElement;
+  const svgSelect = svg("select");
+  const inSvgSelect = svgSelect.appendChild(document.createElement("option")) as HTMLOptionElement;
+  select.append(svgOptgroup, svgSelect);
+  expect([...select.options!]).toEqual([option, grouped, inSvgSelect]);
+  expect([inSvgSelect.index, grouped.index]).toEqual([2, 1]);
+  inSvgSelect.selected = true;
+  expect(select.selectedIndex).toBe(2);
+  const disabledGroup = svg("optgroup");
+  disabledGroup.setAttribute("disabled", "");
+  const enabled = disabledGroup.appendChild(document.createElement("option"));
+  const another = document.createElement("select") as HTMLSelectElement;
+  another.append(disabledGroup, document.createElement("option"));
+  expect(another.selectedIndex).toBe(0);
+  expect(enabled.matches(":disabled")).toBe(false);
+  const datalist = document.createElement("datalist");
+  datalist.append(svg("option"));
+  expect(datalist.options).toHaveLength(0);
+
+  // A control below an SVG form belongs to the HTML form above it, named properties included.
+  const form = document.body.appendChild(document.createElement("form")) as HTMLFormElement;
+  expect(form.elements).toHaveLength(0);
+  const svgForm = form.appendChild(svg("form"));
+  const inner = document.createElement("input");
+  inner.name = "inner";
+  svgForm.append(inner);
+  expect((form as unknown as Record<string, unknown>).inner).toBe(inner);
+  const other = svg("form");
+  const nested = other.appendChild(document.createElement("input"));
+  nested.name = "nested";
+  form.append(other);
+  expect((form as unknown as Record<string, unknown>).nested).toBe(nested);
+  expect([...form.elements!]).toEqual([inner, nested]);
+  expect(nested.form).toBe(form);
+
+  const control = document.body.appendChild(document.createElement("input"));
+  control.id = "labelled";
+  document.body.appendChild(svg("label")).setAttribute("for", "labelled");
+  const wrapped = document.body
+    .appendChild(svg("label"))
+    .appendChild(document.createElement("input"));
+  expect(control.labels).toHaveLength(0);
+  expect(wrapped.labels).toHaveLength(0);
+
+  // An SVG button inside a label isn't interactive content: clicking it activates the label.
+  const label = document.body.appendChild(document.createElement("label"));
+  const checkbox = label.appendChild(document.createElement("input")) as HTMLInputElement;
+  checkbox.type = "checkbox";
+  label.appendChild(svg("button")).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  expect(checkbox.checked).toBe(true);
+});

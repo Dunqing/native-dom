@@ -159,6 +159,10 @@ export function activateLabelControlForClick(
 
 /** The HTML Standard's interactive content, which a label's activation skips. */
 function isInteractiveContent(element: Element): boolean {
+  // Same-named elements outside HTML aren't (Chromium's HTMLElement::IsInteractiveContent).
+  if (element.namespaceURI !== HTML_NAMESPACE) {
+    return false;
+  }
   switch (element.localName) {
     case "button":
     case "details":
@@ -1036,7 +1040,11 @@ function isDisabledOption(option: HTMLElement): boolean {
     return true;
   }
   const parent = option.parentElement;
-  return parent?.localName === "optgroup" && hasAttributeOf(parent, "disabled");
+  return (
+    parent?.localName === "optgroup" &&
+    parent.namespaceURI === HTML_NAMESPACE &&
+    hasAttributeOf(parent, "disabled")
+  );
 }
 
 export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {
