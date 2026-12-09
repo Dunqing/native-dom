@@ -67,7 +67,8 @@ export class FileReader extends EventTarget {
     const loadStartEvent = new Event("loadstart");
     this.dispatchEvent(loadStartEvent);
     this.onloadstart?.(loadStartEvent);
-    this.#setTimeout(async () => {
+    // The window's timers when it has one, else the host's.
+    (this.#timerHost || globalThis).setTimeout(async () => {
       try {
         this.result = await read(blob);
         this.readyState = FileReader.DONE;
@@ -86,14 +87,6 @@ export class FileReader extends EventTarget {
         this.onloadend?.(loadEndEvent);
       }
     }, 0);
-  }
-
-  #setTimeout(callback: () => void, timeout: number): void {
-    if (this.#timerHost) {
-      this.#timerHost.setTimeout(callback, timeout);
-      return;
-    }
-    globalThis.setTimeout(callback, timeout);
   }
 }
 

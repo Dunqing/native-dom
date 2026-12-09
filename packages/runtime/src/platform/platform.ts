@@ -63,9 +63,7 @@ export class Location {
   }
 
   set protocol(value: string) {
-    const url = this.#url();
-    url.protocol = String(value);
-    this.#navigate(url.href, "Failed to set the 'protocol' property on 'Location'");
+    this.#setPart("protocol", value);
   }
 
   get host(): string {
@@ -73,9 +71,7 @@ export class Location {
   }
 
   set host(value: string) {
-    const url = this.#url();
-    url.host = String(value);
-    this.#navigate(url.href, "Failed to set the 'host' property on 'Location'");
+    this.#setPart("host", value);
   }
 
   get hostname(): string {
@@ -83,9 +79,7 @@ export class Location {
   }
 
   set hostname(value: string) {
-    const url = this.#url();
-    url.hostname = String(value);
-    this.#navigate(url.href, "Failed to set the 'hostname' property on 'Location'");
+    this.#setPart("hostname", value);
   }
 
   get port(): string {
@@ -93,9 +87,7 @@ export class Location {
   }
 
   set port(value: string) {
-    const url = this.#url();
-    url.port = String(value);
-    this.#navigate(url.href, "Failed to set the 'port' property on 'Location'");
+    this.#setPart("port", value);
   }
 
   get pathname(): string {
@@ -103,9 +95,7 @@ export class Location {
   }
 
   set pathname(value: string) {
-    const url = this.#url();
-    url.pathname = String(value);
-    this.#navigate(url.href, "Failed to set the 'pathname' property on 'Location'");
+    this.#setPart("pathname", value);
   }
 
   get search(): string {
@@ -113,9 +103,7 @@ export class Location {
   }
 
   set search(value: string) {
-    const url = this.#url();
-    url.search = String(value);
-    this.#navigate(url.href, "Failed to set the 'search' property on 'Location'");
+    this.#setPart("search", value);
   }
 
   get hash(): string {
@@ -164,6 +152,16 @@ export class Location {
 
   toString(): string {
     return this.href;
+  }
+
+  /** A URL part's setter: navigates to the URL with that part replaced. */
+  #setPart(
+    part: "protocol" | "host" | "hostname" | "port" | "pathname" | "search",
+    value: string
+  ): void {
+    const url = this.#url();
+    url[part] = String(value);
+    this.#navigate(url.href, `Failed to set the '${part}' property on 'Location'`);
   }
 
   #url(): URL {
@@ -249,7 +247,6 @@ for (const key of [
       : { get: descriptor.get, set: descriptor.set, enumerable: true, configurable: false };
 }
 
-const objectUrlRegistry = new Map<string, Blob>();
 let objectUrlCounter = 0;
 // Captured before an environment installs this class as the global URL;
 // reading globalThis.URL later would find this class and recurse.
@@ -273,18 +270,16 @@ export class URL extends HostURL {
       typeof globalThis.crypto?.randomUUID === "function"
         ? globalThis.crypto.randomUUID()
         : String(++objectUrlCounter);
-    const objectUrl = `blob:native-dom:${random}`;
-    objectUrlRegistry.set(objectUrl, object);
-    return objectUrl;
+    return `blob:native-dom:${random}`;
   }
 
   static revokeObjectURL(url: string): void {
     const revokeObjectURL = HostURL.revokeObjectURL;
+    // String() runs either way; the fallback's URLs hold nothing to revoke.
+    const href = String(url);
     if (typeof revokeObjectURL === "function") {
-      revokeObjectURL.call(HostURL, String(url));
-      return;
+      revokeObjectURL.call(HostURL, href);
     }
-    objectUrlRegistry.delete(String(url));
   }
 }
 
@@ -398,13 +393,12 @@ export let clipboardEntries: (clipboard: Clipboard) => Promise<[string, string][
 /** Replaces the clipboard's contents without a permission check: a copy or cut. */
 export let setClipboardEntries: (clipboard: Clipboard, entries: [string, string][]) => void;
 
-// The window's own clipboard, which the user's copy, cut and paste use even when script
-// replaces navigator.clipboard (it stands for the system clipboard).
-const navigatorClipboards = new WeakMap<Navigator, Clipboard>();
-
-export function navigatorClipboard(navigator: Navigator): Clipboard {
-  return navigatorClipboards.get(navigator)!;
-}
+/**
+ * The window's own clipboard, which the user's copy, cut and paste use even when script
+ * replaces navigator.clipboard (it stands for the system clipboard). Undefined for anything
+ * but a Navigator, as when script replaces window.navigator.
+ */
+export let navigatorClipboard: (navigator: Navigator) => Clipboard;
 
 export class Clipboard {
   readonly #permissions: Permissions;
@@ -511,21 +505,7 @@ export class MimeTypeArray {
   readonly length: number;
 
   constructor(mimeTypes: MimeType[] = []) {
-    for (let index = 0; index < mimeTypes.length; index++) {
-      const mimeType = mimeTypes[index];
-      Object.defineProperty(this, index, {
-        configurable: true,
-        enumerable: true,
-        value: mimeType
-      });
-      if (mimeType.type) {
-        Object.defineProperty(this, mimeType.type, {
-          configurable: true,
-          enumerable: false,
-          value: mimeType
-        });
-      }
-    }
+    defineCollectionItems(this, mimeTypes, "type");
     this.length = mimeTypes.length;
   }
 
@@ -553,21 +533,7 @@ export class Plugin {
     this.description = description;
     this.filename = filename;
     this.name = name;
-    for (let index = 0; index < mimeTypes.length; index++) {
-      const mimeType = mimeTypes[index];
-      Object.defineProperty(this, index, {
-        configurable: true,
-        enumerable: true,
-        value: mimeType
-      });
-      if (mimeType.type) {
-        Object.defineProperty(this, mimeType.type, {
-          configurable: true,
-          enumerable: false,
-          value: mimeType
-        });
-      }
-    }
+    defineCollectionItems(this, mimeTypes, "type");
     this.length = mimeTypes.length;
   }
 
@@ -589,21 +555,7 @@ export class PluginArray {
   readonly length: number;
 
   constructor(plugins: Plugin[] = []) {
-    for (let index = 0; index < plugins.length; index++) {
-      const plugin = plugins[index];
-      Object.defineProperty(this, index, {
-        configurable: true,
-        enumerable: true,
-        value: plugin
-      });
-      if (plugin.name) {
-        Object.defineProperty(this, plugin.name, {
-          configurable: true,
-          enumerable: false,
-          value: plugin
-        });
-      }
-    }
+    defineCollectionItems(this, plugins, "name");
     this.length = plugins.length;
   }
 
@@ -619,6 +571,32 @@ export class PluginArray {
 
   toString(): string {
     return "[object PluginArray]";
+  }
+}
+
+/**
+ * Defines a MimeTypeArray's, Plugin's or PluginArray's items: each at its index
+ * (enumerable) and, when its `key` property is non-empty, under that name (not enumerable).
+ */
+function defineCollectionItems<T, K extends keyof T>(
+  collection: object,
+  items: readonly T[],
+  key: K
+): void {
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    Object.defineProperty(collection, index, {
+      configurable: true,
+      enumerable: true,
+      value: item
+    });
+    if (item[key]) {
+      Object.defineProperty(collection, item[key] as PropertyKey, {
+        configurable: true,
+        enumerable: false,
+        value: item
+      });
+    }
   }
 }
 
@@ -688,7 +666,6 @@ export class Navigator {
       mimeTypes: new MimeTypeArray(),
       plugins: new PluginArray()
     };
-    navigatorClipboards.set(this, clipboard);
     this.#sendBeacon =
       init.sendBeacon ??
       ((url, data) => {
@@ -707,6 +684,8 @@ export class Navigator {
 
   static {
     navigatorState = (navigator) => navigator.#state;
+    navigatorClipboard = (navigator) =>
+      (#state in Object(navigator) ? navigator.#state.clipboard : undefined) as Clipboard;
   }
 }
 
@@ -715,178 +694,84 @@ function navigatorOwnValue<T>(navigator: Navigator, name: keyof Navigator, fallb
   return (descriptor?.value as T | undefined) ?? fallback;
 }
 
+/**
+ * A Navigator attribute's accessors. The getter returns the navigator's own value for
+ * `name` when it has one, else `fallback(navigator)`, which it computes first either way;
+ * a null `fallback` makes an attribute that is always null.
+ *
+ * The setter is a leniency (docs/migration.md, "Assigning navigator properties"): assigning
+ * an attribute gives the navigator an own data property with the value, which the getter
+ * returns, where Chromium throws in strict code. Until then the navigator has no own
+ * properties.
+ */
+function navigatorAttribute(
+  name: keyof Navigator,
+  fallback: ((navigator: Navigator) => unknown) | null
+): PropertyDescriptor {
+  return {
+    configurable: true,
+    ...(fallback === null
+      ? {
+          get(): null {
+            return null;
+          }
+        }
+      : {
+          get(this: Navigator): unknown {
+            return navigatorOwnValue(this, name, fallback(this));
+          }
+        }),
+    set(this: Navigator, value: unknown) {
+      Object.defineProperty(this, name, {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value
+      });
+    }
+  };
+}
+
 Object.defineProperties(Navigator.prototype, {
-  appCodeName: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "appCodeName", "Mozilla");
-    }
-  },
-  appName: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "appName", "Netscape");
-    }
-  },
-  appVersion: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "appVersion", navigatorProfile.appVersion(this.userAgent));
-    }
-  },
-  clipboard: {
-    configurable: true,
-    get(this: Navigator): Clipboard | null {
-      return navigatorOwnValue<Clipboard | null>(this, "clipboard", navigatorState(this).clipboard);
-    }
-  },
-  cookieEnabled: {
-    configurable: true,
-    get(this: Navigator): boolean {
-      return navigatorOwnValue(this, "cookieEnabled", true);
-    }
-  },
-  credentials: {
-    configurable: true,
-    get(this: Navigator): null {
-      return null;
-    }
-  },
-  doNotTrack: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "doNotTrack", "unspecified");
-    }
-  },
-  geolocation: {
-    configurable: true,
-    get(this: Navigator): null {
-      return null;
-    }
-  },
-  hardwareConcurrency: {
-    configurable: true,
-    get(this: Navigator): number {
-      return navigatorOwnValue(this, "hardwareConcurrency", 8);
-    }
-  },
-  language: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "language", "en-US");
-    }
-  },
-  languages: {
-    configurable: true,
-    get(this: Navigator): readonly string[] {
-      return navigatorOwnValue<readonly string[]>(this, "languages", ["en-US", "en"]);
-    }
-  },
-  locks: {
-    configurable: true,
-    get(this: Navigator): null {
-      return null;
-    }
-  },
-  maxTouchPoints: {
-    configurable: true,
-    get(this: Navigator): number {
-      return navigatorOwnValue(this, "maxTouchPoints", 0);
-    }
-  },
-  mimeTypes: {
-    configurable: true,
-    get(this: Navigator): MimeTypeArray {
-      return navigatorOwnValue(this, "mimeTypes", navigatorState(this).mimeTypes);
-    }
-  },
-  onLine: {
-    configurable: true,
-    get(this: Navigator): boolean {
-      return navigatorOwnValue(this, "onLine", true);
-    }
-  },
-  permissions: {
-    configurable: true,
-    get(this: Navigator): Permissions {
-      return navigatorOwnValue(this, "permissions", navigatorState(this).permissions);
-    }
-  },
-  platform: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "platform", navigatorProfile.platform(this.userAgent));
-    }
-  },
-  plugins: {
-    configurable: true,
-    get(this: Navigator): PluginArray {
-      return navigatorOwnValue(this, "plugins", navigatorState(this).plugins);
-    }
-  },
-  product: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "product", "Gecko");
-    }
-  },
-  productSub: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "productSub", navigatorProfile.productSub);
-    }
-  },
+  appCodeName: navigatorAttribute("appCodeName", () => "Mozilla"),
+  appName: navigatorAttribute("appName", () => "Netscape"),
+  appVersion: navigatorAttribute("appVersion", (navigator) =>
+    navigatorProfile.appVersion(navigator.userAgent)
+  ),
+  clipboard: navigatorAttribute("clipboard", (navigator) => navigatorState(navigator).clipboard),
+  cookieEnabled: navigatorAttribute("cookieEnabled", () => true),
+  credentials: navigatorAttribute("credentials", null),
+  doNotTrack: navigatorAttribute("doNotTrack", () => "unspecified"),
+  geolocation: navigatorAttribute("geolocation", null),
+  hardwareConcurrency: navigatorAttribute("hardwareConcurrency", () => 8),
+  language: navigatorAttribute("language", () => "en-US"),
+  // A new array per read.
+  languages: navigatorAttribute("languages", () => ["en-US", "en"]),
+  locks: navigatorAttribute("locks", null),
+  maxTouchPoints: navigatorAttribute("maxTouchPoints", () => 0),
+  mimeTypes: navigatorAttribute("mimeTypes", (navigator) => navigatorState(navigator).mimeTypes),
+  onLine: navigatorAttribute("onLine", () => true),
+  permissions: navigatorAttribute(
+    "permissions",
+    (navigator) => navigatorState(navigator).permissions
+  ),
+  platform: navigatorAttribute("platform", (navigator) =>
+    navigatorProfile.platform(navigator.userAgent)
+  ),
+  plugins: navigatorAttribute("plugins", (navigator) => navigatorState(navigator).plugins),
+  product: navigatorAttribute("product", () => "Gecko"),
+  productSub: navigatorAttribute("productSub", () => navigatorProfile.productSub),
   toString: {
     configurable: true,
     value(): string {
       return "[object Navigator]";
     }
   },
-  userAgent: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "userAgent", navigatorState(this).userAgent);
-    }
-  },
-  vendor: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "vendor", navigatorProfile.vendor);
-    }
-  },
-  vendorSub: {
-    configurable: true,
-    get(this: Navigator): string {
-      return navigatorOwnValue(this, "vendorSub", "");
-    }
-  },
-  webdriver: {
-    configurable: true,
-    get(this: Navigator): boolean {
-      return navigatorOwnValue(this, "webdriver", true);
-    }
-  }
+  userAgent: navigatorAttribute("userAgent", (navigator) => navigatorState(navigator).userAgent),
+  vendor: navigatorAttribute("vendor", () => navigatorProfile.vendor),
+  vendorSub: navigatorAttribute("vendorSub", () => ""),
+  webdriver: navigatorAttribute("webdriver", () => true)
 });
-
-// A leniency (docs/migration.md, "Assigning navigator properties"): assigning an attribute
-// gives the navigator an own data property with the value, which the getters above return,
-// where Chromium throws in strict code. Until then the navigator has no own properties.
-for (const name of Object.getOwnPropertyNames(Navigator.prototype)) {
-  const descriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, name)!;
-  if (descriptor.get && !descriptor.set) {
-    Object.defineProperty(Navigator.prototype, name, {
-      ...descriptor,
-      set(this: Navigator, value: unknown) {
-        Object.defineProperty(this, name, {
-          configurable: true,
-          enumerable: true,
-          writable: true,
-          value
-        });
-      }
-    });
-  }
-}
 
 const ORIENTATION_LOCK_TYPES = new Set([
   "any",
@@ -954,7 +839,8 @@ export class ScreenOrientation extends EventTarget {
 export class Screen extends EventTarget {
   readonly #width: number;
   readonly #height: number;
-  readonly #orientation = new ScreenOrientation(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  // Made on first read.
+  #orientation: ScreenOrientation | undefined;
   onchange: ((event: Event) => void) | null = null;
 
   constructor(width = 1024, height = 768) {
@@ -988,7 +874,7 @@ export class Screen extends EventTarget {
   }
 
   get orientation(): ScreenOrientation {
-    return this.#orientation;
+    return (this.#orientation ??= new ScreenOrientation(ILLEGAL_CONSTRUCTOR_SYMBOL));
   }
 }
 
@@ -1164,12 +1050,7 @@ export class DataTransfer {
   #files: FileList | null = null;
 
   get files(): FileList {
-    const files = this.items
-      .map((item) => item.getAsFile())
-      .filter(
-        (file): file is PlatformFile =>
-          file instanceof NativeDOMFile || file instanceof globalThis.File
-      );
+    const files = this.items.map((item) => item.getAsFile()).filter(isPlatformFile);
     const cached = this.#files;
     if (cached && cached.length === files.length && files.every((file, i) => cached[i] === file)) {
       return cached;
@@ -1195,18 +1076,11 @@ export class DataTransfer {
   }
 
   clearData(format?: string): void {
-    if (format === undefined) {
-      for (let index = this.items.length - 1; index >= 0; index -= 1) {
-        if (this.items[index].kind === "string") {
-          this.items.remove(index);
-        }
-      }
-      return;
-    }
-    const normalized = normalizeDataTransferFormat(format);
+    // Without a format, every string item goes.
+    const normalized = format === undefined ? undefined : normalizeDataTransferFormat(format);
     for (let index = this.items.length - 1; index >= 0; index -= 1) {
       const item = this.items[index];
-      if (item.kind === "string" && item.type === normalized) {
+      if (item.kind === "string" && (normalized === undefined || item.type === normalized)) {
         this.items.remove(index);
       }
     }
@@ -1256,7 +1130,7 @@ export class DataTransferItem {
   readonly #data: PlatformFile | string;
 
   constructor(data: PlatformFile | string, type?: string) {
-    if (data instanceof NativeDOMFile || data instanceof globalThis.File) {
+    if (isPlatformFile(data)) {
       this.kind = "file";
       this.type = data.type;
       this.#data = data;
@@ -1299,7 +1173,7 @@ export class DataTransferItemList extends Array<DataTransferItem> {
   add(data: PlatformFile): DataTransferItem;
   add(data: string, type: string): DataTransferItem;
   add(data: PlatformFile | string, type?: string): DataTransferItem {
-    if (data instanceof NativeDOMFile || data instanceof globalThis.File) {
+    if (isPlatformFile(data)) {
       const item = new DataTransferItem(data);
       this.push(item);
       return item;
@@ -1349,6 +1223,11 @@ export class FileList extends Array<unknown> {
   item(index: number): unknown | null {
     return this[index] ?? null;
   }
+}
+
+/** Whether `value` is a File: the window's or Node's (file.ts), or the global File's. */
+function isPlatformFile(value: unknown): value is PlatformFile {
+  return value instanceof NativeDOMFile || value instanceof globalThis.File;
 }
 
 function normalizeDataTransferFormat(format: string): string {

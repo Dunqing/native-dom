@@ -62,12 +62,7 @@ export class FormData {
   }
 
   delete(name: string): void {
-    const normalizedName = String(name);
-    for (let index = this.#entries.length - 1; index >= 0; index--) {
-      if (this.#entries[index][0] === normalizedName) {
-        this.#entries.splice(index, 1);
-      }
-    }
+    removeEntries(this.#entries, String(name), 0);
   }
 
   get(name: string): FormDataEntryValue | null {
@@ -93,11 +88,7 @@ export class FormData {
       return;
     }
     this.#entries[firstIndex] = [normalizedName, normalizedValue];
-    for (let index = this.#entries.length - 1; index > firstIndex; index--) {
-      if (this.#entries[index][0] === normalizedName) {
-        this.#entries.splice(index, 1);
-      }
-    }
+    removeEntries(this.#entries, normalizedName, firstIndex + 1);
   }
 
   forEach(
@@ -124,6 +115,21 @@ export class FormData {
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
     return this.entries();
   }
+}
+
+/** Removes the entries named `name` from `start` on, in place, keeping the others' order. */
+function removeEntries(
+  entries: Array<[string, FormDataEntryValue]>,
+  name: string,
+  start: number
+): void {
+  let kept = start;
+  for (let index = start; index < entries.length; index++) {
+    if (entries[index][0] !== name) {
+      entries[kept++] = entries[index];
+    }
+  }
+  entries.length = kept;
 }
 
 function normalizeFormDataValue(

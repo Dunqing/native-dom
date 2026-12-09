@@ -17,7 +17,7 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout> | number;
 
 type XMLHttpRequestWindow = Pick<
   Window,
-  "AbortController" | "Blob" | "DOMParser" | "Request" | "clearTimeout" | "fetch" | "setTimeout"
+  "AbortController" | "Blob" | "DOMParser" | "clearTimeout" | "fetch" | "setTimeout"
 > & {
   location: { href: string };
 };
@@ -268,14 +268,13 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
         }
         break;
       }
-      case "":
-      case "text":
       default:
+        // "", "text" and any other type.
         this.#responseText = await response.text();
         this.#response = this.#responseText;
         break;
     }
-    this.#dispatchProgress("progress", response, this.#loadedBytes());
+    this.#dispatchLoadProgress("progress", response);
   }
 
   #startTimeout(): void {
@@ -314,34 +313,13 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
 
   #setReadyState(readyState: number): void {
     this.readyState = readyState;
-    this.#dispatch("readystatechange");
-  }
-
-  #dispatch(type: string): void {
-    this.dispatchEvent(new Event(type));
+    this.dispatchEvent(new Event("readystatechange"));
   }
 
   #dispatchLoadProgress(type: string, response?: Response): void {
     const total = response ? Number(response.headers.get("content-length") ?? 0) : 0;
     const loaded = response ? this.#loadedBytes() : 0;
-    this.dispatchEvent(
-      new ProgressEvent(type, {
-        lengthComputable: total > 0,
-        loaded,
-        total: total > 0 ? total : 0
-      })
-    );
-  }
-
-  #dispatchProgress(type: string, response: Response, loaded: number): void {
-    const total = Number(response.headers.get("content-length") ?? 0);
-    this.dispatchEvent(
-      new ProgressEvent(type, {
-        lengthComputable: total > 0,
-        loaded,
-        total: total > 0 ? total : 0
-      })
-    );
+    this.dispatchEvent(progressEvent(type, loaded, total));
   }
 
   #dispatchUpload(body: XMLHttpRequestBody): void {
@@ -349,10 +327,10 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
       return;
     }
     const total = bodyLength(body);
-    this.upload.dispatchEvent(uploadProgressEvent("loadstart", 0, total));
-    this.upload.dispatchEvent(uploadProgressEvent("progress", total, total));
-    this.upload.dispatchEvent(uploadProgressEvent("load", total, total));
-    this.upload.dispatchEvent(uploadProgressEvent("loadend", total, total));
+    this.upload.dispatchEvent(progressEvent("loadstart", 0, total));
+    this.upload.dispatchEvent(progressEvent("progress", total, total));
+    this.upload.dispatchEvent(progressEvent("load", total, total));
+    this.upload.dispatchEvent(progressEvent("loadend", total, total));
   }
 
   #responseMimeType(response: Response): string {
@@ -410,7 +388,7 @@ function bodyLength(body: XMLHttpRequestBody): number {
   return 0;
 }
 
-function uploadProgressEvent(type: string, loaded: number, total: number): ProgressEvent {
+function progressEvent(type: string, loaded: number, total: number): ProgressEvent {
   return new ProgressEvent(type, {
     lengthComputable: total > 0,
     loaded,
@@ -423,7 +401,6 @@ function fallbackWindow(): XMLHttpRequestWindow {
     AbortController: globalThis.AbortController,
     Blob,
     DOMParser: undefined as never,
-    Request: globalThis.Request,
     clearTimeout: globalThis.clearTimeout,
     fetch: globalThis.fetch.bind(globalThis),
     location: { href: globalThis.location?.href ?? "about:blank" },

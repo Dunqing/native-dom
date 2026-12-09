@@ -9,16 +9,13 @@ export interface CookieEntry {
 
 export function parseDocumentCookie(cookieText: string, currentUrl: string): CookieEntry | null {
   const [pair, ...attributes] = cookieText.split(";");
-  const trimmedPair = pair?.trim() ?? "";
+  // split() always returns at least one string.
+  const trimmedPair = pair.trim();
   if (!trimmedPair) {
     return null;
   }
-  let current: globalThis.URL;
-  try {
-    current = new globalThis.URL(currentUrl);
-  } catch {
-    current = new globalThis.URL("http://localhost/");
-  }
+  // Parsed when a Domain or Path attribute first needs it.
+  let current: globalThis.URL | undefined;
   let expires: Date | null = null;
   // Max-Age wins over Expires (RFC 6265 5.3 step 3).
   let maxAge: number | null = null;
@@ -28,13 +25,13 @@ export function parseDocumentCookie(cookieText: string, currentUrl: string): Coo
     const value = rawValue.join("=").trim();
     if (name === "domain") {
       const domain = value.replace(/^\./, "").toLowerCase();
-      const hostname = current.hostname.toLowerCase();
+      const hostname = (current ??= cookieURL(currentUrl)).hostname.toLowerCase();
       if (!domain || (hostname !== domain && !hostname.endsWith(`.${domain}`))) {
         return null;
       }
     } else if (name === "path") {
       const path = value.startsWith("/") ? value : `/${value}`;
-      if (!current.pathname.startsWith(path)) {
+      if (!(current ??= cookieURL(currentUrl)).pathname.startsWith(path)) {
         return null;
       }
     } else if (name === "expires") {
@@ -79,6 +76,14 @@ export function parseDocumentCookie(cookieText: string, currentUrl: string): Coo
     name,
     value: trimmedPair.slice(equalsIndex + 1).trim()
   };
+}
+
+function cookieURL(currentUrl: string): globalThis.URL {
+  try {
+    return new globalThis.URL(currentUrl);
+  } catch {
+    return new globalThis.URL("http://localhost/");
+  }
 }
 
 export function cookieKey(cookie: CookieEntry): string {
