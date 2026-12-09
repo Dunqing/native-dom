@@ -1012,3 +1012,4 @@
 - 2026-12-09 t524 landed 6aed6c9 (DOMTokenList live iteration, Chromium 158). Keyword-map and StaticRange fixes parked on wip/perf-2-t524 (e237a86, 93191e6).
 - 2026-12-09 t522 landed c017734 + c996282: the 5 lost window named-property WPT tests came from t491's 5cd5538 (not /simplify); fixed via native-core lost-name tracking. Sweep of dom/nodes, html/semantics/forms, custom-elements, observers: 0 other lost passes, +15 gained; pass counts recorded.
 - 2026-12-09 t529 landed 6135d9d (FileReader handlers once, abort/LOADING rules, ProgressEvents; cookie path '/'-boundary and empty Domain=; FormData), Chromium-checked. Below-the-bar fixes parked on wip/perf-2-t529-full (cd4da78).
+- 2026-12-09 t513 landed cc769b6 (HTML insertion steps for every inserted element on every insertion and parse path; one shared routine replaces 8 copies; +112 WPT subtests in its A/B folders). Pass counts to be recorded by t520's full WPT run.

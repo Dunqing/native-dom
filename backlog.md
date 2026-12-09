@@ -553,3 +553,11 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - Non-node EventTargets (FileReader, XHR, WebSocket, ...) run on* property handlers after all listeners; Chromium runs them in their registration slot (onload set before addEventListener runs first). Nodes already use defineEventHandlerAttributes slots; non-node targets use plain fields.
 - document.cookie ordering: Chromium lists longer paths first (at /foobar/baz: 'q=1; y=1; d=1; p=1; r=1; s=1'); native-dom keeps creation order. Keying cookies by path needs a per-document cookie URL fixed at load (Chromium's doesn't follow pushState: o=1; path=/other stays hidden after pushState('/other/x')), else deleting a cookie after pushState/setURL would miss it.
 - Pre-existing, from review: XHR decodes text as UTF-8 regardless of charset/overrideMimeType; FileReader.readAsText ignores its encoding argument; XHR total uses encoded Content-Length while loaded is decoded (gzip).
+
+## From t513, 2026-12-09
+
+- Possible bug from t500 (insertBefore's fragment fast path lacks the custom-element candidate marks and #rethrowAppendMutationError that appendChild's has): not reproduced. customElements.define() after an insertBefore of a contextual fragment upgrades both elements, as with appendChild. Merging _appendChild into _insertBefore is still open.
+- native-dom never loads an iframe's src document, so WPT files that wait for an iframe's onload now complete and fail on the frame's content (frames[0].doParse in domparsing; moveBefore iframe-document-preserve's cross-origin cases) instead of timing out.
+- Chromium fires load for a stylesheet link even when an earlier iframe's load handler removed it during the same insertion; native-dom's link load task requires the link to still be connected.
+- iframes in a new Window's initial markup now create their frame Window during construction (about:blank fires load synchronously, as in Chromium). That costs a Window per iframe in options.html; no suite measured here has one.
+- dom/nodes/NodeList-static-length-getter-tampered-1/2/3 (CPU-bound loops, meta timeout=long) time out under the 10 s runner limit on main and head alike.
