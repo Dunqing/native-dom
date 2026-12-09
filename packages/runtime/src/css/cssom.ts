@@ -96,6 +96,16 @@ function requireArguments(count: number, needed: number, method: string, type: s
   }
 }
 
+/** A Stylo-backed rule's cssText, serialized by Stylo ("" once the rule is detached). */
+function styloRuleCssText(rule: CSSRule): string {
+  return rule._styloSheet()?.ruleCssText(rule._styloPath()) ?? "";
+}
+
+/** A grouping rule's child rules as cssText lines, each indented by two spaces. */
+function childRuleLines(rules: readonly CSSRule[]): string {
+  return rules.map((rule) => `  ${rule.cssText}`).join("\n");
+}
+
 /** The rules a CSSRuleList shows: a sheet's or a rule's child rules. */
 interface RuleListSource {
   _ruleCount(): number;
@@ -448,7 +458,7 @@ export class CSSStyleRule extends CSSGroupingRule {
 
   get cssText(): string {
     if (this._rules.length > 0) {
-      return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+      return styloRuleCssText(this);
     }
     const declarations = this.style.cssText;
     const selectorText =
@@ -477,7 +487,7 @@ export class MediaList extends Array<string> {
   }
 
   set mediaText(value: string) {
-    this.splice(0, this.length, ...parseMediaList(String(value)));
+    this.splice(0, this.length, ...commaList(String(value)));
     mediaListChangeListeners.get(this)?.();
   }
 
@@ -524,7 +534,7 @@ export class CSSMediaRule extends CSSConditionRule {
       if (native) {
         const path = this._styloPath();
         native.setMediaText(path, this.#media.mediaText);
-        this.#media.splice(0, this.#media.length, ...parseMediaList(native.rulePrelude(path)));
+        this.#media.splice(0, this.#media.length, ...commaList(native.rulePrelude(path)));
         bumpCssMutationVersion(this.parentStyleSheet);
       }
     });
@@ -543,7 +553,7 @@ export class CSSMediaRule extends CSSConditionRule {
   }
 
   get cssText(): string {
-    const inner = this._rules.map((rule) => `  ${rule.cssText}`).join("\n");
+    const inner = childRuleLines(this._rules);
     return `@media ${this.media.mediaText} {\n${inner}\n}`;
   }
 }
@@ -554,7 +564,7 @@ export class CSSScopeRule extends CSSConditionRule {
   }
 
   get cssText(): string {
-    const inner = this._rules.map((rule) => `  ${rule.cssText}`).join("\n");
+    const inner = childRuleLines(this._rules);
     return `@scope ${this.conditionText} {\n${inner}\n}`;
   }
 }
@@ -565,7 +575,7 @@ export class CSSSupportsRule extends CSSConditionRule {
   }
 
   get cssText(): string {
-    const inner = this._rules.map((rule) => `  ${rule.cssText}`).join("\n");
+    const inner = childRuleLines(this._rules);
     return `@supports ${this.conditionText} {\n${inner}\n}`;
   }
 }
@@ -576,7 +586,7 @@ export class CSSContainerRule extends CSSConditionRule {
   }
 
   get cssText(): string {
-    const inner = this._rules.map((rule) => `  ${rule.cssText}`).join("\n");
+    const inner = childRuleLines(this._rules);
     return `@container ${this.conditionText} {\n${inner}\n}`;
   }
 }
@@ -590,7 +600,7 @@ export class CSSLayerBlockRule extends CSSGroupingRule {
   }
 
   get cssText(): string {
-    return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+    return styloRuleCssText(this);
   }
 }
 
@@ -695,7 +705,7 @@ export class CSSNamespaceRule extends CSSRule {
 /** A Stylo-backed grouping rule whose cssText comes from Stylo. */
 class CSSStyloGroupingRule extends CSSGroupingRule {
   override get cssText(): string {
-    return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+    return styloRuleCssText(this);
   }
 }
 
@@ -752,7 +762,7 @@ export class CSSImportRule extends CSSRule {
   }
 
   override get cssText(): string {
-    return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+    return styloRuleCssText(this);
   }
 
   get href(): string {
@@ -941,7 +951,7 @@ export class CSSKeyframesRule extends CSSRule {
   }
 
   get cssText(): string {
-    const inner = this._rules.map((rule) => `  ${rule.cssText}`).join("\n");
+    const inner = childRuleLines(this._rules);
     // Chromium writes a space after the opening brace.
     return `@keyframes ${this.name} { \n${inner}\n}`;
   }
@@ -1021,8 +1031,12 @@ function sheetBaseURL(sheet: CSSStyleSheet): string | null {
 }
 
 function resolveImportURL(href: string, sheet: CSSStyleSheet): string | null {
+  return resolveURL(href, sheetBaseURL(sheet));
+}
+
+/** `href` resolved against `base` (none: `href` must be absolute), or null if invalid. */
+function resolveURL(href: string, base: string | null): string | null {
   try {
-    const base = sheetBaseURL(sheet);
     return (base === null ? new URL(href) : new URL(href, base)).href;
   } catch {
     return null;
@@ -1071,10 +1085,8 @@ function loadImport(
   if (info[4] !== "1") {
     return true;
   }
-  let url: string;
-  try {
-    url = (base === null ? new URL(info[0] ?? "") : new URL(info[0] ?? "", base)).href;
-  } catch {
+  const url = resolveURL(info[0] ?? "", base);
+  if (url === null) {
     return true;
   }
   const css = importedSheetReader?.(url, root) ?? null;
@@ -1483,7 +1495,7 @@ function buildStyloRules(sheet: CSSStyleSheet, parent: CSSRule | null, path: num
 /** A Stylo-backed rule whose cssText comes from Stylo. */
 class CSSStyloRule extends CSSRule {
   override get cssText(): string {
-    return this._styloSheet()?.ruleCssText(this._styloPath()) ?? "";
+    return styloRuleCssText(this);
   }
 }
 
@@ -1560,12 +1572,7 @@ function makeStyloRule(sheet: CSSStyleSheet, parent: CSSRule | null, path: numbe
       rule = new CSSLayerBlockRule(prelude, children());
       break;
     case "layer-statement":
-      rule = new CSSLayerStatementRule(
-        prelude
-          .split(",")
-          .map((name) => name.trim())
-          .filter(Boolean)
-      );
+      rule = new CSSLayerStatementRule(commaList(prelude));
       break;
     case "starting-style":
       rule = new CSSStartingStyleRule(children());
@@ -1605,14 +1612,6 @@ function setParentStyleSheet(rule: CSSRule, sheet: CSSStyleSheet): void {
 // owner returns one array-like Proxy over its backing list, and assigning to it or
 // changing it in place (push, splice, an index, length) checks each sheet and restyles.
 // The traps follow WebIDL's observable array exotic object.
-
-function adoptedSheetIndex(key: string | symbol): number {
-  if (typeof key !== "string") {
-    return -1;
-  }
-  const index = Number(key);
-  return index >>> 0 === index && index !== 0xffffffff && String(index) === key ? index : -1;
-}
 
 function adoptedSheetTypeError(): TypeError {
   return new TypeError(
@@ -1671,7 +1670,7 @@ function setAdoptedSheetsLength(list: CSSStyleSheet[], value: unknown): boolean 
 
 const adoptedSheetsHandler: ProxyHandler<CSSStyleSheet[]> = {
   set(list, key, value) {
-    const index = adoptedSheetIndex(key);
+    const index = arrayIndex(key);
     if (index !== -1) {
       return setAdoptedSheet(list, index, value);
     }
@@ -1681,7 +1680,7 @@ const adoptedSheetsHandler: ProxyHandler<CSSStyleSheet[]> = {
     return Reflect.set(list, key, value);
   },
   defineProperty(list, key, descriptor) {
-    const index = adoptedSheetIndex(key);
+    const index = arrayIndex(key);
     const isLength = key === "length";
     if (index === -1 && !isLength) {
       return Reflect.defineProperty(list, key, descriptor);
@@ -1703,7 +1702,7 @@ const adoptedSheetsHandler: ProxyHandler<CSSStyleSheet[]> = {
       : setAdoptedSheet(list, index, descriptor.value);
   },
   deleteProperty(list, key) {
-    const index = adoptedSheetIndex(key);
+    const index = arrayIndex(key);
     if (index !== -1) {
       if (index !== list.length - 1) {
         return false;
@@ -1860,8 +1859,9 @@ function endOfCssStatement(cssText: string, start: number): number {
   return index;
 }
 
-function parseMediaList(mediaText: string): string[] {
-  return mediaText
+/** A comma-separated list (a media list, layer names), trimmed and without empty items. */
+function commaList(text: string): string[] {
+  return text
     .split(",")
     .map((medium) => medium.trim())
     .filter(Boolean);
