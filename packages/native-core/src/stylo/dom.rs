@@ -6,6 +6,7 @@
 //! Stylo's element data and the traversal bits. Tree links come straight from the
 //! store. Adapted from Blitz's `blitz-dom/src/stylo/dom.rs` (MIT OR Apache-2.0).
 
+use std::borrow::Cow;
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -189,6 +190,14 @@ impl StyNode {
         }
     }
 
+    /// The value of the attribute `name` (in no namespace).
+    pub(crate) fn attr(&self, name: &LocalName) -> Option<&str> {
+        self.attrs
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+    }
+
     pub(crate) fn is_styled(&self) -> bool {
         self.element_data()
             .is_some_and(|d| d.styles.get_primary().is_some())
@@ -339,12 +348,8 @@ impl<'a> SN<'a> {
     fn is_elem(&self) -> bool {
         self.0.el.is_some()
     }
-    fn attr(&self, name: &str) -> Option<&'a str> {
-        self.sty()
-            .attrs
-            .iter()
-            .find(|(n, _)| &**n == name)
-            .map(|(_, v)| v.as_str())
+    fn attr(&self, name: &LocalName) -> Option<&'a str> {
+        self.sty().attr(name)
     }
 }
 
@@ -486,34 +491,13 @@ impl selectors::Element for SN<'_> {
         false
     }
     fn prev_sibling_element(&self) -> Option<Self> {
-        let mut node = self.prev_sibling();
-        while let Some(n) = node {
-            if n.is_elem() {
-                return Some(n);
-            }
-            node = n.prev_sibling();
-        }
-        None
+        std::iter::successors(self.prev_sibling(), TNode::prev_sibling).find(SN::is_elem)
     }
     fn next_sibling_element(&self) -> Option<Self> {
-        let mut node = self.next_sibling();
-        while let Some(n) = node {
-            if n.is_elem() {
-                return Some(n);
-            }
-            node = n.next_sibling();
-        }
-        None
+        std::iter::successors(self.next_sibling(), TNode::next_sibling).find(SN::is_elem)
     }
     fn first_element_child(&self) -> Option<Self> {
-        let mut node = self.first_child();
-        while let Some(n) = node {
-            if n.is_elem() {
-                return Some(n);
-            }
-            node = n.next_sibling();
-        }
-        None
+        std::iter::successors(self.first_child(), TNode::next_sibling).find(SN::is_elem)
     }
     fn is_html_element_in_html_document(&self) -> bool {
         self.sty().ns == ns!(html) && self.store().is_html_document
@@ -585,7 +569,7 @@ impl selectors::Element for SN<'_> {
     fn is_link(&self) -> bool {
         self.sty().ns == ns!(html)
             && matches!(self.sty().local, local_name!("a") | local_name!("area"))
-            && self.attr("href").is_some()
+            && self.attr(&local_name!("href")).is_some()
     }
     fn is_html_slot_element(&self) -> bool {
         self.sty().ns == ns!(html) && self.sty().local == local_name!("slot")
@@ -898,14 +882,10 @@ impl<'a> TElement for SN<'a> {
         if ns.0 != ns!() {
             return None;
         }
-        self.sty()
-            .attrs
-            .iter()
-            .find(|(name, _)| *name == attr.0)
-            .map(|(_, value)| value.clone())
+        self.sty().attr(&attr.0).map(str::to_owned)
     }
     fn lang_attr(&self) -> Option<style::selector_parser::AttrValue> {
-        self.attr("lang").map(Into::into)
+        self.attr(&local_name!("lang")).map(Into::into)
     }
     fn match_element_lang(
         &self,
@@ -914,20 +894,20 @@ impl<'a> TElement for SN<'a> {
     ) -> bool {
         // The language of the nearest element with a lang attribute.
         let own = match override_lang {
-            Some(lang) => lang.map(|l| l.to_string()),
+            Some(lang) => lang.map(|l| Cow::Owned(l.to_string())),
             None => {
                 let mut found = None;
                 let mut current = Some(*self);
                 while let Some(el) = current {
-                    if let Some(lang) = el.attr("lang") {
-                        found = Some(lang.to_owned());
+                    if let Some(lang) = el.attr(&local_name!("lang")) {
+                        found = Some(Cow::Borrowed(lang));
                         break;
                     }
                     current = TElement::traversal_parent(&el);
                 }
                 // Without a lang attribute, the meta-set language of the document.
                 if found.is_none() && self.store().content_language.is_some() {
-                    found = self.store().element_language(self.0.id).map(str::to_owned);
+                    found = self.store().element_language(self.0.id).map(Cow::Borrowed);
                 }
                 found
             }
@@ -938,9 +918,11 @@ impl<'a> TElement for SN<'a> {
         if own.is_empty() || value.is_empty() {
             return false;
         }
-        let (own, wanted) = (own.to_ascii_lowercase(), value.to_ascii_lowercase());
-        own == wanted
-            || (own.starts_with(&wanted) && own.as_bytes().get(wanted.len()) == Some(&b'-'))
+        // `own` is `value` or starts with it and `-`, ignoring ASCII case.
+        let (own, wanted) = (own.as_bytes(), value.as_bytes());
+        own.len() >= wanted.len()
+            && own[..wanted.len()].eq_ignore_ascii_case(wanted)
+            && own.get(wanted.len()).is_none_or(|b| *b == b'-')
     }
     fn is_html_document_body_element(&self) -> bool {
         self.sty().local == local_name!("body")

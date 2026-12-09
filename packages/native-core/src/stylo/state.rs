@@ -43,12 +43,6 @@ pub(super) fn derive_from_attrs(
     url: &UrlExtraData,
     quirks: QuirksMode,
 ) -> (bool, bool) {
-    fn value(sty: &StyNode, name: LocalName) -> Option<&str> {
-        sty.attrs
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, v)| v.as_str())
-    }
     let redo = |name: LocalName| changed.is_none_or(|c| c.iter().any(|n| n.0 == name));
     let svg = sty.ns == ns!(svg);
     let mut blocks_changed = (false, false);
@@ -66,18 +60,18 @@ pub(super) fn derive_from_attrs(
         sty.cell_style = cell_style;
     }
     if redo(local_name!("id")) {
-        sty.id = value(sty, local_name!("id")).map(Atom::from);
+        sty.id = sty.attr(&local_name!("id")).map(Atom::from);
     }
     if redo(local_name!("class")) {
         let mut classes = std::mem::take(&mut sty.classes);
         classes.clear();
-        if let Some(value) = value(sty, local_name!("class")) {
+        if let Some(value) = sty.attr(&local_name!("class")) {
             classes.extend(value.split_ascii_whitespace().map(Atom::from));
         }
         sty.classes = classes;
     }
     if redo(local_name!("style")) {
-        sty.style_attr = value(sty, local_name!("style")).map(|value| {
+        sty.style_attr = sty.attr(&local_name!("style")).map(|value| {
             let block = parse_style_attribute(
                 &carry_unsupported(value),
                 url,

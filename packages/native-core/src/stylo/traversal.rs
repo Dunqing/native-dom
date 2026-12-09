@@ -30,9 +30,8 @@ impl RecalcStyle<'_> {
         const PER_SIDE: usize = 2;
         // A visited previous sibling means a broad restyle: the traversal inserted it
         // already, and the siblings after this element still have hints.
-        if selectors::Element::prev_sibling_element(&el)
-            .is_some_and(|s| s.sty().traversed.load(Ordering::Relaxed) == self.stamp)
-        {
+        let first_prev = selectors::Element::prev_sibling_element(&el);
+        if first_prev.is_some_and(|s| s.sty().traversed.load(Ordering::Relaxed) == self.stamp) {
             return;
         }
         let depth = context.thread_local.current_dom_depth;
@@ -71,7 +70,7 @@ impl RecalcStyle<'_> {
         };
         let prev = |s: &SN<'dom>| selectors::Element::prev_sibling_element(s);
         let next = |s: &SN<'dom>| selectors::Element::next_sibling_element(s);
-        for sibling in walk(prev(&el), prev).chain(walk(next(&el), next)) {
+        for sibling in walk(first_prev, prev).chain(walk(next(&el), next)) {
             offer(sibling);
         }
     }
