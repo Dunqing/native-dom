@@ -124,7 +124,12 @@ profile says otherwise.
   12% more JS bytes per op, but its GC time falls by about 76%: the ephemerons
   cost the collector more than the bytes. Long-lived declarations
   (`element.style`, `rule.style`) keep the WeakMap, as the field would stay
-  with them.
+  with them. Static node lists (`querySelectorAll`) do the same, and live
+  lists, which a node keeps, keep the WeakMap. A `FinalizationRegistry`
+  registration costs more still (about 650 ns, mostly in GC), so static lists
+  made in one task at one mutation version share their pins' registration
+  (`TreeLinks.pinForList`, [`node-lifetime.md`](node-lifetime.md#counted-pins)):
+  a one-match `querySelectorAll` went from about 1.4 µs to 0.45 µs.
 - **Iterate a collection behind its Proxy.** `Array.prototype.values` and
   `forEach` read every index through the Proxy's traps, which made iterating
   `childNodes` about 9x slower than the collection's own iterator, so

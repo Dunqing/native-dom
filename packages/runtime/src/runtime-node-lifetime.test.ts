@@ -92,6 +92,23 @@ describe("node lifetime", () => {
     expect(reclaim()).toBeGreaterThanOrEqual(6);
   });
 
+  it("keeps only its own pin group's trees for a list held through a query loop", async () => {
+    const { host, reclaim } = setup();
+    const trees = Array.from({ length: 200 }, (_, n) => `<p><b data-n=${n}></b></p>`).join("");
+    host.innerHTML = `<i>kept</i>${trees}`;
+    // Lists made in one task at one mutation version share their pins, up to 64 lists.
+    const kept = host.querySelectorAll("i");
+    for (let n = 0; n < 200; n++) {
+      expect(host.querySelectorAll(`[data-n="${n}"]`)).toHaveLength(1);
+    }
+    host.innerHTML = "";
+    await collect();
+    // The trees of the 63 lists that share `kept`'s group stay while it lives.
+    expect(reclaim()).toBeGreaterThanOrEqual((200 - 63) * 2);
+    expect(reclaim()).toBe(0);
+    expect(kept[0]!.textContent).toBe("kept");
+  });
+
   it("collects a dropped document whose selection has a range", async () => {
     // The live range registry held each range's slot, which reaches its document and the
     // document's selection range: a cycle through the registry that kept every such

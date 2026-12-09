@@ -135,7 +135,7 @@ appended slots keep Smi ids.
 | `#selectorFocusIds`, web animation targets, control and custom states, shadow sheet owners                                               | taken from wrappers                                                                                                                                                                                                                                                                                                                                              |
 | `#selectorTargetId`                                                                                                                      | native pins `:target`                                                                                                                                                                                                                                                                                                                                            |
 | live ranges, `NodeIterator`                                                                                                              | native: live boundaries and iterator nodes pin their subtree                                                                                                                                                                                                                                                                                                     |
-| static node lists (`NodeIdRange`, id arrays)                                                                                             | `pin` while the list lives; the list also holds its context node's wrapper (below)                                                                                                                                                                                                                                                                               |
+| static node lists (`NodeIdRange`, id arrays)                                                                                             | `pin` while the list's pin group lives; the list also holds its context node's wrapper (below)                                                                                                                                                                                                                                                                   |
 | lazy event paths (`lazyEventPaths`)                                                                                                      | `pin` per dispatch, when it skips wrappers                                                                                                                                                                                                                                                                                                                       |
 | `upgradeCustomElementsInSubtree`, define()'s upgrade candidates, `_formControlIds`, construction stack id                                | `pin` before user code runs, until the next microtask checkpoint                                                                                                                                                                                                                                                                                                 |
 | query, `closest`, `matches`, `contains`, `compareDocumentPosition` and tag name caches; live collections' `#cachedIds`; `ancestorIdSets` | gated on the mutation or tree version. A freed node was removed, which changed the version, and nodes reachable from a held node are never freed. Ids never repeat, so equality checks can't alias.                                                                                                                                                              |
@@ -261,10 +261,14 @@ per held chunk next to the bits, allocated when the chunk's first node is pinned
 pin bit is set while the count is above zero. A count that reaches 65535 stays, so the node
 stays pinned for good. Holders release their pins in two ways:
 
-- **Collected holders.** A static list pins its ids with `pinWhileAlive`, which registers
-  the list in a `FinalizationRegistry` with its ids (a `NodeIdRange` stays valid: a
-  published query result is never written again). Once the list is collected, its ids are
-  unpinned.
+- **Collected holders.** A static list pins its ids with `pinForList` into a pin group,
+  which the list holds and which is registered in a `FinalizationRegistry` with the id lists
+  it pinned (a `NodeIdRange` stays valid: a published query result is never written again).
+  Once every list of the group is collected, its ids are unpinned. The lists made in one
+  task at one mutation version share a group, up to 64 id lists, and a result range that
+  repeated queries share is pinned once: a registration per list was about 650 ns of a
+  1.1 µs one-match `querySelectorAll`. A list then keeps the nodes of the other lists of its
+  group pinned until it is collected, and with them the trees they are removed in.
 - **Brief pins.** Id loops that run user code before wrapping, a custom element
   constructor's element, and a lazy event path's skipped ancestors pin with `pinBriefly`:
   the ids are unpinned at the next microtask checkpoint. No microtask runs while the

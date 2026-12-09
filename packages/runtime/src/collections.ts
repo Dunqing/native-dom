@@ -37,6 +37,35 @@ let collectionHandler: ProxyHandler<NodeCollection<Node>>;
 /** A node's document, which `Node` keeps protected; a document's is itself. */
 type NodeWithDocument = { readonly [NODE_DOCUMENT]: Document };
 
+// A base class whose constructor returns its argument, so that a subclass adds its private
+// field to that object (here, a Proxy) instead of a new one.
+class ReturnArgument {
+  constructor(value: object) {
+    return value;
+  }
+}
+
+// A static list's collection behind its Proxy, as a private field of the Proxy itself.
+// querySelectorAll makes one list per call, and a WeakMap entry was most of the cost of a
+// short result, plus an ephemeron for every GC to trace. The field costs more bytes than the
+// entry (docs/design/performance.md), so live lists, which a node keeps for its lifetime,
+// keep the WeakMap. A private brand check runs no trap, so a Proxy around the Proxy or an
+// object inheriting from it still isn't a list.
+class StaticListProxy extends ReturnArgument {
+  readonly #collection: NodeCollection<Node>;
+
+  constructor(proxy: object, collection: NodeCollection<Node>) {
+    super(proxy);
+    this.#collection = collection;
+  }
+
+  static collectionOf(value: unknown): NodeCollection<Node> | undefined {
+    return typeof value === "object" && value !== null && #collection in value
+      ? (value as StaticListProxy).#collection
+      : undefined;
+  }
+}
+
 /**
  * The live or static list of nodes behind NodeList and HTMLCollection, which
  * share it but are separate interfaces: neither is an instance of the other, and
@@ -74,6 +103,9 @@ export class NodeCollection<T extends Node = Node> {
   readonly #treeOnly: boolean;
   readonly #uncached: boolean;
   readonly #setIndex: ((index: number, value: unknown) => void) | null;
+  /** A static list's pins (TreeLinks.pinForList): never read, only held for its lifetime. */
+  // oxlint-disable-next-line eslint/no-unused-private-class-members
+  readonly #pins: object | null;
   /** `keep`: never read, only held for the list's lifetime. */
   // oxlint-disable-next-line eslint/no-unused-private-class-members
   readonly #keep: object | null;
@@ -90,13 +122,14 @@ export class NodeCollection<T extends Node = Node> {
       this.#range = ids;
       this.#ids = EMPTY_IDS;
       // A static list keeps its nodes, wrapped or not, as long as it lives.
-      document._links.pinWhileAlive(this, ids);
+      this.#pins = document._links.pinForList(ids, document._mutationVersion());
     } else {
       this.#range = null;
       this.#ids = ids;
-      if (typeof ids !== "function") {
-        document._links.pinWhileAlive(this, ids);
-      }
+      this.#pins =
+        typeof ids === "function"
+          ? null
+          : document._links.pinForList(ids, document._mutationVersion());
     }
     this.#isList = this instanceof NativeNodeList;
     this.#namedItemMode = this.#isList ? "none" : (options?.namedItemMode ?? "first");
@@ -112,7 +145,11 @@ export class NodeCollection<T extends Node = Node> {
     // One handler for every list: a handler per list was a closure and an object each.
     const proxy = new Proxy(this, collectionHandler as ProxyHandler<NodeCollection<T>>);
     this.#proxy = proxy;
-    collectionTargets.set(proxy, this);
+    if (typeof ids === "function") {
+      collectionTargets.set(proxy, this);
+    } else {
+      new StaticListProxy(proxy, this as unknown as NodeCollection<Node>);
+    }
     return proxy;
   }
 
@@ -122,7 +159,9 @@ export class NodeCollection<T extends Node = Node> {
     if (value !== null && typeof value === "object" && #range in value) {
       target = value;
     } else {
-      target = collectionTargets.get(value) as NodeCollection<T> | undefined;
+      target = (collectionTargets.get(value) ?? StaticListProxy.collectionOf(value)) as
+        | NodeCollection<T>
+        | undefined;
     }
     if (target === undefined || target.#isList !== list) {
       throw new TypeError("Illegal invocation");
@@ -686,7 +725,10 @@ const collectionTargets = new WeakMap<object, NodeCollection<Node>>();
  * or name (an option with id "remove") would otherwise throw.
  */
 export function defineCollectionMembers(collection: object, members: PropertyDescriptorMap): void {
-  Object.defineProperties(collectionTargets.get(collection) ?? collection, members);
+  Object.defineProperties(
+    collectionTargets.get(collection) ?? StaticListProxy.collectionOf(collection) ?? collection,
+    members
+  );
 }
 
 const HTML_NAMESPACE_URI = "http://www.w3.org/1999/xhtml";

@@ -53,14 +53,33 @@ function isIdRange(ids: PinnedIds): ids is IdRange {
 }
 
 /**
- * The holders `pinWhileAlive` registered, for every store. One registry for the process,
+ * The pin groups `pinForList` registered, for every store. One registry for the process,
  * never collected itself: with a registry per store, collected with its document while
  * its entries were due, every registry's cleanup in the process stopped for good about
  * half the time under CPU load (Node 22.23, runtime-node-lifetime.test.ts).
  */
-const pinHolders = new FinalizationRegistry<{ links: TreeLinks; ids: PinnedIds }>(
-  ({ links, ids }) => links.unpinAll(ids)
+const pinHolders = new FinalizationRegistry<{ links: TreeLinks; ids: Set<PinnedIds> }>(
+  ({ links, ids }) => {
+    for (const list of ids) {
+      links.unpinAll(list);
+    }
+  }
 );
+
+/**
+ * The pins static lists share: the lists made in one task at one mutation version (a
+ * selector generator's queries, a test's reads between two updates) hold one group, which is
+ * registered once and pins each id list once; its ids are unpinned once every one of those
+ * lists is collected. A registration per list was most of a short querySelectorAll. A
+ * group takes a bounded number of lists, so a long loop of queries in one task doesn't keep
+ * every earlier result pinned while its last list lives.
+ */
+const LISTS_PER_PIN_GROUP = 64;
+
+interface PinGroup {
+  /** The id lists the group pinned, each once: at most `LISTS_PER_PIN_GROUP`. */
+  readonly ids: Set<PinnedIds>;
+}
 
 export class TreeLinks {
   readonly #native: LinkSource;
@@ -76,6 +95,13 @@ export class TreeLinks {
   /** Lists `pinBriefly` pinned, unpinned at the next microtask checkpoint. */
   #unpinSoon: PinnedIds[] = [];
   #flushQueued = false;
+  /**
+   * The group static lists join (`pinForList`) until the mutation version changes, it is
+   * full or the next microtask checkpoint: until then it stays pinned even if its lists are
+   * gone, and after that only its lists keep it.
+   */
+  #listGroup: PinGroup | null = null;
+  #listGroupVersion = -1;
   /** False when the runtime gave no chunk (no external buffers): every read misses. */
   #available = true;
 
@@ -106,7 +132,7 @@ export class TreeLinks {
 
   /**
    * Marks `id` as kept by the runtime without a wrapper, counted: each `pin` needs an `unpin`
-   * (or a holder collected after `pinWhileAlive`) before native-core may free the node. A
+   * (or a pin group collected after `pinForList`) before native-core may free the node. A
    * slot whose count saturates stays pinned.
    */
   pin(id: number): void {
@@ -201,15 +227,32 @@ export class TreeLinks {
   }
 
   /**
-   * Pins `ids` while `holder` (a static node list, an event path) lives: they are unpinned
-   * once it is collected.
+   * Pins a static list's `ids` (at the document's mutation `version`) in the current group,
+   * which the list keeps for its lifetime: the ids are unpinned once every list of the group
+   * is collected. Returns null when nothing was pinned.
    */
-  pinWhileAlive(holder: object, ids: PinnedIds): void {
+  pinForList(ids: PinnedIds, version: number): object | null {
     if (this.#held.length === 0 || ids.length === 0) {
-      return;
+      return null;
     }
-    this.pinAll(ids);
-    pinHolders.register(holder, { links: this, ids });
+    let group = this.#listGroup;
+    if (
+      group === null ||
+      this.#listGroupVersion !== version ||
+      group.ids.size >= LISTS_PER_PIN_GROUP
+    ) {
+      group = { ids: new Set() };
+      this.#listGroup = group;
+      this.#listGroupVersion = version;
+      pinHolders.register(group, { links: this, ids: group.ids });
+      this.#scheduleFlush();
+    }
+    // Repeated queries at one version share their result range.
+    if (!group.ids.has(ids)) {
+      group.ids.add(ids);
+      this.pinAll(ids);
+    }
+    return group;
   }
 
   /**
@@ -233,6 +276,7 @@ export class TreeLinks {
   }
 
   readonly #flush = (): void => {
+    this.#listGroup = null;
     try {
       const soon = this.#unpinSoon;
       if (soon.length !== 0) {
