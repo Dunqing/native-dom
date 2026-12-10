@@ -1,0 +1,21 @@
+{
+  "task": "t569",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "sha": "ee42bb5",
+  "wip_branch": "wip/perf-2-t569",
+  "gate": "research only (no code change kept): pnpm -w fmt and docs:links pass",
+  "summary": [
+    "native-dom's own realm setup allocates ~5.6 MB and keeps ~2.7 MB per realm. It is spread over ~11,300 closures, 5,600 accessor pairs, 3,300 contexts and 2,600 maps; no module-scope table is over 6 KB. No native (Rust) memory is left after teardown: RSS is flat over 200 realms.",
+    "End-to-end bound (research/t569/scripts/ballast.cjs, a preload that doubles that cost per vm context): Preact peak median 1132 -> 1451 MB over 6 shuffled rounds; base-ui-solid bus100 mean PSS 1757 -> 1997 MB and peak +~600 MB. Per MB, kept bytes cost ~3x more than garbage. Removing all of native-dom's per-realm cost would still leave base-ui-solid far above Chromium. On Preact it is the margin to Chromium (1132 vs 1085 MB).",
+    "The largest single item, the CSS style accessors, was rewritten (research/t569/patches/css-accessors.diff): setup allocation -5% (5645 -> 5400 KB per realm), kept size unchanged. Scaled from the bound, that is ~6 MB of Preact peak, below its +/-100 MB noise, so it isn't applied.",
+    "The only lever big enough is structural: lazy per-realm interface installation, as V8 does for Chromium's interface templates. It would rework how the runtime bundle is evaluated (weeks). Its upper bound is the whole cost above.",
+    "Outside t569's files: ~0.9 MB/realm of garbage is setupVM/installWindowGlobals' global copy in packages/vitest/src/node/environment.ts."
+  ],
+  "gotchas": [
+    "pnpm -w fmt:fix reformats files across the repository, including realm.ts and other tasks' research dirs. Revert those before committing.",
+    "A Node harness that imports the vitest dist's environment chunk needs --experimental-vm-modules; otherwise vm.Module is undefined at installRealmNamespaces.",
+    "bench:real:setup for base-ui-solid and preact took only a few minutes in this container."
+  ]
+}
