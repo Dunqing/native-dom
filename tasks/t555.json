@@ -9,7 +9,7 @@
   "model": null,
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydcUumB7iNUWTXsPWL5",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User, 2026-12-10 ~08:15, quoted: \"yes, queue the size measurement\".",
