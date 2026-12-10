@@ -1,0 +1,18 @@
+{
+  "id": "t554",
+  "title": "docs: NODE_COMPILE_CACHE tip in migration.md",
+  "depends_on": [],
+  "files": [
+    "docs/migration.md"
+  ],
+  "brief": "Add a short tip to docs/migration.md 'Speed settings' (next to the --maxWorkers tip from 1f208a5) telling users they can set NODE_COMPILE_CACHE to a cache directory to cut browser-mode CPU. Facts you may state (measured; cite nothing internal in the doc): on a 4-vCPU Linux machine with Node 22, NODE_COMPILE_CACHE cut native-dom browser-mode CPU by about 6-7% on Preact and Umbraco.UI (t552, results/t552-a1.json on the board, main 1f208a5, Vitest 5.1.2; t551 measured 6-8%). It caches Node's compiled code for Vitest's worker modules and dependencies loaded through Node, so a fresh worker per test file compiles less. Vitest turns compile caching off with V8 coverage (its pool disables it for the v8 provider), so the tip doesn't help coverage runs with the v8 provider. Don't claim Vitest enables it automatically for browser mode (it doesn't; an unreleased upstream change, vitest#12135, enables a temporary cache only for Linux forks-pool runs and skips browser mode) and don't mention unreleased Vitest versions. Don't claim a Node-mode gain unless you measure one (you need not). Mention a persistent directory (e.g. one CI caches) works best and an empty cache costs a little on the first run, only if you can say it without numbers we don't have. Keep it to 2-4 sentences matching the surrounding style. Check the existing docs for anything that contradicts it (e.g. a statement about compile caches or code cache in docs/ or README); if so, report blocked with the conflict instead of rewriting. Docs-only gate per AGENTS.md: pnpm -w fmt and pnpm -w docs:links. No /code-review. Land on main (rebase on latest main, push). Commit message per writing-commits-and-prs, e.g. 'docs(migration): suggest NODE_COMPILE_CACHE for browser mode'. Author/committer Dunqing (identity from git log; don't type the email: a privacy plugin refuses it). Put the exact landed text in your result summary. Skills: writing-commits-and-prs.",
+  "model": null,
+  "effort": "low",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User, 2026-12-10 ~05:15, quoted: \"queue the NODE_COMPILE_CACHE tip\".",
+  "blocked_by": null,
+  "archived": false
+}
