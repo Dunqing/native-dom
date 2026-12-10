@@ -1,0 +1,23 @@
+{
+  "task": "t555",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "fff0261",
+  "finding": "negative (small gain): @vitest/browser is ~half of inline compile and ~50-60% of inlined bytes, but moving it onto Node's loader saves only ~9-10 ms/file by default (1.5-2.5% CPU) and ~12-16 ms/file with NODE_COMPILE_CACHE (2-4%); most of that is Vite's inline sourcemap comment (79% of inlined bytes, ~half of compile). axe-core is not inlined: Node's ESM loader loads it from the pre-bundled deps.",
+  "gate": "Research only, no change to main; no gate run. Data and scripts on wip/perf-2-t555 (fff0261), research/t555/NOTES.md.",
+  "summary": {
+    "setup": "main 6d18f2f, release --features layout binding md5 9fbe4bee408d524692911e26b2bd8fb2 (t551's), whole projects, default workers/isolation, Vitest module-evaluator patched to log id, code length, inline-sourcemap length and vm.runInThisContext ms per inlined module. Warm-up + 2 runs per project, totals within 1%. Pass counts as t551.",
+    "preact": "105 files; per file 37.6 modules, 1941 KB (79% inline sourcemap), 33.7 ms compile: @vitest/browser(+playwright) 5 modules 932 KB 14.9 ms (48% of bytes); project source 22.6 modules 581 KB 9.7 ms; native-dom dist 10 modules 424 KB 9.1 ms; other node_modules 4 KB; vitest-browser-* none; pre-bundled deps none. Run: 3951 modules, 199 MB.",
+    "umbraco_ui": "87 files; per file 57.1 modules, 1646 KB, 31.6 ms compile: @vitest/browser 5 modules 963 KB 15.2 ms (59%); native-dom dist 10 modules 438 KB 8.7 ms; project source 39.3 modules 233 KB 7.2 ms; vitest-browser-lit 1.9 modules 8 KB 0.3 ms; @oxc-project/runtime helper 4 KB; pre-bundled deps none. Run: 4968 modules, 140 MB.",
+    "axe_core": "Not inlined. A Node load hook on one Umbraco.UI file shows Node's ESM loader loading .vite/vitest/<hash>/deps/axe-core.js (1.27 MB) and Lit's chunks once per worker. t551 NOTES' 'axe-core parsed through the inline path' is wrong; its cost is Node ESM compile/eval, which NODE_COMPILE_CACHE covers.",
+    "sourcemaps": "Fresh-process compile of the dumped inlined code, median of 7: @vitest/browser 20.3/17.2 ms full vs 11.0/7.5 without the inline sourcemap comment vs 4.3/4.8 with V8 cached data (Preact/Umbraco.UI); native-dom dist 6.3/9.2 vs 5.0/3.7 vs 2.2/2.2.",
+    "share_of_t551_gain": "Apportioning t551's vcc gain (23.8 / 36.2 ms/file) by in-run compile share: @vitest/browser ~10.5 / ~17 ms/file (~2.7% / ~2.6% CPU); native-dom dist ~6.5 / ~10 (~1.6%); project source ~7 / ~8; vitest-browser-* 0 / ~0.4 (<0.1%). +-30%.",
+    "recommendation": "Moving @vitest/browser onto Node's loader: ~1.5-2.5% CPU default, ~2-4% with NCC, plus unmeasured RPC savings (~950 KB served per file). Needs a worker resolve hook for the vitest/browser alias and a shim for import.meta.env (context.js prettyDOM). native-dom's own dist adds ~1%. Don't move vitest-browser-* (negligible, and user-installed per decisions.md 2026-12-09). A possibly cheaper lever, upstream and unmeasured end to end: Vitest/Vite not attaching inline sourcemaps to inlined node_modules files that have none."
+  },
+  "gotchas": [
+    "Preact's Vitest 5.0.0 calls getVmInlineScript(module.id, ...) while 5.1.x passes the environment name first; a patch of module-evaluator.js has to match both.",
+    "Vite's inline sourcemap comment is ~79% of what the module evaluator compiles in browser mode; size censuses that read code.length overstate code by ~5x.",
+    "Backgrounding a `mkdir -p logs && (...) &` chain races a parallel job writing into logs/: create the directory first."
+  ],
+  "wip_branch": "wip/perf-2-t555 (tip fff0261)"
+}
