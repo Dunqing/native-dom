@@ -9,7 +9,7 @@
   "model": null,
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydaqv1WMqfdJT3bo1UE",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User, 2026-12-10 ~09:40-10:00, quoted: \"we need to find ultmiate solution to solve it.\", \"can we study the way Chromium does only for those browser tests? 1. keep one native-dom instance, and reset every test?\", \"But reuseWorkers has side effects, whereas a real browser does not.\", \"yes, queue the spike\"",
