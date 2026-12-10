@@ -1,0 +1,18 @@
+{
+  "id": "t563",
+  "title": "Vitest PR: skip inline sourcemaps for inlined node_modules modules",
+  "depends_on": [],
+  "files": [
+    "Dunqing/vitest fork: wip/perf-2-t563 and the PR branch only"
+  ],
+  "brief": "Prepare an upstream Vitest PR, per the user's 2026-12-10 decision ('if change is small. i prefet to send a PR.'). The change: when Vitest's server inlines a module from node_modules (processResultSource and its callers; check upstream main, since the code may have moved since 5.1.0), don't append Vite's inline sourcemap. The user's own source keeps its maps. Evidence: t562 (Dunqing/native-dom wip/perf-2-t562, research/t562/scripts/patch-vitest.cjs and its notes) measured Preact in the vmThreads pool at peak -5% and wall -2%, with pass counts unchanged.\nSteps:\n(1) Work in the Dunqing/vitest fork on a branch from the latest upstream vitest-dev/vitest main. Fetch upstream with a bounded depth.\n(2) Check upstream for existing issues and PRs about inline sourcemaps, node_modules or vm pool memory (gh api search/issues), and read CONTRIBUTING.md for any issue-first rule or required PR format.\n(3) Decide the scope so it's safe: limited to the vm pools, behind an option, or the default. Prefer the smallest change maintainers are likely to accept, and justify the choice. Don't match linked local packages: use the resolved real path, and only real node_modules paths. Check whether Vite chains a dependency's own sourcemap in this path. If it does, dropping it loses mapping to library sources, so say so and scope accordingly.\n(4) Add a test in Vitest's own test suite that covers the behavior, plus any docs change if an option is added.\n(5) Run the checks Vitest's CI runs for the touched packages: lint, typecheck, and the relevant test projects. Then run /code-review at medium effort on the diff, fix must-fix findings, rerun the checks, and review the fix diff once more.\n(6) Re-measure once with the actual change, using t562's Preact recipe or a smaller reproduction, so the PR states real numbers on a named machine and commit.\n(7) Push the branch to the Dunqing/vitest fork. Don't open the PR. Write status 'blocked' with the exact plan: fork branch and SHA, base, the full PR title and body following writing-commits-and-prs and Vitest's PR template, and anything else to post. The user approves the PR in this worker's own session, because relayed approvals can't open PRs here.\nCommit as Dunqing (GIT_AUTHOR_*/GIT_COMMITTER_* from git log --author=Dunqing in the fork, never typing the email), and check %an/%cn before pushing. This worker also needs add_repo Dunqing/vitest with access \"push\". Skills: writing-commits-and-prs, gh. Report to the coordinator (session_018ogydaHNvHYovK72GPGQVi).",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t563",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
