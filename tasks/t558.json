@@ -8,10 +8,10 @@
   "brief": "Run t556's chain2 B1 measurement on base-ui-solid and report the numbers; t556's worker (session_018ogydaqv1WMqfdJT3bo1UE) interprets them. Check out wip/perf-2-t556 at c5ec805 and follow research/t556/RUN.md exactly: setup, release build with layout, the three installs ndA/ndB/ndG from one build, and link-pw.sh including base-ui-solid's Chromium rev 1254. Do not change the scripts or the method. If something in RUN.md fails, fix only what is needed to run it, note it, and report it as a gotcha. Then run: T556_SIDES=\"ndA ndR ndM ndG\" bash research/t556/scripts/bm2.sh research/t556/data/mem time 1 2 base-ui-solid . It takes about 35 min; run it in the background with a long timeout, and run nothing else CPU-heavy while it runs. Results go to research/t556/data/mem (bm.jsonl, *.json, *.realm.jsonl). Create branch wip/perf-2-t556-mem-bus from c5ec805, git add -f research/t556/data/mem, commit and push. Run summarize.mjs per RUN.md and put its memSummary output (peak memory per side and heapUsed after GC per worker) in the result summary. The numbers compare only within this container; ndA is the reference. Send the summary and branch SHA to both the coordinator and t556 worker session_018ogydaqv1WMqfdJT3bo1UE (send_message). No gate: research data only, nothing lands on main. Commit as Dunqing (GIT_AUTHOR_*/GIT_COMMITTER_* from git log --author=Dunqing, never typing the email) and check %an/%cn before pushing.",
   "model": "sonnet",
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydc2wojJee6LZ6SSEtP",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t556-mem-bus",
   "approval": "User, 2026-12-10, quoted: \"actually we can split different benchmark in sepreate sessions with sonnet model\", \"go ahead, start them when t556 replies\"",
   "blocked_by": null,
   "archived": false
