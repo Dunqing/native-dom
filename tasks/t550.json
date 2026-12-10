@@ -9,7 +9,7 @@
   "model": null,
   "effort": "low",
   "status": "running",
-  "session": null,
+  "session": "session_018ogydchsrn3EdmswaU11ay",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User, 2026-12-10 ~01:50, quoted: \"yes, land the migration tip\" (adding t549's proposed text, results/t549-a1.json summary.migration_tip_proposal, to docs/migration.md).",
