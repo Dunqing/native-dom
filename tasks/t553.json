@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": "User, 2026-12-10 ~03:30, quoted: \"start a session in vitest repo to explore `NODE_COMPILE_CACHE` in the repo\".",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
