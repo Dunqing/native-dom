@@ -1,0 +1,26 @@
+{
+  "task": "t557",
+  "attempt": 2,
+  "status": "handoff",
+  "sha": "aed7878",
+  "gate": "n/a research",
+  "wip_branch": "wip/perf-2-t557",
+  "summary": [
+    "base-ui-solid root cause 1, fixed (8b93484): connectMainCommands opened one socket to the main process per realm and never closed it; its 'data' listener kept that file's module graph, VitestModuleEvaluator, user-event/testing-library and Document alive. Fix: close the socket when no call is pending. After a full GC a worker holds only the current realm. Attempt 1 was wrong: old realms were live, and no module is shared across realms.",
+    "base-ui-solid, 3 rounds: realm with fix 8805 MB peak (8309-9742), 152.0 s (1.05x pre-fix); pre-fix 9683 MB, 144.8 s; default 1995 MB, 201.1 s; Chromium 3075 MB, 192.3 s. Same pass counts. Preact/Umbraco.UI/VueUse, 8 rounds: fix neutral (no project commands), realm 1.9-2.3x default peak, below Chromium. Pass bar: 6 shuffles per suite, same pass counts fix vs pre-fix on all four suites.",
+    "Main remaining cause (diagnosis): V8 map retention (--retain-maps-for-n-gc, default 16) keeps dead realms alive through regular mark-compacts; a memory-reducing GC frees them (snapshot heap ~90 MB vs 1.0-1.5 GB after V8's own MCs). With --retain-maps-for-n-gc=0 (1 diagnostic run): base-ui-solid peak 6396 MB, 138.6 s. Ruled out: compilation cache (Vitest already sets the flag), module depth, timers, weak-callback chains, floating garbage.",
+    "vm.measureMemory eager (mm:3/mmS:3) livelocks a worker inside V8's mark-compact (CppHeap::AdvanceTracing, gdb), with the main thread blocked on cppgc's process mutex: dropped. Forced-GC levers dropped.",
+    "Also: realms keep the worker's pattern evaluator now (the native core held the newest finished realm); @vitest/browser context.js leaks one BroadcastChannel/MessagePort per realm (doesn't pin realms). No go yet against the 1.2x bar."
+  ],
+  "gotchas": [
+    "A WeakRef probe keeps its target alive via V8's weak_refs_keep_during_job until a task boundary; use FinalizationRegistry or count rounds with loop turns.",
+    "Heap snapshots run a memory-reducing GC that ignores map retention, so a snapshot can't show what a regular mark-compact keeps.",
+    "Snapshots from 3 workers at once OOM on base-ui-solid: use a lock file or --maxWorkers=1 (bm3.sh T557_ARGS).",
+    "pnpm -w fmt:fix reformats unrelated research dirs; stage paths explicitly."
+  ],
+  "next": [
+    "Route (b): find which retained maps have a live constructor but a realm prototype (worker-context or native-core constructors with realm prototypes) and avoid the pattern in native-dom.",
+    "Time route (a), --retain-maps-for-n-gc=0, in 8 rounds with an A/A on all four suites as evidence for a Vitest upstream proposal (issue #11398; setupVmWorker already sets --no-compilation-cache). Upstream text needs the user's approval.",
+    "Optionally close a realm's BroadcastChannels at teardown."
+  ]
+}
