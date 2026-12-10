@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t559",
   "approval": "User, 2026-12-10 ~13:50, quoted: \"yes, queue it\" (to the coordinator's question: \"Should I queue the happy-dom/jsdom comparison on vmThreads, to run after t556 reports?\")",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
