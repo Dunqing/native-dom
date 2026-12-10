@@ -1,0 +1,20 @@
+{
+  "id": "t562",
+  "title": "Cut per-realm garbage at source",
+  "depends_on": [],
+  "files": [
+    "research/t562/",
+    "packages/vitest/src/node/realm.ts",
+    "packages/vitest/src/node/environment.ts"
+  ],
+  "brief": "Prototype ways to cut the garbage each realm creates in realm mode, so that peak memory falls below Chromium's without speed loss. t557's FINDINGS (wip/perf-2-t557, research/t557/FINDINGS.md) say most of the 16-25 MB of garbage per file on Preact/Umbraco.UI is Vitest's per-context evaluation of externals and node_modules; native-dom's own runtime is 1.6 MB per realm. t555 found that 79% of inlined bytes are inline sourcemaps. Candidates:\n(1) skip, strip or lazily load inline sourcemaps of node_modules modules evaluated per realm;\n(2) cache compiled code (vm.Script cachedData or a code cache) across realms for modules that are re-evaluated, so each realm doesn't reparse;\n(3) identify modules safe to evaluate once per worker and share across realms without breaking isolation (pure, stateless utilities). Treat this one with care: shared module state is what broke reuseWorkers, so any sharing must keep t556's pass bar (6+ shuffled runs, identical pass counts);\n(4) evaluate native-dom's realm runtime more cheaply.\nFor each, measure on Preact first (fast), then base-ui-solid (subset, then full): peak PSS against Chromium's on the same machine, wall vs ndR with an A/A, and pass counts. Say for each lever whether it belongs in native-dom or needs a Vitest upstream change (for the user's upstream proposal), with a minimal patch description. Output research/t562/FINDINGS.md. Timebox about a day. t557 (session_018ogydaKp1VQmkhQVJuU2ih) owns native-dom's teardown and dead-realm retention fix. Coordinate edits to realm.ts and environment.ts through the coordinator. t561 is profiling base-ui-solid allocations; I'll relay its findings. Build: follow research/t556/RUN.md on wip/perf-2-t556 (build the release binding with layout and the realm install), but install only the suites you need. Branch from origin/wip/perf-2-t557 (8b93484 or later, has the socket fix); push to your own wip branch as you go. Bar (decisions.md 2026-12-10 ~15:50): realm mode's peak PSS below Chromium's on each suite, implementation only, no speed loss. Report findings to the coordinator (session_018ogydaHNvHYovK72GPGQVi) by send_message as you go, not only at the end. Post nothing upstream; nothing lands on main.",
+  "model": "opus",
+  "wip_branch": "wip/perf-2-t562",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "approval": "User, 2026-12-10 ~16:05, quoted: \"go\" (to the coordinator's question: \"Should I start the two sessions, with t557's build passed along as tarballs?\"; the user's note: skip the tarball handoff, each new session builds its own binding)",
+  "blocked_by": null,
+  "archived": false
+}

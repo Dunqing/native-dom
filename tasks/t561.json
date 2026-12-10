@@ -1,0 +1,18 @@
+{
+  "id": "t561",
+  "title": "base-ui-solid allocation profile",
+  "depends_on": [],
+  "files": [
+    "research/t561/"
+  ],
+  "brief": "Diagnosis only: find what produces base-ui-solid's garbage per file in realm mode (with t557's socket fix 8b93484). Run base-ui-solid in realm mode (ndR plus the fix) with test.execArgv ['--heap-prof', '--heap-prof-dir=<dir>', '--heap-prof-interval=<about 64 KB or as needed>'] and fileParallelism: false, so one worker runs the suite. Use a subset of about 100 files first (growth shows early), then the full suite once to confirm. Set execArgv in the config or per project; NODE_OPTIONS doesn't reach workers. Also collect per-file allocation totals if feasible (for example process.memoryUsage or v8.getHeapStatistics deltas at each teardown, after a GC in a diagnostic run only). Output research/t561/FINDINGS.md: the top allocation sources per file in MB, grouped by origin. Origins to separate: Vitest's module evaluation and external executor, source maps or source text, native-dom's realm runtime, Solid and renderOnServer, testing-library and user-event, and test code. Give the stack or module behind each, and what fraction of the per-file garbage the top 5 explain. Compare one Chromium-equivalent number if available (Chromium's peak is 3.1 GB). Timebox about 3 hours. t557 (session_018ogydaKp1VQmkhQVJuU2ih) and t562 run in parallel on their own machines. Build: follow research/t556/RUN.md on wip/perf-2-t556 (build the release binding with layout and the realm install), but install only the suites you need. Branch from origin/wip/perf-2-t557 (8b93484 or later, has the socket fix); push to your own wip branch as you go. Bar (decisions.md 2026-12-10 ~15:50): realm mode's peak PSS below Chromium's on each suite, implementation only, no speed loss. Report findings to the coordinator (session_018ogydaHNvHYovK72GPGQVi) by send_message as you go, not only at the end. Post nothing upstream; nothing lands on main.",
+  "model": "sonnet",
+  "wip_branch": "wip/perf-2-t561",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "approval": "User, 2026-12-10 ~16:05, quoted: \"go\" (to the coordinator's question: \"Should I start the two sessions, with t557's build passed along as tarballs?\"; the user's note: skip the tarball handoff, each new session builds its own binding)",
+  "blocked_by": null,
+  "archived": false
+}
