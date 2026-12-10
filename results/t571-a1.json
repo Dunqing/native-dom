@@ -1,0 +1,28 @@
+{
+  "task": "t571",
+  "attempt": 1,
+  "status": "handoff",
+  "sha": "b6c0a71",
+  "wip_branch": "wip/perf-2-t571",
+  "base": "40039f8 (t557 a4), merged into wip/perf-2-t571 at 4fbb512 (no force-push)",
+  "gate": "not complete. A first run at ae20d17 (later superseded): cargo fmt ok, docs:links ok, check failed on t571's research JSON formatting (fixed: reports gzipped, rest formatted), typecheck failed only on research/t556 and research/t557 files already in the base. Re-run the full gate plus the native-core jobs on the final gate design.",
+  "summary": [
+    "Lever: native-core v8DisposeContext(global, false) at a realm's teardown, which calls Isolate::ContextDisposedNotification(kNoDependants) with the realm's context entered (Blink's main-frame dispose). It looks V8's C++ API up at run time with dlsym, as v8GcHint does, so there is no addon and no per-Node-major build. It returns false and does nothing where a symbol is missing. Called from packages/vitest/src/node/environment.ts releaseRealmContext; no realm.ts change; NATIVE_DOM_T571_CDN=0 turns it off.",
+    "kSomeDependants (iframe variant, t568's addon flag 1): no gain since namespaces are created in the realm. bus100 3290 vs 3180 MB; full base-ui-solid 7151 vs 7311 MB.",
+    "kNoDependants gated on worker used heap >= 256 MB: full base-ui-solid 2744/2720 MB at 137/133 s vs 7236 MB at 139 s off (rebased), earlier 2767/2732/2753 vs 7207/7272/7650 at equal wall; passes 10163/6. Below Chromium's 3072. Preact unaffected (about 1090 MB, Chromium 1085); sending it at every teardown regardless of heap raised Preact +10-25% (t568's effect: on a small heap the reset raises the limit V8 had tightened).",
+    "Review (medium) important finding, confirmed by research/t571/scripts/livecost.mjs: a worker whose live heap stays above 256 MB gets a mark-compact per file, 4x slower at 400 MB live. Growth gates tried (FINDINGS 'Gate design after review'): the current code (ndF4: fire when used >= heap at the first teardown after the last notification + 128 MB) fixes the micro test (+40%) but full base-ui-solid is 3579/3736/3088 MB, above Chromium.",
+    "Fallback for missing symbols: native-core v8StartMarking(128) under the same gate cost +25-35% wall on full base-ui-solid (3129/3254 MB), so it was dropped. t557's napi cap (2977-3600 MB at +3%) is the better Windows fallback. Windows is compiled out (cfg(unix)) and does nothing.",
+    "Pool defaults: no vmMemoryLimit or maxWorkers default proposed. t556 measured vmMemoryLimit at 10-17% of the speed gain, and the notification fixes the heap shape without them."
+  ],
+  "next": [
+    "Tune the ndF4 margin (64 MB, or half the estimated live heap) so full base-ui-solid is below 3072 MB and the livecost micro test at 400 MB live is no worse than about +50%. bus100 first, then full (2 rounds), then Preact once.",
+    "Full gate plus the native-core-layout/package jobs (native-core changed), /code-review medium on the fix, result.",
+    "Known minor gaps from review: native-core is loaded through its index.js via the runtime's resolution rather than through @native-dom/runtime/internal (outside t571's files); no docs/design entry yet (realm mode is still a research knob)."
+  ],
+  "gotchas": [
+    "bench install suite copies (.<install>/suites/browser-*/node_modules/@native-dom/*) are separate copies of dist but hard-link the .node: after a rebuild, copy each package's dist into every suite copy, and replace the .node with rm + cp so that a cp doesn't write through the shared inode.",
+    "bm3.sh skips a run when <label>.json exists: gzipping finished reports makes reruns repeat them, so use new side or label names.",
+    "Force-pushing a wip branch is refused here; merge the rebased branch in instead (tree checked identical).",
+    "Node 22's V8 exports only Object::GetCreationContext() and the bool ContextDisposedNotification; Node 24 also has the Isolate* and ContextDependants overloads, and native-core looks up both."
+  ]
+}
