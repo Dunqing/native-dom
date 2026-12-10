@@ -1,0 +1,23 @@
+{
+  "task": "t556",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "2594681",
+  "wip_branch": "wip/perf-2-t556 (tip 2594681: prototype in packages/vitest/src/node/{realm,environment}.ts, packages/vitest/src/browser/index.ts, packages/runtime/build/code-cache-loader.js, packages/runtime/src/dom/element.ts; research/t556/ NOTES.md, RUN.md, leak/, scripts/, data/). Also wip/perf-2-t556-mem-bus @ 6c2f2ee (t558 data).",
+  "gate": "research only, no change to main: no gate",
+  "finding": "conditional go",
+  "summary": [
+    "Build: prototype 923b30e (timing/shuffle) and 07c52aa (GC side), release --features layout binding md5 9fbe4bee, Node 22.23.5, 4 vCPU. nativeDomBrowser() picks Vitest vmThreads (a project threads/forks pool becomes its vm variant; env-gated NATIVE_DOM_T556_REALM=1 for the A/B); setupVM runs the runtime script (compiled once per worker) in each file context with the environment setup() on that realm runtime; one native core per worker; per-realm DOMException and FinalizationRegistry; window.close() at teardown.",
+    "Pass bar holds: identical pass counts to the default on Preact 1485, Umbraco.UI 1122, base-ui-solid 10163 over 6 shuffled-order runs + all timing runs; VueUse +1 in realm mode every run (useWebSocket reconnect: default fails because test fake timers reach Node undici; realm matches Chromium). Leak probe (18 kinds of state incl. global, dependency module state, built-in and DOM prototype patches, listeners, sheets, custom element, timers, rAF) in one worker: next file sees none.",
+    "Timing (8 rounds; base-ui-solid 3), wall vs default paired: Preact 0.54, Umbraco.UI 0.63, VueUse 0.48, base-ui-solid 0.82; Chromium/realm 1.46/1.19/1.74/1.16 (default 0.79/0.73/0.83/0.91); CPU/file about halved; A/A <=3%. Realm setup 21-31 ms/file, first file per worker 97-160 ms.",
+    "Memory: realm alone 1.9-2.9x default peak PSS on the short suites (about Chromium); vmMemoryLimit 128MB gives 1.5-1.6x default (0.5-0.6x Chromium) at 0.53-0.72x wall; GC at teardown >256MB saves little there. base-ui-solid retains realms: 9.5-9.7 GB (4.2-4.9x default, 3.1x Chromium), heap after a full GC still grows to 1.0-1.5 GB/worker, vmMemoryLimit no help, GC side 3.08x wall (t558).",
+    "Recommendation: conditional go - build (6-11 days) only after t557 removes the base-ui-solid retention (flat heap after full GC, PSS within ~1.6x default with vmMemoryLimit); no-go if the retention is in Vitest vm pool. Details, dependency-loading changes, remaining realm work and risks in research/t556/NOTES.md."
+  ],
+  "gotchas": [
+    "A plugin pool default written as test.pool ??= is overridden by a project that sets pool itself (Preact: threads): its realm runs were silently default runs until fixed; check the realm log has one setup line per file.",
+    "Vitest vm pools: a dropped realm FinalizationRegistry callbacks can run while Node frees the worker at exit and abort the whole process (illegal access); drop pending cells at teardown.",
+    "Vitest 5.0 node setupVM makes accessor globals with a setter (process) read-only once read in the context, and then fails its own context.process assignment; 5.1 fixed it.",
+    "base-ui-solid Playwright wants chromium-headless-shell revision 1254; t549 link-pw.sh did not cover base-ui-solid (fixed in research/t556/scripts/link-pw.sh).",
+    "Default VueUse useWebSocket reconnect fails under fake timers because Node internal undici uses the worker global setTimeout (fastNowTimeout.refresh is not a function)."
+  ]
+}
