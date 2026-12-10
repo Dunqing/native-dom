@@ -1,0 +1,22 @@
+{
+  "status": "landed",
+  "finding": "negative",
+  "sha": "66efe5c6da34502905c5b8a1c573fd02b4ab531b",
+  "repo": "Dunqing/vitest perf/worker-reuse-module-cache-code (base vitest-dev/vitest main 53f2b9d)",
+  "research": "Dunqing/native-dom wip/perf-2-t565 08fd834 research/t565/FINDINGS.md",
+  "gate": "vitest build, lint, typecheck pass; test/unit --project vmThreads pass with and without --fsModuleCache (one flaky timeout in handled-unhandled.test.ts, passed 5/5 alone and 2 more full runs); e2e subset 11 failures identical on unpatched main (playwright mocking, root-only read-only-cache tests, one watch test). /code-review medium x2: must-fix staleness findings fixed (inode+mtime+size, fstat on the read fd); remaining: pre-existing no-ENOENT-fallback on the 'cached' read path.",
+  "summary": "vmThreads A/B on this machine (4 cores, Node 22.23.5), A=53f2b9d, B=66efe5c, A2=A again, 3 interleaved rounds, own fs cache per side deleted before warmup. base-ui-solid (native-dom 0.0.10 env, 431 files): no gain. Peak median A 4837 / A2 5481 / B 5208 MB, inside the A/A spread; wall 107.0/106.1/107.4 s. reka-ui (jsdom, 175 files): peak A 5917 / A2 5790 / B 5502 MB (-5 to -7%, but B's range overlaps A2's), wall 199.2/200.9/198.4 s. Pass counts identical everywhere. The ~40 MB of cached code per suite becomes each worker's live set, which offsets the garbage saved (t562: peak follows the live set). Recommendation: don't open the PR on this evidence. More reka rounds could settle the small possible gain if wanted.",
+  "pr_plan_if_wanted": {
+    "head": "Dunqing:perf/worker-reuse-module-cache-code",
+    "sha": "66efe5c",
+    "base": "vitest-dev/vitest main",
+    "title": "perf(vm): keep fs module cache code across test files in a worker",
+    "note": "body must be written by the user (AI_POLICY.md); CONTRIBUTING requires an approved issue or prior contribution"
+  },
+  "gotchas": [
+    "bench.sh without set -e continued with an empty out dir after mkdir failed, and a second launch ran concurrently, swapping the shared dist mid-run: first data set discarded. The script now flocks and checks out dir. It also left stray files at / (bm.jsonl, fsmc-bus-nd-*, warm-/r*-bus-nd-* and reka equivalents) that the safety check wouldn't let me delete; remove manually.",
+    "Vitest's .git/hooks/pre-commit runs npx lint-staged, which the repo no longer configures: commits need --no-verify after running pnpm lint.",
+    "Running a suite against a local Vitest: pnpm-workspace.yaml overrides vitest: link:<vitest>/packages/vitest (merge into an existing overrides key; reka-ui has one)."
+  ],
+  "wip_branch": "wip/perf-2-t565 (Dunqing/vitest at 66efe5c; Dunqing/native-dom at 08fd834)"
+}
