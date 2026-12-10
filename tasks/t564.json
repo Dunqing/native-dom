@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t564",
   "approval": "User, 2026-12-10 ~16:35, quoted: \"yes\" (to the coordinator's question: \"should I queue the same-machine comparison of native-dom realm mode against happy-dom and jsdom on vmThreads?\"); started past the run limit at the user's request.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
