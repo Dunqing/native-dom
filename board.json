@@ -5,9 +5,9 @@
   "default_branch": "main",
   "main_at_start": "75111f1",
   "run_limit": 9,
-  "dispatcher": "session_018ogydbVGog5JrU2AR4eXeQ",
-  "pending_check": "trig_01RGDyXS7ACFNcGD8Sd6TeUd",
-  "report_session": "session_018ogydbVGog5JrU2AR4eXeQ",
+  "dispatcher": "session_018ogydcSW9mNV5HGYXADT1m",
+  "pending_check": "trig_0164FXUwzU46VUtx1ihrTtBE",
+  "report_session": "session_018ogydcSW9mNV5HGYXADT1m",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
   ],
@@ -360,5 +360,5 @@
   "worker_model": "claude-opus-5-5",
   "pending_user_items": [],
   "handoff": "wip/perf-2-handoff-r10; r10 = session_018ogydaHNvHYovK72GPGQVi (succeeds r9 = session_018ogydaUKyLVjkCcDK1Lep6)",
-  "coordinator": "session_018ogydbVGog5JrU2AR4eXeQ"
+  "coordinator": "session_018ogydcSW9mNV5HGYXADT1m"
 }
