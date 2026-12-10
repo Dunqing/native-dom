@@ -1,10 +1,12 @@
 {
   "id": "t548",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "research first; a fix may touch packages/runtime, packages/jest-environment or packages/native-core"
   ],
-  "brief": "User request 2026-12-10, quoted: \"investiaget react hook form\" (split out of t547 to run in parallel). From t520a (results/t520a-a1.json follow_ups[3]; data on wip/perf-2-t520a): react-hook-form (Jest) on 2ea2d75: native-dom wall 10.9 s vs happy-dom 0.94x and jsdom 0.96x (native-dom slower), although native-dom's own cost is 1.43x lower than happy-dom's and 1.83x lower than jsdom's; peak PSS 1111 / 1154 / 1156 MB. First check the gap is real with more interleaved rounds and an A/A control (it's ~5% on an 11 s suite). If real, CPU-profile the Jest workers (AGENTS.md: jest worker profiles over ~100 MB need in-process rotation; jest-environment global Proxy gotcha) under native-dom vs happy-dom and jsdom; separate environment setup/teardown per file (jest-environment cost, map-retention backstop, http/https restore), module loading and test code; narrow to the calls. Fix native-dom code if the cause is there and the fix keeps Chromium behavior and doesn't change user configuration or loading (decisions 12-09 15:30); else document with evidence. Checks for a fix: full gate; screen; happy-dom upstream; react-hook-form wall vs parent (interleaved, A/A); /code-review medium. Land on main yourself; commit as Dunqing. Push data to wip/perf-2-t548."
+  "brief": "User request 2026-12-10, quoted: \"investiaget react hook form\" (split out of t547 to run in parallel). From t520a (results/t520a-a1.json follow_ups[3]; data on wip/perf-2-t520a): react-hook-form (Jest) on 2ea2d75: native-dom wall 10.9 s vs happy-dom 0.94x and jsdom 0.96x (native-dom slower), although native-dom's own cost is 1.43x lower than happy-dom's and 1.83x lower than jsdom's; peak PSS 1111 / 1154 / 1156 MB. First check the gap is real with more interleaved rounds and an A/A control (it's ~5% on an 11 s suite). If real, CPU-profile the Jest workers (AGENTS.md: jest worker profiles over ~100 MB need in-process rotation; jest-environment global Proxy gotcha) under native-dom vs happy-dom and jsdom; separate environment setup/teardown per file (jest-environment cost, map-retention backstop, http/https restore), module loading and test code; narrow to the calls. Fix native-dom code if the cause is there and the fix keeps Chromium behavior and doesn't change user configuration or loading (decisions 12-09 15:30); else document with evidence. Checks for a fix: full gate; screen; happy-dom upstream; react-hook-form wall vs parent (interleaved, A/A); /code-review medium. Land on main yourself; commit as Dunqing. Push data to wip/perf-2-t548.",
+  "session": "session_018ogydbjiTpYh3KQ7BNPgmD",
+  "wip_branch": "wip/perf-2-t548"
 }
