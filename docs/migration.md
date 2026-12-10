@@ -766,8 +766,10 @@ what fails, "do" is the change that makes the test portable.
 
 - Expect: `@ariakit/test` takes native-dom for a real browser ([no
   window.happyDOM](#fix-no-windowhappydom)); with layout off, its queries find elements
-  hidden or unfocusable (37 tests at ariakit `5ad09adb`), and every interaction waits
-  150 ms, so the suite is slower than under happy-dom.
+  hidden or unfocusable (37 tests at ariakit `5ad09adb`), and its `sleep()` waits 150 ms
+  instead of 4 ms after every interaction. That waiting doubles the suite's wall time:
+  494 s against happy-dom's 238 s, and 211 s on native-dom with `sleep()` forced to its
+  non-browser branch (one run each, native-dom `3858fb6`, layout off).
 - Expect: Chromium's [validation messages](#fix-validation-messages), a defined
   [`window.event`](#fix-windowevent), [scroll-lock gutters](#fix-the-viewport-has-a-width)
   of 0, role and name queries that see stylesheet-hidden elements, and "multiple instances

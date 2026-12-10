@@ -286,8 +286,11 @@ gaps are svelte (1.20x) against happy-dom, where native-dom's DOM code takes mor
 and only its environment setup is cheaper, and mattermost and mantine (Jest) against jsdom.
 
 Wall time is lower than happy-dom's in 20 of 22 suites and lower than jsdom's in 19 of 20.
-In ariakit native-dom takes twice happy-dom's wall time: its own cost is lower, but the test
-code runs 2.5x longer. react-hook-form (Jest) is 6% slower than happy-dom and 4% slower than
+In ariakit native-dom takes twice happy-dom's wall time although its own cost is lower:
+`@ariakit/test` takes native-dom for a real browser, as it does Chromium, and waits 150 ms
+instead of 4 ms after each interaction ([Ariakit](docs/migration.md#ariakit)). With its
+non-browser waits, the suite ran in 211 s on native-dom against 238 s on happy-dom (one run
+each at 3858fb6). react-hook-form (Jest) is 6% slower than happy-dom and 4% slower than
 jsdom. The A/A run differed from its pair by up to 7% in wall time, and by 14–16% in
 directus and n8n (one round each; n8n's A/A run wasn't interleaved), so read smaller gaps
 as ties.
