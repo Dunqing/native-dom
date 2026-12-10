@@ -1,6 +1,9 @@
+import { getEventListeners } from "node:events";
 import { expect, it } from "vite-plus/test";
 import { HTMLElement, HTMLSlotElement, Event as NativeEvent, Window } from "../index.js";
 import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
+import { typeTableGet } from "../type-table.js";
+import { eventListenersFor, trustedEvent } from "./event.js";
 
 const eventTargetNodeName = (event: NativeEvent): string =>
   (event.target as unknown as { nodeName: string }).nodeName;
@@ -428,6 +431,77 @@ it("removes a listener when the signal it was added with aborts", () => {
   expect(() =>
     target.addEventListener("click", listener, { signal: null as unknown as AbortSignal })
   ).toThrow(TypeError);
+});
+
+it("shares one abort subscription and drops empty listener types", () => {
+  const window = new Window();
+  const target = new window.EventTarget();
+  const proxy = new Proxy(target, {});
+  const { signal } = new AbortController();
+  const controller = new AbortController();
+  const callback = () => {};
+  target.addEventListener("removed", callback, { signal });
+  target.removeEventListener("removed", callback);
+  expect(getEventListeners(signal, "abort")).toHaveLength(0);
+  expect(typeTableGet(eventListenersFor(target), "removed")).toBeUndefined();
+
+  target.addEventListener("once", callback, { once: true, signal: controller.signal });
+  target.addEventListener("merged", callback, { signal: controller.signal });
+  const called = () => {};
+  proxy.addEventListener("merged", called, { signal: controller.signal });
+  proxy.addEventListener("proxy", called, { signal: controller.signal });
+  expect(getEventListeners(controller.signal, "abort")).toHaveLength(1);
+  target.dispatchEvent(new window.Event("once"));
+  expect(typeTableGet(eventListenersFor(target), "once")).toBeUndefined();
+
+  controller.abort();
+  for (const type of ["merged", "proxy"]) {
+    expect(typeTableGet(eventListenersFor(target), type)).toBeUndefined();
+    expect(typeTableGet(eventListenersFor(proxy), type)).toBeUndefined();
+  }
+  window.close();
+});
+
+it("removes a once listener before nested dispatch and keeps its new registration", () => {
+  const window = new Window();
+  const target = new window.EventTarget();
+  const calls: string[] = [];
+  const dispatch = () => target.dispatchEvent(new window.Event("ping"));
+  let reentered = false;
+  const once = () => {
+    calls.push("once");
+    if (!reentered) {
+      reentered = true;
+      target.addEventListener("ping", once, { once: true });
+      dispatch();
+    }
+  };
+  target.addEventListener("ping", once, { once: true });
+  target.addEventListener("ping", () => calls.push("regular"));
+  dispatch();
+  dispatch();
+  expect(calls).toEqual(["once", "regular", "once", "regular", "regular"]);
+  window.close();
+});
+
+it("keeps a re-registered animation listener ahead of the prefixed fallback", () => {
+  const window = new Window();
+  const target = new window.EventTarget();
+  const calls: string[] = [];
+  const newer = () => calls.push("new");
+  target.addEventListener("webkitAnimationEnd", () => calls.push("prefixed"));
+  target.addEventListener(
+    "animationend",
+    () => {
+      calls.push("once");
+      target.addEventListener("animationend", newer);
+    },
+    { once: true }
+  );
+  target.dispatchEvent(trustedEvent(new window.Event("animationend")));
+  target.dispatchEvent(trustedEvent(new window.Event("animationend")));
+  expect(calls).toEqual(["once", "new"]);
+  window.close();
 });
 
 it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {

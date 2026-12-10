@@ -162,7 +162,7 @@ impl NativeDocument {
         };
         let effects = effects.slots(0, length)?;
         let mut active = Vec::with_capacity(effects.len() / 5);
-        for e in effects.chunks_exact(5) {
+        for e in effects.as_chunks::<5>().0 {
             active.push(stylo::ActiveEffect {
                 target: decode_node_id(e[0] as i64)?,
                 effect: e[1] as u32,

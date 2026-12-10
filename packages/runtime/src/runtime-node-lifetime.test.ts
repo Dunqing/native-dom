@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { createRequire } from "node:module";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
@@ -124,6 +125,18 @@ describe("node lifetime", () => {
     });
     await collect();
     expect(documents.map((document) => document.deref() === undefined)).toEqual([true, true]);
+  });
+
+  it("collects a dropped document that holds its node iterator", async () => {
+    function makeDocument(): WeakRef<Document> {
+      const { document } = new Window();
+      document.body.innerHTML = "<p>text</p>";
+      Object.assign(document, { iterator: document.createNodeIterator(document.body) });
+      return new WeakRef(document);
+    }
+    const reference = makeDocument();
+    await collect();
+    expect(reference.deref()).toBeUndefined();
   });
 
   it("collects a document whose node was adopted, after the node's lists were read", async () => {
@@ -682,6 +695,7 @@ describe("what outlives a window or a node", () => {
     once.dispatchEvent(new window.Event("click"));
     await collectDetached(document);
     expect(collected(references)).toEqual([true, true, true]);
+    expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
     // An abort still removes the listeners it was given for.
     let calls = 0;
     removed.addEventListener("click", () => calls++, { signal: controller.signal });

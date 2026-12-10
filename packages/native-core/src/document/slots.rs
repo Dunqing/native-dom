@@ -44,11 +44,41 @@ enum SlotSignal {
 /// Only a tree's slots changing moves a node between slots, and that doesn't reorder them.
 type Assigned = (u32, u64);
 
+const LINEAR_SLOT_LIMIT: usize = 16;
+
+#[derive(Clone, Debug)]
+enum SlotNames {
+    Small(Vec<(CompactString, NodeId)>),
+    Indexed(FxHashMap<CompactString, NodeId>),
+}
+
+impl SlotNames {
+    fn new(slots: Vec<(CompactString, NodeId)>) -> Self {
+        if slots.len() <= LINEAR_SLOT_LIMIT {
+            return Self::Small(slots);
+        }
+        let mut names = FxHashMap::default();
+        for (name, slot) in slots {
+            names.entry(name).or_insert(slot);
+        }
+        Self::Indexed(names)
+    }
+
+    fn first(&self, name: &str) -> Option<NodeId> {
+        match self {
+            Self::Small(slots) => slots
+                .iter()
+                .find_map(|(slot_name, slot)| (slot_name == name).then_some(*slot)),
+            Self::Indexed(slots) => slots.get(name).copied(),
+        }
+    }
+}
+
 /// What the store keeps of one shadow tree's slots.
 #[derive(Clone, Debug, Default)]
 struct TreeSlots {
-    /// The first slot of each name in tree order.
-    by_name: Option<Vec<(CompactString, NodeId)>>,
+    /// Looks up the first slot with a given name.
+    by_name: Option<SlotNames>,
     /// Each slot's assigned nodes as the store knows them.
     assigned: Vec<(NodeId, Assigned)>,
 }
@@ -310,21 +340,33 @@ impl DocumentStore {
         let slots = self.slots_in_tree(root);
         let now = self.assignment_of(root, &slots);
         let tree = self.slot_changes.trees.entry(root).or_default();
-        tree.by_name = Some(first_slot_of_each_name(slots));
+        tree.by_name = Some(SlotNames::new(slots));
         let before = std::mem::replace(&mut tree.assigned, now);
         let now = &tree.assigned;
+        let mut old_assignments = (before.len().max(now.len()) > LINEAR_SLOT_LIMIT)
+            .then(|| before.iter().copied().collect::<FxHashMap<_, _>>());
         let mut changed = Vec::new();
         for &(slot, assigned) in now {
-            let old = before
-                .iter()
-                .find(|&&(id, _)| id == slot)
-                .map_or((0, 0), |&(_, assigned)| assigned);
+            let old = match &mut old_assignments {
+                Some(old) => old.remove(&slot),
+                None => before
+                    .iter()
+                    .find_map(|&(id, assigned)| (id == slot).then_some(assigned)),
+            }
+            .unwrap_or_default();
             if old != assigned {
                 changed.push(slot);
             }
         }
         for &(slot, (count, _)) in &before {
-            if count != 0 && !now.iter().any(|&(id, _)| id == slot) {
+            if count == 0 {
+                continue;
+            }
+            let removed = match &old_assignments {
+                Some(old) => old.contains_key(&slot),
+                None => !now.iter().any(|&(id, _)| id == slot),
+            };
+            if removed {
                 changed.push(slot);
             }
         }
@@ -404,14 +446,11 @@ impl DocumentStore {
             .and_then(|tree| tree.by_name.as_ref())
             .is_none()
         {
-            let by_name = first_slot_of_each_name(self.slots_in_tree(root));
+            let by_name = SlotNames::new(self.slots_in_tree(root));
             self.slot_changes.trees.entry(root).or_default().by_name = Some(by_name);
         }
         let by_name = self.slot_changes.trees.get(&root)?.by_name.as_ref()?;
-        by_name
-            .iter()
-            .find(|(slot_name, _)| slot_name == name)
-            .map(|&(_, slot)| slot)
+        by_name.first(name)
     }
 
     /// The slots of the shadow tree of `root` in tree order, with their names.
@@ -445,6 +484,13 @@ impl DocumentStore {
         if slots.is_empty() {
             return Vec::new();
         }
+        let first_by_name = (slots.len() > LINEAR_SLOT_LIMIT).then(|| {
+            let mut first = FxHashMap::default();
+            for (index, (name, _)) in slots.iter().enumerate() {
+                first.entry(name.as_str()).or_insert(index);
+            }
+            first
+        });
         let mut assigned: Vec<Assigned> = vec![(0, 0); slots.len()];
         let host = self.shadow_host_of(root);
         let mut child = host.and_then(|host| self.node(host).ok()?.first_child);
@@ -452,7 +498,11 @@ impl DocumentStore {
             let Ok(node) = self.node(id) else { break };
             let name = slottable_name(&node.kind);
             // Only the first slot of a name is assigned nodes.
-            if let Some(index) = name.and_then(|name| slots.iter().position(|(n, _)| n == name)) {
+            let index = name.and_then(|name| match &first_by_name {
+                Some(first) => first.get(name).copied(),
+                None => slots.iter().position(|(n, _)| n == name),
+            });
+            if let Some(index) = index {
                 let (count, sum) = &mut assigned[index];
                 *count += 1;
                 *sum = sum.wrapping_add(mix_node_id(id));
@@ -480,16 +530,6 @@ pub(super) fn slottable_name(kind: &NodeKind) -> Option<&str> {
 fn is_html_slot(element: &ElementData) -> bool {
     element.namespace == ElementNamespace::Html
         && element.local_name == html5ever::local_name!("slot")
-}
-
-fn first_slot_of_each_name(slots: Vec<(CompactString, NodeId)>) -> Vec<(CompactString, NodeId)> {
-    let mut by_name: Vec<(CompactString, NodeId)> = Vec::new();
-    for (name, slot) in slots {
-        if !by_name.iter().any(|(first, _)| *first == name) {
-            by_name.push((name, slot));
-        }
-    }
-    by_name
 }
 
 /// `id` spread over 64 bits (SplitMix64's finalizer), so sums of different sets differ.
@@ -594,6 +634,24 @@ mod tests {
         assert_eq!(signaled(&mut store), vec![second]);
         store.remove_attribute(slots[0], "name").unwrap();
         assert_eq!(signaled(&mut store), vec![slots[0]]);
+    }
+
+    #[test]
+    fn indexed_slots_signal_the_first_match_in_tree_order() {
+        let mut store = DocumentStore::new();
+        let names = vec!["same"; LINEAR_SLOT_LIMIT + 2];
+        let (host, root, slots) = host_with_slots(&mut store, &names);
+        let child = store.create_element("b");
+        store.set_attribute(child, "slot", "same").unwrap();
+        store.append_child(host, child).unwrap();
+        assert_eq!(signaled(&mut store), vec![slots[0]]);
+
+        store.set_attribute(slots[0], "name", "other").unwrap();
+        assert_eq!(signaled(&mut store), vec![slots[0], slots[1]]);
+        store.remove_child(root, slots[1]).unwrap();
+        assert_eq!(signaled(&mut store), vec![slots[2], slots[1]]);
+        store.remove_child(root, slots[2]).unwrap();
+        assert_eq!(signaled(&mut store), vec![slots[3], slots[2]]);
     }
 
     #[test]

@@ -623,22 +623,113 @@ interface ListenerRecord {
   handler: string | null;
 }
 
-// The abort listener each `signal` option added, removed with its listener. A side table, made
-// on first use, rather than a field: most listeners have no signal, and a field costs each
-// record 8 bytes.
-// The entry also names the record's list, which the abort listener doesn't hold itself.
-let signalRegistrations: WeakMap<
-  ListenerRecord,
-  { signal: AbortSignal; listener: () => void; list: ListenerRecord[] }
-> | null = null;
+interface SignalListeners {
+  signal: AbortSignal;
+  onAbort: () => void;
+  records: Set<WeakRef<ListenerRecord>>;
+}
 
-/** Removes the abort listener `record`'s signal option added, when it is removed. */
+interface SignalRegistration {
+  group: SignalListeners;
+  reference: WeakRef<ListenerRecord>;
+  target: WeakRef<EventTarget>;
+  type: string;
+  list: ListenerRecord[];
+  // A proxy may disappear while its underlying target still holds this map.
+  foreignTable?: Map<string, ListenerRecord[]>;
+}
+
+// Most listeners have no signal. Keep their records small, and subscribe only once per
+// signal. The subscription holds weak references so a live signal cannot root a target.
+let signalGroups: WeakMap<AbortSignal, SignalListeners> | null = null;
+let signalRegistrations: WeakMap<ListenerRecord, SignalRegistration> | null = null;
+let signalFinalizer: FinalizationRegistry<{
+  group: WeakRef<SignalListeners>;
+  reference: WeakRef<ListenerRecord>;
+}> | null = null;
+
+function forgetSignalRegistration(
+  group: SignalListeners,
+  reference: WeakRef<ListenerRecord>
+): void {
+  if (group.records.delete(reference) && group.records.size === 0) {
+    signalGroups!.delete(group.signal);
+    group.signal.removeEventListener("abort", group.onAbort);
+  }
+}
+
 function releaseListenerSignal(record: ListenerRecord): void {
   const registration = signalRegistrations?.get(record);
   if (registration !== undefined) {
     signalRegistrations!.delete(record);
-    registration.signal.removeEventListener("abort", registration.listener);
+    signalFinalizer!.unregister(registration.reference);
+    forgetSignalRegistration(registration.group, registration.reference);
   }
+}
+
+function abortSignalListeners(group: SignalListeners): void {
+  signalGroups!.delete(group.signal);
+  const changed = new Map<ListenerRecord[], SignalRegistration>();
+  for (const reference of group.records) {
+    const record = reference.deref();
+    if (record !== undefined) {
+      const registration = signalRegistrations!.get(record)!;
+      record.removed = true;
+      signalRegistrations!.delete(record);
+      changed.set(registration.list, registration);
+    }
+    signalFinalizer!.unregister(reference);
+  }
+  group.records.clear();
+  for (const [list, { target, type, foreignTable }] of changed) {
+    compactListeners(list);
+    if (list.length === 0) {
+      deleteEmptyListenerList(target.deref(), type, list, foreignTable);
+    }
+  }
+}
+
+function signalListenerGroup(signal: AbortSignal): SignalListeners {
+  const groups = (signalGroups ??= new WeakMap());
+  let group = groups.get(signal);
+  if (group === undefined) {
+    const created: SignalListeners = {
+      signal,
+      records: new Set(),
+      onAbort: () => abortSignalListeners(created)
+    };
+    groups.set(signal, created);
+    signal.addEventListener("abort", created.onAbort, { once: true });
+    group = created;
+  }
+  return group;
+}
+
+function registerListenerSignal(
+  record: ListenerRecord,
+  signal: AbortSignal,
+  target: EventTarget,
+  type: string,
+  list: ListenerRecord[],
+  foreignTable?: Map<string, ListenerRecord[]>
+): void {
+  const group = signalListenerGroup(signal);
+  const reference = new WeakRef(record);
+  group.records.add(reference);
+  (signalRegistrations ??= new WeakMap()).set(record, {
+    group,
+    reference,
+    target: new WeakRef(target),
+    type,
+    list,
+    foreignTable
+  });
+  (signalFinalizer ??= new FinalizationRegistry(({ group, reference }) => {
+    const liveGroup = group.deref();
+    if (liveGroup !== undefined) {
+      forgetSignalRegistration(liveGroup, reference);
+    }
+  })).register(record, { group: new WeakRef(group), reference }, reference);
 }
 
 function listenerSignal(signal: unknown): AbortSignal {
@@ -1128,30 +1219,8 @@ export class EventTarget {
       }
     }
     if (signal !== undefined) {
-      // The signal's abort removes this registration only, not one the same callback made
-      // again after a removeEventListener (DOM "add an event listener", step 6). The
-      // abort listener holds the registration weakly and goes when it is removed, so a
-      // long-lived signal keeps neither a removed listener nor a target that is gone.
-      const reference = new WeakRef(record);
-      const onAbort = (): void => {
-        const registered = reference.deref();
-        const registration = registered && signalRegistrations?.get(registered);
-        if (registration === undefined || registered!.removed) {
-          return;
-        }
-        registered!.removed = true;
-        signalRegistrations!.delete(registered!);
-        const index = registration.list.indexOf(registered!);
-        if (index !== -1) {
-          registration.list.splice(index, 1);
-        }
-      };
-      signal.addEventListener("abort", onAbort, { once: true });
-      (signalRegistrations ??= new WeakMap()).set(record, {
-        signal,
-        listener: onAbort,
-        list: listeners
-      });
+      const foreignTable = #listeners in this ? undefined : foreignEventListenersFor(this, false);
+      registerListenerSignal(record, signal, this, type, listeners, foreignTable);
     }
   }
 
@@ -1179,6 +1248,7 @@ export class EventTarget {
       const record = listeners[index]!;
       record.removed = true;
       listeners.splice(index, 1);
+      deleteEmptyListenerList(this, type, listeners);
       releaseListenerSignal(record);
     }
   }
@@ -1207,7 +1277,8 @@ export class EventTarget {
   }
 
   _invoke(event: Event, capture: boolean): void {
-    const listeners = typeTableGet(eventListenersFor(this), event._internalType);
+    const type = event._internalType;
+    const listeners = typeTableGet(eventListenersFor(this), type);
     // A handler set through its property runs from its slot among the listeners, as in
     // Chromium; one that only a content attribute set runs after them.
     let ranHandlerSlot = false;
@@ -1220,25 +1291,45 @@ export class EventTarget {
           if (!capture) {
             runEventHandler(this, event, record.handler);
           }
-        } else if (record.capture === capture) {
+        } else if (!record.removed && record.capture === capture) {
+          if (record.once) {
+            record.removed = true;
+            listeners.length = 0;
+            deleteEmptyListenerList(this, type, listeners);
+            releaseListenerSignal(record);
+          }
           runListener(this, event, record);
         }
       } else {
-        // The listeners registered when the phase starts run, even if one removes another.
-        for (const record of listeners.slice()) {
-          if (record.handler !== null) {
-            ranHandlerSlot = true;
+        // The phase takes a snapshot. Mark once listeners before calling them so nested
+        // dispatch and re-registration see them as gone. Compact the live list together.
+        let compact = false;
+        try {
+          for (const record of listeners.slice()) {
+            if (record.handler !== null) {
+              ranHandlerSlot = true;
+            }
+            if (record.capture !== capture || record.removed) {
+              continue;
+            }
+            if (record.handler !== null) {
+              runEventHandler(this, event, record.handler);
+            } else {
+              if (record.once) {
+                record.removed = true;
+                compact = true;
+                releaseListenerSignal(record);
+              }
+              runListener(this, event, record);
+            }
+            if (event._immediatePropagationStopped) {
+              break;
+            }
           }
-          if (record.capture !== capture || record.removed) {
-            continue;
-          }
-          if (record.handler !== null) {
-            runEventHandler(this, event, record.handler);
-          } else {
-            runListener(this, event, record);
-          }
-          if (event._immediatePropagationStopped) {
-            break;
+        } finally {
+          if (compact) {
+            compactListeners(listeners);
+            deleteEmptyListenerList(this, type, listeners);
           }
         }
       }
@@ -1279,9 +1370,17 @@ export class EventTarget {
   [eventTargetDestroySymbol](): void {
     const listeners = eventListenersFor(this);
     if (Array.isArray(listeners)) {
+      for (let index = 1; index < listeners.length; index += 2) {
+        releaseListenerList(listeners[index] as ListenerRecord[]);
+      }
       listeners.length = 0;
     } else {
-      listeners?.clear();
+      if (listeners !== undefined) {
+        for (const list of listeners.values()) {
+          releaseListenerList(list);
+        }
+        listeners.clear();
+      }
     }
     eventHandlers.delete(this);
   }
@@ -1507,6 +1606,10 @@ function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): 
   const type = event._internalType;
   const legacyType = legacyEventTypes.get(type);
   if (legacyType === undefined) {
+    return;
+  }
+  // A callback can empty the list for the original type and start a new one.
+  if ((typeTableGet(eventListenersFor(target), type)?.length ?? 0) > 0) {
     return;
   }
   if (
@@ -2031,10 +2134,16 @@ function adoptForeignEventListeners(
       const ownRecords = own.get(type);
       if (!ownRecords) {
         own.set(type, records);
-        continue;
       }
       for (const record of records) {
-        if (indexOfListener(ownRecords, record.callback, record.capture) === -1) {
+        if (record.removed) {
+          continue;
+        }
+        if (ownRecords !== undefined) {
+          if (indexOfListener(ownRecords, record.callback, record.capture) !== -1) {
+            releaseListenerSignal(record);
+            continue;
+          }
           ownRecords.push(record);
           const callback = record.callback;
           if (
@@ -2043,6 +2152,11 @@ function adoptForeignEventListeners(
           ) {
             longListCallbacks.add(callback);
           }
+        }
+        const registration = signalRegistrations?.get(record);
+        if (registration !== undefined) {
+          registration.list = ownRecords ?? records;
+          registration.foreignTable = own;
         }
       }
     }
@@ -2053,9 +2167,6 @@ function adoptForeignEventListeners(
 }
 
 function runListener(target: EventTarget, event: Event, record: ListenerRecord): void {
-  if (record.once) {
-    target.removeEventListener(event._internalType, record.callback, record.capture);
-  }
   event._setPassiveListener(record.passive);
   try {
     const result =
@@ -2067,6 +2178,38 @@ function runListener(target: EventTarget, event: Event, record: ListenerRecord):
     reportListenerError(target, error);
   }
   event._setPassiveListener(false);
+}
+
+function compactListeners(list: ListenerRecord[]): void {
+  let kept = 0;
+  for (const record of list) {
+    if (!record.removed) {
+      list[kept++] = record;
+    }
+  }
+  list.length = kept;
+}
+
+function deleteEmptyListenerList(
+  target: EventTarget | undefined,
+  type: string,
+  list: ListenerRecord[],
+  table?: ListenerTable
+): void {
+  if (list.length === 0) {
+    table ??= target === undefined ? undefined : eventListenersFor(target);
+    if (table && typeTableGet(table, type) === list) {
+      typeTableDelete(table, type);
+    }
+  }
+}
+
+function releaseListenerList(list: ListenerRecord[]): void {
+  for (const record of list) {
+    record.removed = true;
+    releaseListenerSignal(record);
+  }
+  list.length = 0;
 }
 
 function markLongListenerList(listeners: ListenerRecord[]): void {
@@ -2086,7 +2229,7 @@ function indexOfListener(
 ): number {
   for (let index = 0; index < listeners.length; index++) {
     const record = listeners[index];
-    if (record.callback === callback && record.capture === capture) {
+    if (!record.removed && record.callback === callback && record.capture === capture) {
       return index;
     }
   }
@@ -2210,6 +2353,7 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
         if (!active) {
           record.removed = true;
           listeners.splice(index, 1);
+          deleteEmptyListenerList(target, type, listeners);
         }
         return;
       }

@@ -307,9 +307,11 @@ interface IteratorSlot {
 
 const REFERENCE = 0;
 
-const iteratorFinalizer = new FinalizationRegistry<IteratorSlot>(({ store, handle }) =>
-  store._native.releaseNodeIterator(handle)
-);
+// A document can itself hold the iterator, so the registry must not root the store.
+const iteratorFinalizer = new FinalizationRegistry<{
+  native: WeakRef<Document["_native"]>;
+  handle: number;
+}>(({ native, handle }) => native.deref()?.releaseNodeIterator(handle));
 
 export class NodeIterator {
   // Readonly attributes, as accessors on the prototype like Web IDL's.
@@ -325,7 +327,10 @@ export class NodeIterator {
     this.#state = { root, whatToShow: whatToShow >>> 0, filter: filter ?? null, active: false };
     const store = documentOf(root);
     this.#slot = { store, handle: store._native.createNodeIterator(root._nativeId) };
-    iteratorFinalizer.register(this, this.#slot);
+    iteratorFinalizer.register(this, {
+      native: new WeakRef(store._native),
+      handle: this.#slot.handle
+    });
   }
 
   get root(): Node {
