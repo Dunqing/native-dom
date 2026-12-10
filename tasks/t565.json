@@ -10,7 +10,7 @@
   "model": "opus",
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZXSEPwMDikExk8eyc",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t565",
   "approval": null,
