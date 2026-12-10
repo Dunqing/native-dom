@@ -615,6 +615,11 @@ runs before keeping it; the leaks are listed in the
   changed no result and cut bits-ui's run by 12–13%. Don't turn it on for
   `environment: "native-dom"`, where it loaded Solid twice in solid-query and failed more
   than 20 of its tests.
+- Browser mode runs every test file in a worker thread of one Node process, so it uses more
+  CPU than Chromium and less memory. Vitest's default of one worker fewer than your CPU count
+  can leave a core idle: on a 4-vCPU machine, `--maxWorkers=4` cut wall time by 8-14% on
+  Preact, Umbraco.UI and VueUse, and higher counts gained at most another 12%, with peak
+  memory still about half of Chromium's at the default worker count.
 - Plain `isolate: false`, see [Reused workers](#reused-workers).
 
 [`docs/design/vitest-integration.md`](design/vitest-integration.md) records what native-dom
