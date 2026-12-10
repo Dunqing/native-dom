@@ -1,0 +1,1 @@
+{"status":"landed","sha":"1f208a5","gate":"pnpm -w fmt and pnpm -w docs:links pass (docs-only)","summary":"Added the approved maxWorkers tip verbatim as a bullet in docs/migration.md 'Speed settings', next to the other browser-mode speed items. No conflicting figures in the surrounding docs.","gotchas":[],"wip_branch":null}
