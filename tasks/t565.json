@@ -1,0 +1,19 @@
+{
+  "id": "t565",
+  "title": "Vitest PR 2: per-worker reuse of fs-module-cache code across realms",
+  "depends_on": [],
+  "files": [
+    "Dunqing/vitest fork: branch perf/worker-reuse-module-cache-code (vm-pool module runner/worker fs-module-cache read path)",
+    "research/t565/"
+  ],
+  "brief": "Goal: a small upstream Vitest patch and measured evidence. In Vitest's vm pools (vmThreads/vmForks), the worker keeps the code it read from the fs module cache in a per-worker map, so later realms (test files) reuse it instead of re-reading it (readFileSync) per realm. Origin: t562's lever 2 measured ~6.5 MB less allocation per file on base-ui-solid (Dunqing/native-dom wip/perf-2-t562: results/t562-a1.json, research/t562/FINDINGS.md and its patch).\nUser's decision (2026-12-10, quoted): \"start a session in vitest for this task\".\nFiles: the Vitest vm-pool module runner/worker code that reads fs-module-cache files, in the Dunqing/vitest fork (branch Dunqing:perf/worker-reuse-module-cache-code; wip branch for work in progress is wip/perf-2-t565 on Dunqing/vitest if you need one, research data goes to wip/perf-2-t565 on Dunqing/native-dom).\nOverlap with t563 (running; PR 'perf: read worker source maps from files on demand', head Dunqing:perf/worker-source-maps-on-demand at dfd372c), which touches the same read path. The user asked to start now, so t565 does NOT depend on t563: branch from current upstream vitest-dev/vitest main as a separate, independent branch, not on t563's branch; keep the patch independent so either PR can merge first; never push to t563's branches (perf/worker-source-maps-on-demand, wip/perf-2-t563).\nStep 1 override: the standard 'don't add_repo' does not apply: add_repo Dunqing/native-dom with access \"push\" (the board and the bench harness) and run `setup-repo` on it and on the vitest checkout. Gotchas: passes/gh cannot read Dunqing/vitest via gh REST (refused), use git; --heap-prof is lost when Vitest SIGTERMs workers.\nDone condition:\n(1) Patch on the new branch, with a focused test if Vitest's test layout makes one meaningful. Vitest's own lint, typecheck and relevant unit tests pass (per its CONTRIBUTING/CI). Then /code-review at medium effort as the worker brief says. Read CONTRIBUTING.md and AI_POLICY.md; check upstream issues/PRs for the same idea first.\n(2) A/B on the same machine, interleaved rounds, with the fs module cache deleted between sides (Vitest's fs module cache is not invalidated when Vitest's dist changes within a version): vmThreads peak PSS and wall on base-ui-solid AND at least one other vm-pool suite run with happy-dom or jsdom (to show the gain is not native-dom-specific). Pass counts unchanged. Note the A/A noise. Report each number with the commit and build it was measured on.\n(3) Then status \"blocked\" with the exact PR plan: head branch and SHA, base vitest-dev/vitest main, title, and a draft body. Vitest's AI_POLICY.md requires the user to write the body in their own voice, so the draft is for the user to reword. The user approves in this worker's own session (a relayed approval cannot open a PR). Do not open the PR.\nCommit as Dunqing (GIT_AUTHOR_*/GIT_COMMITTER_* from git log --author=Dunqing, never typing the email), check %an/%cn before pushing. Skills: writing-commits-and-prs. Report to the coordinator session_018ogydbVGog5JrU2AR4eXeQ.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t565",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
