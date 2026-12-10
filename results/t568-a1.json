@@ -1,0 +1,17 @@
+{
+  "task": "t568",
+  "attempt": "a1",
+  "status": "landed",
+  "sha": "37a75cfd2a89fad2ba0df54c640b15e526dd7618",
+  "gate": "n/a: research",
+  "wip_branch": "wip/perf-2-t568",
+  "finding": "positive for Node (upstream API); no direct native-dom change",
+  "summary": "Calling Isolate::ContextDisposedNotification(kSomeDependants) with the dying vm context entered (as Blink does) empties that context's retained-maps list, which frees the contexts t557's repro keeps. On t557's ns-retention repro (30 ctx, 3 interleaved rounds), Node 22: 31/31 kept -> 2-3, peak 1205->766 MB, wall 6.96->1.72 s. Node 24: 31 -> 1, 1331->446 MB, 5.85->0.93 s. Node 26.15: frees at MC1 instead of MC3, 1223->382 MB. The same call from the main context, or DetachGlobal alone, does not help; neutral where nothing retains (inrealm/plain). kNoDependants raises peak (+60-900 MB). DetachGlobal makes globalThis access throw 'no access' (a pending callback crashed the process). The hint drops pending FinalizationRegistry cleanups of that context. Node never called it for vm (the old contextify module did; #3113's 2015 rejection predates per-context retained maps). native-dom can't call it without a C++ addon (Node-API lacks it), and realm mode already creates namespaces in-realm, so the gain is an upstream vm.disposeContext proposal; draft issue (not posted) in research/t568/draft-node-issue.md. FINDINGS: research/t568/FINDINGS.md.",
+  "gotchas": [
+    "NotifyContextDisposed clears retained maps of the *entered* context only: wrap the call in Context::Scope of the vm context, or it does nothing for vm leaks.",
+    "A v8::Context for a vm context is reachable from an addon via vm.runInContext('globalThis', ctx) -> GetCreationContextChecked(); no Node internals needed.",
+    "Node 26 headers: v8::Context::GetIsolate is gone; use Isolate::GetCurrent() in NODE_MODULE_INIT.",
+    "base-ui-solid realm-mode run with the addon skipped (needs native-dom build of wip/perf-2-t557 + real-world install); recipe in FINDINGS (2).",
+    "nodejs/node issue comments are readable via gh api repos/nodejs/node/issues/N/comments from this session."
+  ]
+}
