@@ -608,3 +608,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 
 - 2026-12-10 "yes, start the ariakit profiling": t547 profiles why ariakit's test code runs ~2.5x slower under native-dom than happy-dom (wall 0.50x), fixes it if it's native-dom code within the rules, else documents it; then a short look at react-hook-form.
 - 2026-12-10 "investiaget react hook form": t548 investigates react-hook-form (Jest, 0.94x happy-dom) in parallel; t547 is ariakit only.
+- 2026-12-10 ~01:00 "yes, queue the worker-count measurement": t549 measures browser mode at maxWorkers 3/4/6/8 on both sides (Preact, Umbraco.UI, VueUse): does native-dom's memory headroom turn into a wall-time gain? Measurement only; nativeDomBrowser() won't change maxWorkers (no hidden process changes); any outcome is at most a migration.md tip for the user to approve; equal settings on both sides.
