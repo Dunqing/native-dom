@@ -24,5 +24,6 @@
       "idle_since": "2026-12-10T17:30Z",
       "archived": true
     }
-  ]
+  ],
+  "user_decision_2026-12-10": "User, quoted: \"Leave it\" (on item (2): URL/Blob/File/Request subclasses in the realm runtime tie the worker's constructor to the realm prototype, delaying a realm's release by 2 mark-compacts; options: leave / wrap URL only / share across realms). Keep the subclasses and note the cost in the result. Already sent to the a3 worker."
 }
