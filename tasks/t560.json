@@ -9,7 +9,7 @@
   "model": "sonnet",
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZguVgQXsjP7XaSG1T",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t560",
   "approval": "User, 2026-12-10 ~14:40, quoted: \"yes, start it\" (to the coordinator's question: \"Should I start the bisect session and move the leak hunt off t557 so it focuses on cutting garbage?\")",
