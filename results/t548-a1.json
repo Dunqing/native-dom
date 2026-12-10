@@ -1,0 +1,17 @@
+{
+  "task": "t548",
+  "attempt": 1,
+  "status": "done",
+  "sha": null,
+  "gate": "not run: no code change",
+  "summary": "The gap is not real; nothing to fix. react-hook-form (Jest, TEST_ENV=web, 134 files, 1986 tests on every side) on main 3858fb6, release binding with --features layout (layout off), measurement-only harness patch (t520a's harness.patch, so native-only runs skip the same happy-dom/jsdom-scoped known failures), 4-vCPU cloud container, Node 22.23.5. 16 interleaved rounds (order rotated, warmup discarded, own Jest cache per side): native-dom install A, a second install of the same build (A/A), happy-dom 20.9.0, jsdom (the project's jest-fixed-jsdom), and in the last 8 rounds 2ea2d75's packages (t520a's commit; same binding, no native-core change since). Paired per-round wall ratios vs native-dom: A/A 0.998 (95% CI +-1.8%), happy-dom 1.009 (+-1.5%), jsdom 1.058 (+-1.8%), 2ea2d75 0.987 (+-2.9%, 7 rounds; one round lost to the known flaky useController test). Medians: rounds 1-8 native-dom 8.51 s, A/A 8.58, happy-dom 8.53, jsdom 8.97; rounds 9-16 native-dom 8.19, A/A 8.25, happy-dom 8.20, jsdom 8.61, 2ea2d75 8.10. t520a's own method (--compare --runs=1, native-dom first every round, one shared Jest cache), 6 rounds: native-dom 8.44, happy-dom 8.47, jsdom 8.82 s. So native-dom ties happy-dom and is about 5% faster than jsdom in wall, at both 2ea2d75 and 3858fb6. t520a's 0.94x/0.96x came from 3 rounds whose per-DOM spread was about 11% (native-dom 10.45-11.21 s, happy-dom 10.21-11.44, jsdom 10.20-11.77; native-dom was fastest in its round 1), on a container about 25% slower. Per the brief (stop if within noise), no profiling was done; t520a's single own-cost run already showed native-dom's summed worker CPU (27.9 s) below happy-dom (28.6 s) and jsdom (31.0 s). Peak PSS medians: native-dom 1090-1119 MB, happy-dom 1089-1104, jsdom 1111-1131. Data, scripts and notes: research/t548 on wip/perf-2-t548 (141cf8f).",
+  "follow_ups": [
+    "README's react-hook-form row (wall 0.94x vs happy-dom, 0.96x vs jsdom at 2ea2d75) reflects 3 noisy rounds; 16 paired rounds give about 1.01x vs happy-dom and 1.06x vs jsdom. Update the row at the next README refresh, or with more rounds for this suite."
+  ],
+  "gotchas": [
+    "An install whose files were edited in place (a patched jest-environment dist to test a hypothesis) fails realworld.ts's install hash check ('install ... is stale') and the run exits 1; patch the checkout and pack it instead.",
+    "With --runs=1 --warmup=0, --compare runs native-dom first every round (rotation starts at round 0); interleave whole runs yourself to rotate DOM order.",
+    "An older commit with no native-core change can be measured without a Rust build: worktree, pnpm install, copy the binding plus index.js/index.d.ts, build runtime/vitest/jest-environment, then bench:real:install --native-dom=<worktree> --pack=<dir>."
+  ],
+  "wip_branch": "wip/perf-2-t548 (research/t548: scripts, data, notes.md); delete when done."
+}
