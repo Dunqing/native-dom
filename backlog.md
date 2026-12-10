@@ -696,3 +696,7 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - svelte: native-dom's DOM CPU time (7.8 s) is above happy-dom's (7.0 s); own cost only 1.20x lower.
 - Harness: --compare stops timed and profiled runs at the first failing DOM, so one DOM's known test failures (happy-dom in svelte, jsdom in element-web) lose the others' own cost; and jsdom wrote no own-cost profile for element-web's failing run. Worth an option to keep going.
 - element-web peak PSS swings up to 1.9x between runs of one build; needs several rounds before any PSS claim.
+
+## From t548, 2026-12-10
+
+- README's react-hook-form row (wall 0.94x vs happy-dom, 0.96x vs jsdom at 2ea2d75) reflects 3 noisy rounds; 16 paired rounds give about 1.01x vs happy-dom and 1.06x vs jsdom. Update the row at the next README refresh, or with more rounds for this suite.
