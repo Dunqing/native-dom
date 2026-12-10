@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "6d18f2f",
+  "gate": "pnpm -w fmt passed; pnpm -w docs:links: 281 links in 53 files, none broken",
+  "summary": "Added a bullet to docs/migration.md Speed settings after the --maxWorkers tip. Landed text: \"Setting `NODE_COMPILE_CACHE` to a cache directory lets Node reuse the compiled code of Vitest's worker modules and of dependencies loaded through Node, so each new worker compiles less: on a 4-vCPU machine with Node 22 it cut browser-mode CPU by about 6-7% on Preact and Umbraco.UI. A directory that persists between runs, such as one CI caches, works best. Vitest turns the cache off for coverage with the `v8` provider, and on Node 22 and 24 a V8 bug can miscompile classes with many private names when they load from the cache (see \\\"Code caching\\\" in performance.md).\"",
+  "gotchas": "No contradiction found: vitest-integration.md already recommends NODE_COMPILE_CACHE set by the project on Node 25+ or Node 22/24 when its code avoids the V8 private-names bug; the tip carries that caveat with a link to performance.md#code-caching.",
+  "wip_branch": null
+}
