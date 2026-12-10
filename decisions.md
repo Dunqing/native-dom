@@ -607,3 +607,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~15:45 "yes, queue both": t545 (native-dom startup: ESM wrapper imports, top-level allocation, native package resolution) and t546 (DOM hot paths: layout invalidation scope, inline setProperty, querySelectorAll results, computed-style bookkeeping). No user config or loading changes.
 
 - 2026-12-10 "yes, start the ariakit profiling": t547 profiles why ariakit's test code runs ~2.5x slower under native-dom than happy-dom (wall 0.50x), fixes it if it's native-dom code within the rules, else documents it; then a short look at react-hook-form.
+- 2026-12-10 "investiaget react hook form": t548 investigates react-hook-form (Jest, 0.94x happy-dom) in parallel; t547 is ariakit only.
