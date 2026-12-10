@@ -1,0 +1,12 @@
+{
+ "status": "landed",
+ "sha": "760a07d",
+ "gate": "none: research only",
+ "wip_branch": "wip/perf-2-t564",
+ "summary": "base-ui-solid only (user's scope change), 8 sides x 4 rounds on one 4-core machine. Wall medians: native-dom default 221s, realm 170s (0.77x), happy-dom forks 319 / vmThreads 125, jsdom 328 / 129, Chromium 207. Realm/happy-dom vm 1.36x, realm/jsdom vm 1.32x wall (realm slower, though it runs ~15% more tests). Peak PSS: realm 9.3 GB (5.1x default, 1.7x hd/jd vm, 2.9x Chromium). Realm fails the same 6 tests as native-dom default; hd/jd vm fail 72 cross-realm Rolldown tests. See research/t564/FINDINGS.md.",
+ "gotchas": [
+  "The session started without dotfiles attached despite the prompt; the hook blocked commits until add_repo.",
+  "r0 has no warm-up, so first runs are cold-cache; 4-round spread about +-15% on wall.",
+  "Node-mode sides skip browser-only tests (8869 executed vs 10163 on native-dom/Chromium)."
+ ]
+}
