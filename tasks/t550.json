@@ -1,0 +1,18 @@
+{
+  "id": "t550",
+  "title": "docs: maxWorkers tip for browser mode in migration.md",
+  "depends_on": [],
+  "files": [
+    "docs/migration.md"
+  ],
+  "brief": "Add t549's tip to docs/migration.md, in the browser-mode part of the section about slower suites (find the 'If the suite is slower' section or the closest browser-mode performance section; put it where a user tuning browser-mode speed reads it). Use this text as approved by the user, changing only what pnpm -w fmt requires or a link/anchor needs: \"Browser mode runs every test file in a worker thread of one Node process, so it uses more CPU than Chromium and less memory. Vitest's default of one worker fewer than your CPU count can leave a core idle: on a 4-vCPU machine, `--maxWorkers=4` cut wall time by 8-14% on Preact, Umbraco.UI and VueUse, and higher counts gained at most another 12%, with peak memory still about half of Chromium's at the default worker count.\" If the surrounding docs already contradict it or a figure there conflicts, don't rewrite: report blocked with the conflict. Docs-only gate per AGENTS.md: pnpm -w fmt and pnpm -w docs:links. No /code-review (docs). Land on main (rebase on latest main, push), commit message per the writing-commits-and-prs skill, e.g. 'docs(migration): suggest --maxWorkers=4 for browser mode'. Author and committer Dunqing (identity from git log of main; don't type the email literally: a privacy plugin refuses it). Source of the numbers: results/t549-a1.json on the board (main 7a23574, 8 rounds). Skills: writing-commits-and-prs.",
+  "model": null,
+  "effort": "low",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User, 2026-12-10 ~01:50, quoted: \"yes, land the migration tip\" (adding t549's proposed text, results/t549-a1.json summary.migration_tip_proposal, to docs/migration.md).",
+  "blocked_by": null,
+  "archived": false
+}
