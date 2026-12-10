@@ -8,10 +8,10 @@
   "brief": "Measure how much Vitest's vmThreads pool (a realm per file in a kept worker) speeds up happy-dom and jsdom, compared with their default pool, on Preact, Umbraco.UI, VueUse and base-ui-solid. This tells us whether t556's realm-per-file gain on native-dom (0.54x-0.82x the default's wall time) comes from the vm pool in general or from native-dom's shared native core. Use the real-world harness (packages/bench/README.md; bench:real:setup, then bench:real / bench:real:raw with --dom=happy-dom and jsdom where the harness supports them). For each suite and DOM, compare the default pool (threads or forks as the suite sets it) with the vm variant (vmThreads, or vmForks for a forks project), set through the harness's config or a CLI --pool override. Keep every other setting equal. If a suite doesn't run on happy-dom or jsdom at all, record that and skip it; don't fix suites.\nMethod: release build first (AGENTS.md: rebuild the release binding before timing). Run 4 interleaved rounds per side, with an A/A on one side and Vitest's default file order. Record median wall time, peak tree PSS, and pass, fail and skip counts per side, including tests that fail only under the vm pool. Also run t556's numbers for native-dom default vs realm if its recipe (research/t556/RUN.md on wip/perf-2-t556 c5ec805) is cheap to add in the same container, so all ratios come from one machine; otherwise cite t556's ratios as from another machine.\nDone: research/t559/FINDINGS.md with a table of ratio (vm / default) per suite and DOM, memory, and pass-count differences, plus one paragraph on what this means for an upstream proposal. Commit and push research data and scripts to wip/perf-2-t559 as you go. Nothing lands on main and nothing is posted upstream. Report the summary to the coordinator. Don't run anything CPU-heavy alongside the timing runs. Timebox: about half a day of work.",
   "model": "sonnet",
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbhvKdD3ymxHVw2UQE",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t559",
   "approval": "User, 2026-12-10 ~13:50, quoted: \"yes, queue it\" (to the coordinator's question: \"Should I queue the happy-dom/jsdom comparison on vmThreads, to run after t556 reports?\")",
   "blocked_by": null,
   "archived": false
