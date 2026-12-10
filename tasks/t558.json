@@ -9,7 +9,7 @@
   "model": "sonnet",
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydc2wojJee6LZ6SSEtP",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User, 2026-12-10, quoted: \"actually we can split different benchmark in sepreate sessions with sonnet model\", \"go ahead, start them when t556 replies\"",
