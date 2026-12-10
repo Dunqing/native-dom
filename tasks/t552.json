@@ -1,0 +1,18 @@
+{
+  "id": "t552",
+  "title": "Vitest 5.1.2 vs 5.2.0-beta.1 browser-mode A/B (+/- NODE_COMPILE_CACHE)",
+  "depends_on": [],
+  "files": [
+    "research/ on wip/perf-2-t552 only; no change to main"
+  ],
+  "brief": "Goal: tell the user what Vitest 5.2.0-beta.1 changes for native-dom browser mode, and whether it overlaps with NODE_COMPILE_CACHE. Facts: t551 (results/t551-a1.json, wip/perf-2-t551 d1f95af, research/t551/NOTES.md) measured per-file CPU on main 1f208a5 with Vitest 5.1.1-era pins: Preact 384 vs Chromium 270 ms/file, Umbraco.UI 660 vs 452; module compile/eval 78/171 ms/file native-dom; NODE_COMPILE_CACHE -5.8%/-8.1% native CPU. The coordinator checked the packages: 5.2.0-beta.1 sets no compile cache by default; its module-evaluator.js wraps inlined modules in parentheses for eager compile (diff vs 5.1.2: codeDefinition `'use strict';(async function(...){{` and `.call(this.globalObject, ...)`); fsModuleCache is default in both. If you find another relevant cache/default change in the beta (read its release notes on npm/GitHub if reachable), include it. Do: reuse t551's scripts and method (unprofiled /proc CPU sampling, whole projects, default workers, default isolation, one fsModuleCachePath per side, equal settings on both sides). Sides: Vitest 5.1.2 and 5.2.0-beta.1 (with matching @vitest/browser* packages) x NODE_COMPILE_CACHE off/on (a fresh cache dir per side, warmed once), for native-dom and Chromium, on Preact and Umbraco.UI; at least 3 interleaved rotating rounds after a warmup, an A/A control, pass counts compared. Install each Vitest version in its own copy of the suites (AGENTS.md gotchas on per-suite installs and fsModuleCache). Report: per suite a table of wall, CPU ms/file, Chromium/native ratio for each side; the beta's gain alone, NODE_COMPILE_CACHE's gain alone and both; whether native-dom supports the beta (any failures). If the beta breaks native-dom, report the error and stop that side rather than patching main. Measurement only; push scripts and data to wip/perf-2-t552 as you go. If the auto-mode check refuses your board results/ commit, don't work around it: send the coordinator the full result JSON by send_message. About 1 h.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User, 2026-12-10 ~02:50, quoted: \"yes, queue the beta A/B\".",
+  "blocked_by": null,
+  "archived": false
+}
