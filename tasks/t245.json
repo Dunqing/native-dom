@@ -16,5 +16,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": "release paused by the user (decisions.md 2026-12-03 ~09:10); stopped mid-measurement with a partial result; resume when the user lifts the pause",
-  "archived": false
+  "archived": true
 }
