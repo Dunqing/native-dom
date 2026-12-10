@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t555",
   "approval": "User, 2026-12-10 ~08:15, quoted: \"yes, queue the size measurement\".",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
