@@ -10,7 +10,7 @@
   "wip_branch": "wip/perf-2-t561",
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydcJXAwB7r2APqfj3W3",
   "attempts": 1,
   "approval": "User, 2026-12-10 ~16:05, quoted: \"go\" (to the coordinator's question: \"Should I start the two sessions, with t557's build passed along as tarballs?\"; the user's note: skip the tarball handoff, each new session builds its own binding)",
   "blocked_by": null,
