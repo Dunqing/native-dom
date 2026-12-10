@@ -55,10 +55,11 @@ too, so `innerHTML` churn reuses the slots it frees.
 
 Freeing drops the node record (its atoms, attribute list and strings), its entries in
 the id, class and tag indexes and the store's side tables, the style engine's entry
-and layout's box index, and zeroes its mirror links and mark. Index lists drop
-freed ids with one pass when many go at once, otherwise by searching from the end,
-where recent nodes are. Nodes a parse made and left without a parent (a fragment
-parse's context element) are freed like removed ones.
+and layout's box index, and zeroes its mirror links and mark. Reclamation counts freed
+nodes by index key as it visits the batch. Each affected list then drops its freed ids
+in one pass from the end, where recent nodes are, preserving the other ids' order.
+Nodes a parse made and left without a parent (a fragment parse's context element)
+are freed like removed ones.
 
 With a `:has()` rule and a style engine, removed nodes wait for the next style flush,
 whose `:has()` invalidation reads their style entries. Churn under one parent
@@ -97,8 +98,8 @@ Counting only the text let unused entries keep about six times the budget; count
 memory left 8.3 MiB less at the end of the same tests, with no measurable time cost from
 the sheets parsed again.
 
-A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
-dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
+A large batch gives back what freeing left unused. Scratch buffers with capacity above
+4,096 entries are dropped after the batch. A batch of 4,096 or more frees shrinks an
 index table that is less than a quarter full, and, when at least half the arena is free,
 drops the free slots at its end, if there are 4,096 or more, and returns the allocator's
 freed pages to the OS (`mi_collect`, 0.5 ms after 800,000 nodes; mimalloc otherwise

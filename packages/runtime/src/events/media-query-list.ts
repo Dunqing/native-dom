@@ -1,7 +1,7 @@
 import type { Window } from "../index.js";
 import { typeTableGet } from "../type-table.js";
 import { defineToStringTags } from "../window/window-members.js";
-import { Event, EventTarget, eventListenersFor, ErrorEvent } from "./event.js";
+import { Event, EventTarget, eventListenersFor, ErrorEvent, listenerListEmptied } from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
 import {
   CustomEvent,
@@ -109,13 +109,8 @@ export class MediaQueryList extends EventTarget {
     }
   }
 
-  removeEventListener(
-    type: string,
-    listener: EventListenerCallback | null,
-    options?: EventListenerOptions
-  ): void {
-    super.removeEventListener(type, listener, options);
-    if (type === "change") {
+  [listenerListEmptied](type: string): void {
+    if (type === "change" && #window in this) {
       this.#watchResize();
     }
   }

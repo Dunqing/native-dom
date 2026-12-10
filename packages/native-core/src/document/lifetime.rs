@@ -11,15 +11,31 @@
 //! a node a native algorithm detaches and inserts again (a move, the parser's adoption
 //! agency) is never freed in between.
 
-use super::{DocumentStore, NodeData, NodeId, NodeKind};
+use super::{DocumentStore, NodeData, NodeId, NodeIndex, NodeKind, NodeSlot};
 use crate::node::{MAX_SMI_GENERATION, SMALL_SLOTS};
 use compact_str::CompactString;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Scratch lists past this capacity are dropped after a batch rather than kept for the
-/// next one: a 40-byte index key per freed element would otherwise stay for the
-/// document's life after one large removal.
+/// next one, so the document does not keep a large batch's scratch space.
 const MAX_KEPT_SCRATCH: usize = 4096;
+
+/// Freed nodes per index key. The last node recorded makes repeated class tokens count
+/// once, since freeing visits all tokens of one node together.
+type FreedKeys = FxHashMap<CompactString, (NodeId, usize)>;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct FreedIndexKeys {
+    tags: FreedKeys,
+    ids: FreedKeys,
+    classes: FreedKeys,
+}
+
+impl FreedIndexKeys {
+    fn capacity(&self) -> usize {
+        self.tags.capacity() + self.ids.capacity() + self.classes.capacity()
+    }
+}
 
 /// String growth that makes a wrapper sweep due (`wrapper_sweep_due`).
 const SWEEP_STRING_BYTES: usize = 4 * 1024 * 1024;
@@ -505,7 +521,7 @@ impl DocumentStore {
     /// Frees `nodes`, which [`Self::collect_unheld_subtree`] found unreachable, dropping
     /// every side table entry for them.
     fn free_nodes(&mut self, nodes: &[NodeId]) {
-        let mut keys = std::mem::take(&mut self.reclaim_keys);
+        let mut keys = self.reclaim_keys.take();
         let mut handlers = self.event_handler_attributes;
         let mut string_bytes = self.string_bytes;
         for &id in nodes {
@@ -523,14 +539,15 @@ impl DocumentStore {
                                 .count(),
                         );
                     }
-                    // Short keys are inline: no allocation for most tags, ids and classes.
-                    keys.push((0, CompactString::from(&*element.local_name), id));
+                    // Group as we go so a shared tag or class needs one key for the batch.
+                    let keys = keys.get_or_insert_with(Box::default);
+                    record_freed_key(&mut keys.tags, &element.local_name, id);
                     if let Some(value) = element.attributes.get("id") {
-                        keys.push((1, CompactString::from(value), id));
+                        record_freed_key(&mut keys.ids, value, id);
                     }
                     if let Some(value) = element.attributes.get("class") {
                         for token in value.split_ascii_whitespace() {
-                            keys.push((2, CompactString::from(token), id));
+                            record_freed_key(&mut keys.classes, token, id);
                         }
                     }
                 }
@@ -555,25 +572,13 @@ impl DocumentStore {
         }
         self.event_handler_attributes = handlers;
         self.string_bytes = string_bytes;
-        keys.sort_unstable();
-        keys.dedup();
-        for group in keys.chunk_by(|a, b| a.0 == b.0 && a.1 == b.1) {
-            let (kind, key, _) = &group[0];
-            let index = match kind {
-                0 => &mut self.tag_index,
-                1 => &mut self.id_index,
-                _ => &mut self.class_index,
-            };
-            if let Some(ids) = index.get_mut(key.as_str()) {
-                remove_freed_entries(ids, group.len(), &self.nodes);
-                if ids.is_empty() {
-                    index.remove(key.as_str());
-                }
+        if let Some(mut keys) = keys {
+            remove_freed_keys(&mut self.tag_index, &mut keys.tags, &self.nodes);
+            remove_freed_keys(&mut self.id_index, &mut keys.ids, &self.nodes);
+            remove_freed_keys(&mut self.class_index, &mut keys.classes, &self.nodes);
+            if keys.capacity() <= MAX_KEPT_SCRATCH {
+                self.reclaim_keys = Some(keys);
             }
-        }
-        keys.clear();
-        if keys.capacity() <= MAX_KEPT_SCRATCH {
-            self.reclaim_keys = keys;
         }
     }
 
@@ -624,6 +629,31 @@ impl DocumentStore {
     /// Live and free slot counts, for tests and probes.
     pub fn slot_counts(&self) -> (usize, usize) {
         (self.nodes.len(), self.free_slots.len())
+    }
+}
+
+fn record_freed_key(keys: &mut FreedKeys, key: &str, id: NodeId) {
+    if let Some((last, count)) = keys.get_mut(key) {
+        if *last != id {
+            *last = id;
+            *count += 1;
+        }
+    } else {
+        keys.insert(CompactString::from(key), (id, 1));
+    }
+}
+
+fn remove_freed_keys(index: &mut NodeIndex, keys: &mut FreedKeys, nodes: &[NodeSlot]) {
+    if keys.is_empty() {
+        return;
+    }
+    for (key, (_, freed)) in keys.drain() {
+        if let Some(ids) = index.get_mut(key.as_str()) {
+            remove_freed_entries(ids, freed, nodes);
+            if ids.is_empty() {
+                index.remove(key.as_str());
+            }
+        }
     }
 }
 
@@ -778,7 +808,10 @@ mod tests {
             store.id_index.capacity()
         );
         assert!(store.class_index.capacity() < 64);
-        assert!(store.reclaim_keys.capacity() <= MAX_KEPT_SCRATCH);
+        assert!(store
+            .reclaim_keys
+            .as_deref()
+            .is_none_or(|keys| keys.capacity() <= MAX_KEPT_SCRATCH));
         assert!(store.reclaim_scratch.capacity() <= MAX_KEPT_SCRATCH);
         assert!(store.detached_roots.capacity() <= MAX_KEPT_SCRATCH);
         assert_eq!(store.string_bytes(), 0);
@@ -819,7 +852,7 @@ mod tests {
             let mut live = Vec::new();
             let mut add = |store: &mut DocumentStore, parent: NodeId, keep: bool| {
                 let element = store.create_element("div");
-                store.set_attribute(element, "class", "c d").unwrap();
+                store.set_attribute(element, "class", "c d c").unwrap();
                 store.append_child(parent, element).unwrap();
                 if keep {
                     live.push(element);

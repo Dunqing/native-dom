@@ -272,7 +272,7 @@ pub struct DocumentStore {
     /// by script, since the runtime last asked (`detached_wrapper_trees`).
     wrapped_detached: Vec<NodeId>,
     reclaim_scratch: Vec<NodeId>,
-    reclaim_keys: Vec<(u8, CompactString, NodeId)>,
+    reclaim_keys: Option<Box<lifetime::FreedIndexKeys>>,
     /// The generations of the slots `release_free_tail` dropped, which slots appended at
     /// their indexes continue from.
     released_generations: lifetime::ReleasedGenerations,
@@ -475,7 +475,7 @@ impl DocumentStore {
             detached_roots: Vec::new(),
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
-            reclaim_keys: Vec::new(),
+            reclaim_keys: None,
             released_generations: lifetime::ReleasedGenerations::default(),
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),

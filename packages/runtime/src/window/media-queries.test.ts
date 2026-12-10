@@ -7,6 +7,8 @@ import {
   Window
 } from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
+import { eventListenersFor } from "../events/event.js";
+import { typeTableGet } from "../type-table.js";
 
 it("supports media queries and owned timers", async () => {
   const window = new Window();
@@ -235,6 +237,25 @@ it("reports media query changes only relative to the last viewport change", () =
   window[HAPPY_DOM_API].setInnerWidth(900);
   expect(handledChanges).toEqual([false, true]);
   expect(lateChanges).toEqual([false, true, false]);
+});
+
+it("stops watching resize after the last media query listener runs once or aborts", () => {
+  const window = new Window({ width: 1024, height: 768 });
+  const resizeCount = () => typeTableGet(eventListenersFor(window), "resize")?.length ?? 0;
+  const before = resizeCount();
+  const once = window.matchMedia("(min-width: 1025px)");
+  const aborted = window.matchMedia("(min-width: 1025px)");
+  const controller = new window.AbortController();
+  const callback = vi.fn();
+  once.addEventListener("change", callback, { once: true });
+  aborted.addEventListener("change", callback, { signal: controller.signal });
+  expect(resizeCount()).toBe(before + 2);
+  controller.abort();
+  expect(resizeCount()).toBe(before + 1);
+  window[HAPPY_DOM_API].setInnerWidth(1030);
+  expect(resizeCount()).toBe(before);
+  expect(callback).toHaveBeenCalledTimes(1);
+  window.close();
 });
 
 it("evaluates matchMedia with Stylo, agreeing with Chromium and the window's sheets", () => {

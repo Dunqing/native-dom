@@ -756,6 +756,8 @@ const eventHandlerSlotCallback: EventListenerCallback = () => {};
 // A target's listener lists by event type.
 type ListenerTable = TypeTable<ListenerRecord[]>;
 
+export const listenerListEmptied = Symbol("listenerListEmptied");
+
 // Set by EventTarget's static block, which can read its private field.
 export let eventListenersFor: (target: EventTarget) => ListenerTable | undefined;
 // Stores `type`'s first listener list on `target`.
@@ -2200,6 +2202,9 @@ function deleteEmptyListenerList(
     table ??= target === undefined ? undefined : eventListenersFor(target);
     if (table && typeTableGet(table, type) === list) {
       typeTableDelete(table, type);
+      (target as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
+        listenerListEmptied
+      ]?.(type);
     }
   }
 }
