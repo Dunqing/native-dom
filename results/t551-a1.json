@@ -1,0 +1,25 @@
+{
+  "task": "t551",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d1f95af",
+  "finding": "native-dom's extra CPU is per-file fixed cost of a fresh Node worker, not test execution alone: worker start + runtime/window setup + uncached module compile are ~250-350 ms/file vs ~20-40 ms for Chromium's iframe; two code caches (NODE_COMPILE_CACHE opt-in, an upstream Vitest code cache) cut native-dom CPU ~13%; the rest is mostly inherent to a worker per file",
+  "gate": "Research only, no change to main; no gate run. Data on wip/perf-2-t551 (d1f95af), research/t551/NOTES.md.",
+  "summary": {
+    "setup": "main 1f208a5 (native code = 7a23574), release --features layout binding md5 9fbe4bee408d524692911e26b2bd8fb2. Whole projects, Vitest default workers (3), default isolation, one fsModuleCachePath per side. Per-process/per-thread CPU by /proc sampling at 50 ms (sampler adds ~8% to both sides; ratios unchanged). native-dom phases from --cpu-prof worker profiles (one per file) scaled to unprofiled worker CPU; Chromium renderer phases from a --trace-startup trace.",
+    "totals": "Unprofiled medians of 3 interleaved rounds, CPU ms/file: Preact (105 files) native-dom 384 vs Chromium 270 (C/N wall 0.76); Umbraco.UI (87 files) 660 vs 452 (0.72). native-dom's per-file worker threads alone are 291 and 530 ms/file.",
+    "table_preact": "ms/file native vs Chromium: worker/iframe start 112 vs ~6; runtime load + window setup 60 vs ~2; module fetch/compile/eval 78 vs ~11; tests 40 vs ~18; V8/Node helper threads 58 vs renderer other threads 38; Vitest main 43 vs 65+32 helpers; browser+network+GPU 0 vs 74; renderer task/IPC ~19.",
+    "table_umbraco": "worker/iframe start 117 vs ~10; runtime load + window setup 66 vs ~2; modules 171 vs ~27 (axe-core evaluated per file ~36, Node ESM compile of externals ~53, inlined-module compile ~31); tests 175 vs ~68 (native-dom runtime ~78, flat profile); helper threads 104 vs 94; Vitest main 19 vs 73+25; browser+network+GPU 0 vs 109.",
+    "top_differences": "1) fresh Node worker per file ~+105 ms/file (Node internals bootstrap, ESM compile of Vitest's worker modules and externals, new heap); 2) module loading +67/+144: Vitest compiles inlined modules with no code cache in a new isolate each file, Chromium's isolate cache makes compile ~1-2 ms/file; 3) tests +22/+107: cold JIT every file and DOM in JS; 4) runtime load + window setup ~60-66 vs ~2; 5) GC on a fresh heap. Offsets: no browser/network/GPU processes (-74/-109) and a lighter Vitest main process.",
+    "fixes": "Measured (3 rotating rounds, medians): NODE_COMPILE_CACHE (user opt-in, docs only) -5.8%/-8.1% native CPU, ~0-3% for Chromium; prototype V8 code cache in Vitest's module evaluator (upstream Vitest proposal, not a native-dom change) -6.2%/-5.8%; both -13.3%/-13.5% CPU, -12.5%/-13.6% wall. C/N at equal settings: Preact 0.775 -> 0.86, Umbraco.UI 0.72 -> 0.82. Unmeasured estimates: trimming native-dom's per-file env setup 10-25 ms/file (3-5%, low confidence); Umbraco.UI DOM hot paths 10-20 ms/file (2-3%, low confidence). Inherent to a Node worker per file: ~85-95 ms/file bootstrap after the compile cache, cold JIT, fresh heap; removable only by reusing workers/isolates, which decisions.md keeps as user opt-ins.",
+    "decisions_for_user": "(a) a docs/migration.md tip for NODE_COMPILE_CACHE; (b) whether to propose a code cache for inlined modules to Vitest upstream; (c) whether to queue native-dom env-setup trimming and an Umbraco.UI hot-path pass."
+  },
+  "gotchas": [
+    "Chromium rewrites its process title as one space-separated string in /proc/<pid>/cmdline; split on spaces to read --type, or renderers look like the browser process.",
+    "Chromium --trace-startup writes protobuf unless --trace-startup-format=json; a trace with --trace-startup-duration=0 is written at browser close and one Umbraco.UI run didn't write it at all (a rerun did). Traces are 300-465 MB of JSON.",
+    "Editing a bash script while it runs breaks the running copy (bash reads scripts incrementally): copy, edit and rename, or wait for the batch to end.",
+    "Node names its worker threads and V8 platform threads both 'node', so per-thread /proc splits of them need thread lifetime, and even that misfires in some runs; compare process totals.",
+    "A first t551 run with an empty output dir wrote s1-preact-{ndA,chromium}.{json,log.gz} and runs.jsonl into / of the container; the safety check blocked removing them (harmless, ephemeral container)."
+  ],
+  "wip_branch": "wip/perf-2-t551 (tip d1f95af)"
+}
