@@ -1,0 +1,24 @@
+{
+  "task": "t557",
+  "attempt": 1,
+  "status": "handoff",
+  "sha": "3160e3b",
+  "gate": "n/a research",
+  "wip_branch": "wip/perf-2-t557",
+  "summary": [
+    "Preact/Umbraco.UI: realm mode's extra peak is collectable garbage, not retention: V8 lets each kept worker's heap reach ~4.5x its 31-73 MB live set (per-file garbage 16-25 MB); realms collect, native documents are freed, native-dom's runtime+Window retain ~2.4 MB per realm.",
+    "A full GC every 3rd realm: peak 1098->790-814 MB (Preact), 1319->728-740 MB (Umbraco.UI), below Chromium (1038/1403), at +2-4% wall (A/A 1-2%), 8 interleaved rounds, same pass counts. V8 memory-pressure/low-memory/context-disposed hints and an external-memory nudge were all slower.",
+    "Hazard: gc() via runtime --expose-gc (t556's 07c52aa and my gc:3) is unsafe across worker threads: other threads' realms get a non-deletable gc global and reads race (2 failed runs). Flag-free vm.measureMemory eager lever is built but not yet measured.",
+    "base-ui-solid (default order): realm 9.6 GB vs default 2.1 GB; a worker's live heap after V8's own full GCs climbs to 1.35 GB, so this is retention, not GC timing. Snapshots show few native contexts but a user-event setup.js module holding a Document with 7000+ wrappers (Solid handlers from many files). Not yet explained: blocks a go.",
+    "FINDINGS.md (interim) has the breakdown, lever table, timings, recommendation and next steps."
+  ],
+  "next": [
+    "Explain base-ui-solid retention (user-event setup.js module / Document #wrappers; per-realm vs shared module; ModuleWrap counts over teardowns) with snap-retainers.mjs/snap-summary.mjs.",
+    "Measure the flag-free mm:3/mmS:3 lever (8 rounds Preact+Umbraco.UI, 3 on base-ui-solid), then the 6-shuffle pass bar."
+  ],
+  "gotchas": [
+    "v8.setFlagsFromString('--expose-gc') toggled at run time races between Vitest worker threads; a realm created meanwhile gets a non-configurable gc global.",
+    "Heap snapshots over ~512 MB need a Buffer-based reader (research/t557/scripts/snap-*.mjs).",
+    "Killing a run while writeHeapSnapshot writes leaves empty files: wait until sizes stop growing."
+  ]
+}
