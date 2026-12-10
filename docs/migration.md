@@ -620,6 +620,13 @@ runs before keeping it; the leaks are listed in the
   can leave a core idle: on a 4-vCPU machine, `--maxWorkers=4` cut wall time by 8-14% on
   Preact, Umbraco.UI and VueUse, and higher counts gained at most another 12%, with peak
   memory still about half of Chromium's at the default worker count.
+- Setting `NODE_COMPILE_CACHE` to a cache directory lets Node reuse the compiled code of
+  Vitest's worker modules and of dependencies loaded through Node, so each new worker
+  compiles less: on a 4-vCPU machine with Node 22 it cut browser-mode CPU by about 6-7% on
+  Preact and Umbraco.UI. A directory that persists between runs, such as one CI caches,
+  works best. Vitest turns the cache off for coverage with the `v8` provider, and on Node 22
+  and 24 a V8 bug can miscompile classes with many private names when they load from the
+  cache (see "Code caching" in [`performance.md`](design/performance.md#code-caching)).
 - Plain `isolate: false`, see [Reused workers](#reused-workers).
 
 [`docs/design/vitest-integration.md`](design/vitest-integration.md) records what native-dom
