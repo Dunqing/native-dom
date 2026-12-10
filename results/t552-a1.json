@@ -1,0 +1,22 @@
+{
+  "task": "t552",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9870846",
+  "finding": "negative",
+  "gate": "Measurement only, no change to main; no gate or review. Data and scripts are on wip/perf-2-t552 (9870846) in research/t552/NOTES.md.",
+  "summary": {
+    "setup": "Measured on main 1f208a5 with the release --features layout binding, md5 9fbe4bee408d524692911e26b2bd8fb2 (t551's). The container differs from t551's, so the absolute numbers aren't comparable with t551's. Each Vitest version (5.1.2 and 5.2.0-beta.1, each with matching @vitest/browser and @vitest/browser-playwright) has its own copy of the preact and umbraco-ui checkouts and its own native-dom install. Method as in t551: whole projects, default workers (3), default isolation, one fsModuleCachePath per side, unprofiled /proc CPU sampling. NODE_COMPILE_CACHE uses a fresh directory per side, filled by the warmup. One warmup, then 3 rotating rounds of 9 configs, including an A/A native-dom copy. Then 3 more rounds of the 5 native-dom configs.",
+    "beta_changes": "The release notes list one performance item: #12117 'Parse inlined modules once'. It is the module-evaluator change that wraps each module in parentheses for eager compile. The beta adds no cache, pool, isolation or browser-mode changes. Its only new defaults are fakeTimers.tickMode and the experimental seed and fakeRandom options. It sets no compile cache, and fsModuleCache is the default in both versions.",
+    "preact": "105 files. Columns: wall s / CPU ms/file, native-dom vs Chromium, then C/N wall. 5.1.2: 9.91/282 vs 7.38/181, 0.745. 5.1.2+NCC: 9.30/264 vs 7.20/182, 0.774. Beta: 9.70/275 vs 7.45/191, 0.768. Beta+NCC: 8.89/252 vs 7.23/184, 0.813.",
+    "umbraco_ui": "87 files, same columns. 5.1.2: 15.23/517 vs 9.96/298, 0.654. 5.1.2+NCC: 14.17/487 vs 9.55/293, 0.674. Beta: 15.10/515 vs 9.86/300, 0.653. Beta+NCC: 13.75/471 vs 9.61/292, 0.699.",
+    "gains": "native-dom CPU, median of per-round ratios over 6 rounds, Preact / Umbraco.UI. A/A: -1.0% / +1.8%. Beta alone: -1.6% / -3.1%, within the A/A spread of about ±2% and per-round ranges of about ±5%. NODE_COMPILE_CACHE alone: -6.3% / -7.2%. Both: -8.3% / -9.1% CPU, -8.7% / -9.9% wall. The beta on top of NODE_COMPILE_CACHE: -2.5% / -2.9%. The two don't overlap (Node's ESM loader vs Vitest's vm-compiled inlined modules), so their gains add up. Chromium doesn't change measurably.",
+    "support": "native-dom supports the beta: pass counts match 5.1.2 in every run (Umbraco.UI 1122/1122 on all sides). Preact fails 2 tests with both 5.1.2 and the beta and passed with the suite's own 5.0.0 pin. The failures come from my version pin: the test imports chai directly, the project's chai is 6.2.2, and Vitest 5.1.2 and later extend chai 6.3.0. With chai@6.3.0 added, the beta passes 1485 tests with 12 skipped and exits 0.",
+    "for_user": "The beta alone gives at most ~2-3% for native-dom browser mode and doesn't replace either NODE_COMPILE_CACHE (the docs tip, -6 to -7%) or the V8 code cache for inlined modules proposed upstream in t551 (-6%), because the beta adds no code cache."
+  },
+  "gotchas": [
+    "Moving Preact's suite (pinned to Vitest 5.0.0) to Vitest 5.1.2 or later duplicates chai: the project keeps 6.2.2 while Vitest uses 6.3.0, so tests that import expect from 'chai' lose Vitest's spy matchers ('Invalid Chai property: toHaveBeenCalled') on native-dom. Add chai@6.3.0 to the root when bumping Vitest. Chromium mode isn't affected.",
+    "t551's summ.cjs drops every run with a nonzero exit code, which includes runs that finish with test failures. t552's copy drops only codes above 1."
+  ],
+  "wip_branch": "wip/perf-2-t552 (tip 9870846)"
+}
