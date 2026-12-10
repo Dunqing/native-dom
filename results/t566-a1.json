@@ -1,0 +1,14 @@
+{
+  "status": "blocked",
+  "sha": "f347dfb",
+  "wip_branch": "wip/perf-2-t566",
+  "summary": "Confirmed. ModuleWrap::GetNamespace (src/module_wrap.cc:962-975 at f33606c, unchanged since v10) creates a vm.Module namespace in the caller's context. Its unique null-prototype map, whose constructor is main's Object, was never aged by V8 RetainMaps, so optimized code in the vm context keeps that context alive until a memory-reducing GC. Repro keeps 31/31 contexts on Node 20.20.2/22.23.5/24.24.0/25.9.0 and 1/31 on 26.15.0. V8 already fixed the aging (497c2e6a2434, CL 8557820, crbug 571157135): it is in V8 15.8 (main) and v26.14+ via nodejs/node#66728, but not in v24/v25/v22. Open nodejs/node#66490 tracks the same mechanism for Jest but doesn't mention vm.Module namespaces or a v24 backport. Creating the namespace in the module's context isn't JS-observable (17 probes, identical). Node build skipped: about 4 h more on 4 cores. Drafts are in research/t566/.",
+  "plan": "Needs the user's approval before posting anything upstream (nothing was posted). (a) Post research/t566/draft-node-66490-comment.md on nodejs/node#66490: vm.Module trigger, Node 20/22 also affected, ask for a v24.x backport of 497c2e6a2434. (b) Optionally open a Node PR from research/t566/draft-node-pr.md + node-getnamespace-context-scope.patch (Context::Scope in GetNamespace); first build v24.x or main with the patch on a bigger machine and run test/parallel/test-vm-module-* plus the repro, and add the user's DCO sign-off and AI disclosure. Node's AGENTS.md: humans must review and edit all posts. Meanwhile, for native-dom: run Vitest vm pools on Node >= 26.14, or pass --retain-maps-for-n-gc=0, to avoid the retained realms.",
+  "finding": "The t557 namespace retention is a V8 RetainMaps bug (null-prototype maps never aged), fixed in V8 497c2e6a2434 and shipped in Node 26.14+/main. Node 22/24/25 are still affected. A Node-side Context::Scope in GetNamespace would also fix it on those versions.",
+  "gotchas": [
+    "The nodejs/node cloud checkout has 86 skip-worktree files (ICU data, sqlite3.c, simdjson, ...). Run git update-index --no-skip-worktree + checkout before ./configure.",
+    "A Node Release build on 4 cores is about 4-5 h; use a Codespace or a bigger machine.",
+    "gh search/issues needs is:issue or is:pr in the query.",
+    "Node 26 not reproducing is the V8 cherry-pick, not tiering: forced Turbofan/Maglev and 1e7 iterations still free the contexts."
+  ]
+}
