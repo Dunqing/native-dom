@@ -1,0 +1,31 @@
+{
+  "task": "t557",
+  "attempt": 4,
+  "status": "landed",
+  "sha": "48acc9d",
+  "fix_sha": "40039f8",
+  "wip_branch": "wip/perf-2-t557",
+  "gate": "passed on 5d35a3c (full AGENTS.md gate plus native-core jobs: cargo test/clippy --features layout, release layout build, runtime build+test 1088, native-core build/typecheck:dts/pack) with research/ set aside: pnpm -w check type-checks research scripts that only run from packages/bench. 48acc9d after it changes only a clippy fix in the off-by-default nativeMemoryStats diagnostic (clippy --features layout clean). /code-review medium: must-fix findings fixed (daf5fb6); review of the fix diff: 2 nits, fixed (40039f8).",
+  "summary": [
+    "Landed on wip/perf-2-t557 only (nothing on main): namespace fix default-on in realm mode (8a6853b + review fixes daf5fb6/40039f8): realm contexts in a WeakSet, mark done only once instantiated, skipped without linkRequests. Probes and the heap cap are off by default.",
+    "Pass bar, 6 shuffled runs per suite: Preact 1485 every run; base-ui-solid 10163 passed / 6 failed every run (the same 6 as the default). Shuffled-order peaks: base-ui-solid 2520-4821 MB vs default order 7077-9813 MB; Preact 951-1416 MB.",
+    "Root cause of the full-suite peak: V8's old-generation limit, not retained realms. Each worker runs ~10 mark-compacts in 180 s. A mark-compact that catches transient survivors reads 550-1070 MB live, and the next limit (live x up to ~4) lets dead realms pile up to 1.7-2.2 GB per worker. --trace-gc: one worker 2224 -> 108 MB in one MC. After V8's major GCs, steady workers hold 2-6 contexts / 104-394 MB. TRP on every 10th realm: 4 of 41 paths, none '(Retain maps)'. Native memory is flat (mimalloc, glibc).",
+    "Dead ends (diagnostics, 1 run each): t568's addon (ContextDisposedNotification, dependant, realm entered) 6416 MB vs 7077; Node 26.15 9813 MB.",
+    "Heap cap prototype (realm.ts capRealmHeap, NATIVE_DOM_T557_CAP, off by default; handed to t571 per coordinator): external-memory marking trigger via napi_adjust_external_memory when the heap reaches 1.25x the last post-MC live (floor 128 MB). Full base-ui-solid warm+2 rounds: 3600/2977/3362 MB vs off 7138/5733/9042, wall 181.3/188.6/185.6 vs 172.5/180.7/191.5 s (~+3%, +8% CPU, no A/A), same passes."
+  ],
+  "gotchas": [
+    "pnpm -w check fails on research/ scripts on this branch (link-suites.ts imports ./src/... relative to packages/bench; t556 leak tests import @testing-library/dom): run the gate with research/ moved aside.",
+    "process.memoryUsage().rss and DIAG nativeContexts at teardown mislead: contexts counted at teardown are mostly garbage awaiting the next MC. Count contexts in a gc PerformanceObserver (DIAG=mc) instead.",
+    "File order changes base-ui-solid's peak 2x (shuffled 2.5-4.8 GB vs default 7-9.8 GB); compare memory only at the same order.",
+    "mimalloc's mi_process_info commit is an estimate of reserved rw memory (flat 1056 MB), not RSS.",
+    "pnpm --filter @native-dom/native-core build (and pnpm -w build) replace the layout binding; rebuild the release layout binding before bench:real:install."
+  ],
+  "known_gaps": [
+    "clippy without --features layout reports 2 dead-code errors already on the branch (stylo viewport, is_editing_host); CI runs clippy only with layout.",
+    "URL/Blob/File/Request realm subclasses kept as is (user: 'Leave it')."
+  ],
+  "next": [
+    "t571: ContextDisposedNotification(kNoDependants) or the external-memory cap at teardown, on the full suite with an A/A, plus Preact/Umbraco.UI/VueUse.",
+    "Upstream (no posting without the user): Node ModuleWrap::GetNamespace / Vitest executor namespace context (t566/t567)."
+  ]
+}
