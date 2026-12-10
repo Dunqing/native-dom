@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "5d2c8f247f21d8a36e3f4b86939be49679543d82",
+  "gate": "n/a research",
+  "summary": "base-ui-solid realm mode (Vitest 5.1.0, 431 files, one worker per project) allocates 81 MB/file averaged over files 11-400, falling from 862 MB/file (first 10) to ~38 MB/file (last 100). Origins: base-ui-solid source 23.5%, Vitest compile/evaluate 23.2%, Vitest module fetch 14.0% (6 MB/file is one readFileSync of module source text), Solid runtime 12.8%, native-dom runtime 10.9% (8.8 MB/file), testing-library 3.8%, test code 1.5%, source maps ~0. Top 5 sites explain only 14% (top 12: 21%). Worker heapUsed at teardown reaches ~4.4 GB by file 300 (no forced GC): peak is driven by early heavy allocation and V8 heap growth, not a per-file leak in this data. No Chromium allocation number available.",
+  "gotchas": "--heap-prof is lost (Vitest SIGTERMs workers) and counts live objects only; use the inspector sampler with collected-object flags (research/t561/scripts/heap-preload.cjs). A cumulative sampling profile outgrows JSON.stringify by ~file 30: write segments. Two workers (one per project) write profiles: name by pid. Project names in the base-ui-solid config are 'base-ui-solid' and '@base-ui-solid/utils' (no '(chromium)' suffix).",
+  "wip_branch": "wip/perf-2-t561"
+}
