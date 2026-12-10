@@ -1,0 +1,15 @@
+{
+  "task": "t559",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "080eb55",
+  "wip_branch": "wip/perf-2-t559",
+  "gate": "none: research only",
+  "summary": "vm pools give the same large gain with happy-dom and jsdom as with native-dom: vm/default wall ratio 0.31 (preact, happy-dom), 0.20 (preact, jsdom), 0.27 (vueuse unit, happy-dom), 0.22 (vueuse, jsdom), 0.37 (base-ui-solid, happy-dom), 0.42 (base-ui-solid, jsdom); medians of 4 interleaved rounds, A/A within 1% (base-ui-solid 4-5%), 4-core container, native-dom main 6d18f2f. Peak tree PSS is 1.4-3.3x higher under the vm pool. Pass counts: preact identical; vueuse differs by 2 tests each way; base-ui-solid loses 72 tests (34 files) only under vmForks (Vite/Rolldown binding rejects a cross-realm value: BindingViteResolvePluginConfig.builtins). vueuse's msw import fails 131/131 files under vm without copying BroadcastChannel/WritableStream into the context (added to every side). Umbraco.UI skipped: 82/87 files import vitest/browser, so it does not run on happy-dom or jsdom. Upstream: the speedup is mostly Vitest's vm pools (per-file worker spawn and environment setup skipped), not native-dom's shared core; t556's 0.54x on native-dom is from another machine and was not re-run. An upstream post is best framed as 'vm pools win big but cost memory and have specific failures', pointing at retention (t557) and cross-realm failures; native-dom's addition is isolation without relying on cleanup. Nothing posted upstream. FINDINGS.md at research/t559/FINDINGS.md.",
+  "gotchas": [
+    "Browser-mode suites (preact, umbraco-ui) need the browser block stripped via a wrapper config; umbraco-ui cannot run in node.",
+    "vm pools lack Node globals (BroadcastChannel, WritableStream) that msw reads at import.",
+    "base-ui-solid runs take 3-7 min each; a 90-run chain took about 2.5 hours on 4 cores.",
+    "A container restart kept /tmp; bm.sh is resumable (skips finished runs)."
+  ]
+}
