@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": "User, 2026-12-10 ~01:50, quoted: \"yes, land the migration tip\" (adding t549's proposed text, results/t549-a1.json summary.migration_tip_proposal, to docs/migration.md).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
