@@ -1,0 +1,12 @@
+{
+  "status": "landed",
+  "sha": "18892f3697ad31d7038e1ff018ebca7bb23fde65",
+  "gate": "n/a research",
+  "summary": "research/t562/FINDINGS.md on wip/perf-2-t562. Preact realm mode is already under Chromium here (peak 1084 vs 1145 MB, 8 rounds). base-ui-solid isn't, and garbage cuts can't get it there: full suite realm 9372 MB vs Chromium 2980; the two best levers (no inline sourcemaps for node_modules modules; worker keeps fs-module-cache code across realms instead of re-reading it per realm) give 8319 MB (-11%) at 0.97x wall, pass counts unchanged. The gap is retention: a worker's post-GC heap grows ~17 MB per file (t557/t560's area). Both levers are small Vitest upstream patches; code caching (candidate 2) is already in Vitest 5.0/5.1's vm pool; module sharing (3) not recommended (isolation); cheaper native-dom runtime eval (4) is at most ~1 MB of 26-127 MB allocated per file, not worth it for memory.",
+  "gotchas": [
+    "Peak is ~ live set x V8's 4-5x heap growth per worker, so allocation cuts lower GC work more than peak; cut the live set (retention, worker caches) to lower peak.",
+    "Vitest 5.1's vm-pool worker readFileSync's every module's fs-module-cache transform in every realm (6.5 MB/file on base-ui-solid).",
+    "The suite Vitest copies under /tmp/native-dom-realworld/{preact,base-ui-solid} are patched in place by research/t562/scripts/patch-vitest.cjs (env-gated, off by default)."
+  ],
+  "wip_branch": "wip/perf-2-t562"
+}
