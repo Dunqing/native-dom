@@ -1,0 +1,34 @@
+{
+  "task": "t571",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "c49430e",
+  "wip_branch": "wip/perf-2-t571",
+  "base": "b6c0a71 (attempt 1), on t557's 40039f8",
+  "gate": "Full AGENTS.md gate plus native-core-layout/package jobs and release:packages:pack at c49430e: all pass except pnpm -w check and pnpm -w typecheck, whose only errors are 4 TS2307s in research/t556/leak/leak-a.test.ts, leak-b.test.ts, research/t556/scripts/link-suites.ts and research/t557/scripts/link-suites.ts, unchanged from the base (40039f8), outside t571's files. /code-review medium: round 1 (2 important: notification before the VM teardown; one false disabled it for the worker), round 2 on the fix (2 important: skipped if the VM teardown rejects; first-false heuristic), round 3 on that fix (2 important on the same failure paths); resolved by releasing in a finally over the whole realm teardown and dropping the give-up rule. Success path re-measured after round 1, unchanged since.",
+  "summary": [
+    "Kept gate (packages/vitest/src/node/environment.ts releaseRealmContext): v8DisposeContext(global, false) after the realm's VM teardown when the worker's used heap >= max(256 MB, live heap + 32 MB), the live heap being used_heap_size when the last mark-compact's gc PerformanceObserver entry arrives (observer created at the worker's first notification). No V8 flags, no Vitest options, no user config; NATIVE_DOM_T571_CDN=0 turns it off.",
+    "Why: a1's ndF4 estimate (heap at the first teardown after a notification) still holds garbage the notification's mark-compact hasn't collected, and a margin over it compounds (half-estimate margin: micro peak 4-6 GB; ndF4 full 3.1-3.7 GB).",
+    "Full base-ui-solid (passes 10163, 6 failed, every run): live+32 MB 3217 warm / 2907 / 2660 / 2885 / 2655 MB at 132-138 s; after the review fixes 2918 / 2985 / 2933 MB at 132-134 s. Chromium 3072 (reused). Same container: 256 MB only 2817 / 2787 / 2749 at 132-133 s; live+64 MB 2839-3471; live+128 MB 3196-3527 at 140 s. Realm without the notification: 7.2-7.6 GB at 131-139 s (a1).",
+    "bus100 (passes 2556): 256 MB only 2259 / 2194 / 2072 at 36-39 s; live+64 2166 / 2164 / 2103; live+128 2306 / 2244 / 2347; live+half 2164 / 2490 / 2432. bus100 doesn't separate margins, so the full suite chose 32 MB.",
+    "Preact (passes 1485, interleaved): the gate fires there (workers reach ~305 MB) but changes nothing: on 1177 / 1125 MB mean vs off 1173 / 1136 MB, wall 4.9-5.9 s both. Realm mode's Preact stays at t557 a3's level, about 8% above Chromium's 1085.",
+    "Large-live-heap micro test (scripts/livecost.mjs, async teardown, noisy +-25%): at 400 MB live, live+32 MB about +40% (37 s vs 20-29 s off) vs 4x for a notification per file; peak ~1 GB vs 5-7 GB off. A time budget on top (fire only if time since last notification >= 4x the mark-compact time since) made the micro test free but didn't lower the full suite, so dropped.",
+    "Missing symbols: Windows compiled out (cfg(unix)), v8DisposeContext returns false and the gate keeps calling it at a napi call per teardown above 256 MB, doing nothing; Linux Node 22.23.5 checked (all symbols, runs); Node 24.22.3 symbols present (nm -D, a1), not run; macOS unchecked.",
+    "Versus t557's public N-API cap (48acc9d, NATIVE_DOM_T557_CAP: full base-ui-solid 2977-3600 MB at +3% wall, t557's numbers, not rerun): the notification is lower (2655-2985 MB) at no wall cost; the cap is the fallback where the symbols are missing (Windows).",
+    "Pool defaults: none proposed (no vmMemoryLimit or maxWorkers default); see a1."
+  ],
+  "known_gaps": [
+    "No native or unit test for v8DisposeContext or the gate (review nit).",
+    "No docs/design entry: realm mode is still a research knob (NATIVE_DOM_T556_REALM).",
+    "native-core is loaded through its index.js via the runtime's resolution, not @native-dom/runtime/internal (outside t571's files).",
+    "The live estimate is read when the gc entry is delivered, so allocation between the mark-compact and the callback inflates it slightly.",
+    "Pre-existing: v8GcHint kind 3 sends ContextDisposedNotification with no context entered (t557's lever, now also on the enum overload).",
+    "Pre-existing: 4 typecheck errors in research/t556 and research/t557 files fail pnpm -w check/typecheck on this branch."
+  ],
+  "gotchas": [
+    "bus100.txt is on wip/perf-2-t562 (research/t562/data/bus100.txt), and the install/link scripts in research/t562/scripts (install.sh, link-pw.sh, link-suites.ts); a fresh container needs bench:real:setup preact base-ui-solid, then those.",
+    "A gc PerformanceObserver's entries arrive only on an event-loop turn: a synchronous micro loop never sees them (await setImmediate per iteration).",
+    "Full base-ui-solid peaks vary about +-300 MB between runs and the warm run (cold module cache) is the highest: choose margins on timed rounds, several of them.",
+    "Re-running the gate after an edit while it runs mixes old and new builds: stop it and restart on the committed tree."
+  ]
+}
