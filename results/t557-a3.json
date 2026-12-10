@@ -1,0 +1,30 @@
+{
+  "task": "t557",
+  "attempt": 3,
+  "status": "handoff",
+  "sha": "19b5b29",
+  "fix_sha": "8a6853b",
+  "gate": "not run: 8a6853b (namespace importer default-on in realm.ts) is pushed unbuilt; it was measured as the off-by-default knob of 0f012eb in install p3. Gate and /code-review still to do.",
+  "wip_branch": "wip/perf-2-t557",
+  "summary": [
+    "Root cause (retaining paths, V8 --track-retaining-path on finished realms, base-ui-solid bus100): 12 of 14 surviving paths are rooted at '(Retain maps)' through a JSModuleNamespace's own map. Vitest's vm executor reads vm.Module#namespace, a Node API getter, so V8 creates the namespace in the worker's context: unique map, constructor the worker's Object, prototype null. Map retention never ages a null-prototype map, so once optimized realm code reads __vi_import_N__.x the realm survives every regular mark-compact. Node's ModuleWrap::GetNamespace doesn't enter the module's context (unchanged on Node main). Minimal repro without native-dom: research/t557/exp/ns-retention.mjs (31/31 contexts kept; 2/31 if the namespace is created in the context).",
+    "Minor: realm URL/Blob/File/Request subclasses of Node's classes (2 of 14 paths); they age out after 2 MCs. Left as is per the user ('Leave it').",
+    "(i) 17 MB/file reconciled: with a regular gc() at each teardown the heap after GC is flat (76-137 MB/worker, slope ~0), and a memory-reducing GC frees nothing more; an atomic gc() effectively skips map retention. The growth is map-retained realms in V8's incremental MCs.",
+    "Fix 8a6853b (default in realm mode, no flag): wrap vm.Module.prototype.namespace once per worker; for a native-dom realm's module, first instantiate `import * as n from 'm'` in the realm so V8 creates the namespace there. bus100: peak 3778 -> 3004 MB, wall 41.6 -> 41.2 s, same passes; contexts collected again (25/37 vs 1/36).",
+    "Full suites (knob build): base-ui-solid 3 rounds: realm 9312 MB (8671-9483), +namespaces 9026 (5953-9447), A/A 8182, default 1974, Chromium 3072; wall 180.4 / 187.1 (1.01x) / 183.9 / 214.1 / 205.4 s; passes 10163/6 on all realm sides and default, Chromium 10166. Preact 8 rounds: realm 1208, +ns 1154, Chromium 1085, default 589 MB; wall 6.44 / 6.51 / 9.37 / 11.62 s; 1485 passes. The fix stops the never-ageing retention but doesn't reliably cut base-ui-solid's full-suite peak; still ~3x Chromium.",
+    "(iii) happy-dom vmThreads (node mode, bus100): no '(Retain maps)' roots; contexts held by Rolldown BindingMagicString global handles (node-mode SSR tests) or floating garbage; peak 2708 MB, 2679 with the workaround. Node mode doesn't load Vite-optimized deps as external ESM, so the pattern doesn't arise.",
+    "(iv) probes off by default (NATIVE_DOM_T557_DIAG incl. gcr, NATIVE_DOM_T557_TRP)."
+  ],
+  "gotchas": [
+    "Node 22's default --retain-maps-for-n-gc is 2, not 16; maps whose prototype is null (or read-only) never age.",
+    "gc() and heap snapshots don't show map retention: RetainMaps runs right after root marking in an atomic GC. Use V8's own MCs (allocation churn) or --track-retaining-path.",
+    "--track-retaining-path aborts in cppgc's concurrent marking under Vitest; add --single-threaded-gc.",
+    "Worker threads run NODE_OPTIONS --require preloads but not --import ones.",
+    "Retaining-path micro tests need the object passed as an argument: a closure constant lets TurboFan fold the load without embedding the map."
+  ],
+  "next": [
+    "Build 8a6853b, run the gate and /code-review (medium), pass bar: 6 shuffled runs per suite.",
+    "Full base-ui-solid with NATIVE_DOM_T557_DIAG=1 and TRP on the fixed build: what holds or grows past file ~100 (contexts and post-MC heap per worker), since the full-suite peak stays ~9 GB.",
+    "Upstream (no posting without the user): Node ModuleWrap::GetNamespace entering the module's context, or Vitest's ExternalModulesExecutor creating namespaces in the context (t566/t567)."
+  ]
+}
