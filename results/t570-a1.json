@@ -2,19 +2,19 @@
   "task": "t570",
   "attempt": 1,
   "status": "landed",
-  "sha": "98e0a2e",
+  "sha": "0664ea7",
   "fix_sha": "351e2f9",
   "wip_branch": "wip/perf-2-t570",
-  "gate": "Run at 351e2f9: test, build, pack:js:check, test:consumer, release:packages:pack, layout build and layout tests pass. cargo fmt --check, pnpm -w check and typecheck fail only on files this task doesn't touch, all failing at the base 8a6853b: native-core lib.rs/v8_hints.rs (rustfmt), t556/t557 research and realm.ts (format), t556 leak tests and t556/t557 link-suites.ts (types). t557 a4's daf5fb6/3a64b5f fix some of them on wip/perf-2-t557.",
+  "gate": "Run at 351e2f9 (0664ea7 only flips the default; vitest typecheck and its 117 tests pass on it): test, build, pack:js:check, test:consumer, release:packages:pack, layout build and layout tests pass. cargo fmt --check, pnpm -w check and typecheck fail only on files this task doesn't touch, all failing at the base 8a6853b: native-core lib.rs/v8_hints.rs (rustfmt), t556/t557 research and realm.ts (format), t556 leak tests and t556/t557 link-suites.ts (types). t557 a4's daf5fb6/3a64b5f fix some of them on wip/perf-2-t557.",
   "summary": [
     "Severing: negative. Nothing outside a finished realm keeps it alive: full base-ui-solid with an atomic gc() per teardown (diagnostic --expose-gc) holds 2-5 contexts and ~100 MB per worker and peaks at 2640 MB at 187 s. Deleting native-dom's leftover realm keys (Vitest 5.1's strip keeps keys present before its capture, e.g. Symbol(native-dom.realmRuntime)), or every non-pristine key, doesn't change bus100 (peak 3154-3538 vs 3118-3194 MB). Native-core holds almost no JS references.",
     "Cause of the peak: V8 runs a mark-compact only every 30-50 files per realm worker, so dead realms pile up to 1.0-1.6 GB per worker; each MC frees them (major-GC counter, --trace-gc, retaining paths in research/t570/data).",
-    "Kept (default-on in realm mode, no V8 flag, NATIVE_DOM_T570_GC_NUDGE=0 turns it off): at every second realm teardown, an untouched 64 MB ArrayBuffer counts as external memory and makes V8 collect; it is released with transfer(0) after the first major GC that starts after it. Teardown also stops referencing the finished realm's runtime.",
+    "Kept, off by default at the coordinator's request (NATIVE_DOM_T570_GC_NUDGE=1 turns it on; fallback for t571's ContextDisposedNotification where its V8 symbol isn't found; no V8 flag, no symbol): at every second realm teardown, an untouched 64 MB ArrayBuffer counts as external memory and makes V8 collect; it is released with transfer(0) after the first major GC that starts after it. Teardown also stops referencing the finished realm's runtime (always on). Numbers below were measured with the nudge on.",
     "Full base-ui-solid: realm 191.2-191.3 s / 7830-8970 MB -> 184.2 s / 3157 MB (256 MB variant) and 198.3 s / 3326 MB (64 MB); Chromium 3072, default 1974 (t557 a3). bus100: 3401-3520 -> 1975-2174 MB, wall 43.5-44.8 -> 46.4-48.0 s. Preact: 1304 -> 820 MB median (Chromium 1085), wall 6.86 -> 7.22 s (+5%). Same pass counts everywhere (base-ui-solid 10163/6, Preact 1485).",
     "At Chromium's level on base-ui-solid but not reliably below; t569/t571 levers stack on it. Variants measured: every teardown (2993-3153 MB but +20-35% wall), every 4th (3423-3661 MB, no wall cost), heap-threshold gating (no better). Findings: research/t570/FINDINGS.md."
   ],
   "known_gaps": [
-    "Costs 5-6% wall on Preact and bus100; none measurable on full base-ui-solid (1-2 runs each, noise ~±7 s).",
+    "Costs 5-6% wall on Preact and bus100; none measurable on full base-ui-solid (1-2 runs each, noise ~\u00b17 s).",
     "Relies on V8's external-memory heuristics; with strict overcommit or MALLOC_PERTURB_ the 64 MB may be committed per worker. A native-core napi_adjust_external_memory shim (t571's area) would avoid the address space.",
     "One extra gc PerformanceObserver per realm worker; no docs/design entry (realm mode is research-only on wip branches)."
   ],
@@ -28,5 +28,6 @@
   "next": [
     "Decide whether a GC nudge (or t568/t571's ContextDisposedNotification) is acceptable as realm mode's default.",
     "Combine with t569's per-realm savings and re-measure base-ui-solid against Chromium with 3+ rounds."
-  ]
+  ],
+  "finding": "negative (severing); GC nudge kept as an opt-in fallback"
 }
