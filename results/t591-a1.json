@@ -1,0 +1,9 @@
+{
+  "status": "landed",
+  "sha": "35abc198c",
+  "gate": "not applicable (research only)",
+  "wip_branch": "wip/perf-2-t591",
+  "finding": "realm 7.9s wall/19.8s CPU/822MB PSS vs default 11.2s/31.1s/524MB vs happy-dom vmThreads 7.4s/17.5s/939MB (1162 executed tests, 35 skipped vs 9); jsdom vmThreads fails 1 test (stubGlobal document) and was not timed",
+  "summary": "radix-ui on main b3254ee0e, 3 timed rounds + A/A (r0 discarded). Realm is 0.71x wall and 0.64x CPU of native-dom default at 1.57x PSS; against happy-dom vmThreads it is 1.07x wall, 1.13x CPU, 0.88x PSS (per test: realm 6.6 ms wall/16.7 ms CPU, happy-dom 6.4/15.1, default 9.4/26.2). Details in research/t591/FINDINGS.md.",
+  "gotchas": "Realm exits non-zero in some runs (2 of 8 in the clean launch, more in others) with all 1188 tests passing: 'ReferenceError: window is not defined' unhandled errors from react-dom's scheduler after teardown (tabs.test.tsx, popper.test.tsx). Relevant to 'realm passes wherever default passes'. The r3 default run lacks a CPU figure (re-run alone after a stale run from an aborted launch)."
+}
