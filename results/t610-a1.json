@@ -1,0 +1,13 @@
+{
+ "status": "landed",
+ "sha": "2cfd48f",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t610",
+ "summary": "tanstack-solid-query, both sides on main b3254ee0e, --pool=vmThreads, median of 3 interleaved rounds after eligibility run (discarded): happy-dom vm 1.94s wall, realm 2.03s (A/A 2.19s); CPU user+sys 5.2s vs 5.5s; peak PSS 577 vs 615 MB; both 259/259, none skipped. Realm does not beat happy-dom vm here; the gap is inside noise (A/A spread 0.16s, round 2 slow for all sides).",
+ "gotchas": [
+  "scripts use bash time (no /usr/bin/time in container); CPU is whole harness tree, not --own-cost",
+  "t587's scripts were never committed; research/t610/scripts/run.sh is a new single-run wrapper",
+  "bench:real:setup takes checkout name tanstack-query"
+ ],
+ "finding": "negative: realm not faster than happy-dom vmThreads on this suite (within noise)"
+}
