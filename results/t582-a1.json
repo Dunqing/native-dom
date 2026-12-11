@@ -1,0 +1,14 @@
+{
+  "task": "t582",
+  "status": "blocked",
+  "sha": null,
+  "gate": "n/a, measurement",
+  "wip_branch": null,
+  "question": "Preact has no happy-dom or jsdom side in the harness, so the four-side comparison can't run without harness changes, which this task forbids. Should I (a) get a harness task to add a Preact vm-pool/happy-dom/jsdom config, or (b) drop Preact from the comparison?",
+  "summary": "Checked main at 9b63a88. Preact exists in the harness only as a browser-mode project (packages/bench/src/browser-mode.ts: config vitest.package.config.mjs, chromiumArgs --project '1 (chromium)'; benchmarks/browser-mode-configs/preact/ has a native-dom config only). It is not in the bench:real catalog (src/realworld-suites.ts) or the bench:real:sweep list, so there are no happy-dom or jsdom commands and --dom/--pool=vmThreads cannot select Preact. Prior t559 and t564 covered base-ui-solid only and have no Preact data. No runs were made.",
+  "plan_if_unblocked": "A harness task adds a 'preact' entry to realworld-suites.ts with native-dom, happy-dom and jsdom commands (configs in benchmarks/realworld-configs/preact/, taking Preact's tests from the '1 (chromium)' project, minus tests that need a real browser, as known failures), then t582 reruns: one run per side, 3 interleaved rounds plus an A/A.",
+  "gotchas": [
+    "Preact's tests are written for a real browser (karma/Vitest browser project); many may fail under happy-dom and jsdom, so the test sets may differ between sides.",
+    "Fresh worktree needs setup-repo then bench:real:setup preact, bench:real:install and a release native-core build before any timing."
+  ]
+}
