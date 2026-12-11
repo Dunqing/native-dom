@@ -1,0 +1,23 @@
+{
+  "task": "t574",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7703983e242c7679b68989e6e701b6af3b1763ab",
+  "gate": "full AGENTS.md gate passed on c85605b incl. release:packages:pack and layout package tests; final commit only hardens the GC test (retry gc), re-verified with pnpm -w check and the two affected test files. No rebase commits (main was at 68a91a9). CI: no runs registered yet at report time.",
+  "summary": [
+    "(1) adoptForeignEventListeners marks a dropped duplicate foreign record removed, so an in-flight dispatch through the Proxy skips it (event.test.ts regression).",
+    "(2) Fixed in event.ts, not media-query-list.ts: adopt records each merged table owner in a WeakMap; deleteEmptyListenerList runs listenerListEmptied on that owner instead of the Proxy. Covers removal through a Proxy and abort after the Proxy was collected (a review finding: the signal registration only held a WeakRef to the Proxy). media-queries.test.ts has both regressions; each fails on main.",
+    "media-query-list.ts is unchanged: a self-reference field made Proxy addEventListener work but showed in console/snapshots, and per-instance defineProperty breaks performance.md."
+  ],
+  "known_gaps": [
+    "MediaQueryList own methods (addEventListener/addListener/onchange/matches/media) through a Proxy throw on main and still do; addEventListener throws after registering the listener (Chromium throws before). The brief example p.addEventListener(...) hits this.",
+    "Change listener added through a Proxy via the base EventTarget method never starts resize watching when the list has no other listener (pre-existing).",
+    "A once record merged into the target list mid-dispatch through the Proxy stays removed in the own list until compaction (pre-existing, review finding).",
+    "No test for a once listener emptied by dispatch through the owner path (MQL dispatch runs on the real list, so the hook already reached it)."
+  ],
+  "gotchas": [
+    "Profile (dotfiles) was not installed despite the worker brief; a commit hook blocked until add_repo + install-agents.sh ran.",
+    "git stash -- <file> does nothing for committed changes; to test against main, check the file out from origin/main temporarily."
+  ],
+  "wip_branch": "wip/perf-2-t574"
+}
