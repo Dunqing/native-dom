@@ -1,6 +1,6 @@
 {
   "id": "t609",
-  "title": "\ud83d\udee0\ufe0f native-dom t609 Preact realm vs happy-dom vm CPU profile",
+  "title": "🛠️ native-dom t609 Preact realm vs happy-dom vm CPU profile",
   "depends_on": [],
   "files": [
     "research/t609/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

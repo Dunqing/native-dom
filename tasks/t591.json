@@ -1,6 +1,6 @@
 {
   "id": "t591",
-  "title": "\ud83d\udee0\ufe0f native-dom t591 realm vs vm pools: radix-ui",
+  "title": "🛠️ native-dom t591 realm vs vm pools: radix-ui",
   "depends_on": [],
   "files": [
     "research/t591/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
