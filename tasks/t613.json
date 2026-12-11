@@ -1,0 +1,19 @@
+{
+  "id": "t613",
+  "title": "Fix `using` (Symbol.dispose) in realm mode's vm context",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/realm.ts",
+    "packages/vitest/src/node/"
+  ],
+  "brief": "Fix `using` (Symbol.dispose) in realm mode's vm context (user-approved: the user's 'yes', 2026-12-11 ~08:50 UTC, to the coordinator's 'Should I add a short task to find why `using` fails in a vm context and whether realm mode can fix it?'; decisions.md). Not a comparison task.\nWARNING: t611 (session_018ogydZMnJMkNKWrnH5mMqu) is editing packages/vitest/src/node/realm.ts and environment.ts for per-file setup. Keep your change small, rebase on main before landing, and if it conflicts, message the coordinator session_018ogydaMcAAiDfc8kDoshkc.\nContext: On main (current origin/main), lexical (t599; research/t599/FINDINGS.md on its wip branch / board) fails ~5300/11705 tests on every vm pool side (realm, happy-dom vmThreads, jsdom vmThreads) with 2327x \"TypeError: Object is not disposable\" from `using` via oxc's usingCtx helper (e.g. BlockIdExtension.structure.test.ts:338), plus one \"SyntaxError: Unexpected token 'export'\"; native-dom default passes.\nGoal: a minimal reproduction and the root cause (Symbol.dispose/asyncDispose identity across host and vm context, a polyfill or helper creating its own symbol per realm, Vitest's vm module loader, or else). If realm mode can fix it cheaply (files: packages/vitest/src/node/realm.ts and nearby realm setup only if the fix belongs there, plus a test), land the fix with a regression test, after the AGENTS.md gate and /code-review at medium effort. Then rerun lexical on realm vs native-dom default: an eligibility run, and if realm now passes what default passes, 2 interleaved rounds of wall/CPU/peak PSS (release binding, confirmed). Also say whether the 'export' SyntaxError is separate. If the fix belongs upstream (Vitest/oxc) or is not cheap, land nothing: write the analysis and a proposed fix, with \"finding\": \"negative\". Research to wip/perf-2-t613.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root. When done, report to the coordinator session_018ogydaMcAAiDfc8kDoshkc. Session title: \"\ud83d\udee0\ufe0f native-dom t613 using in realm vm context\", tags worker, native-dom.",
+  "model": "opus",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
