@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "7766f31fab3a28f55910f1413b83b43e699e1c54",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t598",
+  "summary": "element-plus (pin d97102f4d9), all four sides on main b3254ee0e (release binding), eligibility run then 3 timed interleaved rounds after a discarded warm-up round, plus A/A of default and realm (default 0.98 wall, realm 1.01 wall). Medians wall/CPU/peak PSS: native-dom default 53.4 s / 177.6 s / 1151 MB (2444 pass, 1 fail, 166 skip); realm 37.3 s / 126.7 s / 2062 MB (2441/4/166); happy-dom vmThreads 49.6 s / 146.9 s / 5764 MB (2395/1/184, different test set); jsdom vmThreads 47.6 s / 137.5 s / 5194 MB (2485/2/124). Realm/happy-dom-vm wall 0.75 (0.74 per passed test), CPU 0.86, PSS 0.36; realm/jsdom-vm 0.78 / 0.92 / 0.40; realm/default wall 0.70, PSS 1.79. Realm unexpected failures: anchor 'scroll after click' and 'click event' plus crowdin-generate (fails on all vm sides); happy-dom vm: virtual-list fixed/dynamic-size-grid; jsdom vm: crowdin only. Data and FINDINGS.md at research/t598 on wip/perf-2-t598.",
+  "gotchas": ["bench:real:setup takes positional suite names (not --suite) and sets up all suites without them; gitbutler setup fails harmlessly.", "Only 3 timed rounds per side, as the brief says; CPU comes from mem-run.mjs and includes the harness tsx process.", "Test sets differ across sides (skips 166/192/124), so per-test ratios are given."]
+}
