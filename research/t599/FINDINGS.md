@@ -4,7 +4,7 @@ Measured on main 8f0f758 (native-dom build: release binding, installed via bench
 
 | side | exit | passed | failed | skipped | total | wall s | peak PSS MB |
 |---|---|---|---|---|---|---|---|
-| native-dom default | pass | 11804 | 0 | 14 | 11833 | n/a (sweep, see data) | |
+| native-dom default | pass | 11804 | 0 | 14 | 11833 | 174 | 2261 |
 | realm (native-dom, vmThreads) | FAIL | 6287 | 5389 | 14 | 11705 | 138 | 3875 |
 | happy-dom vmThreads | FAIL | 6088 | 5284 | 318 | 11705 | 136 | 3067 |
 | jsdom vmThreads | FAIL | 6287 | 5389 | 14 | 11705 | 138 | 3390 |
