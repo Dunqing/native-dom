@@ -1,0 +1,28 @@
+{
+  "task": "t618",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9dd6f29 Drop a queued selectionchange once its window is closed; ca54186 Give structuredClone's copies the realm's prototypes (main, on 7193545)",
+  "wip_branch": "wip/perf-2-t618",
+  "gate": "Full AGENTS.md gate (incl. layout build + package tests, release:packages:pack) passed on e5d8dc4 (same code). Rebase onto 7193545 brought in one commit touching none of these files: lighter recheck (cargo fmt, check, typecheck, runtime + vitest tests) passed on ca54186. /code-review medium: 2 must-fix (prototype map read globals at call time so a fake Date could enter it; a sample the host can't clone threw on every call) fixed, plus array named-property/hole handling; review of fix diffs: array walk by index restored (own elements only, Object.hasOwn), sample construction guarded. pnpm -w compat:happy-dom:upstream: no change (only Event.timeStamp message noise, reverted). WPT selection: 33839/34117, 0 unexpected failures. html/infrastructure/safe-passing-of-structured-data is not in tests/compat/wpt/manifest.json (runner refuses it); WPT runs in default mode, where the clone is unchanged.",
+  "summary": {
+    "structured_clone": "restore() pass unchanged; a second walk (realm only) gives every copy the realm's prototype: plain objects, arrays, Map, Set, Date, RegExp, Error kinds, ArrayBuffer/SharedArrayBuffer, typed arrays and DataView (and their buffers), boxed primitives. The host->realm prototype map is built once per realm by host-cloning samples made from constructors captured at runtime load. Default mode: hostStructuredClone({}) already has the window's Object.prototype, so the walk is skipped entirely.",
+    "selectionchange": "queueSelectionChange's host timer now returns early when document._associatedWindow?.closed. Realm teardown calls window.close() before restoring globals, so no realm.ts change was needed. Unit test in range.test.ts fails without the fix. A realm fixture could not reproduce the race deterministically (the timer fires before teardown in the fixture), so none was added.",
+    "tests": "packages/vitest/test/realm-fixture/h.test.js (realm prototypes for every kind, sparse arrays, SharedArrayBuffer, DOMRect still restored, fake Date at first clone); fails without the fix. range.test.ts: closed window drops a queued selectionchange.",
+    "realworld_on_e5d8dc4": {
+      "svelte_realm": "8661 passed / 0 failed / 8805 total (s144), eligible. Before (t593, b3254ee0e): 8657 / 4 failed (state-snapshot-date).",
+      "vuetify_browser_realm": "1433 passed / 58 failed of 1491; default mode same build 1433 / 58. VConfirmEdit passes. Before (t612, 8f0f758): realm 59-60 failed incl. VConfirmEdit 'doesn't mutate the original value'.",
+      "lexical_realm": "8498 passed / 3178 failed / 11705 (same as t613; remaining failures are the node-environment Symbol.dispose and jsdom require(esm) gaps); 0 'window.dispatchEvent is not a function' errors (t613: 2). One run; the error was racy."
+    }
+  },
+  "known_gaps": [
+    "Other host-timer events still fire after a window closes: text-control selectionchange and select (html-interaction.ts:826/858), popover toggle (top-layer.ts:280), dialog close (top-layer.ts:931), details toggle (html-element.ts:1679). Same one-line guard; outside this task's files.",
+    "Pre-existing in structured-clone.ts: restore() loops to array.length (a huge sparse array is slow in every mode), both walks recurse (a ~50k-deep graph can overflow the stack after the host clone succeeded), and a geometry object or (in realm) any copy in an array's non-index property keeps the host's empty copy / prototype.",
+    "Prototype samples whose constructor throws without arguments (a shim replacing a global before the runtime loads) are skipped silently."
+  ],
+  "gotchas": [
+    "bench:browser needs a release binding built with --features layout, then bench:real:install; the plain build:native binding is refused.",
+    "bench:browser has no --pool option; realm Vuetify was run directly as in t612's run1.sh (vitest run --pool=vmThreads --config vitest.package.config.ts with ND_BROWSER_PACKAGE/ND_FS_CACHE).",
+    "wpt --report paths are joined to packages/bench even when absolute, leaving packages/bench/tmp/<abs path>."
+  ]
+}
