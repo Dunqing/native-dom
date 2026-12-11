@@ -1,0 +1,13 @@
+{
+  "task": "t582",
+  "status": "landed",
+  "sha": "wip/perf-2-t582 head (research/t582 only; measured on main 9b63a88)",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t582",
+  "summary": "Preact, 3 interleaved rounds + A/A, 4 cores, main 9b63a88. Medians wall/CPU/peak PSS: native-dom default 9.54 s/28.0 s/593 MB (A/A 9.47 s, 0.99x); realm (--pool=vmThreads) 5.31 s/15.0 s/947 MB; happy-dom vmThreads 4.29 s/10.8 s/886 MB; jsdom vmThreads 4.91 s/13.2 s/1003 MB. Realm/default wall 0.56, CPU 0.54, PSS 1.60x; realm vs happy-dom vm wall 1.24x, CPU 1.40x; vs jsdom vm wall 1.08x, CPU 1.13x. Chromium reference ~1085 MB (not re-run). Counts: native-dom default and realm 1485 pass/12 skipped of 1497, no failures; happy-dom 71 failed, jsdom 60 failed on every side (browser tests in node), totals 1494/1497. Per-test ratios equal totals (1482-1485 executed tests everywhere). Data and FINDINGS.md in research/t582/.",
+  "gotchas": [
+    "Preact is not a bench:real suite: happy-dom and jsdom sides use t559's config (browser block removed) with happy-dom 20.9.0 and jsdom 30.1.3 symlinked into the checkout; native-dom sides use the harness's browser-mode config.",
+    "Runs last 4-10 s, so ratios within about 5% are noise at 3 rounds; one eligibility run per side was discarded.",
+    "The coordinator's message said option (b) while the blocked question's (b) was dropping Preact; read it as reuse t559/t564 scripts, as its text says."
+  ]
+}
