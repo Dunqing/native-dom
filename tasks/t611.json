@@ -1,0 +1,29 @@
+{
+  "id": "t611",
+  "title": "Cut realm mode's per-file setup cost",
+  "depends_on": [
+    "t606"
+  ],
+  "files": [
+    "packages/vitest/src/node/realm.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/runtime/src/window/window.ts",
+    "packages/runtime/src/host-globals.ts",
+    "packages/runtime/src/css/style-declaration.ts",
+    "packages/runtime/src/events/event.ts",
+    "packages/runtime/src/html-helpers.ts",
+    "packages/runtime/src/svg/members.ts",
+    "packages/runtime/src/html/html-element.ts",
+    "packages/runtime/src/idl-reflection.ts"
+  ],
+  "brief": "Goal: realm mode (native-dom on Vitest vmThreads, docs/design/realm-mode.md) at least as fast as happy-dom on vmThreads on Preact and radix-ui, wall time and CPU, same test set, by cutting per-file setup. Why: the user (decisions.md 2026-12-11 ~08:20 UTC) said native-dom with vmThreads is also slower than happy-dom with vmThreads and asked to close that gap. t609 (research/t609/FINDINGS.md on wip/perf-2-t609 at 1d4cfa2) measured Preact: realm 1.28x wall / 1.42x CPU of happy-dom; per file about 28 ms setup for realm vs 2 ms for happy-dom; environment setup is 39% of the gap (loadRealmRuntime 1857 ms/run, new Window 490, populateWindowGlobals 325, installWindowGlobals+populateNodeGlobals 237, createContext 79). Fix in t609's ranked order: (1) build DOM interfaces/accessors lazily on first use, table-driven (defineStyleAttributes ~305 ms/run, installSVGElementAccessors, installIndexedCollectionAccessors, defineEventHandlerAttributes, cssPropertyNameForIDLAttribute, defineHTMLElementForwarders, defineReflectedAttributes ~560 ms/run more); (2) cheaper Window and global population (precompute the global descriptor list once per worker and define it in one pass; stop re-enumerating host globals per file); (3) avoid re-running the 5 MB runtime script's top level per context where possible (each context still needs its own prototypes; realm identity and per-file prototype mutation must hold). Files (look at these first; t606 may have touched the first two): packages/vitest/src/node/realm.ts (loadRealmRuntime), packages/vitest/src/node/environment.ts (installWindowGlobals, populateWindowGlobals, populateNodeGlobals), packages/runtime/src/window/window.ts, packages/runtime/src/host-globals.ts, packages/runtime/src/css/style-declaration.ts (defineStyleAttributes), packages/runtime/src/events/event.ts (defineEventHandlerAttributes), packages/runtime/src/html-helpers.ts (installIndexedCollectionAccessors), packages/runtime/src/svg/members.ts (installSVGElementAccessors), packages/runtime/src/html/html-element.ts (defineHTMLElementForwarders), packages/runtime/src/idl-reflection.ts (defineReflectedAttributes), and their tests. Avoid packages/bench harness files (use the harness only to measure). Spec-visible DOM behavior must not change (property descriptors, enumeration order, instanceof, prototype chains, getOwnPropertyNames results). Follow docs/design/performance.md; record decisions in docs/design/ in the same commit. Done: the AGENTS.md gate (plus the native-core jobs if it touches packages/native-core) and /code-review at medium effort pass; land on main. Report: per-file setup cost in ms vs happy-dom's (before and after); Preact (t559/t564 research scripts on wip/perf-2-t559 and wip/perf-2-t564) and radix-ui (bench:real with --pool; per test if counts differ) timings, realm vs happy-dom vmThreads, wall and CPU, 3 interleaved rounds + A/A, release binding (rebuild with build:native and confirm it); run the screen (pnpm --filter @native-dom/bench screen). Not a comparison task: land verified gains; if the target isn't reached, report the remaining gap with a CPU profile. Measure before and after each fix; don't run timing while the gate runs. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise). When done, report to the coordinator session_018ogydaMcAAiDfc8kDoshkc.",
+  "model": "opus",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
