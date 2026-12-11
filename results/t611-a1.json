@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "710e291",
+  "finding": "negative",
+  "gate": "pass (full AGENTS.md gate on 4abb9bb; after two comment/refactor nits: check, typecheck, vitest package tests and realm.test.ts pass)",
+  "summary": "Realm per-file setup cut by computing worker-invariant data once (CSS attribute table via a worker cache under Symbol.for('native-dom.realm-shared-data'), removed after the runtime loads) and by checking only host setter globals in the Vitest 5.0 fix. Per-file environmentLoad: Preact 33.6->29.9 ms mean (-11%, A/A 0.95), radix-ui 31.3->29.3 ms (-6%, A/A 0.99); happy-dom 11.8 mean/1.6 median (Preact), 18.0 (radix). Whole-run wall/CPU within noise. Target not reached: realm/hd Preact wall 1.17 CPU 1.33 (base 1.24/1.39), radix wall 1.06 CPU 1.09 (1.07 CPU per passed test). Microbench (setupVM+teardown loop): 16.2 vs 17.9/19.0 ms base. Screen: import-runtime jsAllocatedBytes +2.2% (declared in commit message), env-setup cpuMsPerFile -7.9% within spread. Release layout binding md5 143caa9f on both sides.",
+  "remaining_gap": "Profile (setupVM loop, 110 files): runtime top level self ~4 ms/file, GC ~3.6, Window ctor ~2.9, installWindowGlobals ~2.4, installers (SVG, indexed collections, event handlers, forwarders, reflected attrs) ~2.5 combined, installInterfaceTags ~0.7, platformBinary ~0.4. All are per-realm object creation; lazy accessors are spec-visible (interface objects are data properties of window). Closing the gap needs sharing classes across a worker's realms (t609 item 1), a design change.",
+  "gotchas": [
+    "Importing a module from css/style-declaration.ts can reorder the bundle and hit TDZ (createNativeDeclarations); keep the realm cache helper local.",
+    "pnpm -w test rebuilds a debug binding; rebuild release before timing.",
+    "Skipping restoreGlobals at realm teardown (~0.15 ms/file) was reverted on review: code after teardown would see a closed window.",
+    "Follow-ups outside t611's files: cache nativeCore binding lookup per worker (native-binding.ts platformBinary ~0.35 ms/file), interface-tags.ts per-realm tagging ~0.7 ms/file."
+  ],
+  "wip_branch": "wip/perf-2-t611",
+  "data": "measurement scripts/data were local (/home/user/t611/measure), not pushed"
+}
