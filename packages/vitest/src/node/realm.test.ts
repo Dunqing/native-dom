@@ -31,10 +31,10 @@ describe("realm mode (Vitest's vm pools)", () => {
       expect(failures).toEqual([]);
       // e's setImmediate loop is still pending at teardown, which must cancel it.
       expect(errors).toEqual([]);
-      expect(files).toHaveLength(6);
+      expect(files).toHaveLength(7);
       expect(
         tasks.filter((task) => task.type === "test" && task.result?.state === "pass")
-      ).toHaveLength(9);
+      ).toHaveLength(10);
     });
   }
 
@@ -56,7 +56,7 @@ describe("realm mode (Vitest's vm pools)", () => {
     await vitest.close();
     const errors = vitest.state.getUnhandledErrors() as Error[];
     process.exitCode = exitCode;
-    expect(errors).toHaveLength(6);
+    expect(errors).toHaveLength(7);
     for (const error of errors) expect(error.message).toMatch(/not supported yet/);
   });
 });

@@ -25,8 +25,11 @@ context, so the file's DOM classes, errors, arrays and promises are the realm's 
 realm's imports of `@native-dom/runtime` get that same instance through the runtime's
 code-cache loader. The realm also gets its own `DOMException` (Node's still pass
 `instanceof`) and a `FinalizationRegistry` whose pending cells teardown drops, since a
-callback that runs while Node frees the worker aborts the process. Teardown closes the
-realm's window, which frees its native documents at once.
+callback that runs while Node frees the worker aborts the process. On Node 22, whose V8 has
+no `Symbol.dispose` or `Symbol.asyncDispose`, the realm's `Symbol` gets the host's (Node
+defines them on the host's only), so lowered `using` declarations and Node's own disposables
+work in the realm. Teardown closes the realm's window, which frees its native documents at
+once.
 
 Two worker-level references would keep every finished realm alive, and realm mode removes
 both:

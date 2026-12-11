@@ -215,6 +215,7 @@ export function loadRealmRuntime(context: Context): RealmRuntime {
   const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } = load();
   installRealmDOMException(context);
   installRealmFinalization(context);
+  installRealmDisposeSymbols(context);
   const global = contextGlobal(context);
   // Read by the runtime (html/form-controls.ts): a realm leaves worker-wide native hooks alone.
   Object.defineProperty(global, Symbol.for("native-dom.realm"), { value: true });
@@ -481,6 +482,21 @@ export function disposeRealm(context: Context): number {
   if (typeof cancelImmediates === "function") (cancelImmediates as () => void)();
   const dispose = record[realmDisposeKey];
   return typeof dispose === "function" ? (dispose as () => number)() : 0;
+}
+
+// Node 22's V8 has no Symbol.dispose or Symbol.asyncDispose: Node defines its own on the
+// host's Symbol only, so a vm context's Symbol has neither. Code that defines
+// `[Symbol.dispose]()` in the realm then keys it by "undefined", and the `using` helper
+// (which falls back to Symbol.for("Symbol.dispose")) throws "Object is not disposable". The
+// realm gets the host's symbols, so Node's own disposables (timers, handles) work there too.
+// Where V8 has them (Node 24+), they are shared well-known symbols and nothing is installed.
+function installRealmDisposeSymbols(context: Context): void {
+  const RealmSymbol = contextGlobal(context).Symbol;
+  for (const key of ["dispose", "asyncDispose"] as const) {
+    const host = Object.getOwnPropertyDescriptor(Symbol, key);
+    if (host === undefined || Object.hasOwn(RealmSymbol, key)) continue;
+    Object.defineProperty(RealmSymbol, key, host);
+  }
 }
 
 function installRealmDOMException(context: Context): void {
