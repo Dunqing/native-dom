@@ -1,0 +1,16 @@
+{
+ "task": "t609",
+ "status": "landed",
+ "sha": "wip/perf-2-t609 @ 1d4cfa2 (research/t609 only; measured on main b3254ee0e, release+layout binding md5 76844c9b)",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t609",
+ "summary": "Preact, realm (vmThreads) vs happy-dom vmThreads, 4 timed + 3 profiled interleaved rounds, 4 cores (this container ~1.5x slower than t582's: realm 8.01 s wall/22.3 s CPU, happy-dom 6.24 s/15.7 s; ratios 1.28 wall, 1.42 CPU match t582). Worker CPU profile gap 7.56 s (realm 17.5 s vs 9.9 s): env setup 2.99 s (39%; loadRealmRuntime alone 1.86 s/25%: the 5 MB runtime script re-evaluated in each of 105 file contexts, ~17 ms/file vs happy-dom 2 ms), GC +1.0 s (13%), other Vitest code +1.26 s (17%), DOM-library JS in tests +1.06 s (14%), assert/Preact/test code +1.1 s (15%), module loading -0.5 s (realm cheaper). Native-core Rust is 0.9% of samples (native-profiler build). GC hints: no env switch exists; a research copy with them off gave -2% wall/CPU, +24% peak PSS (1132 vs 910 MB), so they are not the gap. Ranked candidates: (1) stop re-running the runtime top level per file context (-1.0 to -1.9 s, 13-25% of gap, design change), (2) lazy/table-driven accessor installs (defineStyleAttributes etc., -0.4 to -0.6 s/run), (3) cheaper Window/global population (-0.3 to -0.5 s/run). Data and FINDINGS.md in research/t609/.",
+ "gotchas": [
+  "Realm has no research env switch for the GC hints; the no-hints side is a copy of the install whose loadNativeCoreGc returns null (main unchanged).",
+  "Preact's config has inline projects: the command line's --execArgv reaches no worker; happy-dom side sets execArgv in the project config (T609_EXECARGV).",
+  "The native-profiler binding must not combine with --cpu-prof; its folded file is written at exit and counted only 25 native-core samples of 2935 (sample count is far below process CPU, use shares).",
+  "packages/bench README's --own-cost profiler was not used: Preact is not a bench:real suite; analysis is research/t609/scripts/analyze.mjs.",
+  "Profiles are gzipped in data/prof; gunzip before rerunning the analyzer scripts.",
+  "Worker's cwd /home/user/native-dom was the board checkout; main was cloned separately."
+ ]
+}
