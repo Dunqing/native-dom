@@ -11,6 +11,6 @@
     "Skipping restoreGlobals at realm teardown (~0.15 ms/file) was reverted on review: code after teardown would see a closed window.",
     "Follow-ups outside t611's files: cache nativeCore binding lookup per worker (native-binding.ts platformBinary ~0.35 ms/file), interface-tags.ts per-realm tagging ~0.7 ms/file."
   ],
-  "wip_branch": "wip/perf-2-t611",
-  "data": "measurement scripts/data were local (/home/user/t611/measure), not pushed"
+  "wip_branch": "wip/perf-2-t611 (339dd7b: research/t611 with FINDINGS.md, scripts, raw runs, profiles)",
+  "data": "research/t611 on wip/perf-2-t611 at 339dd7b"
 }
