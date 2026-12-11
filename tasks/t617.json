@@ -25,6 +25,6 @@
   "wip_branch": "wip/perf-2-t617",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "finding": "negative"
 }
