@@ -1,0 +1,18 @@
+{
+  "id": "t575",
+  "title": "Verify main's optimization commits d7c9dc5..68a91a9",
+  "depends_on": [],
+  "files": [
+    "research/t575/"
+  ],
+  "brief": "Main gained three commits after 6d18f2f: d7c9dc516 (listener/iterator retention, slot assignment; no perf numbers), c7dd1ed72 (node reclamation; claims 500-row innerHTML replacement 7-12% faster, Rust allocator calls 5552->4554/replacement, screen passed), 68a91a903 (live range/iterator swap-remove; claims moving 20k live ranges 116-118 ms -> 0.68-0.81 ms, releasing 40k range handles ~480 -> 5 ms, iterator handles ~121 -> 4.7 ms; two extra u32 per range slot). GitHub Actions shows no workflow runs for any of these three SHAs (latest runs on main are 6d18f2f and a4fb7ce, the latter failed). Measure at fixed SHAs 6d18f2f (base) and 68a91a903 (head), not moving main. Read-only on product code: no product changes; put research in research/t575/ only. Avoid packages/runtime/src/events/ (t574 is fixing two bugs there and pushing to main).\nDo: (1) find out why CI didn't run for those pushes (gh api actions runs/workflows; workflow triggers in .github/workflows) and report; (2) run the AGENTS.md gate at 68a91a903 and report pass/fail (failures that also fail at 6d18f2f are pre-existing); (3) `pnpm --filter @native-dom/bench screen` 6d18f2f vs 68a91a903 (see docs/design/performance.md \"Measurement screen\"), report counters changed >2%; (4) reproduce the commits' own microbenchmark claims where feasible (c7dd1ed's innerHTML replacement with interleaved runs and noise; 68a91a9's live-range moves/handle releases); (5) time real-world suites with the release binding per AGENTS.md (bench:real:raw --compare --runs=3 --warmup=1, bench:real:guard), choosing suites that exercise innerHTML replacement / ranges / listeners, base vs head each in its own worktree and target dir (AGENTS.md gotchas); (6) /code-review medium on 68a91a903 alone (review only; findings in the result, don't fix).\nReport numbers with the commit and build measured on, noise, and a plain verdict per commit: real-world gain / micro-only gain / no measurable gain / regression. Research data to wip/perf-2-t575. A negative finding is a valid landing (status landed, \"finding\": \"negative\").\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. When done, report to the coordinator with mcp__claude-code-remote__send_message.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
