@@ -1,0 +1,15 @@
+{
+  "task": "t588",
+  "status": "landed",
+  "sha": "2a0fa4f19",
+  "gate": "n/a, measurement",
+  "finding": "mixed",
+  "wip_branch": "wip/perf-2-t588",
+  "summary": "tanstack-react-query (447 tests), main 9b63a884d, 3 rounds + A/A. Wall median: realm 5.36s, jsdom vmThreads 5.39s, native-dom default 9.05s (A/A 8.84; realm A/A 5.51). CPU (user+sys of whole command): realm ~15s, jsdom-vm ~16s, default ~29s. Peak PSS: realm ~1.0GB, jsdom-vm ~1.2GB, default ~0.59GB. Realm is ~1.7x faster than default but equal to jsdom-vm here. Realm is flaky: 5 of 12 runs exit 1 with an unhandled 'window is not defined' (react-dom scheduler, attributed to ssr-hydration.test.tsx) although all 447 tests pass. Details in research/t588/FINDINGS.md.",
+  "gotchas": [
+    "happy-dom vmThreads cannot run: the harness's src/happy-dom-vitest-environment.ts has no setupVM, so Vitest rejects it for vm pools; needs a harness fix (not done), so happy-dom is untimed.",
+    "Realm timed runs include ones that exited 1 on the unhandled error (all tests passed).",
+    "CPU is from bash time of the harness command (includes pnpm/tsx), 2 runs per side; harness has no CPU field without --own-cost.",
+    "Short runs (5-9s): lower confidence."
+  ]
+}
