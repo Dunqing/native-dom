@@ -1,6 +1,6 @@
 {
   "id": "t598",
-  "title": "✅ native-dom t598 realm vs vm pools: element-plus",
+  "title": "\u2705 native-dom t598 realm vs vm pools: element-plus",
   "depends_on": [],
   "files": [
     "research/t598/"
@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t598",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
