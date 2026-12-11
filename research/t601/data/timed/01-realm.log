@@ -1,0 +1,90 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, 8f0f758db8)
+
+directus [native-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  30 known failures, skipped in every environment
+[native-dom] run 1: exit=1 passed=118878/118909 wall=148.17s peakPss=4423MB peakProcPss=4303MB duration=144.54s env=97.61s transform=21.12s setup=0ms import=164.28s tests=85.87s ndSetups=398 ndSetup=20.24s ndPopulate=4.71s rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.64753099999507,"captureHostCompatMs":0.10486900000250898,"installHostCompatMs":0.01737299998058006,"populateGlobalMs":15.973041999997804,"installEventTargetMs":0.3371000000042841,"totalMs":28.740571999980602,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":56.6263710000203,"captureHostCompatMs":0.15964899997925386,"installHostCompatMs":0.017084999999497086,"populateGlobalMs":57.47299100001692,"installEventTargetMs":14.506660999992164,"totalMs":136.57137399999192,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.535954999999376,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":3.8554090000106953,"captureHostCompatMs":0.08453599998028949,"installHostCompatMs":0.0192490000044927,"populateGlobalMs":1.9148440000135452,"installEventTargetMs":0.40310900000622496,"totalMs":6.786594000004698,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4888599999831058,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":6.944182000006549,"captureHostCompatMs":0.0592389999947045,"installHostCompatMs":0.013963000004878268,"populateGlobalMs":5.738623000012012,"installEventTargetMs":0.32650999998440966,"totalMs":13.555628000001889,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4473149999976158,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.406140000006417,"captureHostCompatMs":0.05786299999454059,"installHostCompatMs":0.014962999994168058,"populateGlobalMs":1.2359059999871533,"installEventTargetMs":0.2581410000275355,"totalMs":9.36512900001253,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":6.4770209999987856,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.3589149999897927,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.186119999998482,"captureHostCompatMs":0.08892099998774938,"installHostCompatMs":0.017649999994318932,"populateGlobalMs":1.43383999998332,"installEventTargetMs":0.29904099999112077,"totalMs":9.431294000009075,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.6863520000188146,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":2.6721139999863226,"captureHostCompatMs":0.059410000016214326,"installHostCompatMs":0.015350000001490116,"populateGlobalMs":5.502238000015495,"installEventTargetMs":0.31320400000549853,"totalMs":9.032425000012154,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.35519400000339374,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":133.43757900001947,"captureHostCompatMs":0.0590749999973923,"installHostCompatMs":0.014464999985648319,"populateGlobalMs":1.6788250000099652,"installEventTargetMs":4.801822000008542,"totalMs":140.76670099998591,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":2.4793340000032913,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.935017000010703,"captureHostCompatMs":0.06622300000162795,"installHostCompatMs":0.016960999986622483,"populateGlobalMs":1.2591910000192001,"installEventTargetMs":2.008720000012545,"totalMs":11.775059000006877,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4770730000163894,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":2.6974219999974594,"captureHostCompatMs":0.05598099998314865,"installHostCompatMs":0.013771000027190894,"populateGlobalMs":1.5454719999979716,"installEventTargetMs":0.2761690000188537,"totalMs":4.956326999992598,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.3728300000075251,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":8.672023000021,"captureHostCompatMs":0.06495499997981824,"installHostCompatMs":0.016063999995822087,"populateGlobalMs":4.837498999986565,"installEventTargetMs":0.2663360000005923,"totalMs":14.277678999991622,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.5907050000096206,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":46.59202000001096,"captureHostCompatMs":0.056179999985033646,"installHostCompatMs":0.013877999997930601,"populateGlobalMs":1.2845040000102017,"installEventTargetMs":0.2903459999943152,"totalMs":48.602218999993056,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":2.6845440000179224,"captureHostCompatMs":0.06033199999365024,"installHostCompatMs":0.012870000005932525,"populateGlobalMs":1.2459129999915604,"installEventTargetMs":0.2613339999807067,"totalMs":4.6511089999985415,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.3480799999961164,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":2.4957310000027064,"captureHostCompatMs":0.05225499998778105,"installHostCompatMs":0.012539000017568469,"populateGlobalMs":1.270801999984542,"installEventTargetMs":0.32685499999206513,"totalMs":4.532826999988174,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.5037080000038259,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":10.982050999999046,"captureHostCompatMs":0.06990400000358932,"installHostCompatMs":0.014117999991867691,"populateGlobalMs":1.5324079999991227,"installEventTargetMs":4.429195999982767,"totalMs":17.488489000010304,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.5726989999820944,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":6.929506000014953,"captureHostCompatMs":0.05212400000891648,"installHostCompatMs":0.012686000001849607,"populateGlobalMs":1.4128799999889452,"installEventTargetMs":0.25468899999395944,"totalMs":13.295202999986941,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.36785999999847263,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4816949999949429,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":6.880479999992531,"captureHostCompatMs":0.05649499999708496,"installHostCompatMs":0.014724000007845461,"populateGlobalMs":1.300866000005044,"installEventTargetMs":0.28950800001621246,"totalMs":8.931466000009095,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":7.233416999981273,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4525730000168551,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.149345000012545,"captureHostCompatMs":0.06333400000585243,"installHostCompatMs":0.01553900001454167,"populateGlobalMs":1.2515260000072885,"installEventTargetMs":0.25806600000942126,"totalMs":13.277404000022216,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.42969499999890104,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":7.243260999995982,"captureHostCompatMs":0.06328000000212342,"installHostCompatMs":0.015494000021135435,"populateGlobalMs":47.29514200001722,"installEventTargetMs":0.29793899998185225,"totalMs":55.35527299999376,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":53.79477500001667,"captureHostCompatMs":0.12366499999188818,"installHostCompatMs":0.016216999996686354,"populateGlobalMs":49.172646999999415,"installEventTargetMs":11.787698000000091,"totalMs":125.5809339999978,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.42963199998484924,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":6.771871000004467,"captureHostCompatMs":0.059099000005517155,"installHostCompatMs":0.013799000007566065,"populateGlobalMs":1.2183309999818448,"installEventTargetMs":0.2615399999776855,"totalMs":8.715694999991683,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.4236409999721218,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":39.021103000006406,"captureHostCompatMs":4.072803999995813,"installHostCompatMs":0.018035999994026497,"populateGlobalMs":43.842132000019774,"installEventTargetMs":10.507455000013579,"totalMs":103.33926700000302,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":839.7464299999992,"captureHostCompatMs":0.0841659999859985,"installHostCompatMs":0.01515099999960512,"populateGlobalMs":1.314531000010902,"installEventTargetMs":0.330162999976892,"totalMs":841.967061000003,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.38423300001886673,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":11142,"createWindowMs":2.719068000005791,"captureHostCompatMs":0.2482929999823682,"installHostCompatMs":0.016281999996863306,"populateGlobalMs":1.4276649999956135,"installEventTargetMs":0.26891399998567067,"totalMs":5.147495999990497,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.3695400000142399,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.5140390000015032,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":11142,"totalMs":0.5506140000070445,"globalKeys":622}
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 4 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+full output: /home/user/nd-main/tmp/realworld/directus-native-dom-1.log
+JSON report written to /home/user/out/t2/01-realm.json

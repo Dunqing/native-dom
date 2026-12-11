@@ -1,0 +1,116 @@
+{
+  "checkouts": {
+    "directus": {
+      "dir": "directus",
+      "commit": "d1ce52c68d5d14a1c1ed3000f95e707231de89ab",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "directus",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 70693.73855899999,
+      "peakPssMB": 9665.5,
+      "peakProcessPssMB": 9546.1,
+      "pssSamples": 141,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 118877,
+        "failed": 1,
+        "skipped": 30,
+        "todo": 1,
+        "total": 118909
+      },
+      "durationMs": 65820,
+      "transformMs": 10973.448703998003,
+      "setupMs": 0,
+      "importMs": 107020.31068400205,
+      "testsMs": 57696.73861799994,
+      "environmentMs": 4519.758203999996,
+      "outputTail": "\nstderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Bob',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: true,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: false\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once\nAssertionError: expected \"bound open\" to be called 1 times, but got 2 times\n ❯ src/interfaces/input-rich-text-html/image-link-click.test.ts:70:16\n     68|\n     69|   expect(event.defaultPrevented).toBe(true);\n     70|   expect(open).toHaveBeenCalledTimes(1);\n       |                ^\n     71|   expect(open).toHaveBeenCalledWith('https://directus.io/', '_blank', …\n     72|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/nd-main/tmp/realworld/directus-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "directus\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 70693.73855899999,
+        "p95": 70693.73855899999,
+        "min": 70693.73855899999,
+        "max": 70693.73855899999
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 9665.5,
+        "p95": 9665.5,
+        "min": 9665.5,
+        "max": 9665.5
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 9546.1,
+        "p95": 9546.1,
+        "min": 9546.1,
+        "max": 9546.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 65820,
+        "p95": 65820,
+        "min": 65820,
+        "max": 65820
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 4519.758203999996,
+        "p95": 4519.758203999996,
+        "min": 4519.758203999996,
+        "max": 4519.758203999996
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 10973.448703998003,
+        "p95": 10973.448703998003,
+        "min": 10973.448703998003,
+        "max": 10973.448703998003
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "importMs": {
+        "count": 1,
+        "median": 107020.31068400205,
+        "p95": 107020.31068400205,
+        "min": 107020.31068400205,
+        "max": 107020.31068400205
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 57696.73861799994,
+        "p95": 57696.73861799994,
+        "min": 57696.73861799994,
+        "max": 57696.73861799994
+      }
+    }
+  }
+}
