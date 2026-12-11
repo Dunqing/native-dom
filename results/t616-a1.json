@@ -1,0 +1,22 @@
+{
+  "status": "landed",
+  "sha": "6a098b0",
+  "shas": [
+    "7193545",
+    "6a098b0"
+  ],
+  "gate": "pass (full AGENTS.md gate on each landed commit; reran after each rebase; first rerun failed only because packages/vitest tests used a pre-rebase dist, passed after pnpm -w build)",
+  "summary": "Part 1: element-web loads on vm pools. html-react-parser and sanitize-html (CJS) require() ESM-only domhandler/htmlparser2, which Vitest's vm loader rejects; inlining domhandler does not help. The config pre-bundles both packages with Vitest's dep optimizer on vm pools only (React and postcss external). Code review (medium): no must-fix. Part 2 (research/t616/FINDINGS.md, measured on 6a098b0, lower confidence): every vm side OOMs (~13 GB) at default workers and at --maxWorkers=2; with --runner-arg=--vmMemoryLimit=2GB all finish at default workers. Realm vs native-dom default: wall within noise (558 vs 564 s mean, A/A spread 1%), CPU +11%, peak PSS ~3.9x (6.7 vs 1.7 GB). happy-dom vm and jsdom vm take about half the wall/CPU (~281 s; 34-35 ms per passed test vs 67-68 ms for both native-dom sides). Realm's Vitest environment phase is 390-432 s summed vs 10-20 s for the others, mostly outside nativeDomSetupMs (60-74 s) - next thing to profile. Realm exceptions: none (realm passes the same 8324 tests as default).",
+  "gotchas": [
+    "Vitest error for CJS-requires-ESM on vm pools suggests server.deps.inline for the ESM package; that does not help when the require() comes from an externalized CJS package - pre-bundle the CJS package (deps.optimizer) instead.",
+    "element-web on vm pools needs --runner-arg=--vmMemoryLimit=2GB in a 16 GB container, or every vm side OOMs (also at 2 workers); not in the landed config (one-line follow-up if wanted).",
+    "vp fmt ignores benchmarks/realworld-configs; don't run prettier on it (it reformats the whole file).",
+    "After rebasing onto runtime commits, run pnpm -w build before pnpm -w test, or packages/vitest tests run against a stale dist and fail."
+  ],
+  "known_gaps": [
+    "vm-pool detection matches only --pool=vm... as one argument (what the harness passes)",
+    "external postcss resolves only because apps/web depends on postcss directly",
+    "on vm pools the two packages load through the pre-bundle, so the module graph differs from the threads pool for them"
+  ],
+  "wip_branch": "wip/perf-2-t616"
+}
