@@ -1,0 +1,17 @@
+{
+  "task": "t622",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "94c3e82c4cbeff26bae109f35da3ffc867824892",
+  "wip_branch": "wip/perf-2-t622",
+  "gate": "n/a research",
+  "finding": "negative",
+  "summary": "Vitest PR #12266 doesn't make zero-config realm work: at Vitest's default vmMemoryLimit its eager GC never ran in any measured suite (0 collections, 0 memory recycles in every realm/happy-dom vm run). Default limit here = constrainedMemory 13.67 GB / 3 workers = 4558 MB of heapUsed per worker; it is already worker-count-aware but ignores the main process, native and off-heap memory. Eligibility (main 474a005 + research hints switch, PR patched into the suites' Vitest 5.0.0-5.1.2 dist, env-gated): element-web: every vm side (realm-pr, realm-off, realm-on, happy-pr) cgroup-OOM-killed at ~13 GB with worker heaps <=3.98 GB (below the limit); default passes 8324/1/150 at 521 s / 1860 MB. n8n: realm sides fail 1043/1653 files (htmlparser2 ESM-in-CJS can't load in the vm pool; needs user server.deps.inline), happy-pr OOM; default 27756/0/183 at 1709 s / 6.0 GB. Rounds (2 interleaved + A/A; wall s / CPU s / peak PSS MB): directus realm-pr 55-65/176-206/8282-9407, A/A 60/191-193/8641-8914, realm-off 60-63/190-204/8353-8422, realm-on 128-134/473-504/4299-4319, happy-pr 61-62/192-195/9763-9858, default 163-180/543-601/2170-2214. Vuetify realm-pr 117/197-200/5799-6704, realm-off 114-117/190-197/6003-6147, realm-on 121/232-237/3468-3579, default 115-116/222-231/2510-2661 (Chromium ~4289). Preact realm-pr 5.5-5.6/15-15.5/1060-1414, realm-off 5.3-5.7/14.5-15.7/1022-1163, realm-on 5.2-5.9/14.6-17.1/913-992, happy-pr 4.3/10.7/890-911 (71 happy-dom failures), default 9.4-10.1/28-29/574-583 (Chromium ~1085-1141). Diagnostic at half the default limit (2279 MB, not zero-config) on element-web: both complete 8324/1/150; with PR 308 s/1052 CPU-s/8145 MB vs without 248/820/7257, same 15 worker starts: 47 eager GCs at ~2.3 s each freed only ~100 MB each (heap mostly live retained realms). Deleting native-dom's hints after the PR ships would raise peak memory 1.3-2x on directus/Vuetify/Preact and not fix element-web. Details: research/t622/FINDINGS.md.",
+  "gotchas": [
+    "Preact's Vitest 5.0.0 can't load realworld-phase-reporter.ts as a reporter ('Unexpected reserved word interface'); load a copy stripped with module.stripTypeScriptTypes.",
+    "Preact's checkout has no happy-dom: link the harness's happy-dom 20.9.0 into preact/node_modules/.pnpm/node_modules/happy-dom for a happy-dom side.",
+    "element-web's bench:real:setup leaves an nx daemon running (~5% CPU); stop it before timing.",
+    "Vitest 5's default vmMemoryLimit is (constrainedMemory||totalmem)/maxWorkers compared with heapUsed only; on a 16 GB/4-CPU container that is 4558 MB, which element-web never reaches before the cgroup OOM.",
+    "GNU timeout puts its child in a new process group: killing a wrapper script's group leaves the timed run going."
+  ]
+}
