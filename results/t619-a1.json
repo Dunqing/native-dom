@@ -1,0 +1,14 @@
+{
+  "task": "t619",
+  "status": "landed",
+  "finding": "negative",
+  "sha": "7eecb625c48e117007c7bea6d45be013861e4392",
+  "wip_branch": "wip/perf-2-t619",
+  "gate": "not run: research only, nothing landed on main (main unchanged at 7193545)",
+  "summary": "No memory-hint setting meets all goals; nothing landed. Pareto front in research/t619/FINDINGS.md on wip/perf-2-t619 (7eecb62). Main 7193545, release+layout binding, pinned file order, 2 interleaved rounds per side (wall s / CPU s / peak PSS MB). Vuetify: default 131/276/2742; all (shipped) 136/332/3541; GC-time budget 3% 138/322/3444; 2% 132/290/4434; 1% 137/298/5009; off 126-130/238-253/6430-6789 (Chromium ~4289). Directus: happy-dom vm 90/236/10319; all 157/526/6689; 3% 103/320/7215; 2% 105/314/7798; 1% 95/273/8114; off 90-94/238-250/9007-9496. base-ui-solid (1 round): all 164/475/2413, 2% 160/451/3747, off 162/431/8339 (Chromium ~3072). Preact/Umbraco.UI/Bootstrap: all and 2% under Chromium, off breaks Preact (1247 vs ~1141); realm CPU already below default on Preact (19 vs 34). Per-hint ablation (no dispose notification, no early marking) and heap thresholds (2x live, 768 MB floor) cost as much CPU as all hints on Vuetify with 0.7-1.4 GB more memory, and save only 30-40% on directus: dominated by the budget. The budget (skip hints while major-GC pause time exceeds N% of the worker's time; directus 6-14%, Vuetify 1.6-3.4%) is the one dial that separates the suites, but directus needs <=1% and Vuetify/base-ui-solid need >=3%. Without hints both suites grow to 1.4-2.3 GB used heap per worker, so no heap-relative trigger tells them apart. The lever that would move the whole front is releasing a dead realm at the first mark-compact (t612: 4-5 live contexts per Vuetify worker, held by the URL/Blob/File/Request subclasses and retained maps), runtime work outside this task. User's choice: keep all (every memory bar, directus 2x) or a 2-3% budget (directus ~1.15x, Vuetify CPU nearer default, base-ui-solid over Chromium at 2%).",
+  "gotchas": [
+    "Realm timings vary with file order: Vitest's results cache, shared by every side, reorders files each run and moves files between realm workers. Pin with --cache=false; realm A/A then agrees within ~5% per round, still up to 20-30% between rounds (default ~10%).",
+    "A module cache per variant makes each variant's first run cold (~40 CPU-s on Vuetify realm); share one cache per pool when variants run the same install.",
+    "--cache=false (size order) slows directus on every side (happy-dom vm 79-101 s vs 81 s unpinned)."
+  ]
+}
