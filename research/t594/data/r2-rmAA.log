@@ -1,0 +1,89 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, b3254ee0e6)
+
+chatwoot [native-dom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  94 known failures, skipped in every environment
+[native-dom] run 1: exit=1 passed=5558/5646 wall=50.67s peakPss=1579MB peakProcPss=1457MB duration=49.48s env=14.13s transform=12.59s setup=21.91s import=54.92s tests=22.58s ndSetups=601 ndSetup=4.52s ndPopulate=1.41s rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.38605599999573315,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.6694989999959944,"captureHostCompatMs":0.0923770000008517,"installHostCompatMs":0.014634999999543652,"populateGlobalMs":2.3519629999937024,"installEventTargetMs":0.8469780000013998,"totalMs":10.74737200000527,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":7.968987000000197,"captureHostCompatMs":0.07736899999872549,"installHostCompatMs":0.0156009999991511,"populateGlobalMs":1.436213000000862,"installEventTargetMs":0.29400900000473484,"totalMs":10.153102000003855,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.4160150000025169,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.496701000003668,"captureHostCompatMs":0.043849999994563404,"installHostCompatMs":0.010048999996797647,"populateGlobalMs":1.0636210000011488,"installEventTargetMs":0.22686699999758275,"totalMs":4.134922999997798,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.6959219999989728,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.2051399999982095,"captureHostCompatMs":0.06749000000127126,"installHostCompatMs":0.009359000003314577,"populateGlobalMs":1.1128769999995711,"installEventTargetMs":0.2657230000040727,"totalMs":3.985156000002462,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.3220080000028247,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.4947570000003907,"captureHostCompatMs":0.04890499999601161,"installHostCompatMs":0.010770000000775326,"populateGlobalMs":1.1646560000008321,"installEventTargetMs":0.2224500000011176,"totalMs":4.269804999996268,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.308562999998685,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.177131999997073,"captureHostCompatMs":0.039182000000437256,"installHostCompatMs":0.008997999997518491,"populateGlobalMs":9.017044000000169,"installEventTargetMs":0.21766899999784073,"totalMs":11.80439800000022,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.31216000000131316,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.22997100000066,"captureHostCompatMs":0.037184000000706874,"installHostCompatMs":0.010053000005427748,"populateGlobalMs":1.109294999994745,"installEventTargetMs":0.27105000000301516,"totalMs":3.969210999995994,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.2921619999979157,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.5529729999980191,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":1.9559120000049006,"captureHostCompatMs":0.0325169999996433,"installHostCompatMs":0.008232000000134576,"populateGlobalMs":1.0823139999993145,"installEventTargetMs":0.2171710000038729,"totalMs":3.570269999996526,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.4447440000003553,"captureHostCompatMs":0.06694299999799114,"installHostCompatMs":0.012388999995891936,"populateGlobalMs":1.6462459999966086,"installEventTargetMs":0.36664100000052713,"totalMs":5.968167999999423,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.6083680000010645,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.3475639999960549,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":6.493169000001217,"captureHostCompatMs":0.06969299999764189,"installHostCompatMs":0.01449500000308035,"populateGlobalMs":2.0212869999959366,"installEventTargetMs":0.5501599999988684,"totalMs":9.727950000000419,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.32731600000261096,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.3570009999966715,"captureHostCompatMs":0.04305500000191387,"installHostCompatMs":0.00881400000071153,"populateGlobalMs":1.622215999996115,"installEventTargetMs":0.7409419999967213,"totalMs":5.219051000000036,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.1236080000016955,"captureHostCompatMs":0.03863199999614153,"installHostCompatMs":0.009616999996069353,"populateGlobalMs":1.0824310000025434,"installEventTargetMs":0.26831700000184355,"totalMs":3.8369390000007115,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.3415309999982128,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.2706130000005942,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.162489000002097,"captureHostCompatMs":0.035103000001981854,"installHostCompatMs":0.008846999997331295,"populateGlobalMs":1.106618999998318,"installEventTargetMs":0.29369999999471474,"totalMs":3.9523580000022775,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":1.9929550000015297,"captureHostCompatMs":0.035107999996398576,"installHostCompatMs":0.008127999994030688,"populateGlobalMs":1.0385430000023916,"installEventTargetMs":0.25613800000428455,"totalMs":3.599118999998609,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.3685040000054869,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.697868000002927,"captureHostCompatMs":0.04457600000023376,"installHostCompatMs":0.009979000002203975,"populateGlobalMs":1.083972000000358,"installEventTargetMs":0.2607530000022962,"totalMs":4.401925000005576,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.437738000000536,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.2789370000027702,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":1.9671779999989667,"captureHostCompatMs":0.03265999999712221,"installHostCompatMs":0.007925999998406041,"populateGlobalMs":1.0624929999976302,"installEventTargetMs":0.27959899999405025,"totalMs":3.6212000000014086,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.4417209999955958,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.5075550000037765,"captureHostCompatMs":0.06074899999657646,"installHostCompatMs":0.01263400000607362,"populateGlobalMs":2.126524999999674,"installEventTargetMs":0.5081720000016503,"totalMs":6.739666000001307,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.3939119999995455,"captureHostCompatMs":0.0406959999963874,"installHostCompatMs":0.010284000003593974,"populateGlobalMs":1.1184890000004089,"installEventTargetMs":0.23079100000177277,"totalMs":4.099714000003587,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.47556299999996554,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.2885230000028969,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.475960000003397,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.036649000001489,"captureHostCompatMs":0.06898599999840371,"installHostCompatMs":0.012701999999990221,"populateGlobalMs":1.6414789999980712,"installEventTargetMs":0.3963430000003427,"totalMs":5.634204000001773,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.411957000003895,"captureHostCompatMs":0.0452549999972689,"installHostCompatMs":0.009481000000960194,"populateGlobalMs":1.0991729999950621,"installEventTargetMs":0.22928700000193203,"totalMs":4.0962670000008075,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.7476580000002286,"captureHostCompatMs":0.08453800000279443,"installHostCompatMs":0.014909000004990958,"populateGlobalMs":2.3197500000023865,"installEventTargetMs":0.48237800000060815,"totalMs":7.128420000000915,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.43059200000425335,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":2.3288009999960195,"captureHostCompatMs":0.037902000003668945,"installHostCompatMs":0.009032000001752749,"populateGlobalMs":1.0569720000057714,"installEventTargetMs":0.2561920000007376,"totalMs":3.990017000003718,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.31709499999851687,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.44496699999581324,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.014841999996861,"captureHostCompatMs":0.0509539999984554,"installHostCompatMs":0.010956000005535316,"populateGlobalMs":1.1906509999971604,"installEventTargetMs":0.28877099999954225,"totalMs":4.866860000001907,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":10.69811099999788,"captureHostCompatMs":0.05878600000141887,"installHostCompatMs":0.010636999999405816,"populateGlobalMs":1.1365289999957895,"installEventTargetMs":0.22531800000433577,"totalMs":12.49049599999853,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.40246900000056485,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.32847600000241073,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":9680,"createWindowMs":3.330783999997948,"captureHostCompatMs":0.07206899999437155,"installHostCompatMs":0.021067000001494307,"populateGlobalMs":1.618480000004638,"installEventTargetMs":0.3611719999971683,"totalMs":5.887654999998631,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.40612400000100024,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":9680,"totalMs":0.4137589999954798,"globalKeys":622}
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  app/javascript/portal/specs/portal.spec.js [ app/javascript/portal/specs/portal.spec.js ]
+ FAIL  app/javascript/dashboard/helper/specs/DOMHelpers.spec.js [ app/javascript/dashboard/helper/specs/DOMHelpers.spec.js ]
+SyntaxError: Cannot use import statement outside a module
+ ❯ Object.<anonymous> node_modules/.pnpm/jsdom@27.2.0/node_modules/jsdom/lib/jsdom/browser/parser/html.js:3:16
+
+Module /home/user/rw/chatwoot/node_modules/.pnpm/parse5@8.0.0/node_modules/parse5/dist/index.js:1 seems to be an ES Module but shipped in a CommonJS package. You might want to create an issue to the package "parse5" asking them to ship the file in .mjs extension or add "type": "module" in their package.json.
+
+As a temporary workaround you can try to inline the package by updating your config:
+
+// vitest.config.js
+export default {
+  test: {
+    server: {
+      deps: {
+        inline: [
+          "parse5"
+        ]
+      }
+    }
+  }
+}
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+full output: /home/user/main-nd/tmp/realworld/chatwoot-native-dom-1.log
+JSON report written to /home/user/board/research/t594/data/r2-rmAA.json
+[mem-run] {"label":"r2 rmAA","code":1,"signal":null,"wallS":51.421304531000004,"samples":204,"peakPssMB":1707,"meanPssMB":1431,"peakProcs":9,"cpuS":160.37,"sampledCpuS":160.08,"cpuUtil":0.78}

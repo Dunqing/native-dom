@@ -1,0 +1,91 @@
+
+chatwoot [jsdom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  94 known failures, skipped in every environment
+[jsdom] run 1: exit=1 passed=5557/5646 failed=1 wall=47.82s peakPss=6175MB peakProcPss=6063MB duration=45.43s env=5.61s transform=10.19s setup=23.20s import=49.85s tests=27.07s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[Vue warn]: Component "i18n-n" has already been registered in target app.
+[Vue warn]: Component "I18nN" has already been registered in target app.
+[Vue warn]: Component "i18n-d" has already been registered in target app.
+[Vue warn]: Component "I18nD" has already been registered in target app.
+[Vue warn]: Directive "t" has already been registered in target app.
+[Vue warn]: Directive "tooltip" has already been registered in target app.
+
+stderr | app/javascript/widget/mixins/specs/configMixin.spec.js > configMixin > returns config
+[Vue warn]: Computed property "channelConfig" is already defined in Data. 
+  at <Anonymous ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > returns expected properties
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > initializes with default values
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > checkOverflow sets needsToggle to true when content overflows
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > checkOverflow sets needsToggle to false when content fits
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > respects custom maxLines option
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > uses defaultLineHeight when computed style is unavailable
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+stderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > handles null contentElement gracefully
+[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  app/javascript/portal/specs/portal.spec.js [ app/javascript/portal/specs/portal.spec.js ]
+ FAIL  app/javascript/dashboard/helper/specs/DOMHelpers.spec.js [ app/javascript/dashboard/helper/specs/DOMHelpers.spec.js ]
+SyntaxError: Cannot use import statement outside a module
+ ❯ Object.<anonymous> node_modules/.pnpm/jsdom@27.2.0/node_modules/jsdom/lib/jsdom/browser/parser/html.js:3:16
+
+Module /home/user/rw/chatwoot/node_modules/.pnpm/parse5@8.0.0/node_modules/parse5/dist/index.js:1 seems to be an ES Module but shipped in a CommonJS package. You might want to create an issue to the package "parse5" asking them to ship the file in .mjs extension or add "type": "module" in their package.json.
+
+As a temporary workaround you can try to inline the package by updating your config:
+
+// vitest.config.js
+export default {
+  test: {
+    server: {
+      deps: {
+        inline: [
+          "parse5"
+        ]
+      }
+    }
+  }
+}
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params
+TypeError: Cannot redefine property: window
+ ❯ app/javascript/widget/helpers/specs/urlParamsHelper.spec.js:10:24
+      8| describe('#buildSearchParamsWithLocale', () => {
+      9|   it('returns correct search params', () => {
+     10|     let windowSpy = vi.spyOn(window, 'window', 'get');
+       |                        ^
+     11|     windowSpy.mockImplementation(() => ({
+     12|       WOOT_WIDGET: {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+
+1 unexpected failing tests:
+  app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params
+full output: /home/user/main-nd/tmp/realworld/chatwoot-jsdom-1.log
+JSON report written to /home/user/board/research/t594/data/r2-jv.json
+[mem-run] {"label":"r2 jv","code":1,"signal":null,"wallS":48.342204892,"samples":189,"peakPssMB":6299,"meanPssMB":3591,"peakProcs":9,"cpuS":136.52,"sampledCpuS":136.31,"cpuUtil":0.706}

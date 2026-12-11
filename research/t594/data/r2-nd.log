@@ -1,0 +1,9 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, b3254ee0e6)
+
+chatwoot [native-dom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  94 known failures, skipped in every environment
+  2 accepted known failures: app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching, app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available
+[native-dom] run 1: exit=0 passed=5568/5660 accepted=2 wall=118.42s peakPss=912MB peakProcPss=798MB duration=117.40s env=29.71s transform=27.46s setup=84.48s import=106.13s tests=27.24s ndSetups=601 ndSetup=5.18s ndPopulate=1.65s rtProfiles=- rtWrappers=-
+JSON report written to /home/user/board/research/t594/data/r2-nd.json
+[mem-run] {"label":"r2 nd","code":0,"signal":null,"wallS":118.977009871,"samples":473,"peakPssMB":1101,"meanPssMB":721,"peakProcs":9,"cpuS":385.56,"sampledCpuS":385.38,"cpuUtil":0.81}

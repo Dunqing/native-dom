@@ -1,0 +1,116 @@
+{
+  "checkouts": {
+    "chatwoot": {
+      "dir": "chatwoot",
+      "commit": "829c3ab282079c11c92f4d2da75c750f42e3d855",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "chatwoot",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 54058.447565999995,
+      "peakPssMB": 6483.8,
+      "peakProcessPssMB": 6369,
+      "pssSamples": 107,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 5557,
+        "failed": 1,
+        "skipped": 88,
+        "todo": 0,
+        "total": 5646
+      },
+      "durationMs": 51150,
+      "transformMs": 12555.196439999978,
+      "setupMs": 25500.183246000517,
+      "importMs": 55341.583551999545,
+      "testsMs": 30899.26067299993,
+      "environmentMs": 6281.248160000037,
+      "outputTail": "[Vue warn]: Component \"i18n-n\" has already been registered in target app.\n[Vue warn]: Component \"I18nN\" has already been registered in target app.\n[Vue warn]: Component \"i18n-d\" has already been registered in target app.\n[Vue warn]: Component \"I18nD\" has already been registered in target app.\n[Vue warn]: Directive \"t\" has already been registered in target app.\n[Vue warn]: Directive \"tooltip\" has already been registered in target app.\n\nstderr | app/javascript/widget/mixins/specs/configMixin.spec.js > configMixin > returns config\n[Vue warn]: Computed property \"channelConfig\" is already defined in Data. \n  at <Anonymous ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > returns expected properties\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > initializes with default values\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > checkOverflow sets needsToggle to true when content overflows\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > checkOverflow sets needsToggle to false when content fits\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > respects custom maxLines option\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > uses defaultLineHeight when computed style is unavailable\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nstderr | app/javascript/shared/composables/specs/useExpandableContent.spec.js > useExpandableContent > handles null contentElement gracefully\n[Vue warn]: onMounted is called when there is no active component instance to be associated with. Lifecycle injection APIs can only be used during execution of setup(). If you are using async setup(), make sure to register lifecycle hooks before the first await statement.\n\nNot implemented: navigation to another Document\nNot implemented: navigation to another Document\nNot implemented: navigation to another Document\nNot implemented: navigation to another Document\n\n⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  app/javascript/portal/specs/portal.spec.js [ app/javascript/portal/specs/portal.spec.js ]\n FAIL  app/javascript/dashboard/helper/specs/DOMHelpers.spec.js [ app/javascript/dashboard/helper/specs/DOMHelpers.spec.js ]\nSyntaxError: Cannot use import statement outside a module\n ❯ Object.<anonymous> node_modules/.pnpm/jsdom@27.2.0/node_modules/jsdom/lib/jsdom/browser/parser/html.js:3:16\n\nModule /home/user/rw/chatwoot/node_modules/.pnpm/parse5@8.0.0/node_modules/parse5/dist/index.js:1 seems to be an ES Module but shipped in a CommonJS package. You might want to create an issue to the package \"parse5\" asking them to ship the file in .mjs extension or add \"type\": \"module\" in their package.json.\n\nAs a temporary workaround you can try to inline the package by updating your config:\n\n// vitest.config.js\nexport default {\n  test: {\n    server: {\n      deps: {\n        inline: [\n          \"parse5\"\n        ]\n      }\n    }\n  }\n}\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params\nTypeError: Cannot redefine property: window\n ❯ app/javascript/widget/helpers/specs/urlParamsHelper.spec.js:10:24\n      8| describe('#buildSearchParamsWithLocale', () => {\n      9|   it('returns correct search params', () => {\n     10|     let windowSpy = vi.spyOn(window, 'window', 'get');\n       |                        ^\n     11|     windowSpy.mockImplementation(() => ({\n     12|       WOOT_WIDGET: {\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/main-nd/tmp/realworld/chatwoot-jsdom-1.log"
+    }
+  ],
+  "summaries": {
+    "chatwoot\u0000jsdom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 54058.447565999995,
+        "p95": 54058.447565999995,
+        "min": 54058.447565999995,
+        "max": 54058.447565999995
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 6483.8,
+        "p95": 6483.8,
+        "min": 6483.8,
+        "max": 6483.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 6369,
+        "p95": 6369,
+        "min": 6369,
+        "max": 6369
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 51150,
+        "p95": 51150,
+        "min": 51150,
+        "max": 51150
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 6281.248160000037,
+        "p95": 6281.248160000037,
+        "min": 6281.248160000037,
+        "max": 6281.248160000037
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 12555.196439999978,
+        "p95": 12555.196439999978,
+        "min": 12555.196439999978,
+        "max": 12555.196439999978
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 25500.183246000517,
+        "p95": 25500.183246000517,
+        "min": 25500.183246000517,
+        "max": 25500.183246000517
+      },
+      "importMs": {
+        "count": 1,
+        "median": 55341.583551999545,
+        "p95": 55341.583551999545,
+        "min": 55341.583551999545,
+        "max": 55341.583551999545
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 30899.26067299993,
+        "p95": 30899.26067299993,
+        "min": 30899.26067299993,
+        "max": 30899.26067299993
+      }
+    }
+  }
+}

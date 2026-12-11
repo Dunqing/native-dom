@@ -1,0 +1,116 @@
+{
+  "checkouts": {
+    "chatwoot": {
+      "dir": "chatwoot",
+      "commit": "829c3ab282079c11c92f4d2da75c750f42e3d855",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "chatwoot",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 49999.83391,
+      "peakPssMB": 6567.5,
+      "peakProcessPssMB": 6454.1,
+      "pssSamples": 100,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 5557,
+        "failed": 1,
+        "skipped": 88,
+        "todo": 0,
+        "total": 5646
+      },
+      "durationMs": 47800,
+      "transformMs": 12511.07251700016,
+      "setupMs": 23607.03124600014,
+      "importMs": 54854.15650199959,
+      "testsMs": 26854.28305700002,
+      "environmentMs": 5287.947094000046,
+      "outputTail": "    INVALID_ACCESS_ERR: 15,\n    VALIDATION_ERR: 16,\n    TYPE_MISMATCH_ERR: 17,\n    SECURITY_ERR: 18,\n    NETWORK_ERR: 19,\n    ABORT_ERR: 20,\n    URL_MISMATCH_ERR: 21,\n    QUOTA_EXCEEDED_ERR: 22,\n    TIMEOUT_ERR: 23,\n    INVALID_NODE_TYPE_ERR: 24,\n    DATA_CLONE_ERR: 25,\n    toString: 'Function<toString>',\n    __defineGetter__: 'Function<__defineGetter__>',\n    __defineSetter__: 'Function<__defineSetter__>',\n    hasOwnProperty: 'Function<hasOwnProperty>',\n    __lookupGetter__: 'Function<__lookupGetter__>',\n    __lookupSetter__: 'Function<__lookupSetter__>',\n    isPrototypeOf: 'Function<isPrototypeOf>',\n    propertyIsEnumerable: 'Function<propertyIsEnumerable>',\n    valueOf: 'Function<valueOf>',\n    ['__proto__']: {\n      constructor: 'Function<Error>',\n      name: 'Error',\n      message: '',\n      toString: 'Function<toString>',\n      __defineGetter__: 'Function<__defineGetter__>',\n      __defineSetter__: 'Function<__defineSetter__>',\n      hasOwnProperty: 'Function<hasOwnProperty>',\n      __lookupGetter__: 'Function<__lookupGetter__>',\n      __lookupSetter__: 'Function<__lookupSetter__>',\n      isPrototypeOf: 'Function<isPrototypeOf>',\n      propertyIsEnumerable: 'Function<propertyIsEnumerable>',\n      valueOf: 'Function<valueOf>',\n      ['__proto__']: [Object],\n      toLocaleString: 'Function<toLocaleString>'\n    },\n    toLocaleString: 'Function<toLocaleString>'\n  },\n  toLocaleString: 'Function<toLocaleString>',\n  VITEST_TEST_NAME: undefined,\n  VITEST_TEST_PATH: '/home/user/rw/chatwoot/app/javascript/dashboard/store/modules/specs/teams/actions.spec.js',\n  type: 'Unhandled Rejection',\n  stacks: [\n    {\n      method: 'FDBTransaction._abort',\n      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',\n      line: 33,\n      column: 17\n    },\n    {\n      method: 'FDBTransaction._start',\n      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',\n      line: 175,\n      column: 18\n    },\n    {\n      method: 'Immediate.<anonymous>',\n      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js',\n      line: 26,\n      column: 16\n    },\n    {\n      method: 'processImmediate',\n      file: 'node:internal/timers',\n      line: 484,\n      column: 21\n    }\n  ]\n}\n ❯ FDBTransaction._abort node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:33:17\n ❯ FDBTransaction._start node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:175:18\n ❯ Immediate.<anonymous> node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js:26:16\n ❯ processImmediate node:internal/timers:484:21\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\nSerialized Error: { code: 20, INDEX_SIZE_ERR: 1, DOMSTRING_SIZE_ERR: 2, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4, INVALID_CHARACTER_ERR: 5, NO_DATA_ALLOWED_ERR: 6, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8, NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11, SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14, INVALID_ACCESS_ERR: 15, VALIDATION_ERR: 16, TYPE_MISMATCH_ERR: 17, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20, URL_MISMATCH_ERR: 21, QUOTA_EXCEEDED_ERR: 22, TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25 }\nThis error originated in \"app/javascript/dashboard/store/modules/specs/teams/actions.spec.js\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n",
+      "unhandledErrors": true,
+      "failedTests": [
+        "app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/main-nd/tmp/realworld/chatwoot-jsdom-1.log"
+    }
+  ],
+  "summaries": {
+    "chatwoot\u0000jsdom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 49999.83391,
+        "p95": 49999.83391,
+        "min": 49999.83391,
+        "max": 49999.83391
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 6567.5,
+        "p95": 6567.5,
+        "min": 6567.5,
+        "max": 6567.5
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 6454.1,
+        "p95": 6454.1,
+        "min": 6454.1,
+        "max": 6454.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 47800,
+        "p95": 47800,
+        "min": 47800,
+        "max": 47800
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 5287.947094000046,
+        "p95": 5287.947094000046,
+        "min": 5287.947094000046,
+        "max": 5287.947094000046
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 12511.07251700016,
+        "p95": 12511.07251700016,
+        "min": 12511.07251700016,
+        "max": 12511.07251700016
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 23607.03124600014,
+        "p95": 23607.03124600014,
+        "min": 23607.03124600014,
+        "max": 23607.03124600014
+      },
+      "importMs": {
+        "count": 1,
+        "median": 54854.15650199959,
+        "p95": 54854.15650199959,
+        "min": 54854.15650199959,
+        "max": 54854.15650199959
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 26854.28305700002,
+        "p95": 26854.28305700002,
+        "min": 26854.28305700002,
+        "max": 26854.28305700002
+      }
+    }
+  }
+}

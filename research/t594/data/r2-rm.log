@@ -1,0 +1,89 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, b3254ee0e6)
+
+chatwoot [native-dom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  94 known failures, skipped in every environment
+[native-dom] run 1: exit=1 passed=5558/5646 wall=55.31s peakPss=1677MB peakProcPss=1556MB duration=54.09s env=15.73s transform=12.95s setup=25.28s import=59.45s tests=22.78s ndSetups=601 ndSetup=5.36s ndPopulate=2.04s rtProfiles=- rtWrappers=-
+    INVALID_ACCESS_ERR: 15,
+    VALIDATION_ERR: 16,
+    TYPE_MISMATCH_ERR: 17,
+    SECURITY_ERR: 18,
+    NETWORK_ERR: 19,
+    ABORT_ERR: 20,
+    URL_MISMATCH_ERR: 21,
+    QUOTA_EXCEEDED_ERR: 22,
+    TIMEOUT_ERR: 23,
+    INVALID_NODE_TYPE_ERR: 24,
+    DATA_CLONE_ERR: 25,
+    toString: 'Function<toString>',
+    __defineGetter__: 'Function<__defineGetter__>',
+    __defineSetter__: 'Function<__defineSetter__>',
+    hasOwnProperty: 'Function<hasOwnProperty>',
+    __lookupGetter__: 'Function<__lookupGetter__>',
+    __lookupSetter__: 'Function<__lookupSetter__>',
+    isPrototypeOf: 'Function<isPrototypeOf>',
+    propertyIsEnumerable: 'Function<propertyIsEnumerable>',
+    valueOf: 'Function<valueOf>',
+    ['__proto__']: {
+      constructor: 'Function<Error>',
+      name: 'Error',
+      message: '',
+      toString: 'Function<toString>',
+      __defineGetter__: 'Function<__defineGetter__>',
+      __defineSetter__: 'Function<__defineSetter__>',
+      hasOwnProperty: 'Function<hasOwnProperty>',
+      __lookupGetter__: 'Function<__lookupGetter__>',
+      __lookupSetter__: 'Function<__lookupSetter__>',
+      isPrototypeOf: 'Function<isPrototypeOf>',
+      propertyIsEnumerable: 'Function<propertyIsEnumerable>',
+      valueOf: 'Function<valueOf>',
+      ['__proto__']: [Object],
+      toLocaleString: 'Function<toLocaleString>'
+    },
+    toLocaleString: 'Function<toLocaleString>'
+  },
+  toLocaleString: 'Function<toLocaleString>',
+  VITEST_TEST_NAME: undefined,
+  VITEST_TEST_PATH: '/home/user/rw/chatwoot/app/javascript/dashboard/modules/command-bar/composables/specs/useBulkActionCommands.spec.js',
+  type: 'Unhandled Rejection',
+  stacks: [
+    {
+      method: 'FDBTransaction._abort',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',
+      line: 33,
+      column: 17
+    },
+    {
+      method: 'FDBTransaction._start',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',
+      line: 175,
+      column: 18
+    },
+    {
+      method: 'Immediate.<anonymous>',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js',
+      line: 26,
+      column: 16
+    },
+    {
+      method: 'processImmediate',
+      file: 'node:internal/timers',
+      line: 484,
+      column: 21
+    }
+  ]
+}
+ ❯ FDBTransaction._abort node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:33:17
+ ❯ FDBTransaction._start node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:175:18
+ ❯ Immediate.<anonymous> node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js:26:16
+ ❯ processImmediate node:internal/timers:484:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 20, INDEX_SIZE_ERR: 1, DOMSTRING_SIZE_ERR: 2, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4, INVALID_CHARACTER_ERR: 5, NO_DATA_ALLOWED_ERR: 6, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8, NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11, SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14, INVALID_ACCESS_ERR: 15, VALIDATION_ERR: 16, TYPE_MISMATCH_ERR: 17, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20, URL_MISMATCH_ERR: 21, QUOTA_EXCEEDED_ERR: 22, TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25 }
+This error originated in "app/javascript/dashboard/modules/command-bar/composables/specs/useBulkActionCommands.spec.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+full output: /home/user/main-nd/tmp/realworld/chatwoot-native-dom-1.log
+JSON report written to /home/user/board/research/t594/data/r2-rm.json
+[mem-run] {"label":"r2 rm","code":1,"signal":null,"wallS":55.956695568,"samples":222,"peakPssMB":1811,"meanPssMB":1515,"peakProcs":9,"cpuS":173.02,"sampledCpuS":172.71,"cpuUtil":0.773}

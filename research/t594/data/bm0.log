@@ -1,0 +1,7 @@
+r0 nd exit 0 08:09:08
+r0 ndAA exit 0 08:11:08
+r0 rm exit 1 08:12:01
+r0 rmAA exit 1 08:12:48
+r0 hv exit 1 08:13:40
+r0 jv exit 1 08:14:34
+BM-DONE

@@ -1,0 +1,122 @@
+{
+  "checkouts": {
+    "chatwoot": {
+      "dir": "chatwoot",
+      "commit": "829c3ab282079c11c92f4d2da75c750f42e3d855",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "chatwoot",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 48840.108413,
+      "peakPssMB": 6762.9,
+      "peakProcessPssMB": 6649.8,
+      "pssSamples": 97,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 5500,
+        "failed": 7,
+        "skipped": 108,
+        "todo": 0,
+        "total": 5615
+      },
+      "durationMs": 45850,
+      "transformMs": 13492.332460999789,
+      "setupMs": 21577.010080000175,
+      "importMs": 54528.21115299997,
+      "testsMs": 25194.89853100004,
+      "environmentMs": 2620.6668430000136,
+      "outputTail": "       |                       ^\n    135|     expect(bar.querySelectorAll('[aria-selected=\"true\"]').length).toBe…\n    136|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯\n\n FAIL  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #updateThemeInHeader > should show the theme button for the selected theme\nAssertionError: expected [ 'theme-button' ] to include 'flex'\n ❯ app/javascript/portal/specs/portalTheme.spec.js:120:37\n    118|         '.theme-button[data-theme=\"light\"]'\n    119|       );\n    120|       expect(lightButton.classList).toContain('flex');\n       |                                     ^\n    121|     });\n    122|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯\n\n FAIL  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #initializeThemeHandlers > should handle theme button clicks\nAssertionError: expected undefined to be 'light' // Object.is equality\n\n\u001b[32m- Expected:\u001b[39m\n\"light\"\n\n\u001b[31m+ Received:\u001b[39m\nundefined\n\n ❯ app/javascript/portal/specs/portalTheme.spec.js:175:55\n    173|\n    174|       expect(localStorage.theme).toBe('light');\n    175|       expect(appearanceDropdown.dataset.currentTheme).toBe('light');\n       |                                                       ^\n    176|     });\n    177|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯\n\n FAIL  app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js > Email bubble > collapses quoted history behind the toggle for regular emails\nAssertionError: expected 'Latest replyOlder reply' not to contain 'Older reply'\n\nExpected: \u001b[32m\"Older reply\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mLatest reply\u001b[27mOlder reply\"\u001b[39m\n\n ❯ app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js:60:31\n     58|\n     59|     expect(letter.text()).toContain('Latest reply');\n     60|     expect(letter.text()).not.toContain('Older reply');\n       |                               ^\n     61|     expect(wrapper.text()).toContain('CHAT_LIST.SHOW_QUOTED_TEXT');\n     62|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯\n\n FAIL  app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js > ReportDrilldownCard.vue > renders separate contact, inbox, and agent links\nAssertionError: expected \"bound open\" to not be called at all, but actually been called 1 times\u001b[90m\n\nReceived:\n\n\u001b[1m  1st bound open call:\n\n\u001b[22m    Array [\n      \"http://localhost:3000/app/accounts/1/contacts/11\",\n      \"_blank\",\n      \"noreferrer,noopener\",\n    ]\n\u001b[39m\u001b[90m\n\nNumber of calls: \u001b[1m1\u001b[22m\n\u001b[39m\n ❯ app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js:160:29\n    158|     await links[0].trigger('click');\n    159|\n    160|     expect(window.open).not.toHaveBeenCalled();\n       |                             ^\n    161|   });\n    162|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "app/javascript/superadmin/commandBar.spec.js > command bar > filters commands by the typed words and never preselects a command that changes data",
+        "app/javascript/superadmin/commandBar.spec.js > command bar > searches both endpoints once typing pauses and lists what comes back",
+        "app/javascript/superadmin/commandBar.spec.js > command bar > aborts a search the next keystroke makes stale and applies only the latest response",
+        "app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #updateThemeInHeader > should show the theme button for the selected theme",
+        "app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #initializeThemeHandlers > should handle theme button clicks",
+        "app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js > Email bubble > collapses quoted history behind the toggle for regular emails",
+        "app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js > ReportDrilldownCard.vue > renders separate contact, inbox, and agent links"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/main-nd/tmp/realworld/chatwoot-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "chatwoot\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 48840.108413,
+        "p95": 48840.108413,
+        "min": 48840.108413,
+        "max": 48840.108413
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 6762.9,
+        "p95": 6762.9,
+        "min": 6762.9,
+        "max": 6762.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 6649.8,
+        "p95": 6649.8,
+        "min": 6649.8,
+        "max": 6649.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 45850,
+        "p95": 45850,
+        "min": 45850,
+        "max": 45850
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 2620.6668430000136,
+        "p95": 2620.6668430000136,
+        "min": 2620.6668430000136,
+        "max": 2620.6668430000136
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 13492.332460999789,
+        "p95": 13492.332460999789,
+        "min": 13492.332460999789,
+        "max": 13492.332460999789
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 21577.010080000175,
+        "p95": 21577.010080000175,
+        "min": 21577.010080000175,
+        "max": 21577.010080000175
+      },
+      "importMs": {
+        "count": 1,
+        "median": 54528.21115299997,
+        "p95": 54528.21115299997,
+        "min": 54528.21115299997,
+        "max": 54528.21115299997
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 25194.89853100004,
+        "p95": 25194.89853100004,
+        "min": 25194.89853100004,
+        "max": 25194.89853100004
+      }
+    }
+  }
+}

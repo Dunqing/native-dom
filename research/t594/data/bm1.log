@@ -1,0 +1,19 @@
+r1 ndAA exit 0 08:16:51
+r1 rm exit 1 08:17:35
+r1 rmAA exit 1 08:18:20
+r1 hv exit 1 08:19:04
+r1 jv exit 1 08:19:54
+r1 nd exit 0 08:21:56
+r2 rm exit 1 08:22:52
+r2 rmAA exit 1 08:23:43
+r2 hv exit 1 08:24:30
+r2 jv exit 1 08:25:18
+r2 nd exit 0 08:27:17
+r2 ndAA exit 0 08:29:18
+r3 rmAA exit 1 08:30:13
+r3 hv exit 1 08:31:02
+r3 jv exit 1 08:32:01
+r3 nd exit 0 08:34:14
+r3 ndAA exit 0 08:36:22
+r3 rm exit 1 08:37:17
+BM-DONE

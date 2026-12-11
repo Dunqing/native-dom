@@ -1,0 +1,98 @@
+
+chatwoot [happy-dom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  excluded in every environment: app/javascript/shared/helpers/specs/clipboard.spec.js (fails to load on happy-dom, whose getter-only navigator.clipboard makes the file's Object.assign onto navigator throw, as in Chromium)
+  117 known failures, skipped in every environment
+[happy-dom] run 1: exit=1 passed=5500/5615 failed=7 wall=46.24s peakPss=6784MB peakProcPss=6671MB duration=43.91s env=2.85s transform=11.76s setup=26.14s import=47.64s tests=21.06s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+       |                       ^
+    135|     expect(bar.querySelectorAll('[aria-selected="true"]').length).toBe…
+    136|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #updateThemeInHeader > should show the theme button for the selected theme
+AssertionError: expected [ 'theme-button' ] to include 'flex'
+ ❯ app/javascript/portal/specs/portalTheme.spec.js:120:37
+    118|         '.theme-button[data-theme="light"]'
+    119|       );
+    120|       expect(lightButton.classList).toContain('flex');
+       |                                     ^
+    121|     });
+    122|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #initializeThemeHandlers > should handle theme button clicks
+AssertionError: expected undefined to be 'light' // Object.is equality
+
+[32m- Expected:[39m
+"light"
+
+[31m+ Received:[39m
+undefined
+
+ ❯ app/javascript/portal/specs/portalTheme.spec.js:175:55
+    173|
+    174|       expect(localStorage.theme).toBe('light');
+    175|       expect(appearanceDropdown.dataset.currentTheme).toBe('light');
+       |                                                       ^
+    176|     });
+    177|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js > Email bubble > collapses quoted history behind the toggle for regular emails
+AssertionError: expected 'Latest replyOlder reply' not to contain 'Older reply'
+
+Expected: [32m"Older reply"[39m
+Received: [31m"[7mLatest reply[27mOlder reply"[39m
+
+ ❯ app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js:60:31
+     58|
+     59|     expect(letter.text()).toContain('Latest reply');
+     60|     expect(letter.text()).not.toContain('Older reply');
+       |                               ^
+     61|     expect(wrapper.text()).toContain('CHAT_LIST.SHOW_QUOTED_TEXT');
+     62|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js > ReportDrilldownCard.vue > renders separate contact, inbox, and agent links
+AssertionError: expected "bound open" to not be called at all, but actually been called 1 times[90m
+
+Received:
+
+[1m  1st bound open call:
+
+[22m    Array [
+      "http://localhost:3000/app/accounts/1/contacts/11",
+      "_blank",
+      "noreferrer,noopener",
+    ]
+[39m[90m
+
+Number of calls: [1m1[22m
+[39m
+ ❯ app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js:160:29
+    158|     await links[0].trigger('click');
+    159|
+    160|     expect(window.open).not.toHaveBeenCalled();
+       |                             ^
+    161|   });
+    162|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+
+7 unexpected failing tests:
+  app/javascript/superadmin/commandBar.spec.js > command bar > filters commands by the typed words and never preselects a command that changes data
+  app/javascript/superadmin/commandBar.spec.js > command bar > searches both endpoints once typing pauses and lists what comes back
+  app/javascript/superadmin/commandBar.spec.js > command bar > aborts a search the next keystroke makes stale and applies only the latest response
+  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #updateThemeInHeader > should show the theme button for the selected theme
+  app/javascript/portal/specs/portalTheme.spec.js > portalThemeHelper > #initializeThemeHandlers > should handle theme button clicks
+  app/javascript/dashboard/components-next/message/bubbles/Email/specs/Index.spec.js > Email bubble > collapses quoted history behind the toggle for regular emails
+  app/javascript/dashboard/routes/dashboard/settings/reports/components/specs/ReportDrilldownCard.spec.js > ReportDrilldownCard.vue > renders separate contact, inbox, and agent links
+full output: /home/user/main-nd/tmp/realworld/chatwoot-happy-dom-1.log
+JSON report written to /home/user/board/research/t594/data/r2-hv.json
+[mem-run] {"label":"r2 hv","code":1,"signal":null,"wallS":46.715899522,"samples":182,"peakPssMB":6889,"meanPssMB":4061,"peakProcs":9,"cpuS":127.38,"sampledCpuS":127.14,"cpuUtil":0.682}

@@ -1,0 +1,91 @@
+
+chatwoot [jsdom]
+  excluded in every environment: app/javascript/widget/store/modules/specs/conversation/actions.spec.js (constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM)
+  94 known failures, skipped in every environment
+[jsdom] run 1: exit=1 passed=5557/5646 failed=1 wall=50.00s peakPss=6568MB peakProcPss=6454MB duration=47.80s env=5.29s transform=12.51s setup=23.61s import=54.85s tests=26.85s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+    INVALID_ACCESS_ERR: 15,
+    VALIDATION_ERR: 16,
+    TYPE_MISMATCH_ERR: 17,
+    SECURITY_ERR: 18,
+    NETWORK_ERR: 19,
+    ABORT_ERR: 20,
+    URL_MISMATCH_ERR: 21,
+    QUOTA_EXCEEDED_ERR: 22,
+    TIMEOUT_ERR: 23,
+    INVALID_NODE_TYPE_ERR: 24,
+    DATA_CLONE_ERR: 25,
+    toString: 'Function<toString>',
+    __defineGetter__: 'Function<__defineGetter__>',
+    __defineSetter__: 'Function<__defineSetter__>',
+    hasOwnProperty: 'Function<hasOwnProperty>',
+    __lookupGetter__: 'Function<__lookupGetter__>',
+    __lookupSetter__: 'Function<__lookupSetter__>',
+    isPrototypeOf: 'Function<isPrototypeOf>',
+    propertyIsEnumerable: 'Function<propertyIsEnumerable>',
+    valueOf: 'Function<valueOf>',
+    ['__proto__']: {
+      constructor: 'Function<Error>',
+      name: 'Error',
+      message: '',
+      toString: 'Function<toString>',
+      __defineGetter__: 'Function<__defineGetter__>',
+      __defineSetter__: 'Function<__defineSetter__>',
+      hasOwnProperty: 'Function<hasOwnProperty>',
+      __lookupGetter__: 'Function<__lookupGetter__>',
+      __lookupSetter__: 'Function<__lookupSetter__>',
+      isPrototypeOf: 'Function<isPrototypeOf>',
+      propertyIsEnumerable: 'Function<propertyIsEnumerable>',
+      valueOf: 'Function<valueOf>',
+      ['__proto__']: [Object],
+      toLocaleString: 'Function<toLocaleString>'
+    },
+    toLocaleString: 'Function<toLocaleString>'
+  },
+  toLocaleString: 'Function<toLocaleString>',
+  VITEST_TEST_NAME: undefined,
+  VITEST_TEST_PATH: '/home/user/rw/chatwoot/app/javascript/dashboard/store/modules/specs/teams/actions.spec.js',
+  type: 'Unhandled Rejection',
+  stacks: [
+    {
+      method: 'FDBTransaction._abort',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',
+      line: 33,
+      column: 17
+    },
+    {
+      method: 'FDBTransaction._start',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js',
+      line: 175,
+      column: 18
+    },
+    {
+      method: 'Immediate.<anonymous>',
+      file: '/home/user/rw/chatwoot/node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js',
+      line: 26,
+      column: 16
+    },
+    {
+      method: 'processImmediate',
+      file: 'node:internal/timers',
+      line: 484,
+      column: 21
+    }
+  ]
+}
+ ❯ FDBTransaction._abort node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:33:17
+ ❯ FDBTransaction._start node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/FDBTransaction.js:175:18
+ ❯ Immediate.<anonymous> node_modules/.pnpm/fake-indexeddb@6.0.0/node_modules/fake-indexeddb/build/esm/lib/Database.js:26:16
+ ❯ processImmediate node:internal/timers:484:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 20, INDEX_SIZE_ERR: 1, DOMSTRING_SIZE_ERR: 2, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4, INVALID_CHARACTER_ERR: 5, NO_DATA_ALLOWED_ERR: 6, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8, NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11, SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14, INVALID_ACCESS_ERR: 15, VALIDATION_ERR: 16, TYPE_MISMATCH_ERR: 17, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20, URL_MISMATCH_ERR: 21, QUOTA_EXCEEDED_ERR: 22, TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25 }
+This error originated in "app/javascript/dashboard/store/modules/specs/teams/actions.spec.js" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+
+1 unexpected failing tests:
+  app/javascript/widget/helpers/specs/urlParamsHelper.spec.js > #buildSearchParamsWithLocale > returns correct search params
+full output: /home/user/main-nd/tmp/realworld/chatwoot-jsdom-1.log
+JSON report written to /home/user/board/research/t594/data/r1-jv.json
+[mem-run] {"label":"r1 jv","code":1,"signal":null,"wallS":50.459125381999996,"samples":199,"peakPssMB":6689,"meanPssMB":3550,"peakProcs":9,"cpuS":141.49,"sampledCpuS":141.37,"cpuUtil":0.701}
