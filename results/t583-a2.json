@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "09ca58fd757005891ab0c0f12a1336c3ff912c40",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t583",
+  "summary": "VueUse unit project, all four sides on main b3254ee0e (release binding), 4 timed interleaved rounds after a discarded warm-up round, plus A/A of default and realm (default A/A 0.99 wall, realm A/A 1.00). Medians wall/CPU/peak PSS: native-dom default 18.2 s / 52.9 s / 448 MB (925 pass, 0 fail, 6 skip); realm 7.9 s / 19.5 s / 826 MB (921/4/6); happy-dom vmThreads 6.3 s / 15.7 s / 1176 MB (896/4/31, 25 more skipped so a different test set); jsdom vmThreads 7.8 s / 18.1 s / 1442 MB (921/4/6). The same 4 useDateFormat timezone tests fail on all three vm sides, not just realm. Realm/happy-dom wall 1.26 (1.23 per passed test), realm/jsdom 1.02 (identical test set), realm/default 0.44; peak PSS realm is 0.70x happy-dom vm, 0.57x jsdom vm, 1.85x default. Chromium: no baseline in realworld-baselines.json; one bench:browser run of VueUse's browser project (different set, 758/766): 14.8 s wall, 23.3 s CPU, 2188 MB peak PSS. Data and FINDINGS.md at research/t583 on wip/perf-2-t583.",
+  "gotchas": ["Set NATIVE_DOM_REALWORLD_ROOT the same for bench:real:setup and bench:real:install; the harness default root is /tmp/native-dom-realworld and skips suites set up elsewhere.", "CPU is not in the harness JSON; it comes from mem-run.mjs wrapped around each bench:real:raw call and includes the harness's tsx process (constant, 1-2 s).", "Chromium reference is a different test set (browser project, 766 tests), one run."]
+}
