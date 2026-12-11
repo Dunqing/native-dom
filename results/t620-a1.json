@@ -1,0 +1,27 @@
+{
+  "task": "t620",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a4147c4",
+  "main_before": "e251e69",
+  "gate": "AGENTS.md gate passed on the rebased commit (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack). The first pnpm -w test after the rebase failed 2 realm.test.ts cases only because dist predated e251e69's window.ts change (stale-dist gotcha); rerun after build: all pass. pnpm -w compat:happy-dom:upstream: exit 0, no unexpected failures. /code-review medium: 4 rounds (full diff + fix diffs); must-fix findings fixed.",
+  "summary": "Realm mode now installs one host-realm process.emit wrapper per worker (packages/vitest/src/node/realm.ts). Each realm's runtime gets a port under Symbol.for('native-dom.realm-rejections') while its script runs and registers returned promises with its report function; disposeRealm drops the report. Default (non-vm) mode keeps the runtime's own wrapper. Late rejections after disposal go to Node's listeners without running the finished realm's code (before: the realm wrapper threw 'window.dispatchEvent is not a function'). The wrapper is never removed, so later wrappers (signal-exit) stay. Regression test: realm.test.ts runs test/realm-collect-fixture in a forks worker with --expose-gc/--experimental-vm-modules; it fails on main before the fix and covers canceled, host-reported, late, and host-promise cases plus WeakRef collection of two disposed realms. Decision recorded in docs/design/realm-mode.md 'Unhandled rejections'.",
+  "retained_memory": {
+    "scenario": "research/memory-sources hook scenario, Vuetify (VDialog, VSwitch, VCheckbox, VIcon, VChip; one vmThreads worker, hints off), probe at the fifth file's setup; counted release layout binding; Node 22.23.5",
+    "base_6a098b0_repeat_gc": "63.39 MiB JS, 3 contexts, 8.00 MiB Rust live",
+    "fix_8e5b9e4_repeat_gc": "46.63 MiB JS, 2 contexts, 5.43 MiB Rust live",
+    "change": "-16.76 MiB JS, -1 native context, -2.57 MiB Rust; restoring process.emit frees 15.46 MiB JS on base and nothing on fix (VDialog retention gone)",
+    "data": "wip/perf-2-t620 3fbe73a research/t620/ (8e5b9e4 has the landed tree before rebase onto e251e69)"
+  },
+  "known_gaps": [
+    "After a realm's disposal, a late rejection skips all of that realm's windows, so a test-made new Window() that doesn't report to the host no longer keeps it from Node; Vitest may attribute it to the file running then (documented in realm-mode.md).",
+    "If loadRealmRuntime ran twice on one context, the first port's disconnect would be replaced (no caller does that).",
+    "Pre-existing: in default mode with isolate:false, a late rejection can be dispatched to the next file's window through the shared global."
+  ],
+  "gotchas": [
+    "Vitest test files can't call environment.setupVM directly (vm.Module needs --experimental-vm-modules): run a fixture through startVitest with pool forks and execArgv.",
+    "A WeakRef collection check inside an async loop can be defeated by the loop's own block-scoped locals living in the async function's context; hold each realm in a helper function's scope.",
+    "The research probe.cjs needs a count-native.patch binding; one counted binding served both sides since native code was unchanged."
+  ],
+  "wip_branch": "wip/perf-2-t620"
+}
