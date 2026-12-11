@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "692d386e546a65afdd1e78e75c5962e1cf19d076",
+  "gate": "n/a, measurement",
+  "summary": "gitbutler, harness on main b3254ee0e (t580 fix). All four sides pass 454/454. happy-dom vmThreads now eligible. Interleaved 3 rounds + realm A/A: happy-dom vm median wall 10.37 s / 1412 MB PSS / env 2.20 s; realm 11.72 s / 1140 MB / env 4.45 s (A/A 12.50 s). Earlier set on 9b63a884d: native-dom default 20.70 s / 620 MB (A/A 20.43), jsdom vm 12.00 s / 1395 MB. Realm is 1.7x faster than default but 11-17% slower than happy-dom vm on wall; uses 19% less PSS than happy-dom vm. CPU not captured.",
+  "gotchas": "Realm A/A spread was 6.6% in set 2 (about 1% in set 1), so vm-side wall gaps of 3-17% are near noise. Default and jsdom were not re-measured on b3254ee0e: different commit/time than happy-dom and the second realm set, though same machine.",
+  "wip_branch": "wip/perf-2-t589"
+}
