@@ -1,0 +1,18 @@
+{
+  "id": "t614",
+  "title": "\ud83d\udee0\ufe0f native-dom t614 Vitest vm-pool proposal draft",
+  "depends_on": [],
+  "files": [
+    "research/t614/"
+  ],
+  "brief": "Goal: draft (do NOT post, open, comment on or file anything anywhere) a proposal to vitest-dev/vitest about vm-pool (vmThreads/vmForks) costs and correctness gaps that affect every DOM environment, backed by this run's data on the board (results/*.json and research FINDINGS.md on the wip/perf-2-t5xx and t6xx branches, e.g. t583, t593, t595, t597, t598, t599, t601, t603, t609, t612, t613). Why: the user's decision 2026-12-11 ~09:05 UTC: start the draft now, draft only; the user's \"All hold\" on upstream posts stands, posting needs the user's confirmation of the exact text.\nCover: (1) every test file re-evaluates the whole dependency graph in its fresh context (memory 1.6-1.8x+, cgroup OOM on n8n at ~13 GB for realm, happy-dom and jsdom vm alike; Vuetify slowdown, t612 profiling it); (2) `using`/Symbol.dispose 'Object is not disposable' on lexical across all vm sides (t613 diagnosing); (3) structuredClone returning a host-realm Date (svelte state-snapshot-date, realm and jsdom vm); (4) process-wide TZ (VueUse useDateFormat, any threads pool); (5) other vm-only failures (element-plus crowdin-generate on every vm side, mui-material happy-dom 'process is not defined', directus). For each: a minimal reproduction where cheap (standalone, without native-dom where possible), affected suites with numbers (state commit and machine), and a proposed fix or API (e.g. sharing externalized node_modules across contexts, a per-context setup hook for environments). Keep native-dom-specific optimizations (t611) out except as context. Leave clearly marked placeholders for t611/t612/t613 results; the coordinator will message updates.\nDone: research/t614/PROPOSAL.md plus repro dirs; push to wip/perf-2-t614 as you go. Report the draft's path and a 5-line summary in results/t614-a1.json. Files: research/t614/ only; no main changes. Timebox about 3 hours.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise; ignore the worker template's 'already cloned' line, it is wrong here). Report to session_018ogydaMcAAiDfc8kDoshkc.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
