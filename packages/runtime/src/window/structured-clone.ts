@@ -6,9 +6,17 @@
 //
 // The walk never calls the message's getters: it reads only own data properties and map and
 // set entries. A geometry object that only a getter returns, or that sits in an array's
-// non-index property, stays the host's empty copy. A getter that changes the message while
-// the host clones it can make the walk pair a copy with the changed value (Chromium copies
-// what it read); only a geometry object read that way is affected.
+// non-index property, stays the host's empty copy, and in realm mode what an array's
+// non-index property holds keeps the host's prototype. A getter that changes the message
+// while the host clones it can make the walk pair a copy with the changed value (Chromium
+// copies what it read); only a geometry object read that way is affected.
+//
+// In realm mode (a vm context) the host clone builds its copies from the host's intrinsics:
+// a copied array fails `instanceof Array` in the realm, and libraries that compare
+// prototypes (Vue's array instrumentation, plain-object checks) take their foreign-object
+// paths. Each copy then gets the realm's own prototype, as Chromium's clone builds its copies
+// in the target realm. In the default mode the host's intrinsics are the window's, and
+// nothing changes.
 import { cloneMatrix } from "../layout/dom-matrix.js";
 import { cloneGeometry } from "../layout/geometry.js";
 
@@ -30,7 +38,12 @@ function structuredClone(value: unknown, options?: StructuredSerializeOptions): 
   if (typeof clone !== "object" || clone === null) {
     return clone;
   }
-  return restore(value as object, clone, { visited: new Set(), copies: new Map() });
+  const restored = restore(value as object, clone, { visited: new Set(), copies: new Map() });
+  const prototypes = realmPrototypes();
+  if (prototypes !== null) {
+    rehome(restored, prototypes, new Set());
+  }
+  return restored;
 }
 
 // Chromium's length: one required argument.
@@ -48,6 +61,165 @@ interface Seen {
 }
 
 const objectPrototype = Object.prototype;
+const getPrototypeOf = Object.getPrototypeOf;
+const setPrototypeOf = Object.setPrototypeOf;
+const isView = ArrayBuffer.isView;
+const isArray = Array.isArray;
+const hasOwn = Object.hasOwn;
+const DataViewConstructor = DataView;
+const ArrayBufferConstructor = ArrayBuffer;
+const toObject = Object;
+const dataViewPrototype = DataView.prototype;
+const typedArrayBuffer = ownDescriptor(getPrototypeOf(Uint8Array.prototype), "buffer")!.get!;
+const dataViewBuffer = ownDescriptor(dataViewPrototype, "buffer")!.get!;
+
+// The realm's own constructors of the kinds of copy the host clone makes, captured as the
+// runtime loads, before a test can replace a global (fake timers replace Date).
+const sampleConstructors: (new () => object)[] = [
+  Map,
+  Set,
+  Date,
+  ArrayBuffer,
+  Error,
+  EvalError,
+  RangeError,
+  ReferenceError,
+  SyntaxError,
+  TypeError,
+  URIError
+];
+for (const name of [
+  "SharedArrayBuffer",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float16Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array"
+]) {
+  const constructor = (globalThis as Record<string, unknown>)[name];
+  if (typeof constructor === "function") {
+    sampleConstructors.push(constructor as new () => object);
+  }
+}
+
+// The host's prototype of each kind of copy, mapped to the realm's; null where they are the
+// same (the default mode). Found once, from the host's copies of samples made here.
+let prototypeMap: Map<object, object> | null | undefined;
+
+function realmPrototypes(): Map<object, object> | null {
+  if (prototypeMap !== undefined) {
+    return prototypeMap;
+  }
+  if (getPrototypeOf(hostStructuredClone({})) === objectPrototype) {
+    prototypeMap = null;
+    return null;
+  }
+  const map = new Map<object, object>();
+  prototypeMap = map;
+  const samples: object[] = [
+    {},
+    [],
+    /(?:)/,
+    new DataViewConstructor(new ArrayBufferConstructor(0)),
+    toObject(0),
+    toObject(""),
+    toObject(false),
+    toObject(0n)
+  ];
+  for (const constructor of sampleConstructors) {
+    try {
+      samples.push(new constructor());
+    } catch {
+      // Not constructible without arguments (a shim): no sample of that kind.
+    }
+  }
+  for (const sample of samples) {
+    let host: object | null;
+    try {
+      host = getPrototypeOf(hostStructuredClone(sample)) as object | null;
+    } catch {
+      // A kind the host can't clone (a type behind a flag) has no copies to give a prototype.
+      continue;
+    }
+    const own = getPrototypeOf(sample) as object;
+    if (host !== null && host !== own) {
+      map.set(host, own);
+    }
+  }
+  return map;
+}
+
+/**
+ * Gives `value` and each copy it holds the realm's prototype in place of the host's. Walks
+ * what the host clone can make: own data properties, map and set entries, and a view's
+ * buffer. Objects that already have a realm prototype (a geometry
+ * object's clone) are left as they are, along with what they hold.
+ */
+function rehome(value: object, prototypes: Map<object, object>, seen: Set<object>): void {
+  const count = seen.size;
+  seen.add(value);
+  if (seen.size === count) {
+    return;
+  }
+  const prototype = getPrototypeOf(value) as object | null;
+  if (prototype === null) {
+    return;
+  }
+  const own = prototypes.get(prototype);
+  if (own === undefined) {
+    return;
+  }
+  setPrototypeOf(value, own);
+  if (isView(value)) {
+    const buffer =
+      own === dataViewPrototype ? dataViewBuffer.call(value) : typedArrayBuffer.call(value);
+    rehome(buffer as object, prototypes, seen);
+    return;
+  }
+  const tag = toStringTag.call(value);
+  if (tag === "[object Map]") {
+    for (const [key, entry] of mapEntries.call(value as Map<unknown, unknown>)) {
+      rehomeValue(key, prototypes, seen);
+      rehomeValue(entry, prototypes, seen);
+    }
+    return;
+  }
+  if (tag === "[object Set]") {
+    for (const member of setValues.call(value as Set<unknown>)) {
+      rehomeValue(member, prototypes, seen);
+    }
+    return;
+  }
+  if (isArray(value)) {
+    // Own elements by index, as restore() walks them: listing an array's names would make a
+    // string and a descriptor per element. A hole reads nothing from a prototype.
+    const array = value as unknown[];
+    for (let index = 0; index < array.length; index++) {
+      if (hasOwn(array, index)) {
+        rehomeValue(array[index], prototypes, seen);
+      }
+    }
+    return;
+  }
+  // Own names, not keys: an error's cause is not enumerable. Own values only, so an error's
+  // stack accessor isn't run.
+  for (const key of Object.getOwnPropertyNames(value)) {
+    rehomeValue(ownDescriptor(value, key)?.value, prototypes, seen);
+  }
+}
+
+function rehomeValue(value: unknown, prototypes: Map<object, object>, seen: Set<object>): void {
+  if (typeof value === "object" && value !== null) {
+    rehome(value, prototypes, seen);
+  }
+}
 
 /**
  * `clone` (the host's copy of `original`) with each copy of a geometry object in it replaced
