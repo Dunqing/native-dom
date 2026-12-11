@@ -1,0 +1,21 @@
+{
+  "task": "t585",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "752d5f6",
+  "wip_branch": "wip/perf-2-t585",
+  "gate": "full AGENTS.md gate passed on the final tree, with main at 9674d95 (no new commits, so no rebase rerun): cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, the layout build and package tests, the native-core-layout and native-core-package commands (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. No warnings in the touched files. /code-review medium on the full diff: 3 important findings fixed (realm FinalizationRegistry kept registries strongly; no cleanup when setupVM throws; the realm runtime shortcut ignored the bundle hash) plus nits (socket close only in realms, typed RealmRuntime, invalid register token). Second review on the fix diff: 2 important findings fixed (window not closed when setup throws after creating it; a missing bundle hash now throws) plus nits (separate cleanup steps with realmGc.teardown on failure, unregister rejects an invalid token). Those last fixes were checked with tests and the gate, not with a third review.",
+  "summary": "Realm mode is now opt-in on main: set Vitest's pool to vmThreads or vmForks (no native-dom option; nativeDomBrowser() keeps threads). Ported from wip/perf-2-t578 6f5a2e0 with all research knobs and diagnostics removed. Changed: environment.ts setupVM; node/realm.ts (per-realm runtime, namespaces, DOMException, FinalizationRegistry); node/realm-gc.ts (dispose notification, cap fallback, small-heap and early marking, pool release); native-core v8_hints.rs (v8DisposeContext, v8StartMarking, v8MemoryPressure; v8GcHint's kinds trimmed to the one used); runtime realm hooks; the browser command socket. Tests: realm-gc.test.ts (11, fake binding including dispose returning false or throwing), realm.test.ts (vmThreads and vmForks isolation fixture, setup failure), and a Rust missing-symbol test. Docs: docs/design/realm-mode.md (bar, hints, t556/t571/t576/t578 numbers with branches and commits, known gaps), docs/options.md, packages/vitest/README.md 'Realm mode'. Node 24.22.3: realm unit tests pass, and Preact realm (--pool=vmThreads, 105 files in 105 contexts) passed 1485/12 skipped in 6.7 s vs 11.8 s default, release layout binding (pre-review-fix tree, memory not measured).",
+  "macos": "No macOS machine was reachable and workflows are disabled. The code path is the same dlsym lookup (RTLD_DEFAULT -2 on macOS). native-core's test:binding, which the release workflow's macos-latest smoke job runs on Node 22/24/26, now prints 'V8 hints reach V8: <bool>'. Not run on macOS.",
+  "gotchas": [
+    "Vitest reports an environment setup that throws under vm pools as unhandled errors (state.getUnhandledErrors), not as file results.",
+    "Running the gate while editing makes its result void; it reads the working tree.",
+    "Vitest's --pool=vmThreads on the CLI overrides a project config's pool (Preact sets threads), which is enough to run a bench:browser checkout in realm mode by hand; bench:browser has no flag for it (t580's area)."
+  ],
+  "known_gaps": [
+    "Weakly held FinalizationRegistries and the per-realm socket close change behavior slightly from t578's measured code: the first should only lower memory, and the second affects only realms, which is where t578 measured it.",
+    "The dispose notification repeats at every large teardown until a major GC is seen (as in t571's measured code, review nit, kept).",
+    "macOS unverified (above); Windows fallback not measured on Windows.",
+    "Known gaps from t578 are recorded in docs/design/realm-mode.md: a pool-release hint can be swallowed by a V8-started marking; the GC observer runs only when the event loop turns; ~700-800 MB non-V8 memory untouched."
+  ]
+}
