@@ -1,0 +1,13 @@
+{
+  "id": "t604",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "346a26aa63865b41eac1aa289581276eff8f7e7f",
+  "wip_branch": "wip/perf-2-t604",
+  "summary": "Bootstrap browser mode, main b3254ee, release+layout binding, 6 interleaved rounds (round 0 discarded) plus realm A/A. Median wall/CPU/peak PSS: Chromium 15.3 s/13.5 s/1156 MB (1664 pass); native-dom default 12.6 s/19.3 s/481 MB (1657 pass, 7 fail); realm (--pool=vmThreads) 11.2 s/15.8 s/884 MB (1657 pass, same 7 fail); realm A/A 11.0 s/14.8 s/881 MB. Verdict: (a) realm peak PSS is below Chromium (0.76x; every realm run below every Chromium run); (b) realm passes wherever default passes (identical 7 failures in all rounds, Chromium passes them). Realm is 1.84x default's memory, 0.89x its wall. Details: research/t604/FINDINGS.md.",
+  "gotchas": [
+    "bench:browser has no --pool: ran vitest directly with the harness config (js/tests/vitest.package.config.mts) and --pool=vmThreads, no harness change.",
+    "Chromium side needs bench:browser --mode=chromium --playwright-browsers=/opt/pw-browsers run once to create the .playwright-browsers link; otherwise 'no tests' with exit 1.",
+    "The suite is only about 11-15 s, so sub-0.5 s wall differences are noise."
+  ]
+}
