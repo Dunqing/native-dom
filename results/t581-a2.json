@@ -1,0 +1,16 @@
+{
+  "id": "t581",
+  "status": "landed",
+  "sha": "219f4918b",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t581",
+  "finding": "positive",
+  "summary": "base-ui-solid, one machine, native-dom main 9b63a884d, medians of r1-r3 (r0 eligibility run discarded; A/A: wall within 1-4%). Wall/CPU/peak PSS: realm 181 s/541 s/2601 MB; native-dom default 227/663/1678; jsdom on vmThreads 133/396/5710 (A/A 138/418/4892); Chromium 205/212/2971. Realm is 0.80x default wall, 1.31-1.36x jsdom-vm wall (1.18x per executed test, realm runs 10169 tests vs 8869), and below Chromium's peak PSS in all 3 rounds (2426-2781 vs 2875-3082 MB). Realm passes and fails the same tests as default (6 known failures). The DOM layer costs the same in realm and jsdom (115 s each in profiles); the extra ~119 s CPU is the code under test (base-ui-solid + aria-query +87 s), GC +16 s, vitest +9 s. happy-dom is ineligible: run properly it fails 1992 tests, so it was not timed.",
+  "gotchas": [
+    "--environment=happy-dom does NOT apply to base-ui-solid: the projects' config sets environment jsdom and the flag doesn't override it. A real happy-dom run needs an inline config (research/t581/scripts/vitest.happy-dom.config.mts) and fails 1992 tests. t564's hdA/hdV probably ran jsdom (numbers match jsdom); not re-checked on its checkout.",
+    "base-ui-solid is not a bench:real suite; this used t564's scripts (bm.sh, mem-run.mjs) in research/t581/scripts.",
+    "jsdom on vmThreads fails 72 tests (cross-realm Rolldown binding errors), which makes its time slightly flattering.",
+    "NODE_OPTIONS=--cpu-prof reaches vmThreads workers; raw profiles are 1.7 GB so only summaries are on the wip branch.",
+    "Peak PSS of the same build differs by up to 25% between installs; realm vs Chromium (2601 vs 2971 MB) is within that spread though realm was lower in every round."
+  ]
+}
