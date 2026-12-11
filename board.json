@@ -27,6 +27,9 @@
     "t591",
     "t592",
     "t593",
+    "t603",
+    "t604",
+    "t605",
     "t594",
     "t595",
     "t596",
@@ -388,7 +391,7 @@
     "After every comparison task (t581, t582, t583, t587-t602) has a result: add a task (opus, depends_on all of them, files packages/vitest/ and docs/) that makes realm mode (vmThreads) nativeDomBrowser()'s default pool; users opt out by setting `pool` themselves (no native-dom option; t585: realm mode is enabled by Vitest's pool vmThreads/vmForks). Condition: realm passes wherever native-dom's default mode passes; fix first or list exceptions in the brief/docs. Source: decisions.md 2026-12-11 ~07:10 UTC; realm stays opt-in until then. t580's sweep is no longer a prerequisite (decisions.md 07:31 UTC); use its result if it has landed."
   ],
   "comparison_concurrency": {
-    "tasks": "t581 t582 t583 t587-t602",
+    "tasks": "t581 t582 t583 t587-t602 t603-t605",
     "max_running": 6,
     "note": "raised from 4 to 6 on 2026-12-11 07:31 UTC at the user's request ('i can't wait too long for this'); global run_limit unchanged (9)"
   }
