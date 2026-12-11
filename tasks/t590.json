@@ -1,6 +1,6 @@
 {
   "id": "t590",
-  "title": "\ud83d\udee0\ufe0f native-dom t590 realm vs vm pools: tldraw-editor",
+  "title": "🛠️ native-dom t590 realm vs vm pools: tldraw-editor",
   "depends_on": [],
   "files": [
     "research/t590/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

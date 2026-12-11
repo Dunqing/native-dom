@@ -1,6 +1,6 @@
 {
   "id": "t589",
-  "title": "\ud83d\udee0\ufe0f native-dom t589 realm vs vm pools: gitbutler",
+  "title": "🛠️ native-dom t589 realm vs vm pools: gitbutler",
   "depends_on": [],
   "files": [
     "research/t589/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
