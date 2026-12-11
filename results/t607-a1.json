@@ -1,0 +1,13 @@
+{
+  "task": "t607",
+  "status": "landed",
+  "sha": "74535f5",
+  "gate": "n/a, measurement (no code changed)",
+  "wip_branch": "wip/perf-2-t607",
+  "summary": "tanstack-react-query (447 tests), all sides on main b3254ee0e, 3 interleaved rounds + A/A. Median wall / peak PSS / CPU(user+sys): happy-dom vmThreads 3.45s / 1009MB / 10.7s (A/A 3.75s); realm 3.80s / 999MB / 12.2s (A/A 4.24s); jsdom vmThreads 4.27s / 1238MB / 13.4s; native default 7.26s / 609MB / 23.6s. All sides 447/447. happy-dom vm is ~10% faster than realm (within A/A spread, low confidence); realm beats jsdom vm by ~0.5s and default by ~1.9x. Realm still flaky: 3 of 7 runs exit 1 on unhandled 'window is not defined' with all tests passing.",
+  "gotchas": [
+    "CPU is bash time of the whole harness command (includes pnpm/tsx); short 3-8s runs, lower confidence.",
+    "Realm exit-1 runs (r2-realm-aa, r3-realm) are included in timings.",
+    "Scripts side.sh/rounds.sh in research/t607 assume checkout /home/user/nd-main and root /tmp/ndrw."
+  ]
+}
