@@ -1,0 +1,13 @@
+{
+  "status": "landed",
+  "finding": "negative",
+  "sha": "264598f01",
+  "gate": "n/a: measurement",
+  "wip_branch": "wip/perf-2-t595",
+  "summary": "main 8f0f758db, n8n, --maxWorkers=2, one run each. native-dom default passes (27756/183/27939, wall 2581 s, CPU 6325 s, peak PSS 5884 MB). Realm (vmThreads) is OOM-killed at ~13.3 GB after 691 s (exit 137), as at default workers (466 s): fewer workers delay but do not avoid it. No happy-dom/jsdom runs, per coordinator.",
+  "gotchas": [
+    "vmThreads runs workers as threads in one process; its growth hits the 16 GB cgroup limit on n8n at 2 and at default workers",
+    "no /usr/bin/time in the container: CPU measured with a getrusage wrapper",
+    "n8n default run at 2 workers takes 43 min"
+  ]
+}
