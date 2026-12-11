@@ -17,7 +17,12 @@ import type { Element } from "../dom/element.js";
 import type { CharacterData } from "../dom/character-data.js";
 import { HTMLElement, Node } from "../index.js";
 
-nativeCore.setPatternEvaluator?.(evaluatePattern);
+// The native core keeps one evaluator per thread. A file realm's runtime (realm mode in
+// @native-dom/vitest) keeps the worker runtime's: holding the realm's function would keep that
+// realm alive until the next one replaced it. The answer doesn't depend on the realm.
+if (!(globalThis as Record<symbol, unknown>)[Symbol.for("native-dom.realm")]) {
+  nativeCore.setPatternEvaluator?.(evaluatePattern);
+}
 
 const inputValueModeTypes = new Set([
   "text",

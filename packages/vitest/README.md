@@ -102,7 +102,8 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
 - **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
   time, made react-query's tests about 10% slower, and breaks suites that set the time zone
   per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
-  `forks` on bits-ui, with less memory (main 978a15a, release `--features layout` binding).
+  `forks` on bits-ui, with less memory (main 978a15a, release `--features layout` binding). For a realm
+  per file in a kept worker, see [Realm mode](#realm-mode).
 - **Browser mode's client optimizer:** leave it on, as `nativeDomBrowser()` sets it. The plugin
   also works around a Vitest 5.1 bug that drops `@testing-library/dom`'s exports from
   pre-bundled packages that re-export it (`@solidjs/testing-library`); nothing to configure.
@@ -176,6 +177,39 @@ cannot reset them:
 - `pool: "threads"`, which reused workers are usually paired with, runs workers in one
   process: vueuse's `useDateFormat` tests, which depend on the time zone, failed there and
   passed in forked workers.
+
+## Realm mode
+
+Realm mode gives each test file its own realm (a `vm` context) in a worker that runs many
+files, as Chromium's browser mode gives each file a fresh iframe. Files keep their
+isolation: fresh globals, built-ins, modules and window, so nothing a file leaves behind
+reaches the next one. Workers and their compiled code are kept, which saves most of the
+module loading that dominates small test files. It is opt-in: pick one of Vitest's vm pools.
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    pool: "vmThreads" // or "vmForks"
+  }
+});
+```
+
+With `nativeDomBrowser()`, set `test.pool` the same way in the browser project; the plugin
+keeps a pool you set. In native-dom's measurements (4 vCPU), browser-mode suites ran at
+0.48-0.82x the wall time of the default pool (before the memory hints below, which add
+about 1-3%), with the default's pass counts, and peak memory below Chromium browser mode's on the same machine (base-ui-solid about 2.6 GB
+against 3.1 GB, Preact about 0.9 GB against 1.1 GB).
+
+There is nothing else to configure: native-dom keeps the workers' memory down itself,
+without V8 flags or Vitest's `vmMemoryLimit` (see
+[`docs/design/realm-mode.md`](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md)).
+Vitest's own caveats for its vm pools apply: Node built-ins and anything loaded outside the
+file's context come from the worker's realm, so an `instanceof` check against them can
+differ. Compare pass counts with the default pool before switching.
 
 ## Dependency optimizer
 

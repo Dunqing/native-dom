@@ -1,0 +1,147 @@
+# Realm mode
+
+Realm mode runs each test file in its own realm (a vm context) inside a worker that Vitest
+keeps for many files, the way Chromium's browser mode gives each file a fresh iframe in one
+page. It is opt-in: a project picks Vitest's `vmThreads` or `vmForks` pool, and
+native-dom's environment implements Vitest's `setupVM` for it. `nativeDomBrowser()` keeps
+`threads` as its default pool, and `@native-dom/vitest` adds no option of its own (user
+decision 2026-12-11: land it opt-in, so the design can be proposed to Vitest upstream rather
+than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`setupVM`),
+`realm.ts` (the per-realm runtime), `realm-gc.ts` (the memory hints) and native-core's
+`v8_hints.rs`.
+
+## Why a realm per file
+
+Most of a small test file's time is Vitest loading its module graph again in a fresh worker
+([Vitest integration](vitest-integration.md)). Reusing a worker and resetting its state
+(`reuseWorkers`, removed: see [Engine defaults](defaults.md)) couldn't match a fresh worker's
+isolation: Vuetify and base-ui-solid failed tests a fresh worker passes. A realm per file
+keeps the worker, its compiled code and native-dom's native core, and gives the file fresh
+JavaScript globals, built-ins and modules, so nothing a file leaves behind reaches the next
+one.
+
+Per realm, `setupVM` runs native-dom's runtime script (compiled once per worker) in the
+context, so the file's DOM classes, errors, arrays and promises are the realm's own; the
+realm's imports of `@native-dom/runtime` get that same instance through the runtime's
+code-cache loader. The realm also gets its own `DOMException` (Node's still pass
+`instanceof`) and a `FinalizationRegistry` whose pending cells teardown drops, since a
+callback that runs while Node frees the worker aborts the process. Teardown closes the
+realm's window, which frees its native documents at once.
+
+Two worker-level references would keep every finished realm alive, and realm mode removes
+both:
+
+- Vitest's vm executor reads `vm.SourceTextModule#namespace` from the worker's context, so
+  V8 creates module namespaces there, with a map V8 never ages out once optimized realm
+  code embeds it. `installRealmNamespaces` makes V8 create a realm module's namespace in
+  the realm first (a helper module that imports it). Drop it once Vitest or Node creates
+  namespaces in the module's context.
+- Worker-wide native hooks: a realm's runtime doesn't replace the native core's pattern
+  evaluator, and browser mode's command socket closes once idle instead of holding its
+  module (and so the file's realm) for the rest of the worker.
+
+Measured on the realm-mode prototype (research branch `wip/perf-2-t556`, 923b30e; Node
+22.23.5, 4 vCPU, 8 interleaved rounds, base-ui-solid 3), wall time against native-dom's
+default pool: Preact 0.54x, Umbraco.UI 0.63x, VueUse 0.48x, base-ui-solid 0.82x, with the
+default's pass counts (VueUse passes one test more, as in Chromium). Isolation: a probe of
+18 kinds of leftover state (globals, dependency module state, prototype patches, listeners,
+sheets, custom elements, timers, frames) saw none in the next file of the same worker.
+
+## The memory bar
+
+The bar (user decision 2026-12-10): realm mode's peak PSS on each suite stays below
+Chromium browser mode's on the same machine, with realm mode's speed gain kept, through
+implementation changes only: no V8 flags or options, and no user configuration such as
+`vmMemoryLimit`.
+
+Without help, realm mode misses it by far: base-ui-solid peaked at 7.2-7.6 GB against
+Chromium's ~3072 MB. A finished realm is garbage V8 must find, and Node never tells V8 that
+a vm context has gone, as Blink does when a frame goes; V8 sizes its next mark-compact from
+the heap left after the last one, which includes the realm still running then, so dead
+realms pile up to 1-3 GB per worker.
+
+## The memory hints
+
+`realm-gc.ts` sends V8 hints at a realm's setup and teardown and from a GC observer. Each
+one is skipped where the binding or the runtime lacks what it needs, and none can fail a
+test. "Live heap" is the used heap when the last major GC's observer entry arrived.
+
+1. **Dispose notification** (large heaps). At a teardown with the worker's used heap at
+   least 256 MB and 32 MB over the live heap, native-core's `v8DisposeContext` calls
+   `Isolate::ContextDisposedNotification` with the finished realm's context entered, as
+   Blink does for a main frame. V8 empties the context's retained-maps list, resets the
+   old-generation limit and wakes its memory reducer, so the next mark-compact comes soon
+   and finds the realm dead. A notification per file instead cost 4x on a 400 MB live heap.
+2. **Heap cap** (the fallback). Where `v8DisposeContext` can't reach V8's API it returns
+   false (or the binding lacks it), and at the same teardowns the cap starts V8's regular
+   incremental marking once the used heap is 1.25x the live heap, at most once per major
+   GC. The marking comes from `v8StartMarking`: an external-memory report past V8's soft
+   limit, taken back at once, through public N-API, so it works everywhere.
+3. **Small-heap marking.** Below 256 MB the notification raises the limit V8 has
+   tightened, so a teardown starts the same marking once the used heap is 48 MB over the
+   live heap; V8 would otherwise wait 8-10 files per worker.
+4. **Early marking.** A worker's peak comes inside its heavy files (10-24 s each on
+   base-ui-solid), where teardown hints act too late. From the worker's first realm on, a
+   GC observer starts the marking once the used heap is 1.5x the live heap and above
+   128 MB, at most once per major GC.
+5. **Pool release.** V8 keeps the pages a mark-compact frees resident in its page pool
+   until a memory-reducing GC, which a busy worker rarely reaches: a worker whose heap
+   shrank after its heavy files kept its high-water resident. At a teardown, once the
+   committed heap is 64 MB under its high-water since the last release, `v8MemoryPressure`
+   sends moderate memory pressure; V8 starts a reduce-memory marking that frees the pool.
+   Not while one of the markings above is pending, since V8 ignores the hint then.
+
+Every external-memory report is checked against V8's hard limit (a report past it runs a
+full GC at once): only with a heap limit of at least 1 GiB and the external memory plus
+three reports under half of it.
+
+`v8DisposeContext` and `v8MemoryPressure` look up V8's C++ API in the running Node with
+`dlsym` (Itanium manglings, present in Node 22's and 24's exports on Linux; macOS uses the
+same lookup through `RTLD_DEFAULT`). Windows builds compile the lookup out, so there they
+return false and the cap stands in. A test binary isn't Node, so native-core's unit test
+checks the missing-symbol path; `@native-dom/vitest`'s tests check the decisions with a
+fake binding, including a dispose function that returns false or throws.
+
+## Measurements
+
+Peak PSS of the whole Vitest process tree, release `--features layout` binding, Node
+22.23.5, 4 vCPU; pass counts were the default's on every run (base-ui-solid 10163 passed
+and 6 failed, Preact 1485).
+
+| Suite         | Side                         | Peak PSS                                      | Code (research branch)    |
+| ------------- | ---------------------------- | --------------------------------------------- | ------------------------- |
+| base-ui-solid | Chromium browser mode        | ~3072 MB                                      | reused baseline           |
+| base-ui-solid | realm, no hints              | 7.2-7.6 GB                                    | `wip/perf-2-t571` (a1)    |
+| base-ui-solid | realm, all hints             | 2614 MB median (2473-2759), 13 runs ≤ 2834 MB | `wip/perf-2-t578` 6f5a2e0 |
+| base-ui-solid | realm, without hints 4 and 5 | 2833 MB median (2633-3002)                    | `wip/perf-2-t578` 6f5a2e0 |
+| base-ui-solid | realm, hints 2-3 only (no 1) | 3174-3976 MB                                  | `wip/perf-2-t576` eb25b8c |
+| Preact        | Chromium browser mode        | ~1085 MB                                      | reused baseline           |
+| Preact        | realm, all hints             | 908 MB median (max 967)                       | `wip/perf-2-t578` 6f5a2e0 |
+| Preact        | realm, hints 2-3 only (no 1) | 926 MB median (909-950)                       | `wip/perf-2-t576` eb25b8c |
+
+Costs: hints 4 and 5 add about 0.5% wall and 1.8% CPU on base-ui-solid (173.5 against
+172.6 s median) and nothing measurable on Preact (6.9 s both); the small-heap marking costs
+about 1-3% wall on Preact. base-ui-solid's mean PSS fell 25% with hints 4 and 5 (1840
+against 2437 MB). Wall times on that machine were about 20% above earlier runs, so compare
+within a row's run only.
+
+Umbraco.UI met the bar before the hints (1352 against Chromium's 1486 MB, t556 prototype);
+VueUse has no Chromium memory number yet.
+
+## Known gaps
+
+- The fallback alone doesn't meet the bar on base-ui-solid (above). It applies on Windows,
+  which wasn't measured, and on a Node whose V8 lacks the symbols.
+- macOS wasn't run: the lookup is the same code path, and the release workflow's macOS
+  smoke job prints whether `v8MemoryPressure` reaches V8 (`test:binding`).
+- A marking V8 starts on its own can swallow a pool-release hint; that pool waits for the
+  next 64 MB drop.
+- The GC observer runs when the event loop turns, so a long synchronous stretch inside a
+  file isn't capped until it yields.
+- `URL`, `Blob`, `File` and `Request` subclasses in a realm's runtime tie the worker's
+  constructors to the realm's prototypes, which delays a realm's release by two
+  mark-compacts (user decision 2026-12-10: kept).
+- About 700-800 MB of non-V8 anonymous memory (the mimalloc arena, glibc thread arenas)
+  is flat over a base-ui-solid run and untouched here.
+- Vitest's own vm pool caveats apply (its docs: Node built-ins and modules loaded outside
+  the context are the worker's, so `instanceof` across the boundary can differ).

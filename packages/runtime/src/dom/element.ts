@@ -1358,7 +1358,9 @@ export class Element extends Node {
   }
 
   getAttributeNames(): string[] {
-    const nextNames = this[NODE_DOCUMENT]._native.attributeNames(this[NODE_ID]);
+    let nextNames = this[NODE_DOCUMENT]._native.attributeNames(this[NODE_ID]);
+    // napi makes arrays in the worker's realm; a file realm's runtime (realm mode) copies them.
+    if (!(nextNames instanceof Array)) nextNames = [...nextNames];
     const pendingInit = this[PENDING_INIT];
     if (pendingInit) {
       for (const name of pendingInit.attributeNames) {

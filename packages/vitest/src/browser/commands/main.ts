@@ -184,6 +184,8 @@ export function connectMainCommands(info: MainCommandsInfo) {
   >();
   let socket: Socket | undefined;
   let nextId = 0;
+  // Set on a file realm's global by @native-dom/vitest's realm mode (node/realm.ts).
+  const inRealm = (globalThis as Record<symbol, unknown>)[Symbol.for("native-dom.realm")] === true;
 
   const connect = () => {
     const created = createConnection(info.path);
@@ -192,7 +194,17 @@ export function connectMainCommands(info: MainCommandsInfo) {
       const call = pending.get(response.id);
       if (!call) return;
       pending.delete(response.id);
-      if (!pending.size) created.unref();
+      if (!pending.size) {
+        if (inRealm) {
+          // Realm mode evaluates this module per file: an open socket would keep it, and so
+          // its file's realm (module graph, Window, Document), alive for the rest of the
+          // worker. Closed once idle; the next call connects again.
+          if (socket === created) socket = undefined;
+          created.destroy();
+        } else {
+          created.unref();
+        }
+      }
       if (response.error) {
         // As Chromium mode's client: the error made at the call, with the command's
         // error name and message.

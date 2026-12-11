@@ -38,7 +38,7 @@
     "create-npm-dirs": "napi create-npm-dirs --npm-dir npm",
     "prepublishOnly": "napi pre-publish --npm-dir npm --no-gh-release",
     "test": "cargo test -p native_dom_native_core",
-    "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed')\"",
+    "test:binding": "node -e \"const core = require('./index.js'); const doc = core.parseHtmlDocumentNative('<main id=app>ok</main>'); if (doc.nodeName(doc.documentElement()) !== 'HTML') throw new Error('native binding smoke failed'); console.log('V8 hints reach V8:', core.v8MemoryPressure())\"",
     "test:zero-alloc": "napi build --platform --release --features alloc-counter --target-dir ../../target/alloc-counter --output-dir ../../target/alloc-counter/binding --no-js && node --expose-gc scripts/check-zero-alloc.mjs ../../target/alloc-counter/binding",
     "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/native-core typecheck:dts",
     "typecheck:dts": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern index.d.ts",

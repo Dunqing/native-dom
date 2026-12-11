@@ -31,6 +31,11 @@ const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
  * @returns {unknown[]} the runtime's exports, in the order of the bundle's export list
  */
 export function loadRuntime(entryUrl, bundle) {
+  // Realm mode: a file realm (a vm context) that already runs its own runtime, which
+  // @native-dom/vitest evaluated in it, shares that instance with the realm's imports of the
+  // same build. Another build gets its own instance, as outside realm mode.
+  const realm = globalThis[Symbol.for("native-dom.realmRuntime")];
+  if (realm !== undefined && realm.hash === bundle.hash) return realm.runtime;
   const directory = dirname(fileURLToPath(entryUrl));
   const filename = join(directory, "index.script.js");
   // The bundle is ASCII (vite.config.ts), so latin1 decodes it to the same one-byte string.

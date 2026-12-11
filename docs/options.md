@@ -28,6 +28,11 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 | ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `youngGeneration` | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time. |
 
+Realm mode, a realm per test file in a kept worker, has no option of its own: set Vitest's
+`pool` to `"vmThreads"` or `"vmForks"` (also with `nativeDomBrowser()`, whose default pool
+stays `threads`). See the [package README](../packages/vitest/README.md#realm-mode) and
+[Realm mode](design/realm-mode.md).
+
 | Variable                      | Meaning                                                                                                                                                                                                                                                     |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NATIVE_DOM_VITEST_LEFTOVERS` | The leftover report of reused workers (`isolate: false` with `@native-dom/vitest/reset`): one `[native-dom:leftovers]` line per file that ended with timers, frames or idle callbacks pending. Off by default; `1` turns it on. A warning, never a failure. |

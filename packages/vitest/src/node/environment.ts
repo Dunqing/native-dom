@@ -1,24 +1,29 @@
 import type { Environment } from "vitest/runtime";
-import { populateGlobal } from "vitest/runtime";
+import { builtinEnvironments, populateGlobal } from "vitest/runtime";
 import { fileResetKey, type FileReset } from "./file-reset.js";
-import { Window, type WindowOptions } from "@native-dom/runtime";
 import {
-  allowTestAssignments,
-  clearTestAssignments,
+  contextGlobal,
+  disposeRealm,
+  installRealmNamespaces,
+  loadRealmRuntime,
+  type RealmRuntime
+} from "./realm.js";
+import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
+import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
+import * as workerInternal from "@native-dom/runtime/internal";
+import {
   checkBooleanOption,
   checkBrowserOption,
-  checkLayoutBinding,
   checkOptionNames,
-  getRuntimeStats,
-  hostLazyGlobalNames,
-  installUnforgeableLocation,
-  isUntouchedHostGlobal,
-  releaseUnforgeableLocation,
-  resetRuntimeStats,
-  resetWindow,
-  setRuntimeStatsEnabled,
   type WindowPendingTasks
 } from "@native-dom/runtime/internal";
+
+type Window = WorkerWindow;
+// The runtime the current setup uses: the worker's, or in realm mode (setupVM) the file
+// realm's own, evaluated in its context.
+let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
+let realmSetup = false;
+let realmGc: RealmGc | undefined;
 
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
@@ -479,19 +484,91 @@ const timerKeys = [
 export const environment: Environment = {
   name: "native-dom",
   viteEnvironment: "client",
+  // Realm mode (Vitest's vmThreads and vmForks pools; docs/design/realm-mode.md): each test
+  // file gets a vm context in a kept worker, with its own native-dom runtime, evaluated from
+  // the worker's compiled script, and its own Window, closed at teardown. The native core is
+  // the worker's.
+  async setupVM(options) {
+    realmGc ??= nodeRealmGc();
+    realmGc.setup();
+    const nodeVm = await builtinEnvironments.node.setupVM!(options);
+    const context = nodeVm.getVmContext();
+    installRealmNamespaces(
+      process.getBuiltinModule("node:vm") as typeof import("node:vm"),
+      context
+    );
+    const global = contextGlobal(context);
+    const workerRuntime = rt;
+    let env: { teardown(global: object): unknown };
+    try {
+      rt = loadRealmRuntime(context);
+      realmSetup = true;
+      env = environment.setup(global as never, options) as typeof env;
+    } catch (error) {
+      // Vitest doesn't tear down a setup that threw: drop the realm's pending finalization
+      // cells (a callback while Node frees the worker aborts the process) and its VM, as
+      // teardown does. The setup's error is the one to report.
+      try {
+        disposeRealm(context);
+      } catch {
+        // Reported below.
+      }
+      try {
+        await nodeVm.teardown();
+      } catch {
+        // Reported below.
+      }
+      realmGc.teardown(global);
+      throw error;
+    } finally {
+      realmSetup = false;
+      // The realm's runtime stays reachable only through its context and this setup's
+      // teardown, so the finished realm doesn't wait for the next file's setup to be freed.
+      rt = workerRuntime;
+    }
+    // Vitest 5.0's node setupVM turns an accessor global with a setter (process) into a
+    // read-only value once read (5.1 keeps it assignable); the realm runtime reads process,
+    // and Vitest then assigns context.process.
+    for (const key of Object.getOwnPropertyNames(global)) {
+      const own = Object.getOwnPropertyDescriptor(global, key);
+      const host = Object.getOwnPropertyDescriptor(globalThis, key);
+      if (own && "value" in own && !own.writable && own.configurable && host?.set) {
+        Object.defineProperty(global, key, { ...own, writable: true });
+      }
+    }
+    return {
+      getVmContext: () => context,
+      async teardown() {
+        try {
+          await env.teardown(global);
+        } finally {
+          try {
+            disposeRealm(context);
+            await nodeVm.teardown();
+          } finally {
+            // After the realm's VM teardown, so less of it is still reachable when the
+            // mark-compact the notification brings starts, and even if the teardown failed.
+            realmGc!.teardown(global);
+          }
+        }
+      }
+    };
+  },
   setup(global, options) {
+    const r = rt;
+    const realm = realmSetup;
     const profile = startProfile();
     const setupStart = mark(profile);
     const runtimeStatsEnabled = isRuntimeStatsEnabled();
     if (runtimeStatsEnabled) {
-      resetRuntimeStats(true);
+      r.resetRuntimeStats(true);
     }
 
     const nativeDom = nativeDomOptions(options);
     checkNativeDomOptions(nativeDom);
     const createWindowStart = mark(profile);
     const document = documentOptions(nativeDom);
-    const window = new Window({
+    const window = new r.Window({
       ...document,
       browser: browserOption(nativeDom),
       layout: layoutOption(nativeDom),
@@ -500,30 +577,45 @@ export const environment: Environment = {
       // Uncaught errors fail the test, as under jsdom and happy-dom.
       uncaughtErrors: "host"
     } as WindowOptions);
-    checkLayoutBinding(
-      window,
-      "@native-dom/vitest: environmentOptions.nativeDom.layout",
-      "nativeDom.layout"
-    );
-    profileRecord(profile, "createWindowMs", createWindowStart);
-    // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
-    // assignments to read-only members").
-    allowTestAssignments(window);
-
     // The descriptors of the globals setup replaces, which teardown restores.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
-    const { keys, hostCompatKeyCount, restoreNamedProperties } = installWindowGlobals(
-      global,
-      window,
-      { profile, originals: globalDescriptors, keysLeftOff: environmentKeysLeftOff }
-    );
-    // For `@native-dom/vitest/reset`, which setup files load in every test file.
-    captureOriginal(global, fileResetKey, globalDescriptors);
-    defineProperty(global, fileResetKey, {
-      configurable: true,
-      value: createFileReset(window, document.html)
-    });
-    keys.add(fileResetKey);
+    let installed: ReturnType<typeof installWindowGlobals>;
+    try {
+      r.checkLayoutBinding(
+        window,
+        "@native-dom/vitest: environmentOptions.nativeDom.layout",
+        "nativeDom.layout"
+      );
+      profileRecord(profile, "createWindowMs", createWindowStart);
+      // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
+      // assignments to read-only members").
+      r.allowTestAssignments(window);
+
+      installed = installWindowGlobals(global, window, {
+        profile,
+        originals: globalDescriptors,
+        keysLeftOff: environmentKeysLeftOff
+      });
+      // For `@native-dom/vitest/reset`, which setup files load in every test file.
+      captureOriginal(global, fileResetKey, globalDescriptors);
+      defineProperty(global, fileResetKey, {
+        configurable: true,
+        value: createFileReset(window, document.html, r)
+      });
+      installed.keys.add(fileResetKey);
+    } catch (error) {
+      // Vitest doesn't tear down a setup that threw. A realm's window goes with its file;
+      // the worker's stays until the worker exits, as after a teardown.
+      if (realm) {
+        try {
+          window.close();
+        } catch {
+          // The setup's error is the one to report.
+        }
+      }
+      throw error;
+    }
+    const { keys, hostCompatKeyCount, restoreNamedProperties } = installed;
     profileRecord(profile, "totalMs", setupStart);
     emitProfile("setup", profile, {
       hostCompatKeys: hostCompatKeyCount,
@@ -537,15 +629,20 @@ export const environment: Environment = {
         try {
           // Vitest runs this only as the worker stops, so dropping native state now would
           // cost time and free nothing the exit doesn't.
-          window._closeBeforeExit();
+          if (realm) {
+            // A realm's window goes with its file: drop its native state now.
+            window.close();
+          } else {
+            window._closeBeforeExit();
+          }
           if (runtimeStatsEnabled) {
-            emitRuntimeStats();
-            setRuntimeStatsEnabled(false);
+            emitRuntimeStats(r);
+            r.setRuntimeStatsEnabled(false);
           }
         } finally {
           // The globals go back even when closing the window throws.
           restoreGlobals(global, keys, globalDescriptors);
-          releaseUnforgeableLocation(global);
+          r.releaseUnforgeableLocation(global);
           restoreNamedProperties();
         }
         profileRecord(teardownProfile, "totalMs", teardownStart);
@@ -578,15 +675,15 @@ function restoreGlobals(
   }
 }
 
-function createFileReset(window: Window, html: string): FileReset {
+function createFileReset(window: Window, html: string, r: RealmRuntime): FileReset {
   // `resetWindow` leaves a bare document; the next file starts with the `html` option's markup,
   // as a fresh window's first file does. The default markup is only the doctype, which it keeps.
   let initial: NativeDocument | undefined;
   return {
     end(file, leftovers = {}) {
-      const pending = resetWindow(window);
+      const pending = r.resetWindow(window);
       // A file's mocks of read-only members (`document.fonts = …`) don't reach the next.
-      clearTestAssignments(window.document);
+      r.clearTestAssignments(window.document);
       if (html !== DEFAULT_HTML) {
         initial ??= new window.DOMParser().parseFromString(html, "text/html");
         applyInitialMarkup(window.document, initial);
@@ -679,10 +776,10 @@ export function installWindowGlobals(
 
   for (const key of hostCompatKeys) {
     // The window reads these from the host itself, on first use.
-    if (isUntouchedHostGlobal(window, key)) {
+    if (rt.isUntouchedHostGlobal(window, key)) {
       continue;
     }
-    if (hostLazyGlobalNames.has(key) && !(key in window)) {
+    if (rt.hostLazyGlobalNames.has(key) && !(key in window)) {
       leftToHost.add(key);
       Object.defineProperty(window, key, {
         configurable: true,
@@ -702,7 +799,7 @@ export function installWindowGlobals(
     // The window's own value wins below, so the host's isn't needed: reading it would load
     // its module (TransformStream loads web streams, about 0.6 ms per test file).
     if (
-      hostLazyGlobalNames.has(key) &&
+      rt.hostLazyGlobalNames.has(key) &&
       typeof (window as unknown as Record<string, unknown>)[key] !== "undefined"
     ) {
       continue;
@@ -837,7 +934,7 @@ function populateWindowGlobals(
     if (keysLeftOff.has(key)) {
       return;
     }
-    if (leftToHost.has(key) || isUntouchedHostGlobal(window, key)) {
+    if (leftToHost.has(key) || rt.isUntouchedHostGlobal(window, key)) {
       return;
     }
     // The named properties object serves the window's named properties live.
@@ -872,7 +969,7 @@ function populateWindowGlobals(
         ? undefined
         : win[key];
     captureOriginal(global, key, originals);
-    if (hostLazyGlobalNames.has(key)) {
+    if (rt.hostLazyGlobalNames.has(key)) {
       // Redefining one of Node's lazy globals loads its module; deleting it doesn't.
       deleteProperty(global, key);
     }
@@ -890,7 +987,7 @@ function populateWindowGlobals(
   }
 
   // The same accessor and state register uses, so the two can take turns on one global.
-  installUnforgeableLocation(global, window);
+  rt.installUnforgeableLocation(global, window);
   for (const key of windowSelfKeys) {
     captureOriginal(global, key, originals);
     global[key] = global;
@@ -927,7 +1024,7 @@ function populateWindowGlobals(
 // Whether `key` is a data property of both objects with the same value. Node's lazy
 // globals are left out: reading their descriptor loads their module.
 function hasSameOwnValue(window: object, global: object, key: string): boolean {
-  if (hostLazyGlobalNames.has(key)) {
+  if (rt.hostLazyGlobalNames.has(key)) {
     return false;
   }
   const own = Object.getOwnPropertyDescriptor(window, key);
@@ -1125,7 +1222,7 @@ function captureOriginal(
   key: string | symbol,
   originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
 ): void {
-  if (!originals || originals.has(key) || hostLazyGlobalNames.has(key as string)) {
+  if (!originals || originals.has(key) || rt.hostLazyGlobalNames.has(key as string)) {
     return;
   }
   originals.set(key, Object.getOwnPropertyDescriptor(global, key));
@@ -1198,8 +1295,8 @@ function isRuntimeStatsEnabled(): boolean {
   return envFlag("NATIVE_DOM_RUNTIME_STATS");
 }
 
-function emitRuntimeStats(): void {
-  process.stderr.write(`[native-dom:runtime-profile] ${JSON.stringify(getRuntimeStats())}\n`);
+function emitRuntimeStats(r: RealmRuntime): void {
+  process.stderr.write(`[native-dom:runtime-profile] ${JSON.stringify(r.getRuntimeStats())}\n`);
 }
 
 function now(): number {

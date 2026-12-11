@@ -48,6 +48,7 @@ mod query;
 mod serializer;
 #[cfg(feature = "stylo")]
 mod stylo;
+mod v8_hints;
 
 pub use document::{DocumentStore, StoreError};
 pub use node::{
