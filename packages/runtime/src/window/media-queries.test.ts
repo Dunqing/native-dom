@@ -1,14 +1,21 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vite-plus/test";
 import {
   CSSMediaRule,
   type CSSStyleRule,
   type CSSStyleSheet,
+  type MediaQueryList,
   type MediaQueryListEvent,
   Window
 } from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
-import { eventListenersFor } from "../events/event.js";
+import { EventTarget, eventListenersFor } from "../events/event.js";
 import { typeTableGet } from "../type-table.js";
+
+setFlagsFromString("--expose-gc");
+const gc = runInNewContext("gc") as () => void;
+setFlagsFromString("--no-expose-gc");
 
 it("supports media queries and owned timers", async () => {
   const window = new Window();
@@ -355,4 +362,62 @@ it("rewrites media features only inside media query lists", () => {
     sheet: { cssRules: { cssText: string }[] };
   };
   expect(sheet.cssRules[2].cssText).toContain('[data-x="(prefers-color-scheme: light)"]');
+});
+
+it("stops watching resize when the last listener leaves through a Proxy of the list", () => {
+  // MediaQueryList's own methods need the list itself, as in Chromium; the base ones take a Proxy.
+  const { addEventListener } = EventTarget.prototype;
+  const window = new Window({ width: 1024, height: 768 });
+  const resizeCount = () => typeTableGet(eventListenersFor(window), "resize")?.length ?? 0;
+  const before = resizeCount();
+  const removed = window.matchMedia("(min-width: 1025px)");
+  const aborted = window.matchMedia("(min-width: 1025px)");
+  const removedProxy = new Proxy(removed, {});
+  const controller = new window.AbortController();
+  const own = vi.fn();
+  const callback = vi.fn();
+  for (const list of [removed, aborted]) {
+    list.addEventListener("change", own);
+  }
+  addEventListener.call(removedProxy, "change", callback);
+  addEventListener.call(new Proxy(aborted, {}), "change", callback, {
+    signal: controller.signal
+  });
+  for (const list of [removed, aborted]) {
+    list.removeEventListener("change", own);
+  }
+  expect(resizeCount()).toBe(before + 2);
+
+  removedProxy.removeEventListener("change", callback);
+  expect(resizeCount()).toBe(before + 1);
+  controller.abort();
+  expect(resizeCount()).toBe(before);
+  window.close();
+});
+
+it("stops watching resize when a signal aborts a listener whose Proxy was collected", async () => {
+  const window = new Window({ width: 1024, height: 768 });
+  const resizeCount = () => typeTableGet(eventListenersFor(window), "resize")?.length ?? 0;
+  const before = resizeCount();
+  const list = window.matchMedia("(min-width: 1025px)");
+  const controller = new window.AbortController();
+  const own = () => {};
+  list.addEventListener("change", own);
+  let proxy: MediaQueryList | undefined = new Proxy(list, {});
+  const proxyRef = new WeakRef(proxy);
+  EventTarget.prototype.addEventListener.call(proxy, "change", () => {}, {
+    signal: controller.signal
+  });
+  proxy = undefined;
+  list.removeEventListener("change", own);
+  expect(resizeCount()).toBe(before + 1);
+  // A WeakRef keeps its target until the current job ends.
+  for (let attempt = 0; attempt < 5 && proxyRef.deref() !== undefined; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gc();
+  }
+  expect(proxyRef.deref()).toBeUndefined();
+  controller.abort();
+  expect(resizeCount()).toBe(before);
+  window.close();
 });

@@ -768,6 +768,9 @@ let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[])
 // the property on the target it wraps. Targets look there only once some map was stored so.
 const foreignEventListenersKey = Symbol("NativeDOM.eventListeners");
 let hasForeignEventListeners = false;
+// The target each merged table belongs to, so a list emptied through a Proxy of it, or by a
+// signal whose Proxy was collected, still runs the target's listenerListEmptied hook.
+let foreignTableOwners: WeakMap<Map<string, ListenerRecord[]>, EventTarget> | null = null;
 // Long listener lists, and every callback object ever added to one while it was long; see
 // `addEventListener`. Short lists are scanned instead: a WeakSet entry per callback made every
 // listener survive scavenges as an ephemeron (Vue Test Utils adds about 100 closures per mount).
@@ -2143,6 +2146,9 @@ function adoptForeignEventListeners(
         }
         if (ownRecords !== undefined) {
           if (indexOfListener(ownRecords, record.callback, record.capture) !== -1) {
+            // A dispatch through the Proxy may hold it in a snapshot; it can no longer be
+            // removed or aborted, so it must not run either.
+            record.removed = true;
             releaseListenerSignal(record);
             continue;
           }
@@ -2164,6 +2170,7 @@ function adoptForeignEventListeners(
     }
   }
   const merged = own ?? foreign;
+  (foreignTableOwners ??= new WeakMap()).set(merged, target);
   Object.defineProperty(target, foreignEventListenersKey, { configurable: true, value: merged });
   return merged;
 }
@@ -2202,7 +2209,8 @@ function deleteEmptyListenerList(
     table ??= target === undefined ? undefined : eventListenersFor(target);
     if (table && typeTableGet(table, type) === list) {
       typeTableDelete(table, type);
-      (target as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
+      const owner = (table instanceof Map ? foreignTableOwners?.get(table) : undefined) ?? target;
+      (owner as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
         listenerListEmptied
       ]?.(type);
     }

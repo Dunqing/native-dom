@@ -462,6 +462,29 @@ it("shares one abort subscription and drops empty listener types", () => {
   window.close();
 });
 
+it("drops a proxy's duplicate listener that a merge during its dispatch took over", () => {
+  const window = new Window();
+  const target = new window.EventTarget();
+  const proxy = new Proxy(target, {});
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const duplicate = () => calls.push("duplicate");
+  target.addEventListener("x", duplicate, { signal: controller.signal });
+  // The proxy's first listener gives it a table of its own, which the target hasn't merged.
+  proxy.addEventListener("x", () => {
+    calls.push("first");
+    // Any read of the target's listeners merges the proxy's table into its own.
+    target.addEventListener("y", () => {});
+    controller.abort();
+  });
+  proxy.addEventListener("x", duplicate, { signal: controller.signal });
+  proxy.dispatchEvent(new window.Event("x"));
+  expect(calls).toEqual(["first"]);
+  target.dispatchEvent(new window.Event("x"));
+  expect(calls).toEqual(["first", "first"]);
+  window.close();
+});
+
 it("removes a once listener before nested dispatch and keeps its new registration", () => {
   const window = new Window();
   const target = new window.EventTarget();
