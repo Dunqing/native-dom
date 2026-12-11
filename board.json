@@ -397,7 +397,7 @@
   ],
   "comparison_concurrency": {
     "tasks": "t581 t582 t583 t587-t602 t603-t605",
-    "max_running": 6,
-    "note": "raised from 4 to 6 on 2026-12-11 07:31 UTC at the user's request ('i can't wait too long for this'); global run_limit unchanged (9)"
+    "max_running": 7,
+    "note": "raised from 4 to 6 on 2026-12-11 07:31 UTC at the user's request ('i can't wait too long for this'); global run_limit unchanged (9); raised from 6 to 7 on 2026-12-11 08:05 UTC by the coordinator (r13), following the user's 07:31 'i can't wait too long for this'; global run_limit unchanged (9)"
   }
 }
