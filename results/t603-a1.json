@@ -1,0 +1,14 @@
+{
+ "task": "t603",
+ "status": "landed",
+ "sha": "31c96e4",
+ "wip_branch": "wip/perf-2-t603",
+ "summary": "vuetify, main 9b63a88, release+layout. Median of 3 interleaved rounds: default 128s wall/268 CPU/2419 MB PSS; realm 140s/335/3770 MB (A/A 152s/375/3660); Chromium 134s/309/4289. (a) realm peak PSS below Chromium: yes, every realm run under every Chromium run (cold first run 4096 vs 3943 was the exception). (b) realm passes where default passes: no, VConfirmEdit 'doesn't mutate the original value' fails in every realm run (Vue warn: Unhandled error during execution of watcher callback), passes on default. Other diffs are flakes. Pass counts: default 1433/58, realm 1432/59, Chromium 1461/30 of 1491.",
+ "gotchas": [
+  "bench:browser can't pass --pool; ran vitest directly with the harness config (--config vitest.package.config.ts --pool=vmThreads)",
+  "mem-run's `times` CPU undercounts Chromium (80s vs 300s sampled); use sampled CPU",
+  "wrap-config.mjs can't import the vuetify TS config under node; dropped the order sequencer",
+  "link-pw.sh brace expansion with a single item doesn't expand"
+ ],
+ "finding": "research/t603/FINDINGS.md"
+}
