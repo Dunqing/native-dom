@@ -1,0 +1,22 @@
+{
+  "task": "t576",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "93295e6",
+  "code_sha": "eb25b8c",
+  "wip_branch": "wip/perf-2-t576",
+  "gate": "pass on eb25b8c+research except pnpm -w check/typecheck's 4 pre-existing errors in research/t556 and research/t557 files (inherited from b4495ca, outside this task's files); cargo fmt, docs:links, test, build, pack:js:check, test:consumer, layout package tests all pass. /code-review medium twice: 3 must-fix fixed (23bfa84), 2 nits left (one fixed in eb25b8c). Not landed to main, per the brief.",
+  "summary": "Realm default = t571 notification + t572 marking, t557 cap as automatic fallback above 256 MB when v8DisposeContext returns false or throws (cap at 1.25x the live heap, not t557's 2x default: 2x measured 4801 MB). NATIVE_DOM_T576_CAP=force/0. Fallback verified on Linux via a preload that makes v8DisposeContext return false. eb25b8c, release+layout binding, interleaved: base-ui-solid default 2975 (cold) / 3335 / 3146 / 2603 MB at 135.5 / 147.6 / 136.5 / 131.7 s, passes 10163/6 every run; fallback-only 3493 / 3965 / 3174 / 3976 MB, wall +6%. Preact default 947 median (917-1034), fallback 926 (909-950), 1485 every run, all below Chromium ~1085. Bar NOT met on base-ui-solid: 2 of 4 default runs above Chromium ~3072 (the cold outlier didn't repeat; warm runs did). Diagnosis: PSS plateaus (committed pages not returned), and each worker's V8 high-water (475-812 MB) comes in its first 2-12 files; the sum of the three workers' maxima tracks the peak (1661 -> 2602, 2166 -> 3334 MB). Not tuned further. Details: research/t576/FINDINGS.md.",
+  "finding": "base-ui-solid default median 3061 MB vs Chromium ~3072: below on 2 of 4 runs; spread set by early per-worker heap high-water",
+  "gotchas": [
+    "`vp run --filter @native-dom/vitest build` rebuilds native-core without layout; rebuild with `napi build --platform --release --features layout` after it, before bench:real:install, or browser mode aborts at startup.",
+    "bench:real:install wipes $INSTALL/suites; relink with linkNativeDomForSuite (or a bench:browser run) after each reinstall.",
+    "t557's full-suite cap numbers (2977-3600 MB) are for NATIVE_DOM_T557_CAP=1.25:128, not its 2:256 default.",
+    "NODE_OPTIONS --require preloads run in Vitest's worker threads, but process 'exit' output from workers is lost: log to a file instead."
+  ],
+  "known_gaps": [
+    "Cap and small-heap marking keep separate pending marks: a scavenge under 256 MB between the cap's report and the major GC can let the small path report again in one cycle (bounded by the hard-limit check).",
+    "First capped teardown per worker runs before any major GC (live heap 0), so it always starts one marking.",
+    "NATIVE_DOM_T572_MARK=0 doesn't turn the cap off (NATIVE_DOM_T576_CAP=0 does)."
+  ]
+}
