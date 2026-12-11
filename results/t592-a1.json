@@ -1,0 +1,13 @@
+{
+  "id": "t592",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "02a26c4",
+  "gate": "n/a, measurement",
+  "summary": "tiptap, main b3254ee0e, 3 interleaved rounds + A/A, all four sides pass. Wall median: default 34.7s, realm 15.8s (0.46x), happy-dom vm 14.5s, jsdom vm 15.4s. CPU: default 104s, realm 50s, happy-dom vm 43s, jsdom vm 47s. Peak PSS: default 585MB, realm 972MB (1.66x default), happy-dom vm 2287MB, jsdom vm 1914MB. Tests: realm/default/happy-dom 2607/2619; jsdom 2562/2617 (different set). Realm ~9% slower wall and ~17% more CPU than happy-dom vm (gap near A/A spread 15.7-18.2s for wall); uses far less memory than happy-dom/jsdom vm.",
+  "gotchas": [
+    "Timed harness runs record no CPU; CPU measured in separate interleaved runs via research/t592/cpurun.py (whole process tree, includes harness startup).",
+    "jsdom runs a different test set (androidDelete excluded, extra skips)."
+  ],
+  "wip_branch": "wip/perf-2-t592"
+}
