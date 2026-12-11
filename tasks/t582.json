@@ -10,9 +10,9 @@
   "effort": null,
   "status": "running",
   "session": "session_018ogydbXxYJkHd5HjfUBDRT",
-  "attempts": 1,
+  "attempts": 2,
   "wip_branch": null,
-  "approval": null,
+  "approval": "Coordinator r13 answer (blocked question; method choice made for speed after the user's \"i can't wait too long for this\"): option (b), t564's method, no harness change. Reuse t564's scripts (wip/perf-2-t564, research/t564/: scripts/bm.sh, install.sh, mem-run.mjs, summarize64.mjs) and t559's (wip/perf-2-t559, research/t559; Preact and VueUse on happy-dom/jsdom vm pools); copy into research/t582/. Realm side built from main 9b63a88 or later with --pool=vmThreads (docs/design/realm-mode.md), no harness or main code changes. Keep: eligibility run per side, then 3 interleaved rounds + A/A; wall, CPU, peak PSS, executed test counts; Chromium reference ~1085 MB. Results to results/t582-a2.json.",
   "blocked_by": null,
   "archived": false
 }
