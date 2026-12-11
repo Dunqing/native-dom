@@ -1,0 +1,13 @@
+{
+ "status": "landed",
+ "sha": "6857da23d",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t594",
+ "summary": "chatwoot, all four sides on main b3254ee0e (release binding), round 0 eligibility+warm-up discarded, 3 interleaved rounds plus A/A (default 0.99 wall, realm 0.94 wall; vm sides noisy, 15-25% spread). Medians wall/CPU/peak PSS: default 120.8 s/389 s/961 MB (5568 pass/2 accepted fail/90 skip); realm 54.0 s/170 s/1630 MB (5558/0/88, but exit 1: portal.spec.js and DOMHelpers.spec.js fail to load, jsdom parse5 ESM-in-CJS, same files default lists as known failures); happy-dom vmThreads 46.2 s/127 s/6763 MB (5500/7/108); jsdom vmThreads 50.0 s/142 s/6263 MB (5557/1/88). realm/default 0.45 wall, 1.70x PSS; realm/happy-dom vm 1.17 wall (1.16 per passed test), 1.33 CPU, 0.24x PSS; realm/jsdom vm 1.08 wall, 1.20 CPU, 0.26x PSS. No side fully clean on the vm pools (<=0.2% of tests); all were timed as in t583. Data and FINDINGS.md at research/t594 on wip/perf-2-t594.",
+ "gotchas": [
+  "Wall differences under ~10-15% between vm sides are not resolved with 3 rounds (realm rounds 42.8-55.3 s).",
+  "Realm run exits 1 because two files fail to load, not because of test failures.",
+  "CPU includes the harness tsx process; no Chromium side."
+ ],
+ "finding": "On chatwoot realm is 2.2x faster than default, 8-17% slower than jsdom/happy-dom on vmThreads, and uses about 0.25x their peak PSS."
+}
