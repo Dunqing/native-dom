@@ -1,0 +1,9 @@
+{
+  "status": "blocked",
+  "sha": "c8fa7c4b96d8da5f7b257094cb3fd2914242afb6",
+  "gate": "n/a, measurement",
+  "question": "waiting on t580 harness fix: the happy-dom vmThreads side fails (not a valid vm environment, missing setupVM in the wrapper). Re-run that side with research/t589/data/run.sh once t580 lands; the other three sides are complete.",
+  "summary": "gitbutler at 996a89a6, harness on main 9b63a884d. Eligibility: native-dom default, realm and jsdom vmThreads pass 454/454 (0 skipped, same counts); happy-dom vmThreads fails with the known setupVM bug (not worked around). 3 interleaved rounds + A/A, median wall / peak PSS: native-dom default 20.70 s / 620 MB (A/A 20.43 s / 606 MB, ~1% spread); realm 12.42 s / 1147 MB (1.67x faster than default); jsdom vmThreads 12.00 s / 1395 MB (realm is ~3.5% slower than jsdom, 18% less PSS). Median env time 5.69 / 4.64 / 3.23 s. CPU time not captured (harness reports none without --own-cost).",
+  "gotchas": "Fresh root: the sweep run served as the discarded warm-up. bench:real:setup for gitbutler takes about 15 min. Realm peak PSS is 1.85x default.",
+  "wip_branch": "wip/perf-2-t589"
+}
