@@ -11,10 +11,10 @@
   "brief": "Goal: realm-mode full base-ui-solid peak PSS reliably below Chromium (~3072 MB; known baseline) on every run, keeping Preact below ~1085 MB and realm's speed (t576 default wall 131.7-147.6 s; accept at most t572's +1-3%). Start from wip/perf-2-t576 eb25b8c (t571 hint + t572 marking default, t557 cap fallback). t576's diagnosis (research/t576/FINDINGS.md, research 93295e6): peak = sum of the three workers' V8 heap high-water (475-812 MB each), reached in each worker's first 2-12 files; V8 keeps committed pages after mark-compact so PSS plateaus there; teardown levers act too late. Levers to test (diagnose first, keep what works): (a) start marking earlier during the first files (lower/adaptive threshold while no major GC has run yet, e.g. trigger on growth since worker start); (b) Isolate::MemoryPressureNotification (public V8 API; reach it the way v8_hints.rs reaches ContextDisposedNotification, with a public-API fallback) once after the first files or at the first high-water, to see whether V8 releases committed pages; (c) anything else the per-worker heap trace points to. Avoid packages/native-core/src/lib.rs and Cargo.toml/Cargo.lock (t577 owns the allocator). Rules (decisions.md): implementation only, no V8 flags, no user config, keep realm's speed; bench only changed code (bus100 subset research/t562/data/bus100.txt first, full suite to confirm; >= 4 interleaved full runs incl. one cold module cache; Preact >= 4 paired rounds); reuse known baselines. Pass counts 10163/6 and 1485. A negative finding is a valid landing. Gate + /code-review medium; push wip/perf-2-t578; report per-run peaks and wall with the commit and build.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise). When done, report to the coordinator with mcp__claude-code-remote__send_message.",
   "model": "opus",
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydcHm2wNSR3Aj37RXxq",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t578",
   "approval": null,
   "blocked_by": null,
   "archived": false
