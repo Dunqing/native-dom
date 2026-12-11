@@ -1,6 +1,6 @@
 {
   "id": "t596",
-  "title": "🛠️ native-dom t596 realm vs vm pools: tldraw-ui",
+  "title": "\ud83d\udee0\ufe0f native-dom t596 realm vs vm pools: tldraw-ui",
   "depends_on": [],
   "files": [
     "research/t596/"
@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t596",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
