@@ -1,0 +1,18 @@
+{
+  "id": "t607",
+  "title": "🛠️ native-dom t607 TanStack React Query happy-dom vmThreads side",
+  "depends_on": [],
+  "files": [
+    "research/t607/"
+  ],
+  "brief": "Goal: run the happy-dom vmThreads side for tanstack-react-query plus the native-dom realm side in the same interleaved rounds, so happy-dom can be compared with realm on one machine. Why: t588 (research/t588 on wip/perf-2-t588, 2a0fa4f19) ran realm, jsdom vmThreads and native default but not happy-dom vmThreads (harness bug, fixed in b3254ee0e). Main is at b3254ee0e or later (git fetch origin main); build the realm side from main, use --pool=vmThreads (see packages/bench/README.md and src/realworld-sweep.ts; reuse t588's scripts). Do an eligibility run per side first, then 3 interleaved rounds plus an A/A, no more. Report wall, CPU, peak PSS and executed test counts per side with the commit each side was measured on; discard the first run in a fresh root (AGENTS.md). Files: research/t607/ only; push data and FINDINGS.md to wip/perf-2-t607. No harness code changes: if a harness fix is needed, write status blocked with the details. Don't run other real-world suites or the gate concurrently with timing. Nothing posted upstream. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise; ignore the worker template's 'already cloned' line, it is wrong here). When done, report to the coordinator with mcp__claude-code-remote__send_message.",
+  "model": "sonnet",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
