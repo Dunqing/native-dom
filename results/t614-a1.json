@@ -1,0 +1,21 @@
+{
+  "id": "t614",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a7d83b690",
+  "wip_branch": "wip/perf-2-t614",
+  "gate": "n/a, draft",
+  "draft": "research/t614/PROPOSAL.md on wip/perf-2-t614 (repros in research/t614/repro)",
+  "summary": [
+    "Draft only, nothing posted: one umbrella vitest-dev/vitest issue with 5 items; the post section uses only happy-dom/jsdom/standalone numbers, with native-dom appearing only as context. Internal evidence table cites the task, commit and pins.",
+    "Standalone repros (Vitest 5.1.2, Node 22.23.5, environment node, no native-dom) reproduce items 2-4: `using` -> 'Object is not disposable.' and Symbol.dispose undefined on vmThreads/vmForks (Node 22 defines Symbol(nodejs.dispose) on the main realm only); structuredClone copies fail instanceof Date/Array; process.env.TZ set in a threads/vmThreads worker has no effect.",
+    "Fixes for items 2 and 3 validated: repro/fix/vm-node-fixed.ts copies the host Symbol.dispose/asyncDispose into the context and re-homes structuredClone copies; all 4 tests pass on vmThreads, vmForks and forks.",
+    "Item 1 repro (40 files importing happy-dom, 1 worker, median of 3): forks 11.35 s/203 MB, vmThreads 3.52 s/313 MB, vmForks 3.50 s/367 MB, threads --no-isolate 0.98 s/192 MB; the dependency is evaluated 40 times on every isolated pool. Real suites from t559/t595/t598/t583. Proposals: docs, a dispose hint at teardown (t568/t571), and opt-in shared externals.",
+    "New finding: jsdom 30.1.3 can't be imported on vm pools (require() of an ESM .js file in a CJS package, which Node 22's require(esm) loads but Vitest's vm loader doesn't: 'Unexpected token export'), possibly Lexical's one such error. 7 placeholders wait for t611/t612/t613."
+  ],
+  "gotchas": [
+    "Vitest 5's builtinEnvironments are exported from 'vitest/runtime', not 'vitest/environments'.",
+    "A test importing jsdom 30 fails to load on vm pools (see above), so the graph repro imports happy-dom.",
+    "Node 24+ not checked for item 2 (only Node 22.23.5 installed); V8 should define Symbol.dispose in every context there."
+  ]
+}
