@@ -1,6 +1,6 @@
 {
   "id": "t595",
-  "title": "\ud83d\udee0\ufe0f native-dom t595 realm vs vm pools: n8n",
+  "title": "🛠️ native-dom t595 realm vs vm pools: n8n",
   "depends_on": [],
   "files": [
     "research/t595/"
@@ -10,9 +10,10 @@
   "effort": null,
   "status": "running",
   "session": "session_018ogydbznq2H8jeQ37ZWzHq",
-  "attempts": 1,
+  "attempts": 2,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "notes": " Attempt 2 (same worker), coordinator's call 2026-12-11 ~08:58 UTC: only one realm run and one native-dom default run, both --maxWorkers=2, on current origin/main (includes 8f0f758db); no happy-dom/jsdom vm runs, no rounds."
 }

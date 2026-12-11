@@ -1,6 +1,6 @@
 {
   "id": "t603",
-  "title": "\ud83d\udee0\ufe0f native-dom t603 realm vs Chromium: vuetify",
+  "title": "🛠️ native-dom t603 realm vs Chromium: vuetify",
   "depends_on": [],
   "files": [
     "research/t603/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
