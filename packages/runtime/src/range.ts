@@ -642,6 +642,12 @@ function queueSelectionChange(document: Document): void {
   // Host timers carry it, so fake timers do not hold it back.
   hostSetTimeout(() => {
     pendingSelectionChanges.delete(document);
+    // A closed window's tasks don't run, as Chromium drops a discarded document's. In realm
+    // mode the worker outlives the file, and by then teardown has removed the window's
+    // globals.
+    if (document._associatedWindow?.closed) {
+      return;
+    }
     document.dispatchEvent(new Event("selectionchange"));
   }, 0);
 }

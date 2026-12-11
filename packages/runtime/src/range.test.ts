@@ -36,6 +36,18 @@ it("ignores nodes outside the document in selection changes, as Chromium does", 
   expect(selection.rangeCount).toBe(1);
 });
 
+it("drops a queued selectionchange once the window is closed", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p>one</p>";
+  let events = 0;
+  document.addEventListener("selectionchange", () => events++);
+  window.getSelection()!.collapse(document.querySelector("p")!.firstChild, 1);
+  window.close();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(events).toBe(0);
+});
+
 it("queues one selectionchange per batch of document selection changes, as Chromium does", async () => {
   const window = new Window();
   const { document } = window;
