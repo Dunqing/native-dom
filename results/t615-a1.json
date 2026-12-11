@@ -1,0 +1,13 @@
+{
+ "status": "landed",
+ "sha": "0097dad",
+ "gate": "n/a, research",
+ "wip_branch": "wip/perf-2-t615",
+ "summary": "The 2x gap is real (warm interleaved: realm 129/120/125 s vs happy-dom vmThreads 65/60/60 s; t601's cold run was 166.5 s, order cost ~40 s) and not an artifact: same 3 workers, no restarts, release+stylo binding, same 408 files/118909 tests, the 4 rejections add no time. Cause: realm-gc.ts memory hints force ~62 major GCs per worker (196 s GC vs 38 s of 404 vs 201 CPU-s). With hints off (local one-line switch, not committed) realm takes 59/58 s, equal to happy-dom, but peak PSS goes 4.4 GB -> 8.3-9.7 GB (happy-dom 10.5 GB). t611 (per-file setup) covers at most ~1.8 s wall (13 ms/file), none of the gap. Candidate fixes: budget hints by GC time share, absolute thresholds tied to heap limit/memory per worker. Details in research/t615/FINDINGS.md on wip/perf-2-t615.",
+ "gotchas": [
+  "--trace-gc not allowed in NODE_OPTIONS; a PerformanceObserver preload gives GC counts per worker thread",
+  "harness drops failing sides, so directus realm/happy-dom can't be timed with it; scripts/drive.py reuses its argv",
+  "--cpu-prof in NODE_OPTIONS writes a profile per vmThreads worker; filter by size",
+  "Trading wall for the memory bar is the user's decision (docs/design/realm-mode.md); no code changed"
+ ]
+}
