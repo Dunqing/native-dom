@@ -1,0 +1,12 @@
+{
+ "status": "landed",
+ "sha": "f7a686f5e",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t602",
+ "finding": "negative",
+ "summary": "element-web on main 8f0f758db: native-dom default passes 8324/8475 (576 s wall, 1747 MB PSS, fresh-root run). All three vm sides (realm, happy-dom vmThreads, jsdom vmThreads) fail identically: 813/813 test files fail at load with Vitest's 'domhandler is an ES Module shipped in a CommonJS package' error, no tests run. No timed rounds possible. Likely fix is server.deps.inline [domhandler] in the harness's element-web vm config (harness change, not done). List as realm exception for the realm-default decision.",
+ "gotchas": [
+  "bench:real:setup element-web is needed first, otherwise the harness silently skips the suite with exit 0",
+  "vm failure is shared by all vm sides, not realm-specific"
+ ]
+}
