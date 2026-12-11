@@ -1,0 +1,20 @@
+{
+  "id": "t619",
+  "title": "Tune realm memory hints",
+  "depends_on": [
+    "t617"
+  ],
+  "files": [
+    "the realm memory-hint code: dispose notification and its >256 MB cap, early marking in setup(), pool release, loadNativeCoreGc (locations in research/t612/FINDINGS.md on wip/perf-2-t612); not t618's files"
+  ],
+  "brief": "Goal: realm CPU no higher than native-dom default's on Vuetify and Preact, while realm peak PSS stays below Chromium on every browser-mode project measured (Vuetify, Preact, Bootstrap, Umbraco.UI, base-ui-solid; data in t603/t582/t604/t605/t578). Why: t612 found ~90% of realm's extra CPU on Vuetify is GC from the memory hints. Vuetify browser mode: realm hints on 119 s wall / 262 s CPU / 3990 MB; hints off 106-113 s / 191-211 s / 7.3-7.7 GB; default 112 s / 218 s / 2585 MB; Chromium peak ~4.3 GB per t603. Explore per-hint ablation and thresholds (e.g. heap-size-relative triggers instead of fixed ones) rather than all-on/all-off. Keep default mode unaffected. Run the screen; time with 3 interleaved rounds + A/A on the release+layout binding (build confirmed); push scripts, data and FINDINGS to wip/perf-2-t619 as you go. Gate + /code-review medium, land on main. If no setting meets both, land nothing and report the Pareto front (CPU vs peak PSS per setting per project) for the user to choose.\nDepends on t617 (it edits realm setup files); avoid t618's files.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise). When done, report to the coordinator session_018ogydaMcAAiDfc8kDoshkc.",
+  "model": "opus",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
