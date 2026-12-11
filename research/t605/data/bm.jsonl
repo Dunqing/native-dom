@@ -1,0 +1,16 @@
+{"label":"r0 umbraco-ui chromium","code":0,"signal":null,"wallS":10.118858708,"samples":40,"peakPssMB":1460,"meanPssMB":1140,"peakProcs":10,"cpuS":13.45,"sampledCpuS":27.49,"cpuUtil":0.679}
+{"label":"r0 umbraco-ui ndD","code":0,"signal":null,"wallS":14.48299116,"samples":57,"peakPssMB":686,"meanPssMB":564,"peakProcs":2,"cpuS":41.82,"sampledCpuS":41.74,"cpuUtil":0.722}
+{"label":"r0 umbraco-ui ndR","code":0,"signal":null,"wallS":9.802444810999999,"samples":39,"peakPssMB":1102,"meanPssMB":764,"peakProcs":2,"cpuS":29.73,"sampledCpuS":29.6,"cpuUtil":0.758}
+{"label":"r0 umbraco-ui ndR2","code":0,"signal":null,"wallS":9.147497144999999,"samples":36,"peakPssMB":1074,"meanPssMB":788,"peakProcs":2,"cpuS":27,"sampledCpuS":26.87,"cpuUtil":0.738}
+{"label":"r1 umbraco-ui ndD","code":0,"signal":null,"wallS":13.05178867,"samples":51,"peakPssMB":511,"meanPssMB":387,"peakProcs":2,"cpuS":37.98,"sampledCpuS":37.94,"cpuUtil":0.727}
+{"label":"r1 umbraco-ui ndR","code":0,"signal":null,"wallS":8.807674957,"samples":35,"peakPssMB":943,"meanPssMB":722,"peakProcs":2,"cpuS":26.31,"sampledCpuS":26.21,"cpuUtil":0.747}
+{"label":"r1 umbraco-ui ndR2","code":0,"signal":null,"wallS":9.140322418000002,"samples":36,"peakPssMB":980,"meanPssMB":728,"peakProcs":2,"cpuS":27.54,"sampledCpuS":27.43,"cpuUtil":0.753}
+{"label":"r1 umbraco-ui chromium","code":0,"signal":null,"wallS":9.653858235,"samples":38,"peakPssMB":1547,"meanPssMB":1161,"peakProcs":10,"cpuS":11.93,"sampledCpuS":24.87,"cpuUtil":0.644}
+{"label":"r2 umbraco-ui ndR","code":0,"signal":null,"wallS":9.251370958999999,"samples":36,"peakPssMB":1157,"meanPssMB":864,"peakProcs":2,"cpuS":27.39,"sampledCpuS":27.38,"cpuUtil":0.74}
+{"label":"r2 umbraco-ui ndR2","code":0,"signal":null,"wallS":8.548217982,"samples":34,"peakPssMB":1026,"meanPssMB":710,"peakProcs":2,"cpuS":25.34,"sampledCpuS":25.32,"cpuUtil":0.741}
+{"label":"r2 umbraco-ui chromium","code":0,"signal":null,"wallS":10.278098755999999,"samples":41,"peakPssMB":1443,"meanPssMB":1113,"peakProcs":10,"cpuS":12.83,"sampledCpuS":26.7,"cpuUtil":0.649}
+{"label":"r2 umbraco-ui ndD","code":0,"signal":null,"wallS":13.371870483999999,"samples":53,"peakPssMB":640,"meanPssMB":511,"peakProcs":2,"cpuS":38.8,"sampledCpuS":38.77,"cpuUtil":0.725}
+{"label":"r3 umbraco-ui ndR2","code":0,"signal":null,"wallS":9.097253068,"samples":36,"peakPssMB":956,"meanPssMB":715,"peakProcs":2,"cpuS":27.21,"sampledCpuS":27.13,"cpuUtil":0.748}
+{"label":"r3 umbraco-ui chromium","code":0,"signal":null,"wallS":9.895326851,"samples":39,"peakPssMB":1424,"meanPssMB":1111,"peakProcs":10,"cpuS":12.16,"sampledCpuS":25.04,"cpuUtil":0.633}
+{"label":"r3 umbraco-ui ndD","code":0,"signal":null,"wallS":15.374592815,"samples":61,"peakPssMB":616,"meanPssMB":506,"peakProcs":2,"cpuS":44.81,"sampledCpuS":44.75,"cpuUtil":0.729}
+{"label":"r3 umbraco-ui ndR","code":0,"signal":null,"wallS":10.804530375,"samples":43,"peakPssMB":986,"meanPssMB":709,"peakProcs":2,"cpuS":32.86,"sampledCpuS":32.85,"cpuUtil":0.76}
