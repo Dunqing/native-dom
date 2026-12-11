@@ -29,11 +29,38 @@ pub struct BoundaryPoint {
 /// A boundary point of a live range: its handle times two, plus one for the end.
 type PointKey = u32;
 
+#[derive(Clone, Copy, Debug)]
+struct IndexedBoundaryPoint {
+    node: NodeId,
+    offset: u32,
+    /// Position in this node's boundary list.
+    position: u32,
+}
+
+impl From<BoundaryPoint> for IndexedBoundaryPoint {
+    fn from(point: BoundaryPoint) -> Self {
+        Self {
+            node: point.node,
+            offset: point.offset,
+            position: 0,
+        }
+    }
+}
+
+impl From<IndexedBoundaryPoint> for BoundaryPoint {
+    fn from(point: IndexedBoundaryPoint) -> Self {
+        Self {
+            node: point.node,
+            offset: point.offset,
+        }
+    }
+}
+
 /// The store's live ranges, by handle. A clone of the store starts with none,
 /// as ranges belong to the runtime objects that created them.
 #[derive(Debug, Default)]
 pub struct LiveRanges {
-    points: Vec<BoundaryPoint>,
+    points: Vec<IndexedBoundaryPoint>,
     in_use: Vec<bool>,
     free: Vec<u32>,
     by_node: FxHashMap<NodeId, Vec<PointKey>>,
@@ -50,19 +77,26 @@ impl Clone for LiveRanges {
 
 impl LiveRanges {
     fn attach(&mut self, key: PointKey) {
-        let node = self.points[key as usize].node;
-        self.by_node.entry(node).or_default().push(key);
+        let point = &mut self.points[key as usize];
+        let keys = self.by_node.entry(point.node).or_default();
+        point.position = keys.len() as u32;
+        keys.push(key);
     }
 
     fn detach(&mut self, key: PointKey) {
-        let node = self.points[key as usize].node;
-        if let Some(keys) = self.by_node.get_mut(&node) {
-            if let Some(position) = keys.iter().position(|&candidate| candidate == key) {
-                keys.swap_remove(position);
-            }
-            if keys.is_empty() {
-                self.by_node.remove(&node);
-            }
+        let point = self.points[key as usize];
+        let keys = self
+            .by_node
+            .get_mut(&point.node)
+            .expect("indexed boundary point");
+        let position = point.position as usize;
+        debug_assert_eq!(keys[position], key);
+        keys.swap_remove(position);
+        if let Some(&moved) = keys.get(position) {
+            self.points[moved as usize].position = point.position;
+        }
+        if keys.is_empty() {
+            self.by_node.remove(&point.node);
         }
     }
 
@@ -72,7 +106,7 @@ impl LiveRanges {
             return;
         }
         self.detach(key);
-        self.points[key as usize] = point;
+        self.points[key as usize] = point.into();
         self.attach(key);
     }
 
@@ -120,14 +154,14 @@ impl DocumentStore {
         let ranges = &mut self.live_ranges;
         let handle = match ranges.free.pop() {
             Some(handle) => {
-                ranges.points[handle as usize * 2] = start;
-                ranges.points[handle as usize * 2 + 1] = end;
+                ranges.points[handle as usize * 2] = start.into();
+                ranges.points[handle as usize * 2 + 1] = end.into();
                 ranges.in_use[handle as usize] = true;
                 handle
             }
             None => {
-                ranges.points.push(start);
-                ranges.points.push(end);
+                ranges.points.push(start.into());
+                ranges.points.push(end.into());
                 ranges.in_use.push(true);
                 (ranges.in_use.len() - 1) as u32
             }
@@ -159,7 +193,10 @@ impl DocumentStore {
     pub fn live_range(&self, handle: u32) -> Result<[BoundaryPoint; 2], StoreError> {
         self.ensure_live_range(handle)?;
         let points = &self.live_ranges.points;
-        Ok([points[handle as usize * 2], points[handle as usize * 2 + 1]])
+        Ok([
+            points[handle as usize * 2].into(),
+            points[handle as usize * 2 + 1].into(),
+        ])
     }
 
     pub fn release_live_range(&mut self, handle: u32) {

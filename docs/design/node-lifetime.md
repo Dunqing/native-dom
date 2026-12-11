@@ -61,6 +61,11 @@ in one pass from the end, where recent nodes are, preserving the other ids' orde
 Nodes a parse made and left without a parent (a fragment parse's context element)
 are freed like removed ones.
 
+Live range boundaries and node iterators record their positions in their node's index
+list. Releasing one swaps the last entry into the vacated position and updates that
+entry's position. Releasing many objects that share a node takes linear time in the
+number of objects released.
+
 With a `:has()` rule and a style engine, removed nodes wait for the next style flush,
 whose `:has()` invalidation reads their style entries. Churn under one parent
 (`el.textContent = n`) logs one change however long it runs, so the style log never

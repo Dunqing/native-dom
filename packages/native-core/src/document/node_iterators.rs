@@ -21,8 +21,24 @@ pub struct IteratorPointer {
 #[derive(Clone, Copy, Debug)]
 struct NodeIteratorState {
     root: NodeId,
+    root_position: u32,
     /// The reference, then the candidate of a traversal in progress.
-    pointers: [IteratorPointer; 2],
+    pointer_nodes: [NodeId; 2],
+    pointer_before: [bool; 2],
+}
+
+impl NodeIteratorState {
+    fn pointer(&self, which: usize) -> IteratorPointer {
+        IteratorPointer {
+            node: self.pointer_nodes[which],
+            before: self.pointer_before[which],
+        }
+    }
+
+    fn set_pointer(&mut self, which: usize, pointer: IteratorPointer) {
+        self.pointer_nodes[which] = pointer.node;
+        self.pointer_before[which] = pointer.before;
+    }
 }
 
 /// The store's node iterators, by handle. A clone of the store starts with none.
@@ -45,15 +61,14 @@ impl Clone for NodeIterators {
 
 impl DocumentStore {
     pub fn create_node_iterator(&mut self, root: NodeId) -> u32 {
-        let pointer = IteratorPointer {
-            node: root,
-            before: true,
-        };
+        let iterators = &mut self.node_iterators;
+        let handles = iterators.by_root.entry(root).or_default();
         let state = Some(NodeIteratorState {
             root,
-            pointers: [pointer; 2],
+            root_position: handles.len() as u32,
+            pointer_nodes: [root; 2],
+            pointer_before: [true; 2],
         });
-        let iterators = &mut self.node_iterators;
         iterators.referenced = None;
         let handle = match iterators.free.pop() {
             Some(handle) => {
@@ -65,7 +80,7 @@ impl DocumentStore {
                 (iterators.slots.len() - 1) as u32
             }
         };
-        iterators.by_root.entry(root).or_default().push(handle);
+        handles.push(handle);
         handle
     }
 
@@ -85,7 +100,7 @@ impl DocumentStore {
         which: usize,
     ) -> Result<IteratorPointer, StoreError> {
         match self.node_iterators.slots.get(handle as usize) {
-            Some(Some(state)) => Ok(state.pointers[which.min(1)]),
+            Some(Some(state)) => Ok(state.pointer(which.min(1))),
             _ => Err(StoreError::InvalidNodeIterator(handle)),
         }
     }
@@ -96,7 +111,8 @@ impl DocumentStore {
         which: usize,
         pointer: IteratorPointer,
     ) -> Result<(), StoreError> {
-        self.node_iterator_state(handle)?.pointers[which.min(1)] = pointer;
+        self.node_iterator_state(handle)?
+            .set_pointer(which.min(1), pointer);
         Ok(())
     }
 
@@ -110,13 +126,21 @@ impl DocumentStore {
         };
         iterators.free.push(handle);
         iterators.referenced = None;
-        if let Some(handles) = iterators.by_root.get_mut(&state.root) {
-            if let Some(position) = handles.iter().position(|&other| other == handle) {
-                handles.swap_remove(position);
-            }
-            if handles.is_empty() {
-                iterators.by_root.remove(&state.root);
-            }
+        let handles = iterators
+            .by_root
+            .get_mut(&state.root)
+            .expect("indexed node iterator");
+        let position = state.root_position as usize;
+        debug_assert_eq!(handles[position], handle);
+        handles.swap_remove(position);
+        if let Some(&moved) = handles.get(position) {
+            iterators.slots[moved as usize]
+                .as_mut()
+                .expect("indexed node iterator")
+                .root_position = state.root_position;
+        }
+        if handles.is_empty() {
+            iterators.by_root.remove(&state.root);
         }
     }
 
@@ -140,7 +164,7 @@ impl DocumentStore {
         let IteratorPointer {
             mut node,
             mut before,
-        } = state.pointers[from_candidate as usize];
+        } = state.pointer(from_candidate as usize);
         loop {
             if next {
                 if before {
@@ -164,9 +188,9 @@ impl DocumentStore {
             if shown {
                 let pointer = IteratorPointer { node, before };
                 let state = self.node_iterator_state(handle)?;
-                state.pointers[1] = pointer;
+                state.set_pointer(1, pointer);
                 if accept {
-                    state.pointers[0] = pointer;
+                    state.set_pointer(0, pointer);
                 }
                 return Ok(Some(node));
             }
@@ -176,7 +200,7 @@ impl DocumentStore {
     /// Makes the candidate of the traversal in progress the reference.
     pub fn accept_node_iterator_candidate(&mut self, handle: u32) -> Result<(), StoreError> {
         let state = self.node_iterator_state(handle)?;
-        state.pointers[0] = state.pointers[1];
+        state.set_pointer(0, state.pointer(1));
         Ok(())
     }
 
@@ -218,8 +242,10 @@ impl DocumentStore {
                     let Some(state) = iterators.slots[handle as usize].as_mut() else {
                         continue;
                     };
-                    for pointer in &mut state.pointers {
-                        if self.iterator_pointer_before_remove(root, removed, pointer) {
+                    for which in 0..2 {
+                        let mut pointer = state.pointer(which);
+                        if self.iterator_pointer_before_remove(root, removed, &mut pointer) {
+                            state.set_pointer(which, pointer);
                             iterators.referenced = None;
                         }
                     }
@@ -265,7 +291,7 @@ impl NodeIterators {
                 let mut nodes = FxHashSet::default();
                 for state in self.slots.iter().flatten() {
                     nodes.insert(state.root);
-                    nodes.extend(state.pointers.iter().map(|pointer| pointer.node));
+                    nodes.extend(state.pointer_nodes);
                 }
                 Arc::new(nodes)
             })

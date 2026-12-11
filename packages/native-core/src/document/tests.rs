@@ -1187,6 +1187,44 @@ fn live_ranges_follow_removal_insertion_and_data_changes() {
 }
 
 #[test]
+fn live_range_indexes_follow_swapped_points_and_reused_handles() {
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let text = store.create_text("abcd");
+    store.append_child(body, text).unwrap();
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let first = store.create_live_range(point(text, 1), point(text, 3));
+    let middle = store.create_live_range(point(text, 2), point(body, 1));
+    let last = store.create_live_range(point(text, 3), point(text, 4));
+
+    store.release_live_range(middle);
+    let reused = store.create_live_range(point(body, 0), point(text, 2));
+    assert_eq!(reused, middle);
+    store
+        .set_live_range(last, point(body, 0), point(body, 1))
+        .unwrap();
+    store.replace_node_data(text, "bcd", 0, 1, 0).unwrap();
+    assert_eq!(
+        store.live_range(first).unwrap(),
+        [point(text, 0), point(text, 2)]
+    );
+    assert_eq!(
+        store.live_range(reused).unwrap(),
+        [point(body, 0), point(text, 1)]
+    );
+    assert_eq!(
+        store.live_range(last).unwrap(),
+        [point(body, 0), point(body, 1)]
+    );
+
+    for handle in [reused, first, last] {
+        store.release_live_range(handle);
+    }
+    assert!(!store.live_ranges.references(text));
+    assert!(!store.live_ranges.references(body));
+}
+
+#[test]
 fn normalize_merges_live_range_points_into_the_first_text() {
     let mut store = DocumentStore::new();
     let parent = store.create_element("p");
@@ -1420,6 +1458,7 @@ fn node_iterators_are_indexed_by_root() {
     );
     // An iterator rooted at the removed node keeps its pointers.
     let at_a = store.create_node_iterator(a);
+    assert_eq!(at_a, iterators[1]);
     store.remove_child(root, a).unwrap();
     assert_eq!(
         store.node_iterator_pointer(at_a, 0).unwrap(),
@@ -1431,6 +1470,11 @@ fn node_iterators_are_indexed_by_root() {
     assert!(store.node_iterators.referenced_nodes().contains(&a));
     store.release_node_iterator(at_a);
     assert!(!store.node_iterators.referenced_nodes().contains(&a));
+    for handle in [iterators[2], iterators[0], elsewhere] {
+        store.release_node_iterator(handle);
+    }
+    assert!(!store.has_node_iterators());
+    assert!(store.node_iterators.referenced_nodes().is_empty());
 }
 
 /// The node record's size, which every node pays (t48's design study). Ids are eight
