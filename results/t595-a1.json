@@ -1,0 +1,13 @@
+{
+  "status": "blocked",
+  "sha": "d99b9a268",
+  "gate": "n/a: measurement",
+  "wip_branch": "wip/perf-2-t595",
+  "question": "All three vmThreads sides (realm, happy-dom, jsdom) were OOM-killed at ~13 GB in the 16 GB container at the default worker count; only native-dom default passed. Retry the three vm sides with --runner-arg=--maxWorkers=2 (or 1), which changes the configuration the brief fixed? Or run on a larger machine?",
+  "summary": "Eligibility run on main b3254ee0e, n8n: native-dom default passes (27756 passed/183 skipped/27939, 1931 s, 5950 MB peak PSS). Realm, happy-dom-vm and jsdom-vm all die by cgroup OOM (exit 137, peak PSS ~13 GB) after 466/97/87 s. No timing rounds run (only one side passes). Details in research/t595/FINDINGS.md.",
+  "gotchas": [
+    "vmThreads runs all workers in one process; n8n (1654 files) reaches 13 GB on every DOM at default workers on 4 vCPU/16 GB",
+    "bench:real:sweep n8n takes 43 min (default side alone 32 min)",
+    "setup: pnpm install, build:native, runtime/vitest build, bench:real:install, bench:real:setup n8n all worked; NATIVE_DOM_REALWORLD_ROOT must be set"
+  ]
+}
