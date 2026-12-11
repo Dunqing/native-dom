@@ -1,0 +1,17 @@
+{
+  "status": "landed",
+  "finding": "negative",
+  "sha": "1d8836c",
+  "wip_branch": "wip/perf-2-t617 (code 86b004f/2f8fd68 on top of the rebased squash 70f6cd7 over main 6a098b0; research data 1d8836c, research/t617/a2)",
+  "gate": "full AGENTS.md gate (+ release:packages:pack) passed on 70f6cd7 (attempt 1's 4a19a26 rebased on main 6a098b0); after the two review-fix commits: pnpm -w fmt, pnpm -w typecheck, runtime tests 1097/1097 (layout binding) and vitest package tests 100/100. Not run since nothing lands on main: WPT, happy-dom upstream compat, screen.",
+  "summary": "Remeasured the deferred realm prototype setup (CSS accessors eager) against main 6a098b0, release layout binding (md5 d36ddceb...) in both installs, 6 interleaved rounds + A/A, same test sets (realm Preact 1485/1497, radix 1188/1204; happy-dom Preact 1411 pass/71 fail, radix 1162). radix-ui no longer regresses but neither suite improves end to end. Preact: base 6.44 s wall / 18.05 s CPU, new 6.43 / 18.09, A/A 6.48 / 17.96, happy-dom 5.36 / 13.39 (new/base CPU 1.002, A/A 0.993); env setup 24.8 -> 21.5 ms/file (happy-dom 9.4). radix-ui: base 11.18 / 27.82, new 11.00 / 27.24, A/A 11.04 / 27.27, happy-dom 10.32 / 24.55 (new/base CPU 0.979, per-round A/A CPU 0.88-1.11); env 29.9 -> 27.2 ms/file (happy-dom 19.6). Realm vs happy-dom stays 1.20x wall / 1.35x CPU on Preact, 1.07x / 1.11x on radix. The ~3 ms/file setup saving is ~2% of CPU, under the noise; most of the Preact gap to happy-dom (4.7 s CPU) is outside per-file env setup (1.3 s summed). Per the attempt-2 brief the runtime change was not pushed to main. Two /code-review rounds at medium fixed: the realm binding cache reused across installs (now keyed by the runtime file's URL, null-prototype store so it retains no realm, bypassed under NAPI_RS_* overrides) and the deferred window accessor's setter ignoring its receiver (now OrdinarySet-like). Findings: research/t617/a2/FINDINGS.md.",
+  "known_gaps": [
+    "Unlanded wip code keeps attempt 1's gaps: a realm's own import of @native-dom/runtime reaches SVG/form/select prototypes without the deferred members until an instance or window read; windowless helper windows count as a second window; a throwing deferred setup fails a later Window construction.",
+    "The setter on a deferred window accessor can't report failure to a strict-mode assignment on a non-window receiver (it skips silently where OrdinarySet would return false)."
+  ],
+  "gotchas": [
+    "pnpm -w typecheck (or a package's test script) can leave a debug binding without layout; runtime tests then skip 125 tests silently. Rebuild the release layout binding before timing or a layout-dependent check, and confirm md5.",
+    "A realm-mode value stored on the worker's process must not be created in the realm (e.g. new Map() inside the runtime script): its prototype keeps that realm alive for the worker's life.",
+    "Main now has realm-fixture g.test.ts and h.test.js; attempt 1's fixtures were renamed to j.test.js and i.test.js on rebase."
+  ]
+}
