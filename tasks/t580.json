@@ -1,0 +1,23 @@
+{
+  "id": "t580",
+  "title": "Real-world harness: realm vs happy-dom/jsdom on vmThreads, same test set",
+  "depends_on": [
+    "t578",
+    "t579"
+  ],
+  "files": [
+    "packages/bench/**",
+    "benchmarks/ (only if a baseline is added)",
+    "research/t580/"
+  ],
+  "brief": "Goal: make the real-world harness (bench:real, packages/bench/README.md) able to run, as standard sides, native-dom realm mode and happy-dom/jsdom on Vitest's vmThreads pool, executing the same test set on every side (skip browser-only tests on all sides, or report per-side test counts and per-test ratios; see research/t564/FINDINGS.md on wip/perf-2-t564 for why: native-dom ran ~15% more tests). Why: the user asked for it (decisions.md 2026-12-11 ~04:05 UTC): the coordinator asked \"Should I queue that comparison and profile as a task after t578 lands?\" and the user said \"After finish let ecosystem harness to do it\"; this reverses the 2026-12-10 ~18:48 \"no\" to a rerun. Land the harness change on main (AGENTS.md gate, /code-review medium self-review). Then run it with realm mode as of t578's result (realm-mode code is on wip/ branches only; build that side from t578's branch/SHA) on base-ui-solid, Preact and VueUse, interleaved rounds (>=3) with an A/A, on one machine, reporting wall, CPU, peak PSS and test counts per side, plus Chromium's existing baselines for reference. Capture a CPU profile of the realm side on base-ui-solid (AGENTS.md Vitest gotchas: --execArgv for workers; in inline-project configs set execArgv per project) and say where realm spends its extra CPU versus happy-dom on vmThreads. Prior data: t559 (080eb55, research/t559/FINDINGS.md), t564 (760a07d). Results/data to wip/perf-2-<id>. Report per-suite tables with the commits measured on. Nothing posted upstream. Overlap note: t579 (removal of reuseWorkers/isolatedFiles/maxFilesPerWorker) also edits packages/bench/src/browser-mode.ts, packages/bench/README.md and benchmarks/realworld-baselines.json; this task waits for it and rebases on main. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise). When done, report to the coordinator with mcp__claude-code-remote__send_message.",
+  "model": null,
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
