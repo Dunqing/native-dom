@@ -13,7 +13,7 @@
   "status": "running",
   "session": "session_018ogydYLqEBC69HMgAPxSX1",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t616",
   "approval": null,
   "blocked_by": null,
   "archived": false
