@@ -1,0 +1,20 @@
+{
+  "id": "t616",
+  "title": "element-web vm-pool harness fix and rerun",
+  "depends_on": [],
+  "files": [
+    "benchmarks/realworld-configs/element-web/",
+    "packages/bench/src/realworld-suites.ts (element-web entry only)",
+    "research/t616/"
+  ],
+  "brief": "On current origin/main, all three vm sides of element-web (realm --pool=vmThreads, happy-dom vmThreads, jsdom vmThreads) fail 813/813 files at load ('domhandler@6.0.1 ... seems to be an ES Module but shipped in a CommonJS package'); only native-dom default passes (t602, wip/perf-2-t602 f7a686f5e, research/t602/FINDINGS.md; the harness config is benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts plus the element-web entry in packages/bench/src/realworld-suites.ts, ~line 1135). User-approved (the user's 'yes', 2026-12-11 ~09:10 UTC, to 'Should I queue the element-web harness fix and a rerun, or leave element-web as a known vm-pool failure?'; decisions.md). Not a comparison task for the cap.\nPART 1 (fix, lands on main): fix the harness's element-web vm-pool config, likely server.deps.inline ['domhandler'] or the Vitest 5 equivalent; vm sides only unless the default side needs it too. Touch only the element-web config/entry, not other suites' configs. If further vm-context failures appear after the load fix, report them (realm exceptions) rather than fixing runtime code here. Run the AGENTS.md gate for a packages/bench change, then /code-review per the worker brief, and land on main.\nPART 2 (research, research/t616/ on wip/perf-2-t616): run element-web on the reduced plan: one eligibility run per side, then 2 interleaved timed rounds plus one A/A pair; sides: realm (native-dom --pool=vmThreads), happy-dom vmThreads, jsdom vmThreads, native-dom default. Report wall, CPU, peak PSS, pass/fail/skip counts, per-passed-test figures where the test sets differ, the commit each side was measured on, and realm exceptions (tests that pass on default but fail on realm). Label lower-confidence (default wall is ~9.6 min). If memory OOMs at default workers (as n8n did), note it and retry the vm sides at --maxWorkers=2. Release binding rebuilt and confirmed before timing (AGENTS.md); don't run timing alongside the gate. Nothing posted upstream.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise; ignore the worker template's 'already cloned' line, it is wrong here). Report to the coordinator session_018ogydaMcAAiDfc8kDoshkc.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
