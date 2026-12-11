@@ -10,6 +10,25 @@ than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`
 `realm.ts` (the per-realm runtime), `realm-gc.ts` (the memory hints) and native-core's
 `v8_hints.rs`.
 
+## Pool compatibility
+
+On Node 24.19.0 with Vitest 5.1.2, VueUse's four `useDateFormat` timezone tests
+pass on `forks` and `vmForks`. On `threads` and `vmThreads`, Vitest exposes the
+project's `test.env.TZ` to the test, but `Date` uses the timezone the process
+started with. Set `TZ` before starting Vitest when all projects use that timezone,
+or use `vmForks` for project-specific timezones.
+
+Reka UI's three Popper bundle tests select Vitest's Node environment and invoke
+Vite's config bundler inside the worker. On both VM pools the bundler rejects its
+plugin options. The same failure reproduces without a DOM.
+[Standalone pool controls](https://github.com/Dunqing/native-dom/tree/ee8e4812a/research/realm-exceptions)
+
+Directus's login tests can finish while a Vue async component is still importing its
+dependencies. Vitest 5.1.2 then tries to resolve an external module after removing the
+file's worker state. The four tests pass, but their loaders reject after the file finishes.
+The [two-file reproduction](https://github.com/Dunqing/native-dom/tree/34b266cc7/research/realm-exceptions/late-import)
+also fails on both VM pools with the node, happy-dom and jsdom environments.
+
 ## Why a realm per file
 
 Most of a small test file's time is Vitest loading its module graph again in a fresh worker

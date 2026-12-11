@@ -1841,6 +1841,12 @@ export class Window extends EventTarget {
   _installNamedPropertiesObject(global: object): () => void {
     const previous = Reflect.getPrototypeOf(global);
     const namedProperties: Record<string, unknown> = Object.create(previous);
+    // Chromium's Window inherits its interface tag. On an environment global the
+    // named properties object stands between the global and its original prototype.
+    Object.defineProperty(namedProperties, Symbol.toStringTag, {
+      configurable: true,
+      value: "Window"
+    });
     // V8 copies a fast-mode prototype's property table on every addition; deleting a
     // property first switches it to dictionary mode, where each name is cheap to add.
     namedProperties.__nativeDomDictionaryMode = true;
