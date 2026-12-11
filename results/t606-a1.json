@@ -1,0 +1,14 @@
+{
+  "task": "t606",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8f0f758db8589793003ba4a77bcee2356a7bd163",
+  "gate": "pass: full AGENTS.md gate incl. release:packages:pack and layout-gated tests, on the pre-squash tree identical to 8f0f758 (main unchanged at b3254ee, no rebase needed). native-core jobs not run: no native-core/Cargo/workspace-config change.",
+  "summary": "Cause: React scheduler queues performWorkUntilDeadline with the host setImmediate; an immediate still pending at realm teardown ran after restoreGlobals removed window (ReferenceError: window is not defined, stack Immediate.performWorkUntilDeadline -> react-dom passive-effects callback reading window.event). Fix (packages/vitest/src/node/realm.ts): realm setImmediate/clearImmediate track pending immediates; disposeRealm cancels them and later ones never run (Chromium drops a removed frame’s tasks; default pool exits the worker). Installed as a permanent accessor so Vitest’s post-setupVM `context.setImmediate = setImmediate` keeps the tracked one; fake timers replace/restore fine. Installed after the realm runtime loads so runtime-internal immediates (throwToHost, pinDocumentTime) keep Node’s; window.ts #drainAsyncTasks now uses the captured hostSetImmediate. Regression: realm-fixture e.test.js (always-pending setImmediate loop; fails with window is not defined without the fix, vmThreads and vmForks) and f.test.js (fake timers, re-assignment). Results: before fix 1 of 3 realm runs exit 1 here (t588: 5/12). After: tanstack-react-query --pool=vmThreads 36/36 runs exit 0, 447/447 each, 0 window errors, on the final code (8f0f758 tree), plus 36/36 on the first version. /code-review medium twice; all findings fixed except docs.",
+  "gotchas": [
+    "Vitest 5.1 vm worker assigns context.setImmediate/clearImmediate = Node’s after setupVM returns, overwriting environment-defined globals; use an accessor.",
+    "Follow-up (outside task files): docs/design/realm-mode.md should mention that realms cancel pending immediates at teardown, next to the FinalizationRegistry sentence.",
+    "Not covered: Node MessageChannel ports and util.promisify(setImmediate)/timers/promises from a realm are not cancelled at teardown; not seen failing."
+  ],
+  "wip_branch": "wip/perf-2-t606"
+}
