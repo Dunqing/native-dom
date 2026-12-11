@@ -1,0 +1,17 @@
+{
+  "task": "t579",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9674d95",
+  "wip_branch": "wip/perf-2-t579",
+  "gate": "pass on 9674d95 (main had no new commits since 5d2d451): cargo fmt, check (0 errors; 30 pre-existing warnings, none new), docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout build + package tests. native-core untouched, so no native-core extra jobs. /code-review medium on the full diff: 0 must-fix, 2 nits (unused bench `configs` field: fixed; generic unknown-option error for the removed names: kept, per the brief's no-shim rule). Second review on the fix diff: no findings.",
+  "summary": "Removed nativeDom()'s reuseWorkers, isolatedFiles and maxFilesPerWorker. They now throw like any unknown option. Also removed: node/reuse-pool.ts and its test and fixture, testing-library-cleanup.ts, browser/reuse.ts with its per-file module reset, the reuse inlining (own dist, Testing Library DOM, pre-bundled deps) in nativeDomBrowser(), the reset's modulesReset path (removeModuleStyles, FileReset.end's third argument) and the browser-reuse fixture and tests. The build and pack:js:check entries and the base-ui-solid-reuse bench project (ND_REUSE) are gone, and realworld-baselines.json browserMode keeps only default/Chromium fields. Docs: options, migration, agents, both READMEs, vitest-integration, code-structure, regression-ci, and AGENTS.md (two reuseWorkers gotchas removed). The design note is 'Removed: the reused-worker options' in docs/design/defaults.md, which records the user's 2026-12-11 decision and realm-per-file isolation as the replacement under study. Plain isolate: false with @native-dom/vitest/reset is kept, including nativeDom()'s server.fs.allow for its directory.",
+  "gotchas": [
+    "In a fresh container `pnpm -w test` fails in jest-environment (can't resolve @native-dom/runtime) until `pnpm -w build` has run once.",
+    "Edited files beyond the task's list because the brief's grep needed them: root README.md, root package.json (pack:js:check entries), packages/vitest/package.json (build entries), packages/vitest/src/index.test.ts, docs/design/code-structure.md, docs/design/regression-ci.md, AGENTS.md.",
+    "monitor-native-dom's browser-mode job list may still name base-ui-solid-reuse (regression-ci.md listed it); that repo wasn't touched."
+  ],
+  "known_gaps": [
+    "Users still passing the removed options get the generic 'X is not an option. Options: youngGeneration.' error, with no pointer to the removal (review nit, kept per the no-shim rule)."
+  ]
+}
