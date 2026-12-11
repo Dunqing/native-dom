@@ -1,0 +1,18 @@
+{
+  "status": "landed",
+  "sha": "e7952fae6",
+  "gate": "n/a, measurement",
+  "summary": "research/t612/FINDINGS.md on wip/perf-2-t612 (e7952fae6). Main 8f0f758db, release+layout binding rebuilt, Vuetify browser mode, 4 vCPU, 3 interleaved rounds.\nTiming medians: default 111.9 s / 218 CPU-s / 2585 MB; realm 119.3 s / 262 / 3990. Realm = wall 1.07x, CPU 1.20x, PSS 1.5x. Realm fails the default's 58 plus VConfirmEdit.\n(a) Profiled worker CPU gap +32 s (203 vs 171 s): GC +28.9 s (90%); Vue code +13.6, runtime JS +7.0, Vuetify +3.6; env setup +2.3 s (22 ms/file, 7%); module loading/evaluation -9.3 s (realm 12.2 vs default 21.4 s; dependency top-level code about 30 ms/file in realm). Re-evaluating dependencies is NOT realm's extra cost. GC pauses (unprofiled): realm 23.2 s vs default 7.5 s.\nWith realm's GC hints off: wall 106-113 s, CPU 191-211 s (faster than default) but peak 7.3-7.7 GB: the gap is the price of the memory-bar hints. Per-hint (one run each): dispose notification off -25 CPU-s/+1.9 GB; early marking and pool release off cost no CPU.\n(b) Realm: 3 workers, 4-5 live contexts each (peak 25), about 45-90 MB used heap per live context, worker used heap peaks 0.8/1.0/1.4 GB.\n(c) VConfirmEdit: Node's structuredClone inside the realm returns host-realm arrays; Vue 3.5.25 apply() sees arr.map !== realm Array.prototype.map, wraps the result in a Proxy; structuredClone(Proxy) throws DataCloneError in the watchEffect. Fix (not landed, repro-c/structured-clone-realm.patch): give copies of plain objects/arrays the realm's prototypes in structured-clone.ts restore(); all 7 VConfirmEdit tests pass with it. Should extend to Map/Set/Date/RegExp/Error and may fix svelte's state-snapshot date tests.\n(d) t611 setup work alone cannot close the gap (setup is 7% of it). Ranked: 1 retain less per context so GC marks less (t611's sharing of runtime class tables helps through allocation/live size, not setup time; share unmeasured), 2 retune the hints (dispose notification costs 25 CPU-s for 1.9 GB; bar leaves only about 300 MB under Chromium's 4289), 3 setup items (<=2.3 s of 32), 4 DONT_CONTEXTIFY for vm globals: micro 24-100x faster global reads but no whole-suite gain (117.8 vs 119.3 s), 5 slower Vue/runtime JS unexplained.",
+  "gotchas": [
+    "The board clone was needed only for reading; the work ran in a separate main checkout (nd-main) at 8f0f758db.",
+    "Vitest 5 rejects V8 flags in a threads pool's execArgv ('bug in Vitest'); use NODE_OPTIONS for flag experiments (semi-space 64: no gain).",
+    "vmThreads: --execArgv=--cpu-prof on the command line reaches workers when the config has no inline projects (Vuetify's harness config); 3 worker profiles up to 66 MB each, not committed.",
+    "Hint experiments are single runs on patched copies of the installed @native-dom/vitest dist (.D/.E/.G/.P in /tmp/native-dom-realworld); noise about +-10 CPU-s. The DONT_CONTEXTIFY runs swapped a patched Vitest chunk in and out per run (bm2.sh).",
+    "A zmicro probe spec was left in the checkout for the timing2 rounds, so those runs show 1492 tests; it passes and was removed afterwards.",
+    "Default's GC sampler undercounts: workers under 1 s write no sample (41 of 103 reported)."
+  ],
+  "wip_branch": "wip/perf-2-t612",
+  "finding": null,
+  "question": null,
+  "plan": null
+}
