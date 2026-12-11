@@ -1,0 +1,8 @@
+{
+ "status": "landed",
+ "sha": "843870e",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t600",
+ "summary": "reka-ui-core on main 8f0f758, one eligibility run per side (no timing rounds: only native-dom default passes, per brief failing sides are not timed). native-dom default PASS 7077/7169 (50 skipped): wall 166.5s (first fresh-root run, cold), CPU 429s, peak PSS 1889 MB. realm (--pool=vmThreads) FAIL 6 (7071/7169): 141.6s, CPU 429s, 3416 MB; failures = PopperContent.build x3 + Progress 'changing maximum' x3. happy-dom vmThreads FAIL 18 (6972/7169): 112.1s, CPU 251s, 6487 MB (same 6 + Drawer nested height x3, useSize x1, useDrawerVirtualKeyboard x8). jsdom vmThreads FAIL 7 (7070/7169): 205.5s, CPU 280s, 5616 MB (same 6 + agent/contract x1). Executed counts differ per side because of failures; no per-test ratios. Question for coordinator: time anyway with failures labelled (as decided for t593)? About 25 min per round, 3 rounds + A/A.",
+ "finding": "no comparison possible: 3 of 4 sides fail eligibility; the 6 shared vm failures pass on default"
+}
