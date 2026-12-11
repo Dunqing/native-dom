@@ -1,0 +1,74 @@
+{
+  "lexical": {
+    "native-dom": {
+      "pass": true,
+      "exitCode": 0,
+      "tests": {
+        "passed": 11804,
+        "failed": 0,
+        "skipped": 14,
+        "todo": 0,
+        "total": 11833
+      },
+      "unhandledErrors": false,
+      "failedTests": []
+    },
+    "realm": {
+      "pass": false,
+      "exitCode": 1,
+      "tests": {
+        "passed": 6287,
+        "failed": 5389,
+        "skipped": 14,
+        "todo": 0,
+        "total": 11705
+      },
+      "unhandledErrors": true,
+      "failedTests": [
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through clipboard copy -> paste",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through HTML export -> DOMImportExtension",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > keeps the body in HTML export when the Card is in a NodeSelection",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > does not fabricate the seeded title when importing a Card without a title wrapper",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > seeds the title slot with a bare paragraph value (no container wrapper)"
+      ]
+    },
+    "happy-dom-vm": {
+      "pass": false,
+      "exitCode": 1,
+      "tests": {
+        "passed": 6088,
+        "failed": 5284,
+        "skipped": 318,
+        "todo": 0,
+        "total": 11705
+      },
+      "unhandledErrors": false,
+      "failedTests": [
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through clipboard copy -> paste",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through HTML export -> DOMImportExtension",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > keeps the body in HTML export when the Card is in a NodeSelection",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > does not fabricate the seeded title when importing a Card without a title wrapper",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > seeds the title slot with a bare paragraph value (no container wrapper)"
+      ]
+    },
+    "jsdom-vm": {
+      "pass": false,
+      "exitCode": 1,
+      "tests": {
+        "passed": 6287,
+        "failed": 5389,
+        "skipped": 14,
+        "todo": 0,
+        "total": 11705
+      },
+      "unhandledErrors": false,
+      "failedTests": [
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through clipboard copy -> paste",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > round-trips the title slot and body children through HTML export -> DOMImportExtension",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > keeps the body in HTML export when the Card is in a NodeSelection",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > does not fabricate the seeded title when importing a Card without a title wrapper",
+        "packages/lexical-playground/__tests__/unit/CardNode.test.ts > CardNode named slots > seeds the title slot with a bare paragraph value (no container wrapper)"
+      ]
+    }
+  }
+}
