@@ -5,9 +5,9 @@
   "default_branch": "main",
   "main_at_start": "75111f1",
   "run_limit": 9,
-  "dispatcher": "session_018ogydcnsFZe9xbZgPFxTeb",
-  "pending_check": "trig_017Sh3pWVpBBYoqKXf8c3Gfb",
-  "report_session": "session_018ogydcnsFZe9xbZgPFxTeb",
+  "dispatcher": "session_018ogydcjysB5cFihG6mB2WG",
+  "pending_check": "trig_01RSRVGttVNs8mbvsN5zDvBc",
+  "report_session": "session_018ogydcjysB5cFihG6mB2WG",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
   ],
@@ -402,7 +402,7 @@
   "worker_model": "claude-opus-5-5",
   "pending_user_items": [],
   "handoff": "wip/perf-2-handoff-r10; r10 = session_018ogydaHNvHYovK72GPGQVi (succeeds r9 = session_018ogydaUKyLVjkCcDK1Lep6)",
-  "coordinator": "session_018ogydcnsFZe9xbZgPFxTeb",
+  "coordinator": "session_018ogydcjysB5cFihG6mB2WG",
   "pending_pass_work": [
     "After every comparison task (t581, t582, t583, t587-t602) has a result: add a task (opus, depends_on all of them, files packages/vitest/ and docs/) that makes realm mode (vmThreads) nativeDomBrowser()'s default pool; users opt out by setting `pool` themselves (no native-dom option; t585: realm mode is enabled by Vitest's pool vmThreads/vmForks). Condition: realm passes wherever native-dom's default mode passes; fix first or list exceptions in the brief/docs. Source: decisions.md 2026-12-11 ~07:10 UTC; realm stays opt-in until then. t580's sweep is no longer a prerequisite (decisions.md 07:31 UTC); use its result if it has landed.",
     "After t619 reports: the coordinator re-measures the Preact realm-vs-happy-dom-vm gap with t619's result (t617 a2, 1d8836c on wip/perf-2-t617: realm 6.43 s wall / 18.09 s CPU vs happy-dom vm 5.36 / 13.39; per-file setup is only ~1.3 s of the 4.7 s CPU gap) and then proposes the CPU-profile task (realm vs happy-dom on Preact) to the user. No profiling task before t619 reports. Source: decisions.md 2026-12-11 ~11:20 UTC.",
