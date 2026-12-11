@@ -1,0 +1,9 @@
+
+> @native-dom/bench@0.0.0 bench:real:raw /home/user/native-dom/packages/bench
+> tsx src/realworld.ts -- --suite=tldraw-editor --dom=happy-dom --pool=vmThreads --runs=1 --warmup=0 --json=/home/user/board/research/t590/data/r2-happy.json
+
+
+tldraw-editor [happy-dom]
+  107 known failures, skipped in every environment
+[happy-dom] run 1: exit=0 passed=1185/1289 wall=4.54s peakPss=1018MB peakProcPss=875MB duration=3.77s env=1.11s transform=261ms setup=1.27s import=2.79s tests=3.21s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /home/user/board/research/t590/data/r2-happy.json

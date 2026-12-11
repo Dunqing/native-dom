@@ -1,0 +1,117 @@
+{
+  "checkouts": {
+    "tldraw-editor": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-editor",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 5229.233644,
+      "peakPssMB": 1145.9,
+      "peakProcessPssMB": 1003,
+      "pssSamples": 11,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 1183,
+        "failed": 2,
+        "skipped": 104,
+        "todo": 0,
+        "total": 1289
+      },
+      "durationMs": 4460,
+      "transformMs": 213.67057400000135,
+      "setupMs": 1139.7995430000014,
+      "importMs": 2749.7626209999976,
+      "testsMs": 4013.383792999997,
+      "environmentMs": 2843.219351,
+      "outputTail": "\n RUN  v5.0.0 /tmp/native-dom-realworld/tldraw/packages/editor\n\n···································································································································································································································································································································································································································x·······················································x·········································································································································································································································································································································································································stdout | src/lib/license/LicenseProvider.test.tsx > LicenseProvider > creates a new license manager when the license key changes\ntldraw: you seem to be in a development environment that does not support crypto. License not verified.\nYou should check that this works in production separately.\n\n·······························································································----------------------------------------------------------------------------·····························································································································································································································----------------------------\n\n Test Files  1 failed | 60 passed | 1 skipped (62)\n      Tests  2 failed | 1183 passed | 104 skipped (1289)\n   Start at  07:59:03\n   Duration  4.46s (tests 33%, environment 23%, import 22%, worker 11%, setup 9%, transform 2%)\n\n\n[native-dom:vitest-phases] {\"files\":62,\"transformMs\":213.67057400000135,\"setupMs\":1139.7995430000014,\"importMs\":2749.7626209999976,\"testsMs\":4013.383792999997,\"environmentMs\":2843.219351}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - import \"../../internal/config/vitest/node-preset\" without a file extension (vitest.config.ts:3:24). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../internal/config/vitest/node-preset.ts:1:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts > UserPreferencesManager > constructor > should work in server environment (no window)\nTypeError: Cannot delete property 'window' of [object Window]\n ❯ src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts:142:4\n    140|   it('should work in server environment (no window)', () => {\n    141|    const originalWindow = global.window\n    142|    delete (global as any).window\n       |    ^\n    143|\n    144|    expect(() => {\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\n\n FAIL  src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts > UserPreferencesManager > edge cases and error handling > should handle empty disposables set\nTypeError: Cannot delete property 'window' of [object Window]\n ❯ src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts:674:4\n    672|    // Test in server environment where no event listeners are added\n    673|    const originalWindow = global.window\n    674|    delete (global as any).window\n       |    ^\n    675|\n    676|    userPreferencesManager = new UserPreferencesManager(mockUser, 'ligh…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts > UserPreferencesManager > constructor > should work in server environment (no window)",
+        "src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.test.ts > UserPreferencesManager > edge cases and error handling > should handle empty disposables set"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/native-dom/tmp/realworld/tldraw-editor-jsdom-1.log"
+    }
+  ],
+  "summaries": {
+    "tldraw-editor\u0000jsdom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 5229.233644,
+        "p95": 5229.233644,
+        "min": 5229.233644,
+        "max": 5229.233644
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1145.9,
+        "p95": 1145.9,
+        "min": 1145.9,
+        "max": 1145.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1003,
+        "p95": 1003,
+        "min": 1003,
+        "max": 1003
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 4460,
+        "p95": 4460,
+        "min": 4460,
+        "max": 4460
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 2843.219351,
+        "p95": 2843.219351,
+        "min": 2843.219351,
+        "max": 2843.219351
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 213.67057400000135,
+        "p95": 213.67057400000135,
+        "min": 213.67057400000135,
+        "max": 213.67057400000135
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 1139.7995430000014,
+        "p95": 1139.7995430000014,
+        "min": 1139.7995430000014,
+        "max": 1139.7995430000014
+      },
+      "importMs": {
+        "count": 1,
+        "median": 2749.7626209999976,
+        "p95": 2749.7626209999976,
+        "min": 2749.7626209999976,
+        "max": 2749.7626209999976
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 4013.383792999997,
+        "p95": 4013.383792999997,
+        "min": 4013.383792999997,
+        "max": 4013.383792999997
+      }
+    }
+  }
+}

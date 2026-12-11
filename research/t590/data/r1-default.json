@@ -1,0 +1,157 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 17865520,
+    "profile": "release",
+    "features": [
+      "stylo"
+    ],
+    "commit": "b3254ee0e67f46c6fceed6f2c97c12766458deed",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "tldraw-editor": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-editor",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 11808.382336,
+      "peakPssMB": 604.1,
+      "peakProcessPssMB": 461.3,
+      "pssSamples": 24,
+      "tests": {
+        "passed": 1185,
+        "failed": 0,
+        "skipped": 104,
+        "todo": 0,
+        "total": 1289
+      },
+      "durationMs": 11050,
+      "transformMs": 3402.2093180000033,
+      "setupMs": 4884.61990899999,
+      "importMs": 9062.455902000009,
+      "testsMs": 3764.407519999997,
+      "environmentMs": 3231.1959539999925,
+      "nativeDomSetupCount": 62,
+      "nativeDomSetupMs": 626.9828029999877,
+      "nativeDomPopulateGlobalMs": 187.40609000000308,
+      "nativeDomCreateWindowMs": 264.90642199999957,
+      "nativeDomHostCompatMs": 11.686887999998135,
+      "outputTail": "             learn more: https://vitest.dev/guide/improving-performance#test-isolation\n\n\n[native-dom:vitest-phases] {\"files\":62,\"transformMs\":3402.2093180000033,\"setupMs\":4884.61990899999,\"importMs\":9062.455902000009,\"testsMs\":3764.407519999997,\"environmentMs\":3231.1959539999925}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - import \"../../internal/config/vitest/node-preset\" without a file extension (vitest.config.ts:3:24). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../internal/config/vitest/node-preset.ts:1:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":4.730027000000007,\"captureHostCompatMs\":0.06967099999997117,\"installHostCompatMs\":0.10162800000000516,\"populateGlobalMs\":2.5187970000000064,\"installEventTargetMs\":0.5401229999999941,\"totalMs\":11.160982999999987,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":26.718161000000066,\"captureHostCompatMs\":0.10727000000008502,\"installHostCompatMs\":0.12755800000002182,\"populateGlobalMs\":2.87179100000003,\"installEventTargetMs\":0.5942270000000462,\"totalMs\":32.01217900000006,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":21.897114999999985,\"captureHostCompatMs\":0.0730670000000373,\"installHostCompatMs\":0.09822799999994913,\"populateGlobalMs\":2.1012699999999995,\"installEventTargetMs\":0.5163579999999683,\"totalMs\":26.082314999999994,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.7263560000001235,\"captureHostCompatMs\":0.05540100000007442,\"installHostCompatMs\":0.08948800000007395,\"populateGlobalMs\":2.032909000000018,\"installEventTargetMs\":2.1436969999999747,\"totalMs\":7.734849999999824,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.0871099999999387,\"captureHostCompatMs\":0.11284099999988939,\"installHostCompatMs\":0.144273000000112,\"populateGlobalMs\":2.6766700000000583,\"installEventTargetMs\":2.114508999999998,\"totalMs\":9.109846000000061,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.9805129999999735,\"captureHostCompatMs\":0.07155199999988326,\"installHostCompatMs\":0.07969099999991158,\"populateGlobalMs\":2.2868929999999636,\"installEventTargetMs\":0.5695960000002742,\"totalMs\":6.704009000000042,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":7.145582999999988,\"captureHostCompatMs\":0.05498199999965436,\"installHostCompatMs\":0.10434799999984534,\"populateGlobalMs\":2.0258179999996173,\"installEventTargetMs\":0.49458000000004176,\"totalMs\":10.69922299999962,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.8596050000001014,\"captureHostCompatMs\":0.050965999999789346,\"installHostCompatMs\":0.08543599999984508,\"populateGlobalMs\":1.9587440000000242,\"installEventTargetMs\":0.4384930000001077,\"totalMs\":6.12402800000018,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":7.199236999999812,\"captureHostCompatMs\":0.05637299999989409,\"installHostCompatMs\":0.12587400000029447,\"populateGlobalMs\":1.978280999999697,\"installEventTargetMs\":4.5612019999998665,\"totalMs\":14.676507000000129,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.6811659999998483,\"captureHostCompatMs\":0.05324900000005073,\"installHostCompatMs\":0.08671099999992293,\"populateGlobalMs\":2.973380000000361,\"installEventTargetMs\":5.915238000000045,\"totalMs\":12.491723999999977,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.3772579999999834,\"captureHostCompatMs\":0.057467000000087864,\"installHostCompatMs\":0.0973479999997835,\"populateGlobalMs\":10.331352000000152,\"installEventTargetMs\":0.5742890000001353,\"totalMs\":15.472961999999825,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.3595220000001973,\"captureHostCompatMs\":0.07563799999979892,\"installHostCompatMs\":0.11684699999977965,\"populateGlobalMs\":2.232242999999926,\"installEventTargetMs\":0.47137400000019625,\"totalMs\":7.141529999999875,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.650268000000324,\"captureHostCompatMs\":0.05205599999999322,\"installHostCompatMs\":0.08811699999978373,\"populateGlobalMs\":3.878234999999677,\"installEventTargetMs\":0.3971829999995862,\"totalMs\":7.865499999999884,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.1284230000001116,\"captureHostCompatMs\":0.054887999999664316,\"installHostCompatMs\":0.09220000000004802,\"populateGlobalMs\":3.397667999999612,\"installEventTargetMs\":0.4741119999998773,\"totalMs\":7.951448999999229,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.957854000000225,\"captureHostCompatMs\":0.05245100000047387,\"installHostCompatMs\":0.08388099999956466,\"populateGlobalMs\":1.9056860000000597,\"installEventTargetMs\":0.40349000000060187,\"totalMs\":6.17411600000014,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":6.875544999999875,\"captureHostCompatMs\":0.06047000000035041,\"installHostCompatMs\":0.11167599999953381,\"populateGlobalMs\":2.338477999999668,\"installEventTargetMs\":0.44577599999956874,\"totalMs\":10.666987999999947,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.060171000000082,\"captureHostCompatMs\":0.0705099999995582,\"installHostCompatMs\":0.11585599999943952,\"populateGlobalMs\":2.273149999999987,\"installEventTargetMs\":0.4360449999994671,\"totalMs\":19.448221999999987,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.505112000000736,\"captureHostCompatMs\":0.048910000000432774,\"installHostCompatMs\":0.08861900000010792,\"populateGlobalMs\":10.50996000000032,\"installEventTargetMs\":0.44319999999970605,\"totalMs\":14.348493000000417,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.7216600000001563,\"captureHostCompatMs\":0.0510839999997188,\"installHostCompatMs\":0.09099100000003091,\"populateGlobalMs\":2.0809420000005048,\"installEventTargetMs\":0.4201389999998355,\"totalMs\":6.1505919999999605,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.740890000000036,\"captureHostCompatMs\":0.05965199999991455,\"installHostCompatMs\":0.1229750000002241,\"populateGlobalMs\":2.3263289999995322,\"installEventTargetMs\":3.251795000000129,\"totalMs\":9.38994399999956,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.140548999999737,\"captureHostCompatMs\":0.06993099999999686,\"installHostCompatMs\":0.09117500000047585,\"populateGlobalMs\":6.264811000000009,\"installEventTargetMs\":0.6182390000003579,\"totalMs\":11.055249000000003,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.030475999999908,\"captureHostCompatMs\":0.061717000000498956,\"installHostCompatMs\":0.09949499999947875,\"populateGlobalMs\":2.2074729999994815,\"installEventTargetMs\":0.5412080000005517,\"totalMs\":6.873791999999412,\"hostCompatKeys\":25,\"globalKeys\":623}\nstderr | src/lib/exports/FontEmbedder.test.ts > FontEmbedder > embeds every family in a font-family list, even when an earlier one was already seen\nTypeError: response.blob is not a function\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:30:56\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:14:18\nTypeError: response.blob is not a function\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:30:56\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:14:18\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.639129000000139,\"captureHostCompatMs\":0.113058999999339,\"installHostCompatMs\":0.18944199999987177,\"populateGlobalMs\":4.033696999999847,\"installEventTargetMs\":2.704467999999906,\"totalMs\":11.629194000000098,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.2566679999999906,\"captureHostCompatMs\":0.1105200000001787,\"installHostCompatMs\":0.13491499999963708,\"populateGlobalMs\":4.572277000000213,\"installEventTargetMs\":0.4575589999994918,\"totalMs\":9.551739999999882,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":4.0117159999999785,\"captureHostCompatMs\":0.07033600000067963,\"installHostCompatMs\":0.10043300000052113,\"populateGlobalMs\":2.3510970000006637,\"installEventTargetMs\":2.2785009999997783,\"totalMs\":9.616750999999567,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.9855319999996937,\"captureHostCompatMs\":0.054380000000492146,\"installHostCompatMs\":0.08984899999995832,\"populateGlobalMs\":2.0028400000001056,\"installEventTargetMs\":0.7213699999992969,\"totalMs\":6.728527000000213,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.005986000000121,\"captureHostCompatMs\":0.05112399999961781,\"installHostCompatMs\":0.1051580000003014,\"populateGlobalMs\":2.6830939999999828,\"installEventTargetMs\":0.6777879999999641,\"totalMs\":7.399454999999762,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":7.0503340000004755,\"captureHostCompatMs\":0.07753800000045885,\"installHostCompatMs\":0.13708000000042375,\"populateGlobalMs\":2.065896000000066,\"installEventTargetMs\":4.818122000000585,\"totalMs\":15.140003999999863,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.8144189999993614,\"captureHostCompatMs\":0.05181499999980588,\"installHostCompatMs\":0.1282710000004954,\"populateGlobalMs\":2.2230639999997948,\"installEventTargetMs\":2.7250489999996717,\"totalMs\":8.913607000000411,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.380127999999786,\"captureHostCompatMs\":0.11377400000037596,\"installHostCompatMs\":0.16488499999923079,\"populateGlobalMs\":2.703599999999824,\"installEventTargetMs\":0.6316189999997732,\"totalMs\":7.983220999999503,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":4.062973999999485,\"captureHostCompatMs\":0.09206899999935558,\"installHostCompatMs\":0.17375799999990704,\"populateGlobalMs\":2.377556999999797,\"installEventTargetMs\":0.537956000000122,\"totalMs\":8.12999200000013,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":6.559291000000485,\"captureHostCompatMs\":0.08943600000020524,\"installHostCompatMs\":0.1492500000003929,\"populateGlobalMs\":2.403056000000106,\"installEventTargetMs\":2.206622000000607,\"totalMs\":14.185097999999925,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.227077000000463,\"captureHostCompatMs\":0.05476799999996729,\"installHostCompatMs\":0.09027399999922636,\"populateGlobalMs\":2.1500710000000254,\"installEventTargetMs\":0.4167310000002544,\"totalMs\":6.823875000000044,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.882411000000502,\"captureHostCompatMs\":0.05258499999945343,\"installHostCompatMs\":0.11221999999997934,\"populateGlobalMs\":2.6307040000001507,\"installEventTargetMs\":1.7584870000000592,\"totalMs\":8.390336999999818,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.033227999999326,\"captureHostCompatMs\":0.060451000000284694,\"installHostCompatMs\":0.11435100000016973,\"populateGlobalMs\":2.0563670000001366,\"installEventTargetMs\":0.5077289999999266,\"totalMs\":6.579362000000401,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.399731999999858,\"captureHostCompatMs\":0.06275800000003073,\"installHostCompatMs\":0.201666999999361,\"populateGlobalMs\":2.3301199999996243,\"installEventTargetMs\":0.45892100000037317,\"totalMs\":7.344019000000117,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":5.072562999999718,\"captureHostCompatMs\":0.07534599999962666,\"installHostCompatMs\":0.15637600000081875,\"populateGlobalMs\":2.391096999999718,\"installEventTargetMs\":2.6031480000001466,\"totalMs\":11.49306499999966,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.4981950000001234,\"captureHostCompatMs\":0.0605359999999564,\"installHostCompatMs\":0.09122600000046077,\"populateGlobalMs\":3.7522460000000137,\"installEventTargetMs\":0.4416000000001077,\"totalMs\":9.242940999999519,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.1178510000008828,\"captureHostCompatMs\":0.07038199999988137,\"installHostCompatMs\":0.09661600000072212,\"populateGlobalMs\":2.4575349999995524,\"installEventTargetMs\":2.5178089999990334,\"totalMs\":9.145266999999876,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":4.25705299999936,\"captureHostCompatMs\":0.0681800000002113,\"installHostCompatMs\":0.1311939999995957,\"populateGlobalMs\":2.215168000000631,\"installEventTargetMs\":7.2120579999991605,\"totalMs\":14.800208000000566,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.8887789999989764,\"captureHostCompatMs\":0.07649300000048243,\"installHostCompatMs\":0.12102300000151445,\"populateGlobalMs\":2.7054390000012063,\"installEventTargetMs\":0.5518080000001646,\"totalMs\":8.377599000001283,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.5875249999990046,\"captureHostCompatMs\":0.056023999999524676,\"installHostCompatMs\":0.09812000000056287,\"populateGlobalMs\":4.658448000000135,\"installEventTargetMs\":0.405640000000858,\"totalMs\":9.578005999999732,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.9588350000012724,\"captureHostCompatMs\":0.05641299999842886,\"installHostCompatMs\":0.09366500000032829,\"populateGlobalMs\":2.2652840000009746,\"installEventTargetMs\":0.6764489999986836,\"totalMs\":7.014248999999836,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.2631639999999607,\"captureHostCompatMs\":0.07741600000008475,\"installHostCompatMs\":0.1412080000009155,\"populateGlobalMs\":2.2897350000002916,\"installEventTargetMs\":4.051813000000038,\"totalMs\":11.35468899999978,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":5.302052000000913,\"captureHostCompatMs\":0.11599000000023807,\"installHostCompatMs\":0.17830899999898975,\"populateGlobalMs\":3.4522240000005695,\"installEventTargetMs\":2.5121930000004795,\"totalMs\":12.596039000000019,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.141723999999158,\"captureHostCompatMs\":0.05363299999953597,\"installHostCompatMs\":0.142308000000412,\"populateGlobalMs\":2.4620259999992413,\"installEventTargetMs\":0.6009250000006432,\"totalMs\":7.4076270000005024,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.99051899999904,\"captureHostCompatMs\":0.1061729999983072,\"installHostCompatMs\":0.11772999999993772,\"populateGlobalMs\":4.065134000000398,\"installEventTargetMs\":0.4436200000000099,\"totalMs\":9.799038999999539,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.606143000000884,\"captureHostCompatMs\":0.08882099999937054,\"installHostCompatMs\":0.10016200000063691,\"populateGlobalMs\":4.181051999999909,\"installEventTargetMs\":0.5944549999985611,\"totalMs\":9.528097999998863,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.4420810000010533,\"captureHostCompatMs\":0.06093200000032084,\"installHostCompatMs\":0.08763999999973748,\"populateGlobalMs\":4.238714999999502,\"installEventTargetMs\":0.48300100000051316,\"totalMs\":9.116412999999739,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.3673479999997653,\"captureHostCompatMs\":0.09342799999831186,\"installHostCompatMs\":0.13441099999909056,\"populateGlobalMs\":2.874769000000015,\"installEventTargetMs\":0.6036309999999503,\"totalMs\":8.267613999998503,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.8152570000002015,\"captureHostCompatMs\":0.053968000000168104,\"installHostCompatMs\":0.15575299999909475,\"populateGlobalMs\":2.1980579999999463,\"installEventTargetMs\":5.050649999999223,\"totalMs\":11.083710999999312,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":4.099958000000697,\"captureHostCompatMs\":0.05453099999976985,\"installHostCompatMs\":0.12762900000052468,\"populateGlobalMs\":2.0660269999989396,\"installEventTargetMs\":0.637033999999403,\"totalMs\":8.01008499999989,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.4418659999992087,\"captureHostCompatMs\":0.0689219999985653,\"installHostCompatMs\":0.13287300000047253,\"populateGlobalMs\":2.203192000000854,\"installEventTargetMs\":2.1749330000002374,\"totalMs\":8.824313000000984,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.078865000001315,\"captureHostCompatMs\":0.05478000000039174,\"installHostCompatMs\":0.10800800000106392,\"populateGlobalMs\":3.7385040000008303,\"installEventTargetMs\":0.5422120000002906,\"totalMs\":8.275880999999572,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.0044099999995524,\"captureHostCompatMs\":0.09684500000003027,\"installHostCompatMs\":0.1351200000008248,\"populateGlobalMs\":5.6039679999994405,\"installEventTargetMs\":0.4779020000005403,\"totalMs\":10.191412999998647,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.7605379999986326,\"captureHostCompatMs\":0.07299200000124983,\"installHostCompatMs\":0.1006600000000617,\"populateGlobalMs\":2.3327290000015637,\"installEventTargetMs\":0.4978309999987687,\"totalMs\":6.520006999999168,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.708531000000221,\"captureHostCompatMs\":0.07468500000140921,\"installHostCompatMs\":0.26004899999861664,\"populateGlobalMs\":3.894607999998698,\"installEventTargetMs\":0.44784400000025926,\"totalMs\":9.185787999998865,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.7386660000011034,\"captureHostCompatMs\":0.05933499999991909,\"installHostCompatMs\":0.0941450000009354,\"populateGlobalMs\":2.301891999999498,\"installEventTargetMs\":0.5014220000011846,\"totalMs\":6.530107000000498,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.7037970000001224,\"captureHostCompatMs\":0.06669399999918824,\"installHostCompatMs\":0.094068000000334,\"populateGlobalMs\":2.184288000000379,\"installEventTargetMs\":0.5043819999991683,\"totalMs\":6.433616999998776,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":2.9215259999982663,\"captureHostCompatMs\":0.05278499999985797,\"installHostCompatMs\":0.09804200000144192,\"populateGlobalMs\":2.2763539999996283,\"installEventTargetMs\":0.4897320000000036,\"totalMs\":6.625915999999052,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.0734659999998257,\"captureHostCompatMs\":0.06514599999900383,\"installHostCompatMs\":0.09215600000061386,\"populateGlobalMs\":2.3415940000013507,\"installEventTargetMs\":4.972577999998975,\"totalMs\":11.367033999998966,\"hostCompatKeys\":25,\"globalKeys\":623}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":5501,\"createWindowMs\":3.184483999999429,\"captureHostCompatMs\":0.06301799999891955,\"installHostCompatMs\":0.1462019999999029,\"populateGlobalMs\":2.5016840000007505,\"installEventTargetMs\":1.7418529999995371,\"totalMs\":8.46439399999872,\"hostCompatKeys\":25,\"globalKeys\":623}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tldraw-editor\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 11808.382336,
+        "p95": 11808.382336,
+        "min": 11808.382336,
+        "max": 11808.382336
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 604.1,
+        "p95": 604.1,
+        "min": 604.1,
+        "max": 604.1
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 461.3,
+        "p95": 461.3,
+        "min": 461.3,
+        "max": 461.3
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 11050,
+        "p95": 11050,
+        "min": 11050,
+        "max": 11050
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 3231.1959539999925,
+        "p95": 3231.1959539999925,
+        "min": 3231.1959539999925,
+        "max": 3231.1959539999925
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 3402.2093180000033,
+        "p95": 3402.2093180000033,
+        "min": 3402.2093180000033,
+        "max": 3402.2093180000033
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 4884.61990899999,
+        "p95": 4884.61990899999,
+        "min": 4884.61990899999,
+        "max": 4884.61990899999
+      },
+      "importMs": {
+        "count": 1,
+        "median": 9062.455902000009,
+        "p95": 9062.455902000009,
+        "min": 9062.455902000009,
+        "max": 9062.455902000009
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 3764.407519999997,
+        "p95": 3764.407519999997,
+        "min": 3764.407519999997,
+        "max": 3764.407519999997
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 62,
+        "p95": 62,
+        "min": 62,
+        "max": 62
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 626.9828029999877,
+        "p95": 626.9828029999877,
+        "min": 626.9828029999877,
+        "max": 626.9828029999877
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 187.40609000000308,
+        "p95": 187.40609000000308,
+        "min": 187.40609000000308,
+        "max": 187.40609000000308
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 264.90642199999957,
+        "p95": 264.90642199999957,
+        "min": 264.90642199999957,
+        "max": 264.90642199999957
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 11.686887999998135,
+        "p95": 11.686887999998135,
+        "min": 11.686887999998135,
+        "max": 11.686887999998135
+      }
+    }
+  }
+}

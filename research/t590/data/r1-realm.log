@@ -1,0 +1,10 @@
+
+> @native-dom/bench@0.0.0 bench:real:raw /home/user/native-dom/packages/bench
+> tsx src/realworld.ts -- --suite=tldraw-editor --dom=native-dom --pool=vmThreads --runs=1 --warmup=0 --json=/home/user/board/research/t590/data/r1-realm.json
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, b3254ee0e6)
+
+tldraw-editor [native-dom]
+  104 known failures, skipped in every environment
+[native-dom] run 1: exit=0 passed=1185/1289 wall=4.90s peakPss=962MB peakProcPss=819MB duration=4.16s env=1.76s transform=342ms setup=1.23s import=2.84s tests=3.24s ndSetups=62 ndSetup=448ms ndPopulate=161ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/board/research/t590/data/r1-realm.json

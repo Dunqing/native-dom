@@ -1,0 +1,13 @@
+{
+ "status": "landed",
+ "sha": "2444c47",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t590",
+ "summary": "tldraw-editor on main b3254ee0e, median of 3 interleaved rounds (first fresh-root run discarded): realm 5.14s wall (A/A 4.93s), CPU 15.1s, 945 MB PSS; native-dom default 11.64s, 35.8s CPU, 557 MB; happy-dom vmThreads 4.46s, 12.9s CPU, 1043 MB. All 1185/1289 (happy-dom skips 3 more known failures). Realm 2.3x faster than default but happy-dom vm is ~13% faster than realm. jsdom vmThreads fails 2 tests (UserPreferencesManager 'Cannot delete property window of [object Window]'), untimed.",
+ "gotchas": [
+  "bench:real:install needed before bench:real:raw in a fresh container",
+  "CPU is bash time over the whole harness process tree, not --own-cost",
+  "--pool is per invocation, so rounds were interleaved by separate runs"
+ ],
+ "finding": "realm beats default 2.3x but not happy-dom vmThreads on tldraw-editor; jsdom vm fails 2 tests"
+}
