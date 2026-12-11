@@ -364,5 +364,13 @@
   "worker_model": "claude-opus-5-5",
   "pending_user_items": [],
   "handoff": "wip/perf-2-handoff-r10; r10 = session_018ogydaHNvHYovK72GPGQVi (succeeds r9 = session_018ogydaUKyLVjkCcDK1Lep6)",
-  "coordinator": "session_018ogydcmG2BaYFU955XBCcJ"
+  "coordinator": "session_018ogydcmG2BaYFU955XBCcJ",
+  "pending_pass_work": [
+    "After t580 lands (results/t580-a1.json lists the eligible suites): add one task per eligible suite not yet covered by t581 (base-ui-solid), t582 (Preact), t583 (VueUse): id next free after t583, model sonnet, depends_on [t580], files research/<id>/, title '🛠️ native-dom <id> realm vs vm pools: <suite>', brief shaped like t582 with that suite's Chromium baseline if known. Concurrency: at most 4 of these comparison tasks (t581-t583 and the new ones) run at once (decisions.md 2026-12-11 ~04:20 UTC); the global run_limit stays 9, so the pass starts them in queue_order and holds the rest todo while 4 comparison tasks are running. Append the new ids to queue_order."
+  ],
+  "comparison_concurrency": {
+    "tasks": "t581 t582 t583 and the per-suite tasks added after t580",
+    "max_running": 4,
+    "note": "global run_limit unchanged (9)"
+  }
 }
