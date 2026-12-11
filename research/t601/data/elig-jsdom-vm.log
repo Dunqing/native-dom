@@ -1,0 +1,9 @@
+
+directus [jsdom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
+  115 known failures, skipped in every environment
+[jsdom] run 1: exit=0 passed=118746/118906 wall=79.02s peakPss=9407MB peakProcPss=9287MB duration=73.96s env=8.50s transform=10.22s setup=0ms import=112.53s tests=71.20s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /home/user/out/elig-jsdom-vm.json

@@ -1,0 +1,413 @@
+
+> @native-dom/bench@0.0.0 bench:real /home/user/nd-main/packages/bench
+> pnpm run bench:real:prepare && tsx src/realworld.ts -- --suite=directus --dom=native-dom --pool=vmThreads --runs=1 --warmup=0 --json=/home/user/out/elig-realm.json
+
+
+> @native-dom/bench@0.0.0 bench:real:prepare /home/user/nd-main/packages/bench
+> vp run --filter @native-dom/native-core build:native && vp run --filter @native-dom/runtime build && vp run --filter @native-dom/vitest build && tsx src/realworld-install.ts
+
+~/packages/native-core$ napi build --platform --release ⊘ cache disabled
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling stable_deref_trait v1.2.1
+   Compiling siphasher v1.0.3
+   Compiling fastrand v2.4.1
+   Compiling phf_shared v0.14.0
+   Compiling serde_core v1.0.228
+   Compiling phf_generator v0.14.0
+   Compiling smallvec v1.15.1
+   Compiling serde v1.0.228
+   Compiling libc v0.2.186
+   Compiling cfg-if v1.0.4
+   Compiling scopeguard v1.2.0
+   Compiling parking_lot_core v0.9.12
+   Compiling syn v2.0.117
+   Compiling syn v3.0.10
+   Compiling writeable v0.6.4
+   Compiling lock_api v0.4.14
+   Compiling new_debug_unreachable v1.0.6
+   Compiling parking_lot v0.12.5
+   Compiling litemap v0.8.3
+   Compiling precomputed-hash v0.1.1
+   Compiling string_cache_codegen v0.11.2
+   Compiling fnv v1.0.7
+   Compiling ident_case v1.0.1
+   Compiling utf_types v1.0.0
+   Compiling autocfg v1.5.1
+   Compiling utf8_iter v1.1.0
+   Compiling num-traits v0.2.19
+   Compiling icu_properties_data v2.4.0
+   Compiling rustversion v1.0.23
+   Compiling dtoa v1.0.11
+   Compiling darling_core v0.20.11
+   Compiling synstructure v0.13.2
+   Compiling synstructure v0.14.0
+   Compiling equivalent v1.0.3
+   Compiling itoa v1.0.19
+   Compiling allocator-api2 v0.2.21
+   Compiling serde_derive v1.0.228
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling phf_macros v0.14.0
+   Compiling zerotrie v0.2.5
+   Compiling zerovec v0.11.9
+   Compiling phf v0.14.0
+   Compiling darling_macro v0.20.11
+   Compiling icu_normalizer_data v2.4.0
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling tinystr v0.8.5
+   Compiling string_cache v0.11.0
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling darling v0.20.11
+   Compiling cssparser-macros v0.7.1
+   Compiling dtoa-short v0.3.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling log v0.4.29
+   Compiling cssparser v0.38.0
+   Compiling icu_provider v2.4.0
+   Compiling servo_arc v0.6.0
+   Compiling thin-vec v0.2.21
+   Compiling derive_more-impl v2.1.1
+   Compiling phf_codegen v0.14.0
+   Compiling rustc-hash v2.1.2
+   Compiling crossbeam-epoch v0.9.21
+   Compiling rayon-core v1.13.0
+   Compiling bitflags v2.11.1
+   Compiling winnow v1.0.5
+   Compiling find-msvc-tools v0.1.15
+   Compiling smallbitvec v2.6.1
+   Compiling shlex v2.0.1
+   Compiling to_shmem v0.8.0
+   Compiling cc v1.10.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling derive_more v2.1.1
+   Compiling web_atoms v0.3.0
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling to_shmem_derive v0.3.0
+   Compiling futures-core v0.3.32
+   Compiling same-file v1.0.6
+   Compiling libm v0.2.16
+   Compiling crossbeam-deque v0.8.8
+   Compiling futures-sink v0.3.32
+   Compiling memchr v2.8.0
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling napi-build v2.7.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling futures-channel v0.3.32
+   Compiling walkdir v2.5.1
+   Compiling selectors v0.43.0
+   Compiling idna_adapter v1.2.2
+   Compiling cmake v0.1.58
+   Compiling euclid v0.22.14
+   Compiling app_units v0.7.8
+   Compiling futures-macro v0.3.32
+   Compiling stylo_atoms v0.24.0
+   Compiling futures-task v0.3.32
+   Compiling icu_segmenter_data v2.4.0
+   Compiling pin-project-lite v0.2.17
+   Compiling slab v0.4.12
+   Compiling percent-encoding v2.3.2
+   Compiling futures-io v0.3.32
+   Compiling void v1.0.2
+   Compiling futures-util v0.3.32
+   Compiling form_urlencoded v1.2.3
+   Compiling stylo v0.24.0
+   Compiling stylo_malloc_size_of v0.24.0
+   Compiling libmimalloc-sys2 v0.1.66
+   Compiling stylo_static_prefs v0.24.0
+   Compiling idna v1.1.0
+   Compiling encoding_rs v0.8.44
+   Compiling utf-8 v0.7.6
+   Compiling unicode-segmentation v1.13.2
+   Compiling either v1.19.0
+   Compiling napi-sys v3.4.1
+   Compiling core_maths v0.1.1
+   Compiling convert_case v0.11.0
+   Compiling tendril v0.5.0
+   Compiling icu_locale_fallback v2.4.0
+   Compiling url v2.5.9
+   Compiling futures-executor v0.3.32
+   Compiling napi v3.10.5
+   Compiling malloc_size_of_derive v0.1.3
+   Compiling libloading v0.9.0
+   Compiling simdutf8 v0.1.5
+   Compiling static_assertions v1.1.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling rand_core v0.6.4
+   Compiling semver v1.0.28
+   Compiling arrayvec v0.7.8
+   Compiling core_detect v1.0.0
+   Compiling heck v0.5.0
+   Compiling uluru v3.1.0
+   Compiling napi-derive-backend v5.1.2
+   Compiling strum_macros v0.28.0
+   Compiling rand v0.8.8
+   Compiling stylo_traits v0.24.0
+   Compiling icu_segmenter v2.4.0
+   Compiling rayon v1.12.0
+   Compiling futures v0.3.32
+   Compiling markup5ever v0.40.0
+   Compiling itertools v0.14.0
+   Compiling stylo_dom v0.24.0
+   Compiling native_dom_native_core v0.0.11-next.1 (/home/user/nd-main/packages/native-core)
+   Compiling castaway v0.2.4
+   Compiling num-integer v0.1.47
+   Compiling stylo_derive v0.24.0
+   Compiling indexmap v2.14.2
+   Compiling num-derive v0.4.2
+   Compiling num_cpus v1.17.0
+   Compiling ctor v1.0.14
+   Compiling ryu v1.0.23
+   Compiling atomic_refcell v0.1.14
+   Compiling strum v0.28.0
+   Compiling byteorder v1.5.0
+   Compiling nohash-hasher v0.2.0
+   Compiling mime v0.3.18
+   Compiling mimalloc-safe v0.1.70
+   Compiling compact_str v0.9.1
+   Compiling napi-derive v3.5.10
+   Compiling html5ever v0.40.1
+warning: method `viewport` is never used
+   --> packages/native-core/src/stylo/engine/mod.rs:319:12
+    |
+154 | impl StyleEngine {
+    | ---------------- method in this implementation
+...
+319 |     pub fn viewport(&self) -> (u32, u32) {
+    |            ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_editing_host` is never used
+    --> packages/native-core/src/stylo/forms.rs:1015:15
+     |
+1015 | pub(crate) fn is_editing_host(store: &DocumentStore, id: NodeId) -> bool {
+     |               ^^^^^^^^^^^^^^^
+
+warning: `native_dom_native_core` (lib) generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 2m 35s
+
+~/packages/runtime$ vp pack src/index.ts src/register.ts src/internal.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/register.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ dist/index.js                              8.08 kB │ gzip:  2.61 kB
+ℹ dist/internal.js                           0.99 kB │ gzip:  0.39 kB
+ℹ dist/register.js                           0.11 kB │ gzip:  0.11 kB
+ℹ dist/src-LCIdk1nO.js.map                   3.31 MB
+ℹ dist/src-LCIdk1nO.js                       1.62 MB
+ℹ dist/index-CcuH8Xti.d.ts.map              56.37 kB │ gzip: 15.46 kB
+ℹ dist/register-globals-l7WBrtwp.js.map     33.48 kB │ gzip:  9.24 kB
+ℹ dist/register-globals-l7WBrtwp.js         19.74 kB │ gzip:  5.93 kB
+ℹ dist/internal.d.ts.map                     0.54 kB │ gzip:  0.32 kB
+ℹ dist/register-globals-BYJmt5Vi.d.ts.map    0.38 kB │ gzip:  0.25 kB
+ℹ dist/index.d.ts                           16.88 kB │ gzip:  4.48 kB
+ℹ dist/internal.d.ts                         4.13 kB │ gzip:  1.81 kB
+ℹ dist/register.d.ts                         0.20 kB │ gzip:  0.14 kB
+ℹ dist/index-CcuH8Xti.d.ts                 264.95 kB │ gzip: 61.28 kB
+ℹ dist/register-globals-BYJmt5Vi.d.ts       10.67 kB │ gzip:  3.57 kB
+ℹ 15 files, total: 5.35 MB
+[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 5.0s of this 5.7s build (89%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin rolldown-plugin-dts:generate load (72%, 4.1s, 93 calls)
+  - plugin tsdown:deps resolveId (35%, 2.0s, 24 calls)
+These rows add up to more than the total. Callbacks can overlap, so the same time counts for more than one row.
+2 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin rolldown-plugin-dts:resolver resolveId (896 calls)
+  - plugin rolldown-plugin-dts:fake-js transform (93 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+
+✔ Build complete in 5940ms
+
+~/packages/runtime$ node build/script-bundle.mjs ⊘ cache disabled
+
+---
+vp run: 2/2 successful. (Run `vp run --last-details` for full details)
+~/packages/vitest$ vp pack src/index.ts src/reset.ts src/config.ts src/internal.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/reset.ts, src/config.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ dist/config.js                          4.61 kB │ gzip:  1.82 kB
+ℹ dist/internal.js                        0.38 kB │ gzip:  0.20 kB
+ℹ dist/reset.js                           0.19 kB │ gzip:  0.16 kB
+ℹ dist/index.js                           0.08 kB │ gzip:  0.08 kB
+ℹ dist/environment-B9Czcqhq.js.map       97.86 kB │ gzip: 27.56 kB
+ℹ dist/environment-B9Czcqhq.js           45.75 kB │ gzip: 13.36 kB
+ℹ dist/config.js.map                      9.01 kB │ gzip:  3.38 kB
+ℹ dist/file-reset-CH20YrL_.js.map         2.38 kB │ gzip:  1.17 kB
+ℹ dist/young-generation-DuXf3nvR.js.map   1.31 kB │ gzip:  0.76 kB
+ℹ dist/young-generation-DuXf3nvR.js       0.95 kB │ gzip:  0.56 kB
+ℹ dist/file-reset-CH20YrL_.js             0.85 kB │ gzip:  0.48 kB
+ℹ dist/reset.js.map                       0.51 kB │ gzip:  0.33 kB
+ℹ dist/environment-1LkvY8V5.d.ts.map      0.29 kB │ gzip:  0.23 kB
+ℹ dist/internal.d.ts.map                  0.29 kB │ gzip:  0.22 kB
+ℹ dist/config.d.ts.map                    0.14 kB │ gzip:  0.13 kB
+ℹ dist/internal.d.ts                      1.92 kB │ gzip:  0.96 kB
+ℹ dist/config.d.ts                        0.96 kB │ gzip:  0.55 kB
+ℹ dist/index.d.ts                         0.11 kB │ gzip:  0.09 kB
+ℹ dist/reset.d.ts                         0.01 kB │ gzip:  0.03 kB
+ℹ dist/environment-1LkvY8V5.d.ts          1.44 kB │ gzip:  0.75 kB
+ℹ 20 files, total: 169.02 kB
+✔ Build complete in 2111ms
+
+~/packages/vitest$ vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/fetch-ahead.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser --no-sourcemap --no-dts.sourcemap ⊘ cache disabled
+ℹ entry: src/browser/index.ts, src/browser/runner-state.ts, src/browser/context.ts, src/browser/setup.ts, src/browser/fetch-ahead.ts, src/browser/commands.ts, src/browser/commands-public.ts, src/browser/internal-browser.ts, src/browser/locators.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ dist/browser/index.js                      19.50 kB │ gzip:  6.24 kB
+ℹ dist/browser/context.js                     2.74 kB │ gzip:  1.19 kB
+ℹ dist/browser/setup.js                       1.52 kB │ gzip:  0.70 kB
+ℹ dist/browser/internal-browser.js            1.43 kB │ gzip:  0.63 kB
+ℹ dist/browser/commands.js                    0.63 kB │ gzip:  0.30 kB
+ℹ dist/browser/runner-state.js                0.42 kB │ gzip:  0.25 kB
+ℹ dist/browser/commands-public.js             0.41 kB │ gzip:  0.23 kB
+ℹ dist/browser/fetch-ahead.js                 0.27 kB │ gzip:  0.20 kB
+ℹ dist/browser/locators.js                    0.14 kB │ gzip:  0.13 kB
+ℹ dist/browser/commands-D3K3KYdR.js          37.89 kB │ gzip: 11.73 kB
+ℹ dist/browser/keyboard-session-D3ZnW-d_.js  27.05 kB │ gzip:  8.28 kB
+ℹ dist/browser/support-Cbr6En0W.js           16.69 kB │ gzip:  5.31 kB
+ℹ dist/browser/vitest-internals-BGCK8ZpN.js  16.23 kB │ gzip:  5.70 kB
+ℹ dist/browser/cdp-send-DeXIT3cG.js          12.80 kB │ gzip:  4.21 kB
+ℹ dist/browser/main-DioT-Gi-.js               5.41 kB │ gzip:  2.14 kB
+ℹ dist/browser/drag-CxBHzZe7.js               4.87 kB │ gzip:  1.70 kB
+ℹ dist/browser/index.d.ts                     1.49 kB │ gzip:  0.73 kB
+ℹ dist/browser/commands.d.ts                  0.59 kB │ gzip:  0.28 kB
+ℹ dist/browser/context.d.ts                   0.54 kB │ gzip:  0.28 kB
+ℹ dist/browser/commands-public.d.ts           0.37 kB │ gzip:  0.21 kB
+ℹ dist/browser/internal-browser.d.ts          0.16 kB │ gzip:  0.11 kB
+ℹ dist/browser/setup.d.ts                     0.13 kB │ gzip:  0.10 kB
+ℹ dist/browser/locators.d.ts                  0.10 kB │ gzip:  0.11 kB
+ℹ dist/browser/runner-state.d.ts              0.04 kB │ gzip:  0.06 kB
+ℹ dist/browser/fetch-ahead.d.ts               0.01 kB │ gzip:  0.03 kB
+ℹ dist/browser/commands-BMRlc9Ku.d.ts         4.36 kB │ gzip:  1.74 kB
+ℹ dist/browser/runner-state-CaxrMD1A.d.ts     0.01 kB │ gzip:  0.03 kB
+ℹ 27 files, total: 155.77 kB
+[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 3.4s of this 3.4s build (98%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin rolldown-plugin-dts:generate load (95%, 3.3s, 15 calls)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+3 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin tsdown:deps resolveId (68 calls)
+  - plugin rolldown-plugin-dts:resolver resolveId (50 calls)
+  - plugin rolldown-plugin-dts:fake-js transform (15 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+
+✔ Build complete in 3560ms
+
+---
+vp run: 2/2 successful. (Run `vp run --last-details` for full details)
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+installed native-dom 8f0f758db8589793003ba4a77bcee2356a7bd163 from /home/user/nd-main into /tmp/native-dom-realworld/.native-dom-install
+installed happy-dom 20.9.0's Jest environment into /tmp/native-dom-realworld/.happy-dom-jest-install
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, 8f0f758db8)
+
+directus [native-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  30 known failures, skipped in every environment
+[native-dom] run 1: exit=1 passed=118878/118909 wall=166.51s peakPss=7739MB peakProcPss=7559MB duration=161.83s env=93.70s transform=50.49s setup=0ms import=170.57s tests=104.50s ndSetups=398 ndSetup=20.80s ndPopulate=4.49s rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5280510000011418,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":2.5012860000133514,"captureHostCompatMs":0.05283400000189431,"installHostCompatMs":0.013145000004442409,"populateGlobalMs":1.2521539999870583,"installEventTargetMs":0.2823860000062268,"totalMs":4.430183000018587,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.40538799998466857,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5357570000051055,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":48.9425920000067,"captureHostCompatMs":0.15330399997765198,"installHostCompatMs":0.01674500000081025,"populateGlobalMs":1.7001409999793395,"installEventTargetMs":0.3230280000134371,"totalMs":55.80226299999049,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":7.6652630000025965,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":41.284989000007045,"captureHostCompatMs":0.11262800000258721,"installHostCompatMs":0.01837499998509884,"populateGlobalMs":57.23694199998863,"installEventTargetMs":15.948615999979666,"totalMs":120.51147900000797,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5213470000016969,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":44.34848799998872,"captureHostCompatMs":0.1375679999764543,"installHostCompatMs":0.02208199998131022,"populateGlobalMs":55.65493700001389,"installEventTargetMs":19.036026999994647,"totalMs":127.44029800000135,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":41.10339999999269,"captureHostCompatMs":0.11820499997702427,"installHostCompatMs":0.01783999998588115,"populateGlobalMs":38.43062800000189,"installEventTargetMs":16.29027200001292,"totalMs":101.82813900001929,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.4935209999966901,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.4743190000008326,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":10.732863000012003,"captureHostCompatMs":0.06647700001485646,"installHostCompatMs":0.015872000018134713,"populateGlobalMs":1.3609719999949448,"installEventTargetMs":0.381638999999268,"totalMs":13.040533999999752,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":39.48640799999703,"captureHostCompatMs":0.09455999999772757,"installHostCompatMs":5.046686999994563,"populateGlobalMs":32.18422500000452,"installEventTargetMs":10.506346000009216,"totalMs":88.01845800000592,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.48077399999601766,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":11.056679000001168,"captureHostCompatMs":0.0595620000094641,"installHostCompatMs":0.014074999984586611,"populateGlobalMs":1.320439000002807,"installEventTargetMs":0.297841999999946,"totalMs":13.12302999998792,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":11.06451699999161,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":4.803463999996893,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":6.148927000002004,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":8.624130999989575,"captureHostCompatMs":0.07181699998909608,"installHostCompatMs":0.014918000000761822,"populateGlobalMs":1.3768219999910798,"installEventTargetMs":0.2836140000144951,"totalMs":10.813552000006894,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5524049999949057,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":3.063778999989154,"captureHostCompatMs":0.0714109999826178,"installHostCompatMs":0.01621000000159256,"populateGlobalMs":1.4351949999982025,"installEventTargetMs":0.29974899999797344,"totalMs":5.286240999994334,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":43.92561900001601,"captureHostCompatMs":0.12685899998177774,"installHostCompatMs":0.018853999994462356,"populateGlobalMs":38.11795300000813,"installEventTargetMs":11.839043000014499,"totalMs":99.85594499998842,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.40850200000568293,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":60.779232000000775,"captureHostCompatMs":0.07444199998280965,"installHostCompatMs":0.014063000009628013,"populateGlobalMs":5.604028000001563,"installEventTargetMs":0.26902700000209734,"totalMs":67.21292199997697,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5066260000166949,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":8.60483799999929,"captureHostCompatMs":0.08543300000019372,"installHostCompatMs":0.015480999980354682,"populateGlobalMs":1.9401149999757763,"installEventTargetMs":0.6419290000048932,"totalMs":11.803599000006216,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":6.336680000007618,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5462919999845326,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":10.022611000022152,"captureHostCompatMs":0.07711399998515844,"installHostCompatMs":0.015603999985614792,"populateGlobalMs":1.666445000009844,"installEventTargetMs":0.31411800000933,"totalMs":12.636383000004571,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.42395999998552725,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":3.2345020000066143,"captureHostCompatMs":0.08866999999736436,"installHostCompatMs":0.014162000006763265,"populateGlobalMs":1.382227000023704,"installEventTargetMs":0.38339600001927465,"totalMs":5.534120000025723,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.522144999995362,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":53.99017500001355,"captureHostCompatMs":0.08794399999896996,"installHostCompatMs":0.01806700002634898,"populateGlobalMs":5.756936000019778,"installEventTargetMs":0.3575739999942016,"totalMs":60.752141999982996,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":40.40922400000272,"captureHostCompatMs":0.18152799998642877,"installHostCompatMs":0.03113600000506267,"populateGlobalMs":44.1512020000082,"installEventTargetMs":11.167847999982769,"totalMs":101.85357199999271,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":9.94186899997294,"captureHostCompatMs":0.10065899998880923,"installHostCompatMs":0.017355000018142164,"populateGlobalMs":6.402689000009559,"installEventTargetMs":8.183325999998488,"totalMs":25.207033000013325,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5270820000150707,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.4907649999950081,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":2.689983000018401,"captureHostCompatMs":0.060982000024523586,"installHostCompatMs":0.012017000000923872,"populateGlobalMs":5.464363999984926,"installEventTargetMs":0.3163189999759197,"totalMs":8.953418000019155,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":53.983182999974815,"captureHostCompatMs":0.13433200001600198,"installHostCompatMs":0.029940000007627532,"populateGlobalMs":58.42817499997909,"installEventTargetMs":14.225246999994852,"totalMs":139.08821600000374,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.6836130000010598,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":7.629293999983929,"captureHostCompatMs":0.07709999999497086,"installHostCompatMs":0.016358000022592023,"populateGlobalMs":1.6833679999981541,"installEventTargetMs":0.38551799999549985,"totalMs":10.294376000005286,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":4.585959999996703,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":7.140174999978626,"captureHostCompatMs":0.06871199997840449,"installHostCompatMs":0.014377000014064834,"populateGlobalMs":1.7865509999974165,"installEventTargetMs":4.852983999997377,"totalMs":14.468916000012541,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.4538579999934882,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5007259999983944,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"setup","pid":7039,"createWindowMs":22.330604999995558,"captureHostCompatMs":0.08509499998763204,"installHostCompatMs":0.01400399999693036,"populateGlobalMs":1.6147900000214577,"installEventTargetMs":0.2783359999884851,"totalMs":29.509396999987075,"hostCompatKeys":25,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.477906999993138,"globalKeys":622}
+[native-dom:vitest-profile] {"phase":"teardown","pid":7039,"totalMs":0.5868069999851286,"globalKeys":622}
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 4 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: TypeError: Cannot read properties of undefined (reading 'config')
+ ❯ ../node_modules/.pnpm/@vue+runtime-core@3.5.43/node_modules/@vue/runtime-core/dist/runtime-core.cjs.js:2698:42
+
+This error originated in "src/routes/login/login.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+full output: /home/user/nd-main/tmp/realworld/directus-native-dom-1.log
+JSON report written to /home/user/out/elig-realm.json
+/home/user/nd-main/packages/bench:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @native-dom/bench@0.0.0 bench:real: `pnpm run bench:real:prepare && tsx src/realworld.ts -- --suite=directus --dom=native-dom --pool=vmThreads --runs=1 --warmup=0 --json=/home/user/out/elig-realm.json`
+Exit status 1

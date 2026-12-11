@@ -1,0 +1,9 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (17.0 MB, release, stylo, 8f0f758db8)
+
+directus [native-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  30 known failures, skipped in every environment
+[native-dom] run 1: exit=0 passed=118878/118909 wall=200.64s peakPss=2186MB peakProcPss=1167MB duration=197.82s env=39.91s transform=20.72s setup=0ms import=420.02s tests=57.75s ndSetups=398 ndSetup=6.42s ndPopulate=2.52s rtProfiles=- rtWrappers=-
+JSON report written to /home/user/out/elig-default.json

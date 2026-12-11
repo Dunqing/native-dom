@@ -1,0 +1,112 @@
+{
+  "checkouts": {
+    "directus": {
+      "dir": "directus",
+      "commit": "d1ce52c68d5d14a1c1ed3000f95e707231de89ab",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "directus",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 79022.23764,
+      "peakPssMB": 9406.7,
+      "peakProcessPssMB": 9287.1,
+      "pssSamples": 158,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 118746,
+        "failed": 0,
+        "skipped": 159,
+        "todo": 1,
+        "total": 118906
+      },
+      "durationMs": 73960,
+      "transformMs": 10222.88189900094,
+      "setupMs": 0,
+      "importMs": 112528.73100599903,
+      "testsMs": 71197.58153300009,
+      "environmentMs": 8503.032843000121,
+      "outputTail": "    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: true,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: false\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Bob',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: true,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: false\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "directus\u0000jsdom": {
+      "wallMs": {
+        "count": 1,
+        "median": 79022.23764,
+        "p95": 79022.23764,
+        "min": 79022.23764,
+        "max": 79022.23764
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 9406.7,
+        "p95": 9406.7,
+        "min": 9406.7,
+        "max": 9406.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 9287.1,
+        "p95": 9287.1,
+        "min": 9287.1,
+        "max": 9287.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 73960,
+        "p95": 73960,
+        "min": 73960,
+        "max": 73960
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 8503.032843000121,
+        "p95": 8503.032843000121,
+        "min": 8503.032843000121,
+        "max": 8503.032843000121
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 10222.88189900094,
+        "p95": 10222.88189900094,
+        "min": 10222.88189900094,
+        "max": 10222.88189900094
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "importMs": {
+        "count": 1,
+        "median": 112528.73100599903,
+        "p95": 112528.73100599903,
+        "min": 112528.73100599903,
+        "max": 112528.73100599903
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 71197.58153300009,
+        "p95": 71197.58153300009,
+        "min": 71197.58153300009,
+        "max": 71197.58153300009
+      }
+    }
+  }
+}
