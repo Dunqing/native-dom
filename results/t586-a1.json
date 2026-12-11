@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "59a1dcaa6",
+  "gate": "not run (research files only)",
+  "wip_branch": "wip/perf-2-t586",
+  "finding": "positive",
+  "summary": "native-dom (main 752d5f6) runs under vitest-pool-fastforks 0.1.6 on Node 26.15. The smoke run passed 204 files, up to 161 in one process, with flat RSS. Preact and base-ui-solid browser mode had the same pass and fail sets as the default and realm pools. Medians of 3 interleaved rounds (+warmup, ff A/A), wall s / peak PSS MB: Preact default 11.9/668, realm 7.2/958, fastforks 7.8/1171 (A/A 7.5/1160; Chromium ref ~1085). base-ui-solid default 194.5/1750, realm 160.5/2124, fastforks 147.4/2138 (A/A 161.0/2156; Chromium ref ~3072). Fastforks is as fast as realm within A/A noise, but above Chromium's memory on Preact (5 processes vs 2). No native-core fix is needed: thread-locals hold Rust data only; PATTERN_EVALUATOR's FunctionRef is safe because napi 3.10.5 leaks refs of aborted envs and each env re-registers it. Realm's levers (realm-gc.ts) don't run under fastforks, but fastforks' addon already sends ContextDisposedNotification per freed env and full-GCs after 128 MiB growth. Details: research/t586/FINDINGS.md.",
+  "gotchas": [
+    "The browser-mode configs' inline projects don't inherit a root test.pool, and a pool object can't go through --pool. research/t586/scripts/wrap-config.mjs sets the pool on each project.",
+    "fastforks needs Node >=26.11, which the container lacks: install it from nodejs.org (v26.15.0 into /opt/node26) and put it on PATH.",
+    "Node 26 peaks are lower than t576's Node 22 numbers (base-ui-solid realm ~2.1 vs ~3.1 GB), so compare sides within one Node version."
+  ],
+  "question": null,
+  "plan": "Optional follow-ups, not done: bump napi to >=3.16.2 (per-env state, napi-rs#3689). If fastforks becomes a target, run realm-gc's pool-release step in the non-VM teardown under fastforks and measure Preact's peak."
+}
