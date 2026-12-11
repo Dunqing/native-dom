@@ -1,0 +1,8 @@
+{
+ "status": "landed",
+ "sha": "76574f0",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t600",
+ "summary": "reka-ui-core on main 8f0f758, median of 3 interleaved rounds + A/A (cold fresh-root run discarded). wall / CPU / peak PSS / passed of 7169: native-dom default 143.3s / 382s / 1352MB / 7077 (0 failed, 50 skipped); realm (vmThreads) 150.0s / 457s / 3482MB / 7071 (6 failed); realm A/A 141.9s / 428s / 3443MB / 7071; happy-dom vmThreads 110.4s / 245s / 6313MB / 6980 (7-17 flaky failures per round); jsdom vmThreads 199.7s / 268s / 6076MB / 7070 (7 failed). Wall per passed test: default 20.2ms, realm 21.2, happy 15.8, jsdom 28.2. Realm exceptions: PopperContent.build x3 + Progress 'changing maximum' x3; native-dom default passes all six (they fail on all three vm sides). Realm vs default wall within noise (A/A gap ~6%), CPU +20%, PSS 2.6x; happy-dom vm is ~26% less wall and 46% less CPU than realm but 6.3GB PSS and flaky.",
+ "finding": "negative: realm gives no gain over native-dom default on reka-ui-core (equal wall, more CPU and PSS) and fails 6 tests default passes"
+}
