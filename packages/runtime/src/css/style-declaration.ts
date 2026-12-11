@@ -789,9 +789,27 @@ webkitTransformOriginX webkitTransformOriginY webkitTransformOriginZ
 webkitTransformStyle webkitTransition webkitTransitionDelay webkitTransitionDuration
 webkitTransitionProperty webkitTransitionTimingFunction webkitUserDrag
 webkitUserModify webkitUserSelect webkitWritingMode
-`
-  .trim()
-  .split(/\s+/);
+`;
+
+/**
+ * In realm mode (@native-dom/vitest's vmThreads and vmForks pools) each test file's vm
+ * context runs the runtime again; the worker gives every realm one cache, under this symbol
+ * on the realm's global, for data that comes out the same in each realm (vitest's
+ * node/realm.ts). The symbol is there only while the runtime script runs, so it is read here,
+ * at the top level.
+ */
+const realmSharedData = (globalThis as Record<symbol, unknown>)[
+  Symbol.for("native-dom.realm-shared-data")
+] as { data<T>(key: string, compute: () => T): T } | undefined;
+
+/**
+ * `compute()`, or in a realm the value the worker's first realm computed for `key`. The
+ * value must be JSON: the worker keeps a copy made in its own realm, so the cache holds no
+ * realm's objects, and every realm gets that copy, so callers must not mutate or expose it.
+ */
+function realmSharedValue<T>(key: string, compute: () => T): T {
+  return realmSharedData === undefined ? compute() : realmSharedData.data(key, compute);
+}
 
 // Each property's attributes: the camelCase name, the CSS name (`margin-top`,
 // `-webkit-box-shadow`) and, for a -webkit- property, the capital-W name
@@ -807,8 +825,9 @@ defineStyleAttributes(CSSStyleDeclaration.prototype as unknown as Record<string,
 function defineStyleAttributes(prototype: Record<string, unknown>): void {
   // Adding ~1,600 accessors to a fast-mode prototype one by one costs tens of ms.
   beginPrototypeSetup(prototype);
-  for (const attribute of cssStyleDeclarationPropertyNames) {
-    const property = cssPropertyNameForIDLAttribute(attribute);
+  // Deriving the CSS names with a regular expression was about half of this function's
+  // time, which realm mode paid in every test file's context (t611).
+  for (const [property, names] of realmSharedValue("styleAttributes", styleAttributeTable)) {
     const descriptor: PropertyDescriptor = {
       configurable: true,
       enumerable: true,
@@ -819,16 +838,28 @@ function defineStyleAttributes(prototype: Record<string, unknown>): void {
         setStyleAttribute(this, property, value);
       }
     };
-    const names =
-      property.charCodeAt(0) === 45 /* "-" */
-        ? [attribute, property, `W${attribute.slice(1)}`]
-        : [attribute, property];
     for (const name of names) {
       if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
         Object.defineProperty(prototype, name, descriptor);
       }
     }
   }
+}
+
+/** Each attribute's CSS property name and the names its accessor goes under. */
+function styleAttributeTable(): [property: string, names: string[]][] {
+  return cssStyleDeclarationPropertyNames
+    .trim()
+    .split(/\s+/)
+    .map((attribute) => {
+      const property = cssPropertyNameForIDLAttribute(attribute);
+      return [
+        property,
+        property.charCodeAt(0) === 45 /* "-" */
+          ? [attribute, property, `W${attribute.slice(1)}`]
+          : [attribute, property]
+      ];
+    });
 }
 
 // Declarations iterate their property names, as interfaces with an indexed getter do.

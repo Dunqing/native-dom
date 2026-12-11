@@ -102,6 +102,37 @@ return false and the cap stands in. A test binary isn't Node, so native-core's u
 checks the missing-symbol path; `@native-dom/vitest`'s tests check the decisions with a
 fake binding, including a dispose function that returns false or throws.
 
+## Per-file setup
+
+Each file's context runs the whole runtime script again: every class, prototype and
+accessor table is the realm's own, so a file's prototype changes stay in its file and
+`instanceof` holds in the context. That is most of realm mode's setup, about 15 ms per file
+on Preact against happy-dom's 2 ms (t609); happy-dom shares its classes across a worker's
+windows. t611 cut what is not per realm:
+
+- Data that comes out the same in every realm is computed once per worker: the worker hands
+  the runtime a cache under `Symbol.for("native-dom.realm-shared-data")` on the context's
+  global while the runtime script runs, then deletes it. Values are JSON, copied in the
+  worker's realm, so the cache keeps no finished file's context alive. It holds the CSS
+  attribute table (property name and accessor names); deriving those names with a regular
+  expression was half of `defineStyleAttributes`.
+- Vitest 5.0's read-only-global fix walks the worker's global for accessors with setters and
+  looks up only those on the context's global, instead of every key through the context's
+  interceptors.
+
+Measured on `8f0f758` against the change, release `--features layout` binding, 3 interleaved
+rounds and an A/A side: Vitest's per-file `environmentLoad` fell about 11% on Preact (33.6 to
+29.9 ms mean; A/A 0.95) and 6% on radix-ui (31.3 to 29.3 ms; A/A 0.99). Whole-run wall and
+CPU didn't move beyond the noise. Realm mode stays behind happy-dom on vmThreads: Preact 1.17x
+wall and 1.33x CPU, radix-ui 1.06x and 1.09x (1.07x CPU per passed test). The rest of the
+setup is the runtime's own classes and accessors, built once per realm.
+
+The accessors themselves can't be made lazy: interface objects are data properties of the
+window, so a prototype is reachable before any instance exists, and a lazy install would
+show in `Object.getOwnPropertyNames` and in enumeration order. Skipping the global restore
+at a realm's teardown (about 0.15 ms per file) was dropped: code that runs in the context
+after teardown would see a closed window's members.
+
 ## Measurements
 
 Peak PSS of the whole Vitest process tree, release `--features layout` binding, Node

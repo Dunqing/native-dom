@@ -196,18 +196,40 @@ export function installRealmNamespaces(vmModule: typeof import("node:vm"), conte
   });
 }
 
+// Data the runtime computes the same way in every realm (css/style-declaration.ts,
+// realmSharedValue), kept once per worker. A JSON copy made here holds no realm's objects,
+// so the cache keeps no finished file's context alive.
+const realmSharedValues = new Map<string, unknown>();
+const realmSharedDataKey = Symbol.for("native-dom.realm-shared-data");
+const realmSharedData = Object.freeze({
+  data(key: string, compute: () => unknown): unknown {
+    if (realmSharedValues.has(key)) return realmSharedValues.get(key);
+    const value: unknown = JSON.parse(JSON.stringify(compute()));
+    realmSharedValues.set(key, value);
+    return value;
+  }
+});
+
 /** Evaluates the runtime in `context` and returns its exports by name. */
 export function loadRealmRuntime(context: Context): RealmRuntime {
   const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } = load();
   installRealmDOMException(context);
   installRealmFinalization(context);
+  const global = contextGlobal(context);
   // Read by the runtime (html/form-controls.ts): a realm leaves worker-wide native hooks alone.
-  Object.defineProperty(contextGlobal(context), Symbol.for("native-dom.realm"), { value: true });
-  const factory = script.runInContext(context) as (
-    require: typeof createRequire,
-    url: string
-  ) => unknown[];
-  const values = factory(createRequire, scriptUrl);
+  Object.defineProperty(global, Symbol.for("native-dom.realm"), { value: true });
+  // Read once as the runtime starts, then removed, so test code never sees the worker's cache.
+  Object.defineProperty(global, realmSharedDataKey, { configurable: true, value: realmSharedData });
+  let values: unknown[];
+  try {
+    const factory = script.runInContext(context) as (
+      require: typeof createRequire,
+      url: string
+    ) => unknown[];
+    values = factory(createRequire, scriptUrl);
+  } finally {
+    delete (global as Record<symbol, unknown>)[realmSharedDataKey];
+  }
   installRealmImmediates(context);
   if (values.length !== exports)
     throw new Error("@native-dom/vitest realm mode: runtime export count mismatch");

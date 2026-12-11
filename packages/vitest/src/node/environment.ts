@@ -529,10 +529,12 @@ export const environment: Environment = {
     // Vitest 5.0's node setupVM turns an accessor global with a setter (process) into a
     // read-only value once read (5.1 keeps it assignable); the realm runtime reads process,
     // and Vitest then assigns context.process.
-    for (const key of Object.getOwnPropertyNames(global)) {
+    // Walks the worker's global, not the context's: each lookup on a context's global goes
+    // through Node's interceptors, and listing all of them cost about 0.4 ms per file (t611).
+    for (const key of Object.getOwnPropertyNames(globalThis)) {
+      if (!Object.getOwnPropertyDescriptor(globalThis, key)?.set) continue;
       const own = Object.getOwnPropertyDescriptor(global, key);
-      const host = Object.getOwnPropertyDescriptor(globalThis, key);
-      if (own && "value" in own && !own.writable && own.configurable && host?.set) {
+      if (own && "value" in own && !own.writable && own.configurable) {
         Object.defineProperty(global, key, { ...own, writable: true });
       }
     }
