@@ -1,6 +1,6 @@
 {
   "id": "t600",
-  "title": "🛠️ native-dom t600 realm vs vm pools: reka-ui-core",
+  "title": "\ud83d\udee0\ufe0f native-dom t600 realm vs vm pools: reka-ui-core",
   "depends_on": [],
   "files": [
     "research/t600/"
@@ -10,7 +10,7 @@
   "effort": null,
   "status": "running",
   "session": "session_018ogydatsMjW1gRr7V2pRqc",
-  "attempts": 1,
+  "attempts": 2,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
