@@ -1,0 +1,14 @@
+{
+ "status": "landed",
+ "sha": "40b71cd",
+ "gate": "n/a, measurement",
+ "wip_branch": "wip/perf-2-t587",
+ "summary": "tanstack-solid-query on main 9b63a884d, median of 3 interleaved rounds after a discarded warmup: realm 2.02s wall (A/A 1.93s), native-dom default 2.75s, jsdom vmThreads 2.47s; peak PSS 580/468/627 MB; all 259/259 tests, none skipped. Realm is 1.36x faster than default and 1.22x faster than jsdom-vm. Whole-process CPU (user+sys): realm ~5.4s, default ~7.7s, jsdom-vm ~7.4s. happy-dom vmThreads fails every file, so it is untimed.",
+ "gotchas": [
+  "happy-dom side fails: packages/bench/src/happy-dom-vitest-environment.ts has no setupVM (harness fix needed, not made)",
+  "bench:real:setup takes checkout names, not --suite; passing --suite set up every checkout (17 GB, ~10 min)",
+  "--pool is per invocation, so rounds were interleaved by separate runs",
+  "CPU is `time` over the whole harness process tree, not --own-cost"
+ ],
+ "finding": "positive for realm; happy-dom side needs harness fix"
+}
