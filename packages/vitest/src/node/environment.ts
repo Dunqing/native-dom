@@ -583,10 +583,7 @@ function createFileReset(window: Window, html: string): FileReset {
   // as a fresh window's first file does. The default markup is only the doctype, which it keeps.
   let initial: NativeDocument | undefined;
   return {
-    end(file, leftovers = {}, { modulesReset = false } = {}) {
-      if (modulesReset) {
-        removeModuleStyles(window.document);
-      }
+    end(file, leftovers = {}) {
       const pending = resetWindow(window);
       // A file's mocks of read-only members (`document.fonts = …`) don't reach the next.
       clearTestAssignments(window.document);
@@ -649,21 +646,6 @@ function applyInitialMarkup(document: NativeDocument, initial: NativeDocument): 
   document.body?.replaceChildren(
     ...[...(initial.body?.childNodes ?? [])].map((child) => document.importNode(child, true))
   );
-}
-
-/**
- * Removes the `<style>` elements Vite's module evaluator inserted for the file's CSS imports.
- * `resetWindow` keeps style sheets, for libraries that record what they inserted in module
- * state a reused worker keeps. When the worker evaluates the modules again for the next file,
- * a CSS module inserts its element again where a file imports it (Vitest's `updateStyle` looks
- * the element up by `data-vite-dev-id`, keeping no state), and one left in place applies to
- * files that never imported it: bits-ui's Tailwind sheet broke alert-dialog's focus tests in
- * the files after one that imported it. See docs/design/defaults.md, "Reused workers".
- */
-function removeModuleStyles(document: Window["document"]): void {
-  for (const style of [...document.querySelectorAll("style[data-vite-dev-id]")]) {
-    style.remove();
-  }
 }
 
 /**
@@ -1206,7 +1188,7 @@ function isProfileEnabled(): boolean {
 
 /**
  * The leftover report is opt-in (`NATIVE_DOM_VITEST_LEFTOVERS=1`): on by default it printed a
- * line for most files of real suites (t117: 83-110 of VueUse's 131 under reuseWorkers).
+ * line for most files of real suites (t117: 83-110 of VueUse's 131 on reused workers).
  */
 function isLeftoverReportEnabled(): boolean {
   return envFlag("NATIVE_DOM_VITEST_LEFTOVERS");

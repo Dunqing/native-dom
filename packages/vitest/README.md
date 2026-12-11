@@ -99,17 +99,6 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   that is fine for normal runs. Give each variant its own `--fsModuleCachePath` only when you
   benchmark several installs or builds against each other, so one doesn't use the other's
   cached transforms.
-- **Reuse workers with [`nativeDom({ reuseWorkers: true })`](#nativedom-reuseworkers-true-)**
-  when the suite passes the same tests with it as without, over six or more runs; list files
-  that still leak in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
-  VueUse ran at 0.25x the default's wall time and tldraw-editor at 0.32x, with the default's
-  pass counts in every round, at about 1.5x its peak RSS (c43bdf2, the source that landed as
-  fc32079; release binding).
-  In browser mode this matters most: per-file isolation dominates a small suite, enough to
-  make the default slower than Chromium. Add
-  `nativeDom({ reuseWorkers: true })` next to `nativeDomBrowser()` on
-  the same terms; of three larger suites, only bits-ui passed the same tests (see
-  [Reused workers in browser mode](#reused-workers-in-browser-mode)).
 - **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
   time, made react-query's tests about 10% slower, and breaks suites that set the time zone
   per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
@@ -137,8 +126,7 @@ Use it only if your suite passes the same tests with it as without: compare the 
 over a few runs, since which files share a worker changes from run to run. Of the suites
 native-dom measures, only Vuetify's browser-mode suite did (with `pool: "threads"` and the
 reset, 1.6x faster than the default); the others share state between files in their own
-modules, which [`reuseWorkers`](#nativedom-reuseworkers-true-) resets. With `isolate: false`,
-`@native-dom/vitest/reset` resets the window's own state after every file. List it first,
+modules. With `isolate: false`, `@native-dom/vitest/reset` resets the window's own state after every file. List it first,
 so it runs after your setup files' `afterAll` hooks:
 
 ```ts
@@ -167,137 +155,6 @@ command palette, and restoring `fetch` undid a mock server's patch. Set
 callbacks still pending when it ended
 (`[native-dom:leftovers] {"file":…,"timeouts":2}`). Whatever the setting, a line with
 `"notReset": true` means the reset left the document dirty.
-
-### `nativeDom({ reuseWorkers: true })`
-
-Plain `isolate: false` keeps everything a worker loaded, so state in your own modules
-leaks from file to file, and that is what broke most suites above. `reuseWorkers` reuses
-workers and resets the project's modules before each file: a worker keeps its window and
-the modules Node loaded, and evaluates your project's modules again for every file, as the
-default does. Only the module reset is per file: what Node loads and what the window holds
-stay shared, as under `isolate: false`. The window reset then also removes the `<style>` elements of
-the file's CSS imports, which Vite inserts again for the files that import them, so one file's
-CSS doesn't apply to the next.
-
-```ts
-// vitest.config.ts
-import { defineConfig } from "vitest/config";
-import { nativeDom } from "@native-dom/vitest/config";
-
-export default defineConfig({
-  plugins: [nativeDom({ reuseWorkers: true })],
-  test: {
-    environment: "native-dom",
-    pool: "threads"
-  }
-});
-```
-
-At the root and in each inline project, the plugin sets `isolate: false` and a pool that
-wraps Vitest's `threads` or `forks` pool, whichever the project uses (the vm pools are
-refused). It puts `@native-dom/vitest/reset` first in `setupFiles` and a file last that
-registers Testing Library's cleanup again for every file. Projects listed by file or glob
-need the plugin in their own configs.
-
-- **What is reset:** before each file, the worker resets the mocker (`vi.mock`
-  registrations) and every module Vitest's module runner evaluated: your project's code,
-  test and setup files, and inlined dependencies. A module-level cache, store or counter in
-  your code starts fresh in each file. Testing Library's adapters (React, Vue, Svelte,
-  Preact, Solid) unmount what a file rendered, as they do in a fresh worker: the cleanup file
-  calls the `cleanup` of the adapters the file loaded, when Vitest's globals are on and the
-  adapter's `*_SKIP_AUTO_CLEANUP` variable is unset.
-- **What stays shared across files,** as under `isolate: false`:
-  - modules Node loads, which is most of `node_modules` (externalized dependencies) and
-    Node's built-ins, together with their state;
-  - globals and pending work: timers, `process` listeners, unfinished promises;
-  - the environment, apart from what `@native-dom/vitest/reset` resets (above).
-
-  The list below applies, apart from your own modules' state and Testing Library's cleanup.
-
-- **When not to use it:** when a dependency Node loads holds state about your project's
-  modules. Examples are a dependency-injection container that tests register mocks in, or
-  a shared registry, such as prom-client's, that your modules register into each time they
-  load. The reset evaluates your modules again against that leftover state. In n8n's CLI
-  suite, a test left a mock in its externalized DI container (`@n8n/di`), so the next file
-  that evaluated n8n's config module again threw, and every later file on that worker
-  failed to load.
-- **Before you keep it,** compare pass counts against the default over a few runs: which
-  files share a worker changes from run to run.
-- **Speed:** on native-dom's real-world suites, wall time was 0.23–0.83x the default's.
-  React Query, Solid Query, VueUse and tldraw's UI and editor suites passed the same tests
-  as by default; Nuxt UI, Lexical and MUI failed some tests depending on file order, and
-  Reka UI and Element Plus broke on globals and dependency state.
-- **Memory:** peak RSS was about 1.0–3.2x the default's. On Nuxt UI and Reka UI, a worker's
-  live heap grew by about 5–26 MB per file and a full GC didn't free it; plain
-  `isolate: false` grows just as much. Set `maxFilesPerWorker` to recycle workers or
-  lower `maxWorkers` to run fewer at once. Vitest's `vmMemoryLimit` applies only to
-  the vm pools.
-- **Vitest versions:** the pool relies on two Vitest 5 internals: it gives its workers the
-  pool's name, which Vitest checks before reusing one, and starts each worker with
-  `isolate: true`, which makes it reset modules before each file. If a Vitest release
-  changes either, every file gets a new worker again, which costs speed but fails nothing.
-  The plugin then prints a warning that names the Vitest version at the end of the run, when
-  a run with more files than `maxWorkers` started a worker for each file.
-
-#### Recycling workers (`maxFilesPerWorker`)
-
-```ts
-export default defineConfig({
-  plugins: [nativeDom({ reuseWorkers: true, maxFilesPerWorker: 4 })]
-});
-```
-
-With the Vitest environment's `threads` and `forks` pools, the worker retires when
-the next batch would take it past the configured file count. The limit accepts
-integers of at least two. Omit it for unlimited reuse.
-
-Vitest sends all files for a project in one batch when `maxWorkers` is 1. The
-plugin keeps each batch together, so use at least two workers to recycle them
-within a single project.
-
-On Radix Primitives' full DOM unit project (`0c576f6a`), all three configurations
-passed the same 1,188 tests in six interleaved timing rounds. The runs used
-Node 24.22.3 and the `68a91a9` release binding on 4 vCPUs.
-
-| Configuration         | Median wall time | Median peak process-tree PSS |
-| --------------------- | ---------------: | ---------------------------: |
-| Fresh workers         |          15.09 s |                       525 MB |
-| Unlimited reuse       |           6.66 s |                       888 MB |
-| Four files per worker |           9.20 s |                       644 MB |
-
-#### Files that need a worker of their own (`isolatedFiles`)
-
-When a few files break under `reuseWorkers`, list them in `isolatedFiles` instead of turning
-it off. Each listed file runs on a fresh worker that no other file uses, before or after it,
-as by default; the other files keep reusing workers. Entries are globs relative to the
-project's root, as `include` takes, or absolute paths, and apply to the root and every inline
-project.
-
-```ts
-export default defineConfig({
-  plugins: [
-    nativeDom({
-      reuseWorkers: true,
-      isolatedFiles: ["src/sync/LocalSyncClient.test.ts", "src/license/**/*.test.tsx"]
-    })
-  ]
-});
-```
-
-A file belongs in the list when it leaks state that later files see, or when it sees what
-earlier files leave behind; the failing file is not always the one that leaks. To find them:
-
-1. Run the suite by default and with `reuseWorkers`, with the JSON reporter, and compare the
-   failing tests. Only the files that fail with `reuseWorkers` alone are candidates.
-2. List a failing file. If it still fails, the leak comes from a file that ran before it on
-   the same worker: run Vitest with `--maxWorkers=2` and `--reporter=verbose`, or log
-   `process.pid` from a setup file, to see which files shared its worker, and list those one
-   at a time.
-3. Confirm the list over six or more runs. Which files share a worker changes from run to
-   run, so a leak can show up in one run of three.
-
-Vitest sends all of a project's files to one worker in a single batch when `maxWorkers` is 1,
-so the listed files can't get their own worker there; the plugin warns when that happens.
 
 These leak between files under `isolate: false` whatever the environment, and native-dom
 cannot reset them:
@@ -442,54 +299,20 @@ registerCommands({
 
 Per-file isolation, not native-dom's DOM, dominates a small browser-mode suite: each file
 gets a fresh worker that loads its module graph again over RPC to Vitest's main process.
-Reusing workers is the fix. In a rough trial (2 runs per side, 4 cores; fate `8b56e25`,
+`isolate: false` avoids it, at the cost of isolation between files. In a rough trial (2 runs per side, 4 cores; fate `8b56e25`,
 native-dom main `be2f490`, release `--features layout` binding), 31 files ran in:
 
 | Side                                   | Wall         |
 | -------------------------------------- | ------------ |
 | Chromium                               | 4.3 s, 4.2 s |
 | `nativeDomBrowser()`, default          | 5.2 s, 5.5 s |
-| `nativeDomBrowser()`, `reuseWorkers`   | 2.1 s, 2.1 s |
 | `nativeDomBrowser()`, `isolate: false` | 1.7 s, 1.8 s |
 
 A CPU profile of the default put about 50% of each file's time on waiting for the main
 process's module RPC, about 20% on reloading modules in the fresh worker, and 3-4% on
-native-dom's setup. Every side passed all 168 tests. Keep `reuseWorkers` only when your suite
-passes the same tests with it as by default over six or more runs, and list files that leak
-in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
+native-dom's setup. Every side passed all 168 tests.
 
 `isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works in browser mode too; it is optional. List the reset first among the project's `test.setupFiles` (see "Reused workers" above). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.
-
-`nativeDom({ reuseWorkers: true })` is the recommended way to reuse workers in browser mode, on the same terms as outside it: keep it when the suite passes the same tests with it as by default over six or more runs. Add it next to `nativeDomBrowser()`:
-
-```ts
-import { defineConfig } from "vitest/config";
-import { nativeDom } from "@native-dom/vitest/config";
-import { nativeDomBrowser } from "@native-dom/vitest/browser";
-
-export default defineConfig({
-  plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true })]
-});
-```
-
-With it, `nativeDomBrowser()` also evaluates the plugin's own modules, its reset and cleanup setup files, `@testing-library/dom` and `jest-dom`, and Vite's pre-bundled dependencies (`node_modules/.vite/vitest/<hash>/deps/`) again for every file, as Chromium loads them. Vitest's module reset skips any path containing `/vitest/dist/`, which includes `@native-dom/vitest/dist/`, and Vitest leaves pre-bundled dependencies to Node, which kept one instance per worker, so module state in them crossed files (base-ui-solid's unhandled `_$HY is not defined`).
-
-Of the three suites measured, only bits-ui passed the same tests with it as by default; check yours before keeping it. On main fe25d54 (release `--features layout` binding, 4 vCPUs, `--maxWorkers=4`), the files that pass both in Chromium and on native-dom, medians of 4 rounds that rotate Chromium, the default, an A/A copy of the default and reuse:
-
-| Suite (files)       | Default | Reuse         | Chromium | Peak PSS, default / reuse |
-| ------------------- | ------- | ------------- | -------- | ------------------------- |
-| base-ui-solid (324) | 114.2 s | 56.6 s, 0.50x | 111.6 s  | 1256 / 3403 MB, 2.7x      |
-| bits-ui (33)        | 28.8 s  | 23.7 s, 0.82x | 46.7 s   | 1552 / 2164 MB, 1.4x      |
-| Vuetify (51)        | 27.7 s  | 17.8 s, 0.64x | 32.2 s   | 1191 / 1809 MB, 1.5x      |
-
-The A/A copy was within 0.5% of the default. With reuse, native-dom ran these files 1.8-2.0x faster than Chromium, against 0.98-1.6x by default. On the whole browser projects:
-
-- **bits-ui** (1620 tests): the default's pass counts, apart from pin-input tests that flake either way, at 0.83x its wall time.
-- **Vuetify** (1491 tests): one test more fails under reuse (`VDivider` "accepts custom margin", in 6 of 6 runs), at 0.90x the default's wall time.
-- **base-ui-solid** (10644 tests): 137-152 more tests fail under reuse, a different set in each run, at about 0.78x the default's wall time. Within the 324 files above, the same 5 focus tests (PreviewCard's positioner and trigger, Tooltip's trigger) failed in 17 of 25 runs, against none in 16 default runs. No run had the `_$HY` error.
-
-- **Memory:** reuse costs more memory than outside browser mode: peak PSS was 1.4-2.7x the default's above (1.4x and 1.9x on bits-ui's and Vuetify's whole projects; 1.2-2.4x on main d0bc51ae). Lower `maxWorkers` if memory runs short; workers are not recycled.
-- **`isolatedFiles`** didn't help either failure above. `VDivider` and base-ui-solid's focus tests also fail on a worker of their own when the rest of the suite runs under reuse, and pass when their files run alone under reuse. Leaks from earlier files don't explain them; the cause is open.
 
 ## Internal entry point
 

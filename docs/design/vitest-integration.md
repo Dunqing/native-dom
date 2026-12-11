@@ -158,16 +158,6 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   https://stackblitz.com/edit/xwadyg6h; draft, prototype and measurements in
   `research/vitest/data/2026-12-02-warm-snapshot/` on the research branch).
 
-- With `nativeDom({ reuseWorkers: true })`, the browser path's first setup file
-  (`browser/reuse.ts`, 7db5e621) resets the module nodes under this package's `dist` before
-  each file, as Vitest's `resetModules` does. Vitest skips ids matching `/\/vitest\/dist\//`,
-  meant for its own `dist`, and that also matches `@native-dom/vitest/dist/`. Without the reset,
-  this package's browser modules keep the first file's instances: a locator from the first
-  file's `Locator` class fails the next file's `instanceof` checks (v17). Remove it once
-  Vitest's pattern no longer matches scoped packages (upstream issue: drafted, to file once
-  native-dom is public; reproduction https://stackblitz.com/edit/nluxmhtt; same research
-  directory).
-
 ## What native-dom recommends
 
 - Young-generation sizing, as an opt-in for suites whose profiles show heavy startup GC:
@@ -176,39 +166,12 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `performance.md` describes. Off by default ("Young generation" in `defaults.md`). Only a
   plugin can set them: the environment can't, because V8 reads them only when an isolate
   starts, and `NODE_OPTIONS` refuses `--min-semi-space-size` (v02).
-- Reused workers, through `nativeDom({ reuseWorkers: true, isolatedFiles })` (see "Reused
-  workers" in `defaults.md` for the pool). With plain `isolate: false`, the reset, a Testing
-  Library cleanup and the files that leak module state split into a second project,
-  tldraw-editor, VueUse and solid-query passed the same tests as the default in every round, at
-  0.47x, 0.22x and 0.59x of its wall time and up to 33% more RSS (v04, 1eb1fe0). The plugin's
-  pool resets the project's modules per file, so module state no longer needs the split; what
-  still does (a dependency's state, a replaced global) goes in `isolatedFiles`. Recommend it
-  only where it passes the same tests as the default. A suite's list can depend on test order,
-  so confirm it over six or more runs. The list is the suite's to keep, so this stays opt-in.
-  - `isolatedFiles` (v14) keeps the listed files in the reuse pool and
-    gives each a worker of its own through the worker's `canReuse`, which Vitest 5's pool asks
-    before reusing a worker (public `PoolWorker` API). Not a second project, as v04's split
-    was: an `extends: true` project concatenates `include` with the root's, so an isolated
-    copy would run every file, and with several inline projects on one root a listed file would
-    run once per copy. Matching the files against each project's own root avoids both. Vitest
-    batches a project's files into one worker when `maxWorkers` is 1, so the plugin warns
-    there instead. Through the plugin (c43bdf2, release binding), VueUse ran at 0.25x the
-    default's wall time and tldraw-editor at 0.32x, with the default's pass counts in 3 of 3
-    rounds and about 1.5x its peak RSS; neither needs a list any more. Listing two files cost
-    tldraw-editor 0.07x of the default's wall time. Data:
-    `research/vitest/data/2026-12-02-v14/` on the research branch.
-  - `maxFilesPerWorker` bounds reuse in the Node pools. The worker counts files as
-    Vitest dispatches them and uses `canReuse` to turn down a batch that would
-    exceed the limit. Vitest then retires the worker through its usual pool
-    teardown. Keeping batches intact preserves Vitest's scheduling, including
-    its single batch per project with `maxWorkers: 1`.
-  - In browser mode too (v22), next to `nativeDomBrowser()` and with `youngGeneration: false`,
-    on the same terms. On main fe25d54 (release `--features layout` binding) it took 0.50x the
-    default's wall time on base-ui-solid, 0.82x on bits-ui and 0.64x on Vuetify (files that pass
-    on both sides), 1.8-2.0x faster than Chromium, at 1.4-2.7x the default's peak PSS. Only
-    bits-ui passed the same tests on its whole project: Vuetify lost one test in every reuse run
-    and base-ui-solid 137-152, and `isolatedFiles` didn't fix Vuetify's. Numbers and data:
-    "Reused workers in browser mode" in `defaults.md`.
+- Not reused workers: `nativeDom({ reuseWorkers, isolatedFiles, maxFilesPerWorker })` were
+  removed on 2026-12-11 (see "Removed: the reused-worker options" in `defaults.md`, which
+  keeps their measurements). Plain `isolate: false` with `@native-dom/vitest/reset` is
+  documented, not recommended: with it, tldraw-editor, VueUse and solid-query passed the same
+  tests as the default only once the reset, a Testing Library cleanup and the files that leak
+  module state were split into a second project (v04, 1eb1fe0).
 - `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own
   code doesn't hit the V8 bug.
 - Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49% (v04).

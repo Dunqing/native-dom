@@ -136,20 +136,15 @@ export default defineConfig({
 
 A file can pick its environment with a `// @vitest-environment native-dom` docblock.
 
-`nativeDom()` from `@native-dom/vitest/config` takes:
+`nativeDom()` from `@native-dom/vitest/config` takes one option:
 
 - `youngGeneration` (default `false`): opt in to start workers with
   `--min-semi-space-size=32 --max-semi-space-size=64`, for suites whose profiles show
   heavy garbage collection while files start. About 32% less GC time on Nuxt UI's suite,
   for about 90-130 MB more peak heap per worker (Nuxt UI and Ariakit, forked workers,
   f093fc7).
-- `reuseWorkers` (default `false`): reuse workers between test files and reset your
-  project's modules before each file. 0.23–0.83x of the default's wall time on the
-  measured suites, but only where no state leaks between files: compare pass counts
-  before keeping it.
-- `isolatedFiles`: with `reuseWorkers`, files that get a worker of their own.
 
-The [`@native-dom/vitest` README](packages/vitest/README.md) covers each of these, the
+The [`@native-dom/vitest` README](packages/vitest/README.md) covers it, the
 `./reset` setup file for plain `isolate: false`, and browser mode's commands and
 settings.
 

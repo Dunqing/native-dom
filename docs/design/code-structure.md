@@ -177,9 +177,8 @@ decides which are real divergences.
 ```
 src/
   index.ts, config.ts       shared: nativeDom(), options
-  reset.ts, internal.ts,    built entries, loaded by path or package subpath
-  testing-library-cleanup.ts
-  node/                     environment, reuse-pool, file-reset, young-generation
+  reset.ts, internal.ts     built entries, loaded by package subpath
+  node/                     environment, file-reset, young-generation
   browser/                  index.ts, context, setup, vitest-internals, layout-check, and
                             the other built entries (commands.ts, commands-public.ts, ...)
     commands.ts             the command table and dispatcher
@@ -192,9 +191,7 @@ src/
 ```
 
 The exports map and built file names stay the same. Each `vp pack` entry's path is its
-built file name, so the entries stay where they were: `testing-library-cleanup.ts` stays in
-`src/` (`config.ts` adds `dist/testing-library-cleanup.js` to `setupFiles` by path), and
-`browser/commands.ts` stays as the command table next to `commands/` instead of becoming
+built file name, so the entries stay where they were: `browser/commands.ts` stays as the command table next to `commands/` instead of becoming
 `commands/index.ts`. Clipboard shortcuts are in `commands/keys.ts`, too small for a file of its own. The split changes one
 declaration file: the command declarations, shared by `commands.d.ts` and
 `commands-public.d.ts`, are in a `commands-<hash>.d.ts` chunk both re-export (same names

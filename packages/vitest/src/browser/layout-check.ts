@@ -33,9 +33,9 @@ export function checkLayoutBinding(hasLayout = bindingHasLayout): void {
   );
 }
 
-// Pools whose workers are threads of Vitest's main process; reuseWorkers' pool is an object named
-// after the pool it wraps.
-const threadPools = new Set(["threads", "vmThreads", "native-dom-threads"]);
+// Pools whose workers are threads of Vitest's main process. A custom pool is an object; its name
+// is compared.
+const threadPools = new Set(["threads", "vmThreads"]);
 
 /**
  * The plugin's checks in Vitest's main process. `NATIVE_DOM_LAYOUT=0` turns layout off for every

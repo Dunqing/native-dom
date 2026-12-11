@@ -583,11 +583,7 @@ Move the test to a real browser project until it's fixed.
 
 ### Reused workers
 
-`nativeDom({ reuseWorkers: true })` next to `nativeDomBrowser()`
-is the recommended way to reuse workers; of three measured browser-mode suites, only
-bits-ui passed the same tests with it as by default
-([reused workers in browser mode](../packages/vitest/README.md#reused-workers-in-browser-mode)).
-Plain `isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in
+`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in
 `setupFiles` cut Vuetify's and bits-ui's browser-mode runs by about a third, but only
 Vuetify passed the same tests as with isolation. Libraries that register hooks when a
 module loads do so for the first file of each worker only. Compare pass counts over a few
@@ -604,13 +600,6 @@ runs before keeping it; the leaks are listed in the
   the same wall time; see the
   [`@native-dom/vitest` README](../packages/vitest/README.md#young-generation) for smaller
   sizes.
-- `nativeDom({ reuseWorkers: true })` reuses workers and evaluates the project's modules
-  again for each file; files that still leak state go in its `isolatedFiles`. VueUse ran at
-  0.25x the default's wall time and tldraw-editor at 0.32x, with the default's pass counts,
-  at about 1.5x its peak RSS (c43bdf2). Keep it only where the suite passes the same tests
-  as by default over six or more runs; see the
-  [`@native-dom/vitest` README](../packages/vitest/README.md#nativedom-reuseworkers-true-).
-  In browser mode, add it next to `nativeDomBrowser()`.
 - In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer: it
   changed no result and cut bits-ui's run by 12–13%. Don't turn it on for
   `environment: "native-dom"`, where it loaded Solid twice in solid-query and failed more
@@ -631,7 +620,7 @@ runs before keeping it; the leaks are listed in the
 
 [`docs/design/vitest-integration.md`](design/vitest-integration.md) records what native-dom
 sets, recommends and leaves to Vitest or Node, with the measurements behind each, including
-reused workers and `isolatedFiles`.
+reused workers.
 
 ### If the suite is slower
 
@@ -653,12 +642,10 @@ When native-dom is slower:
    happy-dom ([Ariakit](#ariakit)).
 2. Outside browser mode, if a CPU profile shows heavy garbage collection while files
    start, try `nativeDom({ youngGeneration: true })`.
-3. Try `nativeDom({ reuseWorkers: true })` (in browser mode next to `nativeDomBrowser()`)
-   and keep it only if the suite passes the same tests over six or more runs, listing files
-   that leak in `isolatedFiles`. Per-file isolation is most of a small file's time: in
-   browser mode it made the default slower than Chromium, and reuse ran the measured suites'
-   passing files 1.8–2.0x faster than Chromium
-   ([reused workers in browser mode](../packages/vitest/README.md#reused-workers-in-browser-mode)).
+3. Per-file isolation is most of a small file's time: in browser mode it made the default
+   slower than Chromium. `isolate: false` avoids it, at the cost of isolation between files;
+   keep it only if the suite passes the same tests over six or more runs
+   ([reused workers](#reused-workers)).
 4. If it's still slower, open an [issue](https://github.com/Dunqing/native-dom/issues) with
    both `Duration` lines, the versions, the number of test files, and the output of
    `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`, which prints the

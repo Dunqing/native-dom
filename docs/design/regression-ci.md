@@ -111,7 +111,7 @@ Grouped by checkout, so a job sets up one checkout:
 | n8n (4 shards)         | `--shard=i/4`                                                                                                  | no                     |
 | mattermost (2 shards)  | `--shard=i/2` (Jest)                                                                                           | no                     |
 | element-web (2 shards) | `--shard=i/2`                                                                                                  | no                     |
-| browser mode (2 jobs)  | vuetify, bits-ui, umbraco-ui, bootstrap / preact, vueuse, base-ui-solid, base-ui-solid-reuse                   | no                     |
+| browser mode (2 jobs)  | vuetify, bits-ui, umbraco-ui, bootstrap / preact, vueuse, base-ui-solid                                        | no                     |
 
 The split comes from the budgets in `realworld-baselines.json` (4-core machine): a job's
 entries sum to under about 12 min, leaving time for setup on a cache hit. Ariakit (about

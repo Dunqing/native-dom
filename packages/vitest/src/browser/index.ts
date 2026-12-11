@@ -35,29 +35,6 @@ const inlineDependencies = [
   /\/vitest-browser-/
 ];
 
-// With reused workers (nativeDom({ reuseWorkers: true })), also run through Vite, so a reused
-// worker evaluates them again for every file instead of keeping Node's one instance:
-// - the rest of this package: the window reset and Testing Library cleanup setup files would
-//   otherwise register their hooks for a worker's first file only;
-// - Testing Library's DOM packages: a waitFor from a later file under fake timers spun forever
-//   on state the first file's instance kept (base-ui-solid). This costs the reload per file
-//   that inlineDependencies avoids by default.
-const reuseInlineDependencies = [
-  /\/@native-dom\/vitest\/dist\//,
-  /\/@testing-library\/(dom|jest-dom)\//
-];
-
-// With reused workers, Vite's pre-bundled deps (`<cacheDir>/deps/`, `deps_<environment>/` for
-// other environments) run through Vite too. Vitest externalizes them, so Node's ESM cache keeps
-// one instance per worker that resetModules can't evaluate again, and their module state crossed
-// files: a Solid hydration in one file left state that broke the next file's first render
-// (base-ui-solid, `_$HY is not defined`). Chromium and the default mode evaluate them per file.
-// Vitest matches its own cacheDir check with `id.includes`, and so does this pattern.
-function prebundledDependencies(cacheDir: string): RegExp {
-  const dir = cacheDir.replaceAll("\\", "/").replace(/\/$/, "");
-  return new RegExp(`${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/deps(_[^/]+)?/`);
-}
-
 // This package's own directory: dist when built, src in this repo's tests. Vite serves the setup
 // files, the environment and the client modules from it.
 const ownDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
@@ -70,9 +47,6 @@ const nativeDomEnvironments = new Set([
   "vitest-environment-native-dom",
   ownModule("../index")
 ]);
-
-// The setup files `nativeDom({ reuseWorkers: true })` adds, by path or specifier.
-const reuseResetFiles = new Set([ownModule("../reset"), "@native-dom/vitest/reset"]);
 
 interface OptimizerOptions {
   enabled?: boolean;
@@ -400,24 +374,13 @@ export function nativeDomBrowser(): Plugin {
       for (const dir of [ownDir, dist?.browser, dist?.playwright]) {
         if (dir && !allow.includes(dir)) allow.push(dir);
       }
-      // The resolved config Vitest reads its test options from, after every plugin's config hook
-      // (nativeDom() adds its setup files there).
+      // The resolved config Vitest reads its test options from, after every plugin's config hook.
       const test = (config as unknown as { test?: TestOptions }).test;
       if (!test) return;
       const deps = ((test.server ??= {}).deps ??= {});
       if (deps.inline !== true) {
         dependencyCopies.configure(resolveDifferences(config as ResolvedViteConfig));
         deps.inline = [...toArray(deps.inline), dependencyCopies];
-      }
-      if (toArray(test.setupFiles).some((file) => reuseResetFiles.has(file))) {
-        test.setupFiles = [ownModule("reuse"), ...toArray(test.setupFiles)];
-        if (deps.inline !== true) {
-          deps.inline = [
-            ...reuseInlineDependencies,
-            ...(config.cacheDir ? [prebundledDependencies(config.cacheDir)] : []),
-            ...toArray(deps.inline)
-          ];
-        }
       }
     },
     resolveId(source, importer) {

@@ -261,10 +261,6 @@ Vitest and Jest:
   sequencer (`ND_ORDER` in `research/vitest/scripts/v21` on the research branch).
   A sequencer set in a project config is ignored: set it at the root. A two-file
   reproduction of a cross-file bug needs `--maxWorkers=1`.
-- Under `reuseWorkers`, Vite's pre-bundled deps are Vitest externals, so Node's ESM
-  cache keeps one instance per worker and `resetModules` doesn't re-evaluate them.
-- A subset of a suite's files (such as v17's browser-mode file lists) can hide
-  `reuseWorkers` regressions; check whole projects with `bench:browser`.
 - Vitest's JSON reporter alone drops unhandled errors; add `--reporter=default`.
 - A fixture that imports `.css` needs a `declare module "*.css"` file for `pnpm -w check`
   (TS2882).

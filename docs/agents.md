@@ -234,9 +234,8 @@ browser mode to a Chromium project, with a comment that links the issue.
 - Don't edit native-dom's files in `node_modules` or patch them with `patch-package`.
 - Don't set native-dom's developer-only variables ([`docs/options.md`](options.md#developer-only)),
   such as `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`.
-- Don't turn on `nativeDom({ reuseWorkers: true })` or `isolate: false` while migrating.
-  They are speed settings that can leak state between files; consider them once the suite
-  passes, and keep them only if the suite passes the same tests over six or more runs
+- Don't turn on `isolate: false` while migrating. It is a speed setting that can leak state
+  between files; consider it once the suite passes, and keep it only if the suite passes the same tests over six or more runs
   ([Speed settings](migration.md#speed-settings)).
 
 ## After the suite passes
@@ -244,8 +243,7 @@ browser mode to a Chromium project, with a comment that links the issue.
 - Report the wall time before and after next to the pass counts. If native-dom is slower,
   follow [If the suite is slower](migration.md#if-the-suite-is-slower); change speed
   settings only where pass counts stay the same.
-- [Speed settings](migration.md#speed-settings): the `nativeDom()` plugin, reused workers
-  and their `isolatedFiles`.
+- [Speed settings](migration.md#speed-settings): the `nativeDom()` plugin and reused workers.
 - [Tests that stay on a real browser](migration.md#tests-that-stay-on-a-real-browser):
   one config with a native-dom project and a Chromium project.
 - Every option and environment variable: [`docs/options.md`](options.md).

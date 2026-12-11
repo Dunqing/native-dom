@@ -80,13 +80,11 @@ turns `test.browser` off for that project (see the package README). Decisions:
   common action walks no ancestors. A target that a nested scroller clips but whose
   middle is still visible is clicked without scrolling that scroller, where Chromium
   would scroll it.
-- Worker reuse stays opt-in (`nativeDom({ reuseWorkers: true })`), though per-file
-  isolation dominates small suites: on fate's 31 browser-mode files the default took
-  5.2-5.5 s against Chromium's 4.2-4.3 s and `reuseWorkers` 2.1 s (a 2-run trial, fate
-  `8b56e25`, main `be2f490`; `research/athena-crisis/fate/README.md` on
-  `wip/athena-crisis-trial` at `3d2eb7fc`). Reuse changes which tests pass on some suites (Vuetify,
-  base-ui-solid), so the README advises it prominently instead, on the condition of the same
-  pass counts over six or more runs.
+- Worker reuse isn't offered: per-file isolation dominates small suites (on fate's 31
+  browser-mode files the default took 5.2-5.5 s against Chromium's 4.2-4.3 s; a 2-run trial,
+  fate `8b56e25`, main `be2f490`; `research/athena-crisis/fate/README.md` on
+  `wip/athena-crisis-trial` at `3d2eb7fc`), but the reused-worker options changed which tests
+  pass and were removed (see "Removed: the reused-worker options" below).
 - Timers return integer ids, as in Chromium (an internal mode, not a user option), not the Node
   `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts
@@ -265,6 +263,23 @@ URL), up to 16 levels deep. Anything else leaves the imported sheet empty; no
 
 ## Reused workers
 
+### Removed: the reused-worker options
+
+`nativeDom({ reuseWorkers, isolatedFiles, maxFilesPerWorker })` were removed on 2026-12-11, by
+the user's decision, without waiting for their replacement and without a compatibility shim:
+the plugin now throws for them as for any unknown option. Reusing a worker and resetting the
+project's modules can't match a fresh worker's isolation: what Node loads, globals and the
+window stay shared, and suites failed tests a fresh worker passes (Vuetify, base-ui-solid,
+n8n's CLI; see below), with failures that `isolatedFiles` didn't fix. The user also declined to
+propose the design upstream for those failures. The replacement under study is realm-per-file
+isolation: a fresh realm with its own JS runtime per test file in a kept worker, as Chromium
+gives each file a fresh iframe (research tasks t556 and t557; not shipped). Plain
+`isolate: false` with `@native-dom/vitest/reset` stays, as does the rest of this section as the
+record of what the options did and measured. Removed with them: the reuse pool, the Testing
+Library cleanup setup file, the browser path's per-file reset of this package's modules and its
+inlining of pre-bundled deps, the reset's removal of CSS-import `<style>` elements (which only
+ran on a reuse-pool worker), and `bench:browser`'s `base-ui-solid-reuse` project.
+
 Recommended only where it is safe. Vitest's `isolate: false` keeps a worker's modules and
 environment from one test file to the next. Native-dom's part is
 `@native-dom/vitest/reset`, a setup file that resets the window's own state after each
@@ -273,7 +288,7 @@ style sheets in `<head>`, then putting back the `environmentOptions.nativeDom.ht
 as the next file would start in a fresh worker), the URL and history, storage, cookies, focus, scroll and
 viewport, and fake timers. It reports pending timers, frames and idle callbacks
 (`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone
-(under `reuseWorkers` it also drops the file's CSS imports; see below):
+(under the removed `reuseWorkers` it also dropped the file's CSS imports; see below):
 libraries set those up lazily from module state that the worker keeps, and undoing them
 broke later files (a cancelled timer hung Ariakit, a disconnected observer broke tldraw's
 command palette, restoring `fetch` undid vueuse's mock server).
@@ -294,8 +309,8 @@ browser-mode suites and cut bits-ui's run by 12–13%. Data:
 Solid twice in solid-query, failing more than 20 tests (v04, main 1eb1fe0; see
 `vitest-integration.md`).
 
-`nativeDom({ reuseWorkers: true })` ships opt-in, in
-`@native-dom/vitest/config`. It reuses workers but evaluates the project's modules again for
+`nativeDom({ reuseWorkers: true })` shipped opt-in, in
+`@native-dom/vitest/config`, until its removal (above). It reused workers but evaluates the project's modules again for
 each file through a pool that wraps Vitest's `threads` or `forks` worker, renames it to the
 pool's name (Vitest's `isEqualRunner`) and starts it with `isolate: true`, so the worker runs
 its per-file `resetModules()`. Without a Vitest patch, it cut native-dom's real-world
@@ -366,8 +381,8 @@ default mode didn't change. Data: `research/vitest/data/2026-12-02-v24/` and
 
 ### Reused workers in browser mode
 
-Recommended on the same terms as outside browser mode, opt-in (v22): the package README
-recommends `nativeDom({ reuseWorkers: true })` next to
+Removed with the option (above). It was recommended on the same terms as outside browser mode,
+opt-in (v22): the package README recommended `nativeDom({ reuseWorkers: true })` next to
 `nativeDomBrowser()` for suites that pass the same tests with it as by default over six or more
 runs. Of the three measured suites only bits-ui does, so it is not the default; it also costs
 memory.
@@ -396,9 +411,9 @@ Two kinds of failure, both open. Order-dependent leaks: base-ui-solid's whole-pr
 move from file to file between runs, as v17's cause 4 did, and need bisecting with a fixed order.
 Failures that leaks don't explain: `VDivider`'s test and base-ui-solid's 5 focus tests also fail
 on a worker of their own (`isolatedFiles`) while the rest of the suite runs under reuse, still
-fail with `--maxWorkers=3`, and pass when their files run alone under reuse. `bench:browser` runs
-base-ui-solid both ways (`base-ui-solid` and `base-ui-solid-reuse`), so a change in either pass
-count shows; `benchmarks/realworld-baselines.json` records the timed numbers under
+fail with `--maxWorkers=3`, and pass when their files run alone under reuse. `bench:browser` ran
+base-ui-solid both ways (`base-ui-solid` and `base-ui-solid-reuse`) until the removal;
+`benchmarks/realworld-baselines.json` keeps the default and Chromium numbers under
 `browserMode`. Data: `research/vitest/data/2026-12-03-v22/` on the research branch.
 
 ## Young generation
@@ -781,7 +796,6 @@ runs. Measured with a release binding as `AGENTS.md` describes:
 - Browser mode: native-dom with layout is at least 1.5x faster than Chromium
   on the Vuetify and bits-ui suites, timed by the interleaved method in the
   research branch's `research/browser-mode/data/*-timing/`.
-  On the files that pass on both sides, `nativeDom({ reuseWorkers: true })` meets
-  it (1.97x on bits-ui, 1.81x on Vuetify, main fe25d54), where the default reached
-  1.62x and 1.16x in the same run; Vuetify's whole project doesn't yet pass the same
-  tests with it (see "Reused workers in browser mode").
+  The default reached 1.62x on bits-ui and 1.16x on Vuetify (main fe25d54, the files
+  that pass on both sides). The removed `reuseWorkers` met it there (1.97x and 1.81x) but
+  changed which tests pass (see "Reused workers in browser mode").
