@@ -1,0 +1,116 @@
+{
+  "checkouts": {
+    "radix-ui": {
+      "dir": "radix-ui",
+      "commit": "0c576f6afb3d712766ef027d0da540105c2d52dc",
+      "pinned": true
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "radix-ui",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 8960.516571,
+      "peakPssMB": 1137.9,
+      "peakProcessPssMB": 996.6,
+      "pssSamples": 18,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 1187,
+        "failed": 1,
+        "skipped": 9,
+        "todo": 7,
+        "total": 1204
+      },
+      "durationMs": 8170,
+      "transformMs": 42.52669600001275,
+      "setupMs": 853.8885549999977,
+      "importMs": 2475.23614299999,
+      "testsMs": 17884.269931000003,
+      "environmentMs": 1819.047407999998,
+      "outputTail": "\n RUN  v5.1.2 /tmp/nd-rw/radix-ui\n\n········································································································-·--············--·-·································································································································································································································································································-··························································································································································stdout | packages/react/checkbox/src/checkbox.test.tsx > Checkbox > given an uncontrolled Checkbox in form with bubble input > when `defaultChecked` is true > should receive change event with next state\n19\n\n···-························································································································x··················································································---····································-·······················································································································································-··-········································-··-······························································································································································································\n\n Test Files  1 failed | 49 passed (50)\n      Tests  1 failed | 1187 passed | 9 skipped | 7 todo (1204)\n   Start at  08:02:06\n   Duration  8.17s (tests 75%, import 10%, environment 8%, setup 4%, worker 3%)\n\n\n[native-dom:vitest-phases] {\"files\":50,\"transformMs\":42.52669600001275,\"setupMs\":853.8885549999977,\"importMs\":2475.23614299999,\"testsMs\":17884.269931000003,\"environmentMs\":1819.047407999998}\n\nstderr | packages/react/password-toggle-field/src/password-toggle-field.test.tsx > given a PasswordToggleField in a form > should reset visibility to hidden after submission\nThe current testing environment is not configured to support act(...)\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |unit| packages/react/focus-scope/src/focus-scope.test.tsx > FocusScope > unmount timer > does not read realm globals after the environment has been torn down (initial run, 1st retry)\nTypeError: Cannot redefine property: document\n ❯ packages/react/focus-scope/src/focus-scope.test.tsx:286:10\n    284|       vi.stubGlobal('CustomEvent', NodeCustomEvent);\n    285|       vi.stubGlobal('HTMLInputElement', undefined);\n    286|       vi.stubGlobal('document', undefined);\n       |          ^\n    287|\n    288|       expect(() => vi.runAllTimers()).not.toThrow();\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "packages/react/focus-scope/src/focus-scope.test.tsx > FocusScope > unmount timer > does not read realm globals after the environment has been torn down"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/main/tmp/realworld/radix-ui-jsdom-1.log"
+    }
+  ],
+  "summaries": {
+    "radix-ui\u0000jsdom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 8960.516571,
+        "p95": 8960.516571,
+        "min": 8960.516571,
+        "max": 8960.516571
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1137.9,
+        "p95": 1137.9,
+        "min": 1137.9,
+        "max": 1137.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 996.6,
+        "p95": 996.6,
+        "min": 996.6,
+        "max": 996.6
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 8170,
+        "p95": 8170,
+        "min": 8170,
+        "max": 8170
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 1819.047407999998,
+        "p95": 1819.047407999998,
+        "min": 1819.047407999998,
+        "max": 1819.047407999998
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 42.52669600001275,
+        "p95": 42.52669600001275,
+        "min": 42.52669600001275,
+        "max": 42.52669600001275
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 853.8885549999977,
+        "p95": 853.8885549999977,
+        "min": 853.8885549999977,
+        "max": 853.8885549999977
+      },
+      "importMs": {
+        "count": 1,
+        "median": 2475.23614299999,
+        "p95": 2475.23614299999,
+        "min": 2475.23614299999,
+        "max": 2475.23614299999
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 17884.269931000003,
+        "p95": 17884.269931000003,
+        "min": 17884.269931000003,
+        "max": 17884.269931000003
+      }
+    }
+  }
+}

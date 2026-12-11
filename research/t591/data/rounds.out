@@ -1,0 +1,15 @@
+r0 native-dom exit=0 cpu(user sys children)=0m28.814s 0m3.797s
+r0 realm exit=1 cpu(user sys children)=0m47.785s 0m4.858s
+r0 happy-dom-vm exit=0 cpu(user sys children)=1m3.835s 0m5.881s
+r0 realm-aa exit=0 cpu(user sys children)=1m22.861s 0m6.847s
+r1 realm exit=1 cpu(user sys children)=1m41.456s 0m8.003s
+r1 happy-dom-vm exit=0 cpu(user sys children)=1m57.751s 0m9.163s
+r1 realm-aa exit=0 cpu(user sys children)=2m16.692s 0m10.251s
+r1 native-dom exit=0 cpu(user sys children)=2m44.462s 0m13.948s
+r2 happy-dom-vm exit=0 cpu(user sys children)=3m0.502s 0m15.104s
+r2 realm-aa exit=0 cpu(user sys children)=3m18.956s 0m16.010s
+r2 native-dom exit=0 cpu(user sys children)=3m45.986s 0m19.630s
+r2 realm exit=0 cpu(user sys children)=4m5.376s 0m20.827s
+r3 realm-aa exit=0 cpu(user sys children)=4m24.339s 0m21.829s
+r3 realm exit=0 cpu(user sys children)=4m42.783s 0m22.899s
+r3 happy-dom-vm exit=0 cpu(user sys children)=4m59.571s 0m24.045s

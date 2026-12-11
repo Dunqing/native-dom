@@ -1,0 +1,58 @@
+{
+  "radix-ui": {
+    "native-dom": {
+      "pass": true,
+      "exitCode": 0,
+      "tests": {
+        "passed": 1188,
+        "failed": 0,
+        "skipped": 9,
+        "todo": 7,
+        "total": 1204
+      },
+      "unhandledErrors": false,
+      "failedTests": []
+    },
+    "realm": {
+      "pass": true,
+      "exitCode": 0,
+      "tests": {
+        "passed": 1188,
+        "failed": 0,
+        "skipped": 9,
+        "todo": 7,
+        "total": 1204
+      },
+      "unhandledErrors": false,
+      "failedTests": []
+    },
+    "happy-dom-vm": {
+      "pass": true,
+      "exitCode": 0,
+      "tests": {
+        "passed": 1162,
+        "failed": 0,
+        "skipped": 35,
+        "todo": 7,
+        "total": 1204
+      },
+      "unhandledErrors": false,
+      "failedTests": []
+    },
+    "jsdom-vm": {
+      "pass": false,
+      "exitCode": 1,
+      "tests": {
+        "passed": 1187,
+        "failed": 1,
+        "skipped": 9,
+        "todo": 7,
+        "total": 1204
+      },
+      "unhandledErrors": false,
+      "failedTests": [
+        "packages/react/focus-scope/src/focus-scope.test.tsx > FocusScope > unmount timer > does not read realm globals after the environment has been torn down"
+      ]
+    }
+  }
+}
