@@ -1,0 +1,10 @@
+{
+  "id": "t593",
+  "status": "landed",
+  "sha": "436c87806",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t593",
+  "summary": "svelte on main b3254ee0e, 4 CPUs, 3 interleaved rounds + realm A/A twin. Median wall: default 30.5 s, realm 29.9 s (0.98x), jsdom-vm 31.3 s (1.03x), happy-dom-vm 27.1 s (0.89x, but a different test set: 20 failures, 348 skipped vs 144, so incomparable). Median peak PSS: default 1078 MB, realm 1174, jsdom-vm 1169, happy-dom-vm 1136. A/A realm differs 3.7%, so these wall gaps are within noise except happy-dom-vm. Counts: default 8661 pass/0 fail; realm and jsdom-vm 8657 pass/4 fail; happy-dom-vm 8437/20.",
+  "finding": "On svelte, realm mode gives no wall gain over native-dom default (0.98x) and costs ~100 MB more PSS; vm pools do not speed this suite much. Realm exception for the default decision: svelte's 4 state-snapshot-date tests fail in realm (vm-context structuredClone returns a main-realm Date), identically on jsdom-vm.",
+  "gotchas": ["Harness reports no total CPU time outside --own-cost, so CPU is proxied by Vitest's summed environment/test durations (in FINDINGS.md).", "happy-dom-vm failing tests are listed in FINDINGS.md; its timing is labeled incomparable."]
+}
