@@ -1,0 +1,21 @@
+{
+  "id": "t572",
+  "title": "Preact realm peak below Chromium",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/environment.ts",
+    "packages/vitest/src/node/realm.ts (or wherever t571/t557/t570 realm teardown code lives)",
+    "packages/native-core/src/ dispose/GC hint code added by t571",
+    "research/t572/"
+  ],
+  "brief": "Goal: realm-mode Preact peak PSS clearly below Chromium (~1085 MB, known baseline, don't rerun) with no wall-time cost, without regressing base-ui-solid (t571: 2918-2985 MB at 132-134 s; Chromium ~3072). Same rules as decisions.md: implementation only, no V8 flags, no user config, keep realm's speed gain; bench only changed code (Preact suite is small, run it directly; full base-ui-solid only to confirm a kept change; reuse known baselines). Start from wip/perf-2-t571 c49430e (t571 hint on by default, NATIVE_DOM_T571_CDN=0 off). Current Preact: t571 on 1125-1177 MB vs off 1136-1173 MB at 4.9-5.9 s; t570's opt-in nudge (wip/perf-2-t570 0664ea7, NATIVE_DOM_T570_GC_NUDGE=1, cherry-pick if needed) gave 820 vs 1304 MB at +5% wall. First diagnose what makes up Preact's peak: per-worker heap over time, how many workers, whether t571's hint ever fires (256 MB gate), whether the peak is dead realms awaiting mark-compact or something else (per-worker baseline, native memory, Vite/Vitest module graph, code space). Then try levers that target the cause (e.g. a size-aware threshold, a nudge only while heap is small, anything else the diagnosis points to). A negative finding is a valid landing. Gate from AGENTS.md plus /code-review medium for code changes; push to wip/perf-2-t572; report per-suite peak MB and wall with the commit measured on. No PRs, posts, or upstream actions (user: \"All hold\"). Record findings in research/t572/FINDINGS.md. Note: realm teardown code may be in packages/vitest/src/node/realm.ts (t557 a4 is finished, so editing it is fine); t571/t557/t570 history is on their wip branches.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
