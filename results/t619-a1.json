@@ -10,5 +10,6 @@
     "Realm timings vary with file order: Vitest's results cache, shared by every side, reorders files each run and moves files between realm workers. Pin with --cache=false; realm A/A then agrees within ~5% per round, still up to 20-30% between rounds (default ~10%).",
     "A module cache per variant makes each variant's first run cold (~40 CPU-s on Vuetify realm); share one cache per pool when variants run the same install.",
     "--cache=false (size order) slows directus on every side (happy-dom vm 79-101 s vs 81 s unpinned)."
-  ]
+  ],
+  "addendum": "Coordinator r15 asked how hints off + a worker heap cap ranks (not measured in t619; numbers from wip/perf-2-memory-sources dee89fd). On those numbers it beats every t619 setting: directus hints off + 2048 MiB old-generation cap 83 s / 274 CPU-s / 6.4 GB vs hints on 160 / 589 / 6.65; Vuetify hints off + 1024 MiB 134 / 322 / 3.6 GB vs hints on 145 / 378 / 3.86. But no single fixed cap fits both (1024 MiB OOMs a directus worker), and a cap is a V8 limit or user option (--vmMemoryLimit), which the memory bar in docs/design/realm-mode.md rules out, so adopting it is the user`s decision. The same run found a realm leak (the rejection hook`s process.emit wrapper keeps disposed realms alive), which inflates every t619 measurement; fixing it may move the whole Pareto front and should come before retuning the hints."
 }
