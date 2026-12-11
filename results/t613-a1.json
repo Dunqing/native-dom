@@ -1,0 +1,21 @@
+{
+  "task": "t613",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c584f1f Give realm mode the host's Symbol.dispose and Symbol.asyncDispose (main, on 710e291)",
+  "wip_branch": "wip/perf-2-t613",
+  "gate": "Full AGENTS.md gate (incl. layout build + package tests, release:packages:pack) passed on 68cf304 and again on c584f1f after rebasing onto t611's 710e291 (one-line conflict in loadRealmRuntime, both lines kept). /code-review medium: no must-fix; minors fixed (timer cleared via `using`, doc sentence in docs/design/realm-mode.md); second review on the fix diff: one reflow nit, fixed.",
+  "summary": {
+    "root_cause": "Node 22's V8 has no Symbol.dispose/asyncDispose; Node defines Symbol(nodejs.dispose) on the host's Symbol only, so a vm context's Symbol.dispose is undefined. Lexical's `[Symbol.dispose]: dispose` (LexicalBuilder.ts:221) keys by \"undefined\" and oxc's usingCtx helper (`Symbol.dispose || Symbol.for(\"Symbol.dispose\")`) finds nothing: \"Object is not disposable\". Minimal repro: node -e on vm.createContext({}) -> runInContext('Symbol.dispose') is undefined. Matches t614's standalone repro. Node 24+ has the symbols natively (not verified here: only Node 22.23.5 installed).",
+    "fix": "realm.ts installRealmDisposeSymbols: copy the host's descriptors onto the realm's Symbol when missing (no-op where V8 has them), before the runtime loads, so Node's own disposables (timers) work too. Regression fixture packages/vitest/test/realm-fixture/g.test.ts (using + await using + using a Node timer); fails without the fix.",
+    "lexical": "Sweep on 68cf304 (release binding 17865520 B, Node 22.23.5): native-dom default pass 11804/11833 s14; realm FAIL 8498 passed / 3178 failed / 11705 total (t599 on 8f0f758: 6287 passed / 5389 failed). Not eligible, so no timed rounds. Every remaining realm failure is outside native-dom's realm: (1) 110 files with `@vitest-environment node` (948 x Object is not disposable) run in Vitest's own node vm context, which still lacks Symbol.dispose; (2) 5 files importing jsdom directly fail with the 'export' SyntaxError; (3) 2 uncaught `window.dispatchEvent is not a function`.",
+    "export_syntaxerror": "Separate: jsdom's html-encoding-sniffer require()s @exodus/bytes/encoding-lite.js (ESM .js); Vitest's vm external-module loader can't require(esm) (t614 item 5). Affects LexicalHeadlessEditor, DOMImportExtension, DOMPreprocess, LexicalHtml, ListImportExtension tests. Upstream Vitest, or server.deps.inline for jsdom/@exodus/bytes in the harness config.",
+    "next": "To make lexical eligible on realm: Vitest's vm pools should give node-environment contexts the host's dispose symbols (t614 item 2's fix; upstream), or the bench harness could do so for node-env files (packages/bench, out of this task's files); plus the jsdom require(esm) gap. Separate native-dom bug: queueSelectionChange's host setTimeout (runtime selection code -> reportListenerError) fires after realm teardown removed window globals; it should be cancelled at teardown like immediates (8f0f758)."
+  },
+  "gotchas": [
+    "A bench:real:sweep writes both sides' logs to tmp/realworld/lexical-native-dom-1.log, so the realm side overwrites the default side's log.",
+    "Realm-fixture .js files aren't lowered, so `using` there is a SyntaxError on Node 22; use a .ts fixture.",
+    "Lexical marks many unit files `@vitest-environment node`; on vm pools they bypass the DOM environment entirely, so realm-mode fixes can't reach them."
+  ],
+  "finding": "partial: realm fix landed; lexical still ineligible on vm pools for upstream reasons"
+}
