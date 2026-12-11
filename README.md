@@ -252,7 +252,7 @@ on the `wip/perf-2-t520a` branch.
 | chatwoot               |               37.6 s |                  3.92x |              7.26x |          114.8 s |                  1.27x |              1.64x | 917 / 901 / 956                             |
 | directus               |               55.3 s |                  2.00x |              5.86x |          213.5 s |                  1.07x |              1.39x | 2367 / 2949 / 2948                          |
 | element-plus           |               22.5 s |                  4.36x |              5.53x |           56.2 s |                  1.48x |              1.60x | 1148 / 1614 / 1275                          |
-| element-web ¹          |               69.5 s |                  2.94x |              >5.1x |          560.9 s |                  1.08x |              1.21x | 1676–3127 / 1870–3113 / 1873–2006           |
+| element-web ¹          |               58.1 s |                  2.80x |              5.74x |          412.2 s |                  1.07x |              1.21x | 1857 / 1821 / 2133                          |
 | gitbutler              |                3.3 s |                  4.52x |              6.50x |           10.4 s |                  1.42x |              1.59x | 619 / 638 / 683                             |
 | lexical                |               37.8 s |                  2.57x |              6.50x |          127.9 s |                  1.16x |              1.52x | 2272 / 2248 / 2391                          |
 | mantine (Jest)         |               46.8 s |                  1.79x |              1.72x |          105.3 s |                  1.15x |              1.11x | 2037 / 2323 / 2005                          |
@@ -263,7 +263,7 @@ on the `wip/perf-2-t520a` branch.
 | radix-ui               |                5.7 s |                  2.55x |              7.79x |           14.6 s |                  1.17x |              1.82x | 536 / 547 / 703                             |
 | react-hook-form (Jest) |                4.9 s |                  1.43x |              1.83x |           10.9 s |                  0.94x |              0.96x | 1111 / 1154 / 1156                          |
 | reka-ui-core           |               48.4 s |                  1.69x |              3.38x |          132.6 s |                  1.06x |              1.53x | 1433 / 1340 / 1158                          |
-| svelte ⁴               |                8.5 s |                  1.20x |              2.47x |           29.3 s |                  1.05x |              1.17x | 1080 / 1186 / 1002                          |
+| svelte ⁴               |                8.0 s |                  1.14x |              2.41x |           27.2 s |                  1.02x |              1.17x | 1075 / 1170 / 1019                          |
 | tanstack-lit-query     |                0.9 s |                  3.40x |                  – |            3.9 s |                  1.23x |                  – | 598 / 629 / –                               |
 | tanstack-react-query   |                1.9 s |                  3.34x |              8.01x |            8.3 s |                  1.14x |              1.47x | 582 / 579 / 727                             |
 | tanstack-solid-query   |                1.1 s |                  3.20x |              8.25x |            3.3 s |                  1.21x |              1.83x | 505 / 500 / 628                             |
@@ -273,16 +273,21 @@ on the `wip/perf-2-t520a` branch.
 | vueuse                 |                6.4 s |                  4.74x |             12.24x |           20.2 s |                  1.39x |              2.12x | 528 / 549 / 674                             |
 
 A dash means the suite has no setup for that DOM, or, for n8n, that the cost wasn't
-measured. ¹ jsdom fails 3 of element-web's tests, and its own cost is a lower bound (setup
-time only). Own cost comes from a second run of every DOM, and
-peak PSS gives the range over the runs: it swung by up to 1.9x between runs of one build.
-² mui-material's jsdom setup skips 586 tests that the other DOMs run. ³ n8n's happy-dom and
-jsdom own cost weren't measured: a worker's profile was lost. ⁴ happy-dom fails 7 of
-svelte's tests, and the harness stops at the first failing DOM, so svelte's row comes from
-one separate run of all three DOMs.
+measured. ¹ ⁴ These two rows were measured at
+[`7703983`](https://github.com/Dunqing/native-dom/commit/7703983e242c7679b68989e6e701b6af3b1763ab)
+on 2026-12-11 on the same kind of container (Xeon 2.30 GHz) with the release binding built
+with layout (md5 `b3a094688ad5c96d9d8efb0e8c46bf69`); the rest of the table is at `2ea2d75`.
+Data:
+[`research/eco-rerun-7703983`](https://github.com/Dunqing/native-dom/tree/wip/eco-rerun-7703983/research/eco-rerun-7703983)
+on the `wip/eco-rerun-7703983` branch. ¹ jsdom fails 3 of element-web's tests and skips
+`EditWysiwygComposer.test.tsx` (27 tests); its numbers come from those runs. One round:
+at `2ea2d75` element-web's peak PSS swung by up to 1.9x between runs of one build, so read
+its memory as one sample. ² mui-material's jsdom setup skips 586 tests that the other DOMs
+run. ³ n8n's happy-dom and jsdom own cost weren't measured: a worker's profile was lost.
+⁴ happy-dom fails 7 of svelte's tests; its numbers come from those runs.
 
-Own cost is 1.2–4.7x lower than happy-dom's and 1.6–12.2x lower than jsdom's. The smallest
-gaps are svelte (1.20x) against happy-dom, where native-dom's DOM code takes more CPU time
+Own cost is 1.1–4.7x lower than happy-dom's and 1.6–12.2x lower than jsdom's. The smallest
+gaps are svelte (1.14x) against happy-dom, where native-dom's DOM code takes more CPU time
 and only its environment setup is cheaper, and mattermost and mantine (Jest) against jsdom.
 
 Wall time is lower than happy-dom's in 20 of 22 suites and lower than jsdom's in 19 of 20.
@@ -295,11 +300,11 @@ jsdom. The A/A run differed from its pair by up to 7% in wall time, and by 14–
 directus and n8n (one round each; n8n's A/A run wasn't interleaved), so read smaller gaps
 as ties.
 
-Peak memory is noisier: apart from element-web, the A/A run differed from its pair by up
-to 9%. Against happy-dom, native-dom's peak PSS is 9–29% lower in nine suites (ariakit,
+Peak memory is noisier: the A/A run differed from its pair by up to 9%. Against
+happy-dom, native-dom's peak PSS is 8–29% lower in nine suites (ariakit,
 directus, element-plus, mantine, mui-material, n8n, nuxt-ui, svelte, tldraw-ui), 7% higher
-in reka-ui-core, and within 6% elsewhere, element-web aside. Against jsdom, it is lower in 16 of 19 suites,
-higher in reka-ui-core (+24%) and svelte (+8%), and within 2% in mantine.
+in reka-ui-core, and within 6% elsewhere. Against jsdom, it is lower in 17 of 20 suites,
+higher in reka-ui-core (+24%) and svelte (+5%), and within 2% in mantine.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
 Chromium 158, measured at
