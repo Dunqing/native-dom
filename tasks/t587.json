@@ -1,6 +1,6 @@
 {
   "id": "t587",
-  "title": "🛠️ native-dom t587 realm vs vm pools: tanstack-solid-query",
+  "title": "\ud83d\udee0\ufe0f native-dom t587 realm vs vm pools: tanstack-solid-query",
   "depends_on": [],
   "files": [
     "research/t587/"
@@ -14,5 +14,5 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

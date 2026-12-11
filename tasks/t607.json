@@ -1,6 +1,6 @@
 {
   "id": "t607",
-  "title": "🛠️ native-dom t607 TanStack React Query happy-dom vmThreads side",
+  "title": "\ud83d\udee0\ufe0f native-dom t607 TanStack React Query happy-dom vmThreads side",
   "depends_on": [],
   "files": [
     "research/t607/"
@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t607",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

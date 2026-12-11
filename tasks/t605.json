@@ -1,6 +1,6 @@
 {
   "id": "t605",
-  "title": "🛠️ native-dom t605 realm vs Chromium: umbraco-ui",
+  "title": "\ud83d\udee0\ufe0f native-dom t605 realm vs Chromium: umbraco-ui",
   "depends_on": [],
   "files": [
     "research/t605/"
@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t605",
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
