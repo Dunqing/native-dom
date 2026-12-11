@@ -1,0 +1,24 @@
+{
+  "status": "handoff",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t617 (code 4a19a26, research data 0ec479a; base main 710e291)",
+  "gate": "full AGENTS.md gate (+ release:packages:pack) passed on 0ef3782; 4a19a26 since then only reverts the CSS deferral (realm.test.ts and fmt pass), so the gate must be rerun",
+  "summary": "Realm mode defers prototype setup that few files reach: SVG element members/constants and the form/select 256 index accessors run on first instance (SVG wrapper factory; HTMLFormElement/HTMLSelectElement constructors) or first read of the realm's first window's interface property (interface-tags.ts deferInterfaceSetup/deferWindowInterfaces); the setup puts back the window's data properties in place and tags the interfaces, so descriptors, own-key order and prototype key order (checked against default mode) match an eager setup; a second window (iframe) runs all pending setups. Default mode stays eager. Realms also cache the native binding on the worker's process (Symbol.for('native-dom.realmNativeCore')). Microbench (setupVM loop, release layout binding, 4 interleaved rounds): setup median ~10.8 -> ~8.1 ms with CSS deferral included. End-to-end on 0ef3782 (6 rounds + A/A): Preact env 19.8 -> 16.4 ms/file, wall/CPU within noise (realm/hd wall 1.30, CPU 1.45); radix-ui REGRESSED +13% CPU/+7% wall, import phase +27 ms/file. Bisect: CSS property deferral alone causes it (accessors defined on CSSStyleDeclaration.prototype after the realm has used it, during the import phase); 4a19a26 keeps CSS eager, and in 2 alternating radix runs new then matched/beat base. Not yet remeasured.",
+  "next": [
+    "Rerun the gate on 4a19a26.",
+    "Rerun the timing campaign on 4a19a26: scripts in research/t617/scripts (t611's, paths adapted); /tmp/native-dom-realworld root, installs .base (nd-base worktree at 710e291) and .new are gone with this container, so redo bench:real:setup preact radix-ui, install both, link-suites.mts per install, Preact needs happy-dom symlinked into its checkout (see FINDINGS.md). Release layout binding identical on both sides.",
+    "WPT (css/cssom, html/semantics/forms, html/browsers/the-window-object/named-access-on-the-window-object, dom/nodes; note the WPT runner runs default mode, where the change is a no-op), pnpm -w compat:happy-dom:upstream, pnpm --filter @native-dom/bench screen.",
+    "If radix no longer regresses: squash into one commit (message per writing-commits-and-prs; doc already in docs/design/realm-mode.md 'Deferred prototype setup' — fill in measured numbers), rebase on main (t619 may touch realm-gc call sites), land."
+  ],
+  "known_gaps": [
+    "A deferred setup that throws now fails a realm's second Window construction instead of failing module load (setups are the same code default mode runs eagerly).",
+    "Windowless runtime helper windows (DOMParser without a window, VTTCue.getCueAsHTML, createDetachedDocument) count as a second window and run all pending setups.",
+    "A realm's own import of @native-dom/runtime reaches prototypes without the deferred members until an instance or window read.",
+    "Remaining per-realm cost is structural: class creation ~3 ms, Window's ~400 interface fields ~1 ms, installWindowGlobals ~2 ms, GC ~2 ms (microbench profile)."
+  ],
+  "gotchas": [
+    "A setup deferred past the runtime's top level can cost far more than eager: 1,600 accessors on CSSStyleDeclaration.prototype cost radix ~27 ms/file in the import phase. Time end-to-end, not only setupVM microbenches.",
+    "In a Vitest realm document.defaultView is the context global, whose interface properties are environment accessors; the Window instance is reachable via globalThis[Symbol.for('native-dom.realmRuntime')].runtime (find name 'Window').",
+    "--execArgv=--cpu-prof wrote no profiles for vmThreads workers."
+  ]
+}
