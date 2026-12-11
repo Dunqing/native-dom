@@ -1,13 +1,14 @@
 {
   "task": "t582",
   "status": "landed",
-  "sha": "wip/perf-2-t582 head (research/t582 only; measured on main 9b63a88)",
+  "sha": "wip/perf-2-t582 @ 9ed7cea (research/t582 only; measured on main 9b63a88)",
   "gate": "n/a, measurement",
   "wip_branch": "wip/perf-2-t582",
-  "summary": "Preact, 3 interleaved rounds + A/A, 4 cores, main 9b63a88. Medians wall/CPU/peak PSS: native-dom default 9.54 s/28.0 s/593 MB (A/A 9.47 s, 0.99x); realm (--pool=vmThreads) 5.31 s/15.0 s/947 MB; happy-dom vmThreads 4.29 s/10.8 s/886 MB; jsdom vmThreads 4.91 s/13.2 s/1003 MB. Realm/default wall 0.56, CPU 0.54, PSS 1.60x; realm vs happy-dom vm wall 1.24x, CPU 1.40x; vs jsdom vm wall 1.08x, CPU 1.13x. Chromium reference ~1085 MB (not re-run). Counts: native-dom default and realm 1485 pass/12 skipped of 1497, no failures; happy-dom 71 failed, jsdom 60 failed on every side (browser tests in node), totals 1494/1497. Per-test ratios equal totals (1482-1485 executed tests everywhere). Data and FINDINGS.md in research/t582/.",
+  "summary": "Preact, 3 interleaved rounds (6 sides incl. A/A and Chromium), 4 cores, main 9b63a88. Medians wall/CPU/peak PSS: native-dom default 9.49 s/27.8 s/589 MB (A/A 9.46 s, 1.00x); realm (--pool=vmThreads) 5.31 s/14.8 s/910 MB; happy-dom vmThreads 4.22 s/10.7 s/867 MB; jsdom vmThreads 4.71 s/12.8 s/1023 MB; Chromium browser mode 7.47 s/12.9-20 s (CPU uncertain)/1141 MB. Realm vs default: wall 0.56, CPU 0.53, PSS 1.54x. Realm vs Chromium: wall 0.71, PSS 0.80x. Realm vs happy-dom vm wall 1.26x, CPU 1.39x; vs jsdom vm wall 1.13x, CPU 1.15x. Counts: native-dom default and realm 1485 pass/12 skipped of 1497, no failures; Chromium 1486 pass/11 skipped; happy-dom 71 failed, jsdom 60 failed on every side (browser tests in node), totals 1494/1497. Per-test ratios equal totals (1482-1486 executed tests everywhere). Data and FINDINGS.md in research/t582/ (data6 is the 6-side set).",
   "gotchas": [
     "Preact is not a bench:real suite: happy-dom and jsdom sides use t559's config (browser block removed) with happy-dom 20.9.0 and jsdom 30.1.3 symlinked into the checkout; native-dom sides use the harness's browser-mode config.",
     "Runs last 4-10 s, so ratios within about 5% are noise at 3 rounds; one eligibility run per side was discarded.",
-    "The coordinator's message said option (b) while the blocked question's (b) was dropping Preact; read it as reuse t559/t564 scripts, as its text says."
+    "The coordinator's message said option (b) while the blocked question's (b) was dropping Preact; read it as reuse t559/t564 scripts, as its text says.",
+    "Chromium CPU: bash times (12.9 s) and sampled per-pid (19-20 s) disagree, so CPU ratios against Chromium are rough; its wall and PSS are solid."
   ]
 }
