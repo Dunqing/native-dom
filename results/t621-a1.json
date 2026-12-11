@@ -1,0 +1,21 @@
+{
+  "task": "t621",
+  "attempt": 1,
+  "status": "handoff",
+  "sha": "0a86712eff085f563ae2ec2061018dc9b69bb765",
+  "main_before": "a4147c43e",
+  "gate": "Full AGENTS.md gate passed on 474a005 (part 1a), on the sanitize-html host-require commit (landed as 16c0061), and on e6bee1d (the bundle commit before its review nits); the final nit edits in 0a86712 got pnpm -w check, fmt, docs:links and a functional vm-pool run, not the full gate. /code-review medium on each: no must-fix after fixes (one 'important' stale-cache finding fixed by a content-hashed rebuild).",
+  "summary": "Part 1 landed on main: 474a005 (n8n's per-file unhandledRejection listener dropped on vm pools, filter moved to root onUnhandledError; listener count stays 1 per worker), then with the leak gone realm failed 1048/1653 n8n files at load (CJS sanitize-html require()s ESM htmlparser2): 16c0061 host-loaded it, 0a86712 replaces that with a per-config-load Rolldown ES bundle (per-realm copy; Vitest's optimizer duplicated Pinia). Part 2 eligibility (no user options, realm hints off via research switch, 4 cores/16 GB): directus all sides complete (default 305 s/3.5 GB, realm 93 s/8.4 GB, realm vmForks 94 s/9.1 GB, happy-dom vm 98 s/10.7 GB, realm hints on 176 s/4.4 GB; env phase 39/15/14/6/105 s). element-web: only default completes (743 s/1.7 GB); realm OOM at 13 GB after 286 files (3 workers at 3.7-3.9 GB heap, 92-100 files each), realm hints-on also OOM (310 files), happy-dom vm OOM, realm vmForks finishes with OOM-killed forks (3 failures). n8n: default 2475 s/5.9 GB; realm (0a86712) OOM at 13 GB after 19 files (workers 1.7-4.5 GB heap); realm vmForks forks OOM-killed/recycled at 4.2-4.5 GB after 7-55 files (stopped at handoff). Not run yet: n8n happy-dom vm and realm hints-on, all rounds/A/A, Preact. Details and next steps: research/t621/HANDOFF.md.",
+  "known_gaps": [
+    "code-review nit: vmPool check only matches --pool=vm... as one argv token (same as environmentModule)",
+    "element-web keeps realms alive even with hints on (OOM); cause not identified",
+    "a one-time ~2.4 GB post-GC heap step in n8n vm workers (seen at Canvas.test.ts) is unexplained"
+  ],
+  "gotchas": [
+    "Vitest's vm pools replace node:module's createRequire inside the realm with their own loader; process.getBuiltinModule('node:module') gives Node's real one.",
+    "Enabling Vitest's client dependency optimizer (deps.optimizer.client) on n8n gives files two copies of Pinia (pinia.mjs?v=hash plus the external one): getActivePinia errors.",
+    "Editing the harness checkout's packages/* (research patch) means pnpm -w build/test in the gate rebuild dist without it: rebuild and bench:real:install again from the wip branch before measuring.",
+    "element-web's setup leaves an nx daemon running (a few % CPU); stop it before timing."
+  ],
+  "wip_branch": "wip/perf-2-t621"
+}
