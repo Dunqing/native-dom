@@ -1,0 +1,9 @@
+{
+  "status": "blocked",
+  "sha": "e809774b70dcba595ea3bb61e31376f1584ff4f8",
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t583",
+  "summary": "VueUse unit eligibility run on main 9b63a884d (one run per side): only native-dom default passes (925/0/6, 21.4 s, 556 MB PSS). Realm runs but fails 4 useDateFormat timezone tests (921/4/6, 8.2 s single cold run, 758 MB). happy-dom vmThreads and jsdom vmThreads fail all 131 files. No rounds or A/A were run, since only one side is clean. Chromium reference not run: the browser project runs a different test set and the baselines file has no VueUse Chromium figure.",
+  "question": "Needs a harness fix, which this task forbids: (1) the happy-dom environment wrapper has no setupVM ('doesn't support vm environment'); (2) jsdom/happy-dom vm contexts lack web-stream globals (WritableStream is not defined, from msw in packages/.test/mockServer.ts), as t559's vm globals setup handled. Also decide whether realm's 4 timezone failures are a realm bug to fix first. Then rerun 3 rounds + A/A.",
+  "gotchas": ["bench:real:sweep reuses tmp/realworld/vueuse-*-1.log per side; realm overwrites the native-dom log, so use the sweep JSON.", "bench:real:setup downloads pnpm 12.16.1 and verifies the lockfile; it takes several minutes."]
+}
