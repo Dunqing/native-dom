@@ -455,6 +455,7 @@ import {
   hostQueueMicrotask,
   afterMicrotaskCheckpoint,
   hostScheduleTask,
+  hostSetImmediate,
   hostSetInterval,
   hostSetTimeout,
   idleClearTimeout,
@@ -2014,13 +2015,8 @@ export class Window extends EventTarget {
       if (this.#closed) {
         return;
       }
-      await new Promise<void>((resolve) => {
-        if (typeof globalThis.setImmediate === "function") {
-          globalThis.setImmediate(resolve);
-        } else {
-          hostSetTimeout(resolve, 0);
-        }
-      });
+      // Node's setImmediate captured at load, not the global a fake timer or realm replaces.
+      await new Promise<void>((resolve) => hostSetImmediate(resolve));
       await Promise.resolve();
       if (this.#pendingAsyncTaskCount() === 0) {
         idleTurns++;

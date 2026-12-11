@@ -208,6 +208,7 @@ export function loadRealmRuntime(context: Context): RealmRuntime {
     url: string
   ) => unknown[];
   const values = factory(createRequire, scriptUrl);
+  installRealmImmediates(context);
   if (values.length !== exports)
     throw new Error("@native-dom/vitest realm mode: runtime export count mismatch");
   Object.defineProperty(context, realmRuntimeKey, {
@@ -374,9 +375,89 @@ function installRealmFinalization(context: Context): void {
   (finalizationScript.runInContext(context) as (key: symbol) => void)(realmDisposeKey);
 }
 
-/** Drops the realm's pending finalization cells; returns how many. */
+// setImmediate and clearImmediate in a realm: Node's, with the realm's pending immediates
+// tracked so teardown can cancel them. The worker outlives the realm, so an immediate still
+// queued (React's scheduler queues its work loop with setImmediate) would otherwise run
+// after teardown removed the window's globals, and fail with "window is not defined". Chromium
+// drops a removed frame's tasks, and native-dom's default pool exits the worker instead.
+// Installed after the realm's runtime loads, so the runtime's own immediates (an error it
+// rethrows to the host, a rendering step's release) keep Node's functions and still run.
+// util.promisify(setImmediate) and timers/promises keep Node's.
+const cancelImmediatesKey = Symbol("native-dom.cancelRealmImmediates");
+
+function installRealmImmediates(context: Context): void {
+  const hostSet = globalThis.setImmediate;
+  const hostClear = globalThis.clearImmediate;
+  const pending = new Set<NodeJS.Immediate>();
+  let disposed = false;
+  const setImmediate = function setImmediate(
+    callback: (...args: unknown[]) => void,
+    ...args: unknown[]
+  ): NodeJS.Immediate {
+    // Node's error for a callback that isn't a function.
+    if (typeof callback !== "function") return hostSet(callback, ...args);
+    if (disposed) {
+      // Queued by the realm's code after teardown: never runs.
+      const immediate = hostSet(() => {});
+      hostClear(immediate);
+      return immediate;
+    }
+    const immediate = hostSet(
+      function (this: unknown, ...callbackArgs: unknown[]) {
+        pending.delete(immediate);
+        return Reflect.apply(callback, this, callbackArgs);
+      },
+      ...args
+    );
+    pending.add(immediate);
+    return immediate;
+  };
+  const clearImmediate = function clearImmediate(immediate: NodeJS.Immediate | undefined): void {
+    if (immediate !== undefined) pending.delete(immediate);
+    hostClear(immediate);
+  };
+  const custom = Symbol.for("nodejs.util.promisify.custom");
+  Object.defineProperty(setImmediate, custom, {
+    configurable: true,
+    value: (hostSet as unknown as Record<symbol, unknown>)[custom]
+  });
+  const global = contextGlobal(context);
+  for (const [key, own, hostValue] of [
+    ["setImmediate", setImmediate, hostSet],
+    ["clearImmediate", clearImmediate, hostClear]
+  ] as const) {
+    let current: unknown = own;
+    // Vitest's vm worker assigns Node's functions to the context after setupVM ("for fake
+    // timers defaults"), and a test may assign them back after mocking: Node's own stands for
+    // the realm's. Any other value (a fake timer) is kept as assigned.
+    Object.defineProperty(global, key, {
+      configurable: true,
+      enumerable: Object.getOwnPropertyDescriptor(globalThis, key)?.enumerable ?? true,
+      get: () => current,
+      set: (value: unknown) => {
+        current = value === hostValue ? own : value;
+      }
+    });
+  }
+  Object.defineProperty(context, cancelImmediatesKey, {
+    configurable: true,
+    value() {
+      disposed = true;
+      for (const immediate of pending) hostClear(immediate);
+      pending.clear();
+    }
+  });
+}
+
+/**
+ * Cancels the realm's pending immediates and drops its pending finalization cells; returns
+ * how many cells.
+ */
 export function disposeRealm(context: Context): number {
-  const dispose = (context as Record<symbol, unknown>)[realmDisposeKey];
+  const record = context as Record<symbol, unknown>;
+  const cancelImmediates = record[cancelImmediatesKey];
+  if (typeof cancelImmediates === "function") (cancelImmediates as () => void)();
+  const dispose = record[realmDisposeKey];
   return typeof dispose === "function" ? (dispose as () => number)() : 0;
 }
 

@@ -22,15 +22,19 @@ describe("realm mode (Vitest's vm pools)", () => {
       });
       const files = vitest.state.getFiles();
       await vitest.close();
+      // After close: an error a worker throws once its last file is done arrives late.
+      const errors = (vitest.state.getUnhandledErrors() as Error[]).map((e) => e.message);
       const tasks = files.flatMap((file) => [file, ...(file.tasks ?? [])]);
       const failures = tasks
         .filter((task) => task.result?.state === "fail")
         .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
       expect(failures).toEqual([]);
-      expect(files).toHaveLength(4);
+      // e's setImmediate loop is still pending at teardown, which must cancel it.
+      expect(errors).toEqual([]);
+      expect(files).toHaveLength(6);
       expect(
         tasks.filter((task) => task.type === "test" && task.result?.state === "pass")
-      ).toHaveLength(6);
+      ).toHaveLength(9);
     });
   }
 
@@ -49,10 +53,10 @@ describe("realm mode (Vitest's vm pools)", () => {
       environmentOptions: { nativeDom: { browser: "firefox" } }
     });
     // Vitest reports an environment that throws as an error per file.
-    const errors = vitest.state.getUnhandledErrors() as Error[];
     await vitest.close();
+    const errors = vitest.state.getUnhandledErrors() as Error[];
     process.exitCode = exitCode;
-    expect(errors).toHaveLength(4);
+    expect(errors).toHaveLength(6);
     for (const error of errors) expect(error.message).toMatch(/not supported yet/);
   });
 });
