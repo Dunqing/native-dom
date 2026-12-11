@@ -1,0 +1,22 @@
+{
+  "task": "t578",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8a186fc",
+  "code_sha": "6f5a2e0",
+  "wip_branch": "wip/perf-2-t578",
+  "gate": "pass on 6f5a2e0 except the inherited items t576 reported: pnpm -w check/typecheck's 4 errors in research/t556 and research/t557, and research/t576/scripts/nosym.cjs formatting (from eb25b8c, outside this task). cargo fmt, docs:links, test, build, pack:js:check, test:consumer and the layout package tests pass. /code-review medium twice: 2 important findings fixed (7bab767), the second review's nits fixed (6f5a2e0), one nit moot (v8GcHint(0) was never accepted at eb25b8c). Not landed to main, per the brief.",
+  "summary": "Two realm-mode defaults in environment.ts, no V8 flags or user config: (1) pool release: V8 12.4 keeps the pages a mark-compact frees resident in its page pool (base-ui-solid ~600 MB over the live heaps; standalone 600 MB stays resident after gc() until MemoryPressureNotification), so at a teardown, once total_heap_size is 64 MB under its high-water, send moderate memory pressure via native-core's existing v8GcHint(1); (2) early marking: the high-water comes inside 10-24 s files, so a GC observer starts V8's incremental marking (v8StartMarking) at 1.5x the last live heap (above 128 MB), once per major GC. Final 6f5a2e0, release+layout, interleaved (cold + 3): base-ui-solid peak 2596 / 2759 / 2632 / 2473 MB (median 2614) vs levers off 3002 / 2981 / 2633 / 2685 (median 2833); mean PSS 1840 vs 2437 (-25%); wall 173.5 vs 172.6 s median (+0.5%), CPU +1.8%; 10163/6 every run. Preact (cold + 4) 908 vs 900 MB median (max 967), wall 6.9 s both, 1485 every run. Every base-ui-solid run with the chosen levers on this machine (13): 2274-2834 MB, all below Chromium ~3072. Details: research/t578/FINDINGS.md.",
+  "finding": "positive: base-ui-solid below Chromium on all 13 runs (max 2834 MB), wall within +0.5-1.5%",
+  "gotchas": [
+    "Wall times on this machine were ~20% above t576's (eb25b8c: 156-180 s here vs 131.7-147.6 there): compare within a run only.",
+    "V8 12.4 pools freed heap pages resident outside total_heap_size; PSS can't follow heap stats down without a memory-reducing GC (memory pressure or the memory reducer).",
+    "vp check includes research/**/*.json: drop Vitest's JSON reports (pass counts are in the logs) and vp fmt the research dir before the gate.",
+    "After the gate's debug layout build, rerun research/t578/scripts/install.sh <name> (release + layout, install + link) before timing."
+  ],
+  "known_gaps": [
+    "A marking V8 starts on its own can swallow a pool-release hint; that pool waits for the next 64 MB drop.",
+    "The GC observer runs when the event loop turns, so a long synchronous stretch inside a file isn't capped until it yields.",
+    "~700-800 MB of non-V8 anonymous memory (mimalloc arena ~260 MB, glibc thread arenas ~290 MB) is flat over the run and untouched (t577's area)."
+  ]
+}
