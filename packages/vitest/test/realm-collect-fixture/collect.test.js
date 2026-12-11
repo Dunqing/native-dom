@@ -1,0 +1,77 @@
+// Run by realm.test.ts in a forks worker with --expose-gc and --experimental-vm-modules:
+// sets up realm mode's environment by hand, so the file's host side can watch a realm's
+// global after teardown.
+import { runInContext } from "node:vm";
+import { expect, it } from "vitest";
+import environment from "../../src/node/environment.ts";
+
+const tick = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Promises of the host's a realm's listener returns, which outlive the realm.
+const hostPromises = [];
+let rejectHost;
+
+// Listeners return promises of the host's: one stays pending, one rejects after teardown.
+// Its other returned promises reject: the window's handler cancels the first, the second reaches the host when `toHost`,
+// and the last rejects only after teardown, where it goes to the host without reaching the
+// window (realm.test.ts expects those as the run's unhandled errors). Returns what the window
+// reported and a weak reference to the realm's global. A function of its own, so no variable
+// of the caller's keeps the realm.
+async function disposedRealm(toHost) {
+  const vm = await environment.setupVM({});
+  const context = vm.getVmContext();
+  const hostPromise = new Promise((_, reject) => {
+    rejectHost = reject;
+  });
+  hostPromises.push(hostPromise, new Promise(() => {}));
+  context.hostPromise = hostPromise;
+  context.hostPromises = hostPromises;
+  runInContext(
+    `globalThis.reported = [];
+     addEventListener("unhandledrejection", (event) => {
+       reported.push(event.reason.message);
+       if (event.reason.message === "canceled") event.preventDefault();
+     });
+     document.addEventListener("x", (event) =>
+       event.detail === "late"
+         ? new Promise((_, reject) => { globalThis.rejectLate = reject; })
+         : Promise.reject(new Error(event.detail))
+     );
+     document.addEventListener("host", () => hostPromises.at(-1));
+     document.dispatchEvent(new Event("host"));
+     document.addEventListener("host late", () => hostPromise);
+     document.dispatchEvent(new Event("host late"));
+     for (const detail of ["canceled", "late"]) {
+       document.dispatchEvent(new CustomEvent("x", { detail }));
+     }
+     if (${toHost}) document.dispatchEvent(new CustomEvent("x", { detail: "reaches host" }));`,
+    context
+  );
+  // Node reports an unhandled rejection once the microtasks drain.
+  await tick(20);
+  const reportedList = runInContext("reported", context);
+  const rejectLate = runInContext("rejectLate", context);
+  const global = new WeakRef(runInContext("globalThis", context));
+  await vm.teardown();
+  rejectLate(new Error("after teardown"));
+  rejectHost(new Error("host after teardown"));
+  await tick(20);
+  // The finished realm's listener doesn't run for the late one.
+  return { reported: [...reportedList], global };
+}
+
+async function collected(ref) {
+  for (let i = 0; i < 10 && ref.deref() !== undefined; i++) {
+    await tick(10);
+    globalThis.gc();
+  }
+  return ref.deref() === undefined;
+}
+
+it("reports returned promises at their window and collects the disposed realms", async () => {
+  const first = await disposedRealm(true);
+  const second = await disposedRealm(false);
+  expect(first.reported).toEqual(["canceled", "reaches host"]);
+  expect(second.reported).toEqual(["canceled"]);
+  expect(await collected(first.global)).toBe(true);
+  expect(await collected(second.global)).toBe(true);
+});

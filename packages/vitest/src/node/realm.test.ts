@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
+const collectFixture = fileURLToPath(new URL("../../test/realm-collect-fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 describe("realm mode (Vitest's vm pools)", () => {
@@ -59,4 +60,46 @@ describe("realm mode (Vitest's vm pools)", () => {
     expect(errors).toHaveLength(8);
     for (const error of errors) expect(error.message).toMatch(/not supported yet/);
   });
+
+  it(
+    "lets a disposed realm be collected once its rejection hook ran",
+    { timeout: 60_000 },
+    async () => {
+      // The run's unhandled errors set the exit code; this test's process keeps its own.
+      const exitCode = process.exitCode;
+      let files: ReturnType<Awaited<ReturnType<typeof startVitest>>["state"]["getFiles"]>;
+      let errors: string[];
+      try {
+        const vitest = await startVitest("test", [], {
+          root: collectFixture,
+          config: false,
+          watch: false,
+          reporters: [],
+          pool: "forks",
+          maxWorkers: 1,
+          execArgv: ["--expose-gc", "--experimental-vm-modules"]
+        });
+        files = vitest.state.getFiles();
+        await vitest.close();
+        errors = (vitest.state.getUnhandledErrors() as Error[]).map((e) => e.message);
+      } finally {
+        process.exitCode = exitCode;
+      }
+      const tasks = files.flatMap((file) => file.tasks ?? []);
+      const failures = tasks
+        .filter((task) => task.result?.state !== "pass")
+        .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
+      expect(failures).toEqual([]);
+      expect(tasks).toHaveLength(1);
+      // The returned promises no handler canceled: one at its window, and the four that
+      // rejected after their realm's teardown.
+      expect(errors.sort()).toEqual([
+        "after teardown",
+        "after teardown",
+        "host after teardown",
+        "host after teardown",
+        "reaches host"
+      ]);
+    }
+  );
 });

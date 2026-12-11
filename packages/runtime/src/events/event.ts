@@ -2001,6 +2001,25 @@ const returnedPromises = new WeakMap<Promise<unknown>, EventTarget>();
 let rejectionHookInstalled = false;
 
 /**
+ * In realm mode (@native-dom/vitest's vmThreads and vmForks pools) each test file's vm
+ * context runs the runtime again, and the worker routes unhandled rejections for all of them
+ * through one hook of its own (vitest's node/realm.ts), which drops this realm's `report`
+ * when the realm is disposed. A `process.emit` wrapper created here would be a function of
+ * this realm on the worker's process, keeping the realm alive after its file ends. The symbol
+ * is there only while the runtime script runs, so it is read here, at the top level.
+ */
+const realmRejections = (globalThis as Record<symbol, unknown>)[
+  Symbol.for("native-dom.realm-rejections")
+] as
+  | {
+      track(
+        promise: Promise<unknown>,
+        report: (promise: Promise<unknown>, reason: unknown) => boolean
+      ): void;
+    }
+  | undefined;
+
+/**
  * Notes a promise an event listener or timer callback returned. A browser ignores the
  * return value, so the promise is left alone: code that handles it elsewhere keeps it
  * handled. If it rejects and nothing handles it, Node's unhandled rejection report is
@@ -2014,9 +2033,24 @@ export function noteReturnedPromise(target: EventTarget, value: unknown): void {
     return;
   }
   returnedPromises.set(value, target);
-  if (!rejectionHookInstalled) {
+  if (realmRejections) {
+    realmRejections.track(value, reportReturnedPromise);
+  } else if (!rejectionHookInstalled) {
     installRejectionHook();
   }
+}
+
+/**
+ * Node's unhandled rejection report for a promise: whether Node's listeners should see it
+ * too (false when the window handled it).
+ */
+function reportReturnedPromise(promise: Promise<unknown>, reason: unknown): boolean {
+  const target = returnedPromises.get(promise);
+  if (!target) {
+    return true;
+  }
+  returnedPromises.delete(promise);
+  return reportUnhandledRejection(target, promise, reason);
 }
 
 /**
@@ -2035,15 +2069,12 @@ function installRejectionHook(): void {
   }
   const emit = hostProcess.emit;
   hostProcess.emit = function (name, ...args) {
-    if (name === "unhandledRejection") {
-      const promise = args[1] as Promise<unknown>;
-      const target = isPromise(promise) ? returnedPromises.get(promise) : undefined;
-      if (target) {
-        returnedPromises.delete(promise);
-        if (!reportUnhandledRejection(target, promise, args[0])) {
-          return true;
-        }
-      }
+    if (
+      name === "unhandledRejection" &&
+      isPromise(args[1]) &&
+      !reportReturnedPromise(args[1], args[0])
+    ) {
+      return true;
     }
     return Reflect.apply(emit, this, [name, ...args]);
   } satisfies Emit;
@@ -2060,7 +2091,9 @@ function reportUnhandledRejection(
   reason: unknown
 ): boolean {
   const window = windowForEventTarget(target);
-  if (!window) {
+  // In realm mode a file's teardown strips the window's members from the realm's global, and
+  // a promise can still reject after it.
+  if (!window || typeof window.dispatchEvent !== "function") {
     return true;
   }
   happyDOMApiOf(window)?.virtualConsolePrinter._write(reason);

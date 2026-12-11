@@ -210,6 +210,68 @@ const realmSharedData = Object.freeze({
   }
 });
 
+// Unhandled rejections of the promises a realm's listeners and timer callbacks returned
+// (runtime events/event.ts, noteReturnedPromise) go to the realm's window first. One
+// `process.emit` wrapper per worker, created here, routes them: a wrapper each realm made would
+// be a function of that realm on the worker's process, chaining to the previous one and
+// keeping every finished file's realm alive. A realm registers its promises through a port of
+// its own, whose `report` disposal drops: a promise can be the host's (fetch, timers/promises)
+// and outlive the realm. A promise that rejects after its realm's disposal goes to Node's
+// listeners, with no code of the finished realm run. A wrapper a library adds over this one
+// later (signal-exit) stays in place: this one is never removed.
+type RejectionReport = (promise: Promise<unknown>, reason: unknown) => boolean;
+type RejectionPort = { report: RejectionReport | undefined };
+const realmRejectionsKey = Symbol.for("native-dom.realm-rejections");
+const rejectionPortKey = Symbol("native-dom.realmRejectionPort");
+const trackedRejections = new WeakMap<object, RejectionPort>();
+let rejectionHookInstalled = false;
+
+function installRejectionHook(): void {
+  rejectionHookInstalled = true;
+  type Emit = (this: unknown, name: string | symbol, ...args: unknown[]) => boolean;
+  const hostProcess = process as unknown as { emit?: Emit };
+  if (typeof hostProcess.emit !== "function") return;
+  const emit = hostProcess.emit;
+  hostProcess.emit = function (name, ...args) {
+    if (name === "unhandledRejection") {
+      const promise = args[1];
+      const report =
+        typeof promise === "object" && promise !== null
+          ? trackedRejections.get(promise)?.report
+          : undefined;
+      if (report) {
+        trackedRejections.delete(promise as object);
+        // Handled at its window, or kept from the host.
+        if (!report(promise as Promise<unknown>, args[0])) return true;
+      }
+    }
+    return Reflect.apply(emit, this, [name, ...args]);
+  } satisfies Emit;
+}
+
+/** The port a realm's runtime registers its returned promises through. */
+function realmRejections(context: Context): {
+  track(promise: Promise<unknown>, report: RejectionReport): void;
+} {
+  const port: RejectionPort = { report: undefined };
+  let disposed = false;
+  Object.defineProperty(context, rejectionPortKey, {
+    configurable: true,
+    value() {
+      disposed = true;
+      port.report = undefined;
+    }
+  });
+  return Object.freeze({
+    track(promise: Promise<unknown>, report: RejectionReport): void {
+      if (disposed) return;
+      port.report = report;
+      trackedRejections.set(promise, port);
+      if (!rejectionHookInstalled) installRejectionHook();
+    }
+  });
+}
+
 /** Evaluates the runtime in `context` and returns its exports by name. */
 export function loadRealmRuntime(context: Context): RealmRuntime {
   const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } = load();
@@ -221,6 +283,10 @@ export function loadRealmRuntime(context: Context): RealmRuntime {
   Object.defineProperty(global, Symbol.for("native-dom.realm"), { value: true });
   // Read once as the runtime starts, then removed, so test code never sees the worker's cache.
   Object.defineProperty(global, realmSharedDataKey, { configurable: true, value: realmSharedData });
+  Object.defineProperty(global, realmRejectionsKey, {
+    configurable: true,
+    value: realmRejections(context)
+  });
   let values: unknown[];
   try {
     const factory = script.runInContext(context) as (
@@ -230,6 +296,7 @@ export function loadRealmRuntime(context: Context): RealmRuntime {
     values = factory(createRequire, scriptUrl);
   } finally {
     delete (global as Record<symbol, unknown>)[realmSharedDataKey];
+    delete (global as Record<symbol, unknown>)[realmRejectionsKey];
   }
   installRealmImmediates(context);
   if (values.length !== exports)
@@ -473,11 +540,13 @@ function installRealmImmediates(context: Context): void {
 }
 
 /**
- * Cancels the realm's pending immediates and drops its pending finalization cells; returns
- * how many cells.
+ * Cancels the realm's pending immediates, disconnects its rejection reports and drops its
+ * pending finalization cells; returns how many cells.
  */
 export function disposeRealm(context: Context): number {
   const record = context as Record<symbol, unknown>;
+  const disconnectRejections = record[rejectionPortKey];
+  if (typeof disconnectRejections === "function") (disconnectRejections as () => void)();
   const cancelImmediates = record[cancelImmediatesKey];
   if (typeof cancelImmediates === "function") (cancelImmediates as () => void)();
   const dispose = record[realmDisposeKey];

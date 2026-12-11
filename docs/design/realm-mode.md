@@ -155,6 +155,28 @@ show in `Object.getOwnPropertyNames` and in enumeration order. Skipping the glob
 at a realm's teardown (about 0.15 ms per file) was dropped: code that runs in the context
 after teardown would see a closed window's members.
 
+## Unhandled rejections
+
+A promise a listener or timer callback returns is reported at its window when it rejects
+unhandled (`unhandledrejection`, as in Chromium), by intercepting Node's
+`process.emit("unhandledRejection")`. The worker's process outlives every realm, so a
+wrapper the runtime made in a realm would be a function of that realm on the worker's
+process: each file's runtime wrapped the previous file's wrapper, and the chain kept every
+finished file's context alive (t620). Realm mode instead installs one wrapper per worker, in
+the worker's realm (`node/realm.ts`), and hands each realm's runtime a port under
+`Symbol.for("native-dom.realm-rejections")` while its script runs. The runtime registers each
+returned promise with its report function through the port, and disposal drops that
+function: a returned promise can be the host's (`fetch`, `timers/promises`) and outlive the
+realm, so keying the function by the promise alone isn't enough. The wrapper is never
+removed, so a library that wraps `process.emit` after it (signal-exit) keeps its own.
+
+A returned promise that rejects after its realm's disposal goes to Node's listeners without
+running any of the finished realm's code: Vitest reports it as an unhandled error, which can
+name the file running at that point. Before, the realm's own wrapper ran and threw (the
+main window's members are gone from the realm's global by then), so the host got a
+`TypeError` instead. A window that doesn't report to the host (a `new Window()` a test
+made) no longer keeps such a late rejection from the host.
+
 ## Measurements
 
 Peak PSS of the whole Vitest process tree, release `--features layout` binding, Node
