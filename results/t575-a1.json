@@ -1,0 +1,26 @@
+{
+  "task": "t575",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "research": "d68ab4760 (wip/perf-2-t575: research/t575/README.md, data/, scripts/micro.mjs)",
+    "product": "none (read-only task)"
+  },
+  "measured_at": "base 6d18f2f, intermediates d7c9dc5 and c7dd1ed, head 68a91a9, each in its own worktree and CARGO_TARGET_DIR. Micro and real-world: napi build --platform --release (stylo, layout off). Screen: screen:side release layout,alloc-counter. Machine: 4-core cloud container, 15 GiB, Node 22.23.5.",
+  "gate": "Pass at 68a91a9: full AGENTS.md gate + cargo test/clippy --features layout + release:packages:pack. pnpm -w test failed first only because the fresh checkout had no dist (known gotcha) and passed after pnpm -w build.",
+  "summary": {
+    "ci": "CI, CodSpeed, JS Packages and Native Core workflows are disabled_manually since 2026-12-01 ~15:00 UTC (just after a4fb7ce failed). Triggers in the files are intact; no push run since, so ci.yml screen job (added b2220a9) has never run on a push. Only the nightly Setup budget runs (last on 6d18f2f). Re-enabling is an outward action, not done.",
+    "screen": "6d18f2f vs 68a91a9, --runs=3 --threshold=2: no counter changed >2%; Rust allocator calls identical on every probe.",
+    "micro": "c7dd1ed: 500-row innerHTML replacement -8%/-19%/-36% (plain/mixed/long-class; ranges disjoint; claim 7-12%). 68a91a9: 20k live range move 128.5 -> 0.73 ms; 40k range handle release (gc+finalization end to end) 1067 -> 37.5 ms, 40k iterators 283 -> 25 ms (control 8 ms). d7c9dc5: 1,000 named slots appended one by one 1598 -> 375 ms.",
+    "realworld": "bench:real:paired base vs head, 3 rounds + A/A: vueuse -0.1%, tldraw-editor +1.3%, lexical +0.2%, all within noise. raw --compare at head + guard --suite=those three: pass (11.13/21.57/145.19 s; happy/native 1.39x/1.31x/1.11x).",
+    "verdicts": "d7c9dc5 micro-only gain; c7dd1ed micro-only gain; 68a91a9 micro-only gain; no regression.",
+    "review_68a91a9": "One nit, no bugs: ranges.rs:90 detach and node_iterators.rs:131-139 release_node_iterator expect()/swap_remove with no fallback; an index desync from a future path would panic across napi and abort the worker (old code skipped silently). Invariant holds today."
+  },
+  "finding": "micro-only gains; no real-world gain or regression",
+  "gotchas": [
+    "bench:real:guard without --suite fails with \"missing native-dom summary\" for every suite not in the report; pass --suite=<the suites run>.",
+    "A FinalizationRegistry used to wait for collection must stay reachable (it is collectable mid-await otherwise and never fires), and handles created inside an async function can stay alive in its context; create them in a sync helper.",
+    "The dotfiles profile hook blocks commits until Dunqing/dotfiles is attached, even in one-shot board workers; attach it at the start."
+  ],
+  "wip_branch": "wip/perf-2-t575 (d68ab4760; research only, can be deleted after reading)"
+}
