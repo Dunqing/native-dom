@@ -78,7 +78,8 @@ const runCounts = new WeakMap<object, RunCount>();
 export function reusePool(
   base: ReuseBase,
   vitestNode: VitestNode,
-  isolatedFiles: readonly string[] = []
+  isolatedFiles: readonly string[] = [],
+  maxFilesPerWorker = Infinity
 ): PoolRunnerInitializer {
   const Worker = base === "threads" ? vitestNode.ThreadsPoolWorker : vitestNode.ForksPoolWorker;
   const name = reusePoolNames[base];
@@ -96,10 +97,12 @@ export function reusePool(
         isListedFile(file, task.project.config.root, isolatedFiles);
       let environment: Environment = options.environment;
       let ranListed = false;
-      if (isolatedFiles.length > 0) {
+      let remainingFiles = maxFilesPerWorker;
+      if (isolatedFiles.length > 0 || Number.isFinite(maxFilesPerWorker)) {
         // What Vitest checks when a worker has no `canReuse`: the same environment and options.
         worker.canReuse = (task: PoolTask) =>
           !ranListed &&
+          task.context.files.length <= remainingFiles &&
           !task.context.files.some(({ filepath }) => listed(task, filepath)) &&
           task.context.environment.name === environment.name &&
           isDeepStrictEqual(task.context.environment.options, environment.options);
@@ -111,6 +114,7 @@ export function reusePool(
           message = { ...message, context: { ...message.context, config } };
         } else if (message.type === "run" || message.type === "collect") {
           const { files } = message.context;
+          remainingFiles -= files.length;
           environment = message.context.environment;
           const listedFiles = isolatedFiles.length
             ? files.filter(({ filepath }) => listed(options, filepath))

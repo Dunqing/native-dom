@@ -24,7 +24,7 @@ describe("nativeDom plugin", () => {
     expect(() => nativeDom({ reuseworkers: true } as never)).toThrow(
       new TypeError(
         "nativeDom(options): reuseworkers is not an option; did you mean reuseWorkers? " +
-          "Options: youngGeneration, reuseWorkers, isolatedFiles. " +
+          "Options: youngGeneration, reuseWorkers, isolatedFiles, maxFilesPerWorker. " +
           "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
       )
     );
@@ -46,6 +46,18 @@ describe("nativeDom plugin", () => {
     );
     expect(() => nativeDom({ isolatedFiles: [] })).not.toThrow();
     expect(() => nativeDom({ reuseWorkers: true, isolatedFiles: ["a.test.ts"] })).not.toThrow();
+  });
+
+  test("checks maxFilesPerWorker, which needs reuseWorkers", () => {
+    expect(() => nativeDom({ maxFilesPerWorker: 4 })).toThrow(
+      /maxFilesPerWorker needs reuseWorkers: true/
+    );
+    for (const limit of [1, 2.5, Infinity]) {
+      expect(() => nativeDom({ reuseWorkers: true, maxFilesPerWorker: limit })).toThrow(
+        /maxFilesPerWorker must be an integer of at least 2/
+      );
+    }
+    expect(() => nativeDom({ reuseWorkers: true, maxFilesPerWorker: 4 })).not.toThrow();
   });
 
   test("adds the young-generation flags to process pools", () => {

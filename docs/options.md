@@ -24,11 +24,12 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 
 `nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
 
-| Option            | Default | Meaning                                                                                                                                                                                       |
-| ----------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `youngGeneration` | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time.                          |
-| `reuseWorkers`    | `false` | Reuse workers and reset the project's modules before each file. Modules Node loads, globals and the window stay shared, as under `isolate: false`.                                            |
-| `isolatedFiles`   | `[]`    | With `reuseWorkers`, test files that each run on a worker no other file uses: globs relative to the project's root, or absolute paths. Without `reuseWorkers: true`, a non-empty list throws. |
+| Option              | Default | Meaning                                                                                                                                                                                       |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `youngGeneration`   | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time.                          |
+| `reuseWorkers`      | `false` | Reuse workers and reset the project's modules before each file. Modules Node loads, globals and the window stay shared, as under `isolate: false`.                                            |
+| `isolatedFiles`     | `[]`    | With `reuseWorkers`, test files that each run on a worker no other file uses: globs relative to the project's root, or absolute paths. Without `reuseWorkers: true`, a non-empty list throws. |
+| `maxFilesPerWorker` | Unset   | With `reuseWorkers`, retire a worker before another batch would take it past this file count. An integer of at least two, for the Vitest environment's `threads` and `forks` pools.           |
 
 | Variable                      | Meaning                                                                                                                                                                                                                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

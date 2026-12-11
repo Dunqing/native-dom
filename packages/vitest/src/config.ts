@@ -18,6 +18,11 @@ export interface NativeDomPluginOptions {
    */
   reuseWorkers?: boolean;
   /**
+   * With `reuseWorkers`, retire a worker before the next batch would exceed this
+   * many files. Omit for unlimited reuse. A single batch is never split.
+   */
+  maxFilesPerWorker?: number;
+  /**
    * With `reuseWorkers`, test files that each run on a worker of their own, shared with no
    * other file: globs relative to the project's root, as `include` takes, or absolute paths.
    * For files that leak state other files see, or that see what others leave. Default `[]`.
@@ -25,15 +30,18 @@ export interface NativeDomPluginOptions {
   isolatedFiles?: string[];
 }
 
-const pluginOptionNames = ["youngGeneration", "reuseWorkers", "isolatedFiles"] as const;
+const pluginOptionNames = [
+  "youngGeneration",
+  "reuseWorkers",
+  "isolatedFiles",
+  "maxFilesPerWorker"
+] as const;
 const optionsDocs = "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing";
 
 /**
- * Throws a TypeError, as WebIDL does for a value of the wrong type, for options that aren't
- * an object, an unknown or misspelled option and a value that isn't a boolean, so a mistake
- * fails instead of doing nothing. (The environment's `nativeDom` options are checked by the
- * runtime's checkOptionNames; this module runs in Vitest's main process, which doesn't load
- * the runtime.)
+ * Throws a TypeError for an invalid options object, an unknown name or a value of the
+ * wrong type. The environment validates its `nativeDom` options through the runtime's
+ * checkOptionNames. This module runs in Vitest's main process, where the runtime isn't loaded.
  */
 function checkPluginOptions(options: unknown): void {
   if (typeof options !== "object" || options === null || Array.isArray(options)) {
@@ -59,6 +67,17 @@ function checkPluginOptions(options: unknown): void {
         throw new TypeError(
           `nativeDom(options): isolatedFiles needs reuseWorkers: true; without it, every file ` +
             `already runs on a worker of its own. ${optionsDocs}`
+        );
+      }
+    } else if (name === "maxFilesPerWorker") {
+      if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 2) {
+        throw new TypeError(
+          `nativeDom(options): maxFilesPerWorker must be an integer of at least 2. ${optionsDocs}`
+        );
+      }
+      if ((options as NativeDomPluginOptions).reuseWorkers !== true) {
+        throw new TypeError(
+          `nativeDom(options): maxFilesPerWorker needs reuseWorkers: true. ${optionsDocs}`
         );
       }
     } else if (typeof value !== "boolean") {
@@ -133,13 +152,14 @@ function reuseWorkers(
   test: TestOptions,
   inheritedPool: PoolOption | undefined,
   vitestNode: VitestNode,
-  isolatedFiles: readonly string[]
+  isolatedFiles: readonly string[],
+  maxFilesPerWorker: number | undefined
 ) {
   if (test.browser?.enabled) return;
   const base = poolName(test.pool ?? inheritedPool) ?? "forks";
   if (base !== "threads" && base !== "forks") throw unsupportedPool(base, "");
   test.isolate = false;
-  test.pool = reusePool(base as ReuseBase, vitestNode, isolatedFiles);
+  test.pool = reusePool(base as ReuseBase, vitestNode, isolatedFiles, maxFilesPerWorker);
   const own = typeof test.setupFiles === "string" ? [test.setupFiles] : (test.setupFiles ?? []);
   test.setupFiles = [resetFile, ...own.filter((file) => !resetSpecifiers.has(file)), cleanupFile];
 }
@@ -161,6 +181,7 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
   const youngGeneration = options.youngGeneration ?? false;
   const reuse = options.reuseWorkers ?? false;
   const isolatedFiles = [...(options.isolatedFiles ?? [])];
+  const maxFilesPerWorker = options.maxFilesPerWorker;
   return {
     name: "native-dom",
     // Vite serves files outside `server.fs.allow` to no one, the module runner included, and
@@ -197,7 +218,7 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
         throw unsupportedPool(test.pool, " (set with --pool?)");
       }
       const vitestNode: VitestNode = await import("vitest/node");
-      const pool = reusePool(test.pool, vitestNode, isolatedFiles);
+      const pool = reusePool(test.pool, vitestNode, isolatedFiles, maxFilesPerWorker);
       test.pool = pool.name;
       test.poolRunner = pool;
       test.isolate = false;
@@ -209,11 +230,17 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       if (youngGeneration) addYoungGenerationFlags(root);
       if (!reuse) return;
       const vitestNode: VitestNode = await import("vitest/node");
-      reuseWorkers(root, undefined, vitestNode, isolatedFiles);
+      reuseWorkers(root, undefined, vitestNode, isolatedFiles, maxFilesPerWorker);
       for (const { test, inherits } of inlineProjects(root)) {
         // A project inheriting the root's `setupFiles` gets them before its own, so the reset
         // comes after the root's setup files there.
-        reuseWorkers(test, inherits ? rootPool : undefined, vitestNode, isolatedFiles);
+        reuseWorkers(
+          test,
+          inherits ? rootPool : undefined,
+          vitestNode,
+          isolatedFiles,
+          maxFilesPerWorker
+        );
       }
     }
   };

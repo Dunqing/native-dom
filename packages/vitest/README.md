@@ -229,14 +229,41 @@ need the plugin in their own configs.
   Reka UI and Element Plus broke on globals and dependency state.
 - **Memory:** peak RSS was about 1.0–3.2x the default's. On Nuxt UI and Reka UI, a worker's
   live heap grew by about 5–26 MB per file and a full GC didn't free it; plain
-  `isolate: false` grows just as much. Workers are not recycled: Vitest's `vmMemoryLimit`
-  applies only to the vm pools. Lower `maxWorkers` if memory runs short.
+  `isolate: false` grows just as much. Set `maxFilesPerWorker` to recycle workers or
+  lower `maxWorkers` to run fewer at once. Vitest's `vmMemoryLimit` applies only to
+  the vm pools.
 - **Vitest versions:** the pool relies on two Vitest 5 internals: it gives its workers the
   pool's name, which Vitest checks before reusing one, and starts each worker with
   `isolate: true`, which makes it reset modules before each file. If a Vitest release
   changes either, every file gets a new worker again, which costs speed but fails nothing.
   The plugin then prints a warning that names the Vitest version at the end of the run, when
   a run with more files than `maxWorkers` started a worker for each file.
+
+#### Recycling workers (`maxFilesPerWorker`)
+
+```ts
+export default defineConfig({
+  plugins: [nativeDom({ reuseWorkers: true, maxFilesPerWorker: 4 })]
+});
+```
+
+With the Vitest environment's `threads` and `forks` pools, the worker retires when
+the next batch would take it past the configured file count. The limit accepts
+integers of at least two. Omit it for unlimited reuse.
+
+Vitest sends all files for a project in one batch when `maxWorkers` is 1. The
+plugin keeps each batch together, so use at least two workers to recycle them
+within a single project.
+
+On Radix Primitives' full DOM unit project (`0c576f6a`), all three configurations
+passed the same 1,188 tests in six interleaved timing rounds. The runs used
+Node 24.22.3 and the `68a91a9` release binding on 4 vCPUs.
+
+| Configuration         | Median wall time | Median peak process-tree PSS |
+| --------------------- | ---------------: | ---------------------------: |
+| Fresh workers         |          15.09 s |                       525 MB |
+| Unlimited reuse       |           6.66 s |                       888 MB |
+| Four files per worker |           9.20 s |                       644 MB |
 
 #### Files that need a worker of their own (`isolatedFiles`)
 

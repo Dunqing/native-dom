@@ -164,8 +164,8 @@ describe("reusePool's isolatedFiles", () => {
       context: { files: [{ filepath: file }], environment: env }
     }) as unknown as PoolTask;
 
-  function worker(vitest = fakeVitest(2)) {
-    const pool = reusePool("threads", fakeNode, ["src/leaky.test.ts"]);
+  function worker(vitest = fakeVitest(2), maxFilesPerWorker?: number) {
+    const pool = reusePool("threads", fakeNode, ["src/leaky.test.ts"], maxFilesPerWorker);
     const options = { method: "run", project: project(vitest), environment };
     const created = pool.createPoolWorker(options as unknown as PoolOptions);
     created.send({ type: "start", context: { config: {} } } as WorkerRequest);
@@ -190,6 +190,18 @@ describe("reusePool's isolatedFiles", () => {
     const own = worker();
     run(own, "/p/src/leaky.test.ts");
     expect(own.canReuse(task("/p/src/b.test.ts"))).toBe(false);
+  });
+
+  test("a worker takes the remaining files and refuses work after reaching the cap", () => {
+    const shared = worker(fakeVitest(2), 2);
+    run(shared, "/p/src/a.test.ts");
+    const next = task("/p/src/b.test.ts");
+    expect(shared.canReuse(next)).toBe(true);
+    const batch = task("/p/src/b.test.ts");
+    batch.context.files.push(...task("/p/src/c.test.ts").context.files);
+    expect(shared.canReuse(batch)).toBe(false);
+    run(shared, "/p/src/b.test.ts");
+    expect(shared.canReuse(task("/p/src/c.test.ts"))).toBe(false);
   });
 
   test("warns once when Vitest batches a listed file with others (maxWorkers 1)", () => {

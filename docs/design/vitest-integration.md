@@ -197,6 +197,11 @@ say which of them native-dom sets, which it recommends, and which are upstream's
     rounds and about 1.5x its peak RSS; neither needs a list any more. Listing two files cost
     tldraw-editor 0.07x of the default's wall time. Data:
     `research/vitest/data/2026-12-02-v14/` on the research branch.
+  - `maxFilesPerWorker` bounds reuse in the Node pools. The worker counts files as
+    Vitest dispatches them and uses `canReuse` to turn down a batch that would
+    exceed the limit. Vitest then retires the worker through its usual pool
+    teardown. Keeping batches intact preserves Vitest's scheduling, including
+    its single batch per project with `maxWorkers: 1`.
   - In browser mode too (v22), next to `nativeDomBrowser()` and with `youngGeneration: false`,
     on the same terms. On main fe25d54 (release `--features layout` binding) it took 0.50x the
     default's wall time on base-ui-solid, 0.82x on bits-ui and 0.64x on Vuetify (files that pass
