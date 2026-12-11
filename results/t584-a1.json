@@ -1,0 +1,30 @@
+{
+ "task": "t584",
+ "attempt": 1,
+ "status": "blocked",
+ "finding": "mostly-negative",
+ "sha": "84da377",
+ "wip_branch": "wip/perf-2-t584",
+ "summary": [
+  "Reproduced outside native-dom (Vitest 5.1.2 browser mode, Playwright Chromium, 1500 synthetic TSX modules; Rolldown's binding is the only mimalloc in the process). Rolldown 1.2.19 / Vite 8.3.8: MIMALLOC_PURGE_DELAY=0 cuts the Vite process's peak PSS 819 -> 664 MB (paired 0.811, earlier set 0.771; A/A 0.982), wall 1.023. 10 ms: 0.960; 100 ms: 0.985.",
+  "Rolldown 1.4.0 / Vite 8.4.2: default already peaks at 493 MB. Purge delay 0 adds only 0.953 (A/A 1.002) at +4% wall; 10 ms 0.934. Rolldown 1.3.4 added idle memory reclaim (#11655); ROLLDOWN_MEMORY_RECLAIM_DELAY=off on 1.4.0 reads 1.181 in all 5 rounds.",
+  "Node-environment Vitest runs (forks and threads, 1.2.19 and 1.4.0) show no effect: within A/A.",
+  "Rolldown 1.2.7 (the binding in t577's realm Preact) already uses mimalloc v3 (1000 ms purge delay), not v2. Main sets only arena_purge_min_size/page_commit_on_demand; its docs list transform/minify/parse as never starting a reclaim round.",
+  "Recommendation: hold the upstream issue. First re-measure realm Preact with a Rolldown >= 1.3.4 binding; post the draft only if a large env-var gain remains. No PR diff drafted: the residual gain is small and Rolldown's design notes measured a ~30% build cost for purging after every build."
+ ],
+ "gotchas": [
+  "The brief's 'v2 10 ms' default does not apply: Rolldown 1.2.x already links mimalloc 3 (purge_delay 1000 ms, option 15; arena_purge_mult 4, option 24).",
+  "rolldown/rolldown GitHub API calls are refused with read-only add_repo; use the git clone (fetch tags with --depth) for history.",
+  "The Vitest node environment doesn't reproduce the effect; browser mode with a cleared Vite dep cache does.",
+  "t577 attributed the realm Preact gain to Rolldown, but Rollup's native binding (also mimalloc) may be in that process too; not separated."
+ ],
+ "question": "Hold the Rolldown issue until realm Preact is re-measured on a Rolldown >= 1.3.4 binding (recommended), or post the draft as is?",
+ "plan": {
+  "repo": "rolldown/rolldown",
+  "type": "issue (Feature Request template)",
+  "title": "[Feature Request]: Shorter mimalloc purge delay in the Node binding for Vitest browser mode",
+  "body": "research/t584/DRAFT-issue.md at 84da377 on wip/perf-2-t584 (strip the leading HTML comment and the Title line; add a link to reproduction scripts)",
+  "pr": null,
+  "next_if_held": "Re-run t577's realm Preact rb vs rb0 (MIMALLOC_PURGE_DELAY=0) with the suite's Vite at >= 8.4 (Rolldown ~1.4) and update the draft's numbers."
+ }
+}
