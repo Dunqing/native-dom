@@ -1,6 +1,6 @@
 {
   "id": "t599",
-  "title": "🛠️ native-dom t599 realm vs vm pools: lexical",
+  "title": "\ud83d\udee0\ufe0f native-dom t599 realm vs vm pools: lexical",
   "depends_on": [],
   "files": [
     "research/t599/"
@@ -14,6 +14,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "notes": "Closed by the coordinator (r14, ~08:46 UTC, not the user): finding negative. Lexical cannot run on vm pools as is (realm, happy-dom vmThreads and jsdom vmThreads all fail ~5300/11705 tests: 2327x Object is not disposable from using); realm exception for the realm-default decision. Worker result results/t599-a1.json stays as written (blocked); no harness or vm-pool fix task added."
 }
