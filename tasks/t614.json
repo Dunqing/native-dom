@@ -1,6 +1,6 @@
 {
   "id": "t614",
-  "title": "\ud83d\udee0\ufe0f native-dom t614 Vitest vm-pool proposal draft",
+  "title": "🛠️ native-dom t614 Vitest vm-pool proposal draft",
   "depends_on": [],
   "files": [
     "research/t614/"
@@ -9,7 +9,7 @@
   "model": "opus",
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydaKNUV3kSB8Wne7UiQ",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
