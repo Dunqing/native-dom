@@ -20,6 +20,7 @@
     "bench:real:merge": "tsx src/realworld-merge.ts",
     "bench:real:paired": "tsx src/realworld-paired.ts",
     "bench:real:raw": "tsx src/realworld.ts",
+    "bench:real:sweep": "tsx src/realworld-sweep.ts",
     "bench:load": "tsx src/screen/load.ts",
     "screen": "tsx src/screen/run.ts",
     "screen:side": "tsx src/screen/side.ts",
