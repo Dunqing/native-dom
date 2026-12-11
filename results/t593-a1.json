@@ -1,0 +1,10 @@
+{
+  "id": "t593",
+  "status": "blocked",
+  "sha": null,
+  "gate": "n/a, measurement",
+  "wip_branch": "wip/perf-2-t593",
+  "summary": "On main b3254ee0e (release binding), one eligibility run per side on svelte: native-dom default passes (8661/8805, 144 skipped); realm fails 4 (state-snapshot-date x4); jsdom vmThreads fails the same 4; happy-dom vmThreads fails 20 and skips 348 (different test set). Only one side passes, so no timed rounds or A/A were run. The 4 failures come from structuredClone in a vm context returning a main-realm Date (instanceof Date false), identical on jsdom-vm, so not native-dom-specific. Data and FINDINGS.md at 31e4432b4 on wip/perf-2-t593.",
+  "question": "Time the sides anyway with the known failures reported (realm and jsdom-vm have the same executed set, so per-test ratios are meaningful; happy-dom-vm's set differs), or fix/exclude state-snapshot-date for vm sides in the harness (a harness change, forbidden for this task)?",
+  "gotchas": ["Wall times in the sweep are single first-in-fresh-root runs (~30% inflated), not measurements: default 48.8 s, realm 32.3 s, happy-dom-vm 29.4 s, jsdom-vm 35.0 s.", "setup: bench:real:setup svelte, build:native, runtime/vitest builds, bench:real:install; sweep log at research/t593/data/sweep.log."]
+}
