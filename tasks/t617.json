@@ -1,0 +1,29 @@
+{
+  "id": "t617",
+  "title": "Lazy first-use creation of realm interfaces and globals",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/realm.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/runtime/src/window/window.ts",
+    "packages/runtime/src/host-globals.ts",
+    "packages/runtime/src/css/style-declaration.ts",
+    "packages/runtime/src/events/event.ts",
+    "packages/runtime/src/html-helpers.ts",
+    "packages/runtime/src/svg/members.ts",
+    "packages/runtime/src/html/html-element.ts",
+    "packages/runtime/src/idl-reflection.ts",
+    "packages/runtime/src/interface-tags.ts",
+    "packages/native-core/ (native binding lookup: platformBinary, only the lookup caching)"
+  ],
+  "brief": "Goal: realm mode (native-dom on Vitest vmThreads, docs/design/realm-mode.md) at least as fast as happy-dom on vmThreads on Preact and radix-ui, wall and CPU, same test set. Why: t611 (710e29170 on main) cut per-file setup only 6-11% (Preact 33.6 -> 29.9 ms; happy-dom median 1.6 ms); realm is still 1.17x wall / 1.33x CPU of happy-dom vm on Preact, 1.06x / 1.09x on radix-ui. Remaining per-file cost (t611, setupVM, 110 files): runtime top level ~4 ms, GC ~3.6, Window constructor ~2.9, installWindowGlobals ~2.4, installers (SVG, indexed collections, event handlers, forwarders, reflected attributes) ~2.5, interface tags ~0.7, platformBinary lookup ~0.4. Sharing classes across a worker's vm contexts is rejected: each context has its own Object/Function intrinsics, so shared classes would break instanceof and prototype checks in tests.\nApproach: define each DOM interface constructor and window global as a configurable accessor (or equivalent) that creates the class/prototype chain for the current realm on first access and then replaces itself with a data property, so the per-context runtime top level, installers and installWindowGlobals only do work for what a test touches. Keep spec-visible behavior identical to today: property descriptors after first access, enumeration order of window properties where observable, instanceof across interfaces, Symbol.toStringTag, `in`/hasOwnProperty, Object.getOwnPropertyNames(window). Keep default (non-vm) mode unaffected or faster. Also: cache the native binding lookup (platformBinary) per worker; cut per-realm tagging in interface-tags.ts.\nFiles: the t611 files plus packages/runtime/src/interface-tags.ts and the native binding lookup (platformBinary). Avoid packages/bench harness files (use the harness only to measure) and the element-web config (t616). Avoid realm.ts changes beyond what is needed; t613 may touch realm.ts for `using`: rebase and message the coordinator on a conflict.\nDone: the AGENTS.md gate (plus the native-core jobs if it touches packages/native-core) and /code-review at medium effort; WPT for the folders that test interface objects and window properties (e.g. html/dom and webidl-related folders in the manifest), since descriptors could change; happy-dom upstream compat (pnpm -w compat:happy-dom:upstream), since runtime DOM APIs are touched; the screen (pnpm --filter @native-dom/bench screen); land on main. Record decisions in docs/design/ in the same commit.\nReport: per-file setup ms before/after vs happy-dom; Preact (t559/t564 scripts on wip/perf-2-t559 and wip/perf-2-t564) and radix-ui (bench:real --pool) realm vs happy-dom vmThreads wall and CPU in absolute seconds, test counts, 3 interleaved rounds + A/A, release binding (build:native, confirmed). Push scripts, raw data and FINDINGS.md to wip/perf-2-t617 as you go (t611 kept its data local; don't). If the target isn't met, land verified gains and report the remaining gap with a profile.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise). When done, report to the coordinator session_018ogydaMcAAiDfc8kDoshkc.",
+  "model": "opus",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
