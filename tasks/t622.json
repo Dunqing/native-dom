@@ -1,0 +1,19 @@
+{
+  "id": "t622",
+  "title": "Realm zero-config with Vitest PR #12266 (GC before vm worker recycle)",
+  "depends_on": [],
+  "files": [
+    "research/t622/",
+    "harness install-copy patches only (not committed to main)"
+  ],
+  "brief": "Goal: find whether Vitest PR #12266 (https://github.com/vitest-dev/vitest/pull/12266, commit 834b0a2; diff at https://github.com/vitest-dev/vitest/pull/12266.diff, fetch it with the web-fetch agent or curl if gh can't reach vitest-dev) lets native-dom realm mode run with NO user options and NO native-dom memory hints (realm-gc.ts off via a research-only switch or patch), so native-dom could delete its hints once the PR ships. Apply the PR's runtime change to the harness install copy of Vitest's built dist (write a new file and rename it over the original: pnpm 11 global store shares inodes; AGENTS.md gotcha) - the change is small: in the worker's testfileFinished, if heapUsed >= the memoryLimit passed in the start message, run measureMemory({execution:'eager'}) from node:vm and re-read heapUsed; also pass memoryLimit through pool.ts/poolRunner.ts. Keep Vitest's default vmMemoryLimit (don't set one). Suites: element-web, directus, Vuetify (browser mode; compare peak PSS with Chromium ~4.3 GB), Preact, and n8n (t621 landed its n8n harness workaround on main, 474a0053c). Sides: realm hints-off + PR, realm hints-off without PR, realm hints-on without PR (current), happy-dom vmThreads + PR, native-dom default. Eligibility first (OOM or not, pass counts), then 2 interleaved rounds + an A/A pair for sides that complete. Report per suite and side: completes without OOM, pass/fail/skip, wall, CPU, peak PSS, worker recycles count, Vitest environment-phase time. Also report what Vitest's default vmMemoryLimit resolves to on this machine and whether a worker-count-aware default would be needed. t621 (session_018ogydZrbQYPT6gstkuJU9L) runs in parallel in its own container on the same suites without the PR; don't edit its files. No code lands on main; nothing posted upstream. Push research to wip/perf-2-t622 as you go.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root. Report to the coordinator session_018ogydcnsFZe9xbZgPFxTeb. Main is at 474a0053c.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
