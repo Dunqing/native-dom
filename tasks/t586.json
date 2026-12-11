@@ -1,0 +1,18 @@
+{
+  "id": "t586",
+  "title": "Research: native-dom on vitest-pool-fastforks vs realm mode",
+  "depends_on": [],
+  "files": [
+    "research/t586/"
+  ],
+  "brief": "Goal: (1) on Node 26.11+, find whether native-dom (main 752d5f6, @native-dom/vitest environment; realm mode = vmThreads/vmForks pool, docs/design/realm-mode.md) runs under vitest-pool-fastforks (https://github.com/magurotuna/vitest-pool-fastforks; experimental v0.1.x, MIT): a Vitest pool that runs each test file in a fresh Node environment (own globals, module cache, process object, timers) inside a reused process created from a startup snapshot; requires Node >= 26.11 and Vitest 4.0.10 to <6; heap/GC, the module-resolution cache, --require/--import modules and native addons are shared within a process; the README warns some native addons crash. In particular check whether native-core's napi addon is safe loaded in several Node environments in one process (global state, the V8 hints in v8_hints.rs, finalizers). (2) If it runs, measure base-ui-solid and Preact (browser-mode suites via bench:browser / the harness; use `--pool` overrides as AGENTS.md gotchas say) on: fastforks + native-dom, realm mode (vmThreads) + native-dom, native-dom default pool, on one machine, >=3 interleaved rounds plus an A/A, reporting wall, CPU, peak PSS and pass counts with the commit each side was measured on; Chromium reference ~3072 MB base-ui-solid / ~1085 MB Preact. Note whether realm's memory levers apply under fastforks. Why: the user said yes (decisions.md 2026-12-11 ~07:00 UTC) to queueing this alongside t585/t580 work. No code changes to main: report needed native-core fixes as findings with a plan. Files: research/t586/ only; push data and FINDINGS.md to wip/perf-2-t586. Result: landed with findings (negative finding if it doesn't run). Don't run the gate or other real-world suites concurrently with timing (t580 is running a sweep: check load before timing and interleave carefully, or wait). Nothing posted upstream. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. Before committing, attach Dunqing/dotfiles (mcp__claude-code-remote__add_repo, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root (a commit hook blocks otherwise; ignore the worker template's 'already cloned' line, it is wrong here). When done, report to the coordinator with mcp__claude-code-remote__send_message.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
