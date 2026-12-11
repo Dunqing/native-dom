@@ -13,6 +13,6 @@
   "attempts": 1,
   "wip_branch": "wip/perf-2-t584",
   "approval": null,
-  "blocked_by": null,
+  "blocked_by": "held until t582 reports the Vite>=8.4 realm Preact purge-delay result (user 2026-12-11 ~06:20)",
   "archived": false
 }
