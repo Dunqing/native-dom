@@ -1,0 +1,10 @@
+{
+  "id": "t581",
+  "status": "blocked",
+  "sha": null,
+  "gate": "n/a, measurement",
+  "wip_branch": null,
+  "summary": "Blocked before any run: base-ui-solid is not a bench:real suite on main (9b63a88). packages/bench/src/realworld-suites.ts has no base-ui-solid entry and so no happy-dom or jsdom command; it is wired only into bench:browser (src/browser-mode.ts), whose --mode takes only native-dom and chromium and which has no --pool option. The --pool option and realworld-sweep.ts (t580) work only for bench:real suites. benchmarks/browser-mode-configs/base-ui-solid/vitest.package.config.mts also strips the project's jsdom environment, so no jsdom/happy-dom side exists there. No harness code was changed and nothing was timed.",
+  "question": "Choose: (a) a harness task that adds base-ui-solid to realworld-suites.ts with happy-dom and jsdom commands (vitest.package.config.mts with the project's browser block removed, TZ=UTC, @solidjs/testing-library inlined, Node-environment projects, so happy-dom/jsdom execute ~8869 tests vs ~10163 on native-dom), then re-queue t581; or (b) re-run t564's method (research/t564 on wip/perf-2-t564: scripts/install.sh, mem-run.mjs, per-side configs) against main's realm mode as a research-only measurement, with the test-count difference reported per-test. Prior data in research/t564/FINDINGS.md (wip/perf-2-t564): wall realm 170 s, happy-dom vm 125 s, jsdom vm 129 s, default 221 s, Chromium 207 s; peak PSS realm 9277 MB, happy-dom vm 5452 MB, jsdom vm 5468 MB, default 1816 MB, Chromium 3225 MB (t556 prototype, not main).",
+  "gotchas": ["base-ui-solid's native-dom and Chromium sides run browser-mode projects (10163 tests) while happy-dom/jsdom run the same files in Node (8869 executed, browser-only tests skipped); t564 already flagged the different test counts.", "AGENTS.md's Vitest gotchas: inline-project configs need execArgv per project for --cpu-prof."]
+}
