@@ -905,6 +905,29 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(scroller.scrollLeft).toBe(500);
   });
 
+  it("snaps the existing offset when snapping is restored by style or class", async () => {
+    const window = page(
+      ".snap { scroll-snap-type: x mandatory } #s > div { scroll-snap-align: start }",
+      row(10)
+    );
+    const scroller = window.document.getElementById("s")!;
+    const positions: number[] = [];
+    scroller.addEventListener("scroll", () => positions.push(scroller.scrollLeft));
+    scroller.scrollLeft = 100;
+    await frame(window);
+    expect(positions).toEqual([100]);
+    scroller.className = "snap";
+    expect(scroller.scrollLeft).toBe(70);
+    await frame(window);
+    scroller.style.setProperty("scroll-snap-type", "none");
+    scroller.scrollLeft = 130;
+    await frame(window);
+    expect(scroller.scrollLeft).toBe(130);
+    scroller.style.removeProperty("scroll-snap-type");
+    await frame(window);
+    expect(positions).toEqual([100, 70, 130, 140]);
+  });
+
   it("scrolls smoothly over frames and fires scrollend at the end", async () => {
     const window = page("body { margin: 0 }", row(10));
     const scroller = window.document.getElementById("s")!;

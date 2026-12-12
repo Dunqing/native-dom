@@ -66,6 +66,7 @@ import {
   normalizeScrollValue,
   noteScrollOffset,
   noteScrolled,
+  resnapAfterStyleChange,
   scrollElement,
   scrollIntoView,
   scrollIntoViewIfNeeded,
@@ -761,8 +762,9 @@ export class Element extends Node {
     ) {
       return;
     }
-    const x = clampScroll(this, this.#scrollLeft, "width");
-    const y = clampScroll(this, this.#scrollTop, "height");
+    const snapped = resnapAfterStyleChange(this, this.#scrollLeft, this.#scrollTop);
+    const x = clampScroll(this, snapped?.[0] ?? this.#scrollLeft, "width");
+    const y = clampScroll(this, snapped?.[1] ?? this.#scrollTop, "height");
     if (x !== this.#scrollLeft || y !== this.#scrollTop) {
       this.#scrollLeft = x;
       this.#scrollTop = y;
