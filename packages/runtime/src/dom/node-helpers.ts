@@ -20,7 +20,7 @@ import { manualSlotForNode } from "../slots.js";
 import { nativeCore } from "../native-binding.js";
 import type { HTMLSlotElement } from "../index.js";
 import type { Document } from "./document.js";
-import { Element, HTMLElement, Node, ShadowRoot, Text } from "../index.js";
+import { Element, HTMLElement, HTMLMediaElement, Node, ShadowRoot, Text } from "../index.js";
 
 export const require = createRequire(import.meta.url);
 export { nativeCore };
@@ -580,6 +580,7 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
     name === "loading"
   ) {
     (element as { _imageSourceChanged?: (name: string) => void })._imageSourceChanged?.(name);
+    if (name === "src" && element instanceof HTMLMediaElement) element._mediaSourceChanged();
   }
   if (
     name === "style" ||

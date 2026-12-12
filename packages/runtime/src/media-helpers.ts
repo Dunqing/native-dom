@@ -103,8 +103,8 @@ export function defineSymbolValue(target: object, symbol: symbol, value: unknown
   });
 }
 
-export function mediaTimeRange(): TimeRanges {
-  return createTimeRanges();
+export function mediaTimeRange(duration?: number): TimeRanges {
+  return createTimeRanges(duration);
 }
 
 export function mediaNumber(value: unknown, property: string): number {
