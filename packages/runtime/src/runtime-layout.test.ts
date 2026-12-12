@@ -1176,6 +1176,19 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
     expect(rect(get("l").getBBox())).toEqual([16, 3, 0, 13]);
   });
 
+  it("measures a detached path from its data without giving it a layout box", () => {
+    const { document } = page("", "");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const geometry = path as unknown as Geometry;
+    path.setAttribute("d", "M1 2 L4 6 H16");
+    expect(geometry.getTotalLength()).toBe(17);
+    const point = geometry.getPointAtLength(9);
+    expect([point.x, point.y]).toEqual([8, 6]);
+    expect(geometry.getBBox().width).toBe(0);
+    path.setAttribute("d", "M0 0 H7");
+    expect(geometry.getTotalLength()).toBe(7);
+  });
+
   it("tests points, measures paths and hit tests shapes", () => {
     const { document } = svg();
     const get = (id: string) => document.getElementById(id) as unknown as Geometry;
