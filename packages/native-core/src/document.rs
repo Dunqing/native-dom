@@ -107,6 +107,7 @@ pub(crate) struct ControlState {
     /// The user edited the value (an `input` event reached the control), which arms
     /// `tooLong` and `tooShort`.
     pub(crate) edited: bool,
+    pub(crate) bad_input: bool,
     /// A media element is playing (`:playing`, `:paused`).
     pub(crate) playing: bool,
 }

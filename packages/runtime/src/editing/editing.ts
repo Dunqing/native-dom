@@ -16,6 +16,7 @@ import {
   pendingChangeValue
 } from "../html-interaction.js";
 import { designModeDocuments } from "../html-helpers.js";
+import { getHTMLElementState, htmlElementState } from "../html-state.js";
 import { sanitizeInputValue } from "../input-values.js";
 import { DataTransfer } from "../platform/platform.js";
 import {
@@ -734,11 +735,12 @@ export function userHistory(document: Document, redo: boolean, fromCommand = fal
 // The text the user edits in an email or number field, whose value is sanitized (a
 // number field's value is "" while its text is "1e"). Kept while the value still
 // matches it; script setting the value replaces it.
-const rawTexts = new WeakMap<HTMLInputElement, string>();
-
 function rawText(control: HTMLInputElement): string {
-  const raw = rawTexts.get(control);
-  return raw !== undefined && sanitizeInputValue(control, raw) === control.value
+  const raw = htmlElementState.get(control)?.rawEdit;
+  if (raw === undefined) {
+    return control.value;
+  }
+  return control.type === "number" || sanitizeInputValue(control, raw) === control.value
     ? raw
     : control.value;
 }
@@ -765,11 +767,13 @@ function setControlText(control: HTMLInputElement, text: string, start: number, 
     control.setSelectionRange(start, end);
     return;
   }
-  setValue(control, text);
+  let value = text;
+  if (control.type === "number") {
+    value = text.replace(/^\+(?=[\d.])/, "").replace(/^(-?\d+)\.$/, "$1");
+  }
+  setValue(control, value);
   if (control.value !== text) {
-    rawTexts.set(control, text);
-  } else {
-    rawTexts.delete(control);
+    getHTMLElementState(control).rawEdit = text;
   }
 }
 

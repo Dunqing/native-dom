@@ -90,6 +90,7 @@ export function applyInputTypeChange(input: HTMLElement, previousType: string): 
     return;
   }
   const state = getHTMLElementState(input);
+  state.rawEdit = undefined;
   const previousMode = inputValueMode(previousType);
   const mode = inputValueMode(type);
   const wasSelectable = isTextSelectionInputType(previousType);
@@ -232,6 +233,9 @@ export function chromiumValidationMessage(
 ): string {
   const type = element.localName === "input" ? canonicalInputType(element) : element.localName;
   const value = (element as HTMLInputElement).value ?? "";
+  if (validity.badInput) {
+    return type === "number" ? "Please enter a number." : "Please enter a valid value.";
+  }
   if (validity.valueMissing) {
     switch (type) {
       case "checkbox":
@@ -245,9 +249,6 @@ export function chromiumValidationMessage(
       default:
         return "Please fill out this field.";
     }
-  }
-  if (validity.badInput) {
-    return type === "number" ? "Please enter a number." : "Please enter a valid value.";
   }
   if (validity.typeMismatch) {
     return type === "url" ? "Please enter a URL." : emailTypeMismatchMessage(element, value);

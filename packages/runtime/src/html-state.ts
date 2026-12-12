@@ -20,6 +20,7 @@ export interface HTMLElementState {
   selectionEnd?: number;
   selectionStart?: number;
   selectionValueLength?: number;
+  rawEdit?: string;
   value?: string | null;
   /** The value last changed through an edit, which tooLong and tooShort apply to. */
   valueEditedByUser?: boolean;
@@ -43,7 +44,8 @@ export function controlStateFlags(state: HTMLElementState | undefined): number {
     (state?.indeterminate ? 1 : 0) |
     (state?.customValidityMessage || state?.customElementInvalid ? 2 : 0) |
     (state?.valueEditedByUser ? 4 : 0) |
-    (state?.playing ? 8 : 0)
+    (state?.playing ? 8 : 0) |
+    (state?.rawEdit && state.value === "" ? 16 : 0)
   );
 }
 let styloTracksControls = false;
