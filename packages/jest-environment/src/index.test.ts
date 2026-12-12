@@ -161,15 +161,15 @@ describe("@native-dom/jest-environment", () => {
              (name) => Object.getOwnPropertyDescriptor(globalThis, name).configurable)`
         )
       ).toEqual([false, false, false, false, true]);
-      // Through Jest's vm context global, a failed delete or assignment doesn't throw
-      // even in strict code, but leaves the property as it was.
+      // A strict delete on a vm global returns false on Node 24 and throws on
+      // Node 26. Reflect reports whether the property could be deleted on both.
       expect(
         run(
           environment,
-          `"use strict"; delete window.location; delete globalThis.document;
-           [typeof location, typeof document]`
+          `[Reflect.deleteProperty(window, "location"), Reflect.deleteProperty(globalThis, "document"),
+            typeof location, typeof document]`
         )
-      ).toEqual(["object", "object"]);
+      ).toEqual([false, false, "object", "object"]);
       expect(() =>
         run(environment, `Object.defineProperty(window, "location", { value: {} });`)
       ).toThrow("Cannot redefine property: location");
