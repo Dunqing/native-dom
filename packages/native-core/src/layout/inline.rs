@@ -13,6 +13,7 @@ use style::properties::ComputedValues;
 use style::values::computed::text::TextWrapMode;
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::box_::AlignmentBaseline;
+use style::values::specified::text::UnicodeBidi;
 use stylo_taffy::CopyStyleGetters as _;
 use taffy::{
     AvailableSpace, AxisStaticEdge, AxisStaticPosition, BoxSizing, CollapsibleMarginSet,
@@ -571,20 +572,57 @@ fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
     pen.position()
 }
 
-/// Where a line of width `line_w` starts in a content box `width` wide.
-fn align_offset(align: TextAlign, rtl: bool, width: f32, line_w: f32) -> f32 {
-    match align {
-        TextAlign::Right | TextAlign::MozRight => (width - line_w).max(0.0),
-        TextAlign::End if !rtl => (width - line_w).max(0.0),
-        TextAlign::Start if rtl => (width - line_w).max(0.0),
-        TextAlign::Center | TextAlign::MozCenter => ((width - line_w) / 2.0).max(0.0),
-        _ => 0.0,
+struct LineAlignment {
+    align: TextAlign,
+    atomic_rtl: bool,
+}
+
+impl LineAlignment {
+    fn new(style: &ComputedValues, atoms: &[Atom], measured: &[Measured]) -> Self {
+        let rtl = !style.writing_mode.is_bidi_ltr();
+        let align = match style.get_inherited_text().text_align {
+            TextAlign::Start if rtl => TextAlign::Right,
+            TextAlign::End if !rtl => TextAlign::Right,
+            align => align,
+        };
+        let atomic_rtl = rtl
+            && !style.writing_mode.is_vertical()
+            && *style.get_text().get_unicode_bidi() != UnicodeBidi::Plaintext
+            && atoms
+                .iter()
+                .zip(measured)
+                .all(|(atom, size)| match atom.kind {
+                    AtomKind::Atomic => !size.out_of_flow,
+                    AtomKind::Space { .. } | AtomKind::Break => true,
+                    _ => false,
+                });
+        Self { align, atomic_rtl }
+    }
+
+    fn offset(&self, width: f32, line_w: f32) -> f32 {
+        let space = width - line_w;
+        let space = if self.atomic_rtl {
+            space
+        } else {
+            space.max(0.0)
+        };
+        match self.align {
+            TextAlign::Right | TextAlign::MozRight => space,
+            TextAlign::Center | TextAlign::MozCenter => space / 2.0,
+            _ => 0.0,
+        }
     }
 }
 
 /// Sets `xs` to where each atom of a line starting at `offset` starts; returns whether the
 /// line has content.
-fn place_line(slice: &[Atom], measured: &[Measured], offset: f32, xs: &mut [f32]) -> bool {
+fn place_line(
+    slice: &[Atom],
+    measured: &[Measured],
+    offset: f32,
+    atomic_rtl: bool,
+    xs: &mut [f32],
+) -> bool {
     let mut pen = Pen {
         x: offset,
         run: 0.0,
@@ -599,6 +637,15 @@ fn place_line(slice: &[Atom], measured: &[Measured], offset: f32, xs: &mut [f32]
             has_content = true;
         }
         pen.advance(atom, measured[k].advance);
+    }
+    if atomic_rtl {
+        let right = pen.position();
+        let mut end = right;
+        for start in xs.iter_mut().rev() {
+            let original = *start;
+            *start = offset + (right - end);
+            end = original;
+        }
     }
     has_content
 }
@@ -664,17 +711,21 @@ pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> P
             }
         }
     }
-    let style = &root_box.style;
-    let rtl = style.get_inherited_box().direction == style::computed_values::direction::T::Rtl;
-    let align = style.get_inherited_text().text_align;
+    let alignment = LineAlignment::new(&root_box.style, atoms, &measured);
     let lines = break_lines(atoms, &measured, width, false);
     let mut xs = vec![0.0f32; atoms.len()];
     let mut hanging = vec![false; atoms.len()];
     for line in &lines {
         let slice = &atoms[line.start..line.end];
-        let offset = align_offset(align, rtl, width, line_width(atoms, &measured, *line));
+        let offset = alignment.offset(width, line_width(atoms, &measured, *line));
         let placed = &measured[line.start..line.end];
-        place_line(slice, placed, offset, &mut xs[line.start..line.end]);
+        place_line(
+            slice,
+            placed,
+            offset,
+            alignment.atomic_rtl,
+            &mut xs[line.start..line.end],
+        );
         let mut has_content = false;
         for (k, atom) in slice.iter().enumerate() {
             hanging[line.start + k] = hangs(slice, k, has_content);
@@ -1016,7 +1067,7 @@ pub(crate) fn compute(
     let lines = break_lines(&content.atoms, &measured, width, false);
     let root_style = pass.lbox(node).style.clone();
     let root_metrics = vmetrics(&root_style);
-    let align = root_style.get_inherited_text().text_align;
+    let alignment = LineAlignment::new(&root_style, &content.atoms, &measured);
     let perform = run_mode == RunMode::PerformLayout;
 
     let mut y = 0.0;
@@ -1048,13 +1099,19 @@ pub(crate) fn compute(
     for line in &lines {
         let line_w = line_width(&content.atoms, &measured, *line);
         let slice = &content.atoms[line.start..line.end];
-        let offset = align_offset(align, direction.is_rtl(), width, line_w);
+        let offset = alignment.offset(width, line_w);
         content_width = content_width.max(line_w);
 
         // Horizontal positions.
         xs.clear();
         xs.resize(slice.len(), 0.0);
-        let has_content = place_line(slice, &measured[line.start..line.end], offset, &mut xs);
+        let has_content = place_line(
+            slice,
+            &measured[line.start..line.end],
+            offset,
+            alignment.atomic_rtl,
+            &mut xs,
+        );
         let line_has_content = has_content
             || slice.iter().any(|a| a.kind == AtomKind::Break)
             || slice.iter().enumerate().any(|(k, a)| {

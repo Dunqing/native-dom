@@ -174,6 +174,45 @@ fn nowrap_keeps_atomic_inlines_on_one_line() {
 }
 
 #[test]
+fn rtl_atomic_inlines_advance_from_the_right_of_each_line() {
+    let doc = layout(
+        "<div dir=rtl><span id=first>1</span><span id=second>2</span>\
+         <span id=third>3</span></div>",
+        "body { margin: 0; font: 16px/20px Arial } div { width: 65px } \
+         span { display: inline-block; width: 20px; height: 20px; margin: 0 5px 0 2px } \
+         #second { width: 23px }",
+    );
+    assert_eq!(doc.rect("first"), (40.0, 0.0, 20.0, 20.0));
+    assert_eq!(doc.rect("second"), (10.0, 0.0, 23.0, 20.0));
+    assert_eq!(doc.rect("third"), (40.0, 20.0, 20.0, 20.0));
+}
+
+#[test]
+fn rtl_atomic_inlines_keep_their_group_alignment() {
+    let doc = layout(
+        "<div> <span id=first></span> <span id=second></span> </div>",
+        "body { margin: 0 } div { direction: rtl; text-align: center; width: 100px; font-size: 0 } \
+         span { display: inline-block; width: 30px; height: 20px }",
+    );
+    assert_eq!(doc.rect("first").0, 50.0);
+    assert_eq!(doc.rect("second").0, 20.0);
+}
+
+#[test]
+fn rtl_atomic_inlines_overflow_toward_the_computed_inline_end() {
+    let doc = layout(
+        "<div dir=rtl><span id=first></span><span></span><span id=last></span></div>\
+         <div dir=rtl id=override><span id=left></span><span></span><span id=right></span></div>",
+        "body { margin: 0 } div { width: 65px; white-space: nowrap } #override { direction: ltr } \
+         span { display: inline-block; width: 30px; height: 20px }",
+    );
+    assert_eq!(doc.rect("first").0, 35.0);
+    assert_eq!(doc.rect("last").0, -25.0);
+    assert_eq!(doc.rect("left").0, 0.0);
+    assert_eq!(doc.rect("right").0, 60.0);
+}
+
+#[test]
 fn words_break_where_overflow_wrap_word_break_and_wbr_allow() {
     let a40 = "a".repeat(40);
     let doc = layout(
