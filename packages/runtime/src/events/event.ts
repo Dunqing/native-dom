@@ -1492,6 +1492,8 @@ function dispatchAlongPath(
   currentWindowEvent = event;
   // A stopPropagation() call before dispatch stops it before any listener runs.
   const stoppedBeforeDispatch = event._propagationStopped;
+  const type = event._internalType;
+  const hasLegacy = event._trustedFlag && legacyEventTypes.has(type);
 
   // As in the DOM standard, capture listeners run from the root down to the target, then
   // the other listeners from the target up. Entries that are their own retargeted target,
@@ -1503,6 +1505,12 @@ function dispatchAlongPath(
     const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
     if (!current) {
       continue;
+    }
+    if (!hasLegacy) {
+      const listeners = eventListenersFor(current);
+      if (listeners === undefined || typeTableGet(listeners, type) === undefined) {
+        continue;
+      }
     }
     const entryTarget = retargeted ? retargeted[index] : target;
     if (retargeted) {
@@ -1521,18 +1529,31 @@ function dispatchAlongPath(
   }
 
   if (!event._propagationStopped) {
-    if (retargeted) {
-      currentWindowEvent = isInShadowTree(target) ? undefined : event;
-    }
-    event._setTarget(target);
-    if (relatedTargets !== null) {
-      event._setRelatedTargetForDispatch(relatedTargets[0]!);
-    }
-    event._setCurrentTarget(target);
-    event._setEventPhase(Event.AT_TARGET);
-    target._invoke(event, true);
-    if (!event._propagationStopped) {
-      target._invoke(event, false);
+    const targetListeners = hasLegacy ? undefined : eventListenersFor(target);
+    const hasTargetListeners =
+      hasLegacy ||
+      (targetListeners !== undefined && typeTableGet(targetListeners, type) !== undefined);
+    const targetDoc = (target as EventTargetWithAttributeHandler)[NODE_DOCUMENT];
+    const mayHaveTargetBubbleHandler =
+      hasTargetListeners ||
+      targetDoc === undefined ||
+      targetDoc._mayHaveEventHandlerAttribute(target);
+    if (hasTargetListeners || mayHaveTargetBubbleHandler) {
+      if (retargeted) {
+        currentWindowEvent = isInShadowTree(target) ? undefined : event;
+      }
+      event._setTarget(target);
+      if (relatedTargets !== null) {
+        event._setRelatedTargetForDispatch(relatedTargets[0]!);
+      }
+      event._setCurrentTarget(target);
+      event._setEventPhase(Event.AT_TARGET);
+      if (hasTargetListeners) {
+        target._invoke(event, true);
+      }
+      if (!event._propagationStopped && mayHaveTargetBubbleHandler) {
+        target._invoke(event, false);
+      }
     }
   }
 
@@ -1541,7 +1562,6 @@ function dispatchAlongPath(
     // As in Chromium (HTMLFormElement::HandleLocalEvents), a submit or reset event
     // that bubbles to a form other than its target stops there, so an outer form's
     // listeners don't see a nested form's submission.
-    const type = event._internalType;
     const stopsAtForm = type === "submit" || type === "reset";
     for (let index = 1; index < pathEnd; index++) {
       const entry = path[index];
@@ -1554,12 +1574,21 @@ function dispatchAlongPath(
       if (!current) {
         continue;
       }
-      if (retargeted) {
-        currentWindowEvent = isInShadowTree(current) ? undefined : event;
-      }
       if (stopsAtForm && current !== entryTarget && isHTMLFormElement(current)) {
         event.stopPropagation();
         break;
+      }
+      if (!hasLegacy) {
+        const listeners = eventListenersFor(current);
+        if (listeners === undefined || typeTableGet(listeners, type) === undefined) {
+          const doc = (current as EventTargetWithAttributeHandler)[NODE_DOCUMENT];
+          if (doc !== undefined && !doc._mayHaveEventHandlerAttribute(current)) {
+            continue;
+          }
+        }
+      }
+      if (retargeted) {
+        currentWindowEvent = isInShadowTree(current) ? undefined : event;
       }
       event._setTarget(entryTarget);
       if (relatedTargets !== null) {

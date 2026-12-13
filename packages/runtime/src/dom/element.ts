@@ -1,5 +1,6 @@
 // Element: attributes, shadow roots, selectors, geometry and the ARIA reflection.
 import { beginPrototypeSetup } from "../prototype-setup.js";
+import { FLAG_HAS_ATTRIBUTES, FLAG_HAS_DISABLED_ATTR } from "../tree-links.js";
 import {
   Attr,
   attrForElement,
@@ -225,14 +226,43 @@ function groupAttributeNodesByName(stored: Map<string, Attr>): Map<string, Attr[
 // `super` (performance.md; defaults.md, "Jest map retention").
 const nodeIsIsolated = Node.prototype._isIsolated;
 
+/** Lazily allocated rare fields for Element and HTMLElement (Blink ElementRareData pattern). */
+export interface ElementRareData {
+  attributes: NamedNodeMap | null;
+  children: HTMLCollection<Element> | null;
+  classList: DOMTokenList | null;
+  dataset: DOMStringMap | null;
+  part: DOMTokenList | null;
+  shadowRoot: ShadowRoot | null;
+  style: CSSStyleDeclaration | null;
+  scrollLeft: number;
+  scrollTop: number;
+  formOwnerCacheVersion: number;
+  formOwnerCacheDocumentSerial: number;
+  formOwnerCache: HTMLElement | null;
+}
+
+function createElementRareData(): ElementRareData {
+  return {
+    attributes: null,
+    children: null,
+    classList: null,
+    dataset: null,
+    part: null,
+    shadowRoot: null,
+    style: null,
+    scrollLeft: 0,
+    scrollTop: 0,
+    formOwnerCacheVersion: -1,
+    formOwnerCacheDocumentSerial: -1,
+    formOwnerCache: null
+  };
+}
+
 // Merges with the AriaReflectedProperties interface below.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class Element extends Node {
-  #attributes: NamedNodeMap | null = null;
-  #children: HTMLCollection<Element> | null = null;
-  #classList: DOMTokenList | null = null;
-  #dataset: DOMStringMap | null = null;
-  #part: DOMTokenList | null = null;
+  #rare: ElementRareData | null = null;
   #localName: string | null = null;
   /**
    * The namespace of an element made by createElement, which keeps it here rather than in
@@ -244,45 +274,78 @@ export class Element extends Node {
   #tagNameDocumentSerial = -1;
   // Whether this HTML document lowercases this element's attribute names, once known.
   #lowercasesAttributeNames: boolean | null = null;
-  #shadowRoot: ShadowRoot | null = null;
-  #style: CSSStyleDeclaration | null = null;
-  #scrollLeft = 0;
-  #scrollTop = 0;
+
+  _rareData(): ElementRareData {
+    return (this.#rare ??= createElementRareData());
+  }
+
+  _rareDataIfAny(): ElementRareData | null {
+    return this.#rare;
+  }
 
   get children(): HTMLCollection<Element> {
     // One live collection per element, as the DOM Standard requires: el.children === el.children.
-    this.#children ??= liveElementChildren(this, () => {
+    const rare = (this.#rare ??= createElementRareData());
+    rare.children ??= liveElementChildren(this, () => {
       flushPendingElementInit(this);
-      return this[NODE_DOCUMENT]._native.elementChildren(this[NODE_ID]);
+      const document = this[NODE_DOCUMENT];
+      return (
+        document._links.elementChildIds(this[NODE_ID]) ??
+        document._native.elementChildren(this[NODE_ID])
+      );
     });
-    return this.#children;
+    return rare.children;
   }
 
   get childElementCount(): number {
     flushPendingElementInit(this);
-    return this[NODE_DOCUMENT]._native.childElementCount(this[NODE_ID]);
+    const document = this[NODE_DOCUMENT];
+    return (
+      document._links.childElementCount(this[NODE_ID]) ??
+      document._native.childElementCount(this[NODE_ID])
+    );
   }
 
   get firstElementChild(): Element | null {
     flushPendingElementInit(this);
-    const id = this[NODE_DOCUMENT]._native.firstElementChild(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.firstElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.firstElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
     flushPendingElementInit(this);
-    const id = this[NODE_DOCUMENT]._native.lastElementChild(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.lastElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.lastElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get previousElementSibling(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.previousElementSibling(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.previousElementSibling(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.previousElementSibling(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get nextElementSibling(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.nextElementSibling(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.nextElementSibling(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.nextElementSibling(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get nodeName(): string {
@@ -338,7 +401,8 @@ export class Element extends Node {
   }
 
   get shadowRoot(): ShadowRoot | null {
-    return this.#shadowRoot?.mode === "open" ? this.#shadowRoot : null;
+    const root = this.#rare?.shadowRoot ?? null;
+    return root?.mode === "open" ? root : null;
   }
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
@@ -369,7 +433,7 @@ export class Element extends Node {
         );
       }
     }
-    const current = this.#shadowRoot;
+    const current = this.#rare?.shadowRoot ?? null;
     if (current) {
       // A declarative shadow root the element's own script hydrates: the DOM Standard's
       // attach a shadow root empties it and hands it back.
@@ -410,7 +474,7 @@ export class Element extends Node {
     }
     this[NODE_DOCUMENT]._keepWithTree(this, root);
     noteShadowRootForStyle(root);
-    this.#shadowRoot = root;
+    (this.#rare ??= createElementRareData()).shadowRoot = root;
     Object.defineProperty(this, elementShadowRootSymbol, {
       configurable: true,
       value: root
@@ -419,12 +483,12 @@ export class Element extends Node {
 
   /** ElementInternals.shadowRoot: an open shadow root, or a declarative one in either mode. */
   _shadowRootForInternals(): ShadowRoot | null {
-    const root = this.#shadowRoot;
+    const root = this.#rare?.shadowRoot ?? null;
     return root && (root.mode === "open" || root[SHADOW_AVAILABLE_TO_INTERNALS]) ? root : null;
   }
 
   override _isIsolated(): boolean {
-    return this.#shadowRoot === null && nodeIsIsolated.call(this);
+    return (this.#rare === null || this.#rare.shadowRoot === null) && nodeIsIsolated.call(this);
   }
 
   focus(options?: FocusOptions & { focusVisible?: boolean }): void {
@@ -615,8 +679,9 @@ export class Element extends Node {
   }
 
   get classList(): DOMTokenList {
-    this.#classList ??= new DOMTokenList(this, "class");
-    return this.#classList;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.classList ??= new DOMTokenList(this, "class");
+    return rare.classList;
   }
 
   set classList(value: string | DOMTokenList) {
@@ -638,14 +703,16 @@ export class Element extends Node {
   // HTMLElement, SVGElement and MathMLElement take this getter (html-element.ts); a plain
   // Element has no dataset.
   get dataset(): DOMStringMap {
-    this.#dataset ??= createDataset(this);
-    return this.#dataset;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.dataset ??= createDataset(this);
+    return rare.dataset;
   }
 
   /** The element's part names, for ::part() (CSS Shadow Parts). */
   get part(): DOMTokenList {
-    this.#part ??= new DOMTokenList(this, "part");
-    return this.#part;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.part ??= new DOMTokenList(this, "part");
+    return rare.part;
   }
 
   set part(value: string | DOMTokenList) {
@@ -653,8 +720,9 @@ export class Element extends Node {
   }
 
   get style(): CSSStyleDeclaration {
-    this.#style ??= new CSSStyleDeclaration(getAttributeOf(this, "style") ?? "", this);
-    return this.#style;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.style ??= new CSSStyleDeclaration(getAttributeOf(this, "style") ?? "", this);
+    return rare.style;
   }
 
   set style(value: string | CSSStyleDeclaration) {
@@ -734,9 +802,10 @@ export class Element extends Node {
   // CSS px, as floats under zoom (Chromium's float scroll offsets over the zoom).
   get scrollLeft(): number {
     this.#reclampScroll();
-    return this.#scrollLeft === 0 || this.#hiddenScroller()
+    const scrollLeft = this.#rare?.scrollLeft ?? 0;
+    return scrollLeft === 0 || this.#hiddenScroller()
       ? 0
-      : unzoomScroll(this.#scrollLeft, scrollZoom(this));
+      : unzoomScroll(scrollLeft, scrollZoom(this));
   }
 
   /**
@@ -752,8 +821,10 @@ export class Element extends Node {
    * clamps them after layout (firing scroll when that moves them).
    */
   #reclampScroll(): void {
+    const rare = this.#rare;
     if (
-      (this.#scrollLeft === 0 && this.#scrollTop === 0) ||
+      rare === null ||
+      (rare.scrollLeft === 0 && rare.scrollTop === 0) ||
       !nativeScrolling(this) ||
       isScrollAnimating(this) ||
       // Boxless elements keep their offsets, which Chromium restores when they are laid out.
@@ -761,11 +832,11 @@ export class Element extends Node {
     ) {
       return;
     }
-    const x = clampScroll(this, this.#scrollLeft, "width");
-    const y = clampScroll(this, this.#scrollTop, "height");
-    if (x !== this.#scrollLeft || y !== this.#scrollTop) {
-      this.#scrollLeft = x;
-      this.#scrollTop = y;
+    const x = clampScroll(this, rare.scrollLeft, "width");
+    const y = clampScroll(this, rare.scrollTop, "height");
+    if (x !== rare.scrollLeft || y !== rare.scrollTop) {
+      rare.scrollLeft = x;
+      rare.scrollTop = y;
       pushScrollOffset(this, x, y);
       noteScrollOffset(this, x !== 0 || y !== 0);
       noteScrolled(this);
@@ -777,16 +848,18 @@ export class Element extends Node {
       scrollElement(this, normalizeScrollValue(value) * scrollZoom(this), undefined, "auto");
       return;
     }
-    this.#scrollLeft = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "width");
-    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    const rare = (this.#rare ??= createElementRareData());
+    rare.scrollLeft = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "width");
+    pushScrollOffset(this, rare.scrollLeft, rare.scrollTop);
     notifyIntersectionObservers();
   }
 
   get scrollTop(): number {
     this.#reclampScroll();
-    return this.#scrollTop === 0 || this.#hiddenScroller()
+    const scrollTop = this.#rare?.scrollTop ?? 0;
+    return scrollTop === 0 || this.#hiddenScroller()
       ? 0
-      : unzoomScroll(this.#scrollTop, scrollZoom(this));
+      : unzoomScroll(scrollTop, scrollZoom(this));
   }
 
   set scrollTop(value: number) {
@@ -794,26 +867,31 @@ export class Element extends Node {
       scrollElement(this, undefined, normalizeScrollValue(value) * scrollZoom(this), "auto");
       return;
     }
-    this.#scrollTop = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "height");
-    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    const rare = (this.#rare ??= createElementRareData());
+    rare.scrollTop = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "height");
+    pushScrollOffset(this, rare.scrollLeft, rare.scrollTop);
     notifyIntersectionObservers();
   }
 
   /** The scroll offset, for the runtime's own use (not through page-replaceable accessors). */
   _scrollPosition(): [number, number] {
     this.#reclampScroll();
-    return [this.#scrollLeft, this.#scrollTop];
+    const rare = this.#rare;
+    return rare === null ? [0, 0] : [rare.scrollLeft, rare.scrollTop];
   }
 
   /** Moves the scroll offset (clamped) without events or snapping; true when it changed. */
   _setScrollOffset(left: number, top: number): boolean {
-    const x = Number.isFinite(left) ? clampScroll(this, left, "width") : this.#scrollLeft;
-    const y = Number.isFinite(top) ? clampScroll(this, top, "height") : this.#scrollTop;
-    if (x === this.#scrollLeft && y === this.#scrollTop) {
+    const currentLeft = this.#rare?.scrollLeft ?? 0;
+    const currentTop = this.#rare?.scrollTop ?? 0;
+    const x = Number.isFinite(left) ? clampScroll(this, left, "width") : currentLeft;
+    const y = Number.isFinite(top) ? clampScroll(this, top, "height") : currentTop;
+    if (x === currentLeft && y === currentTop) {
       return false;
     }
-    this.#scrollLeft = x;
-    this.#scrollTop = y;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.scrollLeft = x;
+    rare.scrollTop = y;
     pushScrollOffset(this, x, y);
     noteScrollOffset(this, x !== 0 || y !== 0);
     notifyIntersectionObservers();
@@ -822,8 +900,11 @@ export class Element extends Node {
 
   /** Drops the scroll offset as the element leaves the tree (resetRemovedScrollOffsets). */
   _resetScrollOffset(): void {
-    this.#scrollLeft = 0;
-    this.#scrollTop = 0;
+    const rare = this.#rare;
+    if (rare !== null) {
+      rare.scrollLeft = 0;
+      rare.scrollTop = 0;
+    }
     pushScrollOffset(this, 0, 0);
     noteScrollOffset(this, false);
   }
@@ -1103,6 +1184,61 @@ export class Element extends Node {
       : pendingValue;
   }
 
+  /**
+   * Fast path for `CSSStyleDeclaration.#syncText`: writes the already-serialized `"style"`
+   * attribute directly without re-validating the name, checking form/window names, or
+   * syncing back into `this.#rare.style`.
+   */
+  _setStyleAttributeFromDeclaration(cssText: string): void {
+    const document = this[NODE_DOCUMENT];
+    if (runtimeStats.enabled) {
+      recordOperation("setAttribute");
+    }
+    if (!document._mayAnimate) {
+      document._noteAnimationText(cssText);
+    }
+    const hasObservers = hasMutationObservers(document);
+    const hasCustomElements = document._hasCustomElementDefinitions();
+    const customElementReacts = hasCustomElements && customElementReactsToAttribute(this, "style");
+    if (!suppressedAttributeNodeSync.has(this) && elementAttributeNodes.has(this)) {
+      setStoredAttributeNode(this, "style", null, cssText);
+    }
+    const deferred =
+      !hasCustomElements &&
+      (this[PENDING_INIT] !== null || this._isIsolated()) &&
+      !(hasObservers && mayObserveParentlessNode(this));
+    if (deferred) {
+      setPendingElementAttribute(this, "style", cssText);
+      document._bumpMutationVersion(false, false);
+      runAttributeChangeSteps(this, "style");
+      return;
+    }
+    if (!hasObservers && !customElementReacts) {
+      flushPendingElementInit(this);
+      document._native.setAttribute(this[NODE_ID], "style", cssText);
+      const connected = this.isConnected;
+      document._bumpMutationVersion(
+        connected || (this._parentId() !== null && document._isRenderedForStyle(this)),
+        false
+      );
+      runAttributeChangeSteps(this, "style");
+      return;
+    }
+    flushPendingElementInit(this);
+    const mutationPlan = hasObservers ? planAttributeMutation(this, "style") : null;
+    const oldValue =
+      customElementReacts || mutationPlan?.needsOldValue ? getAttributeOf(this, "style") : null;
+    document._native.setAttribute(this[NODE_ID], "style", cssText);
+    document._bumpMutationVersion(document._isRenderedForStyle(this), false);
+    runAttributeChangeSteps(this, "style");
+    if (customElementReacts) {
+      notifyCustomElementAttributeChanged(this, "style", oldValue, cssText);
+    }
+    if (mutationPlan) {
+      deliverAttributeMutation(mutationPlan, this, "style", oldValue);
+    }
+  }
+
   #syncStyleObjectFromAttribute(name: string, value: string | null): void {
     if (name !== "style") {
       return;
@@ -1112,8 +1248,9 @@ export class Element extends Node {
     if (!this[NODE_DOCUMENT]._mayAnimate) {
       this[NODE_DOCUMENT]._noteAnimationText(cssText);
     }
-    if (this.#style && this.#style.cssText !== cssText) {
-      this.#style._setCssTextFromAttribute(cssText);
+    const style = this.#rare?.style ?? null;
+    if (style !== null && style.cssText !== cssText) {
+      style._setCssTextFromAttribute(cssText);
     }
   }
 
@@ -1347,21 +1484,48 @@ export class Element extends Node {
   hasAttribute(name: string): boolean {
     const normalizedName = this.#normalizeAttributeName(name);
     const pendingValue = pendingElementAttribute(this, normalizedName);
+    if (pendingValue !== undefined) {
+      return pendingValue !== null;
+    }
+    const document = this[NODE_DOCUMENT];
+    const flags = document._links.flags(this[NODE_ID]);
+    if (
+      flags !== undefined &&
+      ((flags & FLAG_HAS_ATTRIBUTES) === 0 ||
+        (normalizedName === "disabled" && (flags & FLAG_HAS_DISABLED_ATTR) === 0))
+    ) {
+      return false;
+    }
     // Native answers without making the value a string.
-    return pendingValue === undefined
-      ? this[NODE_DOCUMENT]._native.hasAttribute(this[NODE_ID], normalizedName)
-      : pendingValue !== null;
+    return document._native.hasAttribute(this[NODE_ID], normalizedName);
   }
 
   hasAttributes(): boolean {
+    const pendingInit = this[PENDING_INIT];
+    if (pendingInit !== null && pendingInit.attributeNames.length > 0) {
+      return true;
+    }
+    if (!elementAttributeNodes.has(this)) {
+      const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
+      if (flags !== undefined) {
+        return (flags & FLAG_HAS_ATTRIBUTES) !== 0;
+      }
+    }
     return this.getAttributeNames().length > 0;
   }
 
   getAttributeNames(): string[] {
+    const pendingInit = this[PENDING_INIT];
+    const storedAttributes = elementAttributeNodes.get(this);
+    if (pendingInit === null && (!storedAttributes || storedAttributes.size === 0)) {
+      const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
+      if (flags !== undefined && (flags & FLAG_HAS_ATTRIBUTES) === 0) {
+        return [];
+      }
+    }
     let nextNames = this[NODE_DOCUMENT]._native.attributeNames(this[NODE_ID]);
     // napi makes arrays in the worker's realm; a file realm's runtime (realm mode) copies them.
     if (!(nextNames instanceof Array)) nextNames = [...nextNames];
-    const pendingInit = this[PENDING_INIT];
     if (pendingInit) {
       for (const name of pendingInit.attributeNames) {
         if (!nextNames.includes(name)) {
@@ -1369,7 +1533,6 @@ export class Element extends Node {
         }
       }
     }
-    const storedAttributes = elementAttributeNodes.get(this);
     if (!storedAttributes || storedAttributes.size === 0) {
       return nextNames;
     }
@@ -1398,8 +1561,9 @@ export class Element extends Node {
 
   get attributes(): NamedNodeMap {
     // One live map per element, as the DOM Standard requires: el.attributes === el.attributes.
-    this.#attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
-    return this.#attributes;
+    const rare = (this.#rare ??= createElementRareData());
+    rare.attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
+    return rare.attributes;
   }
 
   /**

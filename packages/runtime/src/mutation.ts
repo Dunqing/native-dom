@@ -2,7 +2,7 @@ import { reportException } from "./events/event.js";
 import { recordOperation, runtimeStats } from "./stats.js";
 import { LINK_PARENT } from "./tree-links.js";
 import type { Document, Node } from "./index.js";
-import { documentOf, NODE_DOCUMENT } from "./internal-symbols.js";
+import { documentOf, NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
 
 export type MutationRecordType = "attributes" | "characterData" | "childList";
 
@@ -109,13 +109,15 @@ export function mayObserveParentlessNode(node: Node): boolean {
 }
 
 function addRegistration(node: Node, registration: Registration): WeakRef<Node> {
+  const document = documentOf(node);
   let entry = registrationsByNode.get(node);
   if (entry === undefined) {
     entry = { ref: new WeakRef(node), list: [], id: node._nativeId };
     registrationsByNode.set(node, entry);
-    listObservedNode(documentOf(node), node._nativeId, entry);
+    listObservedNode(document, node._nativeId, entry);
   }
   entry.list.push(registration);
+  document._mutationMask = -1;
   return entry.ref;
 }
 
@@ -155,6 +157,8 @@ function removeObserverRegistrations(node: Node, observer: MutationObserver): vo
   if (list.length === 0) {
     registrationsByNode.delete(node);
     unlistObservedNode(documentOf(node), entry.id);
+  } else {
+    documentOf(node)._mutationMask = -1;
   }
 }
 
@@ -167,6 +171,7 @@ function unlistObservedNode(document: Document, id: number): void {
   if (observed.size === 0) {
     document._mutationObservedNodes = null;
   }
+  document._mutationMask = -1;
 }
 
 /**
@@ -191,7 +196,10 @@ export function adoptMutationRegistrations(
   if (sources !== undefined) {
     deleteTransients(from, node._nativeId);
     (to._mutationTransients ??= new Map()).set(id, sources);
+    to._mutationMask = -1;
   }
+  from._mutationMask = -1;
+  to._mutationMask = -1;
 }
 
 function deleteTransients(document: Document, id: number): void {
@@ -200,6 +208,7 @@ function deleteTransients(document: Document, id: number): void {
   if (transients.size === 0) {
     document._mutationTransients = null;
   }
+  document._mutationMask = -1;
 }
 
 // Observers with records to deliver, in creation order, and whether a microtask will deliver
@@ -285,6 +294,7 @@ export class MutationObserver {
         this.#removeTransients(existing);
       }
       existing.options = normalized;
+      documentOf(target)._mutationMask = -1;
       return;
     }
     const nodes = this.#nodes;
@@ -343,6 +353,7 @@ export class MutationObserver {
       sources.push(source);
     }
     this.#transientNodes.push(node);
+    document._mutationMask = -1;
     // Pending even without a record, so the next checkpoint removes the registration, as
     // Chromium's SetHasTransientRegistration() does.
     this.#activate();
@@ -379,6 +390,8 @@ export class MutationObserver {
       }
       if (sources.length === 0) {
         deleteTransients(document, id);
+      } else {
+        document._mutationMask = -1;
       }
       if (remaining) {
         (kept ??= []).push(node);
@@ -590,6 +603,50 @@ let walkedCount = 0;
  * With `removing`, also collects the subtree registrations of `target`'s inclusive
  * ancestors into `transientSources`.
  */
+const MASK_CHILD_LIST = 1;
+const MASK_ATTRIBUTES = 2;
+const MASK_CHARACTER_DATA = 4;
+const MASK_SUBTREE = 8;
+
+function computeMutationMask(document: Document): number {
+  let mask = 0;
+  const observed = document._mutationObservedNodes;
+  if (observed !== null) {
+    for (const [id, ref] of observed) {
+      const node = ref.deref();
+      const list = node === undefined ? undefined : registrationsByNode.get(node)?.list;
+      if (list === undefined) {
+        observed.delete(id);
+        continue;
+      }
+      for (let i = 0; i < list.length; i++) {
+        const opts = list[i].options;
+        if (opts.childList) mask |= MASK_CHILD_LIST;
+        if (opts.attributes) mask |= MASK_ATTRIBUTES;
+        if (opts.characterData) mask |= MASK_CHARACTER_DATA;
+        if (opts.subtree) mask |= MASK_SUBTREE;
+      }
+    }
+    if (observed.size === 0) {
+      document._mutationObservedNodes = null;
+    }
+  }
+  const transients = document._mutationTransients;
+  if (transients !== null) {
+    for (const sources of transients.values()) {
+      for (let i = 0; i < sources.length; i++) {
+        const opts = sources[i].options;
+        if (opts.childList) mask |= MASK_CHILD_LIST;
+        if (opts.attributes) mask |= MASK_ATTRIBUTES;
+        if (opts.characterData) mask |= MASK_CHARACTER_DATA;
+        if (opts.subtree) mask |= MASK_SUBTREE;
+      }
+    }
+  }
+  document._mutationMask = mask;
+  return mask;
+}
+
 function collectInterestedObservers(
   target: Node,
   type: MutationRecordType,
@@ -604,6 +661,39 @@ function collectInterestedObservers(
   const transients = document._mutationTransients;
   if (observed === null && transients === null) {
     return 0;
+  }
+  let mask = document._mutationMask;
+  if (mask === -1) {
+    mask = computeMutationMask(document);
+  }
+  if (type === "attributes") {
+    if ((mask & MASK_ATTRIBUTES) === 0) {
+      return 0;
+    }
+  } else if (type === "childList") {
+    if ((mask & (removing ? MASK_CHILD_LIST | MASK_SUBTREE : MASK_CHILD_LIST)) === 0) {
+      return 0;
+    }
+  } else if ((mask & MASK_CHARACTER_DATA) === 0) {
+    return 0;
+  }
+  if ((mask & MASK_SUBTREE) === 0) {
+    const targetId = (target as unknown as { [NODE_ID]: number })[NODE_ID];
+    const ref = observed?.get(targetId);
+    if (ref !== undefined) {
+      const node = ref.deref();
+      const list = node === undefined ? undefined : registrationsByNode.get(node)?.list;
+      if (list === undefined) {
+        observed!.delete(targetId);
+        if (observed!.size === 0) {
+          document._mutationObservedNodes = null;
+          document._mutationMask = 0;
+        }
+      } else if (node === target) {
+        considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
+      }
+    }
+    return interestedCount;
   }
   if (
     (transients !== null || observed!.size > SCAN_LIMIT) &&

@@ -382,6 +382,54 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn insert_before_with_text_init(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        child_id: i64,
+        reference_id: Option<i64>,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let child = self
+            .store
+            .insert_before_with_text_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                reference_id.map(decode_node_id).transpose()?,
+                text_content.as_deref(),
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_before_with_attribute_and_text_init(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        child_id: i64,
+        reference_id: Option<i64>,
+        #[napi(ts_arg_type = "string")] attribute_name: StrArg,
+        #[napi(ts_arg_type = "string")] attribute_value: StrArg,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let child = self
+            .store
+            .insert_before_with_element_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                reference_id.map(decode_node_id).transpose()?,
+                [(attribute_name, attribute_value)],
+                text_content.as_deref(),
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
     pub fn remove_child(&mut self, parent_id: i64, child_id: i64) -> Result<i64> {
         let child = self
             .store

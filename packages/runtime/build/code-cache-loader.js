@@ -8,8 +8,16 @@
 //
 // Builtins through process.getBuiltinModule: an ESM import of one builds a namespace of all its
 // exports, and node:fs's reads its lazy `promises` (performance.md, "Runtime load").
-const { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } =
-  process.getBuiltinModule("node:fs");
+const {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} = process.getBuiltinModule("node:fs");
 const { createRequire } = process.getBuiltinModule("node:module");
 const { tmpdir } = process.getBuiltinModule("node:os");
 const { dirname, join, sep } = process.getBuiltinModule("node:path");
@@ -51,7 +59,7 @@ export function loadRuntime(entryUrl, bundle) {
     script = new Script(source, { filename });
   }
   if (cache && (!cache.data || script.cachedDataRejected)) {
-    scheduleWrite(script, cache);
+    scheduleWrite(script, cache, Boolean(cache.bad || script.cachedDataRejected));
   }
   const factory = script.runInThisContext();
   const runtime = factory(createRequire, pathToFileURL(filename).href);
@@ -104,6 +112,7 @@ function findCache(directory, hash) {
   // Then the CRC-32 of the data: V8 checks the data's length but not its contents, and a
   // damaged cache crashes the process.
   const directories = cacheDirectories(directory);
+  let bad = false;
   for (const candidate of directories) {
     if (!trustedDirectory(candidate, false)) continue;
     let file;
@@ -120,8 +129,9 @@ function findCache(directory, hash) {
         return { directories, key, header, data };
       }
     }
+    bad = true;
   }
-  return { directories, key, header, data: undefined };
+  return { directories, key, header, data: undefined, bad };
 }
 
 function hex32(value) {
@@ -151,13 +161,41 @@ function trustedDirectory(directory, create) {
   return stats.uid === process.getuid() && (stats.mode & 0o022) === 0;
 }
 
-function scheduleWrite(script, cache) {
+function claimCache(cache) {
+  for (const dir of cache.directories) {
+    if (!trustedDirectory(dir, true)) continue;
+    const file = join(dir, `runtime-${cache.key}.cache`);
+    try {
+      if (lstatSync(file).isFile()) return null;
+    } catch {}
+    const lock = `${file}.lock`;
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+      return lock;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function scheduleWrite(script, cache, force) {
+  let claimed = force;
   // Written once the first Window exists (code-cache-hook.ts), so that the cache also holds the
   // functions building a window compiles, and off that call's stack.
   Object.defineProperty(globalThis, firstWindowHook, {
     configurable: true,
     value() {
-      const timer = setTimeout(() => writeCache(script, cache), 0);
+      const timer = setTimeout(() => {
+        const lock = force ? null : claimCache(cache);
+        if (!force && !lock) return;
+        claimed = true;
+        try {
+          writeCache(script, cache);
+        } finally {
+          if (lock) rmSync(lock, { force: true });
+        }
+      }, 0);
       timer.unref?.();
     }
   });
@@ -167,6 +205,16 @@ function scheduleWrite(script, cache) {
   Object.defineProperty(globalThis, windowClosedHook, {
     configurable: true,
     value() {
+      if (!claimed) {
+        const lock = claimCache(cache);
+        if (!lock) return;
+        try {
+          writeCache(script, cache);
+        } finally {
+          rmSync(lock, { force: true });
+        }
+        return;
+      }
       writeCache(script, cache);
     }
   });

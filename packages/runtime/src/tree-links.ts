@@ -23,10 +23,28 @@ export const LINK_LAST_CHILD = 2;
 export const LINK_PREVIOUS_SIBLING = 3;
 export const LINK_NEXT_SIBLING = 4;
 const LINK_HOST = 5;
+const LINK_CHILD_COUNT = 6;
+const LINK_FLAGS = 7;
+
+export const FLAG_NODE_TYPE_MASK = 0x0f;
+export const FLAG_HAS_ATTRIBUTES = 1 << 7;
+export const FLAG_HAS_DISABLED_ATTR = 1 << 8;
+export const FLAG_IS_ACTIVATION_TAG = 1 << 9;
+export const FLAG_IS_FIELDSET = 1 << 10;
+export const FLAG_MAY_AFFECT_VISIBILITY = 1 << 11;
+
+const STATUS_MAY_HAVE_CHECKED = 0;
+const STATUS_MAY_HAVE_EVENT_HANDLERS = 1;
+const STATUS_MAY_HAVE_DISABLED = 2;
+const STATUS_MAY_HAVE_FIELDSET = 3;
+const STATUS_SHEET_OWNER_ATTRIBUTES = 4;
+const STATUS_HAS_SHEET_OWNERS = 5;
+const STATUS_SWEEP_DUE = 6;
+const STATUS_MAY_ANIMATE = 7;
 
 const CHUNK_SHIFT = 10;
 const CHUNK_MASK = (1 << CHUNK_SHIFT) - 1;
-const SLOTS = 6;
+const SLOTS_SHIFT = 3;
 const UNKNOWN = 0xffffffff;
 const MAX_CONNECTED_WALK = 12;
 
@@ -38,7 +56,9 @@ const INDEX_MASK = 0xffffff;
 const MAX_PIN_COUNT = 0xffff;
 
 type LinkSource = Pick<NativeDocument, "linkChunk"> &
-  Partial<Pick<NativeDocument, "enableNodeFreeing" | "heldChunk" | "releasePins">>;
+  Partial<Pick<NativeDocument, "enableNodeFreeing" | "heldChunk" | "releasePins">> & {
+    statusChunk?(): Uint32Array | null;
+  };
 
 /** Ids the runtime pins: an array or a published query result range (`NodeIdRange`). */
 export type PinnedIds = ArrayLike<number> | IdRange;
@@ -86,6 +106,8 @@ export class TreeLinks {
   readonly #documentNodeId: number;
   readonly #chunks: (Uint32Array | undefined)[] = [];
   readonly #held: (Uint32Array | undefined)[] = [];
+  /** Document-wide status words (`STATUS_*`), null when unavailable, undefined until loaded. */
+  #status: Uint32Array | null | undefined = undefined;
   /** Whether script has held a template element (`noteTemplateContents`). */
   #templateContents = false;
   /** How many holders pin each node, by held chunk (`pin`). */
@@ -94,6 +116,8 @@ export class TreeLinks {
   #releasedPins: number[] = [];
   /** Lists `pinBriefly` pinned, unpinned at the next microtask checkpoint. */
   #unpinSoon: PinnedIds[] = [];
+  #lastPinnedBriefly: PinnedIds | null = null;
+  #unpinSoonSet: Set<PinnedIds> | null = null;
   #flushQueued = false;
   /**
    * The group static lists join (`pinForList`) until the mutation version changes, it is
@@ -263,6 +287,18 @@ export class TreeLinks {
     if (this.#held.length === 0 || ids.length === 0) {
       return;
     }
+    if (ids === this.#lastPinnedBriefly) {
+      return;
+    }
+    if (this.#unpinSoon.length > 0) {
+      const seen = (this.#unpinSoonSet ??= new Set(this.#unpinSoon));
+      if (seen.has(ids)) {
+        this.#lastPinnedBriefly = ids;
+        return;
+      }
+      seen.add(ids);
+    }
+    this.#lastPinnedBriefly = ids;
     this.pinAll(ids);
     this.#scheduleFlush();
     this.#unpinSoon.push(ids);
@@ -277,6 +313,8 @@ export class TreeLinks {
 
   readonly #flush = (): void => {
     this.#listGroup = null;
+    this.#lastPinnedBriefly = null;
+    this.#unpinSoonSet = null;
     try {
       const soon = this.#unpinSoon;
       if (soon.length !== 0) {
@@ -310,8 +348,197 @@ export class TreeLinks {
     if (chunk === undefined) {
       return undefined;
     }
-    const value = chunk[(index & CHUNK_MASK) * SLOTS + slot]!;
+    const value = chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + slot]!;
     return value === 0 ? null : value === UNKNOWN ? undefined : value;
+  }
+
+  /** Direct child count of `id`, or undefined when native must answer. */
+  childCount(id: number): number | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+    return chunk === undefined
+      ? undefined
+      : chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + LINK_CHILD_COUNT]!;
+  }
+
+  /** Mirrored flags word of `id`, or undefined when native must answer. */
+  flags(id: number): number | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+    return chunk === undefined
+      ? undefined
+      : chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + LINK_FLAGS]!;
+  }
+
+  /** First element child of `id`, null for none, undefined when native must answer. */
+  firstElementChild(id: number): number | null | undefined {
+    let child = this.read(id, LINK_FIRST_CHILD);
+    while (child !== null) {
+      if (child === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(child);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        return child;
+      }
+      child = this.read(child, LINK_NEXT_SIBLING);
+    }
+    return null;
+  }
+
+  /** Last element child of `id`, null for none, undefined when native must answer. */
+  lastElementChild(id: number): number | null | undefined {
+    let child = this.read(id, LINK_LAST_CHILD);
+    while (child !== null) {
+      if (child === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(child);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        return child;
+      }
+      child = this.read(child, LINK_PREVIOUS_SIBLING);
+    }
+    return null;
+  }
+
+  /** Next element sibling of `id`, null for none, undefined when native must answer. */
+  nextElementSibling(id: number): number | null | undefined {
+    let sibling = this.read(id, LINK_NEXT_SIBLING);
+    while (sibling !== null) {
+      if (sibling === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(sibling);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        return sibling;
+      }
+      sibling = this.read(sibling, LINK_NEXT_SIBLING);
+    }
+    return null;
+  }
+
+  /** Previous element sibling of `id`, null for none, undefined when native must answer. */
+  previousElementSibling(id: number): number | null | undefined {
+    let sibling = this.read(id, LINK_PREVIOUS_SIBLING);
+    while (sibling !== null) {
+      if (sibling === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(sibling);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        return sibling;
+      }
+      sibling = this.read(sibling, LINK_PREVIOUS_SIBLING);
+    }
+    return null;
+  }
+
+  /** Number of element children of `id`, or undefined when native must answer. */
+  childElementCount(id: number): number | undefined {
+    let count = 0;
+    let child = this.read(id, LINK_FIRST_CHILD);
+    while (child !== null) {
+      if (child === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(child);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        count++;
+      }
+      child = this.read(child, LINK_NEXT_SIBLING);
+    }
+    return count;
+  }
+
+  /** Element children of `id` in order, or undefined when native must answer. */
+  elementChildIds(id: number): number[] | undefined {
+    const ids: number[] = [];
+    let child = this.read(id, LINK_FIRST_CHILD);
+    while (child !== null) {
+      if (child === undefined) {
+        return undefined;
+      }
+      const flags = this.flags(child);
+      if (flags === undefined) {
+        return undefined;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) === 1) {
+        ids.push(child);
+      }
+      child = this.read(child, LINK_NEXT_SIBLING);
+    }
+    return ids;
+  }
+
+  #statusChunk(): Uint32Array | null {
+    let status = this.#status;
+    if (status === undefined) {
+      status = this.#available ? (this.#native.statusChunk?.() ?? null) : null;
+      this.#status = status;
+    }
+    return status;
+  }
+
+  mayHaveChecked(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_MAY_HAVE_CHECKED]! !== 0;
+  }
+
+  mayHaveEventHandlers(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_MAY_HAVE_EVENT_HANDLERS]! !== 0;
+  }
+
+  mayHaveDisabled(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_MAY_HAVE_DISABLED]! !== 0;
+  }
+
+  mayHaveFieldset(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_MAY_HAVE_FIELDSET]! !== 0;
+  }
+
+  sheetOwnerAttributes(): number | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_SHEET_OWNER_ATTRIBUTES]!;
+  }
+
+  hasSheetOwners(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_HAS_SHEET_OWNERS]! !== 0;
+  }
+
+  sweepDue(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_SWEEP_DUE]! !== 0;
+  }
+
+  mayAnimate(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_MAY_ANIMATE]! !== 0;
   }
 
   /**
@@ -344,7 +571,7 @@ export class TreeLinks {
     if (chunk === undefined) {
       return undefined;
     }
-    const base = (index & CHUNK_MASK) * SLOTS;
+    const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
     let next = chunk[base + LINK_PARENT]!;
     if (next === 0) {
       next = chunk[base + LINK_HOST]!;
@@ -387,7 +614,7 @@ export class TreeLinks {
       if (chunk === undefined) {
         return undefined;
       }
-      const base = (index & CHUNK_MASK) * SLOTS;
+      const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
       let next = chunk[base + LINK_PARENT]!;
       if (next === 0) {
         next = chunk[base + LINK_HOST]!;
@@ -451,7 +678,7 @@ export class TreeLinks {
       if (chunk === undefined) {
         return undefined;
       }
-      const base = (index & CHUNK_MASK) * SLOTS;
+      const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
       let next = chunk[base + LINK_PARENT]!;
       if (next === 0 && crossHosts) {
         next = chunk[base + LINK_HOST]!;

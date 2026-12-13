@@ -21,6 +21,7 @@ import { queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
 import {
   computedStyleFor,
+  sheetlessIsRendered,
   styloCheckVisibility,
   uncontainedDisplays,
   updateStyleAfterFocus
@@ -555,6 +556,12 @@ function isRenderedForFocus(element: Element): boolean {
   if (element.localName === "area" && element.namespaceURI === HTML_NAMESPACE) {
     const image = imageUsingMap(element);
     return image !== null && isRenderedForFocus(image);
+  }
+  if (!hasManualSlotAssignments()) {
+    const fast = sheetlessIsRendered(element);
+    if (fast !== null) {
+      return fast;
+    }
   }
   const own = computedStyleFor(element);
   // The same checks as checkVisibility({ visibilityProperty: true }) without layout boxes

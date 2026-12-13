@@ -225,6 +225,9 @@ pub(crate) struct Shared {
     /// it can't flag on the shadow root, having no parent element. Never reset, as
     /// selector flags.
     pub(crate) shadow_children_counted: Cell<bool>,
+    /// Whether any element ever received `HAS_SLOW_SELECTOR_NTH_OF` (never reset, as
+    /// selector flags). Lets flushes skip `invalidate_nth_of_siblings` when unused.
+    pub(crate) has_nth_of: Cell<bool>,
 }
 
 /// A removed node's parent and siblings before the removal, which Gecko still has when
@@ -250,12 +253,95 @@ pub(crate) struct ShadowState {
     >,
 }
 
+pub(crate) const ENTRY_IS_TEXT: u8 = 1 << 0;
+pub(crate) const ENTRY_IS_DOCUMENT: u8 = 1 << 1;
+pub(crate) const ENTRY_IS_SHADOW_ROOT: u8 = 1 << 2;
+
 /// One per node in the synced tree (elements, text, comments and the document).
 pub(crate) struct Entry {
     pub(crate) id: NodeId,
     pub(crate) shared: *const Shared,
-    /// Boxed, so the entries of text, comments and the document stay 32 B.
+    /// Boxed, so the entries of text, comments and the document stay small.
     pub(crate) el: Option<Box<StyNode>>,
+    /// Direct pointers into `StyleEngine::nodes`'s boxed `Entry`s, refreshed before
+    /// traversal whenever a parent's child list changes and unlinked before any drop.
+    pub(crate) parent: Cell<*const Entry>,
+    pub(crate) first_child: Cell<*const Entry>,
+    pub(crate) last_child: Cell<*const Entry>,
+    pub(crate) prev_sibling: Cell<*const Entry>,
+    pub(crate) next_sibling: Cell<*const Entry>,
+    pub(crate) kind_flags: u8,
+}
+
+impl Entry {
+    pub(crate) fn new(
+        id: NodeId,
+        shared: *const Shared,
+        el: Option<Box<StyNode>>,
+        kind_flags: u8,
+    ) -> Box<Self> {
+        Box::new(Self {
+            id,
+            shared,
+            el,
+            parent: Cell::new(std::ptr::null()),
+            first_child: Cell::new(std::ptr::null()),
+            last_child: Cell::new(std::ptr::null()),
+            prev_sibling: Cell::new(std::ptr::null()),
+            next_sibling: Cell::new(std::ptr::null()),
+            kind_flags,
+        })
+    }
+
+    /// Removes `self` from its parent/sibling linked list without touching its own children.
+    pub(crate) fn unlink_from_siblings(&self) {
+        let me: *const Entry = self;
+        let parent = self.parent.get();
+        let prev = self.prev_sibling.get();
+        let next = self.next_sibling.get();
+        if !prev.is_null() {
+            // SAFETY: every non-null link points to a live boxed Entry in `StyleEngine::nodes`.
+            unsafe { (*prev).next_sibling.set(next) };
+        } else if !parent.is_null() {
+            unsafe {
+                if (*parent).first_child.get() == me {
+                    (*parent).first_child.set(next);
+                }
+            }
+        }
+        if !next.is_null() {
+            unsafe { (*next).prev_sibling.set(prev) };
+        } else if !parent.is_null() {
+            unsafe {
+                if (*parent).last_child.get() == me {
+                    (*parent).last_child.set(prev);
+                }
+            }
+        }
+        self.parent.set(std::ptr::null());
+        self.prev_sibling.set(std::ptr::null());
+        self.next_sibling.set(std::ptr::null());
+    }
+
+    /// Detaches `self` from its parent, siblings, and children before dropping it,
+    /// guaranteeing no live Entry can ever retain a dangling pointer.
+    pub(crate) fn unlink_before_drop(&self) {
+        let me: *const Entry = self;
+        self.unlink_from_siblings();
+        let mut child = self.first_child.get();
+        while !child.is_null() {
+            let c = unsafe { &*child };
+            let next_child = c.next_sibling.get();
+            if c.parent.get() == me {
+                c.parent.set(std::ptr::null());
+            }
+            c.prev_sibling.set(std::ptr::null());
+            c.next_sibling.set(std::ptr::null());
+            child = next_child;
+        }
+        self.first_child.set(std::ptr::null());
+        self.last_child.set(std::ptr::null());
+    }
 }
 
 // SAFETY: see `StyNode`; the traversal is sequential, and the pointers are refreshed before
@@ -293,23 +379,22 @@ impl<'a> SN<'a> {
     fn shadow_state(&self) -> &'a ShadowState {
         unsafe { &*self.shared().shadow.get() }
     }
+    #[inline]
     fn is_shadow_root(&self) -> bool {
-        self.store().shadow_host_of(self.0.id).is_some()
+        self.0.kind_flags & ENTRY_IS_SHADOW_ROOT != 0
     }
+    #[inline]
     fn dom_parent(&self) -> Option<Self> {
-        if let Some(links) = self.old_links() {
-            return self.lookup(Some(links.parent));
-        }
-        self.lookup(self.node().parent)
-    }
-    /// Where this node was before a removal, while removals are being invalidated.
-    fn old_links(&self) -> Option<&'a OldLinks> {
         let removed = self.shared().removed.get();
-        if removed.is_null() {
-            return None;
+        if !removed.is_null() {
+            if let Some(links) = unsafe { &*removed }.get(&self.0.id) {
+                return self.lookup(Some(links.parent));
+            }
+            return self.lookup(self.node().parent);
         }
-        // SAFETY: set only while the map outlives the invalidation that reads it.
-        unsafe { &*removed }.get(&self.0.id)
+        let parent = self.0.parent.get();
+        // SAFETY: refreshed before traversal and unlinked before any Entry drop.
+        (!parent.is_null()).then(|| SN(unsafe { &*parent }))
     }
     fn node(&self) -> &'a NodeData {
         self.store().node(self.0.id).expect("stale node id")
@@ -370,11 +455,13 @@ impl<'a> TDocument for SN<'a> {
 }
 
 impl NodeInfo for SN<'_> {
+    #[inline]
     fn is_element(&self) -> bool {
         self.is_elem()
     }
+    #[inline]
     fn is_text_node(&self) -> bool {
-        matches!(self.node().kind, NodeKind::Text(_))
+        self.0.kind_flags & ENTRY_IS_TEXT != 0
     }
 }
 
@@ -403,26 +490,49 @@ impl<'a> TNode for SN<'a> {
     type ConcreteDocument = SN<'a>;
     type ConcreteShadowRoot = SN<'a>;
 
+    #[inline]
     fn parent_node(&self) -> Option<Self> {
         self.dom_parent()
     }
+    #[inline]
     fn first_child(&self) -> Option<Self> {
-        self.lookup_from(self.node().first_child, true)
+        if !self.shared().removed.get().is_null() {
+            return self.lookup_from(self.node().first_child, true);
+        }
+        let child = self.0.first_child.get();
+        (!child.is_null()).then(|| SN(unsafe { &*child }))
     }
+    #[inline]
     fn last_child(&self) -> Option<Self> {
-        self.lookup_from(self.node().last_child, false)
+        if !self.shared().removed.get().is_null() {
+            return self.lookup_from(self.node().last_child, false);
+        }
+        let child = self.0.last_child.get();
+        (!child.is_null()).then(|| SN(unsafe { &*child }))
     }
+    #[inline]
     fn prev_sibling(&self) -> Option<Self> {
-        if let Some(links) = self.old_links() {
-            return self.lookup(links.prev);
+        let removed = self.shared().removed.get();
+        if !removed.is_null() {
+            if let Some(links) = unsafe { &*removed }.get(&self.0.id) {
+                return self.lookup(links.prev);
+            }
+            return self.lookup_from(self.node().previous_sibling, false);
         }
-        self.lookup_from(self.node().previous_sibling, false)
+        let prev = self.0.prev_sibling.get();
+        (!prev.is_null()).then(|| SN(unsafe { &*prev }))
     }
+    #[inline]
     fn next_sibling(&self) -> Option<Self> {
-        if let Some(links) = self.old_links() {
-            return self.lookup(links.next);
+        let removed = self.shared().removed.get();
+        if !removed.is_null() {
+            if let Some(links) = unsafe { &*removed }.get(&self.0.id) {
+                return self.lookup(links.next);
+            }
+            return self.lookup_from(self.node().next_sibling, true);
         }
-        self.lookup_from(self.node().next_sibling, true)
+        let next = self.0.next_sibling.get();
+        (!next.is_null()).then(|| SN(unsafe { &*next }))
     }
     fn owner_doc(&self) -> Self::ConcreteDocument {
         self.lookup(Some(self.store().document_node()))
@@ -431,6 +541,7 @@ impl<'a> TNode for SN<'a> {
     fn is_in_document(&self) -> bool {
         true
     }
+    #[inline]
     fn traversal_parent(&self) -> Option<Self::ConcreteElement> {
         // The flat tree: slotted nodes hang off their slot, a shadow root's children off
         // its host.
@@ -441,8 +552,10 @@ impl<'a> TNode for SN<'a> {
             }
         }
         let parent = self.dom_parent()?;
-        if let Some(host) = self.store().shadow_host_of(parent.0.id) {
-            return self.lookup(Some(host));
+        if parent.0.kind_flags & ENTRY_IS_SHADOW_ROOT != 0 {
+            if let Some(host) = self.store().shadow_host_of(parent.0.id) {
+                return self.lookup(Some(host));
+            }
         }
         parent.as_element()
     }
@@ -452,12 +565,15 @@ impl<'a> TNode for SN<'a> {
     fn debug_id(self) -> usize {
         self.0.id.index()
     }
+    #[inline]
     fn as_element(&self) -> Option<Self::ConcreteElement> {
         self.is_elem().then_some(*self)
     }
+    #[inline]
     fn as_document(&self) -> Option<Self::ConcreteDocument> {
-        matches!(self.node().kind, NodeKind::Document).then_some(*self)
+        (self.0.kind_flags & ENTRY_IS_DOCUMENT != 0).then_some(*self)
     }
+    #[inline]
     fn as_shadow_root(&self) -> Option<Self::ConcreteShadowRoot> {
         self.is_shadow_root().then_some(*self)
     }
@@ -556,6 +672,9 @@ impl selectors::Element for SN<'_> {
         }
         let parent_flags = flags.for_parent();
         if !parent_flags.is_empty() {
+            if parent_flags.contains(ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH_OF) {
+                self.shared().has_nth_of.set(true);
+            }
             if let Some(parent) = selectors::Element::parent_element(self) {
                 parent
                     .sty()

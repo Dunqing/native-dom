@@ -42,7 +42,7 @@ impl StyleEngine {
         let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
         for id in stateful {
             if super::is_connected(store, id) {
-                self.sync_node(store, id, &focus_within);
+                self.sync_node(store, id, &focus_within, true);
             }
         }
         let missed = self.verify_changed.take().unwrap_or_default();

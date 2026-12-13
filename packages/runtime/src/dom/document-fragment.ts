@@ -38,24 +38,41 @@ export class DocumentFragment extends Node {
   }
 
   get children(): HTMLCollection<Element> {
-    this.#children ??= liveElementChildren(this, () =>
-      this[NODE_DOCUMENT]._native.elementChildren(this[NODE_ID])
+    this.#children ??= liveElementChildren(
+      this,
+      () =>
+        this[NODE_DOCUMENT]._links.elementChildIds(this[NODE_ID]) ??
+        this[NODE_DOCUMENT]._native.elementChildren(this[NODE_ID])
     );
     return this.#children;
   }
 
   get childElementCount(): number {
-    return this[NODE_DOCUMENT]._native.childElementCount(this[NODE_ID]);
+    const document = this[NODE_DOCUMENT];
+    return (
+      document._links.childElementCount(this[NODE_ID]) ??
+      document._native.childElementCount(this[NODE_ID])
+    );
   }
 
   get firstElementChild(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.firstElementChild(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.firstElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.firstElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.lastElementChild(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.lastElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.lastElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   /**

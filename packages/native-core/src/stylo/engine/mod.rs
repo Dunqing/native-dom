@@ -135,6 +135,8 @@ pub struct StyleEngine {
     flush_count: u32,
     /// The other half of the style log's change buffer (`flush`).
     change_scratch: Vec<StyleChange>,
+    /// Parents whose direct `Entry` child/sibling pointers need refreshing before traversal.
+    pub(super) relink_parents: Vec<NodeId>,
     pub stats: EngineStats,
 }
 
@@ -214,7 +216,9 @@ impl StyleEngine {
         for &slot in slots {
             let index = slot as usize;
             if let Some(entry) = self.nodes.get_mut(index) {
-                *entry = None;
+                if let Some(old) = entry.take() {
+                    old.unlink_before_drop();
+                }
             }
             if let Some(synced) = self.synced_in.get_mut(index) {
                 *synced = 0;
@@ -261,6 +265,7 @@ impl StyleEngine {
                 removed: std::cell::Cell::new(std::ptr::null()),
                 counted_parents: Default::default(),
                 shadow_children_counted: std::cell::Cell::new(false),
+                has_nth_of: std::cell::Cell::new(false),
             }),
             stylist,
             url,
@@ -312,6 +317,7 @@ impl StyleEngine {
             synced_in: Vec::new(),
             flush_count: 0,
             change_scratch: Vec::new(),
+            relink_parents: Vec::new(),
             stats: EngineStats::default(),
         }
     }
@@ -570,7 +576,6 @@ impl StyleEngine {
             self.synced_in.fill(0);
             self.flush_count = 1;
         }
-        let start = std::time::Instant::now();
         let root = store.document_element();
         if !matches!(store.node(root).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
             return;
@@ -593,11 +598,15 @@ impl StyleEngine {
         let mut entered = false;
         let mut controls = Vec::new();
         if full {
-            self.ensure_entry(store.document_node());
+            self.ensure_entry(store, store.document_node());
+            self.relink_parents.push(store.document_node());
             self.sync_subtree(store, root, &focus_within);
             self.removed_children.clear();
             self.stateful.retain(|id| is_connected(store, *id));
         } else {
+            let any_children_change = changes
+                .iter()
+                .any(|change| matches!(change, StyleChange::Children(_)));
             form_changed = changes.iter().any(|change| match *change {
                 // A class, style, data-* or aria-* attribute changes no form state.
                 StyleChange::Attributes(id) => {
@@ -631,7 +640,7 @@ impl StyleEngine {
                 {
                     continue;
                 }
-                let synced = self.sync_node(store, id, &focus_within);
+                let synced = self.sync_node(store, id, &focus_within, any_children_change);
                 // Elements synced below `id` from here on entered its tree (or are
                 // resynced with it), unlike `id` itself.
                 let group_members = self.group_members_synced;
@@ -661,10 +670,13 @@ impl StyleEngine {
                             .node(id)
                             .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
                         {
+                            self.ensure_entry(store, id);
+                            self.relink_parents.push(id);
                             self.sync_subtree(store, root, &focus_within);
                         } else if let Some(host) = store.shadow_host_of(id) {
                             // A shadow root's children changed: resync its tree and
                             // restyle the host's flat subtree.
+                            self.relink_parents.push(id);
                             self.sync_subtree(store, id, &focus_within);
                             self.restyle_subtree(store, host);
                         }
@@ -686,7 +698,7 @@ impl StyleEngine {
                     if self.synced_in.get(id.index()) != Some(&self.flush_count)
                         && is_connected(store, id)
                     {
-                        self.sync_node(store, id, &focus_within);
+                        self.sync_node(store, id, &focus_within, false);
                     }
                 }
             }
@@ -717,7 +729,7 @@ impl StyleEngine {
                 if self.synced_in.get(id.index()) != Some(&self.flush_count)
                     && is_connected(store, id)
                 {
-                    self.sync_node(store, id, &focus_within);
+                    self.sync_node(store, id, &focus_within, false);
                 }
             }
         }
@@ -732,7 +744,7 @@ impl StyleEngine {
                     continue;
                 }
                 if is_connected(store, id) {
-                    self.sync_node(store, id, &focus_within);
+                    self.sync_node(store, id, &focus_within, false);
                 } else {
                     self.stateful.remove(&id);
                 }
@@ -750,8 +762,9 @@ impl StyleEngine {
                 self.restyle_subtree(store, node);
             }
         }
-        let synced = std::time::Instant::now();
-        self.stats.sync_ns += (synced - start).as_nanos() as u64;
+        self.refresh_entry_links(store);
+        #[cfg(debug_assertions)]
+        self.debug_assert_links_match(store);
 
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
@@ -798,7 +811,9 @@ impl StyleEngine {
                 self.invalidate_relative_selectors_for_custom_states(&custom_states_changed);
                 self.invalidate_relative_selectors();
             }
-            if pass == 0 {
+            if pass == 0
+                && (self.shared.has_nth_of.get() || self.shared.shadow_children_counted.get())
+            {
                 self.invalidate_nth_of_siblings(store);
             }
             let context = SharedStyleContext {
@@ -840,7 +855,6 @@ impl StyleEngine {
         // attributes, rules of removed sheets). Nothing else uses the tree now: the
         // traversal is sequential and done.
         self.stylist.rule_tree().maybe_gc();
-        self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
         if verify::enabled() {
             self.verify_full(store, root);
             self.form_cache = forms::FormCache::default();

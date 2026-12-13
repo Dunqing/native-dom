@@ -259,6 +259,11 @@ const documentLocationDescriptor: PropertyDescriptor = {
 /** The next `Document._serial`. */
 let nextDocumentSerial = 0;
 
+/** Nodes per wrapper table chunk (256 slots keeps sparse wrapping overhead small). */
+const WRAPPER_CHUNK_SHIFT = 8;
+const WRAPPER_CHUNK_SIZE = 1 << WRAPPER_CHUNK_SHIFT;
+const WRAPPER_CHUNK_MASK = WRAPPER_CHUNK_SIZE - 1;
+
 /**
  * A document's internal fields are own, non-enumerable data properties: Chromium's document
  * has no own members but `location`, and code walks documents with `Object.keys`, for-in
@@ -301,14 +306,16 @@ export class Document extends Node {
   declare _mutationObservedNodes: Map<number, WeakRef<Node>> | null;
   /** Transient registered observers on this document's nodes, by native id (mutation.ts). */
   declare _mutationTransients: Map<number, Registration[]> | null;
+  /** Union of observed mutation flags (childList=1, attributes=2, characterData=4, subtree=8), or -1 when dirty. */
+  declare _mutationMask: number;
   /**
    * Set once script or editing has set the selection of a textarea of this document (or of
    * a document a node was adopted from). Until then no children change can move a
    * selection, so mutations skip the textarea checks (`textareaChildrenChanges`).
    */
   declare _textareaSelectionSet: boolean;
-  /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
-  #wrappers: (Node | undefined)[] = [];
+  /** Wrappers by slot index (`#wrapperFor`), chunked so sparse wrapping never allocates huge arrays. */
+  #wrappers: ((Node | undefined)[] | undefined)[] = [];
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
   #wideWrappers: Map<NodeId, Node> | null = null;
   /** Wrappers adopted into another document, by their old id here. */
@@ -320,11 +327,11 @@ export class Document extends Node {
   /** Live entries of `#adoptedWrappers` after its last pruning, which the next one waits for. */
   #adoptedWrappersPruneSize = 64;
   /**
-   * Wrappers of swept detached trees, held weakly (wrapper-groups.ts): the group of each slot's
-   * wrapper, and the wrapper's position in it.
+   * Wrappers of swept detached trees, held weakly (wrapper-groups.ts): chunked arrays of the
+   * group of each slot's wrapper, and the wrapper's position in it.
    */
-  #weakGroups: (WeakRef<WrapperGroup | Node> | undefined)[] = [];
-  #weakPositions: number[] = [];
+  #weakGroups: ((WeakRef<WrapperGroup | Node> | undefined)[] | undefined)[] = [];
+  #weakPositions: (Uint32Array | undefined)[] = [];
   #weakCount = 0;
   #wrappersSinceSweep = 0;
   #groupRegistry: FinalizationRegistry<number[] | number> | null = null;
@@ -480,6 +487,7 @@ export class Document extends Node {
     defineInternal(this, "_links", new TreeLinks(native, documentNodeId));
     defineInternal(this, "_mutationObservedNodes", null);
     defineInternal(this, "_mutationTransients", null);
+    defineInternal(this, "_mutationMask", 0);
     defineInternal(this, "_textareaSelectionSet", false);
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);
@@ -537,7 +545,9 @@ export class Document extends Node {
     }
     this.#treeRootsVersion = version;
     const native = this._native;
-    const root = native.firstElementChild(this.#documentNodeId);
+    const links = this._links;
+    const rootLink = links.firstElementChild(this.#documentNodeId);
+    const root = rootLink === undefined ? native.firstElementChild(this.#documentNodeId) : rootLink;
     this.#documentElementId = root ?? NO_NODE;
     this.#headId = NO_NODE;
     this.#bodyId = NO_NODE;
@@ -547,7 +557,11 @@ export class Document extends Node {
     if (root == null || !this.#isHTMLElementNamed(root, "html")) {
       return;
     }
-    for (let child = native.firstElementChild(root); child != null;) {
+    const firstLink = links.firstElementChild(root);
+    for (
+      let child = firstLink === undefined ? native.firstElementChild(root) : firstLink;
+      child != null;
+    ) {
       if (this.#headId === NO_NODE && this.#isHTMLElementNamed(child, "head")) {
         this.#headId = child;
       } else if (
@@ -559,12 +573,17 @@ export class Document extends Node {
       if (this.#headId !== NO_NODE && this.#bodyId !== NO_NODE) {
         return;
       }
-      child = native.nextElementSibling(child);
+      const nextLink = links.nextElementSibling(child);
+      child = nextLink === undefined ? native.nextElementSibling(child) : nextLink;
     }
   }
 
   /** Whether `id` is an HTML-namespace element with this local name. */
   #isHTMLElementNamed(id: NodeId, localName: string): boolean {
+    const existing = this.#wrapperFor(id);
+    if (existing instanceof Element) {
+      return existing.localName === localName && existing.namespaceURI === HTML_NAMESPACE;
+    }
     const nodeName = this._native.nodeName(id);
     // The node name is the local name, uppercased in an HTML document, when there is no prefix.
     if (nodeName.length !== localName.length && !nodeName.includes(":")) {
@@ -576,22 +595,36 @@ export class Document extends Node {
   }
 
   get children(): HTMLCollection<Element> {
-    this.#children ??= liveElementChildren(this, () => this._native.elementChildren(this[NODE_ID]));
+    this.#children ??= liveElementChildren(
+      this,
+      () =>
+        this._links.elementChildIds(this[NODE_ID]) ?? this._native.elementChildren(this[NODE_ID])
+    );
     return this.#children;
   }
 
   get childElementCount(): number {
-    return this._native.childElementCount(this[NODE_ID]);
+    return (
+      this._links.childElementCount(this[NODE_ID]) ?? this._native.childElementCount(this[NODE_ID])
+    );
   }
 
   get firstElementChild(): Element | null {
-    const id = this._native.firstElementChild(this[NODE_ID]);
-    return id == null ? null : (this._wrap(id) as Element);
+    const id = this._links.firstElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = this._native.firstElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (this._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (this._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    const id = this._native.lastElementChild(this[NODE_ID]);
-    return id == null ? null : (this._wrap(id) as Element);
+    const id = this._links.lastElementChild(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = this._native.lastElementChild(this[NODE_ID]);
+      return nativeId == null ? null : (this._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (this._wrap(id) as Element);
   }
 
   get doctype(): DocumentType | null {
@@ -1860,10 +1893,16 @@ export class Document extends Node {
   #openForWriting(): void {
     const destroy = Symbol.for("destroy");
     type Erasable = { [destroy]?: () => void };
-    for (const node of this.#wrappers) {
-      // Connected nodes' wrappers are always held strongly.
-      if (node !== undefined && node.isConnected) {
-        (node as unknown as Erasable)[destroy]?.();
+    for (const chunk of this.#wrappers) {
+      if (chunk === undefined) {
+        continue;
+      }
+      for (let i = 0; i < chunk.length; i++) {
+        const node = chunk[i];
+        // Connected nodes' wrappers are always held strongly.
+        if (node !== undefined && node.isConnected) {
+          (node as unknown as Erasable)[destroy]?.();
+        }
       }
     }
     this.#wideWrappers?.forEach((node) => {
@@ -2388,11 +2427,30 @@ export class Document extends Node {
     if (target !== null && hasPendingElementInit(target)) {
       return true;
     }
+    const status = this._links.mayHaveEventHandlers();
+    if (status !== undefined) {
+      return status;
+    }
     if (this.#eventHandlerAttributesVersion !== this.#mutationVersion) {
       this.#mayHaveEventHandlerAttributes = this._native.mayHaveEventHandlerAttributes();
       this.#eventHandlerAttributesVersion = this.#mutationVersion;
     }
     return this.#mayHaveEventHandlerAttributes;
+  }
+
+  /** Whether any element in this document's native store may currently be checked. */
+  _mayHaveCheckedElements(): boolean {
+    return this._links.mayHaveChecked() ?? this._native.mayHaveCheckedElements();
+  }
+
+  /** Whether any element in this document's native store has a `disabled` attribute. */
+  _mayHaveDisabledAttribute(): boolean {
+    return this._links.mayHaveDisabled() ?? true;
+  }
+
+  /** Whether this document's native store contains any `<fieldset>` element. */
+  _mayHaveFieldset(): boolean {
+    return this._links.mayHaveFieldset() ?? true;
   }
 
   _documentNodeId(): NodeId {
@@ -2410,8 +2468,8 @@ export class Document extends Node {
       return this.#wideWrappers?.get(id);
     }
     const index = (id & NODE_ID_INDEX_MASK) - 1;
-    const node = this.#wrappers[index];
-    if (node !== undefined && node._nativeId === id) {
+    const node = this.#wrappers[index >>> WRAPPER_CHUNK_SHIFT]?.[index & WRAPPER_CHUNK_MASK];
+    if (node !== undefined && (node as unknown as { [NODE_ID]: NodeId })[NODE_ID] === id) {
       return node;
     }
     if (this.#weakCount !== 0) {
@@ -2423,16 +2481,68 @@ export class Document extends Node {
     return this.#adoptedWrappers === null ? undefined : this.#adoptedWrappers.get(id)?.deref();
   }
 
+  #strongWrapperAt(index: number): Node | undefined {
+    return this.#wrappers[index >>> WRAPPER_CHUNK_SHIFT]?.[index & WRAPPER_CHUNK_MASK];
+  }
+
+  #setStrongWrapperAt(index: number, node: Node | undefined): void {
+    const chunkIndex = index >>> WRAPPER_CHUNK_SHIFT;
+    const wrappers = this.#wrappers;
+    let chunk = wrappers[chunkIndex];
+    if (chunk === undefined) {
+      if (node === undefined) {
+        return;
+      }
+      while (wrappers.length < chunkIndex) {
+        wrappers.push(undefined);
+      }
+      chunk = new Array<Node | undefined>(WRAPPER_CHUNK_SIZE).fill(undefined);
+      wrappers[chunkIndex] = chunk;
+    }
+    chunk[index & WRAPPER_CHUNK_MASK] = node;
+  }
+
   #weakWrapperFor(id: NodeId, index: number): Node | undefined {
-    const target = this.#weakGroups[index]?.deref();
+    const chunkIndex = index >>> WRAPPER_CHUNK_SHIFT;
+    const slot = index & WRAPPER_CHUNK_MASK;
+    const target = this.#weakGroups[chunkIndex]?.[slot]?.deref();
     if (target === undefined) {
       return undefined;
     }
     const node =
       target instanceof WrapperGroup
-        ? (target.nodes[this.#weakPositions[index]!] as Node | undefined)
+        ? (target.nodes[this.#weakPositions[chunkIndex]![slot]!] as Node | undefined)
         : target;
-    return node !== undefined && node._nativeId === id ? node : undefined;
+    return node !== undefined && (node as unknown as { [NODE_ID]: NodeId })[NODE_ID] === id
+      ? node
+      : undefined;
+  }
+
+  #setWeakEntryAt(
+    index: number,
+    ref: WeakRef<WrapperGroup | Node> | undefined,
+    position: number
+  ): void {
+    const chunkIndex = index >>> WRAPPER_CHUNK_SHIFT;
+    const slot = index & WRAPPER_CHUNK_MASK;
+    const groups = this.#weakGroups;
+    let groupChunk = groups[chunkIndex];
+    if (groupChunk === undefined) {
+      if (ref === undefined) {
+        return;
+      }
+      while (groups.length < chunkIndex) {
+        groups.push(undefined);
+        this.#weakPositions.push(undefined);
+      }
+      groupChunk = new Array<WeakRef<WrapperGroup | Node> | undefined>(WRAPPER_CHUNK_SIZE).fill(
+        undefined
+      );
+      groups[chunkIndex] = groupChunk;
+      this.#weakPositions[chunkIndex] = new Uint32Array(WRAPPER_CHUNK_SIZE);
+    }
+    groupChunk[slot] = ref;
+    this.#weakPositions[chunkIndex]![slot] = position;
   }
 
   /**
@@ -2445,18 +2555,13 @@ export class Document extends Node {
       return;
     }
     const index = (id & NODE_ID_INDEX_MASK) - 1;
-    const wrappers = this.#wrappers;
-    // Fill up to the slot, so the array stays dense rather than turn into a dictionary.
-    while (wrappers.length < index) {
-      wrappers.push(undefined);
-    }
-    wrappers[index] = node;
+    this.#setStrongWrapperAt(index, node);
     this._links.hold(id);
     const sinceSweep = ++this.#wrappersSinceSweep;
     if (
       sinceSweep >= WRAPPER_SWEEP_INTERVAL ||
       ((sinceSweep & (WRAPPER_SWEEP_BYTES_CHECK - 1)) === 0 &&
-        this._native.wrapperSweepDue?.() === true)
+        (this._links.sweepDue() ?? this._native.wrapperSweepDue?.() === true))
     ) {
       this._sweepDetachedWrappers();
     }
@@ -2507,7 +2612,7 @@ export class Document extends Node {
       this._dissolveWrapperGroup(group, node);
     }
     if (id <= MAX_DENSE_NODE_ID) {
-      this.#wrappers[(id & NODE_ID_INDEX_MASK) - 1] = undefined;
+      this.#setStrongWrapperAt((id & NODE_ID_INDEX_MASK) - 1, undefined);
       const adopted = (this.#adoptedWrappers ??= new Map());
       adopted.set(id, new WeakRef(node));
       if (adopted.size >= this.#adoptedWrappersPruneSize) {
@@ -2569,7 +2674,7 @@ export class Document extends Node {
         if (wrapped !== undefined && wrapped !== null) {
           for (let position = 0; position < wrapped.length; position++) {
             const other = wrapped[position]!;
-            const wrapper = this.#wrappers[(other & NODE_ID_INDEX_MASK) - 1];
+            const wrapper = this.#strongWrapperAt((other & NODE_ID_INDEX_MASK) - 1);
             if (wrapper !== undefined && wrapper._nativeId === other) {
               this.#joinGroup(group, other, wrapper);
             }
@@ -2626,7 +2731,7 @@ export class Document extends Node {
     for (let position = start; position < end; position++) {
       const id = ids[position]!;
       const index = (id & NODE_ID_INDEX_MASK) - 1;
-      const strong = this.#wrappers[index];
+      const strong = this.#strongWrapperAt(index);
       if (strong !== undefined && strong._nativeId === id) {
         nodes.push(strong);
         groupIds.push(id);
@@ -2686,13 +2791,8 @@ export class Document extends Node {
   #holdAlone(id: NodeId, node: Node): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
     node[LIFETIME_GROUP] = this.#singleGroup ??= new WrapperGroup(this, [], [], true);
-    this.#wrappers[index] = undefined;
-    const groups = this.#weakGroups;
-    while (groups.length < index) {
-      groups.push(undefined);
-      this.#weakPositions.push(0);
-    }
-    groups[index] = new WeakRef(node);
+    this.#setStrongWrapperAt(index, undefined);
+    this.#setWeakEntryAt(index, new WeakRef(node), 0);
     this.#weakCount++;
     this._links.setGrouped(id, true);
     this.#registry().register(node, id, node);
@@ -2717,15 +2817,8 @@ export class Document extends Node {
   #holdWeakly(id: NodeId, node: Node, group: WrapperGroup, position: number): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
     node[LIFETIME_GROUP] = group;
-    this.#wrappers[index] = undefined;
-    const groups = this.#weakGroups;
-    const positions = this.#weakPositions;
-    while (groups.length < index) {
-      groups.push(undefined);
-      positions.push(0);
-    }
-    groups[index] = group.ref;
-    positions[index] = position;
+    this.#setStrongWrapperAt(index, undefined);
+    this.#setWeakEntryAt(index, group.ref, position);
     this.#weakCount++;
     this._links.setGrouped(id, true);
   }
@@ -2768,7 +2861,7 @@ export class Document extends Node {
         break;
       }
       const index = (current & NODE_ID_INDEX_MASK) - 1;
-      const strong = this.#wrappers[index];
+      const strong = this.#strongWrapperAt(index);
       if (strong !== undefined && strong._nativeId === current) {
         return null;
       }
@@ -2788,7 +2881,7 @@ export class Document extends Node {
         continue;
       }
       const index = (other & NODE_ID_INDEX_MASK) - 1;
-      const wrapper = this.#wrappers[index];
+      const wrapper = this.#strongWrapperAt(index);
       if (wrapper !== undefined && wrapper._nativeId === other) {
         break;
       }
@@ -2854,9 +2947,9 @@ export class Document extends Node {
   #holdUngrouped(node: Node, id: NodeId): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
     if (this.#weakWrapperFor(id, index) === node) {
-      this.#weakGroups[index] = undefined;
+      this.#setWeakEntryAt(index, undefined, 0);
       this.#weakCount--;
-      this.#wrappers[index] = node;
+      this.#setStrongWrapperAt(index, node);
       this._links.setGrouped(id, false);
     }
   }
@@ -2871,13 +2964,15 @@ export class Document extends Node {
     }
     for (const id of ids) {
       const index = (id & NODE_ID_INDEX_MASK) - 1;
-      const weak = this.#weakGroups[index];
+      const groupChunk = this.#weakGroups[index >>> WRAPPER_CHUNK_SHIFT];
+      const slot = index & WRAPPER_CHUNK_MASK;
+      const weak = groupChunk?.[slot];
       if (weak !== undefined && weak.deref() === undefined) {
-        this.#weakGroups[index] = undefined;
+        groupChunk![slot] = undefined;
         this.#weakCount--;
       }
       // A wrapper made since for the same node keeps it.
-      const strong = this.#wrappers[index];
+      const strong = this.#strongWrapperAt(index);
       if (strong !== undefined && strong._nativeId === id) {
         continue;
       }
@@ -3096,7 +3191,7 @@ export class Document extends Node {
         this.#childIdsBetween(parentId, previousSiblingId, referenceId)
       );
     }
-    if (this._native.mayHaveCheckedElements()) {
+    if (this._mayHaveCheckedElements()) {
       this._uncheckRadiosForInsertion(parentId, firstId, lastId);
     }
     loadParsedImages(this._wrap(parentId), markup);

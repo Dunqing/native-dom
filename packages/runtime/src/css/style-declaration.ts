@@ -132,12 +132,15 @@ export function internalDeclaration<T extends CSSStyleDeclaration>(create: () =>
 // What getComputedStyle declarations read: the element's computed style, and the used
 // value of a property that resolves to one (width, margins, ...) or null. Set by the
 // runtime's setup, as they live in modules that import this one.
-let computedDeclarationFor: (element: Element, pseudo: string) => CSSStyleDeclaration = () =>
-  new CSSStyleDeclaration();
+let computedDeclarationFor: (
+  element: Element,
+  pseudo: string,
+  initialProperty?: string
+) => CSSStyleDeclaration = () => new CSSStyleDeclaration();
 let usedValueFor: (element: Element, property: string) => string | null = () => null;
 
 export function enableComputedDeclarations(
-  computed: (element: Element, pseudo: string) => CSSStyleDeclaration,
+  computed: (element: Element, pseudo: string, initialProperty?: string) => CSSStyleDeclaration,
   used: (element: Element, property: string) => string | null
 ): void {
   computedDeclarationFor = computed;
@@ -471,7 +474,9 @@ export class CSSStyleDeclaration {
           return used;
         }
       }
-      return computedDeclarationFor(element, self.#computedPseudo)._propertyValue(property);
+      return computedDeclarationFor(element, self.#computedPseudo, property)._propertyValue(
+        property
+      );
     }
     const stylo = self.#stylo();
     if (stylo) {
@@ -628,7 +633,7 @@ export class CSSStyleDeclaration {
   #syncText(cssText: string): void {
     this.#storeNativeRead("", cssText);
     if (this.#element) {
-      setAttributeOf(this.#element, "style", cssText);
+      this.#element._setStyleAttributeFromDeclaration(cssText);
     }
   }
 }

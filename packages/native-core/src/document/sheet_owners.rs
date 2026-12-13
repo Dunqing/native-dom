@@ -28,6 +28,16 @@ pub(crate) struct SheetOwners {
     candidates: Vec<NodeId>,
 }
 
+impl SheetOwners {
+    pub(crate) fn attributes(&self) -> u64 {
+        self.attributes
+    }
+
+    pub(crate) fn last_is_empty(&self) -> bool {
+        self.last.is_empty()
+    }
+}
+
 const OWNER_NAMES: [&str; 4] = ["style", "link", "base", "meta"];
 
 pub(crate) fn is_sheet_owner(element: &ElementData) -> bool {
@@ -54,6 +64,7 @@ impl DocumentStore {
             Ok(NodeKind::Element(element)) if is_sheet_owner(element)
         ) {
             self.sheet_owners.attributes += 1;
+            self.sync_sheet_owner_status();
         }
     }
 
@@ -106,10 +117,12 @@ impl DocumentStore {
         current.sort_unstable();
         if current == self.sheet_owners.last {
             self.sheet_owners.scratch = current;
+            self.sync_sheet_owner_status();
             return Vec::new();
         }
         let changed = changed_trees(&self.sheet_owners.last, &current);
         self.sheet_owners.scratch = std::mem::replace(&mut self.sheet_owners.last, current);
+        self.sync_sheet_owner_status();
         changed
     }
 }

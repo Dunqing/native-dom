@@ -410,6 +410,16 @@ impl NativeDocument {
         external_chunk(env, self.store.held_chunk(chunk as usize))
     }
 
+    /// Document-wide status words (`STATUS_*`) as a `Uint32Array` over the store's memory,
+    /// or `null` where the runtime doesn't allow external buffers.
+    #[napi]
+    pub fn status_chunk<'env>(
+        &mut self,
+        env: &'env napi::Env,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        external_chunk(env, self.store.status_chunk())
+    }
+
     #[napi]
     pub fn is_connected(&self, node_id: i64) -> Result<bool> {
         self.store

@@ -20,6 +20,8 @@ interface NativeNodeListOptions {
   uncached?: boolean;
   /** An indexed setter, as HTMLOptionsCollection has. */
   setIndex?: (index: number, value: unknown) => void;
+  /** Optional O(1) length reader (e.g. LinkMirror child_count for childNodes.length). */
+  count?: () => number | undefined;
   /**
    * What a static list holds besides its pinned ids: the context node (or the wrapped nodes)
    * it was made from. The pins keep the nodes but not their wrappers, and a detached tree's
@@ -103,6 +105,7 @@ export class NodeCollection<T extends Node = Node> {
   readonly #treeOnly: boolean;
   readonly #uncached: boolean;
   readonly #setIndex: ((index: number, value: unknown) => void) | null;
+  readonly #count: (() => number | undefined) | null;
   /** A static list's pins (TreeLinks.pinForList): never read, only held for its lifetime. */
   // oxlint-disable-next-line eslint/no-unused-private-class-members
   readonly #pins: object | null;
@@ -137,6 +140,7 @@ export class NodeCollection<T extends Node = Node> {
     this.#uncached = options?.uncached ?? false;
     this.#keep = options?.keep ?? null;
     this.#setIndex = options?.setIndex ?? null;
+    this.#count = options?.count ?? null;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
       this.#cachedDocumentSerial = document._serial;
@@ -231,7 +235,16 @@ export class NodeCollection<T extends Node = Node> {
   }
 
   #length(): number {
-    return this.#range === null ? this.#currentIds().length : this.#range.length;
+    if (this.#range !== null) {
+      return this.#range.length;
+    }
+    if (this.#count !== null) {
+      const count = this.#count();
+      if (count !== undefined) {
+        return count;
+      }
+    }
+    return this.#currentIds().length;
   }
 
   #itemAt(position: number): T | null {

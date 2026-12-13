@@ -1,7 +1,7 @@
 //! Syncing the engine's per-element side table with the store, and slot assignment.
 
 use crate::document::StyleChange;
-use crate::stylo::dom::{Entry, StyNode};
+use crate::stylo::dom::{Entry, StyNode, ENTRY_IS_DOCUMENT, ENTRY_IS_SHADOW_ROOT, ENTRY_IS_TEXT};
 use crate::stylo::state::{
     apply_attrs, changed_attr_names, derive_from_attrs, element_state, snapshot_attrs,
 };
@@ -17,7 +17,7 @@ use style::Atom;
 
 impl StyleEngine {
     #[inline]
-    pub(super) fn ensure_entry(&mut self, id: NodeId) {
+    pub(super) fn ensure_entry(&mut self, store: &DocumentStore, id: NodeId) {
         let index = id.index();
         if self.nodes.len() <= index {
             self.nodes.resize_with(index + 1, || None);
@@ -26,11 +26,155 @@ impl StyleEngine {
             .as_ref()
             .is_none_or(|e| e.id != id || e.el.is_some())
         {
-            self.nodes[index] = Some(Box::new(Entry {
-                id,
-                shared: &*self.shared,
-                el: None,
-            }));
+            if let Some(old) = self.nodes[index].take() {
+                old.unlink_before_drop();
+            }
+            let kind_flags = match store.node(id).map(|n| &n.kind) {
+                Ok(NodeKind::Text(_)) => ENTRY_IS_TEXT,
+                Ok(NodeKind::Document) => ENTRY_IS_DOCUMENT,
+                Ok(NodeKind::DocumentFragment) if store.shadow_host_of(id).is_some() => {
+                    ENTRY_IS_SHADOW_ROOT
+                }
+                _ => 0,
+            };
+            self.nodes[index] = Some(Entry::new(id, &*self.shared, None, kind_flags));
+            if let Ok(node) = store.node(id) {
+                if let Some(parent) = node.parent {
+                    self.relink_parents.push(parent);
+                }
+            }
+            if kind_flags & (ENTRY_IS_DOCUMENT | ENTRY_IS_SHADOW_ROOT) != 0 {
+                self.relink_parents.push(id);
+            }
+        }
+    }
+
+    /// Refreshes direct `Entry` parent/child/sibling pointers for every parent recorded in
+    /// `self.relink_parents` since the last flush.
+    pub(super) fn refresh_entry_links(&mut self, store: &DocumentStore) {
+        if self.relink_parents.is_empty() {
+            return;
+        }
+        let parents = std::mem::take(&mut self.relink_parents);
+        for parent_id in parents {
+            let Some(parent_entry) = self.entry(parent_id) else {
+                continue;
+            };
+            let parent_ptr: *const Entry = parent_entry;
+            let mut old = parent_entry.first_child.get();
+            while !old.is_null() {
+                // SAFETY: every non-null link points to a live boxed Entry in `self.nodes`.
+                let c = unsafe { &*old };
+                let next = c.next_sibling.get();
+                if c.parent.get() == parent_ptr {
+                    c.parent.set(std::ptr::null());
+                }
+                c.prev_sibling.set(std::ptr::null());
+                c.next_sibling.set(std::ptr::null());
+                old = next;
+            }
+            parent_entry.first_child.set(std::ptr::null());
+            parent_entry.last_child.set(std::ptr::null());
+
+            let Ok(parent_node) = store.node(parent_id) else {
+                continue;
+            };
+            let mut first: *const Entry = std::ptr::null();
+            let mut prev: *const Entry = std::ptr::null();
+            let mut child_id = parent_node.first_child;
+            while let Some(cid) = child_id {
+                let Ok(child_node) = store.node(cid) else {
+                    break;
+                };
+                if let Some(child_entry) = self.entry(cid) {
+                    let child_ptr: *const Entry = child_entry;
+                    let old_p = child_entry.parent.get();
+                    if !old_p.is_null() && old_p != parent_ptr {
+                        child_entry.unlink_from_siblings();
+                    }
+                    child_entry.parent.set(parent_ptr);
+                    child_entry.prev_sibling.set(prev);
+                    child_entry.next_sibling.set(std::ptr::null());
+                    if prev.is_null() {
+                        first = child_ptr;
+                    } else {
+                        unsafe { (*prev).next_sibling.set(child_ptr) };
+                    }
+                    prev = child_ptr;
+                }
+                child_id = child_node.next_sibling;
+            }
+            parent_entry.first_child.set(first);
+            parent_entry.last_child.set(prev);
+        }
+    }
+
+    /// Debug invariant: verifies every connected synced Entry's direct pointers match the store.
+    #[cfg(debug_assertions)]
+    pub(super) fn debug_assert_links_match(&self, store: &DocumentStore) {
+        let mut stack = vec![store.document_node()];
+        while let Some(id) = stack.pop() {
+            let Ok(node) = store.node(id) else {
+                continue;
+            };
+            let Some(entry) = self.entry(id) else {
+                continue;
+            };
+            let expected_parent = node
+                .parent
+                .and_then(|p| self.entry(p))
+                .map_or(std::ptr::null(), |e| e as *const Entry);
+            debug_assert_eq!(
+                entry.parent.get(),
+                expected_parent,
+                "parent mismatch on {id:?}"
+            );
+
+            let mut expected_children = Vec::new();
+            let mut c = node.first_child;
+            while let Some(cid) = c {
+                if let Some(ce) = self.entry(cid) {
+                    expected_children.push(ce as *const Entry);
+                    stack.push(cid);
+                }
+                c = store.node(cid).ok().and_then(|n| n.next_sibling);
+            }
+            if let Some(sr) = store.shadow_root_of(id) {
+                stack.push(sr);
+            }
+            let expected_first = expected_children
+                .first()
+                .copied()
+                .unwrap_or(std::ptr::null());
+            let expected_last = expected_children
+                .last()
+                .copied()
+                .unwrap_or(std::ptr::null());
+            debug_assert_eq!(
+                entry.first_child.get(),
+                expected_first,
+                "first_child mismatch on {id:?}"
+            );
+            debug_assert_eq!(
+                entry.last_child.get(),
+                expected_last,
+                "last_child mismatch on {id:?}"
+            );
+            for (i, &ptr) in expected_children.iter().enumerate() {
+                let c = unsafe { &*ptr };
+                let exp_prev = if i == 0 {
+                    std::ptr::null()
+                } else {
+                    expected_children[i - 1]
+                };
+                let exp_next = if i + 1 == expected_children.len() {
+                    std::ptr::null()
+                } else {
+                    expected_children[i + 1]
+                };
+                debug_assert_eq!(c.prev_sibling.get(), exp_prev);
+                debug_assert_eq!(c.next_sibling.get(), exp_next);
+            }
         }
     }
 
@@ -43,7 +187,7 @@ impl StyleEngine {
     ) {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
-            match self.sync_node(store, id, focus_within) {
+            match self.sync_node(store, id, focus_within, true) {
                 Some(synced) => {
                     if synced.affects_descendants {
                         self.restyle_subtree(store, id);
@@ -63,7 +207,7 @@ impl StyleEngine {
                     }
                 }
                 None => {
-                    self.ensure_entry(id);
+                    self.ensure_entry(store, id);
                     if store.shadow_host_of(id).is_some() {
                         let mut child = store.node(id).ok().and_then(|n| n.first_child);
                         while let Some(c) = child {
@@ -83,6 +227,7 @@ impl StyleEngine {
         store: &DocumentStore,
         id: NodeId,
         focus_within: &[NodeId],
+        children_dirty: bool,
     ) -> Option<Synced> {
         let node = store.node(id).ok()?;
         let NodeKind::Element(element) = &node.kind else {
@@ -106,17 +251,23 @@ impl StyleEngine {
             _ => None,
         };
         let fresh = existing.is_none();
-        let children_changed = existing.is_none_or(|sty| {
-            let mut synced = sty.children.iter();
-            let mut child = node.first_child;
-            while let Some(c) = child {
-                if synced.next() != Some(&c) {
-                    return true;
+        let children_changed = match existing {
+            None => true,
+            Some(_) if !children_dirty => false,
+            Some(sty) => {
+                let mut synced = sty.children.iter();
+                let mut child = node.first_child;
+                let mut diff = false;
+                while let Some(c) = child {
+                    if synced.next() != Some(&c) {
+                        diff = true;
+                        break;
+                    }
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
                 }
-                child = store.node(c).ok().and_then(|n| n.next_sibling);
+                diff || synced.next().is_some()
             }
-            synced.next().is_some()
-        });
+        };
         let attrs_changed = existing.is_none_or(|sty| {
             sty.attrs.len() != element.attributes.len()
                 || !sty
@@ -150,7 +301,10 @@ impl StyleEngine {
         } else {
             Vec::new()
         };
-        let empty = is_empty(store, node);
+        let empty = match existing {
+            Some(sty) if !children_dirty => sty.empty_at_sync(),
+            _ => is_empty(store, node),
+        };
         // A value change keeps the names in order: update the synced copy in place
         // below instead of building a new list.
         let in_place = attrs_changed
@@ -231,11 +385,14 @@ impl StyleEngine {
             added = children.clone();
             sty.children = children;
             sty.shadow_root = store.shadow_root_of(id);
-            self.nodes[index] = Some(Box::new(Entry {
-                id,
-                shared: &*self.shared,
-                el: Some(Box::new(sty)),
-            }));
+            if let Some(old) = self.nodes[index].take() {
+                old.unlink_before_drop();
+            }
+            self.nodes[index] = Some(Entry::new(id, &*self.shared, Some(Box::new(sty)), 0));
+            if let Some(parent) = node.parent {
+                self.relink_parents.push(parent);
+            }
+            self.relink_parents.push(id);
             dirty = true;
         } else {
             let conservative_children = self.sheets_have_relative_selectors;
@@ -475,9 +632,12 @@ impl StyleEngine {
             }
             self.mark_ancestors_dirty(store, id);
         }
+        if children_changed && !fresh {
+            self.relink_parents.push(id);
+        }
         for &c in &added {
             if !matches!(store.node(c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
-                self.ensure_entry(c);
+                self.ensure_entry(store, c);
             } else if self.has_styles(c) {
                 // A child styled somewhere else (moved here, or removed and inserted
                 // again after a flush) is styled as new, as Chromium does.
@@ -591,13 +751,13 @@ impl StyleEngine {
                     if slot.as_ref().is_some_and(|e| e.id == id) {
                         // A child removed while this element was out of the document,
                         // which no flush synced, left with no entry recording it.
-                        if let Some(sty) = slot.take().and_then(|e| e.el) {
-                            roots.extend(
-                                sty.children
-                                    .iter()
-                                    .copied()
-                                    .filter(|c| store.node(*c).is_ok_and(|n| n.parent != Some(id))),
-                            );
+                        if let Some(old) = slot.take() {
+                            old.unlink_before_drop();
+                            if let Some(sty) = old.el {
+                                roots.extend(sty.children.iter().copied().filter(|c| {
+                                    store.node(*c).is_ok_and(|n| n.parent != Some(id))
+                                }));
+                            }
                         }
                     }
                 }

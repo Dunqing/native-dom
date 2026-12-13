@@ -10,6 +10,7 @@ import {
   flushStyloControls,
   nodeIdOf,
   renderInputsVersion,
+  sheetlessComputedValue,
   styloBindingFor,
   syncAnimationClockForFlush,
   type StyloBinding
@@ -436,6 +437,10 @@ const usedValueProperties = new Set([
  * than an inline box. Null to report the computed value instead.
  */
 export function usedStyleValue(element: Element, property: string): string | null {
+  const sheetless = sheetlessComputedValue(element, property);
+  if (sheetless !== null) {
+    return sheetless;
+  }
   // Most reads (display, color, ...) never take a used value: one lookup answers them
   // instead of the checks below, one of which runs a regular expression.
   if (!usedValueCandidates.has(property)) {

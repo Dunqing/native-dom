@@ -21,10 +21,37 @@ use std::{
 };
 
 pub(crate) const LINK_CHUNK_NODES: usize = 1024;
-pub(crate) const LINK_SLOTS: usize = 6;
+pub(crate) const LINK_SLOTS: usize = 8;
 pub(crate) const LINK_UNKNOWN: u32 = u32::MAX;
 const CHUNK_LEN: usize = LINK_CHUNK_NODES * LINK_SLOTS;
 const HOST_SLOT: usize = 5;
+const CHILD_COUNT_SLOT: usize = 6;
+const FLAGS_SLOT: usize = 7;
+
+// Node flag bits in FLAGS_SLOT:
+// bits 0..=3: nodeType (1..=11)
+// bits 4..=6: namespaceCode (0 HTML, 1 SVG, 2 MathML, 3 Other, 4 non-element)
+// bit 7: element has at least one attribute
+// bit 8: element has a `disabled` attribute
+// bit 9: HTML element with click activation behavior tag (a, area, button, input, label, summary)
+// bit 10: element with local name `fieldset`
+// bit 11: element may hide/collapse itself or descendants under UA CSS or inline style/hidden/popover
+pub(crate) const FLAG_HAS_ATTRIBUTES: u32 = 1 << 7;
+pub(crate) const FLAG_HAS_DISABLED_ATTR: u32 = 1 << 8;
+pub(crate) const FLAG_IS_ACTIVATION_TAG: u32 = 1 << 9;
+pub(crate) const FLAG_IS_FIELDSET: u32 = 1 << 10;
+pub(crate) const FLAG_MAY_AFFECT_VISIBILITY: u32 = 1 << 11;
+
+/// Word indices in the document status chunk (`DocumentStore::status_chunk`).
+pub(crate) const STATUS_WORDS: usize = 8;
+pub(crate) const STATUS_MAY_HAVE_CHECKED: usize = 0;
+pub(crate) const STATUS_MAY_HAVE_EVENT_HANDLERS: usize = 1;
+pub(crate) const STATUS_MAY_HAVE_DISABLED: usize = 2;
+pub(crate) const STATUS_MAY_HAVE_FIELDSET: usize = 3;
+pub(crate) const STATUS_SHEET_OWNER_ATTRIBUTES: usize = 4;
+pub(crate) const STATUS_HAS_SHEET_OWNERS: usize = 5;
+pub(crate) const STATUS_SWEEP_DUE: usize = 6;
+pub(crate) const STATUS_MAY_ANIMATE: usize = 7;
 
 /// One chunk's memory, freed when the store and every typed array over it are gone.
 pub struct LinkChunk {
@@ -95,6 +122,8 @@ pub struct LinkMirror {
     /// [`HELD_WORDS`] mark wrappers it holds weakly. The store never frees a wrapped or
     /// pinned node (`lifetime`). A chunk the runtime never asked for has no marks.
     held: Vec<Option<Arc<LinkChunk>>>,
+    /// Document-wide status words (`STATUS_*`) read directly by JavaScript without napi calls.
+    status: Option<Arc<LinkChunk>>,
 }
 
 /// A cloned store starts without a mirror: its runtime asks for its own chunks.
@@ -150,6 +179,27 @@ impl LinkMirror {
                 (index % LINK_CHUNK_NODES) * LINK_SLOTS + HOST_SLOT,
                 js_link(host),
             );
+        }
+    }
+
+    pub(crate) fn write_child_count(&self, index: usize, count: u32) {
+        if let Some(chunk) = self.chunk_for(index) {
+            chunk.write(
+                (index % LINK_CHUNK_NODES) * LINK_SLOTS + CHILD_COUNT_SLOT,
+                count,
+            );
+        }
+    }
+
+    pub(crate) fn write_flags(&self, index: usize, flags: u32) {
+        if let Some(chunk) = self.chunk_for(index) {
+            chunk.write((index % LINK_CHUNK_NODES) * LINK_SLOTS + FLAGS_SLOT, flags);
+        }
+    }
+
+    pub(crate) fn write_status(&self, word: usize, value: u32) {
+        if let Some(status) = &self.status {
+            status.write(word, value);
         }
     }
 
@@ -264,6 +314,45 @@ fn slot_node_mut(nodes: &mut [NodeSlot], id: NodeId) -> Option<&mut NodeData> {
         .and_then(|slot| slot.node.as_mut())
 }
 
+/// Conservative check for whether an inline `style` value could set `display`,
+/// `visibility`, `content-visibility`, or `all` (including CSS escapes).
+fn style_mentions_visibility(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'\\' {
+            return true;
+        }
+        let lower = b | 0x20;
+        if lower == b'd' && bytes.len() >= i + 7 && bytes[i..i + 7].eq_ignore_ascii_case(b"display")
+        {
+            return true;
+        }
+        if lower == b'v'
+            && bytes.len() >= i + 10
+            && bytes[i..i + 10].eq_ignore_ascii_case(b"visibility")
+        {
+            return true;
+        }
+        if lower == b'a' && bytes.len() >= i + 3 && bytes[i..i + 3].eq_ignore_ascii_case(b"all") {
+            let before_ident = i > 0
+                && (bytes[i - 1].is_ascii_alphanumeric()
+                    || bytes[i - 1] == b'-'
+                    || bytes[i - 1] == b'_');
+            let after_ident = bytes.len() > i + 3
+                && (bytes[i + 3].is_ascii_alphanumeric()
+                    || bytes[i + 3] == b'-'
+                    || bytes[i + 3] == b'_');
+            if !before_ident && !after_ident {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 impl DocumentStore {
     /// `node_mut` for writes to tree links, which keeps the mirror in step.
     pub(crate) fn links_mut(&mut self, id: NodeId) -> Result<LinksMut<'_>, super::StoreError> {
@@ -293,8 +382,13 @@ impl DocumentStore {
         let start = chunk * LINK_CHUNK_NODES;
         let end = (start + LINK_CHUNK_NODES).min(self.nodes.len());
         for index in start..end {
-            if let Some(node) = self.nodes[index].node.as_ref() {
+            let slot = &self.nodes[index];
+            if let Some(node) = slot.node.as_ref() {
+                let id = NodeId::new(index, slot.generation);
                 self.link_mirror.write_links(index, node);
+                self.link_mirror.write_child_count(index, slot.child_count);
+                let flags = self.compute_node_flags(id, &node.kind);
+                self.link_mirror.write_flags(index, flags);
             }
         }
         if !self.shadow_hosts.is_empty() {
@@ -305,6 +399,122 @@ impl DocumentStore {
             }
         }
         new_chunk
+    }
+
+    /// Document-wide status words (`STATUS_*`) as a shared buffer, allocated on first use.
+    pub fn status_chunk(&mut self) -> Arc<LinkChunk> {
+        let status = self
+            .link_mirror
+            .status
+            .get_or_insert_with(|| Arc::new(LinkChunk::with_len(STATUS_WORDS)))
+            .clone();
+        self.sync_all_status_words();
+        status
+    }
+
+    pub(crate) fn compute_node_flags(&self, id: NodeId, kind: &crate::node::NodeKind) -> u32 {
+        use crate::node::{ElementNamespace, NodeKind};
+        match kind {
+            NodeKind::Element(element) => {
+                let mut flags = 1 | (element.namespace.code() << 4);
+                let is_html = element.namespace == ElementNamespace::Html;
+                if is_html {
+                    match element.local_name {
+                        html5ever::local_name!("a")
+                        | html5ever::local_name!("button")
+                        | html5ever::local_name!("input")
+                        | html5ever::local_name!("label")
+                        | html5ever::local_name!("summary") => {
+                            flags |= FLAG_IS_ACTIVATION_TAG;
+                        }
+                        html5ever::local_name!("area") => {
+                            flags |= FLAG_IS_ACTIVATION_TAG | FLAG_MAY_AFFECT_VISIBILITY;
+                        }
+                        html5ever::local_name!("fieldset") => {
+                            flags |= FLAG_IS_FIELDSET;
+                        }
+                        html5ever::local_name!("head")
+                        | html5ever::local_name!("link")
+                        | html5ever::local_name!("meta")
+                        | html5ever::local_name!("noembed")
+                        | html5ever::local_name!("noframes")
+                        | html5ever::local_name!("param")
+                        | html5ever::local_name!("rp")
+                        | html5ever::local_name!("script")
+                        | html5ever::local_name!("style")
+                        | html5ever::local_name!("template")
+                        | html5ever::local_name!("title")
+                        | html5ever::local_name!("datalist")
+                        | html5ever::local_name!("details")
+                        | html5ever::local_name!("audio")
+                        | html5ever::local_name!("dialog")
+                        | html5ever::local_name!("slot") => {
+                            flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                        }
+                        _ => {}
+                    }
+                } else {
+                    flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                    if element.local_name == html5ever::local_name!("fieldset") {
+                        flags |= FLAG_IS_FIELDSET;
+                    }
+                }
+                if !element.attributes.is_empty() {
+                    flags |= FLAG_HAS_ATTRIBUTES;
+                    let is_html_input =
+                        is_html && element.local_name == html5ever::local_name!("input");
+                    for (name, value) in element.attributes.iter() {
+                        match name {
+                            "disabled" => flags |= FLAG_HAS_DISABLED_ATTR,
+                            "hidden" | "popover" => flags |= FLAG_MAY_AFFECT_VISIBILITY,
+                            "type" if is_html_input && value.eq_ignore_ascii_case("hidden") => {
+                                flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                            }
+                            "style"
+                                if flags & FLAG_MAY_AFFECT_VISIBILITY == 0
+                                    && style_mentions_visibility(value) =>
+                            {
+                                flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                flags
+            }
+            NodeKind::Text(_) => {
+                let ty = if self.cdata_sections.contains(&id) {
+                    4
+                } else {
+                    3
+                };
+                ty | (4 << 4)
+            }
+            NodeKind::Comment(_) => {
+                let ty = if !self.processing_instructions.is_empty()
+                    && self.processing_instructions.contains_key(&id)
+                {
+                    7
+                } else {
+                    8
+                };
+                ty | (4 << 4)
+            }
+            NodeKind::Document => 9 | (4 << 4),
+            NodeKind::DocumentType(_) => 10 | (4 << 4),
+            NodeKind::DocumentFragment => 11 | (4 << 4),
+        }
+    }
+
+    pub(crate) fn mirror_node_flags(&self, id: NodeId) {
+        let Some(chunk) = self.link_mirror.chunk_for(id.index()) else {
+            return;
+        };
+        if let Ok(node) = self.node(id) {
+            let flags = self.compute_node_flags(id, &node.kind);
+            let base = (id.index() % LINK_CHUNK_NODES) * LINK_SLOTS;
+            chunk.write(base + FLAGS_SLOT, flags);
+        }
     }
 }
 
@@ -330,6 +540,13 @@ mod tests {
                 let id = NodeId::new(index, store.nodes[index].generation);
                 let base = (index % LINK_CHUNK_NODES) * LINK_SLOTS;
                 let host = store.shadow_hosts.get(&id).copied();
+                let mut expected_children = 0u32;
+                let mut cur = node.first_child;
+                while let Some(c) = cur {
+                    expected_children += 1;
+                    cur = store.node(c).unwrap().next_sibling;
+                }
+                let expected_flags = store.compute_node_flags(id, &node.kind);
                 assert_eq!(
                     &data[base..base + LINK_SLOTS],
                     &[
@@ -339,6 +556,8 @@ mod tests {
                         link(node.previous_sibling),
                         link(node.next_sibling),
                         link(host),
+                        expected_children,
+                        expected_flags,
                     ],
                     "node {index}"
                 );

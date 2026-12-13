@@ -859,6 +859,55 @@ export function installWindowGlobals(
   return { keys, hostCompatKeyCount: hostCompatValues.size, restoreNamedProperties };
 }
 
+interface WindowProtoMetadata {
+  readonly eventHandlerKeys: readonly string[];
+  readonly accessors: ReadonlySet<string>;
+}
+
+const windowProtoMetadataCache = new WeakMap<object, WindowProtoMetadata>();
+
+function windowProtoMetadata(window: object): WindowProtoMetadata {
+  const rootProto = Object.getPrototypeOf(window) as object | null;
+  if (rootProto === null) {
+    return { eventHandlerKeys: [], accessors: noKeys };
+  }
+  const cached = windowProtoMetadataCache.get(rootProto);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const eventHandlerKeys: string[] = [];
+  const seenEventKeys = new Set<string>([
+    "addEventListener",
+    "removeEventListener",
+    "dispatchEvent",
+    "_invoke"
+  ]);
+  const accessors = new Set<string>();
+  const seenDescriptor = new Set<string>();
+  for (let proto: object | null = rootProto; proto; proto = Object.getPrototypeOf(proto)) {
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (seenDescriptor.has(key)) {
+        continue;
+      }
+      seenDescriptor.add(key);
+      const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+      if (!descriptor) {
+        continue;
+      }
+      if (!("value" in descriptor)) {
+        accessors.add(key);
+        if (key.startsWith("on") && descriptor.get && descriptor.set && !seenEventKeys.has(key)) {
+          seenEventKeys.add(key);
+          eventHandlerKeys.push(key);
+        }
+      }
+    }
+  }
+  const meta: WindowProtoMetadata = { eventHandlerKeys, accessors };
+  windowProtoMetadataCache.set(rootProto, meta);
+  return meta;
+}
+
 function installGlobalEventTarget(
   global: Record<string, unknown>,
   window: Window,
@@ -880,26 +929,22 @@ function installGlobalEventTarget(
   // The window's event handler attributes live on its prototypes, which
   // Vitest's key list skips: forward them so `window.onerror = …` reaches the
   // window that dispatches the events.
-  for (let proto = Object.getPrototypeOf(window); proto; proto = Object.getPrototypeOf(proto)) {
-    for (const key of Object.getOwnPropertyNames(proto)) {
-      if (!key.startsWith("on") || keys.includes(key) || Object.hasOwn(global, key)) {
-        continue;
-      }
-      const descriptor = Object.getOwnPropertyDescriptor(proto, key);
-      if (!descriptor?.get || !descriptor.set) {
-        continue;
-      }
-      captureOriginal(global, key, originals);
-      Object.defineProperty(global, key, {
-        configurable: true,
-        enumerable: true,
-        get: () => target[key],
-        set: (value: unknown) => {
-          target[key] = value;
-        }
-      });
-      keys.push(key);
+  const { eventHandlerKeys } = windowProtoMetadata(window);
+  for (let index = 0; index < eventHandlerKeys.length; index++) {
+    const key = eventHandlerKeys[index]!;
+    if (Object.hasOwn(global, key)) {
+      continue;
     }
+    captureOriginal(global, key, originals);
+    Object.defineProperty(global, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => target[key],
+      set: (value: unknown) => {
+        target[key] = value;
+      }
+    });
+    keys.push(key);
   }
 
   return keys;
@@ -923,11 +968,12 @@ function populateWindowGlobals(
 ): Set<string | symbol> {
   const win = window as unknown as Record<string, unknown>;
   const listed = vitestWindowKeys();
-  const extra = new Set(additionalKeys);
+  const extra = additionalKeysSet();
+  const protoAccessors = windowProtoMetadata(window).accessors;
   const keys = new Set<string | symbol>();
   const consider = (key: string): void => {
     // location is installed below as an unforgeable accessor.
-    if (keys.has(key) || windowSelfKeys.includes(key) || key === "location") {
+    if (keys.has(key) || windowSelfKeySet.has(key) || key === "location") {
       return;
     }
     if (key in global && !extra.has(key) && !listed.has(key)) {
@@ -967,7 +1013,8 @@ function populateWindowGlobals(
     // only a function is captured, and the window's accessors that return functions are
     // classes (index.test.ts checks).
     const value =
-      isClassLikeName(key) || (!unforgeableValueKeys.has(key) && isAccessor(window, key))
+      isClassLikeName(key) ||
+      (!unforgeableValueKeys.has(key) && isWindowAccessor(window, key, protoAccessors))
         ? undefined
         : win[key];
     captureOriginal(global, key, originals);
@@ -1027,6 +1074,9 @@ function populateWindowGlobals(
 // globals are left out: reading their descriptor loads their module.
 function hasSameOwnValue(window: object, global: object, key: string): boolean {
   if (rt.hostLazyGlobalNames.has(key)) {
+    return false;
+  }
+  if (!Object.hasOwn(window, key) || !Object.hasOwn(global, key)) {
     return false;
   }
   const own = Object.getOwnPropertyDescriptor(window, key);
@@ -1166,6 +1216,11 @@ function capturedValueAccessor(
 const undiciGlobalOrigin = Symbol.for("undici.globalOrigin.1");
 
 const windowSelfKeys = ["window", "self", "top", "parent"];
+const windowSelfKeySet = new Set(windowSelfKeys);
+let cachedAdditionalKeysSet: ReadonlySet<string> | undefined;
+function additionalKeysSet(): ReadonlySet<string> {
+  return (cachedAdditionalKeysSet ??= new Set(additionalKeys));
+}
 // Window members the environment leaves off the global, as Vitest's jsdom environment
 // does: React and VueUse report errors through a global reportError when there is one,
 // which would fail the test (docs/design/defaults.md). Other callers of
@@ -1199,18 +1254,22 @@ function vitestWindowKeys(): ReadonlySet<string> {
 }
 
 function isClassLikeName(name: string): boolean {
-  return name[0] === name[0].toUpperCase();
+  const code = name.charCodeAt(0);
+  // Matches `name[0] === name[0].toUpperCase()` for ASCII without allocating a 1-char string.
+  return code < 97 || code > 122;
 }
 
-// Whether `key` is an accessor on `object` or the nearest prototype that has it.
-function isAccessor(object: object, key: string): boolean {
-  for (let current: object | null = object; current; current = Object.getPrototypeOf(current)) {
-    const descriptor = Object.getOwnPropertyDescriptor(current, key);
-    if (descriptor) {
-      return !("value" in descriptor);
-    }
+// Whether `key` is an accessor on `window` itself or on its cached prototype chain.
+function isWindowAccessor(
+  window: object,
+  key: string,
+  protoAccessors: ReadonlySet<string>
+): boolean {
+  if (Object.hasOwn(window, key)) {
+    const descriptor = Object.getOwnPropertyDescriptor(window, key);
+    return descriptor !== undefined && !("value" in descriptor);
   }
-  return false;
+  return protoAccessors.has(key);
 }
 
 /**

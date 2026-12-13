@@ -28,6 +28,9 @@ impl DocumentStore {
                 slot.push_str(value);
                 let after = string_heap_bytes(slot);
                 self.adjust_string_bytes(before, after);
+                if name == "style" || name == "type" {
+                    self.mirror_node_flags(element_id);
+                }
             }
             Some(slot) => {
                 // The indexes need the old value; reuse its buffer afterwards.
@@ -49,6 +52,7 @@ impl DocumentStore {
                 }
             }
             None => {
+                let was_empty_attrs = element.attributes.is_empty();
                 let value_string = CompactString::from(value);
                 let added = string_heap_bytes(&value_string);
                 element
@@ -56,10 +60,36 @@ impl DocumentStore {
                     .insert(LocalName::from(name), value_string);
                 self.string_bytes += added;
                 if is_event_handler_attribute(name) {
+                    let was_zero = self.event_handler_attributes == 0;
                     self.event_handler_attributes += 1;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_EVENT_HANDLERS, 1);
+                    }
+                }
+                if name == "disabled" {
+                    let was_zero = self.disabled_attributes == 0;
+                    self.disabled_attributes += 1;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 1);
+                    }
                 }
                 if name == "checked" {
+                    let was_empty = self.checked_candidates.is_empty();
                     self.checked_candidates.insert(element_id);
+                    if was_empty {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_CHECKED, 1);
+                    }
+                }
+                if was_empty_attrs
+                    || matches!(name, "disabled" | "hidden" | "popover" | "style" | "type")
+                {
+                    self.mirror_node_flags(element_id);
+                }
+                if added != 0 {
+                    self.sync_sweep_due_status();
                 }
                 if is_id {
                     self.update_id_index(element_id, None, Some(value));
@@ -72,6 +102,13 @@ impl DocumentStore {
         // Any change to the `form` attribute resets the form owner, ending a parser one.
         if name == "form" && !self.parser_form_owners.is_empty() {
             self.parser_form_owners.remove(&element_id);
+        }
+        #[cfg(feature = "stylo")]
+        if !self.may_animate
+            && name == "style"
+            && (value.contains('\\') || crate::stylo::sheets::mentions_animation(value))
+        {
+            self.note_may_animate();
         }
 
         self.note_window_name_written(window_name, Some(value));
@@ -160,8 +197,11 @@ impl DocumentStore {
         let name = name.as_ref();
         let slot_attribute = self.slot_attribute_before(element_id, name)?;
         let window_name = self.window_name_before(element_id, name)?;
-        let old_value = match &mut self.node_mut(element_id)?.kind {
-            NodeKind::Element(element) => element.attributes.remove(name),
+        let (old_value, now_empty_attrs) = match &mut self.node_mut(element_id)?.kind {
+            NodeKind::Element(element) => {
+                let removed = element.attributes.remove(name);
+                (removed, element.attributes.is_empty())
+            }
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
@@ -169,7 +209,24 @@ impl DocumentStore {
             self.adjust_string_bytes(string_heap_bytes(old_value), 0);
         }
         if old_value.is_some() && is_event_handler_attribute(name) {
-            self.event_handler_attributes -= 1;
+            self.event_handler_attributes = self.event_handler_attributes.saturating_sub(1);
+            if self.event_handler_attributes == 0 {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_EVENT_HANDLERS, 0);
+            }
+        }
+        if old_value.is_some() && name == "disabled" {
+            self.disabled_attributes = self.disabled_attributes.saturating_sub(1);
+            if self.disabled_attributes == 0 {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 0);
+            }
+        }
+        if old_value.is_some()
+            && (now_empty_attrs
+                || matches!(name, "disabled" | "hidden" | "popover" | "style" | "type"))
+        {
+            self.mirror_node_flags(element_id);
         }
         if !self.namespaced_xml_lang.is_empty() && name == "xml:lang" {
             self.namespaced_xml_lang.remove(&element_id);
@@ -179,6 +236,10 @@ impl DocumentStore {
             && self.selector_form_state(element_id).checked != Some(true)
         {
             self.checked_candidates.remove(&element_id);
+            if self.checked_candidates.is_empty() {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_CHECKED, 0);
+            }
         }
         if name == "id" {
             self.update_id_index(element_id, old_value.as_deref(), None);

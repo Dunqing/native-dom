@@ -35,6 +35,7 @@ impl DocumentStore {
             self.links_mut(parent)?.first_child = Some(child);
         }
         self.links_mut(parent)?.last_child = Some(child);
+        self.adjust_child_count(parent, 1);
         self.live_ranges.children_inserted(parent, 1);
         Ok(())
     }
@@ -186,8 +187,10 @@ impl DocumentStore {
             fragment_node.first_child = None;
             fragment_node.last_child = None;
         }
+        self.set_child_count(fragment, 0);
 
         let count = self.reparent_sibling_range(first_child, last_child, parent)?;
+        self.adjust_child_count(parent, count as i32);
         self.live_ranges.children_inserted(parent, count);
         self.links_mut(first_child)?.previous_sibling = previous;
         self.links_mut(last_child)?.next_sibling = reference;
@@ -265,11 +268,77 @@ impl DocumentStore {
             self.links_mut(parent)?.first_child = Some(child);
         }
         self.links_mut(reference)?.previous_sibling = Some(child);
+        self.adjust_child_count(parent, 1);
         self.live_ranges.children_inserted(parent, 1);
         self.bump_mutation();
         self.note_children_changed(parent);
         self.note_child_inserted(parent, child);
         Ok(child)
+    }
+
+    pub fn insert_before_with_element_init<I, K, V>(
+        &mut self,
+        parent: NodeId,
+        child: NodeId,
+        reference: Option<NodeId>,
+        attributes: I,
+        text_content: Option<&str>,
+    ) -> Result<NodeId, StoreError>
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: AsRef<str>,
+        V: AsRef<str>,
+    {
+        self.ensure_parent_node(parent)?;
+        match self.node(child)?.kind {
+            NodeKind::Element(_) => {}
+            _ => return Err(StoreError::InvalidNode(child)),
+        }
+        if let Some(reference) = reference {
+            if self.node(reference)?.parent != Some(parent) {
+                return Err(StoreError::HierarchyRequest);
+            }
+        }
+
+        for (name, value) in attributes {
+            self.set_attribute(child, name, value)?;
+        }
+        if let Some(text_content) = text_content {
+            self.set_text_content(child, text_content)?;
+        }
+
+        self.insert_before(parent, child, reference)
+    }
+
+    pub fn insert_before_with_text_init(
+        &mut self,
+        parent: NodeId,
+        child: NodeId,
+        reference: Option<NodeId>,
+        text_content: Option<&str>,
+    ) -> Result<NodeId, StoreError> {
+        self.ensure_parent_node(parent)?;
+        match self.node(child)?.kind {
+            NodeKind::Element(_) => {}
+            _ => return Err(StoreError::InvalidNode(child)),
+        }
+        if let Some(reference) = reference {
+            if self.node(reference)?.parent != Some(parent) {
+                return Err(StoreError::HierarchyRequest);
+            }
+        }
+
+        if let Some(text_content) = text_content {
+            if self.node(child)?.first_child.is_some() {
+                self.clear_children(child)?;
+            }
+            if !text_content.is_empty() {
+                let text = self.create_text(text_content);
+                self.append_child(child, text)?;
+            }
+        }
+
+        self.insert_before(parent, child, reference)
     }
 
     pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId, StoreError> {
@@ -341,11 +410,11 @@ impl DocumentStore {
         let (kind, source_template_content) = cloneable_kind(&self.node(source)?.kind);
         let clone = self.insert_node(kind);
         if self.is_cdata_section(source) {
-            self.cdata_sections.insert(clone);
+            self.mark_cdata_section(clone);
         }
         if let Some(target) = self.processing_instruction_target(source) {
             let target = CompactString::from(target);
-            self.processing_instructions.insert(clone, target);
+            self.mark_processing_instruction(clone, target);
         }
         if self.namespaced_xml_lang.contains(&source) {
             self.namespaced_xml_lang.insert(clone);
@@ -427,11 +496,10 @@ impl DocumentStore {
             import.pairs.push((source_id, id));
         }
         if source.is_cdata_section(source_id) {
-            self.cdata_sections.insert(id);
+            self.mark_cdata_section(id);
         }
         if let Some(target) = source.processing_instruction_target(source_id) {
-            self.processing_instructions
-                .insert(id, CompactString::from(target));
+            self.mark_processing_instruction(id, CompactString::from(target));
         }
         if let NodeKind::Element(element) = &self.node(id)?.kind {
             let is_value = source.is_value(source_id);
@@ -719,6 +787,7 @@ impl DocumentStore {
             child_node.previous_sibling = None;
             child_node.next_sibling = None;
         }
+        self.adjust_child_count(parent, -1);
         self.note_children_changed(parent);
         self.note_child_removed(parent, child);
         self.note_window_names_removed(parent, child)?;

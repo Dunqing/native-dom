@@ -11,7 +11,7 @@ import { File } from "./platform/file.js";
 import { FormData, setFormEntryList } from "./platform/form-data.js";
 import { setSelectorFormState, styloDirtyControls } from "./html-state.js";
 import { flushStyloControls } from "./layout/rendering.js";
-import { flushPendingElementInit } from "./pending-element-init.js";
+import { flushPendingElementInit, hasPendingElementInit } from "./pending-element-init.js";
 import { isOptionDisabled } from "./select-options.js";
 import { setLocationHref, URL } from "./platform/platform.js";
 import {
@@ -297,7 +297,17 @@ export function hasActivationBehavior(element: HTMLElement): boolean {
   // The name first: a click searches every ancestor, and few have one of these names,
   // while the namespace costs more to read.
   const localName = element.localName;
-  if (!ACTIVATION_LOCAL_NAMES.has(localName) || element.namespaceURI !== HTML_NAMESPACE) {
+  if (
+    localName !== "a" &&
+    localName !== "area" &&
+    localName !== "button" &&
+    localName !== "input" &&
+    localName !== "label" &&
+    localName !== "summary"
+  ) {
+    return false;
+  }
+  if (element.namespaceURI !== HTML_NAMESPACE) {
     return false;
   }
   switch (localName) {
@@ -613,8 +623,19 @@ export function isDisabledFormElement(element: HTMLElement): boolean {
   ) {
     return false;
   }
+  const document = element.ownerDocument;
+  if (
+    document !== null &&
+    !hasPendingElementInit(element) &&
+    !document._mayHaveDisabledAttribute()
+  ) {
+    return false;
+  }
   if (hasAttributeOf(element, "disabled")) {
     return true;
+  }
+  if (document !== null && !document._mayHaveFieldset()) {
+    return false;
   }
   let child: Element = element;
   for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {

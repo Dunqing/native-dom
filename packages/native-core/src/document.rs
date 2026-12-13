@@ -59,6 +59,7 @@ impl std::error::Error for StoreError {}
 #[derive(Clone, Debug)]
 struct NodeSlot {
     generation: u32,
+    child_count: u32,
     node: Option<NodeData>,
 }
 
@@ -209,15 +210,26 @@ pub struct DocumentStore {
     /// Whether the page's color scheme, from `<meta name=color-scheme>`, is dark: the
     /// used color scheme of elements whose `color-scheme` is `normal`.
     pub(crate) page_color_scheme_dark: bool,
-    /// Upper bound on the `on*` attributes in the store; it is never decremented for
-    /// removed nodes, so zero means none exist anywhere.
+    /// Upper bound on the `on*` attributes in the store; decremented on remove and free,
+    /// so zero means none exist anywhere.
     event_handler_attributes: usize,
+    /// Number of `disabled` attributes across live elements; zero means none exist anywhere.
+    disabled_attributes: usize,
+    /// Number of live `<fieldset>` elements; zero means no disabled-fieldset ancestor exists.
+    fieldset_count: usize,
+    /// Number of live sheet owner elements (`style`, `link`, `base`, `meta`).
+    sheet_owner_elements: usize,
+    /// Whether any stylesheet or inline `style` attribute in this store mentioned a CSS
+    /// animation or transition (`STATUS_MAY_ANIMATE`).
+    may_animate: bool,
     /// Heap bytes held by the nodes' text, comment and attribute values: the part of
     /// a node's cost that its count doesn't predict (`string_bytes`).
     string_bytes: usize,
     /// `string_bytes` at the runtime's last wrapper sweep, or its lowest since
     /// (`wrapper_sweep_due`).
     sweep_string_bytes: usize,
+    /// `live_slot_count()` at the runtime's last wrapper sweep, or its lowest since.
+    sweep_live_slots: usize,
     /// The elements with a `checked` content attribute or a checked selector state: every
     /// checked element, so insertion finds inserted checked radios without walking the
     /// inserted subtree.
@@ -452,8 +464,13 @@ impl DocumentStore {
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
+            disabled_attributes: 0,
+            fieldset_count: 0,
+            sheet_owner_elements: 0,
+            may_animate: false,
             string_bytes: 0,
             sweep_string_bytes: 0,
+            sweep_live_slots: 0,
             checked_candidates: FxHashSet::default(),
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
@@ -577,6 +594,69 @@ impl DocumentStore {
     /// Records a string that went from `before` to `after` heap bytes in place.
     pub(crate) fn adjust_string_bytes(&mut self, before: usize, after: usize) {
         self.string_bytes = (self.string_bytes + after).saturating_sub(before);
+        self.sync_sweep_due_status();
+    }
+
+    pub(crate) fn sync_all_status_words(&mut self) {
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_CHECKED,
+            u32::from(!self.checked_candidates.is_empty()),
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_EVENT_HANDLERS,
+            u32::from(self.event_handler_attributes != 0),
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_DISABLED,
+            u32::from(self.disabled_attributes != 0),
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_FIELDSET,
+            u32::from(self.fieldset_count != 0),
+        );
+        self.sync_sheet_owner_status();
+        self.sync_sweep_due_status();
+        self.link_mirror
+            .write_status(link_mirror::STATUS_MAY_ANIMATE, u32::from(self.may_animate));
+    }
+
+    pub(crate) fn note_may_animate(&mut self) {
+        if !self.may_animate {
+            self.may_animate = true;
+            self.link_mirror
+                .write_status(link_mirror::STATUS_MAY_ANIMATE, 1);
+        }
+    }
+
+    pub(crate) fn sync_sheet_owner_status(&self) {
+        self.link_mirror.write_status(
+            link_mirror::STATUS_SHEET_OWNER_ATTRIBUTES,
+            self.sheet_owners.attributes() as u32,
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_HAS_SHEET_OWNERS,
+            u32::from(self.sheet_owner_elements != 0 || !self.sheet_owners.last_is_empty()),
+        );
+    }
+
+    pub(crate) fn sync_sweep_due_status(&mut self) {
+        let due = self.wrapper_sweep_due();
+        self.link_mirror
+            .write_status(link_mirror::STATUS_SWEEP_DUE, u32::from(due));
+    }
+
+    pub(crate) fn adjust_child_count(&mut self, parent: NodeId, delta: i32) {
+        let index = parent.index();
+        let slot = &mut self.nodes[index];
+        slot.child_count = slot.child_count.saturating_add_signed(delta);
+        self.link_mirror.write_child_count(index, slot.child_count);
+    }
+
+    pub(crate) fn set_child_count(&mut self, parent: NodeId, count: u32) {
+        let index = parent.index();
+        let slot = &mut self.nodes[index];
+        slot.child_count = count;
+        self.link_mirror.write_child_count(index, count);
     }
 
     pub fn stats(&self) -> &StoreStats {
@@ -603,11 +683,20 @@ impl DocumentStore {
             return Ok(false);
         }
         if state.checked == Some(true) {
+            let was_empty = self.checked_candidates.is_empty();
             self.checked_candidates.insert(id);
+            if was_empty {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_CHECKED, 1);
+            }
         } else if previous.checked == Some(true)
             && !matches!(&self.node(id)?.kind, NodeKind::Element(e) if e.attributes.get("checked").is_some())
         {
             self.checked_candidates.remove(&id);
+            if self.checked_candidates.is_empty() {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_CHECKED, 0);
+            }
         }
         if state == SelectorFormState::default() {
             self.selector_form_states.remove(&id);
@@ -1183,8 +1272,13 @@ impl DocumentStore {
         data: impl Into<CompactString>,
     ) -> NodeId {
         let id = self.create_comment(data);
-        self.processing_instructions.insert(id, target.into());
+        self.mark_processing_instruction(id, target.into());
         id
+    }
+
+    pub(crate) fn mark_processing_instruction(&mut self, id: NodeId, target: CompactString) {
+        self.processing_instructions.insert(id, target);
+        self.mirror_node_flags(id);
     }
 
     /// The target of `id` when it is a processing instruction.
@@ -1199,8 +1293,13 @@ impl DocumentStore {
 
     pub fn create_cdata_section(&mut self, data: impl Into<CompactString>) -> NodeId {
         let id = self.create_text(data);
-        self.cdata_sections.insert(id);
+        self.mark_cdata_section(id);
         id
+    }
+
+    pub(crate) fn mark_cdata_section(&mut self, id: NodeId) {
+        self.cdata_sections.insert(id);
+        self.mirror_node_flags(id);
     }
 
     pub(crate) fn is_cdata_section(&self, id: NodeId) -> bool {
@@ -1360,6 +1459,7 @@ impl DocumentStore {
                 }
                 #[cfg(feature = "stylo")]
                 self.note_style_attributes(id);
+                self.mirror_node_flags(id);
                 Ok(())
             }
             _ => Err(StoreError::InvalidNode(id)),
@@ -1396,38 +1496,109 @@ impl DocumentStore {
     }
 
     fn insert_node(&mut self, kind: NodeKind) -> NodeId {
-        let checked = matches!(&kind, NodeKind::Element(element) if element.attributes.get("checked").is_some());
-        let id = self.insert_node_slot(kind);
+        let mut checked = false;
+        let mut sheet_owner_added = false;
+        if let NodeKind::Element(element) = &kind {
+            if !element.attributes.is_empty() {
+                let mut added_handlers = 0usize;
+                let mut has_disabled = false;
+                #[cfg(feature = "stylo")]
+                let mut animates = false;
+                for (name, value) in element.attributes.iter() {
+                    if is_event_handler_attribute(name) {
+                        added_handlers += 1;
+                    } else if name == "disabled" {
+                        has_disabled = true;
+                    } else if name == "checked" {
+                        checked = true;
+                    } else {
+                        #[cfg(feature = "stylo")]
+                        if !self.may_animate
+                            && !animates
+                            && name == "style"
+                            && (value.contains('\\')
+                                || crate::stylo::sheets::mentions_animation(value))
+                        {
+                            animates = true;
+                        }
+                    }
+                }
+                if added_handlers != 0 {
+                    let was_zero = self.event_handler_attributes == 0;
+                    self.event_handler_attributes += added_handlers;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_EVENT_HANDLERS, 1);
+                    }
+                }
+                if has_disabled {
+                    let was_zero = self.disabled_attributes == 0;
+                    self.disabled_attributes += 1;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 1);
+                    }
+                }
+                #[cfg(feature = "stylo")]
+                if animates {
+                    self.note_may_animate();
+                }
+            }
+            if element.local_name == html5ever::local_name!("fieldset") {
+                let was_zero = self.fieldset_count == 0;
+                self.fieldset_count += 1;
+                if was_zero {
+                    self.link_mirror
+                        .write_status(link_mirror::STATUS_MAY_HAVE_FIELDSET, 1);
+                }
+            }
+            if sheet_owners::is_sheet_owner(element) {
+                self.sheet_owner_elements += 1;
+                sheet_owner_added = true;
+            }
+        }
+        let id = self.insert_node_slot(kind, sheet_owner_added);
         if checked {
+            let was_empty = self.checked_candidates.is_empty();
             self.checked_candidates.insert(id);
+            if was_empty {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_CHECKED, 1);
+            }
         }
         id
     }
 
-    fn insert_node_slot(&mut self, kind: NodeKind) -> NodeId {
-        if let NodeKind::Element(element) = &kind {
-            self.event_handler_attributes += element
-                .attributes
-                .keys()
-                .filter(|name| is_event_handler_attribute(name))
-                .count();
-        }
+    fn insert_node_slot(&mut self, kind: NodeKind, sheet_owner_added: bool) -> NodeId {
         self.stats.nodes_created += 1;
         self.string_bytes += kind.string_heap_bytes();
-        if let Some(index) = self.reusable_slot() {
+        let id = if let Some(index) = self.reusable_slot() {
             let slot = &mut self.nodes[index];
+            slot.child_count = 0;
             slot.node = Some(NodeData::new(kind));
-            return NodeId::new(index, slot.generation);
+            NodeId::new(index, slot.generation)
+        } else {
+            let index = self.nodes.len();
+            // A slot appended where a released tail was continues the released slot's
+            // generations.
+            let generation = self.released_generations.take(index);
+            let id = NodeId::new(index, generation);
+            self.nodes.push(NodeSlot {
+                generation,
+                child_count: 0,
+                node: Some(NodeData::new(kind)),
+            });
+            id
+        };
+        if let Some(node) = self.nodes[id.index()].node.as_ref() {
+            let flags = self.compute_node_flags(id, &node.kind);
+            self.link_mirror.write_flags(id.index(), flags);
+            self.link_mirror.write_child_count(id.index(), 0);
         }
-        let index = self.nodes.len();
-        // A slot appended where a released tail was continues the released slot's
-        // generations.
-        let generation = self.released_generations.take(index);
-        let id = NodeId::new(index, generation);
-        self.nodes.push(NodeSlot {
-            generation,
-            node: Some(NodeData::new(kind)),
-        });
+        if sheet_owner_added {
+            self.sync_sheet_owner_status();
+        }
+        self.sync_sweep_due_status();
         id
     }
 

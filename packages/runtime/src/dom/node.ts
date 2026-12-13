@@ -1,6 +1,8 @@
 // Node: the tree, insertion and removal, and the members every node shares.
 import { beginPrototypeSetup } from "../prototype-setup.js";
 import {
+  FLAG_IS_ACTIVATION_TAG,
+  FLAG_NODE_TYPE_MASK,
   LINK_FIRST_CHILD,
   LINK_LAST_CHILD,
   LINK_NEXT_SIBLING,
@@ -36,7 +38,7 @@ import {
 } from "../custom-element-candidates.js";
 import { adoptNodeIntoDocument } from "../document-node-helpers.js";
 import { DOMException } from "../errors.js";
-import { addFormNamedProperties } from "../forms.js";
+import { ACTIVATION_LOCAL_NAMES, addFormNamedProperties } from "../forms.js";
 import { type Event, EventTarget } from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { hasActiveElements, removeActive } from "../events/active-state.js";
@@ -53,6 +55,7 @@ import {
   appendPendingElementInit,
   canDeferElementInit,
   flushPendingElementInit,
+  insertBeforePendingElementInit,
   type PendingElementInit,
   setPendingElementTextContent
 } from "../pending-element-init.js";
@@ -119,6 +122,25 @@ function blurMovedFocus(node: Node): boolean {
   return (node.ownerDocument?._activeElementRaw() ?? null) !== null && blurRemovedFocus(node);
 }
 
+function nodeTypeFromHashName(name: string): number {
+  switch (name) {
+    case "#text":
+      return 3;
+    case "#comment":
+      return 8;
+    case "#document":
+      return 9;
+    case "#document-type":
+      return 10;
+    case "#document-fragment":
+      return 11;
+    case "#cdata-section":
+      return 4;
+    default:
+      return 1;
+  }
+}
+
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
@@ -161,6 +183,7 @@ export class Node extends EventTarget {
   protected readonly [NODE_DOCUMENT]: Document;
   protected readonly [NODE_ID]: NodeId;
   #nodeName: string | null;
+  #nodeType: number;
   #childNodesList: NativeNodeList<Node> | null = null;
   /** Attributes and text an element without a parent hasn't sent to native-core yet. */
   [PENDING_INIT]: PendingElementInit | null = null;
@@ -181,6 +204,12 @@ export class Node extends EventTarget {
     this[NODE_DOCUMENT] = document === ownDocument ? (this as unknown as Document) : document;
     this[NODE_ID] = id;
     this.#nodeName = nodeName;
+    this.#nodeType =
+      nodeName === null
+        ? 0
+        : nodeName.charCodeAt(0) !== 35 /* "#" */
+          ? 1
+          : nodeTypeFromHashName(nodeName);
   }
 
   get nodeName(): string {
@@ -195,22 +224,13 @@ export class Node extends EventTarget {
   }
 
   get nodeType(): number {
-    switch (this._nativeNodeName) {
-      case "#document":
-        return 9;
-      case "#document-type":
-        return 10;
-      case "#document-fragment":
-        return 11;
-      case "#text":
-        return 3;
-      case "#cdata-section":
-        return 4;
-      case "#comment":
-        return 8;
-      default:
-        return 1;
+    let type = this.#nodeType;
+    if (type === 0) {
+      const name = this._nativeNodeName;
+      type = name.charCodeAt(0) !== 35 /* "#" */ ? 1 : nodeTypeFromHashName(name);
+      this.#nodeType = type;
     }
+    return type;
   }
 
   get nodeValue(): string | null {
@@ -453,13 +473,23 @@ export class Node extends EventTarget {
   }
 
   get previousElementSibling(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.previousElementSibling(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.previousElementSibling(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.previousElementSibling(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get nextElementSibling(): Element | null {
-    const id = this[NODE_DOCUMENT]._native.nextElementSibling(this[NODE_ID]);
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.nextElementSibling(this[NODE_ID]);
+    if (id === undefined) {
+      const nativeId = document._native.nextElementSibling(this[NODE_ID]);
+      return nativeId == null ? null : (document._wrap(nativeId) as Element);
+    }
+    return id === null ? null : (document._wrap(id) as Element);
   }
 
   get childNodes(): NativeNodeList<Node> {
@@ -474,7 +504,15 @@ export class Node extends EventTarget {
         );
       },
       undefined,
-      { namedItemMode: "none", treeOnly: true, owner: this }
+      {
+        namedItemMode: "none",
+        treeOnly: true,
+        owner: this,
+        count: () => {
+          flushPendingElementInit(this);
+          return this[NODE_DOCUMENT]._links.childCount(this[NODE_ID]);
+        }
+      }
     );
     return this.#childNodesList;
   }
@@ -958,16 +996,24 @@ export class Node extends EventTarget {
       }
       return child;
     }
-    flushPendingElementInit(child);
     if (!hasObservers && !hasCustomElements) {
-      const uncheckedRadios = this[NODE_DOCUMENT]._native.insertBefore(
-        this[NODE_ID],
-        child._nativeId,
-        referenceNode?._nativeId ?? null
+      let uncheckedRadios: NodeId[] | null = null;
+      const insertedPendingInit = insertBeforePendingElementInit(this, child, referenceNode);
+      if (!insertedPendingInit) {
+        flushPendingElementInit(child);
+        uncheckedRadios = this[NODE_DOCUMENT]._native.insertBefore(
+          this[NODE_ID],
+          child._nativeId,
+          referenceNode?._nativeId ?? null
+        );
+      }
+      this.#runInsertionSteps(
+        child,
+        this.#finishInsertion(child, uncheckedRadios, insertedPendingInit)
       );
-      this.#runInsertionSteps(child, this.#finishInsertion(child, uncheckedRadios, false));
       return child;
     }
+    flushPendingElementInit(child);
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
@@ -1884,6 +1930,17 @@ export class Node extends EventTarget {
     if (lazyPath === undefined || id === undefined) {
       return null;
     }
+    const flags = lazyPath.document._links.flags(id);
+    if (flags !== undefined) {
+      if (localNames === ACTIVATION_LOCAL_NAMES) {
+        return (flags & FLAG_IS_ACTIVATION_TAG) !== 0
+          ? this._resolveEventPathEntry(path, index, true)
+          : null;
+      }
+      if ((flags & FLAG_NODE_TYPE_MASK) !== 1) {
+        return null;
+      }
+    }
     const name = lazyPath.document._native.nodeName(id);
     return localNames.has(name.toLowerCase())
       ? this._resolveEventPathEntry(path, index, true)
@@ -2044,9 +2101,13 @@ export class Node extends EventTarget {
    * appending its children, so the child may have a subtree.
    */
   #uncheckRadiosForInitAppend(child: Node): void {
+    const document = this[NODE_DOCUMENT];
+    if (!document._mayHaveCheckedElements()) {
+      return;
+    }
     if (
       child instanceof HTMLInputElement ||
-      this[NODE_DOCUMENT]._links.read(child[NODE_ID], LINK_FIRST_CHILD) !== null
+      document._links.read(child[NODE_ID], LINK_FIRST_CHILD) !== null
     ) {
       this.#uncheckRadiosForInsertedNode(child);
     }

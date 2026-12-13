@@ -41,8 +41,14 @@ impl NativeDocument {
     #[napi]
     pub fn stylo_apply_sheets(&mut self, width: u32, height: u32, keep: u32) {
         let sheets = std::mem::take(&mut self.stylo_queued_sheets);
-        self.stylo_engine(width, height)
-            .set_author_stylesheets(sheets, keep as usize);
+        let may_animate = {
+            let engine = self.stylo_engine(width, height);
+            engine.set_author_stylesheets(sheets, keep as usize);
+            engine.may_animate()
+        };
+        if may_animate {
+            self.store.note_may_animate();
+        }
     }
 
     /// Makes the queued sheets the stylesheets of shadow root `root_id`.
@@ -50,8 +56,13 @@ impl NativeDocument {
     pub fn stylo_apply_shadow_sheets(&mut self, root_id: i64) -> Result<()> {
         let root = decode_node_id(root_id)?;
         let sheets = std::mem::take(&mut self.stylo_queued_sheets);
+        let mut may_animate = false;
         if let Some(engine) = self.stylo.as_mut() {
             engine.set_shadow_stylesheets(root, sheets);
+            may_animate = engine.may_animate();
+        }
+        if may_animate {
+            self.store.note_may_animate();
         }
         Ok(())
     }

@@ -1,6 +1,6 @@
 import { Element, Node } from "./index.js";
 import { mayObserveParentlessNode } from "./mutation.js";
-import { PENDING_INIT } from "./internal-symbols.js";
+import { NODE_ID, PENDING_INIT } from "./internal-symbols.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
@@ -126,16 +126,78 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   // setAttribute calls it saves (t282: 5-15% slower per element with 2 to 6 attributes), so
   // the insertion takes the last attribute and the text as arguments, after a setAttribute
   // call for each other attribute.
+  const parentId = (parent as unknown as { [NODE_ID]: number })[NODE_ID];
+  const childId = (child as unknown as { [NODE_ID]: number })[NODE_ID];
   const last = attributeNames.length - 1;
   if (last === -1) {
-    native.appendChildWithTextInit(parent._nativeId, child._nativeId, textContent);
+    native.appendChildWithTextInit(parentId, childId, textContent);
   } else {
     for (let index = 0; index < last; index++) {
-      native.setAttribute(child._nativeId, attributeNames[index], attributeValues[index]);
+      native.setAttribute(childId, attributeNames[index], attributeValues[index]);
     }
     native.appendChildWithAttributeAndTextInit(
-      parent._nativeId,
-      child._nativeId,
+      parentId,
+      childId,
+      attributeNames[last],
+      attributeValues[last],
+      textContent
+    );
+  }
+  releasePendingElementInit(child, init);
+  return true;
+}
+
+export function insertBeforePendingElementInit(
+  parent: Node,
+  child: Node,
+  referenceNode: Node | null
+): boolean {
+  if (referenceNode === null) {
+    return appendPendingElementInit(parent, child);
+  }
+  const init = child[PENDING_INIT];
+  if (init === null) {
+    return false;
+  }
+  const document = parent.ownerDocument;
+  if (!document) {
+    return false;
+  }
+  const native = document._native as typeof document._native & {
+    insertBeforeWithTextInit?(
+      parentId: number,
+      childId: number,
+      referenceId: number | null,
+      textContent?: string
+    ): number;
+    insertBeforeWithAttributeAndTextInit?(
+      parentId: number,
+      childId: number,
+      referenceId: number | null,
+      attributeName: string,
+      attributeValue: string,
+      textContent?: string
+    ): number;
+  };
+  if (!native.insertBeforeWithTextInit || !native.insertBeforeWithAttributeAndTextInit) {
+    return false;
+  }
+  const textContent = init.hasTextContent ? init.textContent : undefined;
+  const { attributeNames, attributeValues } = init;
+  const parentId = (parent as unknown as { [NODE_ID]: number })[NODE_ID];
+  const childId = (child as unknown as { [NODE_ID]: number })[NODE_ID];
+  const refId = (referenceNode as unknown as { [NODE_ID]: number })[NODE_ID];
+  const last = attributeNames.length - 1;
+  if (last === -1) {
+    native.insertBeforeWithTextInit(parentId, childId, refId, textContent);
+  } else {
+    for (let index = 0; index < last; index++) {
+      native.setAttribute(childId, attributeNames[index], attributeValues[index]);
+    }
+    native.insertBeforeWithAttributeAndTextInit(
+      parentId,
+      childId,
+      refId,
       attributeNames[last],
       attributeValues[last],
       textContent

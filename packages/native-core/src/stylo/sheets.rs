@@ -505,7 +505,7 @@ impl StylesheetLoader for ImportLoader {
 
 /// Whether CSS text may declare a transition or animation. Property names are ASCII
 /// case-insensitive, so `TRANSITION: …` counts too.
-pub(super) fn mentions_animation(css: &str) -> bool {
+pub(crate) fn mentions_animation(css: &str) -> bool {
     // Most sheets write property names in lowercase: try the fast search first.
     css.contains("transition")
         || css.contains("animation")

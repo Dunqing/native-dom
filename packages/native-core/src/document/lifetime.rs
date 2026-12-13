@@ -39,6 +39,9 @@ impl FreedIndexKeys {
 
 /// String growth that makes a wrapper sweep due (`wrapper_sweep_due`).
 const SWEEP_STRING_BYTES: usize = 4 * 1024 * 1024;
+/// Live-slot growth that makes a wrapper sweep due (`wrapper_sweep_due`), catching
+/// detached trees whose strings fit inline (`CompactString`).
+const SWEEP_LIVE_SLOTS: usize = 8192;
 
 /// Batches freeing fewer slots than this leave the tables' capacity alone, and a free tail
 /// shorter than this stays in the arena, so churn doesn't shrink and regrow them.
@@ -191,6 +194,9 @@ impl DocumentStore {
     /// out: it stays whatever happens to its wrappers.
     pub fn detached_wrapper_trees(&mut self) -> Vec<u32> {
         self.sweep_string_bytes = self.string_bytes;
+        self.sweep_live_slots = self.live_slot_count();
+        self.link_mirror
+            .write_status(super::link_mirror::STATUS_SWEEP_DUE, 0);
         let mut candidates = std::mem::take(&mut self.wrapped_detached);
         let mut roots: Vec<NodeId> = Vec::with_capacity(candidates.len());
         for &id in &candidates {
@@ -356,14 +362,18 @@ impl DocumentStore {
         self.link_mirror.held_chunk(chunk)
     }
 
-    /// Whether the nodes' strings grew by [`SWEEP_STRING_BYTES`] since the runtime last
-    /// called [`Self::detached_wrapper_trees`]. The runtime sweeps every 4,096 wrappers, and
-    /// also when this says so: 4,096 removed elements with 20 KB of text each are 80 MB its
-    /// strong wrappers keep before a sweep lets them go.
+    /// Whether the nodes' strings grew by [`SWEEP_STRING_BYTES`] or live slots grew by
+    /// [`SWEEP_LIVE_SLOTS`] since the runtime last called [`Self::detached_wrapper_trees`].
+    /// The runtime sweeps every 4,096 wrappers, and also when this says so: removed trees
+    /// holding large text or many unwrapped nodes with inline strings would otherwise stay
+    /// alive for thousands of wrapper allocations.
     pub fn wrapper_sweep_due(&mut self) -> bool {
-        // Growth from the lowest point since the sweep: freed strings don't count twice.
+        // Growth from the lowest point since the sweep: freed strings/slots don't count twice.
         self.sweep_string_bytes = self.sweep_string_bytes.min(self.string_bytes);
+        let live_slots = self.live_slot_count();
+        self.sweep_live_slots = self.sweep_live_slots.min(live_slots);
         self.string_bytes - self.sweep_string_bytes >= SWEEP_STRING_BYTES
+            || live_slots - self.sweep_live_slots >= SWEEP_LIVE_SLOTS
     }
 
     /// How many removed roots are waiting for [`Self::reclaim_detached`].
@@ -523,6 +533,9 @@ impl DocumentStore {
     fn free_nodes(&mut self, nodes: &[NodeId]) {
         let mut keys = self.reclaim_keys.take();
         let mut handlers = self.event_handler_attributes;
+        let mut disabled = self.disabled_attributes;
+        let mut fieldsets = self.fieldset_count;
+        let mut sheet_owners = self.sheet_owner_elements;
         let mut string_bytes = self.string_bytes;
         for &id in nodes {
             if let Ok(node) = self.node(id) {
@@ -538,6 +551,15 @@ impl DocumentStore {
                                 .filter(|name| super::is_event_handler_attribute(name))
                                 .count(),
                         );
+                    }
+                    if disabled != 0 && element.attributes.get("disabled").is_some() {
+                        disabled -= 1;
+                    }
+                    if fieldsets != 0 && element.local_name == html5ever::local_name!("fieldset") {
+                        fieldsets -= 1;
+                    }
+                    if sheet_owners != 0 && super::sheet_owners::is_sheet_owner(element) {
+                        sheet_owners -= 1;
                     }
                     // Group as we go so a shared tag or class needs one key for the batch.
                     let keys = keys.get_or_insert_with(Box::default);
@@ -556,6 +578,7 @@ impl DocumentStore {
             let index = id.index();
             let slot = &mut self.nodes[index];
             slot.node = None;
+            slot.child_count = 0;
             self.link_mirror.clear(index);
             self.freed_slots.push(index as u32);
             // A slot inside the Smi range stops at MAX_SMI_GENERATION, so its ids never
@@ -571,7 +594,13 @@ impl DocumentStore {
             }
         }
         self.event_handler_attributes = handlers;
+        self.disabled_attributes = disabled;
+        self.fieldset_count = fieldsets;
+        self.sheet_owner_elements = sheet_owners;
         self.string_bytes = string_bytes;
+        if !nodes.is_empty() {
+            self.sync_all_status_words();
+        }
         if let Some(mut keys) = keys {
             remove_freed_keys(&mut self.tag_index, &mut keys.tags, &self.nodes);
             remove_freed_keys(&mut self.id_index, &mut keys.ids, &self.nodes);
@@ -754,6 +783,7 @@ mod tests {
             generations
                 .map(|generation| crate::document::NodeSlot {
                     generation,
+                    child_count: 0,
                     node: None,
                 })
                 .collect::<Vec<_>>()

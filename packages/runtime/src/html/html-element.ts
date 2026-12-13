@@ -241,9 +241,6 @@ export class HTMLElement extends Element {
   declare autocorrect: boolean;
   declare writingSuggestions: string;
   declare outerText: string;
-  #formOwnerCacheVersion = -1;
-  #formOwnerCacheDocumentSerial = -1;
-  #formOwnerCache: HTMLElement | null = null;
 
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
     if (document && id !== undefined) {
@@ -1253,11 +1250,13 @@ export class HTMLElement extends Element {
     // Versions count per document: an adopted control checks which document it read.
     const document = this[NODE_DOCUMENT];
     const mutationVersion = document._mutationVersion();
+    const existingRare = this._rareDataIfAny();
     if (
-      this.#formOwnerCacheVersion === mutationVersion &&
-      this.#formOwnerCacheDocumentSerial === document._serial
+      existingRare !== null &&
+      existingRare.formOwnerCacheVersion === mutationVersion &&
+      existingRare.formOwnerCacheDocumentSerial === document._serial
     ) {
-      return this.#formOwnerCache;
+      return existingRare.formOwnerCache;
     }
     const formId = getAttributeOf(this, "form");
     let form: HTMLElement | null;
@@ -1274,9 +1273,10 @@ export class HTMLElement extends Element {
       const candidate = formNode == null ? null : document._wrap(formNode);
       form = candidate instanceof HTMLElement ? candidate : null;
     }
-    this.#formOwnerCache = form;
-    this.#formOwnerCacheVersion = mutationVersion;
-    this.#formOwnerCacheDocumentSerial = document._serial;
+    const rare = existingRare ?? this._rareData();
+    rare.formOwnerCache = form;
+    rare.formOwnerCacheVersion = mutationVersion;
+    rare.formOwnerCacheDocumentSerial = document._serial;
     return form;
   }
 

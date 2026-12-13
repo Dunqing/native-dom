@@ -1,3 +1,4 @@
+import { FLAG_MAY_AFFECT_VISIBILITY, FLAG_NODE_TYPE_MASK, LINK_PARENT } from "../tree-links.js";
 import { hasAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import {
@@ -602,14 +603,21 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     native: StyloBinding,
     id: number,
     version: number,
-    display: string,
+    property: string,
+    value: string,
     pseudo: string | undefined
   ): this {
     this._styloNative = native;
     this._styloId = id;
     this._styloVersion = version;
     this._styloPseudo = pseudo;
-    this._styloValues = ["display", display];
+    if (Array.isArray(this._styloValues)) {
+      this._styloValues.length = 2;
+      this._styloValues[0] = property;
+      this._styloValues[1] = value;
+    } else {
+      this._styloValues = [property, value];
+    }
     this._styloAll = null;
     this._styloVisibility = 0;
     this._styloPrefetched = null;
@@ -750,7 +758,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   }
   // A mutation: only one to a sheet owner or the tree can change the sheets.
   const treeVersion = document._treeVersion();
-  const ownerAttributes = binding.styloSheetOwnerAttributes();
+  const ownerAttributes =
+    document._links.sheetOwnerAttributes() ?? binding.styloSheetOwnerAttributes();
   const allTrees = all || known.ownerAttributes !== ownerAttributes;
   if (renderingDisposed.has(document)) {
     return null;
@@ -759,7 +768,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   // compares with its last check, so check whenever the tree changed, also when every
   // tree is collected anyway.
   const changedTrees =
-    known?.binding === binding && known.treeVersion === treeVersion
+    (known?.binding === binding && known.treeVersion === treeVersion) ||
+    document._links.hasSheetOwners() === false
       ? noTrees
       : binding.styloSheetOwnerChanges();
   if (!allTrees && changedTrees.length === 0 && known.shadowRoots === attached) {
@@ -1160,7 +1170,9 @@ function isRendered(element: Element, binding: StyloBinding): boolean {
 function styloComputedStyleFor(
   element: Element,
   version: number,
-  pseudo: string | undefined
+  pseudo: string | undefined,
+  initialProperty: string,
+  reuse: CSSStyleDeclaration | undefined
 ): CSSStyleDeclaration | null {
   const binding = styloBindingFor(element);
   if (!binding) {
@@ -1169,18 +1181,16 @@ function styloComputedStyleFor(
   const id = nodeIdOf(element);
   // null for an element without a style or a pseudoElt that names no pseudo-element,
   // which get an empty declaration, as in Chromium.
-  const display = binding.styloComputedValue(id, "display", version, pseudo);
-  if (display === null) {
+  const value = binding.styloComputedValue(id, initialProperty, version, pseudo);
+  if (value === null) {
     return null;
   }
   // The runtime's own: getComputedStyle hands out declarations that read this one.
-  return internalDeclaration(() => new StyloComputedStyle())._styloInit(
-    binding,
-    id,
-    version,
-    display,
-    pseudo
-  );
+  const target =
+    reuse instanceof StyloComputedStyle
+      ? reuse
+      : internalDeclaration(() => new StyloComputedStyle());
+  return target._styloInit(binding, id, version, initialProperty, value, pseudo);
 }
 
 // What an element without a computed style reads (see computedStyleFor).
@@ -1205,6 +1215,97 @@ const computedStyleCache = new WeakMap<Element, CachedComputedStyle>();
 const pseudoComputedStyleCache = new WeakMap<Element, Map<string, CachedComputedStyle>>();
 
 /**
+ * Whether `document` has no author stylesheets, no shadow roots, no Web Animations,
+ * and has not been disposed, so UA-only computed style invariants hold without Stylo.
+ */
+function isSheetlessDocument(document: Document): boolean {
+  return (
+    !renderingDisposed.has(document) &&
+    document._links.hasSheetOwners() === false &&
+    document.adoptedStyleSheets.length === 0 &&
+    !styloShadowRoots.has(document) &&
+    !hasWebAnimations(document)
+  );
+}
+
+/**
+ * Fast-path visibility check for sheetless documents (used by `isRenderedForFocus` and
+ * `sheetlessComputedValue`): walks the shared `LinkMirror` to `Document` and returns `true`
+ * when no node on the chain can hide/collapse the element under UA CSS or inline
+ * `style`/`hidden`/`popover` attributes. Returns `null` whenever Stylo must answer.
+ */
+export function sheetlessIsRendered(element: Element): boolean | null {
+  const document = element.ownerDocument;
+  if (!document || !isSheetlessDocument(document)) {
+    return null;
+  }
+  const links = document._links;
+  let cur: number | null | undefined = (element as unknown as { [NODE_ID]: number })[NODE_ID];
+  while (cur !== 0) {
+    const flags = links.flags(cur);
+    if (flags === undefined) {
+      return null;
+    }
+    if ((flags & FLAG_NODE_TYPE_MASK) === 9) {
+      return true;
+    }
+    if ((flags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
+      return null;
+    }
+    const parent = links.read(cur, LINK_PARENT);
+    if (parent === undefined || parent === null) {
+      return null;
+    }
+    cur = parent;
+  }
+  return null;
+}
+
+/**
+ * Fast-path computed values on sheetless documents for properties that have constant
+ * UA values when nothing can animate or hide the element. Returns `null` to fall back.
+ */
+export function sheetlessComputedValue(element: Element, property: string): string | null {
+  if (property === "animation-name") {
+    const document = element.ownerDocument;
+    if (
+      document &&
+      isSheetlessDocument(document) &&
+      !document._mayAnimate &&
+      document._links.mayAnimate() === false &&
+      !cssomMayAnimate() &&
+      element.isConnected
+    ) {
+      return "none";
+    }
+    return null;
+  }
+  if (
+    property === "animation-duration" ||
+    property === "animation-delay" ||
+    property === "transition-duration" ||
+    property === "transition-delay"
+  ) {
+    const document = element.ownerDocument;
+    if (
+      document &&
+      isSheetlessDocument(document) &&
+      !document._mayAnimate &&
+      document._links.mayAnimate() === false &&
+      !cssomMayAnimate() &&
+      element.isConnected
+    ) {
+      return "0s";
+    }
+    return null;
+  }
+  if (property === "visibility") {
+    return sheetlessIsRendered(element) === true ? "visible" : null;
+  }
+  return null;
+}
+
+/**
  * checkVisibility()'s style checks in one native call (flags as StyloBinding's
  * styloCheckVisibility), given the element's computed style; null when it has no Stylo
  * style, and the caller checks the values itself.
@@ -1221,7 +1322,11 @@ export function elementDisplay(element: Element): string {
 }
 
 /** getComputedStyle(element, pseudo): `pseudo` is the pseudoElt argument, if any. */
-export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDeclaration {
+export function computedStyleFor(
+  element: Element,
+  pseudo?: string,
+  initialProperty = "display"
+): CSSStyleDeclaration {
   if (styloDirtyControls.size > 0) {
     flushStyloControls();
   }
@@ -1276,7 +1381,14 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
 
   // Like Chromium, an element outside a document or shadow tree has no computed style.
   const style =
-    (rendered && styloComputedStyleFor(element, documentVersion, pseudoKey || undefined)) ||
+    (rendered &&
+      styloComputedStyleFor(
+        element,
+        documentVersion,
+        pseudoKey || undefined,
+        initialProperty,
+        cached?.style
+      )) ||
     (emptyComputedStyle ??= internalDeclaration(() => new CSSStyleDeclaration()));
   if (rendered && document && !document._mayAnimate) {
     noteEngineMayAnimate(document);
@@ -1331,7 +1443,11 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
  */
 function styloAnimationTime(document: Document): number {
   const binding = document._native as unknown as StyloBinding;
-  if (!document._mayAnimate && !cssomMayAnimate() && engineStill(document)) {
+  if (
+    !document._mayAnimate &&
+    !cssomMayAnimate() &&
+    (document._links.mayAnimate() === false || engineStill(document))
+  ) {
     // Nothing can animate, so the engine's time changes no style: skip the clock. A change
     // that could start something gives the next read new inputs, which sets the clock.
     const time = -document._animationEpoch;
@@ -1448,6 +1564,9 @@ function engineStill(document: Document): boolean {
 
 /** Records, after a read's restyle, whether the engine may animate (see engineStill). */
 function noteEngineMayAnimate(document: Document): void {
+  if (document._links.mayAnimate() === false) {
+    return;
+  }
   const memo = engineMayAnimateMemo;
   const styleVersion = document._styleVersion();
   const cssVersion = cssMutationVersion();

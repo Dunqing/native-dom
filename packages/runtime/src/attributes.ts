@@ -195,17 +195,46 @@ export class DOMTokenList {
     // IDL optional boolean: any value but undefined converts (toggle("a", 0) removes).
     const force = forced === undefined ? undefined : Boolean(forced);
     const tokens = self.#tokens();
-    if (tokens.includes(validated)) {
+    const index = tokens.indexOf(validated);
+    if (index !== -1) {
       if (force === true) {
         return true;
       }
-      self.#update(tokens.filter((current) => current !== validated));
+      const length = tokens.length;
+      if (length === 1) {
+        self.#updateWithValue(noTokens, "");
+      } else if (length === 2) {
+        const remaining = tokens[1 - index]!;
+        self.#updateWithValue([remaining], remaining);
+      } else {
+        const next = new Array<string>(length - 1);
+        let value = "";
+        for (let i = 0, j = 0; i < length; i++) {
+          if (i !== index) {
+            const item = tokens[i]!;
+            next[j] = item;
+            value = j === 0 ? item : `${value} ${item}`;
+            j++;
+          }
+        }
+        self.#updateWithValue(next, value);
+      }
       return false;
     }
     if (force === false) {
       return false;
     }
-    self.#update([...tokens, validated]);
+    const length = tokens.length;
+    if (length === 0) {
+      self.#updateWithValue([validated], validated);
+    } else if (length === 1) {
+      const first = tokens[0]!;
+      self.#updateWithValue([first, validated], `${first} ${validated}`);
+    } else {
+      const next = tokens.slice();
+      next.push(validated);
+      self.#update(next);
+    }
     return true;
   }
 
@@ -309,7 +338,11 @@ export class DOMTokenList {
     if (!always && tokens.length === 0 && !hasAttributeOf(this.#element, this.#attributeName)) {
       return;
     }
-    const value = tokens.join(" ");
+    const value = tokens.length === 0 ? "" : tokens.length === 1 ? tokens[0]! : tokens.join(" ");
+    this.#updateWithValue(tokens, value);
+  }
+
+  #updateWithValue(tokens: string[], value: string): void {
     const document = documentOf(this.#element);
     const before = document._mutationVersion();
     setAttributeOf(this.#element, this.#attributeName, value);
