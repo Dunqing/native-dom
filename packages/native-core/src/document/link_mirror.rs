@@ -873,7 +873,10 @@ impl DocumentStore {
                         | html5ever::local_name!("object")
                         | html5ever::local_name!("hr")
                         | html5ever::local_name!("frameset")
-                        | html5ever::local_name!("marquee") => {
+                        | html5ever::local_name!("marquee")
+                        // The Firefox profile's UA sheet clips their overflow.
+                        | html5ever::local_name!("progress")
+                        | html5ever::local_name!("meter") => {
                             flags |= FLAG_MAY_AFFECT_OVERFLOW | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("dialog") => {
@@ -1112,6 +1115,27 @@ mod tests {
         store.append_child(host, a).unwrap();
         store.clear_children(body).unwrap();
         assert_mirror_matches(&mut store);
+    }
+
+    #[test]
+    fn ua_overflow_tags_carry_the_overflow_flag() {
+        let mut store = DocumentStore::new();
+        let body = store.body();
+        let elements = ["progress", "meter", "select", "marquee"].map(|tag| {
+            let element = store.create_element(tag);
+            store.append_child(body, element).unwrap();
+            (tag, element)
+        });
+        let chunk = store.link_chunk(0);
+        for (tag, element) in elements {
+            // SAFETY: test-only read of the link chunk with no concurrent writer.
+            let flags = unsafe {
+                *chunk
+                    .as_ptr()
+                    .add(element.index() * LINK_SLOTS + FLAGS_SLOT)
+            };
+            assert_ne!(flags & FLAG_MAY_AFFECT_OVERFLOW, 0, "{tag}");
+        }
     }
 
     #[test]
