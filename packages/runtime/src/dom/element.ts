@@ -1,6 +1,13 @@
 // Element: attributes, shadow roots, selectors, geometry and the ARIA reflection.
 import { beginPrototypeSetup } from "../prototype-setup.js";
-import { FLAG_HAS_ATTRIBUTES, FLAG_HAS_DISABLED_ATTR } from "../tree-links.js";
+import {
+  FLAG_HAS_ATTRIBUTES,
+  FLAG_HAS_DISABLED_ATTR,
+  FLAG_HAS_STYLE_ATTR,
+  LINK_NEXT_SIBLING,
+  LINK_PARENT,
+  LINK_PREVIOUS_SIBLING
+} from "../tree-links.js";
 import {
   Attr,
   attrForElement,
@@ -49,6 +56,7 @@ import { customElementsDefined } from "../custom-element-definitions.js";
 import { isValidCustomElementName } from "../custom-elements.js";
 import {
   type AriaElementReferenceProperty,
+  hasAnyAriaReferenceStates,
   installAriaElementReferenceProperties
 } from "../aria-element-references.js";
 import { DOMException } from "../errors.js";
@@ -135,10 +143,11 @@ import {
   noteShadowRootForStyle,
   styloCheckVisibility
 } from "../layout/rendering.js";
-import { recordOperation, runtimeStats } from "../stats.js";
+import { recordNativeCall, recordOperation, runtimeStats, unwrapNativeDocument } from "../stats.js";
 import {
   canDeferElementInit,
   flushPendingElementInit,
+  markPendingElementStyleDirty,
   pendingElementAttribute,
   removePendingElementAttribute,
   setPendingElementAttribute
@@ -179,7 +188,6 @@ import {
 } from "./node.js";
 import type { Document } from "./document.js";
 import { styleRelevantAttribute } from "../html/resource-loading.js";
-import { LINK_NEXT_SIBLING, LINK_PREVIOUS_SIBLING } from "../tree-links.js";
 import { liveElementChildren } from "../html/script-running.js";
 import type { ShadowRootInit } from "./shadow-root.js";
 import { HTMLElement, ShadowRoot } from "../index.js";
@@ -238,6 +246,7 @@ export interface ElementRareData {
   part: DOMTokenList | null;
   shadowRoot: ShadowRoot | null;
   style: CSSStyleDeclaration | null;
+  dirtyStyle: boolean;
   scrollLeft: number;
   scrollTop: number;
   formOwnerCacheVersion: number;
@@ -254,6 +263,7 @@ function createElementRareData(): ElementRareData {
     part: null,
     shadowRoot: null,
     style: null,
+    dirtyStyle: false,
     scrollLeft: 0,
     scrollTop: 0,
     formOwnerCacheVersion: -1,
@@ -504,7 +514,59 @@ export class Element extends Node {
   }
 
   override _isIsolated(): boolean {
-    return (this.#rare === null || this.#rare.shadowRoot === null) && nodeIsIsolated.call(this);
+    if (this.#rare !== null && this.#rare.shadowRoot !== null) {
+      return false;
+    }
+    const isolated = this[NODE_DOCUMENT]._links.isIsolated(this[NODE_ID]);
+    return isolated !== undefined ? isolated : nodeIsIsolated.call(this);
+  }
+
+  _hasDirtyStyle(): boolean {
+    return this.#rare !== null && this.#rare.dirtyStyle;
+  }
+
+  _flushDirtyStyleIfNeeded(): void {
+    if (this.#rare !== null && this.#rare.dirtyStyle) {
+      this._flushDirtyStyle();
+    }
+  }
+
+  _flushDirtyStyle(): void {
+    const rare = this.#rare;
+    if (rare === null || !rare.dirtyStyle) {
+      return;
+    }
+    rare.dirtyStyle = false;
+    const document = this[NODE_DOCUMENT];
+    document._unnoteDirtyStyleElement(this);
+    const init = this[PENDING_INIT];
+    if (init !== null) {
+      if (init.hasDirtyStyle) {
+        init.hasDirtyStyle = false;
+        const cssText = rare.style?._materializePendingCssText();
+        if (cssText !== undefined) {
+          const index = init.attributeNames.indexOf("style");
+          if (index !== -1) {
+            init.attributeValues[index] = cssText;
+          } else {
+            init.attributeNames.push("style");
+            init.attributeValues.push(cssText);
+          }
+        }
+      }
+      return;
+    }
+    rare.style?._syncDirtyStyleToElement(unwrapNativeDocument(document._native), this[NODE_ID]);
+  }
+
+  _materializePendingStyleCssText(): string | null {
+    const rare = this.#rare;
+    if (rare === null) {
+      return null;
+    }
+    rare.dirtyStyle = false;
+    const style = rare.style;
+    return style === null ? null : style._materializePendingCssText();
   }
 
   focus(options?: FocusOptions & { focusVisible?: boolean }): void {
@@ -517,7 +579,11 @@ export class Element extends Node {
 
   get innerHTML(): string {
     flushPendingElementInit(this);
-    return this[NODE_DOCUMENT]._native.serializeChildren(this[NODE_ID]);
+    const document = this[NODE_DOCUMENT];
+    if (document._hasDirtyStyles()) {
+      document._flushDirtyStyles();
+    }
+    return document._native.serializeChildren(this[NODE_ID]);
   }
 
   set innerHTML(value: string) {
@@ -537,6 +603,9 @@ export class Element extends Node {
   #setInnerHTML(value: string): void {
     const html = markupFromNullable(value);
     flushPendingElementInit(this);
+    if (this[NODE_DOCUMENT]._hasDirtyStyles()) {
+      this[NODE_DOCUMENT]._flushDirtyStyles();
+    }
     blurRemovedFocusInChildren(this);
     // The parser takes the context's namespace from the store, except another namespace's
     // URI, which only the document keeps.
@@ -606,7 +675,14 @@ export class Element extends Node {
 
   get outerHTML(): string {
     flushPendingElementInit(this);
-    return this[NODE_DOCUMENT]._native.serializeNode(this[NODE_ID]);
+    if (this.#rare !== null && this.#rare.dirtyStyle) {
+      this._flushDirtyStyle();
+    }
+    const document = this[NODE_DOCUMENT];
+    if (document._hasDirtyStyles()) {
+      document._flushDirtyStyles();
+    }
+    return document._native.serializeNode(this[NODE_ID]);
   }
 
   set outerHTML(value: string) {
@@ -737,7 +813,18 @@ export class Element extends Node {
 
   get style(): CSSStyleDeclaration {
     const rare = (this.#rare ??= createElementRareData());
-    rare.style ??= new CSSStyleDeclaration(getAttributeOf(this, "style") ?? "", this);
+    if (rare.style === null) {
+      let initial = "";
+      if (this[PENDING_INIT] !== null) {
+        initial = pendingElementAttribute(this, "style") ?? "";
+      } else {
+        const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
+        if (flags === undefined || (flags & FLAG_HAS_STYLE_ATTR) !== 0) {
+          initial = getAttributeOf(this, "style") ?? "";
+        }
+      }
+      rare.style = new CSSStyleDeclaration(initial, this);
+    }
     return rare.style;
   }
 
@@ -1094,7 +1181,11 @@ export class Element extends Node {
     }
     let normalizedName: string;
     let knownLowercase = false;
-    if (typeof name === "string" && !exactAttributeName && validLowercaseAttributeNames.has(name)) {
+    let meta =
+      typeof name === "string" && !exactAttributeName
+        ? (validLowercaseAttributeNames.get(name) ?? 0)
+        : 0;
+    if (meta !== 0) {
       normalizedName = name;
       knownLowercase = true;
     } else {
@@ -1103,30 +1194,31 @@ export class Element extends Node {
       if (
         typeof name === "string" &&
         normalizedName === name &&
-        lowercaseAttributeNames.has(name)
+        lowercaseAttributeNames.has(name) &&
+        !nonAsciiPattern.test(name)
       ) {
-        if (validLowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
-          validLowercaseAttributeNames.clear();
-        }
-        validLowercaseAttributeNames.add(name);
+        meta = cacheValidLowercaseAttributeName(name);
         knownLowercase = true;
       }
     }
+    const specialSet = meta === 0 || (meta & ATTR_META_SPECIAL_SET) !== 0;
     const shouldSyncFormNames =
+      specialSet &&
       (normalizedName === "id" || normalizedName === "name") &&
-      this instanceof HTMLElement &&
       isFormAssociatedElement(this);
     const stringValue = toDOMString(value);
     if (
+      specialSet &&
       normalizedName === "sandbox" &&
       this instanceof HTMLElement &&
       this.localName === "iframe"
     ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
     }
-    const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
+    const windowNameFromAttribute =
+      specialSet && normalizedName === "name" && exposesWindowName(this);
     const shouldSyncWindowName =
-      (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
+      specialSet && (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
     const document = this[NODE_DOCUMENT];
     const hasObservers = hasAttributeMutationObservers(document);
     const hasCustomElements = document._hasCustomElementDefinitions();
@@ -1135,7 +1227,7 @@ export class Element extends Node {
     const customElementReacts =
       hasCustomElements && customElementReactsToAttribute(this, normalizedName);
     if (
-      (hasAnyStoredAttributeNodes || normalizedName.charCodeAt(0) === 120) &&
+      (hasAnyStoredAttributeNodes || (specialSet && normalizedName.charCodeAt(0) === 120)) &&
       !suppressedAttributeNodeSync.has(this)
     ) {
       const inferredNamespace = inferredAttributeNamespace(normalizedName);
@@ -1143,63 +1235,122 @@ export class Element extends Node {
         setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
       }
     }
+    const needsChangeStep =
+      meta === 0 ||
+      (meta & ATTR_META_HAS_CHANGE_STEP) !== 0 ||
+      ((meta & ATTR_META_IS_ARIA) !== 0 && hasAnyAriaReferenceStates);
     // An element without a parent, children or shadow root defers its init, as no selector
     // run from another node reaches it; one with a pending init has none of them. The reads
     // come from the tree-link mirror, without a napi call when it answers. Observers of
     // other nodes can't see a parentless element, so it defers with them too.
+    const id = this[NODE_ID];
+    const hasPending = this[PENDING_INIT] !== null;
+    const isIsolated =
+      hasPending ||
+      ((this.#rare === null || this.#rare.shadowRoot === null) &&
+        (document._links.isIsolated(id) ?? nodeIsIsolated.call(this)));
     const deferred =
-      !hasCustomElements &&
-      (this[PENDING_INIT] !== null || this._isIsolated()) &&
-      !(hasObservers && mayObserveParentlessNode(this));
-    if (deferred || (!hasObservers && !customElementReacts)) {
-      if (deferred) {
-        setPendingElementAttribute(this, normalizedName, stringValue);
-        if (normalizedName === "style") {
-          this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-        }
-        // A deferred element has no parent, so it is not rendered and asking costs a napi call.
-        document._bumpMutationVersion(false, false);
-        runAttributeChangeSteps(this, normalizedName);
-        return;
+      !hasCustomElements && isIsolated && !(hasObservers && mayObserveParentlessNode(this));
+    if (!deferred && (hasObservers || customElementReacts)) {
+      this.#setAttributeObserved(
+        document,
+        id,
+        normalizedName,
+        stringValue,
+        knownLowercase,
+        specialSet,
+        needsChangeStep,
+        shouldSyncWindowName,
+        windowNameFromAttribute,
+        shouldSyncFormNames,
+        hasPending,
+        hasObservers,
+        customElementReacts
+      );
+      return;
+    }
+    if (deferred) {
+      if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
+        this.#rare.dirtyStyle = false;
+        document._unnoteDirtyStyleElement(this);
       }
-      flushPendingElementInit(this);
-      const changed = document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
-      if (changed !== false) {
-        if (normalizedName === "style") {
-          this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-        }
-        const styleRelevant = styleRelevantAttribute(normalizedName, this, knownLowercase);
-        const connected = styleRelevant || shouldSyncWindowName ? this.isConnected : false;
-        // An element without a parent (one with children, which doesn't defer) isn't rendered;
-        // the mirror says so without the napi call behind getRootNode().
-        document._bumpMutationVersion(
-          styleRelevant &&
-            (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
-          false
-        );
+      setPendingElementAttribute(this, normalizedName, stringValue);
+      if (specialSet && normalizedName === "style") {
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      }
+      // A deferred element has no parent, so it is not rendered and asking costs a napi call.
+      document._bumpMutationVersion(false, false);
+      if (needsChangeStep) {
         runAttributeChangeSteps(this, normalizedName);
-        if (shouldSyncWindowName && connected) {
-          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-        }
-        if (shouldSyncFormNames) {
-          syncAssociatedFormNamedProperties(this);
-        }
-      } else {
-        // An unchanged write still clears explicit ARIA element references, restarts img
-        // loading, and restores window/form named properties if a shadowing expando was deleted.
-        runAttributeChangeSteps(this, normalizedName);
-        if (shouldSyncWindowName && this.isConnected) {
-          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-        }
-        if (shouldSyncFormNames) {
-          document._bumpMutationVersion(false, false);
-          syncAssociatedFormNamedProperties(this);
-        }
       }
       return;
     }
+    if (hasPending) {
+      flushPendingElementInit(this);
+    }
+    if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
+      this._flushDirtyStyle();
+    }
+    const changed = document._native.setAttribute(id, normalizedName, stringValue);
+    if (changed !== false) {
+      if (specialSet && normalizedName === "style") {
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      }
+      const styleRelevant = styleRelevantAttribute(normalizedName, this, knownLowercase);
+      const connected = styleRelevant || shouldSyncWindowName ? this.isConnected : false;
+      // An element without a parent (one with children, which doesn't defer) isn't rendered;
+      // the mirror says so without the napi call behind getRootNode().
+      document._bumpMutationVersion(
+        styleRelevant &&
+          (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
+        false
+      );
+      if (needsChangeStep) {
+        runAttributeChangeSteps(this, normalizedName);
+      }
+      if (shouldSyncWindowName && connected) {
+        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      }
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
+      }
+    } else {
+      // An unchanged write still clears explicit ARIA element references, restarts img
+      // loading, and restores window/form named properties if a shadowing expando was deleted.
+      if (needsChangeStep) {
+        runAttributeChangeSteps(this, normalizedName);
+      }
+      if (shouldSyncWindowName && this.isConnected) {
+        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      }
+      if (shouldSyncFormNames) {
+        document._bumpMutationVersion(false, false);
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
+      }
+    }
+  }
 
-    flushPendingElementInit(this);
+  #setAttributeObserved(
+    document: Document,
+    id: NodeId,
+    normalizedName: string,
+    stringValue: string,
+    knownLowercase: boolean,
+    specialSet: boolean,
+    needsChangeStep: boolean,
+    shouldSyncWindowName: boolean,
+    windowNameFromAttribute: boolean,
+    shouldSyncFormNames: boolean,
+    hasPending: boolean,
+    hasObservers: boolean,
+    customElementReacts: boolean
+  ): void {
+    if (hasPending) {
+      flushPendingElementInit(this);
+    }
+    if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
+      this._flushDirtyStyle();
+    }
     // Read the old value only for a custom element callback or an observer
     // that asked for it; decide which observers are interested before the
     // change, as the DOM queues their records.
@@ -1208,9 +1359,9 @@ export class Element extends Node {
       customElementReacts || mutationPlan?.needsOldValue
         ? getAttributeOf(this, normalizedName)
         : null;
-    const changed = document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
+    const changed = document._native.setAttribute(id, normalizedName, stringValue);
     if (changed !== false) {
-      if (normalizedName === "style") {
+      if (specialSet && normalizedName === "style") {
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       }
       document._bumpMutationVersion(
@@ -1218,21 +1369,25 @@ export class Element extends Node {
           document._isRenderedForStyle(this),
         false
       );
-      runAttributeChangeSteps(this, normalizedName);
+      if (needsChangeStep) {
+        runAttributeChangeSteps(this, normalizedName);
+      }
       if (shouldSyncWindowName && this.isConnected) {
         document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this);
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
       }
     } else {
-      runAttributeChangeSteps(this, normalizedName);
+      if (needsChangeStep) {
+        runAttributeChangeSteps(this, normalizedName);
+      }
       if (shouldSyncWindowName && this.isConnected) {
         document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
         document._bumpMutationVersion(false, false);
-        syncAssociatedFormNamedProperties(this);
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
       }
     }
     if (customElementReacts) {
@@ -1247,6 +1402,27 @@ export class Element extends Node {
     if (arguments.length === 0) {
       requireArguments(0, 1, "getAttribute", "Element");
     }
+    if (typeof name === "string" && !exactAttributeName) {
+      const meta = validLowercaseAttributeNames.get(name);
+      if (meta !== undefined) {
+        if (this[PENDING_INIT] !== null) {
+          const pendingValue = pendingElementAttribute(this, name);
+          if (pendingValue !== undefined) {
+            return pendingValue;
+          }
+        }
+        if (name === "style" && this.#rare?.dirtyStyle) {
+          this._flushDirtyStyle();
+        }
+        const document = this[NODE_DOCUMENT];
+        const id = this[NODE_ID];
+        const flags = document._links.flags(id);
+        if (flags !== undefined && (flags & ((meta & ATTR_BLOOM_SHIFTED_MASK) << 8)) === 0) {
+          return null;
+        }
+        return document._native.getAttribute(id, name);
+      }
+    }
     const normalizedName = this.#normalizeAttributeName(name);
     if (this[PENDING_INIT] !== null) {
       const pendingValue = pendingElementAttribute(this, normalizedName);
@@ -1254,18 +1430,29 @@ export class Element extends Node {
         return pendingValue;
       }
     }
+    if (normalizedName === "style" && this.#rare?.dirtyStyle) {
+      this._flushDirtyStyle();
+    }
     return this[NODE_DOCUMENT]._native.getAttribute(this[NODE_ID], normalizedName);
   }
 
   /**
-   * Fused inline-style write for `CSSStyleDeclaration.#setProperty`: writes directly to
-   * native-core without a `cssText` string round-trip or second N-API call on the common
-   * connected path (no observers, no custom-element reactions, no Attr node, not deferred).
+   * Deferred / fused inline-style write for `CSSStyleDeclaration.#setProperty`: avoids
+   * serializing `cssText` on every sequential write for both isolated (`PENDING_INIT`) and
+   * connected/parentless elements, flushing lazily on style reads, serialization, or Stylo.
    * Returns -1 to fall back to `setPropertyCssText`, 0 if invalid/unchanged, 1 if written.
    */
   _setInlineStyleProperty(
     stylo: {
+      setProperty(name: string, value: string, important: boolean): number;
       setPropertyOnElement?(
+        document: unknown,
+        elementId: number,
+        name: string,
+        value: string,
+        important: boolean
+      ): number;
+      setPropertyDeferred?(
         document: unknown,
         elementId: number,
         name: string,
@@ -1277,22 +1464,106 @@ export class Element extends Node {
     text: string,
     important: boolean
   ): number {
-    if (typeof stylo.setPropertyOnElement !== "function") {
-      return -1;
-    }
     const document = this[NODE_DOCUMENT];
     if (
-      this[PENDING_INIT] !== null ||
-      hasAttributeMutationObservers(document) ||
       (hasAnyStoredAttributeNodes && elementAttributeNodes.has(this)) ||
-      (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style")) ||
-      this._isIsolated()
+      (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style"))
     ) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return -1;
+    }
+    const hasObservers = hasAttributeMutationObservers(document);
+    const id = this[NODE_ID];
+    const hasPending = this[PENDING_INIT] !== null;
+    const isIsolated =
+      hasPending ||
+      ((this.#rare === null || this.#rare.shadowRoot === null) &&
+        (document._links.isIsolated(id) ?? nodeIsIsolated.call(this)));
+    if (
+      isIsolated &&
+      !document._hasCustomElementDefinitions() &&
+      !(hasObservers && mayObserveParentlessNode(this))
+    ) {
+      const result = stylo.setProperty(property, text, important);
+      if (result !== 1) {
+        return 0;
+      }
+      if (runtimeStats.enabled) {
+        recordOperation("setAttribute");
+      }
+      if (!document._mayAnimate) {
+        if (property === "all") {
+          document._mayAnimate = true;
+        } else {
+          document._noteAnimationText(property);
+        }
+      }
+      markPendingElementStyleDirty(this);
+      (this.#rare ??= createElementRareData()).dirtyStyle = true;
+      document._bumpMutationVersion(false, false);
+      runAttributeChangeSteps(this, "style");
+      return 1;
+    }
+    if (hasPending) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return -1;
+    }
+    const mutationPlan = hasObservers ? planAttributeMutation(this, "style") : null;
+    if (mutationPlan?.needsOldValue) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return -1;
+    }
+    if (typeof stylo.setPropertyDeferred === "function") {
+      const parentId = document._links.read(id, LINK_PARENT);
+      const connected = parentId === null ? false : this.isConnected;
+      if (connected || parentId === null) {
+        const result = stylo.setPropertyDeferred(
+          unwrapNativeDocument(document._native),
+          id,
+          property,
+          text,
+          important
+        );
+        if (result === 0) {
+          return 0;
+        }
+        if (runtimeStats.enabled) {
+          recordNativeCall("setAttribute");
+          recordOperation("setAttribute");
+        }
+        if (result === 2 && !document._mayAnimate) {
+          document._mayAnimate = true;
+        }
+        const rare = (this.#rare ??= createElementRareData());
+        if (!rare.dirtyStyle) {
+          rare.dirtyStyle = true;
+          if (connected) {
+            document._noteDirtyStyleElement(this);
+          }
+        }
+        document._bumpMutationVersion(connected, false);
+        runAttributeChangeSteps(this, "style");
+        if (mutationPlan) {
+          deliverAttributeMutation(mutationPlan, this, "style", null);
+        }
+        return 1;
+      }
+    }
+    if (mutationPlan || typeof stylo.setPropertyOnElement !== "function") {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
       return -1;
     }
     const result = stylo.setPropertyOnElement(
-      document._native,
-      this[NODE_ID],
+      unwrapNativeDocument(document._native),
+      id,
       property,
       text,
       important
@@ -1300,7 +1571,12 @@ export class Element extends Node {
     if (result === 0) {
       return 0;
     }
+    if (this.#rare?.dirtyStyle) {
+      this.#rare.dirtyStyle = false;
+      document._unnoteDirtyStyleElement(this);
+    }
     if (runtimeStats.enabled) {
+      recordNativeCall("setAttribute");
       recordOperation("setAttribute");
     }
     if (result === 2 && !document._mayAnimate) {
@@ -1316,12 +1592,111 @@ export class Element extends Node {
   }
 
   /**
+   * Deferred inline-style removal for `CSSStyleDeclaration.#removeProperty`.
+   * Returns `undefined` to fall back, `null` when absent/unchanged, or the removed string.
+   */
+  _removeInlineStyleProperty(
+    stylo: {
+      removePropertyIfPresent?(name: string): string | null;
+      removePropertyDeferred?(document: unknown, elementId: number, name: string): string | null;
+    },
+    property: string
+  ): string | null | undefined {
+    const document = this[NODE_DOCUMENT];
+    if (
+      (hasAnyStoredAttributeNodes && elementAttributeNodes.has(this)) ||
+      (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style"))
+    ) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return undefined;
+    }
+    const hasObservers = hasAttributeMutationObservers(document);
+    const id = this[NODE_ID];
+    const hasPending = this[PENDING_INIT] !== null;
+    const isIsolated =
+      hasPending ||
+      ((this.#rare === null || this.#rare.shadowRoot === null) &&
+        (document._links.isIsolated(id) ?? nodeIsIsolated.call(this)));
+    if (
+      isIsolated &&
+      !document._hasCustomElementDefinitions() &&
+      !(hasObservers && mayObserveParentlessNode(this)) &&
+      typeof stylo.removePropertyIfPresent === "function"
+    ) {
+      const removed = stylo.removePropertyIfPresent(property);
+      if (removed === null) {
+        return null;
+      }
+      if (runtimeStats.enabled) {
+        recordOperation("setAttribute");
+      }
+      markPendingElementStyleDirty(this);
+      (this.#rare ??= createElementRareData()).dirtyStyle = true;
+      document._bumpMutationVersion(false, false);
+      runAttributeChangeSteps(this, "style");
+      return removed;
+    }
+    if (hasPending || typeof stylo.removePropertyDeferred !== "function") {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return undefined;
+    }
+    const mutationPlan = hasObservers ? planAttributeMutation(this, "style") : null;
+    if (mutationPlan?.needsOldValue) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return undefined;
+    }
+    const parentId = document._links.read(id, LINK_PARENT);
+    const connected = parentId === null ? false : this.isConnected;
+    if (!connected && parentId !== null) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      return undefined;
+    }
+    const removed = stylo.removePropertyDeferred(
+      unwrapNativeDocument(document._native),
+      id,
+      property
+    );
+    if (removed === null) {
+      return null;
+    }
+    if (runtimeStats.enabled) {
+      recordNativeCall("setAttribute");
+      recordOperation("setAttribute");
+    }
+    const rare = (this.#rare ??= createElementRareData());
+    if (!rare.dirtyStyle) {
+      rare.dirtyStyle = true;
+      if (connected) {
+        document._noteDirtyStyleElement(this);
+      }
+    }
+    document._bumpMutationVersion(connected, false);
+    runAttributeChangeSteps(this, "style");
+    if (mutationPlan) {
+      deliverAttributeMutation(mutationPlan, this, "style", null);
+    }
+    return removed;
+  }
+
+  /**
    * Fast path for `CSSStyleDeclaration.#syncText`: writes the already-serialized `"style"`
    * attribute directly without re-validating the name, checking form/window names, or
    * syncing back into `this.#rare.style`.
    */
   _setStyleAttributeFromDeclaration(cssText: string): void {
     const document = this[NODE_DOCUMENT];
+    if (this.#rare?.dirtyStyle) {
+      this.#rare.dirtyStyle = false;
+      document._unnoteDirtyStyleElement(this);
+    }
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
     }
@@ -1613,7 +1988,19 @@ export class Element extends Node {
   }
 
   hasAttribute(name: string): boolean {
-    const normalizedName = this.#normalizeAttributeName(name);
+    let normalizedName: string;
+    let meta = 0;
+    if (typeof name === "string" && !exactAttributeName) {
+      const cachedMeta = validLowercaseAttributeNames.get(name);
+      if (cachedMeta !== undefined) {
+        normalizedName = name;
+        meta = cachedMeta;
+      } else {
+        normalizedName = this.#normalizeAttributeName(name);
+      }
+    } else {
+      normalizedName = this.#normalizeAttributeName(name);
+    }
     if (this[PENDING_INIT] !== null) {
       const pendingValue = pendingElementAttribute(this, normalizedName);
       if (pendingValue !== undefined) {
@@ -1621,16 +2008,20 @@ export class Element extends Node {
       }
     }
     const document = this[NODE_DOCUMENT];
-    const flags = document._links.flags(this[NODE_ID]);
-    if (
-      flags !== undefined &&
-      ((flags & FLAG_HAS_ATTRIBUTES) === 0 ||
-        (normalizedName === "disabled" && (flags & FLAG_HAS_DISABLED_ATTR) === 0))
-    ) {
-      return false;
+    const id = this[NODE_ID];
+    const flags = document._links.flags(id);
+    if (flags !== undefined) {
+      if (
+        (flags & FLAG_HAS_ATTRIBUTES) === 0 ||
+        (meta !== 0 && (flags & ((meta & ATTR_BLOOM_SHIFTED_MASK) << 8)) === 0) ||
+        (normalizedName === "disabled" && (flags & FLAG_HAS_DISABLED_ATTR) === 0) ||
+        (normalizedName === "style" && (flags & FLAG_HAS_STYLE_ATTR) === 0)
+      ) {
+        return false;
+      }
     }
     // Native answers without making the value a string.
-    return document._native.hasAttribute(this[NODE_ID], normalizedName);
+    return document._native.hasAttribute(id, normalizedName);
   }
 
   hasAttributes(): boolean {
@@ -1743,6 +2134,13 @@ export class Element extends Node {
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
+      if (
+        this.#rare?.dirtyStyle &&
+        normalizedSelector.includes("[") &&
+        /style/i.test(normalizedSelector)
+      ) {
+        this._flushDirtyStyle();
+      }
       return this[NODE_DOCUMENT]._matchesSelector(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
@@ -1770,13 +2168,23 @@ export class Element extends Node {
   }
 
   removeAttribute(name: string): void {
-    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+    const len = typeof name === "string" ? name.length : 0;
+    if (
+      len === 4 &&
+      (name === "type" || ((name.charCodeAt(0) | 32) === 116 && asciiLowercase(name) === "type")) &&
+      this instanceof HTMLInputElement
+    ) {
       const previousType = canonicalInputType(this);
       this.#removeAttribute(name);
       applyInputTypeChange(this, previousType);
       return;
     }
-    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+    if (
+      len === 7 &&
+      (name === "popover" ||
+        ((name.charCodeAt(0) | 32) === 112 && asciiLowercase(name) === "popover")) &&
+      this instanceof HTMLElement
+    ) {
       const oldValue = getAttributeOf(this, "popover");
       this.#removeAttribute(name);
       popoverAttributeChanged(this, oldValue);
@@ -1792,54 +2200,101 @@ export class Element extends Node {
     if (runtimeStats.enabled) {
       recordOperation("removeAttribute");
     }
-    const normalizedName = this.#normalizeAttributeName(name);
+    let normalizedName: string;
+    let knownLowercase = false;
+    let meta = 0;
+    if (typeof name === "string" && !exactAttributeName) {
+      const cachedMeta = validLowercaseAttributeNames.get(name);
+      if (cachedMeta !== undefined) {
+        normalizedName = name;
+        knownLowercase = true;
+        meta = cachedMeta;
+      } else {
+        normalizedName = this.#normalizeAttributeName(name);
+      }
+    } else {
+      normalizedName = this.#normalizeAttributeName(name);
+    }
+    const document = this[NODE_DOCUMENT];
+    const id = this[NODE_ID];
+    const hasPending = this[PENDING_INIT] !== null;
+    // Fast-path no-op: when the element has no pending attributes and LinkMirror's flags /
+    // 8-bit attribute Bloom filter prove the attribute is absent, skip all N-API calls.
+    if (!hasPending) {
+      const flags = document._links.flags(id);
+      if (
+        flags !== undefined &&
+        ((flags & FLAG_HAS_ATTRIBUTES) === 0 ||
+          (meta !== 0 && (flags & ((meta & ATTR_BLOOM_SHIFTED_MASK) << 8)) === 0))
+      ) {
+        return;
+      }
+    }
     const shouldSyncFormNames =
       (normalizedName === "id" || normalizedName === "name" || normalizedName === "form") &&
-      this instanceof HTMLElement &&
       isFormAssociatedElement(this);
-    // Observers and custom elements see the old value; otherwise only whether there was one
-    // matters, which native answers without making the value a string.
-    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
-    const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
+    const hasObservers = hasAttributeMutationObservers(document);
+    const hasCustomElements = document._hasCustomElementDefinitions();
     const customElementReacts =
       hasCustomElements && customElementReactsToAttribute(this, normalizedName);
-    const oldValue =
-      hasObservers || customElementReacts ? getAttributeOf(this, normalizedName) : null;
-    if (
-      oldValue === null &&
-      (hasObservers || customElementReacts || !hasAttributeOf(this, normalizedName))
-    ) {
-      return;
+    let oldValue: string | null = null;
+    if (hasObservers || customElementReacts) {
+      oldValue = getAttributeOf(this, normalizedName);
+      if (oldValue === null) {
+        return;
+      }
     }
-    if (!suppressedAttributeNodeSync.has(this)) {
-      detachStoredAttributeNodesByName(this, normalizedName);
+    if (normalizedName === "style" && this.#rare?.dirtyStyle) {
+      this.#rare.dirtyStyle = false;
+      document._unnoteDirtyStyleElement(this);
     }
     if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
+      if (!hasObservers && !customElementReacts && !hasAttributeOf(this, normalizedName)) {
+        return;
+      }
+      if (hasAnyStoredAttributeNodes && !suppressedAttributeNodeSync.has(this)) {
+        detachStoredAttributeNodesByName(this, normalizedName);
+      }
       // Removals aren't deferred: a removed attribute set again goes last (Chromium and
       // the DOM Standard), which a pending entry kept in place can't express.
       removePendingElementAttribute(this, normalizedName);
-      this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
-      this.#syncStyleObjectFromAttribute(normalizedName, null);
+      document._native.removeAttribute(id, normalizedName);
+      if (normalizedName === "style") {
+        this.#syncStyleObjectFromAttribute(normalizedName, null);
+      }
       // Not rendered: a deferred element has no parent.
-      this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
+      document._bumpMutationVersion(false, false);
       runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this);
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
       }
       return;
     }
-    flushPendingElementInit(this);
-    this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
-    this.#syncStyleObjectFromAttribute(normalizedName, null);
-    this[NODE_DOCUMENT]._bumpMutationVersion(
-      styleRelevantAttribute(normalizedName, this) && this[NODE_DOCUMENT]._isRenderedForStyle(this),
+    if (hasPending) {
+      flushPendingElementInit(this);
+    }
+    const removed = document._native.removeAttribute(id, normalizedName);
+    if (removed === false) {
+      return;
+    }
+    if (hasAnyStoredAttributeNodes && !suppressedAttributeNodeSync.has(this)) {
+      detachStoredAttributeNodesByName(this, normalizedName);
+    }
+    if (normalizedName === "style") {
+      this.#syncStyleObjectFromAttribute(normalizedName, null);
+    }
+    document._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this, knownLowercase) &&
+        document._isRenderedForStyle(this),
       false
     );
     runAttributeChangeSteps(this, normalizedName);
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
     }
-    notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+    if (customElementReacts) {
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+    }
     if (hasObservers) {
       const identity = removedAttributeIdentity;
       notifyMutation({
@@ -1880,6 +2335,13 @@ export class Element extends Node {
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", this);
     flushPendingElementInit(this);
+    if (
+      this.#rare?.dirtyStyle &&
+      normalizedSelector.includes("[") &&
+      /style/i.test(normalizedSelector)
+    ) {
+      this._flushDirtyStyle();
+    }
     let id: NodeId | null;
     try {
       id = this[NODE_DOCUMENT]._querySelector(this[NODE_ID], normalizedSelector);
@@ -1895,6 +2357,13 @@ export class Element extends Node {
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", this);
     flushPendingElementInit(this);
+    if (
+      this.#rare?.dirtyStyle &&
+      normalizedSelector.includes("[") &&
+      /style/i.test(normalizedSelector)
+    ) {
+      this._flushDirtyStyle();
+    }
     let result: NodeIdRange | readonly NodeId[];
     try {
       result = this[NODE_DOCUMENT]._querySelectorAllResult(this[NODE_ID], normalizedSelector);
@@ -1914,6 +2383,20 @@ export class Element extends Node {
     }
     flushPendingElementInit(this);
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
+    if (normalizedSelector.includes("[") && /style/i.test(normalizedSelector)) {
+      if (this.#rare?.dirtyStyle) {
+        this._flushDirtyStyle();
+      }
+      if (!this.isConnected) {
+        let cur: Node | null = this.parentNode;
+        while (cur instanceof Element) {
+          if (cur.#rare?.dirtyStyle) {
+            cur._flushDirtyStyle();
+          }
+          cur = cur.parentNode;
+        }
+      }
+    }
     let id: NodeId | null;
     try {
       id = this[NODE_DOCUMENT]._closest(this[NODE_ID], normalizedSelector);
@@ -2203,9 +2686,131 @@ const shadowHostNames = new Set([
 const nonAsciiPattern = /[\u0080-\uffff]/;
 /** Attribute names without ASCII uppercase, which every element keeps as they are; bounded. */
 const lowercaseAttributeNames = new Set<string>();
-/** Attribute names already verified both valid and ASCII-lowercase; bounded. */
-const validLowercaseAttributeNames = new Set<string>();
+// Packed metadata in `validLowercaseAttributeNames` (always fits 31-bit V8 SMI):
+// bits 16..23: 8-bit attribute-name Bloom bit (shifted left by 8 to align with FLAGS_SLOT bits 24..31)
+// bit 1: ATTR_META_SPECIAL_SET (id, name, sandbox, style, xml*)
+// bit 2: ATTR_META_HAS_CHANGE_STEP (src, srcset, sizes, crossorigin, referrerpolicy, loading, style, hidden, open, class, id, selected)
+// bit 3: ATTR_META_IS_ARIA (aria-*)
+const ATTR_BLOOM_SHIFTED_MASK = 0x00ff0000;
+const ATTR_META_SPECIAL_SET = 1 << 1;
+const ATTR_META_HAS_CHANGE_STEP = 1 << 2;
+const ATTR_META_IS_ARIA = 1 << 3;
+
+function computeAttrNameMeta(name: string): number {
+  const len = name.length;
+  let bit: number;
+  if (len === 0) {
+    bit = 0;
+  } else {
+    let h = len >>> 0;
+    h = (Math.imul(h, 31) + name.charCodeAt(0)) >>> 0;
+    h = (Math.imul(h, 31) + name.charCodeAt(len >>> 1)) >>> 0;
+    h = (Math.imul(h, 31) + name.charCodeAt(len - 1)) >>> 0;
+    bit = (h ^ (h >>> 3) ^ (h >>> 6)) & 7;
+  }
+  let meta = 1 << (16 + bit);
+  if (
+    name === "id" ||
+    name === "name" ||
+    name === "sandbox" ||
+    name === "style" ||
+    name.charCodeAt(0) === 120
+  ) {
+    meta |= ATTR_META_SPECIAL_SET;
+  }
+  if (
+    name === "src" ||
+    name === "srcset" ||
+    name === "sizes" ||
+    name === "crossorigin" ||
+    name === "referrerpolicy" ||
+    name === "loading" ||
+    name === "style" ||
+    name === "hidden" ||
+    name === "open" ||
+    name === "class" ||
+    name === "id" ||
+    name === "selected"
+  ) {
+    meta |= ATTR_META_HAS_CHANGE_STEP;
+  } else if (len > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
+    meta |= ATTR_META_IS_ARIA;
+  }
+  return meta;
+}
+
+/** Valid ASCII-lowercase attribute names mapped to their packed Bloom bit + metadata SMI; bounded. */
+const validLowercaseAttributeNames = new Map<string, number>();
 const LOWERCASE_ATTRIBUTE_NAME_LIMIT = 4096;
+
+function cacheValidLowercaseAttributeName(name: string): number {
+  if (validLowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
+    validLowercaseAttributeNames.clear();
+  }
+  const meta = computeAttrNameMeta(name);
+  validLowercaseAttributeNames.set(name, meta);
+  return meta;
+}
+
+// Wrapped in a function (not top-level): a top-level loop triggers V8 Sparkplug compilation
+// of the entire runtime bundle's top-level script (~260 KB retained code and ~4 ms cold CPU).
+function seedCommonAttributeNames(): void {
+  for (const common of [
+    "id",
+    "class",
+    "style",
+    "role",
+    "type",
+    "name",
+    "value",
+    "disabled",
+    "hidden",
+    "tabindex",
+    "dir",
+    "contenteditable",
+    "data-testid",
+    "data-state",
+    "data-disabled",
+    "data-orientation",
+    "data-highlighted",
+    "aria-label",
+    "aria-labelledby",
+    "aria-describedby",
+    "aria-hidden",
+    "aria-disabled",
+    "aria-expanded",
+    "aria-selected",
+    "aria-controls",
+    "aria-owns",
+    "aria-activedescendant",
+    "aria-checked",
+    "aria-current",
+    "aria-haspopup",
+    "aria-modal",
+    "aria-invalid",
+    "aria-required",
+    "for",
+    "href",
+    "src",
+    "alt",
+    "title",
+    "placeholder",
+    "readonly",
+    "required",
+    "checked",
+    "selected",
+    "multiple",
+    "slot",
+    "popover",
+    "open",
+    "inert",
+    "lang"
+  ]) {
+    lowercaseAttributeNames.add(common);
+    validLowercaseAttributeNames.set(common, computeAttrNameMeta(common));
+  }
+}
+seedCommonAttributeNames();
 
 captureAttributeMethods(Element.prototype);
 

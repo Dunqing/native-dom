@@ -15,6 +15,8 @@ export interface RuntimeStatsSnapshot {
 export const runtimeStats: RuntimeStatsSnapshot = createRuntimeStats(false);
 
 const nativeDocumentProxyCache = new WeakMap<object, NativeDocumentBinding>();
+const nativeDocumentTargetCache = new WeakMap<object, NativeDocumentBinding>();
+let hasInstrumentedNativeDocuments = false;
 
 export function resetRuntimeStats(enabled = true): RuntimeStatsSnapshot {
   Object.assign(runtimeStats, createRuntimeStats(enabled));
@@ -64,6 +66,12 @@ export function recordWrapperCreated(kind: string): void {
 
 export function prepareNativeDocument(native: NativeDocumentBinding): NativeDocumentBinding {
   return runtimeStats.enabled ? instrumentNativeDocument(native) : native;
+}
+
+export function unwrapNativeDocument(native: NativeDocumentBinding): NativeDocumentBinding {
+  return hasInstrumentedNativeDocuments
+    ? (nativeDocumentTargetCache.get(native as object) ?? native)
+    : native;
 }
 
 function createRuntimeStats(enabled: boolean): RuntimeStatsSnapshot {
@@ -122,5 +130,7 @@ function instrumentNativeDocument(native: NativeDocumentBinding): NativeDocument
     }
   }) as NativeDocumentBinding;
   nativeDocumentProxyCache.set(native as object, proxy);
+  nativeDocumentTargetCache.set(proxy as object, native);
+  hasInstrumentedNativeDocuments = true;
   return proxy;
 }

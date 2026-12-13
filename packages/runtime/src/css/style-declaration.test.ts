@@ -940,3 +940,108 @@ it("brand-checks computed declarations' methods as Chromium does", () => {
   revocable.revoke();
   expect(() => getPropertyValue.call(revocable.proxy, "display")).toThrow("Illegal invocation");
 });
+
+it("flushes deferred inline styles accurately across attributes, serialization, cloning, adoption, selectors, and overwrites", () => {
+  const window = new Window();
+  const { document } = window;
+
+  // Isolated (pending-init) element: sequential writes + removeProperty.
+  const isolated = document.createElement("div");
+  isolated.style.setProperty("--x", "10px");
+  isolated.style.color = "red";
+  isolated.style.backgroundColor = "blue";
+  expect(isolated.style.removeProperty("background-color")).toBe("blue");
+  expect(isolated.getAttribute("style")).toBe("--x: 10px; color: red;");
+
+  // Detached parent with children: deferred across detached insertBefore and flushed on read.
+  const container = document.createElement("section");
+  const box = document.createElement("div");
+  box.appendChild(document.createElement("span"));
+  box.style.left = "12px";
+  box.style.top = "24px";
+  container.insertBefore(box, null);
+  expect(box.matches('[style*="left: 12px"]')).toBe(true);
+  expect(container.querySelector('[style*="top: 24px"]')).toBe(box);
+  expect(box.firstElementChild!.closest('[style*="left: 12px"]')).toBe(box);
+  expect(container.innerHTML).toBe('<div style="left: 12px; top: 24px;"><span></span></div>');
+
+  // Connected element: deferred sequential writes, cloneNode, adoptNode, cssText & setAttribute overwrite.
+  document.body.appendChild(container);
+  box.style.position = "fixed";
+  box.style.zIndex = "5";
+  const clone = box.cloneNode(true) as HTMLElement;
+  expect(clone.getAttribute("style")).toContain("position: fixed");
+  expect(clone.getAttribute("style")).toContain("z-index: 5");
+
+  box.style.opacity = "0.5";
+  const otherDoc = document.implementation.createHTMLDocument("other");
+  const adopted = otherDoc.adoptNode(box);
+  expect(adopted.getAttribute("style")).toContain("opacity: 0.5");
+
+  const live = document.createElement("div");
+  document.body.appendChild(live);
+  live.style.color = "green";
+  live.style.cssText = "margin-top: 4px;";
+  expect(live.getAttribute("style")).toBe("margin-top: 4px;");
+  live.style.setProperty("padding-top", "8px");
+  live.setAttribute("style", "");
+  expect(live.getAttribute("style")).toBe("");
+  expect(live.style.getPropertyValue("padding-top")).toBe("");
+  live.style.color = "purple";
+  live.removeAttribute("style");
+  expect(live.getAttribute("style")).toBeNull();
+  expect(live.style.color).toBe("");
+});
+
+it("delivers MutationObserver records with and without attributeOldValue", async () => {
+  const window = new Window();
+  const { document } = window;
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+
+  const noOld: Array<{ attributeName: string | null; oldValue: string | null }> = [];
+  const obs1 = new window.MutationObserver((list) => {
+    for (const r of list) {
+      noOld.push({ attributeName: r.attributeName, oldValue: r.oldValue });
+    }
+  });
+  obs1.observe(document.body, { attributes: true, subtree: true });
+  el.style.color = "red";
+  el.style.top = "10px";
+  await Promise.resolve();
+  expect(noOld).toEqual([
+    { attributeName: "style", oldValue: null },
+    { attributeName: "style", oldValue: null }
+  ]);
+  expect(el.getAttribute("style")).toBe("color: red; top: 10px;");
+  obs1.disconnect();
+
+  const withOld: Array<{ attributeName: string | null; oldValue: string | null }> = [];
+  const obs2 = new window.MutationObserver((list) => {
+    for (const r of list) {
+      withOld.push({ attributeName: r.attributeName, oldValue: r.oldValue });
+    }
+  });
+  obs2.observe(el, { attributes: true, attributeOldValue: true });
+  el.style.left = "20px";
+  el.style.removeProperty("top");
+  await Promise.resolve();
+  expect(withOld).toEqual([
+    { attributeName: "style", oldValue: "color: red; top: 10px;" },
+    { attributeName: "style", oldValue: "color: red; top: 10px; left: 20px;" }
+  ]);
+  obs2.disconnect();
+
+  // Pending-init deferred style followed by observe({ attributeOldValue: true }) preserves oldValue.
+  const isolated = document.createElement("div");
+  isolated.style.color = "red";
+  expect(isolated.style.cssText).toBe("color: red;");
+  const obs3 = new window.MutationObserver(() => {});
+  obs3.observe(isolated, { attributes: true, attributeOldValue: true });
+  isolated.style.color = "red";
+  expect(obs3.takeRecords().length).toBe(0);
+  isolated.style.color = "blue";
+  isolated.style.removeProperty("color");
+  expect(obs3.takeRecords().map((r) => r.oldValue)).toEqual(["color: red;", "color: blue;"]);
+  obs3.disconnect();
+});

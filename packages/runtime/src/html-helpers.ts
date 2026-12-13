@@ -1,6 +1,7 @@
 import { getAttributeOf, removeAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { HTMLCollection } from "./collections.js";
 import type { Document, Element, HTMLElement } from "./index.js";
+import { PENDING_INIT } from "./internal-symbols.js";
 
 export function installIndexedCollectionAccessors(
   prototype: HTMLElement,
@@ -51,8 +52,13 @@ export function isContentEditableElement(element: Element): boolean {
   // designMode makes every element in the document editable, even under
   // contenteditable=false (Chromium 158).
   const document = element.ownerDocument;
-  if (document !== null && designModeDocuments.has(document) && element.isConnected) {
-    return true;
+  if (document !== null) {
+    if (designModeDocuments.has(document) && element.isConnected) {
+      return true;
+    }
+    if (element[PENDING_INIT] === null && document._links.mayHaveContentEditable() === false) {
+      return false;
+    }
   }
   let current: Element | null = element;
   while (current !== null && current.namespaceURI === "http://www.w3.org/1999/xhtml") {

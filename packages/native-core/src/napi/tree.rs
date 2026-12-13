@@ -751,9 +751,9 @@ impl NativeDocument {
         &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] name: StrArg,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         self.store
-            .remove_attribute(decode_node_id(element_id)?, name)
+            .remove_attribute_changed(decode_node_id(element_id)?, name)
             .map_err(to_napi_error)
     }
 

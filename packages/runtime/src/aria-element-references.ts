@@ -168,7 +168,7 @@ interface ElementReferenceState {
 }
 
 const elementReferenceStates = new WeakMap<object, Map<string, ElementReferenceState>>();
-let hasAnyAriaReferenceStates = false;
+export let hasAnyAriaReferenceStates = false;
 
 function stateFor(owner: object, property: string): ElementReferenceState {
   let states = elementReferenceStates.get(owner);

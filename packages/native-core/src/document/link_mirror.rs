@@ -44,6 +44,10 @@ const FLAGS_SLOT: usize = 7;
 // bit 17: element may set direction (non-HTML namespace, <bdi>, [dir], or inline style)
 // bit 18: element may set position (non-HTML namespace, <dialog>, [popover], or inline style)
 // bit 19: element may create a containing block via transform/translate/scale/rotate/perspective/filter/backdrop-filter/will-change/contain (non-HTML or inline style)
+// bit 20: element has a `style` attribute
+// bit 21: element may affect margin, padding, border, z-index, or scrollbar-gutter (non-HTML, UA-styled tag, presentational hint attr, or inline style)
+// bit 22: HTML element whose UA display is unconditionally `inline`
+// bits 24..=31: conservative 8-bit attribute-name Bloom filter
 pub(crate) const FLAG_HAS_ATTRIBUTES: u32 = 1 << 7;
 pub(crate) const FLAG_HAS_DISABLED_ATTR: u32 = 1 << 8;
 pub(crate) const FLAG_IS_ACTIVATION_TAG: u32 = 1 << 9;
@@ -57,9 +61,165 @@ pub(crate) const FLAG_MAY_AFFECT_ANIMATION: u32 = 1 << 16;
 pub(crate) const FLAG_MAY_AFFECT_DIRECTION: u32 = 1 << 17;
 pub(crate) const FLAG_MAY_AFFECT_POSITION: u32 = 1 << 18;
 pub(crate) const FLAG_MAY_AFFECT_CONTAINING_BLOCK: u32 = 1 << 19;
+pub(crate) const FLAG_HAS_STYLE_ATTR: u32 = 1 << 20;
+pub(crate) const FLAG_MAY_AFFECT_BOX_MISC: u32 = 1 << 21;
+pub(crate) const FLAG_UA_DISPLAY_INLINE: u32 = 1 << 22;
+
+const ALL_INLINE_STYLE_NODE_FLAGS: u32 = FLAG_MAY_AFFECT_VISIBILITY
+    | FLAG_MAY_AFFECT_POINTER_EVENTS
+    | FLAG_MAY_AFFECT_OPACITY
+    | FLAG_MAY_AFFECT_OVERFLOW
+    | FLAG_MAY_AFFECT_ANIMATION
+    | FLAG_MAY_AFFECT_DIRECTION
+    | FLAG_MAY_AFFECT_POSITION
+    | FLAG_MAY_AFFECT_CONTAINING_BLOCK
+    | FLAG_MAY_AFFECT_BOX_MISC;
+
+/// Conservative 8-bit attribute-name Bloom bit stored in bits 24..=31 of `FLAGS_SLOT`.
+/// Must match `attrBloomMask` in `packages/runtime/src/dom/element.ts` for ASCII names.
+#[inline]
+pub(crate) fn attr_bloom_mask(name: &str) -> u32 {
+    let bytes = name.as_bytes();
+    let len = bytes.len();
+    if len == 0 {
+        return 1 << 24;
+    }
+    let mut h = len as u32;
+    h = h.wrapping_mul(31).wrapping_add(bytes[0] as u32);
+    h = h.wrapping_mul(31).wrapping_add(bytes[len >> 1] as u32);
+    h = h.wrapping_mul(31).wrapping_add(bytes[len - 1] as u32);
+    let bit = (h ^ (h >> 3) ^ (h >> 6)) & 7;
+    1u32 << (24 + bit)
+}
+
+/// Maps a single CSS property name to conservative `(node_flags, may_animate)` for deferred
+/// inline style writes, avoiding a full `css_text` serialization and scan.
+#[inline]
+pub(crate) fn property_name_to_node_flags(name: &str) -> (u32, bool) {
+    let bytes = name.as_bytes();
+    if bytes.is_empty() || (bytes.len() >= 2 && bytes[0] == b'-' && bytes[1] == b'-') {
+        return (0, false);
+    }
+    let trimmed = if bytes.len() > 8 && bytes[..8].eq_ignore_ascii_case(b"-webkit-") {
+        &name[8..]
+    } else {
+        name
+    };
+    let b = trimmed.as_bytes();
+    if b.is_empty() {
+        return (0, false);
+    }
+    match b[0] | 0x20 {
+        b'a' => {
+            if trimmed.eq_ignore_ascii_case("all") {
+                return (ALL_INLINE_STYLE_NODE_FLAGS, true);
+            }
+            if b.len() >= 9 && b[..9].eq_ignore_ascii_case(b"animation") {
+                return (FLAG_MAY_AFFECT_ANIMATION, true);
+            }
+        }
+        b'b' => {
+            if b.len() >= 6 && b[..6].eq_ignore_ascii_case(b"border") {
+                return (FLAG_MAY_AFFECT_BOX_MISC, false);
+            }
+            if trimmed.eq_ignore_ascii_case("backdrop-filter") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'c' => {
+            if trimmed.eq_ignore_ascii_case("content-visibility") {
+                return (FLAG_MAY_AFFECT_VISIBILITY, false);
+            }
+            if b.len() >= 7 && b[..7].eq_ignore_ascii_case(b"contain") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'd' => {
+            if trimmed.eq_ignore_ascii_case("display") {
+                return (FLAG_MAY_AFFECT_VISIBILITY, false);
+            }
+            if trimmed.eq_ignore_ascii_case("direction") {
+                return (FLAG_MAY_AFFECT_DIRECTION, false);
+            }
+        }
+        b'f' => {
+            if trimmed.eq_ignore_ascii_case("filter") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'm' => {
+            if b.len() >= 6 && b[..6].eq_ignore_ascii_case(b"margin") {
+                return (FLAG_MAY_AFFECT_BOX_MISC, false);
+            }
+        }
+        b'o' => {
+            if trimmed.eq_ignore_ascii_case("opacity") {
+                return (FLAG_MAY_AFFECT_OPACITY, false);
+            }
+            if b.len() >= 8 && b[..8].eq_ignore_ascii_case(b"overflow") {
+                return (FLAG_MAY_AFFECT_OVERFLOW, false);
+            }
+        }
+        b'p' => {
+            if trimmed.eq_ignore_ascii_case("position") {
+                return (FLAG_MAY_AFFECT_POSITION, false);
+            }
+            if trimmed.eq_ignore_ascii_case("pointer-events") {
+                return (FLAG_MAY_AFFECT_POINTER_EVENTS, false);
+            }
+            if b.len() >= 7 && b[..7].eq_ignore_ascii_case(b"padding") {
+                return (FLAG_MAY_AFFECT_BOX_MISC, false);
+            }
+            if b.len() >= 11 && b[..11].eq_ignore_ascii_case(b"perspective") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'r' => {
+            if trimmed.eq_ignore_ascii_case("rotate") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b's' => {
+            if trimmed.eq_ignore_ascii_case("scale") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+            if b.len() >= 9 && b[..9].eq_ignore_ascii_case(b"scrollbar") {
+                return (FLAG_MAY_AFFECT_BOX_MISC, false);
+            }
+        }
+        b't' => {
+            if b.len() >= 10 && b[..10].eq_ignore_ascii_case(b"transition") {
+                return (FLAG_MAY_AFFECT_ANIMATION, true);
+            }
+            if b.len() >= 9
+                && (b[..9].eq_ignore_ascii_case(b"transform")
+                    || b[..9].eq_ignore_ascii_case(b"translate"))
+            {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'v' => {
+            if trimmed.eq_ignore_ascii_case("visibility") {
+                return (FLAG_MAY_AFFECT_VISIBILITY, false);
+            }
+        }
+        b'w' => {
+            if trimmed.eq_ignore_ascii_case("will-change") {
+                return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
+            }
+        }
+        b'z' => {
+            if trimmed.eq_ignore_ascii_case("z-index") {
+                return (FLAG_MAY_AFFECT_BOX_MISC, false);
+            }
+        }
+        _ => {}
+    }
+    (0, false)
+}
 
 /// Word indices in the document status chunk (`DocumentStore::status_chunk`).
-pub(crate) const STATUS_WORDS: usize = 9;
+pub(crate) const STATUS_WORDS: usize = 11;
 pub(crate) const STATUS_MAY_HAVE_CHECKED: usize = 0;
 pub(crate) const STATUS_MAY_HAVE_EVENT_HANDLERS: usize = 1;
 pub(crate) const STATUS_MAY_HAVE_DISABLED: usize = 2;
@@ -69,6 +229,8 @@ pub(crate) const STATUS_HAS_SHEET_OWNERS: usize = 5;
 pub(crate) const STATUS_SWEEP_DUE: usize = 6;
 pub(crate) const STATUS_MAY_ANIMATE: usize = 7;
 pub(crate) const STATUS_SHEET_CAPABILITIES: usize = 8;
+pub(crate) const STATUS_MAY_HAVE_CONTENTEDITABLE: usize = 9;
+pub(crate) const STATUS_SHEET_OWNER_TREE_EPOCH: usize = 10;
 
 /// Bit flags in `STATUS_SHEET_CAPABILITIES`.
 pub(crate) const SHEET_CAP_MAY_HIDE: u32 = 1 << 0;
@@ -80,6 +242,8 @@ pub(crate) const SHEET_CAP_MAY_OVERFLOW: u32 = 1 << 5;
 pub(crate) const SHEET_CAP_MAY_DIRECTION: u32 = 1 << 6;
 pub(crate) const SHEET_CAP_MAY_POSITION: u32 = 1 << 7;
 pub(crate) const SHEET_CAP_MAY_CONTAINING_BLOCK: u32 = 1 << 8;
+pub(crate) const SHEET_CAP_MAY_BOX_MISC: u32 = 1 << 9;
+pub(crate) const SHEET_CAP_MAY_FLOAT: u32 = 1 << 10;
 pub(crate) const SHEET_CAP_ALL_STYLE_PROPS: u32 = SHEET_CAP_MAY_HIDE
     | SHEET_CAP_MAY_ANIMATE
     | SHEET_CAP_MAY_POINTER_EVENTS
@@ -87,7 +251,9 @@ pub(crate) const SHEET_CAP_ALL_STYLE_PROPS: u32 = SHEET_CAP_MAY_HIDE
     | SHEET_CAP_MAY_OVERFLOW
     | SHEET_CAP_MAY_DIRECTION
     | SHEET_CAP_MAY_POSITION
-    | SHEET_CAP_MAY_CONTAINING_BLOCK;
+    | SHEET_CAP_MAY_CONTAINING_BLOCK
+    | SHEET_CAP_MAY_BOX_MISC
+    | SHEET_CAP_MAY_FLOAT;
 
 /// One chunk's memory, freed when the store and every typed array over it are gone.
 pub struct LinkChunk {
@@ -230,6 +396,15 @@ impl LinkMirror {
     pub(crate) fn write_flags(&self, index: usize, flags: u32) {
         if let Some(chunk) = self.chunk_for(index) {
             chunk.write((index % LINK_CHUNK_NODES) * LINK_SLOTS + FLAGS_SLOT, flags);
+        }
+    }
+
+    pub(crate) fn or_flags(&self, index: usize, bits: u32) {
+        if bits != 0 {
+            if let Some(chunk) = self.chunk_for(index) {
+                let slot = (index % LINK_CHUNK_NODES) * LINK_SLOTS + FLAGS_SLOT;
+                chunk.write(slot, chunk.read(slot) | bits);
+            }
         }
     }
 
@@ -418,6 +593,11 @@ pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
                     && bytes[i..i + 11].eq_ignore_ascii_case(b"perspective")
                 {
                     caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                } else if caps & SHEET_CAP_MAY_BOX_MISC == 0
+                    && len >= i + 7
+                    && bytes[i..i + 7].eq_ignore_ascii_case(b"padding")
+                {
+                    caps |= SHEET_CAP_MAY_BOX_MISC;
                 } else {
                     continue;
                 }
@@ -471,11 +651,20 @@ pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
             {
                 caps |= SHEET_CAP_MAY_ANIMATE;
             }
-            b's' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
-                && len >= i + 5
-                && bytes[i..i + 5].eq_ignore_ascii_case(b"scale") =>
-            {
-                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+            b's' => {
+                if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                    && len >= i + 5
+                    && bytes[i..i + 5].eq_ignore_ascii_case(b"scale")
+                {
+                    caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                } else if caps & SHEET_CAP_MAY_BOX_MISC == 0
+                    && len >= i + 9
+                    && bytes[i..i + 9].eq_ignore_ascii_case(b"scrollbar")
+                {
+                    caps |= SHEET_CAP_MAY_BOX_MISC;
+                } else {
+                    continue;
+                }
             }
             b'r' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
                 && len >= i + 6
@@ -483,11 +672,38 @@ pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
             {
                 caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
             }
-            b'f' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+            b'f' => {
+                if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                    && len >= i + 6
+                    && bytes[i..i + 6].eq_ignore_ascii_case(b"filter")
+                {
+                    caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                } else if caps & SHEET_CAP_MAY_FLOAT == 0
+                    && len >= i + 5
+                    && bytes[i..i + 5].eq_ignore_ascii_case(b"float")
+                {
+                    caps |= SHEET_CAP_MAY_FLOAT;
+                } else {
+                    continue;
+                }
+            }
+            b'm' if caps & SHEET_CAP_MAY_BOX_MISC == 0
                 && len >= i + 6
-                && bytes[i..i + 6].eq_ignore_ascii_case(b"filter") =>
+                && bytes[i..i + 6].eq_ignore_ascii_case(b"margin") =>
             {
-                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                caps |= SHEET_CAP_MAY_BOX_MISC;
+            }
+            b'b' if caps & SHEET_CAP_MAY_BOX_MISC == 0
+                && len >= i + 6
+                && bytes[i..i + 6].eq_ignore_ascii_case(b"border") =>
+            {
+                caps |= SHEET_CAP_MAY_BOX_MISC;
+            }
+            b'z' if caps & SHEET_CAP_MAY_BOX_MISC == 0
+                && len >= i + 7
+                && bytes[i..i + 7].eq_ignore_ascii_case(b"z-index") =>
+            {
+                caps |= SHEET_CAP_MAY_BOX_MISC;
             }
             b'w' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
                 && len >= i + 11
@@ -588,8 +804,6 @@ impl DocumentStore {
                         | html5ever::local_name!("header")
                         | html5ever::local_name!("footer")
                         | html5ever::local_name!("nav")
-                        | html5ever::local_name!("ul")
-                        | html5ever::local_name!("ol")
                         | html5ever::local_name!("form")
                         | html5ever::local_name!("h1")
                         | html5ever::local_name!("h2")
@@ -601,20 +815,53 @@ impl DocumentStore {
                         | html5ever::local_name!("search") => {
                             flags |= FLAG_UA_DISPLAY_BLOCK;
                         }
-                        html5ever::local_name!("a")
-                        | html5ever::local_name!("button")
-                        | html5ever::local_name!("label")
-                        | html5ever::local_name!("summary") => {
-                            flags |= FLAG_IS_ACTIVATION_TAG;
+                        html5ever::local_name!("ul") | html5ever::local_name!("ol") => {
+                            flags |= FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_BOX_MISC;
+                        }
+                        html5ever::local_name!("span")
+                        | html5ever::local_name!("strong")
+                        | html5ever::local_name!("em")
+                        | html5ever::local_name!("b")
+                        | html5ever::local_name!("i")
+                        | html5ever::local_name!("small")
+                        | html5ever::local_name!("code")
+                        | html5ever::local_name!("abbr")
+                        | html5ever::local_name!("cite")
+                        | html5ever::local_name!("kbd")
+                        | html5ever::local_name!("q")
+                        | html5ever::local_name!("samp")
+                        | html5ever::local_name!("var")
+                        | html5ever::local_name!("bdo")
+                        | html5ever::local_name!("data")
+                        | html5ever::local_name!("dfn")
+                        | html5ever::local_name!("time")
+                        | html5ever::local_name!("u")
+                        | html5ever::local_name!("s")
+                        | html5ever::local_name!("del")
+                        | html5ever::local_name!("ins")
+                        | html5ever::local_name!("sub")
+                        | html5ever::local_name!("sup")
+                        | html5ever::local_name!("mark") => {
+                            flags |= FLAG_UA_DISPLAY_INLINE;
+                        }
+                        html5ever::local_name!("a") | html5ever::local_name!("label") => {
+                            flags |= FLAG_IS_ACTIVATION_TAG | FLAG_UA_DISPLAY_INLINE;
+                        }
+                        html5ever::local_name!("button") | html5ever::local_name!("summary") => {
+                            flags |= FLAG_IS_ACTIVATION_TAG | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("input") => {
-                            flags |= FLAG_IS_ACTIVATION_TAG | FLAG_MAY_AFFECT_OVERFLOW;
+                            flags |= FLAG_IS_ACTIVATION_TAG
+                                | FLAG_MAY_AFFECT_OVERFLOW
+                                | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("area") => {
-                            flags |= FLAG_IS_ACTIVATION_TAG | FLAG_MAY_AFFECT_VISIBILITY;
+                            flags |= FLAG_IS_ACTIVATION_TAG
+                                | FLAG_MAY_AFFECT_VISIBILITY
+                                | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("fieldset") => {
-                            flags |= FLAG_IS_FIELDSET;
+                            flags |= FLAG_IS_FIELDSET | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("select")
                         | html5ever::local_name!("textarea")
@@ -627,15 +874,16 @@ impl DocumentStore {
                         | html5ever::local_name!("hr")
                         | html5ever::local_name!("frameset")
                         | html5ever::local_name!("marquee") => {
-                            flags |= FLAG_MAY_AFFECT_OVERFLOW;
+                            flags |= FLAG_MAY_AFFECT_OVERFLOW | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("dialog") => {
                             flags |= FLAG_MAY_AFFECT_VISIBILITY
                                 | FLAG_MAY_AFFECT_OVERFLOW
-                                | FLAG_MAY_AFFECT_POSITION;
+                                | FLAG_MAY_AFFECT_POSITION
+                                | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("bdi") => {
-                            flags |= FLAG_MAY_AFFECT_DIRECTION;
+                            flags |= FLAG_MAY_AFFECT_DIRECTION | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("base")
                         | html5ever::local_name!("basefont")
@@ -654,9 +902,11 @@ impl DocumentStore {
                         | html5ever::local_name!("details")
                         | html5ever::local_name!("audio")
                         | html5ever::local_name!("slot") => {
-                            flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                            flags |= FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_BOX_MISC;
                         }
-                        _ => {}
+                        _ => {
+                            flags |= FLAG_MAY_AFFECT_BOX_MISC;
+                        }
                     }
                 } else {
                     flags |= FLAG_MAY_AFFECT_VISIBILITY
@@ -666,7 +916,8 @@ impl DocumentStore {
                         | FLAG_MAY_AFFECT_ANIMATION
                         | FLAG_MAY_AFFECT_DIRECTION
                         | FLAG_MAY_AFFECT_POSITION
-                        | FLAG_MAY_AFFECT_CONTAINING_BLOCK;
+                        | FLAG_MAY_AFFECT_CONTAINING_BLOCK
+                        | FLAG_MAY_AFFECT_BOX_MISC;
                     if element.local_name == html5ever::local_name!("fieldset") {
                         flags |= FLAG_IS_FIELDSET;
                     }
@@ -676,6 +927,7 @@ impl DocumentStore {
                     let is_html_input =
                         is_html && element.local_name == html5ever::local_name!("input");
                     for (name, value) in element.attributes.iter() {
+                        flags |= attr_bloom_mask(name);
                         match name {
                             "disabled" => flags |= FLAG_HAS_DISABLED_ATTR,
                             "hidden" => flags |= FLAG_MAY_AFFECT_VISIBILITY,
@@ -685,12 +937,19 @@ impl DocumentStore {
                             "popover" => {
                                 flags |= FLAG_MAY_AFFECT_VISIBILITY
                                     | FLAG_MAY_AFFECT_OVERFLOW
-                                    | FLAG_MAY_AFFECT_POSITION;
+                                    | FLAG_MAY_AFFECT_POSITION
+                                    | FLAG_MAY_AFFECT_BOX_MISC;
+                            }
+                            "marginwidth" | "marginheight" | "leftmargin" | "topmargin"
+                            | "rightmargin" | "bottommargin" | "border" | "cellpadding"
+                            | "cellspacing" | "hspace" | "vspace" => {
+                                flags |= FLAG_MAY_AFFECT_BOX_MISC;
                             }
                             "type" if is_html_input && value.eq_ignore_ascii_case("hidden") => {
                                 flags |= FLAG_MAY_AFFECT_VISIBILITY;
                             }
                             "style" => {
+                                flags |= FLAG_HAS_STYLE_ATTR;
                                 let caps = scan_style_capabilities(value);
                                 if caps & SHEET_CAP_MAY_HIDE != 0 {
                                     flags |= FLAG_MAY_AFFECT_VISIBILITY;
@@ -715,6 +974,9 @@ impl DocumentStore {
                                 }
                                 if caps & SHEET_CAP_MAY_CONTAINING_BLOCK != 0 {
                                     flags |= FLAG_MAY_AFFECT_CONTAINING_BLOCK;
+                                }
+                                if caps & SHEET_CAP_MAY_BOX_MISC != 0 {
+                                    flags |= FLAG_MAY_AFFECT_BOX_MISC;
                                 }
                             }
                             _ => {}
@@ -845,5 +1107,64 @@ mod tests {
         store.append_child(host, a).unwrap();
         store.clear_children(body).unwrap();
         assert_mirror_matches(&mut store);
+    }
+
+    #[test]
+    fn deferred_style_bloom_and_contenteditable_status_stay_in_sync() {
+        let mut store = DocumentStore::new();
+        let body = store.body();
+        let div = store.create_element("div");
+        store.append_child(body, div).unwrap();
+        let chunk = store.link_chunk(0);
+        let status = store.status_chunk();
+        let read_flags = || {
+            // SAFETY: test-only read of the link chunk with no concurrent writer.
+            unsafe { *chunk.as_ptr().add(div.index() * LINK_SLOTS + FLAGS_SLOT) }
+        };
+        let read_status = |slot: usize| {
+            // SAFETY: test-only read of the status chunk with no concurrent writer.
+            unsafe { *status.as_ptr().add(slot) }
+        };
+
+        // Attribute Bloom bit is set on add and cleared on remove.
+        let data_bit = attr_bloom_mask("data-state");
+        assert_eq!(read_flags() & data_bit, 0);
+        assert!(store
+            .set_attribute_changed(div, "data-state", "open")
+            .unwrap());
+        assert!(!store
+            .set_attribute_changed(div, "data-state", "open")
+            .unwrap());
+        assert_ne!(read_flags() & data_bit, 0);
+        assert!(!store.remove_attribute_changed(div, "data-absent").unwrap());
+        assert!(store.remove_attribute_changed(div, "data-state").unwrap());
+        assert_eq!(read_flags() & data_bit, 0);
+
+        // contenteditable status word tracks live attributes.
+        assert_eq!(read_status(STATUS_MAY_HAVE_CONTENTEDITABLE), 0);
+        store
+            .set_attribute_changed(div, "contenteditable", "true")
+            .unwrap();
+        assert_eq!(read_status(STATUS_MAY_HAVE_CONTENTEDITABLE), 1);
+        store
+            .remove_attribute_changed(div, "contenteditable")
+            .unwrap();
+        assert_eq!(read_status(STATUS_MAY_HAVE_CONTENTEDITABLE), 0);
+
+        // Deferred inline style sets conservative flags and syncs exact css_text on flush.
+        assert!(store
+            .note_deferred_style_property(div, "animation-name")
+            .unwrap());
+        let flags = read_flags();
+        assert_ne!(flags & FLAG_HAS_STYLE_ATTR, 0);
+        assert_ne!(flags & FLAG_MAY_AFFECT_ANIMATION, 0);
+        assert_eq!(read_status(STATUS_MAY_ANIMATE), 1);
+        store
+            .sync_deferred_style_attribute(div, "color: red;")
+            .unwrap();
+        assert_eq!(store.attribute(div, "style").unwrap(), Some("color: red;"));
+        let synced_flags = read_flags();
+        assert_eq!(synced_flags & FLAG_MAY_AFFECT_ANIMATION, 0);
+        assert_ne!(synced_flags & FLAG_HAS_STYLE_ATTR, 0);
     }
 }

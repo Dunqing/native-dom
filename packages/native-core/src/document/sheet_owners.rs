@@ -15,14 +15,18 @@
 use super::*;
 
 /// One sheet owner as the last [`DocumentStore::sheet_owner_changes`] found it: its tree's
-/// root, itself, and a signature of its text (a `<style>`'s children) and of its
-/// ancestors' child lists, which any move that can reorder owners changes.
+/// root, itself, and a signature of its text (a `<style>`'s children). Entries within each
+/// tree are stored in document tree order, so moves that reorder sheet owners change the
+/// sequence without falsely invalidating on unrelated sibling insertions.
 type OwnerEntry = (NodeId, NodeId, u64);
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SheetOwners {
     attributes: u64,
-    /// The owners in the document and in connected shadow trees, sorted.
+    /// Monotonic counter bumped whenever a sheet owner (or subtree containing one) moves,
+    /// or a `<style>` element's child list / child text changes.
+    tree_epoch: u32,
+    /// The owners in the document and in connected shadow trees, ordered by `(root, tree order)`.
     last: Vec<OwnerEntry>,
     scratch: Vec<OwnerEntry>,
     candidates: Vec<NodeId>,
@@ -31,6 +35,10 @@ pub(crate) struct SheetOwners {
 impl SheetOwners {
     pub(crate) fn attributes(&self) -> u64 {
         self.attributes
+    }
+
+    pub(crate) fn tree_epoch(&self) -> u32 {
+        self.tree_epoch
     }
 
     pub(crate) fn last_is_empty(&self) -> bool {
@@ -68,6 +76,59 @@ impl DocumentStore {
         }
     }
 
+    pub(crate) fn bump_sheet_owner_tree_epoch(&mut self) {
+        self.sheet_owners.tree_epoch = self.sheet_owners.tree_epoch.wrapping_add(1);
+        self.sync_sheet_owner_status();
+    }
+
+    pub(crate) fn note_sheet_owner_tree_maybe_changed(&mut self) {
+        if self.sheet_owner_elements != 0 || !self.sheet_owners.last_is_empty() {
+            self.bump_sheet_owner_tree_epoch();
+        }
+    }
+
+    pub(crate) fn note_sheet_owner_subtree_moved(&mut self, child: NodeId) {
+        if self.sheet_owner_elements == 0 && self.sheet_owners.last_is_empty() {
+            return;
+        }
+        if self.subtree_contains_sheet_owner(child) {
+            self.bump_sheet_owner_tree_epoch();
+        }
+    }
+
+    fn subtree_contains_sheet_owner(&self, target: NodeId) -> bool {
+        let Ok(node) = self.node(target) else {
+            return false;
+        };
+        if matches!(&node.kind, NodeKind::Element(element) if is_sheet_owner(element)) {
+            return true;
+        }
+        if node.first_child.is_none() && !self.shadow_roots.contains_key(&target) {
+            return false;
+        }
+        if self.sheet_owner_elements > 16 {
+            return true;
+        }
+        for name in OWNER_NAMES {
+            let Some(ids) = self.tag_index.get(name) else {
+                continue;
+            };
+            for &owner in ids {
+                let mut cur = Some(owner);
+                while let Some(id) = cur {
+                    if id == target {
+                        return true;
+                    }
+                    cur = self
+                        .node(id)
+                        .ok()
+                        .and_then(|n| n.parent.or_else(|| self.shadow_hosts.get(&id).copied()));
+                }
+            }
+        }
+        false
+    }
+
     /// The trees (the document node or shadow roots) whose sheet owners changed since the
     /// last call: inserted, removed, moved, or a `<style>` whose text changed. Reads the
     /// tag index, so it costs the owners and their depth, not the document's size; the
@@ -92,13 +153,9 @@ impl DocumentStore {
             if !is_sheet_owner(element) {
                 continue;
             }
-            // A move that reorders owners changes the child list of an ancestor of one.
-            let mut signature = if is_style { self.children_stamp(id) } else { 0 };
+            let signature = if is_style { self.children_stamp(id) } else { 0 };
             let mut root = id;
             while let Some(parent) = self.node(root).ok().and_then(|node| node.parent) {
-                signature = signature
-                    .wrapping_mul(0x9e37_79b9_7f4a_7c15)
-                    .wrapping_add(self.children_stamp(parent));
                 root = parent;
             }
             let is_connected = match connected.get(&root) {
@@ -114,7 +171,19 @@ impl DocumentStore {
             }
         }
         self.sheet_owners.candidates = candidates;
-        current.sort_unstable();
+        if current.len() > 1 {
+            current.sort_by(|a, b| {
+                a.0.cmp(&b.0).then_with(|| {
+                    if a.1 == b.1 {
+                        std::cmp::Ordering::Equal
+                    } else if self.compare_document_position(a.1, b.1).unwrap_or(0) & 4 != 0 {
+                        std::cmp::Ordering::Less
+                    } else {
+                        std::cmp::Ordering::Greater
+                    }
+                })
+            });
+        }
         if current == self.sheet_owners.last {
             self.sheet_owners.scratch = current;
             self.sync_sheet_owner_status();
@@ -221,5 +290,48 @@ mod tests {
         assert_eq!(store.sheet_owner_changes(), vec![root]);
         store.append_child(d, host).unwrap();
         assert_eq!(store.sheet_owner_changes(), vec![root]);
+    }
+
+    #[test]
+    fn tree_epoch_ignores_unrelated_siblings_of_sheet_owners() {
+        let mut store = parse_html_document(
+            "<body><style id=s>body { overflow: hidden }</style><div id=a></div></body>",
+        )
+        .unwrap();
+        let document = store.document_node();
+        assert_eq!(store.sheet_owner_changes(), vec![document]);
+        let body = store.body();
+        let status = store.status_chunk();
+        let read_epoch = || {
+            // SAFETY: test-only read of the status chunk with no concurrent writer.
+            unsafe {
+                *status
+                    .as_ptr()
+                    .add(crate::document::link_mirror::STATUS_SHEET_OWNER_TREE_EPOCH)
+            }
+        };
+        let epoch_before = read_epoch();
+
+        // Inserting and removing a sibling subtree in the same parent as <style> leaves
+        // both the sheet-owner tree epoch and sheet_owner_changes untouched.
+        let wrapper = store.create_element("div");
+        let child = store.create_element("span");
+        store.append_child(wrapper, child).unwrap();
+        store.append_child(body, wrapper).unwrap();
+        store.remove_child(body, wrapper).unwrap();
+        assert_eq!(read_epoch(), epoch_before);
+        assert!(store.sheet_owner_changes().is_empty());
+
+        // Inserting a second <style> and reordering them bumps the epoch and reports a change.
+        let style1 = by_id(&store, "s");
+        let style2 = store.create_element("style");
+        store.append_child(body, style2).unwrap();
+        let epoch_after_add = read_epoch();
+        assert_ne!(epoch_after_add, epoch_before);
+        assert_eq!(store.sheet_owner_changes(), vec![document]);
+
+        store.insert_before(body, style2, Some(style1)).unwrap();
+        assert_ne!(read_epoch(), epoch_after_add);
+        assert_eq!(store.sheet_owner_changes(), vec![document]);
     }
 }

@@ -381,3 +381,44 @@ it("restores window and form named properties on same-value setAttribute after e
   input.setAttribute("name", "myField");
   expect(form.myField).toBe(input);
 });
+
+it("handles absent, removed, re-added, case-sensitive SVG, and contenteditable attributes accurately", () => {
+  const window = new Window();
+  const { document } = window;
+  const div = document.body.appendChild(document.createElement("div"));
+
+  expect(div.hasAttribute("data-state")).toBe(false);
+  expect(div.getAttribute("data-state")).toBeNull();
+  div.removeAttribute("data-state");
+
+  div.setAttribute("data-state", "open");
+  expect(div.hasAttribute("data-state")).toBe(true);
+  expect(div.getAttribute("data-state")).toBe("open");
+  div.removeAttribute("data-state");
+  expect(div.hasAttribute("data-state")).toBe(false);
+  expect(div.getAttribute("data-state")).toBeNull();
+  div.setAttribute("data-state", "closed");
+  expect(div.getAttribute("data-state")).toBe("closed");
+
+  // SVG case-sensitive attributes and non-ASCII names.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  document.body.appendChild(svg);
+  svg.setAttribute("viewBox", "0 0 10 10");
+  expect(svg.hasAttribute("viewBox")).toBe(true);
+  expect(svg.getAttribute("viewBox")).toBe("0 0 10 10");
+  expect(svg.hasAttribute("viewbox")).toBe(false);
+  svg.setAttribute("data-café", "yes");
+  expect(svg.getAttribute("data-café")).toBe("yes");
+  svg.removeAttribute("data-café");
+  expect(svg.getAttribute("data-café")).toBeNull();
+
+  // Deferred (isolated) and connected contenteditable state.
+  const isolated = document.createElement("div");
+  expect(isolated.isContentEditable).toBe(false);
+  isolated.setAttribute("contenteditable", "true");
+  expect(isolated.isContentEditable).toBe(true);
+  document.body.appendChild(isolated);
+  expect(isolated.isContentEditable).toBe(true);
+  isolated.removeAttribute("contenteditable");
+  expect(isolated.isContentEditable).toBe(false);
+});

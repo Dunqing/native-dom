@@ -40,6 +40,9 @@ export const FLAG_MAY_AFFECT_ANIMATION = 1 << 16;
 export const FLAG_MAY_AFFECT_DIRECTION = 1 << 17;
 export const FLAG_MAY_AFFECT_POSITION = 1 << 18;
 export const FLAG_MAY_AFFECT_CONTAINING_BLOCK = 1 << 19;
+export const FLAG_HAS_STYLE_ATTR = 1 << 20;
+export const FLAG_MAY_AFFECT_BOX_MISC = 1 << 21;
+export const FLAG_UA_DISPLAY_INLINE = 1 << 22;
 
 export const SHEET_CAP_MAY_HIDE = 1 << 0;
 export const SHEET_CAP_MAY_ANIMATE = 1 << 1;
@@ -50,6 +53,8 @@ export const SHEET_CAP_MAY_OVERFLOW = 1 << 5;
 export const SHEET_CAP_MAY_DIRECTION = 1 << 6;
 export const SHEET_CAP_MAY_POSITION = 1 << 7;
 export const SHEET_CAP_MAY_CONTAINING_BLOCK = 1 << 8;
+export const SHEET_CAP_MAY_BOX_MISC = 1 << 9;
+export const SHEET_CAP_MAY_FLOAT = 1 << 10;
 
 const STATUS_MAY_HAVE_CHECKED = 0;
 const STATUS_MAY_HAVE_EVENT_HANDLERS = 1;
@@ -60,6 +65,8 @@ const STATUS_HAS_SHEET_OWNERS = 5;
 const STATUS_SWEEP_DUE = 6;
 const STATUS_MAY_ANIMATE = 7;
 const STATUS_SHEET_CAPABILITIES = 8;
+const STATUS_MAY_HAVE_CONTENTEDITABLE = 9;
+const STATUS_SHEET_OWNER_TREE_EPOCH = 10;
 
 const CHUNK_SHIFT = 10;
 const CHUNK_MASK = (1 << CHUNK_SHIFT) - 1;
@@ -395,6 +402,25 @@ export class TreeLinks {
       : chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + LINK_FLAGS]!;
   }
 
+  /** Whether `id` has no parent and no first child in one chunk lookup, or undefined if unknown. */
+  isIsolated(id: number): boolean | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+    if (chunk === undefined) {
+      return undefined;
+    }
+    const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
+    const parent = chunk[base]!;
+    if (parent !== 0) {
+      return parent === UNKNOWN ? undefined : false;
+    }
+    const firstChild = chunk[base + 1]!;
+    return firstChild === 0 ? true : firstChild === UNKNOWN ? undefined : false;
+  }
+
   /** First element child of `id`, null for none, undefined when native must answer. */
   firstElementChild(id: number): number | null | undefined {
     let child = this.read(id, LINK_FIRST_CHILD);
@@ -563,6 +589,20 @@ export class TreeLinks {
   sheetCapabilities(): number | undefined {
     const status = this.#statusChunk();
     return status === null ? undefined : status[STATUS_SHEET_CAPABILITIES]!;
+  }
+
+  mayHaveContentEditable(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null || status.length <= STATUS_MAY_HAVE_CONTENTEDITABLE
+      ? undefined
+      : status[STATUS_MAY_HAVE_CONTENTEDITABLE]! !== 0;
+  }
+
+  sheetOwnerTreeEpoch(): number | undefined {
+    const status = this.#statusChunk();
+    return status === null || status.length <= STATUS_SHEET_OWNER_TREE_EPOCH
+      ? undefined
+      : status[STATUS_SHEET_OWNER_TREE_EPOCH]!;
   }
 
   /**

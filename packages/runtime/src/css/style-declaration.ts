@@ -25,6 +25,20 @@ export interface NativeDeclarations {
     value: string,
     important: boolean
   ): number;
+  /** Deferred setProperty: marks element's style attribute dirty without serializing cssText. */
+  setPropertyDeferred?(
+    document: unknown,
+    elementId: number,
+    name: string,
+    value: string,
+    important: boolean
+  ): number;
+  /** Deferred removeProperty: returns null if absent, else previous value with style marked dirty. */
+  removePropertyDeferred?(document: unknown, elementId: number, name: string): string | null;
+  /** removeProperty without cssText serialization: null if absent, else previous value. */
+  removePropertyIfPresent?(name: string): string | null;
+  /** Flushes serialized cssText directly into an element's style attribute in Rust. */
+  syncStyleAttribute?(document: unknown, elementId: number): void;
   /** removeProperty: [removed value], or [removed value, new cssText] when one was removed. */
   removePropertyCssText(name: string): string[];
   length(): number;
@@ -389,6 +403,11 @@ export class CSSStyleDeclaration {
   }
 
   #setCssText(value: string, sync: boolean): void {
+    if (sync && this.#element) {
+      // If the element has a deferred inline style and an observer was attached since the
+      // last write, flush before overwriting #pendingText so oldValue sees the prior cssText.
+      this.#element._flushDirtyStyleIfNeeded();
+    }
     if (this.parentRule) {
       noteCssomText(String(value));
     }
@@ -601,6 +620,23 @@ export class CSSStyleDeclaration {
     return self.#removeProperty(propertyNameArgument(name));
   }
 
+  /** Internal: flushes this declaration block's cssText directly into native-core. */
+  _syncDirtyStyleToElement(nativeDocument: unknown, elementId: number): void {
+    const self = CSSStyleDeclaration.#target(this);
+    const stylo = self.#stylo();
+    if (stylo && typeof stylo.syncStyleAttribute === "function") {
+      stylo.syncStyleAttribute(nativeDocument, elementId);
+    } else if (self.#element) {
+      self.#element._setStyleAttributeFromDeclaration(self.cssText);
+    }
+  }
+
+  /** Internal: serializes this declaration block once for a deferred pending-init element. */
+  _materializePendingCssText(): string {
+    const self = CSSStyleDeclaration.#target(this);
+    return self.cssText;
+  }
+
   // removeProperty's steps, which setProperty also takes for an empty value without
   // calling the page-visible method, as Chromium.
   #removeProperty(normalized: string): string {
@@ -612,6 +648,16 @@ export class CSSStyleDeclaration {
     }
     const stylo = this.#stylo();
     if (stylo) {
+      if (this.#element) {
+        const direct = this.#element._removeInlineStyleProperty(stylo, normalized);
+        if (direct !== undefined) {
+          if (direct !== null) {
+            this.#changed();
+            return direct;
+          }
+          return "";
+        }
+      }
       const result = stylo.removePropertyCssText(normalized);
       if (result.length === 2) {
         this.#changed();
@@ -846,15 +892,13 @@ defineStyleAttributes(CSSStyleDeclaration.prototype as unknown as Record<string,
 function defineStyleAttributes(prototype: Record<string, unknown>): void {
   // Adding ~1,600 accessors to a fast-mode prototype one by one costs tens of ms.
   beginPrototypeSetup(prototype);
-  // Deriving the CSS names with a regular expression was about half of this function's
-  // time, which realm mode paid in every test file's context (t611).
-  // The cached arrays belong to the worker. Index them directly to avoid creating
-  // cross-realm iterators for every property and its aliases in each file.
-  const table = realmSharedValue("styleAttributes", styleAttributeTable);
-  for (let i = 0; i < table.length; i++) {
-    const row = table[i]!;
-    const property = row[0];
-    const names = row[1];
+  // Pre-flattened table avoids per-property tuple/array allocations and regex work on cold load.
+  // The cached array belongs to the worker in realm mode; index it directly to avoid creating
+  // cross-realm iterators in each file (t611).
+  const flat = realmSharedValue("styleAttributesFlat", buildStyleAttributeFlatTable);
+  for (let i = 0; i < flat.length;) {
+    const property = flat[i++]!;
+    const attribute = flat[i++]!;
     const descriptor: PropertyDescriptor = {
       configurable: true,
       enumerable: true,
@@ -865,29 +909,36 @@ function defineStyleAttributes(prototype: Record<string, unknown>): void {
         setStyleAttribute(this, property, value);
       }
     };
-    for (let j = 0; j < names.length; j++) {
-      const name = names[j]!;
-      if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
-        Object.defineProperty(prototype, name, descriptor);
+    Object.defineProperty(prototype, attribute, descriptor);
+    if (property !== attribute) {
+      Object.defineProperty(prototype, property, descriptor);
+      if (property.charCodeAt(0) === 45 /* "-" */) {
+        Object.defineProperty(prototype, `W${attribute.slice(1)}`, descriptor);
       }
     }
   }
 }
 
-/** Each attribute's CSS property name and the names its accessor goes under. */
-function styleAttributeTable(): [property: string, names: string[]][] {
-  return cssStyleDeclarationPropertyNames
-    .trim()
-    .split(/\s+/)
-    .map((attribute) => {
-      const property = cssPropertyNameForIDLAttribute(attribute);
-      return [
-        property,
-        property.charCodeAt(0) === 45 /* "-" */
-          ? [attribute, property, `W${attribute.slice(1)}`]
-          : [attribute, property]
-      ];
-    });
+/** Flat `[property, attribute, ...]` pairs built in one C++ RegExp pass without per-item tuples. */
+function buildStyleAttributeFlatTable(): string[] {
+  const trimmed = cssStyleDeclarationPropertyNames.trim();
+  const attrs = trimmed.split(/\s+/);
+  const props = trimmed
+    .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
+    .split(/\s+/);
+  const out = new Array<string>(attrs.length * 2);
+  for (let i = 0; i < attrs.length; i++) {
+    const attribute = attrs[i]!;
+    let property = props[i]!;
+    if (attribute === "cssFloat") {
+      property = "float";
+    } else if (property.startsWith("webkit-")) {
+      property = `-${property}`;
+    }
+    out[i * 2] = property;
+    out[i * 2 + 1] = attribute;
+  }
+  return out;
 }
 
 // Declarations iterate their property names, as interfaces with an indexed getter do.
@@ -923,16 +974,6 @@ function missingArguments(method: string, required: number, present: number): Ty
       required === 1 ? "" : "s"
     } required, but only ${present} present.`
   );
-}
-
-// The CSS property an IDL attribute names: `marginTop` is margin-top, `webkitBoxShadow`
-// -webkit-box-shadow, `cssFloat` float.
-function cssPropertyNameForIDLAttribute(attribute: string): string {
-  if (attribute === "cssFloat") {
-    return "float";
-  }
-  const dashed = attribute.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`);
-  return dashed.startsWith("webkit-") ? `-${dashed}` : dashed;
 }
 
 function parseCssDeclarationValue(value: string): { priority: string; value: string } {

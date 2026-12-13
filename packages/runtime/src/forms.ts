@@ -813,17 +813,27 @@ function focusForValidation(element: HTMLElement): boolean {
   return (element.getRootNode() as { activeElement?: Element | null }).activeElement === element;
 }
 
-const FORM_ASSOCIATED_LOCAL_NAMES = new Set(["fieldset", "object", "output", "select", "textarea"]);
+const FORM_ASSOCIATED_LOCAL_NAMES = new Set([
+  "button",
+  "fieldset",
+  "input",
+  "object",
+  "output",
+  "select",
+  "textarea"
+]);
 
 export function isFormAssociatedElement(element: Element): element is HTMLElement {
-  // The kind checks come first: they are cheaper than the namespace lookup, and most
-  // elements fail them.
+  // Most elements (div, span, li, p) fail the cached localName check in one hash lookup,
+  // avoiding three instanceof checks and a namespace lookup.
+  const localName = element.localName;
+  if (FORM_ASSOCIATED_LOCAL_NAMES.has(localName)) {
+    return element instanceof HTMLElement && element.namespaceURI === HTML_NAMESPACE;
+  }
   return (
+    localName.includes("-") &&
     element instanceof HTMLElement &&
-    (element instanceof HTMLInputElement ||
-      element instanceof HTMLButtonElement ||
-      FORM_ASSOCIATED_LOCAL_NAMES.has(element.localName) ||
-      isFormAssociatedCustomElement(element)) &&
+    isFormAssociatedCustomElement(element) &&
     element.namespaceURI === HTML_NAMESPACE
   );
 }

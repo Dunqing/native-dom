@@ -1265,3 +1265,54 @@ describe("style sheets after mutations that leave their owners alone", () => {
     window.close();
   });
 });
+
+describe("sheetless computed-style fast paths and invalidations", () => {
+  it("matches Stylo for content-visibility, inline display, z-index, scrollbar-gutter, body margins, and clean box padding/borders", () => {
+    const window = new Window({
+      html: `<div id=box><span id=inline>hi</span><button id=btn>b</button></div>`
+    });
+    const { document } = window;
+    const body = document.body;
+    const box = document.getElementById("box") as HTMLElement;
+    const span = document.getElementById("inline") as HTMLElement;
+    const btn = document.getElementById("btn") as HTMLElement;
+
+    expect(window.getComputedStyle(box).getPropertyValue("content-visibility")).toBe("visible");
+    expect(window.getComputedStyle(span).display).toBe("inline");
+    expect(window.getComputedStyle(box).zIndex).toBe("auto");
+    expect(window.getComputedStyle(box).getPropertyValue("scrollbar-gutter")).toBe("auto");
+    expect(window.getComputedStyle(body).getPropertyValue("margin-left")).toBe("8px");
+    expect(window.getComputedStyle(body).getPropertyValue("margin-right")).toBe("8px");
+    expect(window.getComputedStyle(box).getPropertyValue("padding-left")).toBe("0px");
+    expect(window.getComputedStyle(box).getPropertyValue("border-top-width")).toBe("0px");
+    // Controls keep non-zero UA padding/border.
+    expect(window.getComputedStyle(btn).getPropertyValue("padding-left")).not.toBe("0px");
+
+    // Inline overrides & HTML hints invalidate the fast paths.
+    box.setAttribute("hidden", "until-found");
+    expect(window.getComputedStyle(box).getPropertyValue("content-visibility")).toBe("hidden");
+    box.removeAttribute("hidden");
+
+    span.style.setProperty("float", "left");
+    expect(window.getComputedStyle(span).display).toBe("block");
+    span.style.removeProperty("float");
+    expect(window.getComputedStyle(span).display).toBe("inline");
+
+    body.setAttribute("marginwidth", "20");
+    expect(window.getComputedStyle(body).getPropertyValue("margin-left")).toBe("20px");
+    expect(window.getComputedStyle(body).getPropertyValue("margin-right")).toBe("20px");
+    body.removeAttribute("marginwidth");
+
+    // Author sheets with matching rules override each fast path.
+    const style = document.createElement("style");
+    style.textContent =
+      "body { margin-left: 12px } #box { z-index: 3; padding-left: 4px; border: 2px solid black } #inline { float: right }";
+    document.head.appendChild(style);
+    expect(window.getComputedStyle(body).getPropertyValue("margin-left")).toBe("12px");
+    expect(window.getComputedStyle(box).zIndex).toBe("3");
+    expect(window.getComputedStyle(box).getPropertyValue("padding-left")).toBe("4px");
+    expect(window.getComputedStyle(box).getPropertyValue("border-top-width")).toBe("2px");
+    expect(window.getComputedStyle(span).display).toBe("block");
+    window.close();
+  });
+});

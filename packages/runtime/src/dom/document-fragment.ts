@@ -80,7 +80,11 @@ export class DocumentFragment extends Node {
    * and a template's read this.
    */
   _serializeChildren(): string {
-    return this[NODE_DOCUMENT]._native.serializeChildren(this[NODE_ID]);
+    const document = this[NODE_DOCUMENT];
+    if (document._hasDirtyStyles()) {
+      document._flushDirtyStyles();
+    }
+    return document._native.serializeChildren(this[NODE_ID]);
   }
 
   /**

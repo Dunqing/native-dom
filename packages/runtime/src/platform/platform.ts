@@ -43,7 +43,9 @@ export class Location {
     Object.defineProperties(this, locationUnforgeables);
     this.#eventTarget = eventTarget;
     this.#href = "about:blank";
-    this.#href = this.#resolveHref(href);
+    if (href !== "about:blank") {
+      this.#href = canonicalLocalhostRoot(href) ?? this.#resolveHref(href);
+    }
   }
 
   get href(): string {
@@ -283,7 +285,55 @@ export class URL extends HostURL {
   }
 }
 
+/**
+ * Canonicalizes `"http(s)://localhost"` and `"http(s)://localhost:<port>"` (with or without
+ * trailing `"/"`, non-default port) without invoking `new URL()`, or returns null otherwise.
+ */
+function canonicalLocalhostRoot(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  if (value === "http://localhost" || value === "http://localhost/") {
+    return "http://localhost/";
+  }
+  if (value === "https://localhost" || value === "https://localhost/") {
+    return "https://localhost/";
+  }
+  let portStart = 0;
+  let defaultPort = 0;
+  if (value.startsWith("http://localhost:")) {
+    portStart = 17;
+    defaultPort = 80;
+  } else if (value.startsWith("https://localhost:")) {
+    portStart = 18;
+    defaultPort = 443;
+  } else {
+    return null;
+  }
+  const hasSlash = value.charCodeAt(value.length - 1) === 47; /* '/' */
+  const portEnd = hasSlash ? value.length - 1 : value.length;
+  const digits = portEnd - portStart;
+  if (digits < 1 || digits > 5 || value.charCodeAt(portStart) === 48 /* '0' */) {
+    return null;
+  }
+  let port = 0;
+  for (let i = portStart; i < portEnd; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 48 || code > 57) {
+      return null;
+    }
+    port = port * 10 + (code - 48);
+  }
+  if (port <= 0 || port > 65535 || port === defaultPort) {
+    return null;
+  }
+  return hasSlash ? value : `${value}/`;
+}
+
 function locationFallbackBase(href: string): string {
+  if (href === "about:blank") {
+    return "http://localhost/";
+  }
   try {
     const current = new URL(href);
     if (current.protocol !== "about:" && current.protocol !== "data:") {

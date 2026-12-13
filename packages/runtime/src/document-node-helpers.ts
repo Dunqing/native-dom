@@ -21,6 +21,12 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
   // Live ranges in the subtree move with it to the new document's store.
   const ranges = captureLiveRanges(node);
   flushPendingElementInit(node);
+  if (node instanceof Element && node._hasDirtyStyle()) {
+    node._flushDirtyStyle();
+  }
+  if (oldDocument._hasDirtyStyles()) {
+    oldDocument._flushDirtyStyles();
+  }
   const allPairs = oldDocument._hasRecordedElementNames();
   const pairs = document._native.importNodeFrom(
     oldDocument._native,

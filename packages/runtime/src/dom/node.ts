@@ -415,9 +415,9 @@ export class Node extends EventTarget {
   _isIsolated(): boolean {
     const links = this[NODE_DOCUMENT]._links;
     const id = this[NODE_ID];
-    const parent = links.read(id, LINK_PARENT);
-    if (parent !== undefined) {
-      return parent === null && links.read(id, LINK_FIRST_CHILD) === null;
+    const isolated = links.isIsolated(id);
+    if (isolated !== undefined) {
+      return isolated;
     }
     const native = this[NODE_DOCUMENT]._native;
     return native.parentNode(id) == null && native.firstChild(id) == null;
@@ -636,6 +636,9 @@ export class Node extends EventTarget {
         appendedPendingInit = appendPendingElementInit(this, child);
         if (!appendedPendingInit) {
           flushPendingElementInit(child);
+          if (child instanceof Element && child._hasDirtyStyle()) {
+            this[NODE_DOCUMENT]._noteDirtyStyleElement(child);
+          }
           uncheckedRadios = this[NODE_DOCUMENT]._native.appendChild(this[NODE_ID], child._nativeId);
         }
       } catch (error) {
@@ -659,6 +662,9 @@ export class Node extends EventTarget {
     const withPendingInit = !hasCustomElements && child[PENDING_INIT] !== null;
     if (!withPendingInit) {
       flushPendingElementInit(child);
+      if (child instanceof Element && child._hasDirtyStyle()) {
+        this[NODE_DOCUMENT]._noteDirtyStyleElement(child);
+      }
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
@@ -1018,6 +1024,9 @@ export class Node extends EventTarget {
       const insertedPendingInit = insertBeforePendingElementInit(this, child, referenceNode);
       if (!insertedPendingInit) {
         flushPendingElementInit(child);
+        if (child instanceof Element && child._hasDirtyStyle()) {
+          document._noteDirtyStyleElement(child);
+        }
         uncheckedRadios = document._native.insertBefore(
           this[NODE_ID],
           (child as unknown as { [NODE_ID]: NodeId })[NODE_ID],
@@ -1031,6 +1040,9 @@ export class Node extends EventTarget {
       return child;
     }
     flushPendingElementInit(child);
+    if (child instanceof Element && child._hasDirtyStyle()) {
+      document._noteDirtyStyleElement(child);
+    }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
@@ -1118,6 +1130,9 @@ export class Node extends EventTarget {
   #removeChild(child: Node, suppressObservers: boolean): boolean {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
+    if (this[NODE_DOCUMENT]._hasDirtyStyles()) {
+      this[NODE_DOCUMENT]._flushDirtyStyles();
+    }
     this.#assertSameDocument(child);
     blurRemovedFocus(child);
     if (child.parentNode !== this) {
@@ -1187,6 +1202,12 @@ export class Node extends EventTarget {
       return oldChild;
     }
     flushPendingElementInit(newChild);
+    if (newChild instanceof Element && newChild._hasDirtyStyle()) {
+      newChild._flushDirtyStyle();
+    }
+    if (this[NODE_DOCUMENT]._hasDirtyStyles()) {
+      this[NODE_DOCUMENT]._flushDirtyStyles();
+    }
     if (hasMutationObservers(this[NODE_DOCUMENT])) {
       this.#replaceChildObserved(newChild, oldChild);
       return oldChild;
@@ -1410,6 +1431,12 @@ export class Node extends EventTarget {
   _cloneInto(document: Document, deep: boolean, cloneNode: boolean): Node {
     flushPendingElementInit(this);
     const source = this[NODE_DOCUMENT];
+    if (this instanceof Element && this._hasDirtyStyle()) {
+      this._flushDirtyStyle();
+    }
+    if (source._hasDirtyStyles()) {
+      source._flushDirtyStyles();
+    }
     let cloneId: NodeId;
     // Source and copy ids of the wrapped source nodes, after the copy's id, across documents.
     let pairs: readonly NodeId[] | null = null;

@@ -97,6 +97,14 @@ impl DocumentStore {
                             .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 1);
                     }
                 }
+                if name == "contenteditable" {
+                    let was_zero = self.contenteditable_attributes == 0;
+                    self.contenteditable_attributes += 1;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE, 1);
+                    }
+                }
                 if name == "checked" {
                     let was_empty = self.checked_candidates.is_empty();
                     self.checked_candidates.insert(element_id);
@@ -108,10 +116,29 @@ impl DocumentStore {
                 if was_empty_attrs
                     || matches!(
                         name,
-                        "disabled" | "hidden" | "popover" | "style" | "type" | "dir"
+                        "disabled"
+                            | "hidden"
+                            | "popover"
+                            | "style"
+                            | "type"
+                            | "dir"
+                            | "marginwidth"
+                            | "marginheight"
+                            | "leftmargin"
+                            | "topmargin"
+                            | "rightmargin"
+                            | "bottommargin"
+                            | "border"
+                            | "cellpadding"
+                            | "cellspacing"
+                            | "hspace"
+                            | "vspace"
                     )
                 {
                     mirrored_flags = self.mirror_node_flags(element_id);
+                } else {
+                    self.link_mirror
+                        .or_flags(element_id.index(), link_mirror::attr_bloom_mask(name));
                 }
                 if added != 0 {
                     self.sync_sweep_due_status();
@@ -217,55 +244,141 @@ impl DocumentStore {
         }
     }
 
+    /// Marks `element_id`'s `"style"` attribute dirty after an inline `CSSStyleDeclaration`
+    /// mutation without serializing `css_text`. Ensures the `"style"` attribute slot exists to
+    /// preserve DOM attribute ordering and ORs conservative capability flags for `prop_name` into
+    /// `LinkMirror`. Returns whether the document may animate.
+    pub(crate) fn note_deferred_style_property(
+        &mut self,
+        element_id: NodeId,
+        prop_name: &str,
+    ) -> Result<bool, StoreError> {
+        let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
+            return Err(StoreError::InvalidNode(element_id));
+        };
+        if element.attributes.get("style").is_none() {
+            element
+                .attributes
+                .insert(LocalName::from("style"), CompactString::const_new(""));
+        }
+        let (prop_flags, animates) = link_mirror::property_name_to_node_flags(prop_name);
+        let bits = prop_flags
+            | link_mirror::FLAG_HAS_ATTRIBUTES
+            | link_mirror::FLAG_HAS_STYLE_ATTR
+            | link_mirror::attr_bloom_mask("style");
+        self.link_mirror.or_flags(element_id.index(), bits);
+        if animates {
+            self.note_may_animate();
+        }
+        self.bump_mutation();
+        self.note_attribute_changed(element_id, "style");
+        #[cfg(feature = "stylo")]
+        self.note_style_attributes(element_id);
+        Ok(self.may_animate)
+    }
+
+    /// Flushes a deferred inline style's serialized `css_text` into `element_id`'s `"style"`
+    /// attribute slot and recomputes exact `LinkMirror` flags.
+    pub(crate) fn sync_deferred_style_attribute(
+        &mut self,
+        element_id: NodeId,
+        css_text: &str,
+    ) -> Result<(), StoreError> {
+        let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
+            return Err(StoreError::InvalidNode(element_id));
+        };
+        match element.attributes.get_mut("style") {
+            Some(slot) => {
+                if slot.as_str() != css_text {
+                    let before = string_heap_bytes(slot);
+                    slot.clear();
+                    slot.push_str(css_text);
+                    let after = string_heap_bytes(slot);
+                    self.adjust_string_bytes(before, after);
+                }
+            }
+            None => {
+                let value_string = CompactString::from(css_text);
+                let added = string_heap_bytes(&value_string);
+                element
+                    .attributes
+                    .insert(LocalName::from("style"), value_string);
+                self.string_bytes += added;
+                if added != 0 {
+                    self.sync_sweep_due_status();
+                }
+            }
+        }
+        let mirrored_flags = self.mirror_node_flags(element_id);
+        #[cfg(feature = "stylo")]
+        if !self.may_animate {
+            let may_animate = match mirrored_flags {
+                Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
+                None => {
+                    css_text.contains('\\') || crate::stylo::sheets::mentions_animation(css_text)
+                }
+            };
+            if may_animate {
+                self.note_may_animate();
+            }
+        }
+        #[cfg(feature = "stylo")]
+        self.note_style_attributes(element_id);
+        Ok(())
+    }
+
     pub fn remove_attribute(
         &mut self,
         element_id: NodeId,
         name: impl AsRef<str>,
     ) -> Result<(), StoreError> {
+        self.remove_attribute_changed(element_id, name).map(|_| ())
+    }
+
+    /// Removes `name` from `element_id` and returns whether an attribute was actually present.
+    pub fn remove_attribute_changed(
+        &mut self,
+        element_id: NodeId,
+        name: impl AsRef<str>,
+    ) -> Result<bool, StoreError> {
         let name = name.as_ref();
         let slot_attribute = self.slot_attribute_before(element_id, name)?;
         let window_name = self.window_name_before(element_id, name)?;
-        let (old_value, now_empty_attrs) = match &mut self.node_mut(element_id)?.kind {
-            NodeKind::Element(element) => {
-                let removed = element.attributes.remove(name);
-                (removed, element.attributes.is_empty())
-            }
+        let old_value = match &mut self.node_mut(element_id)?.kind {
+            NodeKind::Element(element) => element.attributes.remove(name),
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
-        if let Some(old_value) = &old_value {
-            self.adjust_string_bytes(string_heap_bytes(old_value), 0);
-        }
-        if old_value.is_some() && is_event_handler_attribute(name) {
+        let Some(old_value) = old_value else {
+            return Ok(false);
+        };
+        self.adjust_string_bytes(string_heap_bytes(&old_value), 0);
+        if is_event_handler_attribute(name) {
             self.event_handler_attributes = self.event_handler_attributes.saturating_sub(1);
             if self.event_handler_attributes == 0 {
                 self.link_mirror
                     .write_status(link_mirror::STATUS_MAY_HAVE_EVENT_HANDLERS, 0);
             }
         }
-        if old_value.is_some() && name == "disabled" {
+        if name == "disabled" {
             self.disabled_attributes = self.disabled_attributes.saturating_sub(1);
             if self.disabled_attributes == 0 {
                 self.link_mirror
                     .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 0);
             }
         }
-        if old_value.is_some()
-            && (now_empty_attrs
-                || matches!(
-                    name,
-                    "disabled" | "hidden" | "popover" | "style" | "type" | "dir"
-                ))
-        {
-            self.mirror_node_flags(element_id);
+        if name == "contenteditable" {
+            self.contenteditable_attributes = self.contenteditable_attributes.saturating_sub(1);
+            if self.contenteditable_attributes == 0 {
+                self.link_mirror
+                    .write_status(link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE, 0);
+            }
         }
+        self.mirror_node_flags(element_id);
         if !self.namespaced_xml_lang.is_empty() && name == "xml:lang" {
             self.namespaced_xml_lang.remove(&element_id);
         }
-        if old_value.is_some()
-            && name == "checked"
-            && self.selector_form_state(element_id).checked != Some(true)
-        {
+        if name == "checked" && self.selector_form_state(element_id).checked != Some(true) {
             self.checked_candidates.remove(&element_id);
             if self.checked_candidates.is_empty() {
                 self.link_mirror
@@ -273,16 +386,16 @@ impl DocumentStore {
             }
         }
         if name == "id" {
-            self.update_id_index(element_id, old_value.as_deref(), None);
+            self.update_id_index(element_id, Some(&old_value), None);
         } else if name == "class" {
-            self.update_class_index(element_id, old_value.as_deref(), None);
-        } else if name == "form" && old_value.is_some() && !self.parser_form_owners.is_empty() {
+            self.update_class_index(element_id, Some(&old_value), None);
+        } else if name == "form" && !self.parser_form_owners.is_empty() {
             self.parser_form_owners.remove(&element_id);
         }
 
         self.note_window_name_written(window_name, None);
         self.note_attribute_written(element_id, name, slot_attribute, None);
-        Ok(())
+        Ok(true)
     }
 
     pub fn elements_by_id(&self, id: impl AsRef<str>) -> Vec<NodeId> {

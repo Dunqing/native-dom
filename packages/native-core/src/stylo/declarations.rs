@@ -498,10 +498,10 @@ impl Declarations {
         if let Some(sheet) = &self.sheet {
             if self.in_style_rule {
                 use crate::document::link_mirror::{
-                    SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE,
-                    SHEET_CAP_MAY_CONTAINING_BLOCK, SHEET_CAP_MAY_DIRECTION, SHEET_CAP_MAY_HIDE,
-                    SHEET_CAP_MAY_OPACITY, SHEET_CAP_MAY_OVERFLOW, SHEET_CAP_MAY_POINTER_EVENTS,
-                    SHEET_CAP_MAY_POSITION,
+                    SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_BOX_MISC,
+                    SHEET_CAP_MAY_CONTAINING_BLOCK, SHEET_CAP_MAY_DIRECTION, SHEET_CAP_MAY_FLOAT,
+                    SHEET_CAP_MAY_HIDE, SHEET_CAP_MAY_OPACITY, SHEET_CAP_MAY_OVERFLOW,
+                    SHEET_CAP_MAY_POINTER_EVENTS, SHEET_CAP_MAY_POSITION,
                 };
                 // A declaration added through `rule.style` can affect animations or
                 // fast-path properties just as sheet text can.
@@ -532,6 +532,15 @@ impl Declarations {
                                     caps |= SHEET_CAP_MAY_DIRECTION;
                                 } else if name == "position" {
                                     caps |= SHEET_CAP_MAY_POSITION;
+                                } else if name == "float" {
+                                    caps |= SHEET_CAP_MAY_FLOAT;
+                                } else if name.starts_with("margin")
+                                    || name.starts_with("padding")
+                                    || name.starts_with("border")
+                                    || name == "z-index"
+                                    || name == "scrollbar-gutter"
+                                {
+                                    caps |= SHEET_CAP_MAY_BOX_MISC;
                                 } else if matches!(
                                     name,
                                     "transform"

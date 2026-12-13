@@ -266,3 +266,28 @@ it("gives navigator no own properties: its attributes are prototype accessors, a
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator), "userAgent")?.get
   ).toBeTypeOf("function");
 });
+
+it("canonicalizes about:blank and localhost root URLs in Location without losing fields", () => {
+  const blank = new Window({ url: "about:blank" });
+  expect(blank.location.href).toBe("about:blank");
+  expect(blank.location.origin).toBe("null");
+  expect(blank.location.protocol).toBe("about:");
+  expect(blank.location.pathname).toBe("blank");
+  blank.close();
+
+  const localNoSlash = new Window({ url: "http://localhost:3000" });
+  expect(localNoSlash.location.href).toBe("http://localhost:3000/");
+  expect(localNoSlash.location.origin).toBe("http://localhost:3000");
+  expect(localNoSlash.location.protocol).toBe("http:");
+  expect(localNoSlash.location.host).toBe("localhost:3000");
+  expect(localNoSlash.location.hostname).toBe("localhost");
+  expect(localNoSlash.location.port).toBe("3000");
+  expect(localNoSlash.location.pathname).toBe("/");
+  localNoSlash.close();
+
+  const httpsDefaultPort = new Window({ url: "https://localhost:443/" });
+  expect(httpsDefaultPort.location.href).toBe("https://localhost/");
+  expect(httpsDefaultPort.location.origin).toBe("https://localhost");
+  expect(httpsDefaultPort.location.port).toBe("");
+  httpsDefaultPort.close();
+});

@@ -321,6 +321,8 @@ export class Document extends Node {
   declare _textareaSelectionSet: boolean;
   /** Wrappers by slot index (`#wrapperFor`), chunked so sparse wrapping never allocates huge arrays. */
   #wrappers: ((Node | undefined)[] | undefined)[] = [];
+  /** Connected elements whose inline `style` declarations haven't serialized to `style` attr yet. */
+  #dirtyStyleElements: Set<Element> | null = null;
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
   #wideWrappers: Map<NodeId, Node> | null = null;
   /** Wrappers adopted into another document, by their old id here. */
@@ -2006,7 +2008,42 @@ export class Document extends Node {
     this.#syncSelectorFocus(":focus");
   }
 
+  _noteDirtyStyleElement(element: Element): void {
+    const dirty = (this.#dirtyStyleElements ??= new Set());
+    dirty.add(element);
+    if (dirty.size > 256) {
+      this._flushDirtyStyles();
+    }
+  }
+
+  _unnoteDirtyStyleElement(element: Element): void {
+    this.#dirtyStyleElements?.delete(element);
+  }
+
+  _hasDirtyStyles(): boolean {
+    return this.#dirtyStyleElements !== null && this.#dirtyStyleElements.size !== 0;
+  }
+
+  _flushDirtyStyles(): void {
+    const dirty = this.#dirtyStyleElements;
+    if (dirty === null || dirty.size === 0) {
+      return;
+    }
+    for (const element of dirty) {
+      element._flushDirtyStyle();
+    }
+    dirty.clear();
+  }
+
   #syncSelectorState(selector: string, subject?: NodeId): void {
+    if (
+      this.#dirtyStyleElements !== null &&
+      this.#dirtyStyleElements.size !== 0 &&
+      selector.includes("[") &&
+      /style/i.test(selector)
+    ) {
+      this._flushDirtyStyles();
+    }
     // Each sync is for a pseudo-class; most selectors have none, and role queries
     // match every element against about a hundred selectors.
     if (!selector.includes(":")) {

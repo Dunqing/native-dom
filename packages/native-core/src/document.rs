@@ -217,6 +217,8 @@ pub struct DocumentStore {
     event_handler_attributes: usize,
     /// Number of `disabled` attributes across live elements; zero means none exist anywhere.
     disabled_attributes: usize,
+    /// Number of `contenteditable` attributes across live elements; zero means none exist anywhere.
+    contenteditable_attributes: usize,
     /// Number of live `<fieldset>` elements; zero means no disabled-fieldset ancestor exists.
     fieldset_count: usize,
     /// Number of live sheet owner elements (`style`, `link`, `base`, `meta`).
@@ -470,6 +472,7 @@ impl DocumentStore {
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
             disabled_attributes: 0,
+            contenteditable_attributes: 0,
             fieldset_count: 0,
             sheet_owner_elements: 0,
             may_animate: false,
@@ -628,6 +631,10 @@ impl DocumentStore {
             link_mirror::STATUS_SHEET_CAPABILITIES,
             self.sheet_capabilities,
         );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE,
+            u32::from(self.contenteditable_attributes != 0),
+        );
     }
 
     pub(crate) fn set_sheet_capabilities(&mut self, caps: u32) {
@@ -658,6 +665,10 @@ impl DocumentStore {
         self.link_mirror.write_status(
             link_mirror::STATUS_HAS_SHEET_OWNERS,
             u32::from(self.sheet_owner_elements != 0 || !self.sheet_owners.last_is_empty()),
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_SHEET_OWNER_TREE_EPOCH,
+            self.sheet_owners.tree_epoch(),
         );
     }
 
@@ -897,6 +908,14 @@ impl DocumentStore {
         }
         #[cfg(feature = "stylo")]
         self.note_style_children(parent);
+        if self.sheet_owner_elements != 0
+            && matches!(
+                self.node(parent).map(|node| &node.kind),
+                Ok(NodeKind::Element(element)) if element.local_name == html5ever::local_name!("style")
+            )
+        {
+            self.bump_sheet_owner_tree_epoch();
+        }
         if !self.children_stamps.is_empty() {
             if let Some(stamp) = self.children_stamps.get_mut(&parent) {
                 self.children_stamp_counter += 1;
@@ -1123,6 +1142,7 @@ impl DocumentStore {
         self.shadow_hosts.insert(root, host);
         self.mirror_shadow_host(root, Some(host));
         self.note_children_changed(host);
+        self.note_sheet_owner_tree_maybe_changed();
         Ok(())
     }
 
@@ -1524,6 +1544,7 @@ impl DocumentStore {
             if !element.attributes.is_empty() {
                 let mut added_handlers = 0usize;
                 let mut has_disabled = false;
+                let mut has_contenteditable = false;
                 #[cfg(feature = "stylo")]
                 let mut animates = false;
                 for (name, value) in element.attributes.iter() {
@@ -1531,6 +1552,8 @@ impl DocumentStore {
                         added_handlers += 1;
                     } else if name == "disabled" {
                         has_disabled = true;
+                    } else if name == "contenteditable" {
+                        has_contenteditable = true;
                     } else if name == "checked" {
                         checked = true;
                     } else {
@@ -1559,6 +1582,14 @@ impl DocumentStore {
                     if was_zero {
                         self.link_mirror
                             .write_status(link_mirror::STATUS_MAY_HAVE_DISABLED, 1);
+                    }
+                }
+                if has_contenteditable {
+                    let was_zero = self.contenteditable_attributes == 0;
+                    self.contenteditable_attributes += 1;
+                    if was_zero {
+                        self.link_mirror
+                            .write_status(link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE, 1);
                     }
                 }
                 #[cfg(feature = "stylo")]

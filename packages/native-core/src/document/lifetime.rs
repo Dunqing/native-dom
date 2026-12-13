@@ -534,6 +534,7 @@ impl DocumentStore {
         let mut keys = self.reclaim_keys.take();
         let mut handlers = self.event_handler_attributes;
         let mut disabled = self.disabled_attributes;
+        let mut contenteditables = self.contenteditable_attributes;
         let mut fieldsets = self.fieldset_count;
         let mut sheet_owners = self.sheet_owner_elements;
         let mut string_bytes = self.string_bytes;
@@ -554,6 +555,10 @@ impl DocumentStore {
                     }
                     if disabled != 0 && element.attributes.get("disabled").is_some() {
                         disabled -= 1;
+                    }
+                    if contenteditables != 0 && element.attributes.get("contenteditable").is_some()
+                    {
+                        contenteditables -= 1;
                     }
                     if fieldsets != 0 && element.local_name == html5ever::local_name!("fieldset") {
                         fieldsets -= 1;
@@ -595,6 +600,7 @@ impl DocumentStore {
         }
         self.event_handler_attributes = handlers;
         self.disabled_attributes = disabled;
+        self.contenteditable_attributes = contenteditables;
         self.fieldset_count = fieldsets;
         self.sheet_owner_elements = sheet_owners;
         self.string_bytes = string_bytes;

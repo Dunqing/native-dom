@@ -16,6 +16,7 @@ impl DocumentStore {
         self.bump_mutation();
         self.note_children_changed(parent);
         self.note_child_inserted(parent, child);
+        self.note_sheet_owner_subtree_moved(child);
         Ok(child)
     }
 
@@ -66,6 +67,7 @@ impl DocumentStore {
         self.note_children_changed(parent);
         for child in children {
             self.note_child_inserted(parent, *child);
+            self.note_sheet_owner_subtree_moved(*child);
         }
         Ok(true)
     }
@@ -209,6 +211,7 @@ impl DocumentStore {
 
         self.bump_mutation();
         self.note_children_changed(parent);
+        self.note_sheet_owner_tree_maybe_changed();
         if !self.shadow_hosts.is_empty() {
             let mut child = Some(first_child);
             while let Some(id) = child {
@@ -273,6 +276,7 @@ impl DocumentStore {
         self.bump_mutation();
         self.note_children_changed(parent);
         self.note_child_inserted(parent, child);
+        self.note_sheet_owner_subtree_moved(child);
         Ok(child)
     }
 
@@ -790,6 +794,7 @@ impl DocumentStore {
         self.adjust_child_count(parent, -1);
         self.note_children_changed(parent);
         self.note_child_removed(parent, child);
+        self.note_sheet_owner_subtree_moved(child);
         self.note_window_names_removed(parent, child)?;
         self.note_detached(child);
         if !self.parser_form_owners.is_empty() {

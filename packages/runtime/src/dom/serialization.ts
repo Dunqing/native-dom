@@ -58,7 +58,14 @@ function serializeNodeHTMLWithShadowRoots(
 ): string {
   // The native serializer escapes text by its parent, so raw-text contents stay raw.
   if (!(node instanceof Element) || !elementHasSerializableShadowRoot(node, options)) {
-    return node.ownerDocument?._native.serializeNode(node._nativeId) ?? "";
+    const document = node.ownerDocument;
+    if (document?._hasDirtyStyles()) {
+      document._flushDirtyStyles();
+    }
+    if (node instanceof Element && node._hasDirtyStyle()) {
+      node._flushDirtyStyle();
+    }
+    return document?._native.serializeNode(node._nativeId) ?? "";
   }
   const attributes = node
     .getAttributeNames()

@@ -637,7 +637,9 @@ export function installSVGElementAccessors(
   svgElementPrototype: object,
   interfaces: Record<string, { prototype: object }>
 ): void {
-  const holder = {};
+  const holder: Record<string, unknown> = {};
+  // Switch holder to dictionary mode before ~150 defineProperty calls to avoid O(N^2) descriptor copies.
+  beginPrototypeSetup(holder);
   defineSVGMembers(holder);
   for (const name of ["ownerSVGElement", "viewportElement", "tabIndex"]) {
     Object.defineProperty(
@@ -646,13 +648,22 @@ export function installSVGElementAccessors(
       Object.getOwnPropertyDescriptor(holder, name)!
     );
   }
+  const enumerableDescriptors = new Map<string, PropertyDescriptor>();
   for (const [name, members] of Object.entries(SVG_INTERFACE_MEMBERS)) {
     const prototype = interfaces[name].prototype;
     beginPrototypeSetup(prototype);
     for (const member of members) {
-      const descriptor = Object.getOwnPropertyDescriptor(holder, member);
-      if (descriptor && !Object.prototype.hasOwnProperty.call(prototype, member)) {
-        Object.defineProperty(prototype, member, { ...descriptor, enumerable: true });
+      let descriptor = enumerableDescriptors.get(member);
+      if (descriptor === undefined) {
+        const raw = Object.getOwnPropertyDescriptor(holder, member);
+        if (!raw) {
+          continue;
+        }
+        descriptor = raw.enumerable ? raw : { ...raw, enumerable: true };
+        enumerableDescriptors.set(member, descriptor);
+      }
+      if (!Object.prototype.hasOwnProperty.call(prototype, member)) {
+        Object.defineProperty(prototype, member, descriptor);
       }
     }
   }

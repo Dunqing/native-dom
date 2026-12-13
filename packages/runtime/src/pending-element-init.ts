@@ -10,6 +10,7 @@ export interface PendingElementInit {
   attributeValues: string[];
   hasTextContent: boolean;
   textContent: string;
+  hasDirtyStyle: boolean;
 }
 
 // A node keeps its pending init in its `PENDING_INIT` field, not in a WeakMap: a side-table
@@ -25,7 +26,8 @@ function pendingElementInitFor(element: Element): PendingElementInit {
       attributeNames: [],
       attributeValues: [],
       hasTextContent: false,
-      textContent: ""
+      textContent: "",
+      hasDirtyStyle: false
     };
     element[PENDING_INIT] = init;
   }
@@ -39,7 +41,36 @@ function releasePendingElementInit(node: Node, init: PendingElementInit): void {
     init.attributeValues.length = 0;
     init.hasTextContent = false;
     init.textContent = "";
+    init.hasDirtyStyle = false;
     initPool.push(init);
+  }
+}
+
+/** Ensures a `"style"` slot exists in `element`'s pending init and marks it dirty for lazy serialization. */
+export function markPendingElementStyleDirty(element: Element): void {
+  const init = pendingElementInitFor(element);
+  if (init.attributeNames.indexOf("style") === -1) {
+    init.attributeNames.push("style");
+    init.attributeValues.push("");
+  }
+  init.hasDirtyStyle = true;
+}
+
+/** Materializes a dirty inline `style` declaration into `init`'s `"style"` slot once. */
+function materializePendingStyle(node: Node, init: PendingElementInit): void {
+  if (!init.hasDirtyStyle) {
+    return;
+  }
+  init.hasDirtyStyle = false;
+  const cssText = (node as unknown as Element)._materializePendingStyleCssText();
+  if (cssText !== null) {
+    const index = init.attributeNames.indexOf("style");
+    if (index !== -1) {
+      init.attributeValues[index] = cssText;
+    } else {
+      init.attributeNames.push("style");
+      init.attributeValues.push(cssText);
+    }
   }
 }
 
@@ -85,6 +116,9 @@ export function setPendingElementAttribute(element: Element, name: string, value
   } else {
     init.attributeValues[index] = value;
   }
+  if (name === "style") {
+    init.hasDirtyStyle = false;
+  }
 }
 
 /** Drops `name` from `element`'s pending init; the caller removes it from the store too. */
@@ -98,12 +132,18 @@ export function removePendingElementAttribute(element: Element, name: string): v
     init.attributeNames.splice(index, 1);
     init.attributeValues.splice(index, 1);
   }
+  if (name === "style") {
+    init.hasDirtyStyle = false;
+  }
 }
 
 export function pendingElementAttribute(element: Element, name: string): string | undefined {
   const init = element[PENDING_INIT];
   if (init === null) {
     return undefined;
+  }
+  if (init.hasDirtyStyle && name === "style") {
+    materializePendingStyle(element, init);
   }
   const index = init.attributeNames.indexOf(name);
   return index === -1 ? undefined : init.attributeValues[index];
@@ -113,6 +153,9 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   const init = child[PENDING_INIT];
   if (init === null) {
     return false;
+  }
+  if (init.hasDirtyStyle) {
+    materializePendingStyle(child, init);
   }
 
   const textContent = init.hasTextContent ? init.textContent : undefined;
@@ -158,6 +201,9 @@ export function insertBeforePendingElementInit(
   const init = child[PENDING_INIT];
   if (init === null) {
     return false;
+  }
+  if (init.hasDirtyStyle) {
+    materializePendingStyle(child, init);
   }
   const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
@@ -212,6 +258,9 @@ export function flushPendingElementInit(node: Node): void {
   const init = node[PENDING_INIT];
   if (init === null) {
     return;
+  }
+  if (init.hasDirtyStyle) {
+    materializePendingStyle(node, init);
   }
   const document = (node as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {

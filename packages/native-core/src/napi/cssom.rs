@@ -264,6 +264,87 @@ impl StyloDeclarations {
         }
     }
 
+    /// `set_property` with deferred `"style"` `css_text` serialization: updates the
+    /// declaration block and marks the element's `"style"` attribute dirty in `document`
+    /// with conservative `LinkMirror` flags, avoiding O(K^2) serialization across sequential
+    /// inline style writes. Call `sync_style_attribute` before reading the `"style"` attribute
+    /// or flushing Stylo.
+    #[napi]
+    pub fn set_property_deferred(
+        &mut self,
+        document: &mut NativeDocument,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+        important: bool,
+    ) -> napi::Result<u32> {
+        let id = decode_node_id(element_id)?;
+        match self.inner.set_property(&name, &value, important) {
+            stylo::declarations::SetResult::Changed => {
+                let may_animate = document
+                    .store
+                    .note_deferred_style_property(id, &name)
+                    .map_err(to_napi_error)?;
+                Ok(if may_animate { 2 } else { 1 })
+            }
+            _ => Ok(0),
+        }
+    }
+
+    /// `remove_property` with deferred `"style"` `css_text` serialization: returns `None`
+    /// when nothing was removed, or `Some(previous)` when removed and marked dirty in `document`.
+    #[napi]
+    pub fn remove_property_deferred(
+        &mut self,
+        document: &mut NativeDocument,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> napi::Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let length = self.inner.length();
+        let previous = self.inner.remove_property(&name);
+        if self.inner.length() == length {
+            return Ok(None);
+        }
+        document
+            .store
+            .note_deferred_style_property(id, &name)
+            .map_err(to_napi_error)?;
+        Ok(Some(previous))
+    }
+
+    /// `remove_property` without serializing `css_text` (for deferred/isolated elements):
+    /// returns `None` when nothing was removed, else `Some(previous)`.
+    #[napi]
+    pub fn remove_property_if_present(
+        &mut self,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Option<String> {
+        let length = self.inner.length();
+        let previous = self.inner.remove_property(&name);
+        if self.inner.length() == length {
+            None
+        } else {
+            Some(previous)
+        }
+    }
+
+    /// Serializes this declaration block once in Rust and writes it into `element_id`'s
+    /// `"style"` attribute slot without crossing N-API with a JS string.
+    #[napi]
+    pub fn sync_style_attribute(
+        &self,
+        document: &mut NativeDocument,
+        element_id: i64,
+    ) -> napi::Result<()> {
+        let id = decode_node_id(element_id)?;
+        let css_text = self.inner.css_text();
+        document
+            .store
+            .sync_deferred_style_attribute(id, &css_text)
+            .map_err(to_napi_error)
+    }
+
     /// `remove_property` in one call for an inline style: `[removed value]` when nothing
     /// was removed, else `[removed value, new css_text]`.
     #[napi]

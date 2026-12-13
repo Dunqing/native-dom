@@ -1,5 +1,7 @@
 import {
+  FLAG_HAS_STYLE_ATTR,
   FLAG_MAY_AFFECT_ANIMATION,
+  FLAG_MAY_AFFECT_BOX_MISC,
   FLAG_MAY_AFFECT_CONTAINING_BLOCK,
   FLAG_MAY_AFFECT_DIRECTION,
   FLAG_MAY_AFFECT_OPACITY,
@@ -9,10 +11,13 @@ import {
   FLAG_MAY_AFFECT_VISIBILITY,
   FLAG_NODE_TYPE_MASK,
   FLAG_UA_DISPLAY_BLOCK,
+  FLAG_UA_DISPLAY_INLINE,
   LINK_PARENT,
   SHEET_CAP_MAY_ANIMATE,
+  SHEET_CAP_MAY_BOX_MISC,
   SHEET_CAP_MAY_CONTAINING_BLOCK,
   SHEET_CAP_MAY_DIRECTION,
+  SHEET_CAP_MAY_FLOAT,
   SHEET_CAP_MAY_HIDE,
   SHEET_CAP_MAY_OPACITY,
   SHEET_CAP_MAY_OVERFLOW,
@@ -543,8 +548,9 @@ function sheetApplies(sheet: CSSStyleSheet, view: MediaView | null): boolean {
 interface StyloSheetInputs {
   binding: StyloBinding;
   mutationVersion: number;
-  // The tree version the store last checked the sheet owners at.
+  // The tree version and sheet-owner tree epoch the store last checked the sheet owners at.
   treeVersion: number;
+  ownerTreeEpoch: number | undefined;
   ownerAttributes: number;
   cssVersion: number;
   // The viewport the sheets' media were evaluated at: its rounded size and the device
@@ -743,19 +749,28 @@ class StyloComputedStyle extends CSSStyleDeclaration {
  * `element` is not connected. Shadow trees are styled too: each shadow root's sheets are
  * pushed along with the document's.
  */
-export function styloBindingFor(element: Element): StyloBinding | null {
+export function styloBindingFor(element: Element, flushDirtyStyles = true): StyloBinding | null {
   const document = element.ownerDocument;
   if (!document || !element.isConnected) {
     return null;
+  }
+  if (flushDirtyStyles && document._hasDirtyStyles()) {
+    document._flushDirtyStyles();
   }
   const binding = document._native as unknown as StyloBinding;
   // `:target` is an element state the sheets read.
   document._syncSelectorTargetForStyle();
   // The window's own viewport, not the script-visible innerWidth (see Window).
-  const view = document.defaultView as {
-    _viewportWidth?: number;
-    _viewportHeight?: number;
-  } | null;
+  const docWithWindow = document as unknown as {
+    _withoutBrowsingContext?: boolean;
+    _associatedWindow?: {
+      _viewportWidth?: number;
+      _viewportHeight?: number;
+    };
+  };
+  const view = docWithWindow._withoutBrowsingContext
+    ? null
+    : (docWithWindow._associatedWindow ?? null);
   syncStyloMediaSettings(view);
   const width = view?._viewportWidth ?? 1024;
   const height = view?._viewportHeight ?? 768;
@@ -779,6 +794,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   }
   // A mutation: only one to a sheet owner or the tree can change the sheets.
   const treeVersion = document._treeVersion();
+  const ownerTreeEpoch = document._links.sheetOwnerTreeEpoch();
   const ownerAttributes =
     document._links.sheetOwnerAttributes() ?? binding.styloSheetOwnerAttributes();
   const allTrees = all || known.ownerAttributes !== ownerAttributes;
@@ -786,16 +802,20 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     return null;
   }
   // The trees whose style and link elements (or a <style>'s text) changed. The store
-  // compares with its last check, so check whenever the tree changed, also when every
-  // tree is collected anyway.
+  // compares with its last check, so check whenever a sheet-owner tree change occurred,
+  // also when every tree is collected anyway.
+  const ownersUnchanged =
+    known?.binding === binding &&
+    (known.treeVersion === treeVersion ||
+      (ownerTreeEpoch !== undefined && known.ownerTreeEpoch === ownerTreeEpoch));
   const changedTrees =
-    (known?.binding === binding && known.treeVersion === treeVersion) ||
-    document._links.hasSheetOwners() === false
+    ownersUnchanged || document._links.hasSheetOwners() === false
       ? noTrees
       : binding.styloSheetOwnerChanges();
   if (!allTrees && changedTrees.length === 0 && known.shadowRoots === attached) {
     known.mutationVersion = mutationVersion;
     known.treeVersion = treeVersion;
+    known.ownerTreeEpoch = ownerTreeEpoch;
     syncWebAnimations(document, binding);
     return binding;
   }
@@ -803,6 +823,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     binding,
     mutationVersion,
     treeVersion,
+    ownerTreeEpoch,
     ownerAttributes,
     cssVersion: 0,
     width: roundedWidth,
@@ -1259,7 +1280,42 @@ function documentSheetCaps(element: Element): number {
   if (!hasOwners && document.adoptedStyleSheets.length === 0) {
     return 0;
   }
-  if (!styloBindingFor(element)) {
+  const known = styloSheetInputs.get(document);
+  if (
+    known !== undefined &&
+    known.shadowRoots === 0 &&
+    known.binding === (document._native as unknown as StyloBinding) &&
+    known.cssVersion === cssMutationVersion() &&
+    known.ownerAttributes === document._links.sheetOwnerAttributes()
+  ) {
+    const ownerTreeEpoch = document._links.sheetOwnerTreeEpoch();
+    if (
+      known.treeVersion === document._treeVersion() ||
+      (ownerTreeEpoch !== undefined && known.ownerTreeEpoch === ownerTreeEpoch)
+    ) {
+      const docWithWindow = document as unknown as {
+        _withoutBrowsingContext?: boolean;
+        _associatedWindow?: {
+          _viewportWidth?: number;
+          _viewportHeight?: number;
+        };
+      };
+      const view = docWithWindow._withoutBrowsingContext
+        ? null
+        : (docWithWindow._associatedWindow ?? null);
+      if (
+        (mediaDeviceOf(view) & 7) === known.mediaSettings &&
+        sameNumber(known.width, Math.round(view?._viewportWidth ?? 1024)) &&
+        sameNumber(known.height, Math.round(view?._viewportHeight ?? 768))
+      ) {
+        const caps = document._links.sheetCapabilities();
+        if (caps !== undefined && (caps & SHEET_CAP_SYNCED) !== 0) {
+          return caps;
+        }
+      }
+    }
+  }
+  if (!styloBindingFor(element, false)) {
     return -1;
   }
   const caps = document._links.sheetCapabilities();
@@ -1331,22 +1387,139 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     const links = document._links;
     const id = (element as unknown as { [NODE_ID]: number })[NODE_ID];
     const flags = links.flags(id);
+    if (flags === undefined) {
+      return null;
+    }
+    if (
+      (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) ===
+      FLAG_UA_DISPLAY_BLOCK
+    ) {
+      const parent = links.read(id, LINK_PARENT);
+      if (parent === undefined || parent === null) {
+        return null;
+      }
+      const parentFlags = links.flags(parent);
+      if (parentFlags === undefined || (parentFlags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
+        return null;
+      }
+      return element.isConnected ? "block" : null;
+    }
+    // Pure-inline HTML tag (no inline style, no hidden/popover) inside a pure-block parent
+    // stays `inline` when no author sheet sets display/position/float/animation.
+    if (
+      (caps & (SHEET_CAP_MAY_POSITION | SHEET_CAP_MAY_FLOAT)) === 0 &&
+      (flags &
+        (FLAG_UA_DISPLAY_INLINE |
+          FLAG_MAY_AFFECT_VISIBILITY |
+          FLAG_MAY_AFFECT_POSITION |
+          FLAG_MAY_AFFECT_ANIMATION |
+          FLAG_HAS_STYLE_ATTR)) ===
+        FLAG_UA_DISPLAY_INLINE
+    ) {
+      const parent = links.read(id, LINK_PARENT);
+      if (parent === undefined || parent === null) {
+        return null;
+      }
+      const parentFlags = links.flags(parent);
+      if (
+        parentFlags === undefined ||
+        (parentFlags &
+          (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !==
+          FLAG_UA_DISPLAY_BLOCK
+      ) {
+        return null;
+      }
+      return element.isConnected ? "inline" : null;
+    }
+    return null;
+  }
+  if (property === "content-visibility") {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_ANIMATE)) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
     if (
       flags === undefined ||
-      (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !==
-        FLAG_UA_DISPLAY_BLOCK
+      (flags & (FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !== 0
     ) {
       return null;
     }
-    const parent = links.read(id, LINK_PARENT);
-    if (parent === undefined || parent === null) {
+    return element.isConnected ? "visible" : null;
+  }
+  if (property === "z-index" || property === "scrollbar-gutter") {
+    const document = element.ownerDocument;
+    if (!document) {
       return null;
     }
-    const parentFlags = links.flags(parent);
-    if (parentFlags === undefined || (parentFlags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
-    return element.isConnected ? "block" : null;
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
+      return null;
+    }
+    return element.isConnected ? "auto" : null;
+  }
+  if (property === "margin-left" || property === "margin-right") {
+    if (element.localName !== "body") {
+      return null;
+    }
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
+      return null;
+    }
+    return element.isConnected ? "8px" : null;
+  }
+  if (
+    property === "padding-top" ||
+    property === "padding-bottom" ||
+    property === "padding-left" ||
+    property === "padding-right" ||
+    property === "padding-block-start" ||
+    property === "padding-block-end" ||
+    property === "padding-inline-start" ||
+    property === "padding-inline-end" ||
+    property === "border-top-width" ||
+    property === "border-bottom-width" ||
+    property === "border-left-width" ||
+    property === "border-right-width"
+  ) {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
+      return null;
+    }
+    return element.isConnected ? "0px" : null;
   }
   if (property === "opacity") {
     const document = element.ownerDocument;
