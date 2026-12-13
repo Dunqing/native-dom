@@ -321,8 +321,15 @@ export class Document extends Node {
   declare _textareaSelectionSet: boolean;
   /** Wrappers by slot index (`#wrapperFor`), chunked so sparse wrapping never allocates huge arrays. */
   #wrappers: ((Node | undefined)[] | undefined)[] = [];
-  /** Connected elements whose inline `style` declarations haven't serialized to `style` attr yet. */
-  #dirtyStyleElements: Set<Element> | null = null;
+  /**
+   * Elements whose inline `style` declarations haven't serialized to the `style` attribute
+   * yet, the first `#dirtyStyleCount` slots. A plain array reused across flushes: a Set's
+   * delete and clear allocate a new table, which a style write per layout read paid each
+   * time. An element that synced on its own can stay listed until the next flush, which
+   * skips it (its dirtyStyle flag is off).
+   */
+  #dirtyStyleElements: (Element | undefined)[] | null = null;
+  #dirtyStyleCount = 0;
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
   #wideWrappers: Map<NodeId, Node> | null = null;
   /** Wrappers adopted into another document, by their old id here. */
@@ -2009,36 +2016,43 @@ export class Document extends Node {
   }
 
   _noteDirtyStyleElement(element: Element): void {
-    const dirty = (this.#dirtyStyleElements ??= new Set());
-    dirty.add(element);
-    if (dirty.size > 256) {
+    (this.#dirtyStyleElements ??= [])[this.#dirtyStyleCount++] = element;
+    if (this.#dirtyStyleCount > 256) {
       this._flushDirtyStyles();
     }
   }
 
   _unnoteDirtyStyleElement(element: Element): void {
-    this.#dirtyStyleElements?.delete(element);
+    // The common case, the element noted last; any other stays until the next flush.
+    const last = this.#dirtyStyleCount - 1;
+    const dirty = this.#dirtyStyleElements;
+    if (last >= 0 && dirty !== null && dirty[last] === element) {
+      dirty[last] = undefined;
+      this.#dirtyStyleCount = last;
+    }
   }
 
   _hasDirtyStyles(): boolean {
-    return this.#dirtyStyleElements !== null && this.#dirtyStyleElements.size !== 0;
+    return this.#dirtyStyleCount !== 0;
   }
 
   _flushDirtyStyles(): void {
     const dirty = this.#dirtyStyleElements;
-    if (dirty === null || dirty.size === 0) {
+    if (dirty === null) {
       return;
     }
-    for (const element of dirty) {
-      element._flushDirtyStyle();
+    // A flush can note more elements; they flush in this loop too.
+    for (let i = 0; i < this.#dirtyStyleCount; i++) {
+      const element = dirty[i];
+      dirty[i] = undefined;
+      element?._flushDirtyStyle();
     }
-    dirty.clear();
+    this.#dirtyStyleCount = 0;
   }
 
   #syncSelectorState(selector: string, subject?: NodeId): void {
     if (
-      this.#dirtyStyleElements !== null &&
-      this.#dirtyStyleElements.size !== 0 &&
+      this.#dirtyStyleCount !== 0 &&
       selector.includes("[") &&
       (selector.includes("\\") || /style/i.test(selector))
     ) {
