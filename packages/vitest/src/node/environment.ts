@@ -8,6 +8,7 @@ import {
   loadRealmRuntime,
   type RealmRuntime
 } from "./realm.js";
+import { createRealmContext } from "./realm-context.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
@@ -489,9 +490,21 @@ export const environment: Environment = {
   // the worker's compiled script, and its own Window, closed at teardown. The native core is
   // the worker's.
   async setupVM(options) {
-    realmGc ??= nodeRealmGc();
-    realmGc.setup();
-    const nodeVm = await builtinEnvironments.node.setupVM!(options);
+    const managed = options?.["@native-dom/vitest/realmPool"] === true;
+    const gc = managed ? undefined : (realmGc ??= nodeRealmGc());
+    gc?.setup();
+    const nodeVm = managed
+      ? createRealmContext()
+      : await builtinEnvironments.node.setupVM!(options);
+    const send = managed ? process.send?.bind(process) : undefined;
+    const finish = (global: typeof globalThis) => {
+      gc?.teardown(global);
+      // The fork's RSS includes native allocations, which Vitest's heap report
+      // misses. IPC preserves order with the following testfileFinished.
+      if (send && process.connected) {
+        send({ nativeDomRealmRss: process.memoryUsage.rss() });
+      }
+    };
     const context = nodeVm.getVmContext();
     installRealmNamespaces(
       process.getBuiltinModule("node:vm") as typeof import("node:vm"),
@@ -501,7 +514,7 @@ export const environment: Environment = {
     const workerRuntime = rt;
     let env: { teardown(global: object): unknown };
     try {
-      rt = loadRealmRuntime(context);
+      rt = await loadRealmRuntime(context);
       realmSetup = true;
       env = environment.setup(global as never, options) as typeof env;
     } catch (error) {
@@ -518,7 +531,7 @@ export const environment: Environment = {
       } catch {
         // Reported below.
       }
-      realmGc.teardown(global);
+      finish(global);
       throw error;
     } finally {
       realmSetup = false;
@@ -531,13 +544,14 @@ export const environment: Environment = {
     // and Vitest then assigns context.process.
     // Walks the worker's global, not the context's: each lookup on a context's global goes
     // through Node's interceptors, and listing all of them cost about 0.4 ms per file (t611).
-    for (const key of Object.getOwnPropertyNames(globalThis)) {
-      if (!Object.getOwnPropertyDescriptor(globalThis, key)?.set) continue;
-      const own = Object.getOwnPropertyDescriptor(global, key);
-      if (own && "value" in own && !own.writable && own.configurable) {
-        Object.defineProperty(global, key, { ...own, writable: true });
+    if (!managed)
+      for (const key of Object.getOwnPropertyNames(globalThis)) {
+        if (!Object.getOwnPropertyDescriptor(globalThis, key)?.set) continue;
+        const own = Object.getOwnPropertyDescriptor(global, key);
+        if (own && "value" in own && !own.writable && own.configurable) {
+          Object.defineProperty(global, key, { ...own, writable: true });
+        }
       }
-    }
     return {
       getVmContext: () => context,
       async teardown() {
@@ -545,12 +559,15 @@ export const environment: Environment = {
           await env.teardown(global);
         } finally {
           try {
-            disposeRealm(context);
-            await nodeVm.teardown();
+            try {
+              disposeRealm(context);
+            } finally {
+              await nodeVm.teardown();
+            }
           } finally {
             // After the realm's VM teardown, so less of it is still reachable when the
             // mark-compact the notification brings starts, and even if the teardown failed.
-            realmGc!.teardown(global);
+            finish(global);
           }
         }
       }

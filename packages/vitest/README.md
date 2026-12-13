@@ -211,6 +211,35 @@ Vitest's own caveats for its vm pools apply: Node built-ins and anything loaded 
 file's context come from the worker's realm, so an `instanceof` check against them can
 differ. Compare pass counts with the default pool before switching.
 
+### Managed forks (experimental)
+
+For a browser project, use `realmPool()` to run each file in a fresh realm and
+recycle worker processes when memory grows.
+
+```ts
+import { nativeDomBrowser, realmPool } from "@native-dom/vitest/browser";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: { pool: realmPool() }
+});
+```
+
+The pool checks memory between files. A single worker restarts at 600 MiB RSS or
+400 MiB of used heap. Parallel workers can borrow unused memory from peers to
+keep their module caches longer, up to 900 MiB RSS or 600 MiB heap.
+Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
+For example, `vmMemoryLimit: "768MiB"` still restarts a fork at 600 MiB RSS.
+These are not hard limits: a file can exceed them before it ends. Allow room
+for the coordinator and reduce `maxWorkers` on memory-constrained machines.
+The plugin keeps explicit worker counts and isolation settings. With Vitest 5.1 in a
+single project it uses at most four workers by default. An explicit `isolate: true`
+starts a new process per file. When using this pool with the native-dom environment
+without the browser plugin, set `isolate: false` for worker reuse. Each file still
+gets its own VM context. As with Vitest's `vmForks`, worker-scoped fixtures
+run and tear down once per file, not once per process.
+
 ## Dependency optimizer
 
 In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer, which

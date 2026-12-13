@@ -24,6 +24,22 @@ const digestLength = 8;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
+// The Vitest worker loads the runtime before it starts making file realms.
+// Keep the compiled script available to those realms without pinning it in
+// processes that only use the host runtime.
+let compiled;
+
+export function getRealmScript(hash) {
+  if (!compiled || compiled.hash !== hash) return;
+  const script = compiled.script.deref();
+  if (!script) return;
+  // A VM worker's windows close in their own globals. The worker's normal
+  // window hooks never run there, so write the cache at the first teardown.
+  const cache = compiled.pending;
+  compiled.pending = undefined;
+  return { script, save: cache && (() => writeCache(script, cache)) };
+}
+
 /**
  * @param {string} entryUrl import.meta.url of the module in dist that loads the runtime
  * @param {{ hash: string, hazard: boolean, exports: number }} bundle the script's hash, whether it
@@ -50,7 +66,10 @@ export function loadRuntime(entryUrl, bundle) {
     cache.data = undefined;
     script = new Script(source, { filename });
   }
+  compiled = { hash: bundle.hash, script: new WeakRef(script) };
   if (cache && (!cache.data || script.cachedDataRejected)) {
+    cache.data = undefined;
+    compiled.pending = cache;
     scheduleWrite(script, cache);
   }
   const factory = script.runInThisContext();

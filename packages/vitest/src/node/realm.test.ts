@@ -1,20 +1,22 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
+import { realmPool } from "../browser/realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
 const collectFixture = fileURLToPath(new URL("../../test/realm-collect-fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 describe("realm mode (Vitest's vm pools)", () => {
-  for (const pool of ["vmThreads", "vmForks"] as const) {
+  for (const pool of ["vmThreads", "vmForks", "managed"] as const) {
     it(`gives each file its own realm in one ${pool} worker`, { timeout: 60_000 }, async () => {
       const vitest = await startVitest("test", [], {
         root: fixture,
         config: false,
         watch: false,
         reporters: [],
-        pool,
+        pool: pool === "managed" ? realmPool() : pool,
+        isolate: false,
         maxWorkers: 1,
         // Files in order, so b and c run after a in the same worker.
         sequence: { shuffle: false, concurrent: false },

@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
+import { realmPoolName } from "./realm-pool.js";
+export { realmPool } from "./realm-pool.js";
 import { checkBrowserLayout } from "./layout-check.js";
 import { fileCommands } from "./commands/files.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
@@ -13,6 +15,7 @@ import {
 } from "./dependency-copies.js";
 import {
   type BrowserDist,
+  configureRealmPool,
   keepProjectEnvironment,
   resolveVitestDist,
   resolveVitestDistModule
@@ -61,7 +64,7 @@ interface TestOptions {
   environment?: string;
   environmentOptions?: Record<string, unknown> & { nativeDom?: Record<string, unknown> };
   hookTimeout?: number;
-  pool?: string;
+  pool?: string | { name: string };
   server?: { deps?: { inline?: true | (string | RegExp)[] } };
   setupFiles?: string | string[];
   testTimeout?: number;
@@ -297,6 +300,8 @@ export function nativeDomBrowser(): Plugin {
       // Chromium mode ignores a file's `@vitest-environment` docblock; Vitest would let it
       // replace native-dom for this project's pool.
       keepProjectEnvironment(project);
+      // Apply VM defaults only after Vitest resolves CLI overrides.
+      if (project.config.pool === realmPoolName) configureRealmPool(project);
       // Different install copies (or Vitest copies) sharing one fsModuleCache directory get
       // different keys (installIdentity above).
       const cacheKey = `native-dom:browser:${installIdentity()}:${dist?.browser}:${dist?.playwright}`;
