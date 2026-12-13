@@ -24,17 +24,14 @@ const digestLength = 8;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
-// The Vitest worker loads the runtime before it starts making file realms.
-// Keep the compiled script available to those realms without pinning it in
-// processes that only use the host runtime.
+// File realms reuse compiled code. Host-only processes can let it go.
 let compiled;
 
 export function getRealmScript(hash) {
   if (!compiled || compiled.hash !== hash) return;
   const script = compiled.script.deref();
   if (!script) return;
-  // A VM worker's windows close in their own globals. The worker's normal
-  // window hooks never run there, so write the cache at the first teardown.
+  // Realm windows close in a different global. Save on first teardown.
   const cache = compiled.pending;
   compiled.pending = undefined;
   return { script, save: cache && (() => writeCache(script, cache)) };
@@ -90,17 +87,13 @@ function codeCacheEnabled(hazard) {
 
 /** Cache directories, most preferred first. */
 function cacheDirectories(directory) {
-  const directories = [];
-  const nodeModules = directory.indexOf(`${sep}node_modules${sep}`);
-  if (nodeModules !== -1) {
-    directories.push(join(directory.slice(0, nodeModules), "node_modules", ".cache", "native-dom"));
-  } else {
-    // A workspace checkout: the package's own node_modules.
-    directories.push(join(directory, "..", "node_modules", ".cache", "native-dom"));
-  }
-  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
-  directories.push(join(tmpdir(), uid === undefined ? "native-dom" : `native-dom-${uid}`));
-  return directories;
+  const index = directory.indexOf(`${sep}node_modules${sep}`);
+  const root = index < 0 ? dirname(directory) : directory.slice(0, index);
+  const uid = process.getuid?.();
+  return [
+    join(root, "node_modules", ".cache", "native-dom"),
+    join(tmpdir(), uid === undefined ? "native-dom" : `native-dom-${uid}`)
+  ];
 }
 
 function findCache(directory, hash) {
@@ -171,13 +164,13 @@ function trustedDirectory(directory, create) {
 }
 
 function scheduleWrite(script, cache) {
+  const save = () => writeCache(script, cache);
   // Written once the first Window exists (code-cache-hook.ts), so that the cache also holds the
   // functions building a window compiles, and off that call's stack.
   Object.defineProperty(globalThis, firstWindowHook, {
     configurable: true,
     value() {
-      const timer = setTimeout(() => writeCache(script, cache), 0);
-      timer.unref?.();
+      setTimeout(save, 0).unref?.();
     }
   });
   // Written again, replacing it, when a window closes: by then the cache also holds the DOM
@@ -185,9 +178,7 @@ function scheduleWrite(script, cache) {
   // again. Vitest closes the window as the worker stops, so this write can't wait for a timer.
   Object.defineProperty(globalThis, windowClosedHook, {
     configurable: true,
-    value() {
-      writeCache(script, cache);
-    }
+    value: save
   });
 }
 
