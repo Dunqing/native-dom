@@ -1,3 +1,4 @@
+import { CSSStyleDeclaration as RuntimeStyle } from "@native-dom/runtime";
 import { expect, it } from "vitest";
 
 it("runs in its own realm, with that realm's DOM classes", () => {
@@ -5,6 +6,12 @@ it("runs in its own realm, with that realm's DOM classes", () => {
   expect(Object.hasOwn(window, Symbol.toStringTag)).toBe(false);
   expect(Object.prototype.toString.call({})).toBe("[object Object]");
   globalThis.leakedByA = true;
+  expect(RuntimeStyle).toBe(CSSStyleDeclaration);
+  const proto = RuntimeStyle.prototype;
+  const get = Object.getOwnPropertyDescriptor(proto, "marginTop").get;
+  expect(get).toBe(Object.getOwnPropertyDescriptor(proto, "margin-top").get);
+  expect(get.leakedByA).toBeUndefined();
+  get.leakedByA = true;
   document.body.innerHTML = "<p id=a>a</p>";
   const p = document.getElementById("a");
   expect(p).toBeInstanceOf(HTMLElement);

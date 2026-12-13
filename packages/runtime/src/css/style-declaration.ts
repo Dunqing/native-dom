@@ -848,7 +848,13 @@ function defineStyleAttributes(prototype: Record<string, unknown>): void {
   beginPrototypeSetup(prototype);
   // Deriving the CSS names with a regular expression was about half of this function's
   // time, which realm mode paid in every test file's context (t611).
-  for (const [property, names] of realmSharedValue("styleAttributes", styleAttributeTable)) {
+  // The cached arrays belong to the worker. Index them directly to avoid creating
+  // cross-realm iterators for every property and its aliases in each file.
+  const table = realmSharedValue("styleAttributes", styleAttributeTable);
+  for (let i = 0; i < table.length; i++) {
+    const row = table[i]!;
+    const property = row[0];
+    const names = row[1];
     const descriptor: PropertyDescriptor = {
       configurable: true,
       enumerable: true,
@@ -859,7 +865,8 @@ function defineStyleAttributes(prototype: Record<string, unknown>): void {
         setStyleAttribute(this, property, value);
       }
     };
-    for (const name of names) {
+    for (let j = 0; j < names.length; j++) {
+      const name = names[j]!;
       if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
         Object.defineProperty(prototype, name, descriptor);
       }

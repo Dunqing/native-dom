@@ -23,7 +23,7 @@ interface Loaded {
   hash: string;
   /** The runtime's other ESM chunks (register-globals), as functions of the realm runtime. */
   chunks: Map<string, Script>;
-  /** Exported name of index.js/internal.js -> [file, name in that file]. */
+  /** Window and internal.js exports -> [file, name in that file]. */
   names: Map<string, [string, string]>;
   srcChunk: string;
   position: Map<string, number>;
@@ -92,6 +92,10 @@ async function load(): Promise<Loaded> {
     }
     for (const m of text.matchAll(/export \{([^}]*)\}( from "\.\/([^"]+)")?/g)) {
       for (const [local, as] of specifiers(m[1]!)) {
+        // setupVM only consumes Window from the public entry. Keep the complete
+        // export array on the context for test imports, without building another
+        // object with hundreds of public keys in every file.
+        if (entry === "index.js" && as !== "Window") continue;
         if (m[3]) {
           names.set(as, [m[3], local]);
           if (m[3] !== srcChunk && !chunks.has(m[3]))

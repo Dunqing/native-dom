@@ -234,7 +234,11 @@ windows. t611 cut what is not per realm:
   global while the runtime script runs, then deletes it. Values are JSON, copied in the
   worker's realm, so the cache keeps no finished file's context alive. It holds the CSS
   attribute table (property name and accessor names); deriving those names with a regular
-  expression was half of `defineStyleAttributes`.
+  expression was half of `defineStyleAttributes`. The loop indexes the cached rows and
+  aliases directly. Each realm still builds its own getter and setter for each property.
+- The environment reads only `Window` from the public entry point and the exports of
+  `internal.js`. The loader resolves those names once per worker and populates that smaller
+  object per file. Test imports still see the full export array on their own context.
 - Vitest 5.0's read-only-global fix walks the worker's global for accessors with setters and
   looks up only those on the context's global, instead of every key through the context's
   interceptors.
