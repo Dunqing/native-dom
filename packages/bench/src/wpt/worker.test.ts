@@ -81,9 +81,10 @@ afterAll(() => rmSync(wptRoot, { recursive: true, force: true }));
 
 function runWorker(
   file: string,
-  timeoutMs: number
+  timeoutMs: number,
+  dom: WorkerInput["dom"] = "jsdom"
 ): Promise<{ budgetMs: number; result: FileResult }> {
-  const input: WorkerInput = { wptRoot, file, dom: "jsdom", timeoutMs };
+  const input: WorkerInput = { wptRoot, file, dom, timeoutMs };
   const child = fork(fileURLToPath(new URL("./worker.ts", import.meta.url)), [], {
     execArgv: ["--import", "tsx"],
     env: { ...process.env, WPT_WORKER_INPUT: JSON.stringify(input) },
@@ -137,4 +138,30 @@ describe("WPT worker timeouts", () => {
     expect(result.subtests).toEqual(subtests("Test timed out"));
     expect((await runWorker("long.any.js", 10_000)).budgetMs).toBe(12_000);
   });
+});
+
+it("serves the custom element HTML fixture from the WPT checkout to native XHR", async () => {
+  const directory = join(wptRoot, "custom-elements");
+  mkdirSync(join(directory, "resources"), { recursive: true });
+  const file = join(directory, "resources", "empty-html-document.html");
+  writeFileSync(file, "<html><body>local</body></html>");
+  writeFileSync(
+    join(directory, "fixture.html"),
+    page(
+      "",
+      `
+        const test = async_test("local HTML");
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "resources/empty-html-document.html");
+        xhr.onload = () => {
+          if (xhr.status === 200 && xhr.getResponseHeader("content-type") === "text/html"
+              && xhr.responseText === "<html><body>local</body></html>") test.done();
+        };
+        xhr.send();
+      `
+    )
+  );
+  const { result } = await runWorker("custom-elements/fixture.html", 10000, "native-dom");
+  expect(result.harness).toBe("OK");
+  expect(result.subtests).toEqual([{ name: "local HTML", status: "PASS" }]);
 });

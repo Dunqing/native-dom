@@ -89,20 +89,22 @@ function reportError(error: unknown): void {
   view.dispatchEvent(event);
 }
 
-// WPT's server, for the static images tests load (img elements fetch through the window's
-// fetch): http://web-platform.test:8000/<path> reads <path> from the checkout. Other
-// requests go to the host's fetch as before, so XHR and fetch tests are unchanged.
+// Serve static images and the custom element helper's XHR document from
+// the WPT checkout. Other requests still go through the host fetch.
 const wptOrigin = "http://web-platform.test:8000/";
 const imageExtension = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i;
 const hostFetch = globalThis.fetch;
 globalThis.fetch = (resource: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const href = resource instanceof Request ? resource.url : String(resource);
   const path = href.startsWith(wptOrigin) ? new URL(href).pathname.slice(1) : "";
-  if (path && imageExtension.test(path)) {
+  const html =
+    path === "custom-elements/resources/empty-html-document.html" &&
+    (init?.method ?? (resource instanceof Request ? resource.method : "GET")) === "GET";
+  if (html || imageExtension.test(path)) {
     const file = join(input.wptRoot, decodeURIComponent(path));
     return Promise.resolve(
       existsSync(file)
-        ? new Response(readFileSync(file), { status: 200 })
+        ? new Response(readFileSync(file), html ? { headers: { "Content-Type": "text/html" } } : {})
         : new Response(null, { status: 404 })
     );
   }
