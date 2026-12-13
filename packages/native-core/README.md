@@ -16,7 +16,7 @@ It is internal: install it only through `@native-dom/runtime`, which loads it. I
 - Selector parsing, query, `matches()`, and `closest()` support for the runtime.
 - Id, class, and tag indexes used by lookup and query fast paths.
 - Styles through Stylo: the cascade, `getComputedStyle()` values, and CSSOM parsing and serialization, patched to match Chromium.
-- With the `layout` feature, layout through Taffy: geometry, hit testing and scrolling.
+- Layout through Taffy (the `layout` feature, on by default): geometry, hit testing and scrolling.
 - N-API class `NativeDocument` and `parseHtmlDocumentNative()`.
 
 Queries share one tree. The original matcher handles common fast paths; Servo's
@@ -47,13 +47,13 @@ which also covers releases and npm trusted publishing.
 
 ```sh
 pnpm --filter @native-dom/native-core build:native:debug
-pnpm --filter @native-dom/native-core build:native   # release, without layout
-cargo test -p native_dom_native_core --features layout
+pnpm --filter @native-dom/native-core build:native   # release
+cargo test -p native_dom_native_core
 pnpm --filter @native-dom/native-core test:binding
 ```
 
-Cargo features: `stylo` (default; the runtime requires it), `layout` (Taffy layout, in
-published bindings), and for development only `native-profiler` (a sampling profiler)
+Cargo features: `stylo` (default; the runtime requires it), `layout` (default; Taffy
+layout), and for development only `native-profiler` (a sampling profiler)
 and `alloc-counter` (counts Rust allocator calls).
 
 ## Packaging

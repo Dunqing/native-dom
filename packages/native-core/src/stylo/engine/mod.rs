@@ -335,6 +335,7 @@ impl StyleEngine {
         }
     }
 
+    #[cfg(feature = "layout")]
     pub fn viewport(&self) -> (u32, u32) {
         self.viewport
     }

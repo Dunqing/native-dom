@@ -58,12 +58,12 @@ manifests reference them with `catalog:`.
 ```sh
 pnpm --filter @native-dom/native-core build:native:debug
 pnpm --filter @native-dom/native-core build:native     # release
-(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
-cargo test -p native_dom_native_core --features layout
+cargo test -p native_dom_native_core
 pnpm --filter @native-dom/native-core test:binding
 ```
 
-The default build has no layout. Published bindings are built with `--features layout`.
+The default build, like the published bindings, includes layout (the `layout` Cargo
+feature). `--no-default-features --features stylo` builds a binding without it.
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace whatever binding is in
 `packages/native-core`, so rebuild the one you need before timing or running WPT.
 
@@ -119,7 +119,7 @@ and `release:packages` exist for recovery only.
 
 The tags start the release workflows:
 
-- `Native Core` (`native-core-v*`): builds the binding with `--features layout` for every
+- `Native Core` (`native-core-v*`): builds the binding, with layout, for every
   target, smoke-tests it on representative platforms and Node versions, and publishes
   `@native-dom/native-core` and its platform packages.
 - `JS Packages` (`packages-v*`): waits until that native-core version is on npm, then
@@ -146,10 +146,10 @@ Once they work, set each package to require 2FA and disallow tokens.
 
 ## CI
 
-| Workflow          | Runs on                       | What it does                                                                                                                                          |
-| ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CI`              | pull requests, `main`, manual | The gate on Node 22, 24 and 26; native-core tests and clippy with layout, the layout binding's package tests and pack checks when their paths change. |
-| `CodSpeed`        | pull requests, `main`, manual | The CodSpeed benchmark suite.                                                                                                                         |
-| `Native Core`     | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                        |
-| `JS Packages`     | `packages-v*` tags            | Publish of the JS packages.                                                                                                                           |
-| `Published Smoke` | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                     |
+| Workflow          | Runs on                       | What it does                                                                                                                                                       |
+| ----------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CI`              | pull requests, `main`, manual | The gate on Node 22, 24 and 26; native-core tests and clippy with and without layout, the release binding's package tests and pack checks when their paths change. |
+| `CodSpeed`        | pull requests, `main`, manual | The CodSpeed benchmark suite.                                                                                                                                      |
+| `Native Core`     | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                     |
+| `JS Packages`     | `packages-v*` tags            | Publish of the JS packages.                                                                                                                                        |
+| `Published Smoke` | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                  |

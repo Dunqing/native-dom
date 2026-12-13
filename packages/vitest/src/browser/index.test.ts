@@ -193,12 +193,12 @@ describe("nativeDomBrowser()", () => {
     delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
     try {
       expect(() => checkLayoutBinding(() => false)).toThrow(
-        /browser mode needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+        /browser mode needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features/
       );
       expect(() => checkLayoutBinding(() => true)).not.toThrow();
       // The binding this workspace built, whichever it is: the check reaches it.
       if (bindingHasLayout()) expect(() => checkLayoutBinding()).not.toThrow();
-      else expect(() => checkLayoutBinding()).toThrow(/--features layout/);
+      else expect(() => checkLayoutBinding()).toThrow(/--no-default-features/);
     } finally {
       process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
     }
@@ -211,10 +211,10 @@ describe("nativeDomBrowser()", () => {
       const loads: string[] = [];
       const hasLayout = (pool: string) => () => (loads.push(pool), false);
       for (const pool of ["threads", "vmThreads"]) {
-        expect(() => checkBrowserLayout(pool, hasLayout(pool))).toThrow(/--features layout/);
+        expect(() => checkBrowserLayout(pool, hasLayout(pool))).toThrow(/--no-default-features/);
       }
       expect(() => checkBrowserLayout({ name: "threads" }, hasLayout("object"))).toThrow(
-        /--features layout/
+        /--no-default-features/
       );
       checkBrowserLayout("forks", hasLayout("forks"));
       checkBrowserLayout({ name: "custom-forks" }, hasLayout("custom forks"));

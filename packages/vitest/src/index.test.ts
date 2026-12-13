@@ -519,7 +519,7 @@ describe("native-dom Vitest environment", () => {
       await (await setup).teardown();
     } else {
       await expect(setup).rejects.toThrow(
-        /nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+        /nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features/
       );
     }
   });

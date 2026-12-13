@@ -24,7 +24,7 @@ export default defineConfig({
         test: {
           name: "browser",
           include: ["src/browser/**/*.test.ts"],
-          // The gate's default binding has no layout; the layout tests skip themselves on it.
+          // CI's tests without layout use a binding without it; the layout tests skip themselves there.
           env: { NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT: "1" },
           exclude: ["dist/**", "node_modules/**"]
         }

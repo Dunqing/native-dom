@@ -42,7 +42,7 @@ describe("register", () => {
     for (const layout of [false, true]) {
       if (layout && !hasLayoutBinding) {
         expect(() => register({ layout })).toThrow(
-          /^@native-dom\/runtime\/register: the layout option needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout.*leave layout off/
+          /^@native-dom\/runtime\/register: the layout option needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features.*leave layout off/
         );
         continue;
       }

@@ -324,7 +324,7 @@ describe("@native-dom/jest-environment", () => {
       await environment.teardown();
     } else {
       await expect(environment.setup()).rejects.toThrow(
-        /^@native-dom\/jest-environment: testEnvironmentOptions\.nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout/
+        /^@native-dom\/jest-environment: testEnvironmentOptions\.nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features/
       );
     }
   });

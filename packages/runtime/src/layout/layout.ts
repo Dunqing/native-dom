@@ -87,9 +87,10 @@ export function checkLayoutBinding(
   }
   throw new Error(
     `${subject} needs a @native-dom/native-core binding built with the \`layout\` feature, ` +
-      "and the one loaded has none (the published binding is built without it). Build the " +
-      "binding with layout (in native-dom's packages/native-core: napi build --platform " +
-      `--release --features layout), or leave ${option} off for jsdom-style zero geometry.`
+      "and the one loaded has none (published bindings and the default build include it; " +
+      "`--no-default-features` leaves it out). Rebuild the binding with its default features " +
+      "(in native-dom's packages/native-core: napi build --platform --release), or leave " +
+      `${option} off for jsdom-style zero geometry.`
   );
 }
 

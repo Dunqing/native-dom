@@ -119,14 +119,14 @@ jobs:
       - name: Consumer Vitest environment smoke
         run: vp run -w test:consumer
 
-      # The default binding has no layout, so the steps above skip every
-      # layout-gated test. Layout is native code, so one Node version is enough.
-      - name: Build layout binding
+      # The default binding has layout, so the steps above skip the tests of a
+      # binding without it. Layout is native code, so one Node version is enough.
+      - name: Build binding without layout
         if: matrix.node == 24
         working-directory: packages/native-core
-        run: vp exec napi build --platform --features layout
+        run: vp exec napi build --platform --no-default-features --features stylo
 
-      - name: Layout tests
+      - name: Tests without layout
         if: matrix.node == 24
         run: vp run --filter './packages/*' --filter '!@native-dom/native-core' test
 
@@ -135,8 +135,8 @@ jobs:
         if: matrix.node == 24 && needs.changes.outputs.packages == 'true'
         run: vp run -w release:packages:pack
 
-  native-core-layout:
-    name: Native core with layout
+  native-core-release:
+    name: Native core release binding
     needs: changes
     if: needs.changes.outputs.native-core == 'true'
     runs-on: ubuntu-latest
@@ -157,15 +157,19 @@ jobs:
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
-      - name: Rust tests
-        run: cargo test -p native_dom_native_core --features layout
+      # native-core-package runs the Rust tests with the default features (layout on).
+      - name: Rust tests without layout
+        run: cargo test -p native_dom_native_core --no-default-features --features stylo
 
       - name: Clippy
-        run: cargo clippy -p native_dom_native_core --features layout -- -D warnings
+        run: cargo clippy -p native_dom_native_core -- -D warnings
+
+      - name: Clippy without layout
+        run: cargo clippy -p native_dom_native_core --no-default-features --features stylo -- -D warnings
 
       - name: Build native binding
         working-directory: packages/native-core
-        run: vp exec napi build --platform --release --features layout
+        run: vp exec napi build --platform --release
 
       - name: Runtime tests
         run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test

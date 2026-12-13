@@ -12,8 +12,11 @@ unsupported ([stylo-servo-gaps.md](stylo-servo-gaps.md)).
 
 ## Layout
 
-Published bindings include layout, but the jsdom-style environments keep it off
-by default:
+Published bindings include layout, and so does a build from source: `layout` is a
+default Cargo feature (since 2026-12-13).
+One build then serves browser mode, the layout tests and timing, and a binding without
+layout comes only from `--no-default-features --features stylo`, which CI still tests.
+The jsdom-style environments keep layout off by default:
 
 ```ts
 // vitest.config.ts
@@ -462,8 +465,8 @@ settled features or compatibility switches a setup file can replace. Removed opt
 kept as errors naming their replacement: the project had no outside users when they went. Kept, after checking: the Window's happy-dom `settings` object (the happy-dom
 upstream comparison passes happy-dom's settings through it, and the runtime reads its
 script and style sheet flags), with its `viewport`; and
-`NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`, developer-only, since the gate's `pnpm -w test`, CI's
-check job and the consumer smoke test run on the default binding without layout. Not
+`NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`, developer-only, since CI's tests without layout run
+on a binding built with `--no-default-features`. Not
 made the default: the leftover report of reused workers, which printed a line for most files
 (83-110 of VueUse's 131 and 18-19 of TanStack React Query's 24, mostly one pending
 timeout), at no measurable cost. Every

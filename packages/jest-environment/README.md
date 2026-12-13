@@ -40,7 +40,7 @@ export default {
 ```
 
 Published bindings include layout; with layout on, setup throws on a binding built without
-it (`--features layout`).
+it (`--no-default-features`).
 
 `testEnvironmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option is

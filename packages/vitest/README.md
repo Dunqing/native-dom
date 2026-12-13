@@ -76,9 +76,9 @@ export default defineConfig({
 ```
 
 Geometry then follows Chromium: box sizes and client rects, hit testing, and scrolling with
-scroll events, smooth scrolling and scroll snapping. Published bindings include layout; a
-binding built from source needs `--features layout`, and with layout on, the environment
-throws when the binding has none. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for
+scroll events, smooth scrolling and scroll snapping. Published bindings and the default
+build from source include layout, and with layout on, the environment throws when the
+binding has none (a build with `--no-default-features`). `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for
 every window, overriding the option.
 
 ## Options

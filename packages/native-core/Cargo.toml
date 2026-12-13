@@ -72,7 +72,9 @@ mimalloc-safe = { version = "0.1.70", features = [
 ] }
 
 [features]
-default = ["stylo"]
+# Published bindings and the default build include layout. A binding without it:
+# `--no-default-features --features stylo`.
+default = ["stylo", "layout"]
 # Counts Rust allocator calls for the zero-allocation binding check.
 alloc-counter = []
 # In-process SIGPROF sampling profiler for performance research

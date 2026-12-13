@@ -22,13 +22,19 @@ pnpm -w test
 pnpm -w build
 pnpm -w pack:js:check
 pnpm -w test:consumer
-# The default binding has no layout, so layout-gated tests skip above
-(cd packages/native-core && pnpm exec napi build --platform --features layout)
+```
+
+The default build includes layout (the `layout` Cargo feature), so the gate runs the
+layout tests. CI also runs the package tests on a binding without layout; for a change to
+that path, run them locally the same way:
+
+```sh
+(cd packages/native-core && pnpm exec napi build --platform --no-default-features --features stylo)
 pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' test
 ```
 
-The last two lines leave a debug layout binding in `packages/native-core`; rebuild with
-`build:native` before WPT or timing. Quote `'./packages/*'` when running the gate through
+That leaves a debug binding without layout in `packages/native-core`; rebuild with
+`build:native` before WPT or timing. Quote `'./packages/*'` when running it through
 `eval` or a loop, or the shell expands it.
 
 For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` (also in the full gate) are the gate: they check
@@ -38,13 +44,15 @@ native binding.
 The workspace configuration files are `package.json`, `pnpm-lock.yaml`,
 `pnpm-workspace.yaml`, `tsconfig.base.json` and `vite.config.ts`. When a change touches
 `packages/native-core/**`, `Cargo.toml`, `Cargo.lock` or those files, also run what the
-`native-core-layout` and `native-core-package` jobs in `ci.yml` run:
+`native-core-release` and `native-core-package` jobs in `ci.yml` run:
 
 ```sh
-cargo test -p native_dom_native_core --features layout
-cargo clippy -p native_dom_native_core --features layout -- -D warnings
-(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
+cargo test -p native_dom_native_core --no-default-features --features stylo
+cargo clippy -p native_dom_native_core -- -D warnings
+cargo clippy -p native_dom_native_core --no-default-features --features stylo -- -D warnings
+(cd packages/native-core && pnpm exec napi build --platform --release)
 pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+pnpm --filter @native-dom/native-core test    # cargo test with the default features
 pnpm --filter @native-dom/native-core build   # the default build, as native-core-package uses
 pnpm --filter @native-dom/native-core typecheck:dts
 pnpm --filter @native-dom/native-core pack --dry-run
@@ -103,11 +111,9 @@ Chromium in the runtime), so a Firefox profile can be added later; see
 Runtime hot-path code follows the rules in `docs/design/performance.md`.
 
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in
-`packages/native-core` (the first two with a debug build, the last with a release build
-without layout). Before timing anything, rebuild the release binding with
-`pnpm --filter @native-dom/native-core build:native` (for browser mode,
-`(cd packages/native-core && pnpm exec napi build --platform --release --features layout)`)
-and confirm it: size is a weak check (about 15 MB release,
+`packages/native-core` (the first two with a debug build, the last with a release build).
+Before timing anything, rebuild the release binding with
+`pnpm --filter @native-dom/native-core build:native` and confirm it: size is a weak check (about 19 MB release,
 25 MB debug), and the bench harness checks the build profile itself (see
 `packages/bench/README.md`).
 
@@ -153,8 +159,8 @@ Builds and bindings:
 - `pnpm -w test` builds the runtime and Vitest package before running the workspace tests.
   The Jest tests import the built runtime and the WPT worker imports the built Vitest
   internal entry point.
-- `pnpm -w check` leaves a debug binding without layout, so `runtime-layout.test.ts` then
-  skips its tests silently; that is why the gate ends with a layout build.
+- A binding built with `--no-default-features` has no layout, so `runtime-layout.test.ts`
+  then skips its tests silently.
 - `pnpm -w release:packages:pack` leaves a debug `.node` in `packages/native-core`;
   rebuild with `build:native` before WPT or timing.
 - A napi build in progress leaves `.napi-rs-*` temporary files that break `git add -A`;
