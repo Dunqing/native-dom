@@ -52,11 +52,19 @@ export function onResetPointer(reset: () => void) {
   resets.push(reset);
 }
 
-export function resetPointer() {
-  for (const reset of resets) reset();
-  if (hovered) userInputHook()?.({ type: "pointerHover", target: null });
+function setHover(target: Element | null) {
+  userInputHook()?.({ type: "pointerHover", target });
+}
+
+function clearHover() {
+  if (hovered) setHover(null);
   hovered = null;
   hoveredChain = [];
+}
+
+export function resetPointer() {
+  for (const reset of resets) reset();
+  clearHover();
   position = null;
   pressedTarget = null;
   captureTarget = null;
@@ -142,10 +150,26 @@ function hitAgain(target: Element, point: Point): Element {
   return hit ?? firstConnected(ancestors(target)) ?? doc?.body ?? target;
 }
 
-function init(point: Point, extra: Record<string, unknown> = {}) {
-  // Chromium's mouse events (and click and contextmenu) carry whole pixels.
-  const x = Math.floor(point.x);
-  const y = Math.floor(point.y);
+const mousePointer = {
+  pointerId: MOUSE_POINTER_ID,
+  pointerType: "mouse",
+  isPrimary: true,
+  width: 1,
+  height: 1,
+  pressure: 0
+};
+const pressedMousePointer = { ...mousePointer, pressure: 0.5 };
+
+// Chromium gives mouse events and click-like PointerEvents whole pixels.
+// Only pointer events with no button change default to button -1.
+function init(
+  point: Point,
+  extra: Record<string, unknown>,
+  kind: "mouse" | "click" | "pointer" = "mouse"
+) {
+  const pointer = kind === "pointer";
+  const x = pointer ? point.x : Math.floor(point.x);
+  const y = pointer ? point.y : Math.floor(point.y);
   return {
     bubbles: true,
     cancelable: true,
@@ -156,39 +180,15 @@ function init(point: Point, extra: Record<string, unknown> = {}) {
     screenX: x,
     screenY: y,
     buttons: buttonsDown,
-    button: 0,
+    button: pointer ? -1 : 0,
+    ...(kind === "mouse" ? undefined : buttonsDown ? pressedMousePointer : mousePointer),
     ...modifierState,
     ...extra
   };
 }
 
 function pointerInit(point: Point, extra: Record<string, unknown> = {}) {
-  return {
-    bubbles: true,
-    cancelable: true,
-    composed: true,
-    view: point.frame?.contentWindow ?? w.window ?? w,
-    clientX: point.x,
-    clientY: point.y,
-    screenX: point.x,
-    screenY: point.y,
-    buttons: buttonsDown,
-    // -1 when no button changed (moves, boundary and capture events).
-    button: -1,
-    pointerId: MOUSE_POINTER_ID,
-    pointerType: "mouse",
-    isPrimary: true,
-    width: 1,
-    height: 1,
-    pressure: buttonsDown ? 0.5 : 0,
-    ...modifierState,
-    ...extra
-  };
-}
-
-// click, auxclick and contextmenu: PointerEvents with a mouse event's whole pixels.
-function clickInit(point: Point, extra: Record<string, unknown>) {
-  return pointerInit(point, init(point, extra));
+  return init(point, extra, "pointer");
 }
 
 // Chromium dispatches pointer events, but no mouse presses or clicks, to a
@@ -253,6 +253,14 @@ function lockedTarget(): Element | null {
   return el;
 }
 
+function fireCapture(
+  target: EventTarget,
+  point: Point,
+  type: "gotpointercapture" | "lostpointercapture"
+) {
+  fire(target, type, pointerInit(point, { cancelable: false }), true);
+}
+
 interface CaptureChange {
   lost: EventTarget | null;
   got: Element | null;
@@ -279,10 +287,8 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
   const next = capture?.target ?? target;
   // Chromium updates :hover before even the old target's pointerout. A node
   // removed and reinserted since the last move may have lost its :hover.
-  userInputHook()?.({ type: "pointerHover", target: next });
-  if (capture?.lost) {
-    fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
-  }
+  setHover(next);
+  if (capture?.lost) fireCapture(capture.lost, point, "lostpointercapture");
   // Once the hovered element is removed, its nearest connected ancestor counts from: the
   // relatedTarget, with no out event of its own (Chromium).
   const removed = hovered !== null && !hovered.isConnected;
@@ -320,9 +326,7 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
     }
   };
   if (changed && !mouseOnly) boundary(true);
-  if (capture?.got) {
-    fire(capture.got, "gotpointercapture", pointerInit(point, { cancelable: false }), true);
-  }
+  if (capture?.got) fireCapture(capture.got, point, "gotpointercapture");
   if (changed) boundary(false);
   if (changed || removed) {
     hovered = next;
@@ -334,7 +338,9 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
 // A hit inside an iframe goes to its document. Its parent sees the frame take
 // focus, but pointerdown, mouseup and click don't cross the document boundary.
 // Test the contents afresh on release, as the press may have changed them.
-function frameHit(frame: HTMLIFrameElement, point: Point) {
+function frameHit(at: Element, point: Point) {
+  if (at.localName !== "iframe" || captureTarget) return null;
+  const frame = at as HTMLIFrameElement;
   const doc = frame.contentDocument;
   if (!doc) return null;
   let x = 0;
@@ -368,10 +374,8 @@ export function moveTo(target: Element, point: Point, mouseOnly = false) {
   let at = enter(target, point, mouseOnly);
   position = point;
   const movement = movementTo(point);
-  if (at.localName === "iframe" && !captureTarget) {
-    const hit = frameHit(at as HTMLIFrameElement, point);
-    if (hit) ({ target: at, point } = hit);
-  }
+  const hit = frameHit(at, point);
+  if (hit) ({ target: at, point } = hit);
   const chain = ancestors(at);
   if (!mouseOnly) fire(at, "pointermove", pointerInit(point, movement), true);
   if (mouseHeldBack) return;
@@ -388,11 +392,7 @@ function pressTarget(target: Element, point: Point): { target: Element; point: P
   const hit = hitAgain(target, point);
   if (position?.x !== point.x || position?.y !== point.y) moveTo(hit, point);
   const at = enter(hit, point);
-  if (at.localName === "iframe" && !captureTarget) {
-    const inner = frameHit(at as HTMLIFrameElement, point);
-    if (inner) return inner;
-  }
-  return { target: at, point };
+  return frameHit(at, point) ?? { target: at, point };
 }
 
 const FOCUSABLE =
@@ -525,7 +525,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {
     const menuTarget = firstConnected(chain);
-    if (menuTarget) fire(menuTarget, "contextmenu", clickInit(point, { button }), true);
+    if (menuTarget) fire(menuTarget, "contextmenu", init(point, { button }, "click"), true);
   }
   return mouseAllowed;
 }
@@ -540,9 +540,7 @@ export function cancelPointerForDrag() {
   buttonsDown = 0;
   pressedTarget = null;
   mouseHeldBack = false;
-  if (hovered) userInputHook()?.({ type: "pointerHover", target: null });
-  hovered = null;
-  hoveredChain = [];
+  clearHover();
   if (!target) return;
   const at = { x: 0, y: 0 };
   fire(target, "pointercancel", pointerInit(at, { cancelable: false }), true);
@@ -580,9 +578,8 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   // The implicit capture release after the last button's pointerup.
   const capture = buttonsDown ? null : captureChange(true);
   if (capture?.lost) {
-    if (!lockedTarget())
-      userInputHook()?.({ type: "pointerHover", target: hitAgain(under, point) });
-    fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
+    if (!lockedTarget()) setHover(hitAgain(under, point));
+    fireCapture(capture.lost, point, "lostpointercapture");
   }
   // No click when the pointerdown target is gone; with the pointer captured at pointerup,
   // the click goes to the capture target (Pointer Events 3).
@@ -593,9 +590,9 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
       : mouseTarget && commonAncestor(pressed, mouseTarget);
   if (clickTarget && !inDisabledControl(clickTarget)) {
     // Chromium dispatches click and auxclick as PointerEvents.
-    if (button !== 0) fire(clickTarget, "auxclick", clickInit(point, extra), true);
+    if (button !== 0) fire(clickTarget, "auxclick", init(point, extra, "click"), true);
     else {
-      fire(clickTarget, "click", clickInit(point, extra), true);
+      fire(clickTarget, "click", init(point, extra, "click"), true);
       if (clickCount === 2) fire(clickTarget, "dblclick", init(point, extra), false);
     }
   }
