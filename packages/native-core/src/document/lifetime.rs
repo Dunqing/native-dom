@@ -642,6 +642,9 @@ impl DocumentStore {
             self.processing_instructions.remove(&id);
         }
         self.namespaced_xml_lang.remove(&id);
+        if !self.deferred_style_flags.is_empty() {
+            self.deferred_style_flags.remove(&id);
+        }
         self.children_stamps.remove(&id);
     }
 

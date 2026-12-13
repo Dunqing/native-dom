@@ -636,9 +636,6 @@ export class Node extends EventTarget {
         appendedPendingInit = appendPendingElementInit(this, child);
         if (!appendedPendingInit) {
           flushPendingElementInit(child);
-          if (child instanceof Element && child._hasDirtyStyle()) {
-            this[NODE_DOCUMENT]._noteDirtyStyleElement(child);
-          }
           uncheckedRadios = this[NODE_DOCUMENT]._native.appendChild(this[NODE_ID], child._nativeId);
         }
       } catch (error) {
@@ -662,9 +659,6 @@ export class Node extends EventTarget {
     const withPendingInit = !hasCustomElements && child[PENDING_INIT] !== null;
     if (!withPendingInit) {
       flushPendingElementInit(child);
-      if (child instanceof Element && child._hasDirtyStyle()) {
-        this[NODE_DOCUMENT]._noteDirtyStyleElement(child);
-      }
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
@@ -1024,9 +1018,6 @@ export class Node extends EventTarget {
       const insertedPendingInit = insertBeforePendingElementInit(this, child, referenceNode);
       if (!insertedPendingInit) {
         flushPendingElementInit(child);
-        if (child instanceof Element && child._hasDirtyStyle()) {
-          document._noteDirtyStyleElement(child);
-        }
         uncheckedRadios = document._native.insertBefore(
           this[NODE_ID],
           (child as unknown as { [NODE_ID]: NodeId })[NODE_ID],
@@ -1040,9 +1031,6 @@ export class Node extends EventTarget {
       return child;
     }
     flushPendingElementInit(child);
-    if (child instanceof Element && child._hasDirtyStyle()) {
-      document._noteDirtyStyleElement(child);
-    }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
     const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;

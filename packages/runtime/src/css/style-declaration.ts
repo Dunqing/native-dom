@@ -926,17 +926,20 @@ function buildStyleAttributeFlatTable(): string[] {
   const props = trimmed
     .replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
     .split(/\s+/);
-  const out = new Array<string>(attrs.length * 2);
+  const out: string[] = [];
   for (let i = 0; i < attrs.length; i++) {
     const attribute = attrs[i]!;
+    // `cssFloat` already aliases `float` with the same shared getter/setter descriptor.
+    if (attribute === "float") {
+      continue;
+    }
     let property = props[i]!;
     if (attribute === "cssFloat") {
       property = "float";
     } else if (property.startsWith("webkit-")) {
       property = `-${property}`;
     }
-    out[i * 2] = property;
-    out[i * 2 + 1] = attribute;
+    out.push(property, attribute);
   }
   return out;
 }

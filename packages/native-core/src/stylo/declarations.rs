@@ -512,6 +512,7 @@ impl Declarations {
                 let need_all = !sheet.may_animate.get() || (existing & all_bits) != all_bits;
                 if need_all {
                     let cv_carrier = &super::carried::carrier("content-visibility")[2..];
+                    let sg_carrier = &super::carried::carrier("scrollbar-gutter")[2..];
                     let pe_carrier = &super::POINTER_EVENTS_CARRIER[2..];
                     for declaration in self.block.declarations() {
                         match declaration.id() {
@@ -560,6 +561,8 @@ impl Declarations {
                                 let name: &str = custom.as_ref();
                                 if name == cv_carrier {
                                     caps |= SHEET_CAP_MAY_HIDE;
+                                } else if name == sg_carrier {
+                                    caps |= SHEET_CAP_MAY_BOX_MISC;
                                 } else if name == pe_carrier {
                                     caps |= SHEET_CAP_MAY_POINTER_EVENTS;
                                 }

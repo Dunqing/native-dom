@@ -183,6 +183,10 @@ pub struct DocumentStore {
     /// XML namespace (`setAttributeNS`), which `:lang()` reads; see
     /// `xml_lang_is_namespaced`. Empty unless a script sets one.
     pub(crate) namespaced_xml_lang: FxHashSet<NodeId>,
+    /// Conservative `FLAG_MAY_AFFECT_*` bits accumulated by deferred inline `style` writes
+    /// whose `"style"` attribute string has not been serialized yet. Preserved across
+    /// `compute_node_flags()` rebuilds and cleared on sync, overwrite, removal, or free.
+    pub(crate) deferred_style_flags: FxHashMap<NodeId, u32>,
     pub(crate) is_html_document: bool,
     /// Whether the document is in quirks mode, as the HTML parser decides from
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
@@ -462,6 +466,7 @@ impl DocumentStore {
             cdata_sections: FxHashSet::default(),
             processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
+            deferred_style_flags: FxHashMap::default(),
             is_html_document: true,
             quirks_mode: false,
             scripting: true,

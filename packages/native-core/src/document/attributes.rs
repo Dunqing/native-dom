@@ -30,6 +30,9 @@ impl DocumentStore {
         // (on an SVG element, say) isn't the element's id.
         let is_id = name == "id";
         let indexed = is_id || name == "class";
+        let had_deferred_style = name == "style"
+            && !self.deferred_style_flags.is_empty()
+            && self.deferred_style_flags.remove(&element_id).is_some();
         let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
             return Err(StoreError::InvalidNode(element_id));
         };
@@ -37,7 +40,7 @@ impl DocumentStore {
         match element.attributes.get_mut(name) {
             // Unchanged write: keep the existing slot without mutating indexes, mirror flags,
             // query caches, or style invalidation logs.
-            Some(slot) if slot.as_str() == value => {
+            Some(slot) if slot.as_str() == value && !had_deferred_style => {
                 if name == "form" && !self.parser_form_owners.is_empty() {
                     self.parser_form_owners.remove(&element_id);
                 }
@@ -262,6 +265,7 @@ impl DocumentStore {
                 .insert(LocalName::from("style"), CompactString::const_new(""));
         }
         let (prop_flags, animates) = link_mirror::property_name_to_node_flags(prop_name);
+        *self.deferred_style_flags.entry(element_id).or_insert(0) |= prop_flags;
         let bits = prop_flags
             | link_mirror::FLAG_HAS_ATTRIBUTES
             | link_mirror::FLAG_HAS_STYLE_ATTR
@@ -308,6 +312,9 @@ impl DocumentStore {
                     self.sync_sweep_due_status();
                 }
             }
+        }
+        if !self.deferred_style_flags.is_empty() {
+            self.deferred_style_flags.remove(&element_id);
         }
         let mirrored_flags = self.mirror_node_flags(element_id);
         #[cfg(feature = "stylo")]
@@ -373,6 +380,9 @@ impl DocumentStore {
                 self.link_mirror
                     .write_status(link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE, 0);
             }
+        }
+        if name == "style" && !self.deferred_style_flags.is_empty() {
+            self.deferred_style_flags.remove(&element_id);
         }
         self.mirror_node_flags(element_id);
         if !self.namespaced_xml_lang.is_empty() && name == "xml:lang" {

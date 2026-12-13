@@ -983,6 +983,11 @@ impl DocumentStore {
                         }
                     }
                 }
+                if !self.deferred_style_flags.is_empty() {
+                    if let Some(&deferred) = self.deferred_style_flags.get(&id) {
+                        flags |= deferred;
+                    }
+                }
                 flags
             }
             NodeKind::Text(_) => {

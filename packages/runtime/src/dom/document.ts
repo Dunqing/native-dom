@@ -2040,7 +2040,7 @@ export class Document extends Node {
       this.#dirtyStyleElements !== null &&
       this.#dirtyStyleElements.size !== 0 &&
       selector.includes("[") &&
-      /style/i.test(selector)
+      (selector.includes("\\") || /style/i.test(selector))
     ) {
       this._flushDirtyStyles();
     }

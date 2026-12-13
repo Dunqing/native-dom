@@ -177,9 +177,6 @@ function serializeXmlNode(
   if (document?._hasDirtyStyles()) {
     document._flushDirtyStyles();
   }
-  if (node instanceof Element && node._hasDirtyStyle()) {
-    node._flushDirtyStyle();
-  }
   return document?._native.serializeNode(node._nativeId) ?? "";
 }
 

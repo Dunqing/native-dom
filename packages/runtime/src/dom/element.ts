@@ -540,18 +540,16 @@ export class Element extends Node {
     const document = this[NODE_DOCUMENT];
     document._unnoteDirtyStyleElement(this);
     const init = this[PENDING_INIT];
-    if (init !== null) {
-      if (init.hasDirtyStyle) {
-        init.hasDirtyStyle = false;
-        const cssText = rare.style?._materializePendingCssText();
-        if (cssText !== undefined) {
-          const index = init.attributeNames.indexOf("style");
-          if (index !== -1) {
-            init.attributeValues[index] = cssText;
-          } else {
-            init.attributeNames.push("style");
-            init.attributeValues.push(cssText);
-          }
+    if (init !== null && init.hasDirtyStyle) {
+      init.hasDirtyStyle = false;
+      const cssText = rare.style?._materializePendingCssText();
+      if (cssText !== undefined) {
+        const index = init.attributeNames.indexOf("style");
+        if (index !== -1) {
+          init.attributeValues[index] = cssText;
+        } else {
+          init.attributeNames.push("style");
+          init.attributeValues.push(cssText);
         }
       }
       return;
@@ -564,7 +562,10 @@ export class Element extends Node {
     if (rare === null) {
       return null;
     }
-    rare.dirtyStyle = false;
+    if (rare.dirtyStyle) {
+      rare.dirtyStyle = false;
+      this[NODE_DOCUMENT]._unnoteDirtyStyleElement(this);
+    }
     const style = rare.style;
     return style === null ? null : style._materializePendingCssText();
   }
@@ -814,14 +815,17 @@ export class Element extends Node {
   get style(): CSSStyleDeclaration {
     const rare = (this.#rare ??= createElementRareData());
     if (rare.style === null) {
-      let initial = "";
-      if (this[PENDING_INIT] !== null) {
-        initial = pendingElementAttribute(this, "style") ?? "";
+      const pendingStyle =
+        this[PENDING_INIT] !== null ? pendingElementAttribute(this, "style") : undefined;
+      let initial: string;
+      if (pendingStyle !== undefined) {
+        initial = pendingStyle;
       } else {
         const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
-        if (flags === undefined || (flags & FLAG_HAS_STYLE_ATTR) !== 0) {
-          initial = getAttributeOf(this, "style") ?? "";
-        }
+        initial =
+          flags === undefined || (flags & FLAG_HAS_STYLE_ATTR) !== 0
+            ? (getAttributeOf(this, "style") ?? "")
+            : "";
       }
       rare.style = new CSSStyleDeclaration(initial, this);
     }
@@ -1543,9 +1547,7 @@ export class Element extends Node {
         const rare = (this.#rare ??= createElementRareData());
         if (!rare.dirtyStyle) {
           rare.dirtyStyle = true;
-          if (connected) {
-            document._noteDirtyStyleElement(this);
-          }
+          document._noteDirtyStyleElement(this);
         }
         document._bumpMutationVersion(connected, false);
         runAttributeChangeSteps(this, "style");
@@ -1674,9 +1676,7 @@ export class Element extends Node {
     const rare = (this.#rare ??= createElementRareData());
     if (!rare.dirtyStyle) {
       rare.dirtyStyle = true;
-      if (connected) {
-        document._noteDirtyStyleElement(this);
-      }
+      document._noteDirtyStyleElement(this);
     }
     document._bumpMutationVersion(connected, false);
     runAttributeChangeSteps(this, "style");
@@ -2134,13 +2134,6 @@ export class Element extends Node {
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
-      if (
-        this.#rare?.dirtyStyle &&
-        normalizedSelector.includes("[") &&
-        /style/i.test(normalizedSelector)
-      ) {
-        this._flushDirtyStyle();
-      }
       return this[NODE_DOCUMENT]._matchesSelector(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
@@ -2335,13 +2328,6 @@ export class Element extends Node {
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", this);
     flushPendingElementInit(this);
-    if (
-      this.#rare?.dirtyStyle &&
-      normalizedSelector.includes("[") &&
-      /style/i.test(normalizedSelector)
-    ) {
-      this._flushDirtyStyle();
-    }
     let id: NodeId | null;
     try {
       id = this[NODE_DOCUMENT]._querySelector(this[NODE_ID], normalizedSelector);
@@ -2357,13 +2343,6 @@ export class Element extends Node {
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", this);
     flushPendingElementInit(this);
-    if (
-      this.#rare?.dirtyStyle &&
-      normalizedSelector.includes("[") &&
-      /style/i.test(normalizedSelector)
-    ) {
-      this._flushDirtyStyle();
-    }
     let result: NodeIdRange | readonly NodeId[];
     try {
       result = this[NODE_DOCUMENT]._querySelectorAllResult(this[NODE_ID], normalizedSelector);
@@ -2383,20 +2362,6 @@ export class Element extends Node {
     }
     flushPendingElementInit(this);
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
-    if (normalizedSelector.includes("[") && /style/i.test(normalizedSelector)) {
-      if (this.#rare?.dirtyStyle) {
-        this._flushDirtyStyle();
-      }
-      if (!this.isConnected) {
-        let cur: Node | null = this.parentNode;
-        while (cur instanceof Element) {
-          if (cur.#rare?.dirtyStyle) {
-            cur._flushDirtyStyle();
-          }
-          cur = cur.parentNode;
-        }
-      }
-    }
     let id: NodeId | null;
     try {
       id = this[NODE_DOCUMENT]._closest(this[NODE_ID], normalizedSelector);

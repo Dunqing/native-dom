@@ -953,19 +953,40 @@ it("flushes deferred inline styles accurately across attributes, serialization, 
   expect(isolated.style.removeProperty("background-color")).toBe("blue");
   expect(isolated.getAttribute("style")).toBe("--x: 10px; color: red;");
 
-  // Detached parent with children: deferred across detached insertBefore and flushed on read.
-  const container = document.createElement("section");
-  const box = document.createElement("div");
-  box.appendChild(document.createElement("span"));
-  box.style.left = "12px";
-  box.style.top = "24px";
-  container.insertBefore(box, null);
-  expect(box.matches('[style*="left: 12px"]')).toBe(true);
-  expect(container.querySelector('[style*="top: 24px"]')).toBe(box);
-  expect(box.firstElementChild!.closest('[style*="left: 12px"]')).toBe(box);
-  expect(container.innerHTML).toBe('<div style="left: 12px; top: 24px;"><span></span></div>');
+  // Detached parent with children: verify each observation path independently on a fresh tree.
+  const makeDetachedBox = () => {
+    const container = document.createElement("section");
+    const box = document.createElement("div");
+    const child = document.createElement("span");
+    box.appendChild(child);
+    box.style.left = "12px";
+    box.style.top = "24px";
+    container.insertBefore(box, null);
+    return { container, box, child };
+  };
+  {
+    const { box } = makeDetachedBox();
+    expect(box.matches('[style*="left: 12px"]')).toBe(true);
+  }
+  {
+    const { child } = makeDetachedBox();
+    expect(child.matches('[style*="left: 12px"] span')).toBe(true);
+  }
+  {
+    const { container, box } = makeDetachedBox();
+    expect(container.querySelector('[style*="top: 24px"]')).toBe(box);
+  }
+  {
+    const { box, child } = makeDetachedBox();
+    expect(child.closest('[style*="left: 12px"]')).toBe(box);
+  }
+  {
+    const { container } = makeDetachedBox();
+    expect(container.innerHTML).toBe('<div style="left: 12px; top: 24px;"><span></span></div>');
+  }
 
   // Connected element: deferred sequential writes, cloneNode, adoptNode, cssText & setAttribute overwrite.
+  const { container, box } = makeDetachedBox();
   document.body.appendChild(container);
   box.style.position = "fixed";
   box.style.zIndex = "5";
@@ -1044,4 +1065,103 @@ it("delivers MutationObserver records with and without attributeOldValue", async
   isolated.style.removeProperty("color");
   expect(obs3.takeRecords().map((r) => r.oldValue)).toEqual(["color: red;", "color: blue;"]);
   obs3.disconnect();
+});
+
+it("preserves deferred inline styles across unrelated attributes, batch insertion, pending-init transitions, and escaped selectors", () => {
+  // 1. Unrelated attribute writes/removals must not erase deferred style capability flags.
+  {
+    const window = new Window();
+    const { document } = window;
+    const el = document.createElement("div");
+    document.body.append(el);
+    el.style.display = "none";
+    el.dir = "rtl";
+    expect(window.getComputedStyle(el).display).toBe("none");
+
+    const el2 = document.createElement("div");
+    el2.id = "tmp";
+    document.body.append(el2);
+    el2.style.opacity = "0.25";
+    el2.removeAttribute("id");
+    expect(window.getComputedStyle(el2).opacity).toBe("0.25");
+
+    const el3 = document.createElement("div");
+    document.body.append(el3);
+    el3.style.display = "none";
+    el3.setAttribute("style", "");
+    expect(window.getComputedStyle(el3).display).toBe("block");
+  }
+
+  // 2. Batch insertion (append / replaceChildren) preserves dirty detached roots.
+  {
+    const window = new Window();
+    const { document } = window;
+    const el = document.createElement("div");
+    el.append(document.createElement("span"));
+    el.style.color = "red";
+    document.body.append(el);
+    expect(document.body.innerHTML).toBe('<div style="color: red;"><span></span></div>');
+    expect(window.getComputedStyle(el).color).toBe("rgb(255, 0, 0)");
+
+    const el2 = document.createElement("div");
+    el2.append(document.createElement("span"));
+    el2.style.color = "blue";
+    document.body.replaceChildren(el2);
+    expect((document.body.cloneNode(true) as HTMLElement).innerHTML).toBe(
+      '<div style="color: blue;"><span></span></div>'
+    );
+  }
+
+  // 3. Pending init on a cloned/detached element must not hide existing native inline styles.
+  {
+    const window = new Window();
+    const { document } = window;
+    const src = document.createElement("div");
+    src.setAttribute("style", "color:red");
+    const copy = src.cloneNode() as HTMLElement;
+    copy.id = "x";
+    expect(copy.style.color).toBe("red");
+    copy.style.top = "1px";
+    expect(copy.outerHTML).toBe('<div style="color: red; top: 1px;" id="x"></div>');
+  }
+
+  // 4. Transitioning a native-backed dirty element back into pending init must not discard CSS.
+  {
+    const window = new Window();
+    const { document } = window;
+    const el = document.createElement("div");
+    const child = document.createElement("span");
+    el.append(child);
+    el.style.color = "red";
+    child.remove();
+    el.id = "x";
+    expect(el.getAttribute("style")).toBe("color: red;");
+    expect(el.outerHTML).toBe('<div style="color: red;" id="x"></div>');
+  }
+
+  // 5. Escaped [style] selectors and descendant matches() against detached dirty ancestors flush first.
+  {
+    const window = new Window();
+    const { document } = window;
+    const el = document.createElement("div");
+    document.body.append(el);
+    el.style.color = "red";
+    expect(document.querySelector(String.raw`[st\79 le*=red]`)).toBe(el);
+
+    const parent = document.createElement("div");
+    const child = document.createElement("span");
+    parent.append(child);
+    parent.style.color = "red";
+    expect(child.matches("[style*=red] span")).toBe(true);
+  }
+
+  // 6. cssFloat and float share the same accessor identity on CSSStyleDeclaration.prototype.
+  {
+    const window = new Window();
+    const proto = window.CSSStyleDeclaration.prototype;
+    const cssFloatDesc = Object.getOwnPropertyDescriptor(proto, "cssFloat");
+    const floatDesc = Object.getOwnPropertyDescriptor(proto, "float");
+    expect(cssFloatDesc?.get).toBe(floatDesc?.get);
+    expect(cssFloatDesc?.set).toBe(floatDesc?.set);
+  }
 });

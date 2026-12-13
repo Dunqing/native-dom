@@ -1315,4 +1315,17 @@ describe("sheetless computed-style fast paths and invalidations", () => {
     expect(window.getComputedStyle(span).display).toBe("block");
     window.close();
   });
+
+  it("invalidates sheetless scrollbar-gutter bypass after CSSOM rule edits", () => {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML = "<style>div { color: red }</style>";
+    const el = document.createElement("div");
+    document.body.append(el);
+    expect(window.getComputedStyle(el).getPropertyValue("scrollbar-gutter")).toBe("auto");
+    const rule = document.styleSheets[0]!.cssRules[0] as CSSStyleRule;
+    rule.style.setProperty("scrollbar-gutter", "stable");
+    expect(window.getComputedStyle(el).getPropertyValue("scrollbar-gutter")).toBe("stable");
+    window.close();
+  });
 });
