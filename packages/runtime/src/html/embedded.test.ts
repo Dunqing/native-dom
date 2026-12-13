@@ -95,6 +95,24 @@ it("defers parent window focus after a focused iframe is removed", () => {
   expect(frame.contentDocument!.hasFocus()).toBe(true);
 });
 
+it("focuses an element in an iframe that lost focus while another element was focused", () => {
+  const window = new Window("<button></button><iframe></iframe>");
+  const button = window.document.querySelector("button") as HTMLElement;
+  const frame = window.document.querySelector("iframe") as HTMLIFrameElement;
+  const child = frame.contentDocument!;
+  child.body.innerHTML = "<button id=a></button><button id=b></button>";
+  const log: string[] = [];
+  frame.contentWindow!.addEventListener("focus", () => log.push("child focus"));
+  frame.focus();
+  (child.getElementById("a") as HTMLElement).focus();
+  button.focus();
+  expect(child.hasFocus()).toBe(false);
+  log.length = 0;
+  (child.getElementById("b") as HTMLElement).focus();
+  expect(log).toEqual(["child focus"]);
+  expect(child.activeElement?.id).toBe("b");
+});
+
 it("does not fire focus on an iframe if window blur redirected focus", () => {
   const window = new Window("<button></button><iframe></iframe>");
   const button = window.document.querySelector("button") as HTMLElement;

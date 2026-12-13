@@ -200,8 +200,16 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   }
 
   if (unfocusedDocuments.delete(document)) {
+    // A document that lost focus keeps its focused element, so only a window focus
+    // handler that moved focus to another element cancels this change.
+    const before = document._activeElementRaw();
     document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
-    if (document._activeElementRaw() || !isConnectedForFocus(element) || !canFocus(element)) {
+    const after = document._activeElementRaw();
+    if (
+      (after !== null && after !== before) ||
+      !isConnectedForFocus(element) ||
+      !canFocus(element)
+    ) {
       return;
     }
   }
