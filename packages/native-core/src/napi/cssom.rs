@@ -258,10 +258,7 @@ impl StyloDeclarations {
                     .store
                     .set_attribute(id, "style", &css_text)
                     .map_err(to_napi_error)?;
-                let may_animate = css_text.contains("transition")
-                    || css_text.contains("animation")
-                    || stylo::sheets::mentions_animation(&css_text);
-                Ok(if may_animate { 2 } else { 1 })
+                Ok(if document.store.may_animate() { 2 } else { 1 })
             }
             _ => Ok(0),
         }

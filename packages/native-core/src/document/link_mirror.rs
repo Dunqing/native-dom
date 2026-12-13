@@ -40,6 +40,10 @@ const FLAGS_SLOT: usize = 7;
 // bit 13: element may set opacity (non-HTML namespace or inline style mentioning opacity/all)
 // bit 14: element may set overflow (non-HTML namespace, UA overflow tag, popover, or inline style)
 // bit 15: HTML element whose UA display is unconditionally `block`
+// bit 16: element may set animation/transition (non-HTML namespace or inline style)
+// bit 17: element may set direction (non-HTML namespace, <bdi>, [dir], or inline style)
+// bit 18: element may set position (non-HTML namespace, <dialog>, [popover], or inline style)
+// bit 19: element may create a containing block via transform/translate/scale/rotate/perspective/filter/backdrop-filter/will-change/contain (non-HTML or inline style)
 pub(crate) const FLAG_HAS_ATTRIBUTES: u32 = 1 << 7;
 pub(crate) const FLAG_HAS_DISABLED_ATTR: u32 = 1 << 8;
 pub(crate) const FLAG_IS_ACTIVATION_TAG: u32 = 1 << 9;
@@ -49,6 +53,10 @@ pub(crate) const FLAG_MAY_AFFECT_POINTER_EVENTS: u32 = 1 << 12;
 pub(crate) const FLAG_MAY_AFFECT_OPACITY: u32 = 1 << 13;
 pub(crate) const FLAG_MAY_AFFECT_OVERFLOW: u32 = 1 << 14;
 pub(crate) const FLAG_UA_DISPLAY_BLOCK: u32 = 1 << 15;
+pub(crate) const FLAG_MAY_AFFECT_ANIMATION: u32 = 1 << 16;
+pub(crate) const FLAG_MAY_AFFECT_DIRECTION: u32 = 1 << 17;
+pub(crate) const FLAG_MAY_AFFECT_POSITION: u32 = 1 << 18;
+pub(crate) const FLAG_MAY_AFFECT_CONTAINING_BLOCK: u32 = 1 << 19;
 
 /// Word indices in the document status chunk (`DocumentStore::status_chunk`).
 pub(crate) const STATUS_WORDS: usize = 9;
@@ -69,10 +77,17 @@ pub(crate) const SHEET_CAP_MAY_POINTER_EVENTS: u32 = 1 << 2;
 pub(crate) const SHEET_CAP_SYNCED: u32 = 1 << 3;
 pub(crate) const SHEET_CAP_MAY_OPACITY: u32 = 1 << 4;
 pub(crate) const SHEET_CAP_MAY_OVERFLOW: u32 = 1 << 5;
+pub(crate) const SHEET_CAP_MAY_DIRECTION: u32 = 1 << 6;
+pub(crate) const SHEET_CAP_MAY_POSITION: u32 = 1 << 7;
+pub(crate) const SHEET_CAP_MAY_CONTAINING_BLOCK: u32 = 1 << 8;
 pub(crate) const SHEET_CAP_ALL_STYLE_PROPS: u32 = SHEET_CAP_MAY_HIDE
+    | SHEET_CAP_MAY_ANIMATE
     | SHEET_CAP_MAY_POINTER_EVENTS
     | SHEET_CAP_MAY_OPACITY
-    | SHEET_CAP_MAY_OVERFLOW;
+    | SHEET_CAP_MAY_OVERFLOW
+    | SHEET_CAP_MAY_DIRECTION
+    | SHEET_CAP_MAY_POSITION
+    | SHEET_CAP_MAY_CONTAINING_BLOCK;
 
 /// One chunk's memory, freed when the store and every typed array over it are gone.
 pub struct LinkChunk {
@@ -349,53 +364,142 @@ fn matches_ascii_word_all(bytes: &[u8], i: usize) -> bool {
 }
 
 /// Single-pass conservative scan of CSS text for property families that disable fast paths:
-/// `display`/`visibility`/`content-visibility`, `pointer-events`, `opacity`, `overflow*`,
-/// `all`, or any CSS escape `\`. Returns `SHEET_CAP_*` bits (excluding `SHEET_CAP_MAY_ANIMATE`).
+/// `display`/`visibility`/`content-visibility`, `animation`/`transition`/`keyframes`,
+/// `pointer-events`, `opacity`, `overflow*`, `direction`, `position`, containing-block
+/// properties (`transform`/`translate`/`scale`/`rotate`/`perspective`/`filter`/`will-change`/`contain`),
+/// `all`, or any CSS escape `\`. Returns `SHEET_CAP_*` bits.
 pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
     let bytes = value.as_bytes();
     if bytes.is_empty() {
         return 0;
     }
     let mut caps = 0u32;
+    let len = bytes.len();
     for (i, &b) in bytes.iter().enumerate() {
         if b == b'\\' {
             return SHEET_CAP_ALL_STYLE_PROPS;
         }
         let lower = b | 0x20;
         match lower {
-            b'd' if caps & SHEET_CAP_MAY_HIDE == 0
-                && bytes.len() >= i + 7
-                && bytes[i..i + 7].eq_ignore_ascii_case(b"display") =>
-            {
-                caps |= SHEET_CAP_MAY_HIDE;
+            b'd' => {
+                if caps & SHEET_CAP_MAY_HIDE == 0
+                    && len >= i + 7
+                    && bytes[i..i + 7].eq_ignore_ascii_case(b"display")
+                {
+                    caps |= SHEET_CAP_MAY_HIDE;
+                } else if caps & SHEET_CAP_MAY_DIRECTION == 0
+                    && len >= i + 9
+                    && bytes[i..i + 9].eq_ignore_ascii_case(b"direction")
+                {
+                    caps |= SHEET_CAP_MAY_DIRECTION;
+                } else {
+                    continue;
+                }
             }
             b'v' if caps & SHEET_CAP_MAY_HIDE == 0
-                && bytes.len() >= i + 10
+                && len >= i + 10
                 && bytes[i..i + 10].eq_ignore_ascii_case(b"visibility") =>
             {
                 caps |= SHEET_CAP_MAY_HIDE;
             }
-            b'p' if caps & SHEET_CAP_MAY_POINTER_EVENTS == 0
-                && bytes.len() >= i + 14
-                && bytes[i..i + 14].eq_ignore_ascii_case(b"pointer-events") =>
-            {
-                caps |= SHEET_CAP_MAY_POINTER_EVENTS;
+            b'p' => {
+                if caps & SHEET_CAP_MAY_POINTER_EVENTS == 0
+                    && len >= i + 14
+                    && bytes[i..i + 14].eq_ignore_ascii_case(b"pointer-events")
+                {
+                    caps |= SHEET_CAP_MAY_POINTER_EVENTS;
+                } else if caps & SHEET_CAP_MAY_POSITION == 0
+                    && len >= i + 8
+                    && bytes[i..i + 8].eq_ignore_ascii_case(b"position")
+                {
+                    caps |= SHEET_CAP_MAY_POSITION;
+                } else if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                    && len >= i + 11
+                    && bytes[i..i + 11].eq_ignore_ascii_case(b"perspective")
+                {
+                    caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                } else {
+                    continue;
+                }
             }
             b'o' => {
                 if caps & SHEET_CAP_MAY_OPACITY == 0
-                    && bytes.len() >= i + 7
+                    && len >= i + 7
                     && bytes[i..i + 7].eq_ignore_ascii_case(b"opacity")
                 {
                     caps |= SHEET_CAP_MAY_OPACITY;
                 } else if caps & SHEET_CAP_MAY_OVERFLOW == 0
-                    && bytes.len() >= i + 8
+                    && len >= i + 8
                     && bytes[i..i + 8].eq_ignore_ascii_case(b"overflow")
                 {
                     caps |= SHEET_CAP_MAY_OVERFLOW;
+                } else {
+                    continue;
                 }
             }
-            b'a' if matches_ascii_word_all(bytes, i) => {
-                return SHEET_CAP_ALL_STYLE_PROPS;
+            b'a' => {
+                if matches_ascii_word_all(bytes, i) {
+                    return SHEET_CAP_ALL_STYLE_PROPS;
+                } else if caps & SHEET_CAP_MAY_ANIMATE == 0
+                    && len >= i + 9
+                    && bytes[i..i + 9].eq_ignore_ascii_case(b"animation")
+                {
+                    caps |= SHEET_CAP_MAY_ANIMATE;
+                } else {
+                    continue;
+                }
+            }
+            b't' => {
+                if caps & SHEET_CAP_MAY_ANIMATE == 0
+                    && len >= i + 10
+                    && bytes[i..i + 10].eq_ignore_ascii_case(b"transition")
+                {
+                    caps |= SHEET_CAP_MAY_ANIMATE;
+                } else if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                    && len >= i + 9
+                    && (bytes[i..i + 9].eq_ignore_ascii_case(b"transform")
+                        || bytes[i..i + 9].eq_ignore_ascii_case(b"translate"))
+                {
+                    caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+                } else {
+                    continue;
+                }
+            }
+            b'k' if caps & SHEET_CAP_MAY_ANIMATE == 0
+                && len >= i + 9
+                && bytes[i..i + 9].eq_ignore_ascii_case(b"keyframes") =>
+            {
+                caps |= SHEET_CAP_MAY_ANIMATE;
+            }
+            b's' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                && len >= i + 5
+                && bytes[i..i + 5].eq_ignore_ascii_case(b"scale") =>
+            {
+                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+            }
+            b'r' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                && len >= i + 6
+                && bytes[i..i + 6].eq_ignore_ascii_case(b"rotate") =>
+            {
+                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+            }
+            b'f' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                && len >= i + 6
+                && bytes[i..i + 6].eq_ignore_ascii_case(b"filter") =>
+            {
+                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+            }
+            b'w' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                && len >= i + 11
+                && bytes[i..i + 11].eq_ignore_ascii_case(b"will-change") =>
+            {
+                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
+            }
+            b'c' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
+                && len >= i + 7
+                && bytes[i..i + 7].eq_ignore_ascii_case(b"contain") =>
+            {
+                caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
             }
             _ => continue,
         }
@@ -526,7 +630,12 @@ impl DocumentStore {
                             flags |= FLAG_MAY_AFFECT_OVERFLOW;
                         }
                         html5ever::local_name!("dialog") => {
-                            flags |= FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_OVERFLOW;
+                            flags |= FLAG_MAY_AFFECT_VISIBILITY
+                                | FLAG_MAY_AFFECT_OVERFLOW
+                                | FLAG_MAY_AFFECT_POSITION;
+                        }
+                        html5ever::local_name!("bdi") => {
+                            flags |= FLAG_MAY_AFFECT_DIRECTION;
                         }
                         html5ever::local_name!("base")
                         | html5ever::local_name!("basefont")
@@ -553,7 +662,11 @@ impl DocumentStore {
                     flags |= FLAG_MAY_AFFECT_VISIBILITY
                         | FLAG_MAY_AFFECT_POINTER_EVENTS
                         | FLAG_MAY_AFFECT_OPACITY
-                        | FLAG_MAY_AFFECT_OVERFLOW;
+                        | FLAG_MAY_AFFECT_OVERFLOW
+                        | FLAG_MAY_AFFECT_ANIMATION
+                        | FLAG_MAY_AFFECT_DIRECTION
+                        | FLAG_MAY_AFFECT_POSITION
+                        | FLAG_MAY_AFFECT_CONTAINING_BLOCK;
                     if element.local_name == html5ever::local_name!("fieldset") {
                         flags |= FLAG_IS_FIELDSET;
                     }
@@ -566,8 +679,13 @@ impl DocumentStore {
                         match name {
                             "disabled" => flags |= FLAG_HAS_DISABLED_ATTR,
                             "hidden" => flags |= FLAG_MAY_AFFECT_VISIBILITY,
+                            "dir" if !value.eq_ignore_ascii_case("ltr") => {
+                                flags |= FLAG_MAY_AFFECT_DIRECTION;
+                            }
                             "popover" => {
-                                flags |= FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_OVERFLOW;
+                                flags |= FLAG_MAY_AFFECT_VISIBILITY
+                                    | FLAG_MAY_AFFECT_OVERFLOW
+                                    | FLAG_MAY_AFFECT_POSITION;
                             }
                             "type" if is_html_input && value.eq_ignore_ascii_case("hidden") => {
                                 flags |= FLAG_MAY_AFFECT_VISIBILITY;
@@ -577,6 +695,9 @@ impl DocumentStore {
                                 if caps & SHEET_CAP_MAY_HIDE != 0 {
                                     flags |= FLAG_MAY_AFFECT_VISIBILITY;
                                 }
+                                if caps & SHEET_CAP_MAY_ANIMATE != 0 {
+                                    flags |= FLAG_MAY_AFFECT_ANIMATION;
+                                }
                                 if caps & SHEET_CAP_MAY_POINTER_EVENTS != 0 {
                                     flags |= FLAG_MAY_AFFECT_POINTER_EVENTS;
                                 }
@@ -585,6 +706,15 @@ impl DocumentStore {
                                 }
                                 if caps & SHEET_CAP_MAY_OVERFLOW != 0 {
                                     flags |= FLAG_MAY_AFFECT_OVERFLOW;
+                                }
+                                if caps & SHEET_CAP_MAY_DIRECTION != 0 {
+                                    flags |= FLAG_MAY_AFFECT_DIRECTION;
+                                }
+                                if caps & SHEET_CAP_MAY_POSITION != 0 {
+                                    flags |= FLAG_MAY_AFFECT_POSITION;
+                                }
+                                if caps & SHEET_CAP_MAY_CONTAINING_BLOCK != 0 {
+                                    flags |= FLAG_MAY_AFFECT_CONTAINING_BLOCK;
                                 }
                             }
                             _ => {}
@@ -617,15 +747,15 @@ impl DocumentStore {
         }
     }
 
-    pub(crate) fn mirror_node_flags(&self, id: NodeId) {
-        let Some(chunk) = self.link_mirror.chunk_for(id.index()) else {
-            return;
-        };
+    pub(crate) fn mirror_node_flags(&self, id: NodeId) -> Option<u32> {
+        let chunk = self.link_mirror.chunk_for(id.index())?;
         if let Ok(node) = self.node(id) {
             let flags = self.compute_node_flags(id, &node.kind);
             let base = (id.index() % LINK_CHUNK_NODES) * LINK_SLOTS;
             chunk.write(base + FLAGS_SLOT, flags);
+            return Some(flags);
         }
+        None
     }
 }
 

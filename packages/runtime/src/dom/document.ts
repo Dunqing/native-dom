@@ -1315,6 +1315,9 @@ export class Document extends Node {
     }
     const wrapper = this._wrapCreatedHTMLElement(id, nodeName);
     wrapper[RECORDED_NAMESPACE] = HTML_NAMESPACE;
+    if (namesOnWrapper && this.contentType === "text/html") {
+      wrapper._initHtmlNames(normalizedName, nodeName, this._serial);
+    }
     const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
     if (scoped) {
       noteScopedRegistryElement(element);

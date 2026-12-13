@@ -204,12 +204,17 @@ export function recordSelectorAttributeNames(selectorText: string): void {
 /**
  * Whether changing attribute `name` can change any element's computed style:
  * attributes the cascade always reads, and those some selector tests.
+ * Pass `alreadyLowercase = true` when the caller already normalized `name` to lowercase.
  */
-export function isStyleRelevantAttribute(name: string, element?: object): boolean {
-  const lower = name.toLowerCase();
+export function isStyleRelevantAttribute(
+  name: string,
+  element?: object,
+  alreadyLowercase = false
+): boolean {
+  const lower = alreadyLowercase ? name : name.toLowerCase();
   return (
     alwaysStyleRelevantAttributes.has(lower) ||
-    selectorAttributeNames.has(lower) ||
+    (selectorAttributeNames.size !== 0 && selectorAttributeNames.has(lower)) ||
     // A style sheet owner's media and title decide whether its sheet applies.
     ((lower === "media" || lower === "title") && element !== undefined && "sheet" in element) ||
     // A link's href and rel decide which sheet it has.

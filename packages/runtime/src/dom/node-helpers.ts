@@ -11,7 +11,7 @@ import {
 import { closeUnterminatedSelector, normalizeSelectorInput } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
-import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
+import { NODE_DOCUMENT, NODE_ID, PENDING_INIT } from "../internal-symbols.js";
 import { LINK_PARENT } from "../tree-links.js";
 import { htmlElementToStringTag } from "../html-state.js";
 import type { NodeId } from "../node-id.js";
@@ -174,20 +174,23 @@ export function ensurePreInsertionValidity(
     nodeType === Node.DOCUMENT_FRAGMENT_NODE ||
     nodeType === Node.DOCUMENT_NODE
   ) {
-    const document = (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
-    const nodeId = (node as unknown as { [NODE_ID]: NodeId })[NODE_ID];
-    if (
-      document === parentDocument &&
-      !(
-        nodeType === Node.ELEMENT_NODE &&
-        (node as unknown as Record<symbol, ShadowRoot | undefined>)[elementShadowRootSymbol] ===
-          undefined &&
-        document._links.isChildlessOutsideTemplates(nodeId)
-      ) &&
-      (document._links.isHostIncludingInclusiveAncestor(nodeId, parentId) ??
-        document._native.hostIncludingContains(nodeId, parentId))
-    ) {
-      throw hierarchyRequestError(method, "The new child element contains the parent.");
+    if (nodeType !== Node.ELEMENT_NODE || node[PENDING_INIT] === null) {
+      const document = (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+      const nodeId = (node as unknown as { [NODE_ID]: NodeId })[NODE_ID];
+      if (
+        document === parentDocument &&
+        !(
+          nodeType === Node.ELEMENT_NODE &&
+          (!document._hasShadowRoots() ||
+            (node as unknown as Record<symbol, ShadowRoot | undefined>)[elementShadowRootSymbol] ===
+              undefined) &&
+          document._links.isChildlessOutsideTemplates(nodeId)
+        ) &&
+        (document._links.isHostIncludingInclusiveAncestor(nodeId, parentId) ??
+          document._native.hostIncludingContains(nodeId, parentId))
+      ) {
+        throw hierarchyRequestError(method, "The new child element contains the parent.");
+      }
     }
   }
   if (child) {
@@ -211,6 +214,14 @@ export function ensurePreInsertionValidity(
         "NotFoundError"
       );
     }
+  }
+  if (
+    parentType !== Node.DOCUMENT_NODE &&
+    (nodeType === Node.ELEMENT_NODE ||
+      nodeType === Node.TEXT_NODE ||
+      nodeType === Node.COMMENT_NODE)
+  ) {
+    return;
   }
   if (
     nodeType !== Node.DOCUMENT_FRAGMENT_NODE &&

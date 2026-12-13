@@ -535,12 +535,9 @@ struct RuleFlags {
 impl RuleFlags {
     /// The flags of `rules`, parsed from `css`.
     fn of(css: &str, rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
-        use crate::document::link_mirror::{scan_style_capabilities, SHEET_CAP_MAY_ANIMATE};
+        use crate::document::link_mirror::scan_style_capabilities;
+        let capabilities = scan_style_capabilities(css);
         let may_animate = mentions_animation(css);
-        let mut capabilities = scan_style_capabilities(css);
-        if may_animate || css.contains('\\') {
-            capabilities |= SHEET_CAP_MAY_ANIMATE;
-        }
         Self {
             relative_selectors: rules_use_has(rules, guard),
             may_animate,

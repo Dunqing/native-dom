@@ -1,6 +1,6 @@
-import { Element, Node } from "./index.js";
+import { Element, Node, type Document } from "./index.js";
 import { mayObserveParentlessNode } from "./mutation.js";
-import { NODE_ID, PENDING_INIT } from "./internal-symbols.js";
+import { NODE_DOCUMENT, NODE_ID, PENDING_INIT } from "./internal-symbols.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
@@ -116,7 +116,7 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   }
 
   const textContent = init.hasTextContent ? init.textContent : undefined;
-  const document = parent.ownerDocument;
+  const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
     return false;
   }
@@ -159,7 +159,7 @@ export function insertBeforePendingElementInit(
   if (init === null) {
     return false;
   }
-  const document = parent.ownerDocument;
+  const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
     return false;
   }
@@ -213,17 +213,18 @@ export function flushPendingElementInit(node: Node): void {
   if (init === null) {
     return;
   }
-  const document = node.ownerDocument;
+  const document = (node as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
     return;
   }
 
+  const nodeId = (node as unknown as { [NODE_ID]: number })[NODE_ID];
   const { attributeNames, attributeValues } = init;
   for (let index = 0; index < attributeNames.length; index++) {
-    document._native.setAttribute(node._nativeId, attributeNames[index], attributeValues[index]);
+    document._native.setAttribute(nodeId, attributeNames[index], attributeValues[index]);
   }
   if (init.hasTextContent) {
-    document._native.setTextContent(node._nativeId, init.textContent);
+    document._native.setTextContent(nodeId, init.textContent);
   }
   releasePendingElementInit(node, init);
   document._bumpMutationVersion();

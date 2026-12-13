@@ -97,6 +97,21 @@ export function hasMutationObservers(document: Document): boolean {
   return document._mutationObservedNodes !== null || document._mutationTransients !== null;
 }
 
+/** Whether an attribute mutation of a node of `document` may queue a record for some observer. */
+export function hasAttributeMutationObservers(document: Document): boolean {
+  if (runtimeStats.enabled) {
+    recordOperation("observerChecks");
+  }
+  if (document._mutationObservedNodes === null && document._mutationTransients === null) {
+    return false;
+  }
+  let mask = document._mutationMask;
+  if (mask === -1) {
+    mask = computeMutationMask(document);
+  }
+  return (mask & MASK_ATTRIBUTES) !== 0;
+}
+
 /**
  * Whether a mutation of `node`, while it has no parent, may be recorded: a node without
  * ancestors is seen only by its own registrations, transient ones included.

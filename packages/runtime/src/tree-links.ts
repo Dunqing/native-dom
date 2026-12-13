@@ -36,6 +36,10 @@ export const FLAG_MAY_AFFECT_POINTER_EVENTS = 1 << 12;
 export const FLAG_MAY_AFFECT_OPACITY = 1 << 13;
 export const FLAG_MAY_AFFECT_OVERFLOW = 1 << 14;
 export const FLAG_UA_DISPLAY_BLOCK = 1 << 15;
+export const FLAG_MAY_AFFECT_ANIMATION = 1 << 16;
+export const FLAG_MAY_AFFECT_DIRECTION = 1 << 17;
+export const FLAG_MAY_AFFECT_POSITION = 1 << 18;
+export const FLAG_MAY_AFFECT_CONTAINING_BLOCK = 1 << 19;
 
 export const SHEET_CAP_MAY_HIDE = 1 << 0;
 export const SHEET_CAP_MAY_ANIMATE = 1 << 1;
@@ -43,6 +47,9 @@ export const SHEET_CAP_MAY_POINTER_EVENTS = 1 << 2;
 export const SHEET_CAP_SYNCED = 1 << 3;
 export const SHEET_CAP_MAY_OPACITY = 1 << 4;
 export const SHEET_CAP_MAY_OVERFLOW = 1 << 5;
+export const SHEET_CAP_MAY_DIRECTION = 1 << 6;
+export const SHEET_CAP_MAY_POSITION = 1 << 7;
+export const SHEET_CAP_MAY_CONTAINING_BLOCK = 1 << 8;
 
 const STATUS_MAY_HAVE_CHECKED = 0;
 const STATUS_MAY_HAVE_EVENT_HANDLERS = 1;

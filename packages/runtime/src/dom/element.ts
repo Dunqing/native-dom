@@ -111,6 +111,7 @@ import {
 } from "../internal-symbols.js";
 import {
   deliverAttributeMutation,
+  hasAttributeMutationObservers,
   hasMutationObservers,
   mayObserveParentlessNode,
   notifyMutation,
@@ -285,6 +286,14 @@ export class Element extends Node {
     return this.#rare;
   }
 
+  /** Pre-populates cached HTML names on creation to skip the first native lookup. */
+  _initHtmlNames(localName: string, tagName: string, documentSerial: number): void {
+    this.#localName = localName;
+    this.#tagName = tagName;
+    this.#tagNameDocumentSerial = documentSerial;
+    this.#lowercasesAttributeNames = true;
+  }
+
   get children(): HTMLCollection<Element> {
     // One live collection per element, as the DOM Standard requires: el.children === el.children.
     const rare = (this.#rare ??= createElementRareData());
@@ -360,9 +369,11 @@ export class Element extends Node {
    * case. Kept per document once the element's namespace is recorded.
    */
   get tagName(): string {
-    const tagName = (this as Record<symbol, unknown>)[elementTagNameSymbol];
-    if (typeof tagName === "string") {
-      return tagName;
+    if (Object.hasOwn(this, elementTagNameSymbol)) {
+      const tagName = (this as Record<symbol, unknown>)[elementTagNameSymbol];
+      if (typeof tagName === "string") {
+        return tagName;
+      }
     }
     const document = this[NODE_DOCUMENT];
     if (this.#tagNameDocumentSerial === document._serial) {
@@ -387,9 +398,11 @@ export class Element extends Node {
   }
 
   get namespaceURI(): string | null {
-    const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
-    if (typeof namespaceURI === "string") {
-      return namespaceURI;
+    if (Object.hasOwn(this, elementNamespaceURISymbol)) {
+      const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
+      if (typeof namespaceURI === "string") {
+        return namespaceURI;
+      }
     }
     const recorded = this[RECORDED_NAMESPACE];
     if (recorded !== undefined) {
@@ -1078,8 +1091,26 @@ export class Element extends Node {
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
     }
-    validateAttributeName(name, "setAttribute", "Element");
-    const normalizedName = this.#normalizeAttributeName(name);
+    let normalizedName: string;
+    let knownLowercase = false;
+    if (typeof name === "string" && !exactAttributeName && validLowercaseAttributeNames.has(name)) {
+      normalizedName = name;
+      knownLowercase = true;
+    } else {
+      validateAttributeName(name, "setAttribute", "Element");
+      normalizedName = this.#normalizeAttributeName(name);
+      if (
+        typeof name === "string" &&
+        normalizedName === name &&
+        lowercaseAttributeNames.has(name)
+      ) {
+        if (validLowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
+          validLowercaseAttributeNames.clear();
+        }
+        validLowercaseAttributeNames.add(name);
+        knownLowercase = true;
+      }
+    }
     const shouldSyncFormNames =
       (normalizedName === "id" || normalizedName === "name") &&
       this instanceof HTMLElement &&
@@ -1096,7 +1127,7 @@ export class Element extends Node {
     const shouldSyncWindowName =
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
     const document = this[NODE_DOCUMENT];
-    const hasObservers = hasMutationObservers(document);
+    const hasObservers = hasAttributeMutationObservers(document);
     const hasCustomElements = document._hasCustomElementDefinitions();
     // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
     // which needs the old value; the definition is on the element, so no lookup by name.
@@ -1120,7 +1151,6 @@ export class Element extends Node {
       (this[PENDING_INIT] !== null || this._isIsolated()) &&
       !(hasObservers && mayObserveParentlessNode(this));
     if (deferred || (!hasObservers && !customElementReacts)) {
-      const connected = !deferred && this.isConnected;
       if (deferred) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         if (normalizedName === "style") {
@@ -1132,23 +1162,31 @@ export class Element extends Node {
         return;
       }
       flushPendingElementInit(this);
-      document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
-      if (normalizedName === "style") {
-        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-      }
-      // An element without a parent (one with children, which doesn't defer) isn't rendered;
-      // the mirror says so without the napi call behind getRootNode().
-      document._bumpMutationVersion(
-        styleRelevantAttribute(normalizedName, this) &&
-          (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
-        false
-      );
-      runAttributeChangeSteps(this, normalizedName);
-      if (shouldSyncWindowName && (connected || this.isConnected)) {
-        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-      }
-      if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this);
+      const changed = document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
+      if (changed !== false) {
+        if (normalizedName === "style") {
+          this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        }
+        const styleRelevant = styleRelevantAttribute(normalizedName, this, knownLowercase);
+        const connected = styleRelevant || shouldSyncWindowName ? this.isConnected : false;
+        // An element without a parent (one with children, which doesn't defer) isn't rendered;
+        // the mirror says so without the napi call behind getRootNode().
+        document._bumpMutationVersion(
+          styleRelevant &&
+            (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
+          false
+        );
+        runAttributeChangeSteps(this, normalizedName);
+        if (shouldSyncWindowName && connected) {
+          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        }
+        if (shouldSyncFormNames) {
+          syncAssociatedFormNamedProperties(this);
+        }
+      } else {
+        // An unchanged write still clears explicit ARIA element references and restarts
+        // img source loading per the HTML and ARIA specs.
+        runAttributeChangeSteps(this, normalizedName);
       }
       return;
     }
@@ -1162,20 +1200,25 @@ export class Element extends Node {
       customElementReacts || mutationPlan?.needsOldValue
         ? getAttributeOf(this, normalizedName)
         : null;
-    document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
-    if (normalizedName === "style") {
-      this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-    }
-    document._bumpMutationVersion(
-      styleRelevantAttribute(normalizedName, this) && document._isRenderedForStyle(this),
-      false
-    );
-    runAttributeChangeSteps(this, normalizedName);
-    if (shouldSyncWindowName && this.isConnected) {
-      document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-    }
-    if (shouldSyncFormNames) {
-      syncAssociatedFormNamedProperties(this);
+    const changed = document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
+    if (changed !== false) {
+      if (normalizedName === "style") {
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      }
+      document._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this, knownLowercase) &&
+          document._isRenderedForStyle(this),
+        false
+      );
+      runAttributeChangeSteps(this, normalizedName);
+      if (shouldSyncWindowName && this.isConnected) {
+        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      }
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
+    } else {
+      runAttributeChangeSteps(this, normalizedName);
     }
     if (customElementReacts) {
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
@@ -1190,10 +1233,13 @@ export class Element extends Node {
       requireArguments(0, 1, "getAttribute", "Element");
     }
     const normalizedName = this.#normalizeAttributeName(name);
-    const pendingValue = pendingElementAttribute(this, normalizedName);
-    return pendingValue === undefined
-      ? this[NODE_DOCUMENT]._native.getAttribute(this[NODE_ID], normalizedName)
-      : pendingValue;
+    if (this[PENDING_INIT] !== null) {
+      const pendingValue = pendingElementAttribute(this, normalizedName);
+      if (pendingValue !== undefined) {
+        return pendingValue;
+      }
+    }
+    return this[NODE_DOCUMENT]._native.getAttribute(this[NODE_ID], normalizedName);
   }
 
   /**
@@ -1222,7 +1268,7 @@ export class Element extends Node {
     const document = this[NODE_DOCUMENT];
     if (
       this[PENDING_INIT] !== null ||
-      hasMutationObservers(document) ||
+      hasAttributeMutationObservers(document) ||
       (hasAnyStoredAttributeNodes && elementAttributeNodes.has(this)) ||
       (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style")) ||
       this._isIsolated()
@@ -1553,9 +1599,11 @@ export class Element extends Node {
 
   hasAttribute(name: string): boolean {
     const normalizedName = this.#normalizeAttributeName(name);
-    const pendingValue = pendingElementAttribute(this, normalizedName);
-    if (pendingValue !== undefined) {
-      return pendingValue !== null;
+    if (this[PENDING_INIT] !== null) {
+      const pendingValue = pendingElementAttribute(this, normalizedName);
+      if (pendingValue !== undefined) {
+        return pendingValue !== null;
+      }
     }
     const document = this[NODE_DOCUMENT];
     const flags = document._links.flags(this[NODE_ID]);
@@ -2135,6 +2183,8 @@ const shadowHostNames = new Set([
 const nonAsciiPattern = /[\u0080-\uffff]/;
 /** Attribute names without ASCII uppercase, which every element keeps as they are; bounded. */
 const lowercaseAttributeNames = new Set<string>();
+/** Attribute names already verified both valid and ASCII-lowercase; bounded. */
+const validLowercaseAttributeNames = new Set<string>();
 const LOWERCASE_ATTRIBUTE_NAME_LIMIT = 4096;
 
 captureAttributeMethods(Element.prototype);

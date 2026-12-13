@@ -10,6 +10,19 @@ impl DocumentStore {
         name: impl AsRef<str>,
         value: impl AsRef<str>,
     ) -> Result<(), StoreError> {
+        self.set_attribute_changed(element_id, name, value)
+            .map(|_| ())
+    }
+
+    /// Sets `name` to `value` on `element_id` and returns whether the stored attribute
+    /// was added or changed. Writing the exact existing value is a store-side no-op: no
+    /// indexes, query caches, mirror flags, or style invalidation entries change.
+    pub fn set_attribute_changed(
+        &mut self,
+        element_id: NodeId,
+        name: impl AsRef<str>,
+        value: impl AsRef<str>,
+    ) -> Result<bool, StoreError> {
         let (name, value) = (name.as_ref(), value.as_ref());
         let slot_attribute = self.slot_attribute_before(element_id, name)?;
         let window_name = self.window_name_before(element_id, name)?;
@@ -20,7 +33,16 @@ impl DocumentStore {
         let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
             return Err(StoreError::InvalidNode(element_id));
         };
+        let mut mirrored_flags: Option<u32> = None;
         match element.attributes.get_mut(name) {
+            // Unchanged write: keep the existing slot without mutating indexes, mirror flags,
+            // query caches, or style invalidation logs.
+            Some(slot) if slot.as_str() == value => {
+                if name == "form" && !self.parser_form_owners.is_empty() {
+                    self.parser_form_owners.remove(&element_id);
+                }
+                return Ok(false);
+            }
             // Reuse the existing value's buffer: no allocation when the new value fits.
             Some(slot) if !indexed => {
                 let before = string_heap_bytes(slot);
@@ -28,8 +50,8 @@ impl DocumentStore {
                 slot.push_str(value);
                 let after = string_heap_bytes(slot);
                 self.adjust_string_bytes(before, after);
-                if name == "style" || name == "type" {
-                    self.mirror_node_flags(element_id);
+                if name == "style" || name == "type" || name == "dir" {
+                    mirrored_flags = self.mirror_node_flags(element_id);
                 }
             }
             Some(slot) => {
@@ -84,9 +106,12 @@ impl DocumentStore {
                     }
                 }
                 if was_empty_attrs
-                    || matches!(name, "disabled" | "hidden" | "popover" | "style" | "type")
+                    || matches!(
+                        name,
+                        "disabled" | "hidden" | "popover" | "style" | "type" | "dir"
+                    )
                 {
-                    self.mirror_node_flags(element_id);
+                    mirrored_flags = self.mirror_node_flags(element_id);
                 }
                 if added != 0 {
                     self.sync_sweep_due_status();
@@ -104,16 +129,19 @@ impl DocumentStore {
             self.parser_form_owners.remove(&element_id);
         }
         #[cfg(feature = "stylo")]
-        if !self.may_animate
-            && name == "style"
-            && (value.contains('\\') || crate::stylo::sheets::mentions_animation(value))
-        {
-            self.note_may_animate();
+        if !self.may_animate && name == "style" {
+            let may_animate = match mirrored_flags {
+                Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
+                None => value.contains('\\') || crate::stylo::sheets::mentions_animation(value),
+            };
+            if may_animate {
+                self.note_may_animate();
+            }
         }
 
         self.note_window_name_written(window_name, Some(value));
         self.note_attribute_written(element_id, name, slot_attribute, Some(value));
-        Ok(())
+        Ok(true)
     }
 
     /// The notifications every attribute write sends: `slot_attribute` is what
@@ -224,7 +252,10 @@ impl DocumentStore {
         }
         if old_value.is_some()
             && (now_empty_attrs
-                || matches!(name, "disabled" | "hidden" | "popover" | "style" | "type"))
+                || matches!(
+                    name,
+                    "disabled" | "hidden" | "popover" | "style" | "type" | "dir"
+                ))
         {
             self.mirror_node_flags(element_id);
         }

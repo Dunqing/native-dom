@@ -1,16 +1,23 @@
 import {
+  FLAG_MAY_AFFECT_ANIMATION,
+  FLAG_MAY_AFFECT_CONTAINING_BLOCK,
+  FLAG_MAY_AFFECT_DIRECTION,
   FLAG_MAY_AFFECT_OPACITY,
   FLAG_MAY_AFFECT_OVERFLOW,
   FLAG_MAY_AFFECT_POINTER_EVENTS,
+  FLAG_MAY_AFFECT_POSITION,
   FLAG_MAY_AFFECT_VISIBILITY,
   FLAG_NODE_TYPE_MASK,
   FLAG_UA_DISPLAY_BLOCK,
   LINK_PARENT,
   SHEET_CAP_MAY_ANIMATE,
+  SHEET_CAP_MAY_CONTAINING_BLOCK,
+  SHEET_CAP_MAY_DIRECTION,
   SHEET_CAP_MAY_HIDE,
   SHEET_CAP_MAY_OPACITY,
   SHEET_CAP_MAY_OVERFLOW,
   SHEET_CAP_MAY_POINTER_EVENTS,
+  SHEET_CAP_MAY_POSITION,
   SHEET_CAP_SYNCED
 } from "../tree-links.js";
 import { hasAttributeOf } from "../attribute-access.js";
@@ -1383,21 +1390,67 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       ? "auto"
       : null;
   }
+  if (property === "direction") {
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_DIRECTION) !== 0) {
+      return null;
+    }
+    return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_DIRECTION) === true ? "ltr" : null;
+  }
+  if (property === "position") {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_POSITION) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_POSITION) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "static" : null;
+  }
+  if (
+    property === "transform" ||
+    property === "translate" ||
+    property === "scale" ||
+    property === "rotate" ||
+    property === "perspective" ||
+    property === "filter" ||
+    property === "backdrop-filter" ||
+    property === "contain" ||
+    property === "will-change"
+  ) {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_CONTAINING_BLOCK) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_CONTAINING_BLOCK) !== 0) {
+      return null;
+    }
+    return element.isConnected ? (property === "will-change" ? "auto" : "none") : null;
+  }
   if (property === "animation-name") {
     const document = element.ownerDocument;
-    if (
-      document &&
-      !document._mayAnimate &&
-      document._links.mayAnimate() === false &&
-      !cssomMayAnimate() &&
-      element.isConnected
-    ) {
-      const caps = documentSheetCaps(element);
-      if (caps >= 0 && (caps & SHEET_CAP_MAY_ANIMATE) === 0) {
-        return "none";
-      }
+    if (!document) {
+      return null;
     }
-    return null;
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_ANIMATE) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_ANIMATION) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "none" : null;
   }
   if (
     property === "animation-duration" ||
@@ -1406,19 +1459,18 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     property === "transition-delay"
   ) {
     const document = element.ownerDocument;
-    if (
-      document &&
-      !document._mayAnimate &&
-      document._links.mayAnimate() === false &&
-      !cssomMayAnimate() &&
-      element.isConnected
-    ) {
-      const caps = documentSheetCaps(element);
-      if (caps >= 0 && (caps & SHEET_CAP_MAY_ANIMATE) === 0) {
-        return "0s";
-      }
+    if (!document) {
+      return null;
     }
-    return null;
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_ANIMATE) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_ANIMATION) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "0s" : null;
   }
   if (property === "visibility") {
     return sheetlessIsRendered(element) === true ? "visible" : null;

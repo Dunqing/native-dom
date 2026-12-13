@@ -168,12 +168,14 @@ interface ElementReferenceState {
 }
 
 const elementReferenceStates = new WeakMap<object, Map<string, ElementReferenceState>>();
+let hasAnyAriaReferenceStates = false;
 
 function stateFor(owner: object, property: string): ElementReferenceState {
   let states = elementReferenceStates.get(owner);
   if (!states) {
     states = new Map();
     elementReferenceStates.set(owner, states);
+    hasAnyAriaReferenceStates = true;
   }
   let state = states.get(property);
   if (!state) {
@@ -253,6 +255,9 @@ const ariaReferenceAttributeProperties = new Map<string, string>(
  * content attribute, even to its current value, drops the explicitly set elements.
  */
 export function ariaReferenceAttributeChanged(element: Element, attribute: string): void {
+  if (!hasAnyAriaReferenceStates) {
+    return;
+  }
   const property = ariaReferenceAttributeProperties.get(attribute);
   if (property === undefined) {
     return;

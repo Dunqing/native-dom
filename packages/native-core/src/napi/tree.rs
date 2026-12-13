@@ -653,9 +653,9 @@ impl NativeDocument {
         element_id: i64,
         #[napi(ts_arg_type = "string")] name: StrArg,
         #[napi(ts_arg_type = "string")] value: StrArg,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         self.store
-            .set_attribute(decode_node_id(element_id)?, name, value)
+            .set_attribute_changed(decode_node_id(element_id)?, name, value)
             .map_err(to_napi_error)
     }
 

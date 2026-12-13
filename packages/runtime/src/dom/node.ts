@@ -938,9 +938,12 @@ export class Node extends EventTarget {
       this.#assertInsertable(child, "insertBefore", referenceNode);
     }
     flushPendingElementInit(this);
-    child = this.#adoptForMutation(child);
     const document = this[NODE_DOCUMENT];
-    if (referenceNode) {
+    const adopted = child[NODE_DOCUMENT] !== document;
+    if (adopted) {
+      child = this.#adoptForMutation(child);
+    }
+    if (referenceNode && adopted) {
       this.#assertSameDocument(referenceNode);
       const refParentId = document._links.read(
         (referenceNode as unknown as { [NODE_ID]: NodeId })[NODE_ID],
@@ -1987,8 +1990,14 @@ export class Node extends EventTarget {
   ): void {
     ensurePreInsertionValidity(this, node, child, method, replaced);
     // An inserted node's tree and the parent's become one, with one state (wrapper-groups.ts).
-    if (this[LIFETIME_GROUP] !== null || (node instanceof Node && node[LIFETIME_GROUP] !== null)) {
-      this[NODE_DOCUMENT]._keepTreesForInsertion(this, node instanceof Node ? node : null);
+    if (
+      this[LIFETIME_GROUP] !== null ||
+      (typeof node !== "string" && (node as Node)[LIFETIME_GROUP] !== null)
+    ) {
+      this[NODE_DOCUMENT]._keepTreesForInsertion(
+        this,
+        typeof node === "string" ? null : (node as Node)
+      );
     }
   }
 

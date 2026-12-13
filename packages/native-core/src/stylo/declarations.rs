@@ -498,15 +498,17 @@ impl Declarations {
         if let Some(sheet) = &self.sheet {
             if self.in_style_rule {
                 use crate::document::link_mirror::{
-                    SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_HIDE,
+                    SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE,
+                    SHEET_CAP_MAY_CONTAINING_BLOCK, SHEET_CAP_MAY_DIRECTION, SHEET_CAP_MAY_HIDE,
                     SHEET_CAP_MAY_OPACITY, SHEET_CAP_MAY_OVERFLOW, SHEET_CAP_MAY_POINTER_EVENTS,
+                    SHEET_CAP_MAY_POSITION,
                 };
                 // A declaration added through `rule.style` can affect animations or
                 // fast-path properties just as sheet text can.
                 let mut animates = false;
                 let mut caps = 0u32;
                 let existing = sheet.capabilities.get();
-                let all_bits = SHEET_CAP_ALL_STYLE_PROPS | SHEET_CAP_MAY_ANIMATE;
+                let all_bits = SHEET_CAP_ALL_STYLE_PROPS;
                 let need_all = !sheet.may_animate.get() || (existing & all_bits) != all_bits;
                 if need_all {
                     let cv_carrier = &super::carried::carrier("content-visibility")[2..];
@@ -526,6 +528,23 @@ impl Declarations {
                                     caps |= SHEET_CAP_MAY_OPACITY;
                                 } else if name == "overflow-x" || name == "overflow-y" {
                                     caps |= SHEET_CAP_MAY_OVERFLOW;
+                                } else if name == "direction" {
+                                    caps |= SHEET_CAP_MAY_DIRECTION;
+                                } else if name == "position" {
+                                    caps |= SHEET_CAP_MAY_POSITION;
+                                } else if matches!(
+                                    name,
+                                    "transform"
+                                        | "translate"
+                                        | "scale"
+                                        | "rotate"
+                                        | "perspective"
+                                        | "filter"
+                                        | "backdrop-filter"
+                                        | "will-change"
+                                        | "contain"
+                                ) {
+                                    caps |= SHEET_CAP_MAY_CONTAINING_BLOCK;
                                 }
                             }
                             PropertyDeclarationId::Custom(custom) => {

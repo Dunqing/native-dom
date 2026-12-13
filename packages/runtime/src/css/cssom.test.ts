@@ -924,6 +924,21 @@ describe("CSSOM rule edits that reach the cascade", () => {
 
     style.overflow = "hidden";
     expect(computed("a").overflow).toBe("hidden");
+
+    style.direction = "rtl";
+    expect(computed("a").direction).toBe("rtl");
+
+    style.position = "fixed";
+    expect(computed("a").position).toBe("fixed");
+
+    style.transform = "translateX(10px)";
+    expect(computed("a").transform).toBe("matrix(1, 0, 0, 1, 10, 0)");
+
+    style.setProperty("will-change", "transform");
+    expect(computed("a").getPropertyValue("will-change")).toBe("transform");
+
+    style.animationName = "fade";
+    expect(computed("a").animationName).toBe("fade");
   });
 });
 

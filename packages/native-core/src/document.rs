@@ -638,6 +638,10 @@ impl DocumentStore {
         }
     }
 
+    pub(crate) fn may_animate(&self) -> bool {
+        self.may_animate
+    }
+
     pub(crate) fn note_may_animate(&mut self) {
         if !self.may_animate {
             self.may_animate = true;

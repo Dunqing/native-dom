@@ -14,9 +14,13 @@ import type { Element } from "../dom/element.js";
  * Whether changing attribute `name` on `element` can change computed styles: a meta
  * element's name and content can change the page's color scheme.
  */
-export function styleRelevantAttribute(name: string, element: Element): boolean {
+export function styleRelevantAttribute(
+  name: string,
+  element: Element,
+  alreadyLowercase = false
+): boolean {
   return (
-    isStyleRelevantAttribute(name, element) ||
+    isStyleRelevantAttribute(name, element, alreadyLowercase) ||
     ((name === "content" || name === "name") && element instanceof HTMLMetaElement)
   );
 }
