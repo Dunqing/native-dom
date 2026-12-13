@@ -907,6 +907,24 @@ describe("CSSOM rule edits that reach the cascade", () => {
       expect(computed("a").color).toBe(color);
     }
   });
+
+  it("updates sheet capabilities across successive rule.style edits", () => {
+    const { rules, computed } = load("div { color: red }", "<div id=a></div>");
+    const style = (rules[0] as CSSStyleRule).style;
+    expect(computed("a").display).toBe("block");
+
+    style.opacity = "0.3";
+    expect(computed("a").opacity).toBe("0.3");
+
+    style.display = "none";
+    expect(computed("a").display).toBe("none");
+
+    style.pointerEvents = "none";
+    expect(computed("a").pointerEvents).toBe("none");
+
+    style.overflow = "hidden";
+    expect(computed("a").overflow).toBe("hidden");
+  });
 });
 
 it("serializes a computed fragment-only url() as written", () => {

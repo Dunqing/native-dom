@@ -900,6 +900,18 @@ describe("focusing elements that are not rendered", () => {
     expect(["a", "b", "c", "d", "e"].map(focuses)).toEqual([false, false, false, true, true]);
   });
 
+  it("does not focus UA-hidden base and basefont elements on sheetless documents", () => {
+    const window = new Window();
+    const { document } = window;
+    for (const tag of ["base", "basefont"]) {
+      const el = document.body.appendChild(document.createElement(tag)) as unknown as HTMLElement;
+      el.tabIndex = 0;
+      el.focus();
+      expect(window.getComputedStyle(el).display, tag).toBe("none");
+      expect(document.activeElement, tag).not.toBe(el);
+    }
+  });
+
   it("follows Chromium for display: contents, content-visibility and image map areas", () => {
     const window = new Window();
     const { document } = window;

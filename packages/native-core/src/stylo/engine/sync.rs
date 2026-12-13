@@ -26,8 +26,8 @@ impl StyleEngine {
             .as_ref()
             .is_none_or(|e| e.id != id || e.el.is_some())
         {
-            if let Some(old) = self.nodes[index].take() {
-                old.unlink_before_drop();
+            if let Some(old_id) = self.nodes[index].as_ref().map(|e| e.id) {
+                self.unlink_entry_before_drop(old_id);
             }
             let kind_flags = match store.node(id).map(|n| &n.kind) {
                 Ok(NodeKind::Text(_)) => ENTRY_IS_TEXT,
@@ -49,67 +49,123 @@ impl StyleEngine {
         }
     }
 
-    /// Refreshes direct `Entry` parent/child/sibling pointers for every parent recorded in
+    /// Removes `id` from its parent/sibling linked list without touching its own children.
+    pub(super) fn unlink_entry_from_siblings(&mut self, id: NodeId) {
+        let Some(entry) = self.entry_mut(id) else {
+            return;
+        };
+        let parent = entry.parent.take();
+        let prev = entry.prev_sibling.take();
+        let next = entry.next_sibling.take();
+        if let Some(prev_id) = prev {
+            if let Some(prev_entry) = self.entry_mut(prev_id) {
+                prev_entry.next_sibling = next;
+            }
+        } else if let Some(parent_id) = parent {
+            if let Some(parent_entry) = self.entry_mut(parent_id) {
+                if parent_entry.first_child == Some(id) {
+                    parent_entry.first_child = next;
+                }
+            }
+        }
+        if let Some(next_id) = next {
+            if let Some(next_entry) = self.entry_mut(next_id) {
+                next_entry.prev_sibling = prev;
+            }
+        } else if let Some(parent_id) = parent {
+            if let Some(parent_entry) = self.entry_mut(parent_id) {
+                if parent_entry.last_child == Some(id) {
+                    parent_entry.last_child = prev;
+                }
+            }
+        }
+    }
+
+    /// Detaches `id` from its parent, siblings, and children before dropping or replacing it.
+    pub(super) fn unlink_entry_before_drop(&mut self, id: NodeId) {
+        self.unlink_entry_from_siblings(id);
+        let mut child = self.entry_mut(id).and_then(|e| {
+            e.last_child = None;
+            e.first_child.take()
+        });
+        while let Some(cid) = child {
+            child = self.entry_mut(cid).and_then(|c| {
+                if c.parent == Some(id) {
+                    c.parent = None;
+                }
+                c.prev_sibling = None;
+                c.next_sibling.take()
+            });
+        }
+    }
+
+    /// Refreshes cached `Entry` parent/child/sibling `NodeId`s for every parent recorded in
     /// `self.relink_parents` since the last flush.
     pub(super) fn refresh_entry_links(&mut self, store: &DocumentStore) {
         if self.relink_parents.is_empty() {
             return;
         }
-        let parents = std::mem::take(&mut self.relink_parents);
+        let mut parents = std::mem::take(&mut self.relink_parents);
+        if parents.len() > 1 {
+            parents.sort_unstable_by_key(|id| id.index());
+            parents.dedup();
+        }
         for parent_id in parents {
-            let Some(parent_entry) = self.entry(parent_id) else {
+            if self.entry(parent_id).is_none() {
                 continue;
-            };
-            let parent_ptr: *const Entry = parent_entry;
-            let mut old = parent_entry.first_child.get();
-            while !old.is_null() {
-                // SAFETY: every non-null link points to a live boxed Entry in `self.nodes`.
-                let c = unsafe { &*old };
-                let next = c.next_sibling.get();
-                if c.parent.get() == parent_ptr {
-                    c.parent.set(std::ptr::null());
-                }
-                c.prev_sibling.set(std::ptr::null());
-                c.next_sibling.set(std::ptr::null());
-                old = next;
             }
-            parent_entry.first_child.set(std::ptr::null());
-            parent_entry.last_child.set(std::ptr::null());
+            let mut old = self.entry_mut(parent_id).and_then(|p| {
+                p.last_child = None;
+                p.first_child.take()
+            });
+            while let Some(cid) = old {
+                old = self.entry_mut(cid).and_then(|c| {
+                    if c.parent == Some(parent_id) {
+                        c.parent = None;
+                    }
+                    c.prev_sibling = None;
+                    c.next_sibling.take()
+                });
+            }
 
             let Ok(parent_node) = store.node(parent_id) else {
                 continue;
             };
-            let mut first: *const Entry = std::ptr::null();
-            let mut prev: *const Entry = std::ptr::null();
+            let mut first: Option<NodeId> = None;
+            let mut prev: Option<NodeId> = None;
             let mut child_id = parent_node.first_child;
             while let Some(cid) = child_id {
                 let Ok(child_node) = store.node(cid) else {
                     break;
                 };
-                if let Some(child_entry) = self.entry(cid) {
-                    let child_ptr: *const Entry = child_entry;
-                    let old_p = child_entry.parent.get();
-                    if !old_p.is_null() && old_p != parent_ptr {
-                        child_entry.unlink_from_siblings();
+                if let Some(old_parent) = self.entry(cid).map(|c| c.parent) {
+                    if old_parent.is_some() && old_parent != Some(parent_id) {
+                        self.unlink_entry_from_siblings(cid);
                     }
-                    child_entry.parent.set(parent_ptr);
-                    child_entry.prev_sibling.set(prev);
-                    child_entry.next_sibling.set(std::ptr::null());
-                    if prev.is_null() {
-                        first = child_ptr;
+                    if let Some(child_entry) = self.entry_mut(cid) {
+                        child_entry.parent = Some(parent_id);
+                        child_entry.prev_sibling = prev;
+                        child_entry.next_sibling = None;
+                    }
+                    if let Some(prev_id) = prev {
+                        if let Some(prev_entry) = self.entry_mut(prev_id) {
+                            prev_entry.next_sibling = Some(cid);
+                        }
                     } else {
-                        unsafe { (*prev).next_sibling.set(child_ptr) };
+                        first = Some(cid);
                     }
-                    prev = child_ptr;
+                    prev = Some(cid);
                 }
                 child_id = child_node.next_sibling;
             }
-            parent_entry.first_child.set(first);
-            parent_entry.last_child.set(prev);
+            if let Some(parent_entry) = self.entry_mut(parent_id) {
+                parent_entry.first_child = first;
+                parent_entry.last_child = prev;
+            }
         }
     }
 
-    /// Debug invariant: verifies every connected synced Entry's direct pointers match the store.
+    /// Debug invariant: verifies every connected synced Entry's cached neighbor IDs match the store.
     #[cfg(debug_assertions)]
     pub(super) fn debug_assert_links_match(&self, store: &DocumentStore) {
         let mut stack = vec![store.document_node()];
@@ -120,21 +176,14 @@ impl StyleEngine {
             let Some(entry) = self.entry(id) else {
                 continue;
             };
-            let expected_parent = node
-                .parent
-                .and_then(|p| self.entry(p))
-                .map_or(std::ptr::null(), |e| e as *const Entry);
-            debug_assert_eq!(
-                entry.parent.get(),
-                expected_parent,
-                "parent mismatch on {id:?}"
-            );
+            let expected_parent = node.parent.filter(|&p| self.entry(p).is_some());
+            debug_assert_eq!(entry.parent, expected_parent, "parent mismatch on {id:?}");
 
             let mut expected_children = Vec::new();
             let mut c = node.first_child;
             while let Some(cid) = c {
-                if let Some(ce) = self.entry(cid) {
-                    expected_children.push(ce as *const Entry);
+                if self.entry(cid).is_some() {
+                    expected_children.push(cid);
                     stack.push(cid);
                 }
                 c = store.node(cid).ok().and_then(|n| n.next_sibling);
@@ -142,38 +191,22 @@ impl StyleEngine {
             if let Some(sr) = store.shadow_root_of(id) {
                 stack.push(sr);
             }
-            let expected_first = expected_children
-                .first()
-                .copied()
-                .unwrap_or(std::ptr::null());
-            let expected_last = expected_children
-                .last()
-                .copied()
-                .unwrap_or(std::ptr::null());
+            let expected_first = expected_children.first().copied();
+            let expected_last = expected_children.last().copied();
             debug_assert_eq!(
-                entry.first_child.get(),
-                expected_first,
+                entry.first_child, expected_first,
                 "first_child mismatch on {id:?}"
             );
             debug_assert_eq!(
-                entry.last_child.get(),
-                expected_last,
+                entry.last_child, expected_last,
                 "last_child mismatch on {id:?}"
             );
-            for (i, &ptr) in expected_children.iter().enumerate() {
-                let c = unsafe { &*ptr };
-                let exp_prev = if i == 0 {
-                    std::ptr::null()
-                } else {
-                    expected_children[i - 1]
-                };
-                let exp_next = if i + 1 == expected_children.len() {
-                    std::ptr::null()
-                } else {
-                    expected_children[i + 1]
-                };
-                debug_assert_eq!(c.prev_sibling.get(), exp_prev);
-                debug_assert_eq!(c.next_sibling.get(), exp_next);
+            for (i, &cid) in expected_children.iter().enumerate() {
+                let c = self.entry(cid).expect("synced child entry");
+                let exp_prev = i.checked_sub(1).map(|p| expected_children[p]);
+                let exp_next = expected_children.get(i + 1).copied();
+                debug_assert_eq!(c.prev_sibling, exp_prev);
+                debug_assert_eq!(c.next_sibling, exp_next);
             }
         }
     }
@@ -385,8 +418,8 @@ impl StyleEngine {
             added = children.clone();
             sty.children = children;
             sty.shadow_root = store.shadow_root_of(id);
-            if let Some(old) = self.nodes[index].take() {
-                old.unlink_before_drop();
+            if let Some(old_id) = self.nodes[index].as_ref().map(|e| e.id) {
+                self.unlink_entry_before_drop(old_id);
             }
             self.nodes[index] = Some(Entry::new(id, &*self.shared, Some(Box::new(sty)), 0));
             if let Some(parent) = node.parent {
@@ -747,17 +780,18 @@ impl StyleEngine {
             while let Some(id) = stack.pop() {
                 let Ok(node) = store.node(id) else { continue };
                 let index = id.index();
-                if let Some(slot) = self.nodes.get_mut(index) {
-                    if slot.as_ref().is_some_and(|e| e.id == id) {
-                        // A child removed while this element was out of the document,
-                        // which no flush synced, left with no entry recording it.
-                        if let Some(old) = slot.take() {
-                            old.unlink_before_drop();
-                            if let Some(sty) = old.el {
-                                roots.extend(sty.children.iter().copied().filter(|c| {
-                                    store.node(*c).is_ok_and(|n| n.parent != Some(id))
-                                }));
-                            }
+                if self.entry(id).is_some() {
+                    // A child removed while this element was out of the document,
+                    // which no flush synced, left with no entry recording it.
+                    self.unlink_entry_before_drop(id);
+                    if let Some(old) = self.nodes[index].take() {
+                        if let Some(sty) = old.el {
+                            roots.extend(
+                                sty.children
+                                    .iter()
+                                    .copied()
+                                    .filter(|c| store.node(*c).is_ok_and(|n| n.parent != Some(id))),
+                            );
                         }
                     }
                 }

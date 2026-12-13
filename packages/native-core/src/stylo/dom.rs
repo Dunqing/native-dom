@@ -263,13 +263,14 @@ pub(crate) struct Entry {
     pub(crate) shared: *const Shared,
     /// Boxed, so the entries of text, comments and the document stay small.
     pub(crate) el: Option<Box<StyNode>>,
-    /// Direct pointers into `StyleEngine::nodes`'s boxed `Entry`s, refreshed before
-    /// traversal whenever a parent's child list changes and unlinked before any drop.
-    pub(crate) parent: Cell<*const Entry>,
-    pub(crate) first_child: Cell<*const Entry>,
-    pub(crate) last_child: Cell<*const Entry>,
-    pub(crate) prev_sibling: Cell<*const Entry>,
-    pub(crate) next_sibling: Cell<*const Entry>,
+    /// Cached synced-tree neighbor IDs, refreshed before traversal whenever a parent's
+    /// child list changes. Stored as `NodeId`s rather than raw pointers so mutable borrows
+    /// of `Box<Entry>` during sync/invalidation never violate pointer aliasing rules.
+    pub(crate) parent: Option<NodeId>,
+    pub(crate) first_child: Option<NodeId>,
+    pub(crate) last_child: Option<NodeId>,
+    pub(crate) prev_sibling: Option<NodeId>,
+    pub(crate) next_sibling: Option<NodeId>,
     pub(crate) kind_flags: u8,
 }
 
@@ -284,63 +285,13 @@ impl Entry {
             id,
             shared,
             el,
-            parent: Cell::new(std::ptr::null()),
-            first_child: Cell::new(std::ptr::null()),
-            last_child: Cell::new(std::ptr::null()),
-            prev_sibling: Cell::new(std::ptr::null()),
-            next_sibling: Cell::new(std::ptr::null()),
+            parent: None,
+            first_child: None,
+            last_child: None,
+            prev_sibling: None,
+            next_sibling: None,
             kind_flags,
         })
-    }
-
-    /// Removes `self` from its parent/sibling linked list without touching its own children.
-    pub(crate) fn unlink_from_siblings(&self) {
-        let me: *const Entry = self;
-        let parent = self.parent.get();
-        let prev = self.prev_sibling.get();
-        let next = self.next_sibling.get();
-        if !prev.is_null() {
-            // SAFETY: every non-null link points to a live boxed Entry in `StyleEngine::nodes`.
-            unsafe { (*prev).next_sibling.set(next) };
-        } else if !parent.is_null() {
-            unsafe {
-                if (*parent).first_child.get() == me {
-                    (*parent).first_child.set(next);
-                }
-            }
-        }
-        if !next.is_null() {
-            unsafe { (*next).prev_sibling.set(prev) };
-        } else if !parent.is_null() {
-            unsafe {
-                if (*parent).last_child.get() == me {
-                    (*parent).last_child.set(prev);
-                }
-            }
-        }
-        self.parent.set(std::ptr::null());
-        self.prev_sibling.set(std::ptr::null());
-        self.next_sibling.set(std::ptr::null());
-    }
-
-    /// Detaches `self` from its parent, siblings, and children before dropping it,
-    /// guaranteeing no live Entry can ever retain a dangling pointer.
-    pub(crate) fn unlink_before_drop(&self) {
-        let me: *const Entry = self;
-        self.unlink_from_siblings();
-        let mut child = self.first_child.get();
-        while !child.is_null() {
-            let c = unsafe { &*child };
-            let next_child = c.next_sibling.get();
-            if c.parent.get() == me {
-                c.parent.set(std::ptr::null());
-            }
-            c.prev_sibling.set(std::ptr::null());
-            c.next_sibling.set(std::ptr::null());
-            child = next_child;
-        }
-        self.first_child.set(std::ptr::null());
-        self.last_child.set(std::ptr::null());
     }
 }
 
@@ -392,9 +343,7 @@ impl<'a> SN<'a> {
             }
             return self.lookup(self.node().parent);
         }
-        let parent = self.0.parent.get();
-        // SAFETY: refreshed before traversal and unlinked before any Entry drop.
-        (!parent.is_null()).then(|| SN(unsafe { &*parent }))
+        self.lookup(self.0.parent)
     }
     fn node(&self) -> &'a NodeData {
         self.store().node(self.0.id).expect("stale node id")
@@ -499,16 +448,14 @@ impl<'a> TNode for SN<'a> {
         if !self.shared().removed.get().is_null() {
             return self.lookup_from(self.node().first_child, true);
         }
-        let child = self.0.first_child.get();
-        (!child.is_null()).then(|| SN(unsafe { &*child }))
+        self.lookup(self.0.first_child)
     }
     #[inline]
     fn last_child(&self) -> Option<Self> {
         if !self.shared().removed.get().is_null() {
             return self.lookup_from(self.node().last_child, false);
         }
-        let child = self.0.last_child.get();
-        (!child.is_null()).then(|| SN(unsafe { &*child }))
+        self.lookup(self.0.last_child)
     }
     #[inline]
     fn prev_sibling(&self) -> Option<Self> {
@@ -519,8 +466,7 @@ impl<'a> TNode for SN<'a> {
             }
             return self.lookup_from(self.node().previous_sibling, false);
         }
-        let prev = self.0.prev_sibling.get();
-        (!prev.is_null()).then(|| SN(unsafe { &*prev }))
+        self.lookup(self.0.prev_sibling)
     }
     #[inline]
     fn next_sibling(&self) -> Option<Self> {
@@ -531,8 +477,7 @@ impl<'a> TNode for SN<'a> {
             }
             return self.lookup_from(self.node().next_sibling, true);
         }
-        let next = self.0.next_sibling.get();
-        (!next.is_null()).then(|| SN(unsafe { &*next }))
+        self.lookup(self.0.next_sibling)
     }
     fn owner_doc(&self) -> Self::ConcreteDocument {
         self.lookup(Some(self.store().document_node()))

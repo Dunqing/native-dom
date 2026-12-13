@@ -161,6 +161,8 @@ function trustedDirectory(directory, create) {
   return stats.uid === process.getuid() && (stats.mode & 0o022) === 0;
 }
 
+const STALE_LOCK_MS = 60_000;
+
 function claimCache(cache) {
   for (const dir of cache.directories) {
     if (!trustedDirectory(dir, true)) continue;
@@ -172,11 +174,33 @@ function claimCache(cache) {
     try {
       closeSync(openSync(lock, "wx", 0o600));
       return lock;
-    } catch {
-      return null;
+    } catch (error) {
+      if (error && error.code === "EEXIST") {
+        // Recover a lock abandoned by a crashed writer before giving up.
+        let stale = false;
+        try {
+          stale = Date.now() - lstatSync(lock).mtimeMs > STALE_LOCK_MS;
+        } catch {}
+        if (stale) {
+          try {
+            rmSync(lock, { force: true });
+            closeSync(openSync(lock, "wx", 0o600));
+            return lock;
+          } catch {}
+        }
+        return null;
+      }
+      // Directory wasn't writable or failed for another reason: try the next directory.
     }
   }
   return null;
+}
+
+function releaseLock(lock) {
+  if (!lock) return;
+  try {
+    rmSync(lock, { force: true });
+  } catch {}
 }
 
 function scheduleWrite(script, cache, force) {
@@ -193,7 +217,7 @@ function scheduleWrite(script, cache, force) {
         try {
           writeCache(script, cache);
         } finally {
-          if (lock) rmSync(lock, { force: true });
+          releaseLock(lock);
         }
       }, 0);
       timer.unref?.();
@@ -211,7 +235,7 @@ function scheduleWrite(script, cache, force) {
         try {
           writeCache(script, cache);
         } finally {
-          rmSync(lock, { force: true });
+          releaseLock(lock);
         }
         return;
       }

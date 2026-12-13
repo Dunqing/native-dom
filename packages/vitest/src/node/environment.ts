@@ -864,6 +864,8 @@ interface WindowProtoMetadata {
   readonly accessors: ReadonlySet<string>;
 }
 
+// Assumes Window.prototype and its prototype chain keep a stable accessor shape across
+// test files; own properties on each Window instance are still inspected per setup.
 const windowProtoMetadataCache = new WeakMap<object, WindowProtoMetadata>();
 
 function windowProtoMetadata(window: object): WindowProtoMetadata {
@@ -1255,8 +1257,11 @@ function vitestWindowKeys(): ReadonlySet<string> {
 
 function isClassLikeName(name: string): boolean {
   const code = name.charCodeAt(0);
-  // Matches `name[0] === name[0].toUpperCase()` for ASCII without allocating a 1-char string.
-  return code < 97 || code > 122;
+  if (code < 128) {
+    // Matches `name[0] === name[0].toUpperCase()` for ASCII without allocating a 1-char string.
+    return code < 97 || code > 122;
+  }
+  return name[0] === name[0].toUpperCase();
 }
 
 // Whether `key` is an accessor on `window` itself or on its cached prototype chain.

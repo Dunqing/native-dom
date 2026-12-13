@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -183,6 +184,21 @@ describe("runtime code cache", () => {
     // Renamed into place, so no temporary files are left and the one file is whole.
     expect(cacheFiles()).toHaveLength(1);
     expectRuns(run(), "after");
+  }, 60_000);
+
+  it("recovers from a stale writer lock left by a crashed process", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(run(), "seed");
+    const [file] = cacheFiles();
+    const cachePath = join(cacheDir, file);
+    const lockPath = `${cachePath}.lock`;
+    rmSync(cachePath, { force: true });
+    writeFileSync(lockPath, "");
+    const staleDate = new Date(Date.now() - 120_000);
+    utimesSync(lockPath, staleDate, staleDate);
+
+    expectRuns(run(), "recover");
+    expect(cacheFiles()).toEqual([file]);
   }, 60_000);
 
   it("reports a class V8 before 13.7 miscompiles from a cache", () => {

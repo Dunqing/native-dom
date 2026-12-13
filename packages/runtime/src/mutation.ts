@@ -738,15 +738,8 @@ function collectInterestedObservers(
     }
     if (node === target) {
       considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
-    } else if (document._mutationSingleSubtree) {
-      const matches =
-        document._mutationSingleId === document._documentNodeId()
-          ? (document._links.isConnected((target as unknown as { [NODE_ID]: number })[NODE_ID]) ??
-            isInclusiveAncestor(document, node, target))
-          : isInclusiveAncestor(document, node, target);
-      if (matches) {
-        considerRegistrations(list, false, type, attributeName, attributeNamespace, removing);
-      }
+    } else if (document._mutationSingleSubtree && isInclusiveAncestor(document, node, target)) {
+      considerRegistrations(list, false, type, attributeName, attributeNamespace, removing);
     }
     return interestedCount;
   }

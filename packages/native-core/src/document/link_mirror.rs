@@ -528,7 +528,9 @@ impl DocumentStore {
                         html5ever::local_name!("dialog") => {
                             flags |= FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_OVERFLOW;
                         }
-                        html5ever::local_name!("head")
+                        html5ever::local_name!("base")
+                        | html5ever::local_name!("basefont")
+                        | html5ever::local_name!("head")
                         | html5ever::local_name!("link")
                         | html5ever::local_name!("meta")
                         | html5ever::local_name!("noembed")

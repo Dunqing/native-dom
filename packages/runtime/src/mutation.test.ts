@@ -418,4 +418,22 @@ describe("MutationObserver record order (Chromium)", () => {
     expect(p.innerHTML).toBe("af");
     observer.disconnect();
   });
+
+  it("does not observe shadow-tree mutations from a single document subtree observer", () => {
+    const window = new Window();
+    const { document } = window;
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = host.attachShadow({ mode: "open" });
+    const inner = root.appendChild(document.createElement("div"));
+    const observer = new window.MutationObserver(() => {});
+
+    observer.observe(document, { subtree: true, attributes: true, childList: true });
+    inner.setAttribute("data-x", "1");
+    root.append("Hi");
+    expect(observer.takeRecords()).toEqual([]);
+
+    host.setAttribute("data-light", "1");
+    expect(observer.takeRecords().map((record) => record.type)).toEqual(["attributes"]);
+    observer.disconnect();
+  });
 });

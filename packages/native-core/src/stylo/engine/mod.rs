@@ -166,6 +166,15 @@ impl StyleEngine {
             .filter(|e| e.id == id)
     }
 
+    /// Mutable reference to the entry of `id`, unless its slot is free or reused.
+    #[inline]
+    pub(in crate::stylo) fn entry_mut(&mut self, id: NodeId) -> Option<&mut Entry> {
+        self.nodes
+            .get_mut(id.index())?
+            .as_deref_mut()
+            .filter(|e| e.id == id)
+    }
+
     /// The shared context Stylo styles with, outside a traversal.
     pub(in crate::stylo) fn style_context<'a>(
         &'a self,
@@ -218,10 +227,9 @@ impl StyleEngine {
         }
         for &slot in slots {
             let index = slot as usize;
-            if let Some(entry) = self.nodes.get_mut(index) {
-                if let Some(old) = entry.take() {
-                    old.unlink_before_drop();
-                }
+            if let Some(old_id) = self.nodes.get(index).and_then(|e| e.as_ref()).map(|e| e.id) {
+                self.unlink_entry_before_drop(old_id);
+                self.nodes[index] = None;
             }
             if let Some(synced) = self.synced_in.get_mut(index) {
                 *synced = 0;
@@ -419,6 +427,10 @@ impl StyleEngine {
                 // The cascade data points at the edited blocks: restyle, don't rebuild.
                 self.sheets_may_animate = self.shadow_may_animate
                     || wanted.iter().any(|sheet| sheet.state.may_animate.get());
+                self.sheet_capabilities = self.shadow_sheet_capabilities
+                    | wanted
+                        .iter()
+                        .fold(0u32, |acc, sheet| acc | sheet.state.capabilities.get());
                 self.restyle_document = true;
                 self.sheets_dirty = true;
             }
