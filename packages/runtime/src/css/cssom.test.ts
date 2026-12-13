@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   CSSKeyframesRule,
   CSSMediaRule,
@@ -946,16 +946,25 @@ describe("CSSOM rule edits that reach the cascade", () => {
   });
 
   it("does not hide active CSS transitions behind sheetless property bypasses", () => {
-    const window = new Window("<!doctype html><div></div>");
-    const el = window.document.querySelector("div") as HTMLElement;
-    el.style.cssText = "transition: 10s linear; transform: translateX(100px); opacity: 0.2";
-    expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
-    expect(window.getComputedStyle(el).opacity).toBe("0.2");
+    // Both reads must sample the start of the transition, even on a busy worker.
+    vi.useFakeTimers();
+    try {
+      const window = new Window("<!doctype html><div></div>");
+      const el = window.document.querySelector("div") as HTMLElement;
+      el.style.cssText = "transition: 10s linear; transform: translateX(100px); opacity: 0.2";
+      expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+      expect(window.getComputedStyle(el).opacity).toBe("0.2");
 
-    el.style.removeProperty("transform");
-    el.style.removeProperty("opacity");
-    expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
-    expect(window.getComputedStyle(el).opacity).toBe("0.2");
+      el.style.removeProperty("transform");
+      el.style.removeProperty("opacity");
+      expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+      expect(window.getComputedStyle(el).opacity).toBe("0.2");
+
+      vi.advanceTimersByTime(5000);
+      expect(window.getComputedStyle(el).opacity).toBe("0.6");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
