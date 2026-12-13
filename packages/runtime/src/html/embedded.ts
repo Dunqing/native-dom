@@ -11,7 +11,8 @@ import { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
-import { defineEventHandlerAttributes, Event } from "../events/event.js";
+import { defineEventHandlerAttributes, Event, trustedEvent } from "../events/event.js";
+import { unfocusedDocuments } from "../html-interaction.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API, NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
@@ -94,6 +95,7 @@ export class HTMLIFrameElement extends HTMLElement {
   declare onload: ((event: Event) => unknown) | null;
 
   #contentWindow: Window | null = null;
+  #windowFocused = false;
   #sandbox: DOMTokenList | null = null;
 
   get allow(): string {
@@ -196,6 +198,9 @@ export class HTMLIFrameElement extends HTMLElement {
       if (this.#showsInitialAboutBlank()) {
         frame.document._completeInitialAboutBlank();
       }
+      if (!this.#windowFocused) {
+        unfocusedDocuments.add(frame.document);
+      }
       this.#contentWindow = frame;
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
@@ -208,6 +213,31 @@ export class HTMLIFrameElement extends HTMLElement {
       }
     }
     return frame;
+  }
+
+  // Chromium moves window focus while the iframe is still the active element, before
+  // its own focus or blur. A listener may move focus again, even back into this method.
+  _setWindowFocus(focused: boolean, removing = false): void {
+    if (this.#windowFocused === focused) {
+      return;
+    }
+    const child = this.#contentWindow ?? this.contentWindow;
+    const parent = this[NODE_DOCUMENT].defaultView;
+    if (!child || !parent) {
+      return;
+    }
+    this.#windowFocused = focused;
+    if (focused) {
+      unfocusedDocuments.delete(child.document);
+    } else {
+      unfocusedDocuments.add(child.document);
+    }
+    const from = focused ? parent : child;
+    const to = focused ? child : parent;
+    from.dispatchEvent(trustedEvent(new Event("blur")));
+    if (!removing && this.#windowFocused === focused) {
+      to.dispatchEvent(trustedEvent(new Event("focus")));
+    }
   }
 
   get contentDocument(): Document | null {
@@ -225,6 +255,9 @@ export class HTMLIFrameElement extends HTMLElement {
     }
     const frame = new Window("", url);
     frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
+    if (!this.#windowFocused) {
+      unfocusedDocuments.add(frame.document);
+    }
     this.#contentWindow = frame;
     this.dispatchEvent(new Event("load"));
   }
@@ -240,6 +273,7 @@ export class HTMLIFrameElement extends HTMLElement {
     if (moved || this[NODE_DOCUMENT].defaultView === null) {
       return;
     }
+    this.#contentWindow = null;
     const fireLoad = (): void => {
       if (this.isConnected && this.contentWindow) {
         this.dispatchEvent(new Event("load"));

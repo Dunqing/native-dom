@@ -9,6 +9,12 @@ it("runs in its own realm, with that realm's DOM classes", () => {
   const p = document.getElementById("a");
   expect(p).toBeInstanceOf(HTMLElement);
   expect(Object.getPrototypeOf(p.getAttributeNames())).toBe(Array.prototype);
+  const input = document.createElement("input");
+  input.pattern = "[a-z]+";
+  input.value = "123";
+  expect(input.validity.patternMismatch).toBe(true);
+  input.value = "abc";
+  expect(input.validity.patternMismatch).toBe(false);
   let error;
   try {
     document.createElement("1");

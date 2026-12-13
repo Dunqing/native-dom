@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 // The runtime ships as index.script.js, which a module in dist compiles with vm.Script and a V8 code
@@ -88,6 +88,44 @@ describe("runtime code cache", () => {
       .filter((source) => source.includes("import { loadRuntime }"));
     expect(loader).toHaveLength(1);
     expect(loader[0]).toContain('"hazard":false');
+  });
+
+  it("shares only the matching script with file realms and saves once without a host window", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    const url = (file: string) => JSON.stringify(pathToFileURL(join(distDir, file)).href);
+    const source = `
+      import assert from "node:assert/strict";
+      import { createContext } from "node:vm";
+      import { readFileSync, readdirSync } from "node:fs";
+      import { getRealmScript } from ${url("code-cache-loader.js")};
+      import ${url("index.js")};
+      const dir = new URL(".", ${url("index.js")});
+      const wrapper = readdirSync(dir).find(name => name.startsWith("src-") && name.endsWith(".js"));
+      const [, hash] = /"hash":"([^"]+)"/.exec(readFileSync(new URL(wrapper, dir), "utf8"));
+      assert.equal(getRealmScript("wrong-hash"), undefined);
+      const { script, save } = getRealmScript(hash);
+      assert.equal(typeof save, process.argv[1]);
+      const next = getRealmScript(hash);
+      assert.equal(next.script, script);
+      assert.equal(next.save, undefined);
+      assert.notEqual(script.runInContext(createContext()), script.runInContext(createContext()));
+      save?.();
+    `;
+    const runRealm = (expected: string) =>
+      execFileSync(process.execPath, ["--input-type=module", "-e", source, expected]);
+    runRealm("function");
+    expect(cacheFiles()).toHaveLength(1);
+    runRealm("undefined");
+    const [file] = cacheFiles();
+    // A second worker already holds the writer lock when this realm closes.
+    rmSync(join(cacheDir, file));
+    const lock = file + ".lock";
+    writeFileSync(join(cacheDir, lock), "");
+    runRealm("function");
+    expect(cacheFiles()).toEqual([lock]);
+    rmSync(join(cacheDir, lock));
+    runRealm("function");
+    expect(cacheFiles()).toEqual([file]);
   });
 
   it("writes the cache after the first window and reads it back", () => {

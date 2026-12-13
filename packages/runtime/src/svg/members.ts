@@ -1192,21 +1192,13 @@ function defineSVGMethods(prototype: object): void {
       );
     },
     getTotalLength() {
-      return withGeometry(
-        this,
-        () => 0,
-        (element) => svgGeometry.totalLength(element)
-      );
+      const element = lengthGeometry(this);
+      return element ? svgGeometry.totalLength(element) : 0;
     },
     getPointAtLength(distance: number) {
       const point = new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL);
-      withGeometry(
-        this,
-        () => undefined,
-        (element) => {
-          [point.x, point.y] = svgGeometry.pointAtLength(element, Number(distance));
-        }
-      );
+      const element = lengthGeometry(this);
+      if (element) [point.x, point.y] = svgGeometry.pointAtLength(element, Number(distance));
       return point;
     },
     getBBox() {
@@ -1311,6 +1303,13 @@ function closestSVGAncestor(host: AttributeHost): AttributeHost | null {
     parent = parent.parentElement ?? null;
   }
   return null;
+}
+
+function lengthGeometry(host: unknown): RuntimeElement | null {
+  const element = host as RuntimeElement;
+  return (element.isConnected || element.localName === "path") && hasNativeLayout(element)
+    ? element
+    : null;
 }
 
 /** Real SVG geometry needs native layout (for the outer <svg>'s box); stubs otherwise. */

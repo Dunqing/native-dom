@@ -1,25 +1,46 @@
 import { EventTarget } from "./events/event.js";
+import { DOMException } from "./errors.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
+export let createTimeRanges: (duration?: number) => TimeRanges;
+
 export class TimeRanges {
+  #duration = 0;
+
+  static {
+    createTimeRanges = (duration = 0) => {
+      const ranges = new TimeRanges(ILLEGAL_CONSTRUCTOR_SYMBOL);
+      ranges.#duration = duration;
+      return ranges;
+    };
+  }
+
   constructor(symbol?: symbol) {
     assertIllegalConstructor(symbol);
   }
 
   get length(): number {
-    return 0;
+    return this.#duration > 0 ? 1 : 0;
   }
 
   get [Symbol.toStringTag](): string {
     return "TimeRanges";
   }
 
-  start(_index: number): number {
+  start(index: number): number {
+    this.#check(index);
     return 0;
   }
 
-  end(_index: number): number {
-    return 0;
+  end(index: number): number {
+    this.#check(index);
+    return this.#duration;
+  }
+
+  #check(index: number): void {
+    if (this.#duration > 0 && index >>> 0 !== 0) {
+      throw new DOMException("The index is outside the range.", "IndexSizeError");
+    }
   }
 
   toString(): string {
@@ -45,8 +66,4 @@ export class RemotePlayback extends EventTarget {
   prompt(): Promise<void> {
     return Promise.resolve();
   }
-}
-
-export function createTimeRanges(): TimeRanges {
-  return new TimeRanges(ILLEGAL_CONSTRUCTOR_SYMBOL);
 }

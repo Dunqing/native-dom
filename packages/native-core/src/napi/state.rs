@@ -147,8 +147,7 @@ impl NativeDocument {
     /// Mirrors an element's runtime-only state for selector matching and validation:
     /// a form control's current value when dirty, and `flags`: 1 `indeterminate`,
     /// 2 a custom validity message or a flag set through `ElementInternals.setValidity()`,
-    /// 4 the user edited the value, 8 a media element
-    /// is playing.
+    /// 4 the user edited the value, 8 a media element is playing, 16 an unconvertible edit.
     #[napi]
     pub fn set_control_state(
         &mut self,
@@ -165,6 +164,7 @@ impl NativeDocument {
                     custom_error: flags & 2 != 0,
                     edited: flags & 4 != 0,
                     playing: flags & 8 != 0,
+                    bad_input: flags & 16 != 0,
                 },
             )
             .map_err(to_napi_error)
@@ -172,7 +172,7 @@ impl NativeDocument {
 
     /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
     /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
-    /// 4 patternMismatch, 128 stepMismatch, 512 customError. The same check `:valid` and
+    /// 4 patternMismatch, 128 stepMismatch, 256 badInput, 512 customError. The same check `:valid` and
     /// `:invalid` use. Also 65536 when the element is barred from constraint validation
     /// (`willValidate` false), whether or not it is a control.
     #[napi]
@@ -337,6 +337,14 @@ impl NativeDocument {
     pub fn set_selector_active(&mut self, ids: Vec<i64>) -> Result<()> {
         let active = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
         self.store.set_selector_active(active);
+        Ok(())
+    }
+
+    /// The hover chain, shared by DOM selectors and computed styles.
+    #[napi]
+    pub fn set_selector_hover(&mut self, ids: Vec<i64>) -> Result<()> {
+        let hover = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
+        self.store.set_selector_hover(hover);
         Ok(())
     }
 

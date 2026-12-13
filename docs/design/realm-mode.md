@@ -2,13 +2,102 @@
 
 Realm mode runs each test file in its own realm (a vm context) inside a worker that Vitest
 keeps for many files, the way Chromium's browser mode gives each file a fresh iframe in one
-page. It is opt-in: a project picks Vitest's `vmThreads` or `vmForks` pool, and
+page. It is opt-in: a project picks Vitest's `vmThreads`, `vmForks` or the managed `realmPool()`, and
 native-dom's environment implements Vitest's `setupVM` for it. `nativeDomBrowser()` keeps
 `threads` as its default pool, and `@native-dom/vitest` adds no option of its own (user
 decision 2026-12-11: land it opt-in, so the design can be proposed to Vitest upstream rather
 than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`setupVM`),
 `realm.ts` (the per-realm runtime), `realm-gc.ts` (the memory hints) and native-core's
 `v8_hints.rs`.
+
+## Managed forks
+
+The experimental `realmPool()` export of `@native-dom/vitest/browser` is a Vitest 5
+pool initializer. Set `test.pool` to `realmPool()` alongside `nativeDomBrowser()`.
+This keeps the choice on Vitest's pool setting. A CLI pool override takes precedence.
+The plugin enables worker reuse for this pool only, after Vitest resolves overrides.
+An explicit `isolate: true` still gives each file a new worker. For a single project,
+when Vitest reports that the worker count was implicit, the plugin limits it to four.
+Vitest 5.0 can't identify explicit worker counts, and projects in one sequence group
+must have the same count, so those cases retain Vitest's count.
+
+The pool delegates process creation, IPC, termination and stream handling to Vitest's
+`VmForksPoolWorker`. Vitest schedules the custom pool by its own name, but the
+start request sent to the child identifies its actual pool (`vmForks`). This gives
+worker-scoped fixtures file scope. With the custom name inside the worker, Vitest
+defers their cleanup to process exit and keeps a callback from every realm alive,
+even in files without worker fixtures. Replacement forks reuse the same request.
+Each run or collection request carries one file and an internal
+environment option. Under this option native-dom uses a `DONT_CONTEXTIFY` context
+with Node globals, lazy loading and per-file shadowing as in Vitest's Node environment.
+The context is its own global. The same runtime loader, window disposal and worker
+rejection hook apply. The hints below remain confined to the built-in VM pools.
+
+The worker reports RSS at native-dom teardown. Vitest reports used heap after
+running the file. Each fork gets a share of 600 MiB RSS and 400 MiB heap. Its
+usage is the larger fraction of the two, so 450 MiB RSS and 200 MiB heap use
+three quarters of a share. At one share, the pool checks the sum of the latest
+reports from live forks. If the sum is below one share per reporting fork, the
+busy fork can keep its compiled modules for another file. At 1.5 shares (900 MiB
+RSS or 600 MiB heap) it always retires. A single worker retires at one share.
+
+Only forks reporting both metrics participate. An explicit `vmMemoryLimit` selects
+fixed per-fork limits of 600 MiB RSS and the specified heap size. Setting the default
+heap size explicitly still disables borrowing. An environment
+error also retires the fork. These checks happen between files. Workers can grow
+while running a file, and the parent process has its own memory cost.
+Vitest may start another worker before the old one exits, so the pool holds new
+starts during retirement. When Vitest batches files on one worker, the pool sends
+them individually and handles the stop and start handshakes within that task. This
+gives each file a fresh context even at `maxWorkers: 1`, and a new process when the
+preceding file reached a threshold. The pool reports intermediate errors to Vitest
+before continuing.
+
+Process exit releases Node and native memory together. It also discards the worker's
+module caches, which makes the frequency of restarts a performance tradeoff. The
+[isolation study](https://github.com/Dunqing/native-dom/blob/299510aab/research/isolation-approach/FINDINGS.md)
+motivated the initial thresholds. The [Node 26 budget sweep](https://github.com/Dunqing/native-dom/blob/8b31aa63e/research/realm-bytecode-node26/BUDGET.md)
+identified 1,024 MiB RSS and 768 MiB heap as a candidate for reducing restarts.
+Keep 600/400 as the default: larger shares helped Directus but took Base UI Solid
+from below Chromium's peak PSS to above it without reducing wall time beyond the
+variation between identical runs. Neither threshold controls memory within a file.
+
+The [realm lifetime study](https://github.com/Dunqing/native-dom/blob/9e2a4bd8d/research/realm-first-major/FINDINGS.md)
+found additional roots in process-wide dependency hooks. The pool keeps per-file module
+exports, process listeners and DOM subclasses intact. The lifetime study's diagnostic
+patches changed observable behavior.
+
+### Retention diagnostic
+
+With [the retention flag](../../packages/vitest/README.md#finding-references-to-finished-realms),
+the managed pool passes the dispatched file and project root with the environment
+options. Only that file's `setupVM` installs the diagnostic, after successful
+environment setup. It checks references after window and VM disposal, even on a
+teardown error, before Vitest closes its module runner. This is a point-in-time
+observation, not a liveness test. There is no GC, finalizer, heap snapshot, IPC
+interception or change to worker retirement. Vitest's `detectAsyncLeaks` tracks
+async resources; a process listener or function stored on a shared object needn't
+keep the event loop alive at all.
+
+`realm-retention.ts` checks for the fresh realm's `Function.prototype` in a short
+prototype walk, skipping proxies. The connection is the prototype chain itself;
+it doesn't establish the function's creation site. The observer holds the
+prototype and callbacks weakly. On `newListener` it records bounded registration
+metadata, not errors or stack objects. At teardown it removes only its own
+observer, checks raw listeners (including the data property on `once` wrappers)
+and groups those still connected to this file. Earlier realms aren't counted
+again. At most 256 string-event registrations are traced per file, with up to
+100 frames per stack and six package names. Asynchronous imports, optimized
+bundles and callbacks registered at multiple sites can obscure attribution.
+
+The [lifetime observations](https://github.com/Dunqing/native-dom/blob/634fda13a/research/realm-balanced/FINDINGS.md) motivated
+checking own property descriptors of `process.cwd`, `chdir`, `emit`, `reallyExit`,
+`fs.close`, `closeSync` and the `graceful-fs.queue` symbol on `fs`. This doesn't
+invoke getters or infer ownership of a wrapper from another changed property.
+It misses closures behind host functions, replaced prototypes, nested objects,
+module caches, other shared properties and references added after teardown.
+The observer is itself visible to code inspecting process listeners. Its output
+is best effort, never a reason to fail a file or suppress a teardown error.
 
 ## Pool compatibility
 
@@ -49,6 +138,14 @@ no `Symbol.dispose` or `Symbol.asyncDispose`, the realm's `Symbol` gets the host
 defines them on the host's only), so lowered `using` declarations and Node's own disposables
 work in the realm. Teardown closes the realm's window, which frees its native documents at
 once.
+
+The worker loads the runtime to register the native core's pattern evaluator.
+The runtime loader keeps a weak reference to that compiled script. When the
+bundle hashes match, the first file takes a strong reference for the worker's
+remaining files. If the script was collected or the loader lacks this support,
+the worker compiles the source. Each file runs the factory in its own context.
+On a cache miss the first realm teardown writes the runtime's V8 code cache
+for subsequent workers, since no window closes in the worker's own global.
 
 Two worker-level references would keep every finished realm alive, and realm mode removes
 both:

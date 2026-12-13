@@ -108,6 +108,7 @@ pub(crate) struct ControlState {
     /// The user edited the value (an `input` event reached the control), which arms
     /// `tooLong` and `tooShort`.
     pub(crate) edited: bool,
+    pub(crate) bad_input: bool,
     /// A media element is playing (`:playing`, `:paused`).
     pub(crate) playing: bool,
 }
@@ -134,6 +135,7 @@ pub struct DocumentStore {
     selector_focus: Vec<NodeId>,
     /// The elements `:active` matches, as the runtime sets them (document/active.rs).
     selector_active: Vec<NodeId>,
+    selector_hover: Vec<NodeId>,
     /// Whether the focused element matches `:focus-visible` (the runtime decides, as
     /// Chromium's heuristics do).
     selector_focus_visible: bool,
@@ -440,6 +442,7 @@ impl DocumentStore {
             control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_active: Vec::new(),
+            selector_hover: Vec::new(),
             selector_focus_visible: true,
             selector_target: None,
             design_mode: false,

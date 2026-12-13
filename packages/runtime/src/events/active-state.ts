@@ -63,21 +63,51 @@ function flatTreeParent(node: Node): Node | null {
   return parent && parent.nodeType === 11 ? (parent as unknown as ShadowRoot).host : parent;
 }
 
-/** The user pressed a pointer button over `target`: its active chain replaces any other. */
-export function pointerActivePress(target: Element): void {
-  const document = target.ownerDocument;
-  if (!document || !target.isConnected) return;
+// In Chromium both :active and :hover include the flat-tree ancestors and
+// the control of each label in the chain.
+function pointerChain(target: Element): Element[] {
   const elements: Element[] = [];
   for (let node: Node | null = target; node; node = flatTreeParent(node)) {
     if (node.nodeType !== 1) continue;
     const element = node as Element;
     if (!elements.includes(element)) elements.push(element);
-    // A label's control is active with it (Chromium's HTMLLabelElement::SetActive).
     if (element.localName === "label" && element.namespaceURI === HTML_NAMESPACE) {
       const control = (element as unknown as { control: Element | null }).control;
       if (control && !elements.includes(control)) elements.push(control);
     }
   }
+  return elements;
+}
+
+const hoverChains = new WeakMap<Document, { target: Element | null; elements: Element[] }>();
+let hoveredDocument: WeakRef<Document> | null = null;
+
+function updateHover(document: Document, chain: Element[], target: Element | null = null): void {
+  if (chain.length) {
+    hoverChains.set(document, { target, elements: chain });
+  } else {
+    hoverChains.delete(document);
+    hoveredDocument = null;
+  }
+  document._native.setSelectorHover?.(chain.map((element) => element._nativeId));
+  document._bumpMutationVersion(true, false);
+}
+
+/** The mouse entered `target`, or the provider reset the pointer. */
+export function pointerHover(target: Element | null): void {
+  const previous = hoveredDocument?.deref();
+  const document = target?.isConnected ? target.ownerDocument : null;
+  if (previous && previous !== document) updateHover(previous, []);
+  if (!document || !target || hoverChains.get(document)?.target === target) return;
+  if (previous !== document) hoveredDocument = new WeakRef(document);
+  updateHover(document, pointerChain(target), target);
+}
+
+/** The user pressed a pointer button over `target`: its active chain replaces any other. */
+export function pointerActivePress(target: Element): void {
+  const document = target.ownerDocument;
+  if (!document || !target.isConnected) return;
+  const elements = pointerChain(target);
   const previous = pressedDocument?.deref();
   if (previous && previous !== document) update(previous, [], null);
   pressedDocument = new WeakRef(document);
@@ -141,9 +171,9 @@ export function blurActive(element: Element): void {
   }
 }
 
-/** Whether a document has :active elements, a cheap check before removeActive. */
+/** Whether a document has a pressed or hovered chain to check on removal. */
 export function hasActiveElements(): boolean {
-  return activeDocuments !== 0;
+  return activeDocuments !== 0 || hoveredDocument !== null;
 }
 
 /**
@@ -151,10 +181,21 @@ export function hasActiveElements(): boolean {
  * active, and its parent takes the pressed element's place.
  */
 export function removeActive(node: Node): void {
-  if (activeDocuments === 0) return;
+  if (!hasActiveElements()) return;
   const document = node.ownerDocument;
-  const state = document && states.get(document);
-  if (!state || !node.isConnected) return;
+  if (!document || !node.isConnected) return;
+  const hover = hoverChains.get(document)?.elements;
+  // Chromium drops removed elements immediately. The old ancestors keep
+  // matching :hover until the next pointer input. Forget the original
+  // target so a move back over it re-evaluates the whole chain.
+  if (hover && hover.some((element) => isShadowIncludingInclusiveAncestor(node, element))) {
+    updateHover(
+      document,
+      hover.filter((element) => !isShadowIncludingInclusiveAncestor(node, element))
+    );
+  }
+  const state = states.get(document);
+  if (!state) return;
   const inside = (element: Element) => isShadowIncludingInclusiveAncestor(node, element);
   const kept = state.elements.filter((element) => !inside(element));
   if (kept.length === state.elements.length) return;
@@ -173,7 +214,7 @@ export function removeActive(node: Node): void {
 
 /** removeActive for each of `parent`'s children. */
 export function removeActiveChildren(parent: Node): void {
-  if (activeDocuments === 0) return;
+  if (!hasActiveElements()) return;
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     removeActive(child);
   }

@@ -59,7 +59,12 @@ import {
   type PendingElementInit,
   setPendingElementTextContent
 } from "../pending-element-init.js";
-import { HTMLInputElement, HTMLStyleElement } from "../index.js";
+import {
+  HTMLInputElement,
+  HTMLMediaElement,
+  HTMLSourceElement,
+  HTMLStyleElement
+} from "../index.js";
 import {
   assignedSlotFor,
   childListRecord,
@@ -2201,6 +2206,9 @@ export class Node extends EventTarget {
         this._queueLoadEvent((node as CharacterData).data ?? "");
       }
       return null;
+    }
+    if (node instanceof HTMLSourceElement && this instanceof HTMLMediaElement) {
+      this._mediaSourceChanged(node);
     }
     const document = this[NODE_DOCUMENT];
     // Frameworks build detached subtrees bottom-up before inserting the root, so the link

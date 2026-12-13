@@ -905,6 +905,29 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(scroller.scrollLeft).toBe(500);
   });
 
+  it("snaps the existing offset when snapping is restored by style or class", async () => {
+    const window = page(
+      ".snap { scroll-snap-type: x mandatory } #s > div { scroll-snap-align: start }",
+      row(10)
+    );
+    const scroller = window.document.getElementById("s")!;
+    const positions: number[] = [];
+    scroller.addEventListener("scroll", () => positions.push(scroller.scrollLeft));
+    scroller.scrollLeft = 100;
+    await frame(window);
+    expect(positions).toEqual([100]);
+    scroller.className = "snap";
+    expect(scroller.scrollLeft).toBe(70);
+    await frame(window);
+    scroller.style.setProperty("scroll-snap-type", "none");
+    scroller.scrollLeft = 130;
+    await frame(window);
+    expect(scroller.scrollLeft).toBe(130);
+    scroller.style.removeProperty("scroll-snap-type");
+    await frame(window);
+    expect(positions).toEqual([100, 70, 130, 140]);
+  });
+
   it("scrolls smoothly over frames and fires scrollend at the end", async () => {
     const window = page("body { margin: 0 }", row(10));
     const scroller = window.document.getElementById("s")!;
@@ -1174,6 +1197,19 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
     // The font's metrics: cap 10.4765625, ex 7.34375, ch 8 and ic 16 at 16px.
     expect(rect(get("units").getBBox())).toEqual([10.48, 7.34, 16, 16]);
     expect(rect(get("l").getBBox())).toEqual([16, 3, 0, 13]);
+  });
+
+  it("measures a detached path from its data without giving it a layout box", () => {
+    const { document } = page("", "");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const geometry = path as unknown as Geometry;
+    path.setAttribute("d", "M1 2 L4 6 H16");
+    expect(geometry.getTotalLength()).toBe(17);
+    const point = geometry.getPointAtLength(9);
+    expect([point.x, point.y]).toEqual([8, 6]);
+    expect(geometry.getBBox().width).toBe(0);
+    path.setAttribute("d", "M0 0 H7");
+    expect(geometry.getTotalLength()).toBe(7);
   });
 
   it("tests points, measures paths and hit tests shapes", () => {

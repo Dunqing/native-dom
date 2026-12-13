@@ -16,6 +16,7 @@ export const realmRuntimeKey = Symbol.for("native-dom.realmRuntime");
 
 interface Loaded {
   script: Script;
+  save?: () => void;
   scriptUrl: string;
   exports: number;
   /** The bundle's hash, which the runtime's code-cache loader compares. */
@@ -47,13 +48,13 @@ const specifiers = (list: string) =>
 
 // dist: the chunk wrapper (`export const { 0: a, ... } = runtime;`) holds the script's
 // exports; other chunks import from it; index.js and internal.js re-export both.
-function load(): Loaded {
-  if (loaded) return loaded;
+async function load(): Promise<Loaded> {
   const { readdirSync } = process.getBuiltinModule("node:fs") as typeof import("node:fs");
   const dist = runtimeDist();
   const filename = join(dist, "index.script.js");
-  const script = new Script(readFileSync(filename, "latin1"), { filename });
-  const files = readdirSync(dist).filter((name) => name.endsWith(".js"));
+  const files = readdirSync(dist).filter(
+    (name) => name.endsWith(".js") && name !== "index.script.js"
+  );
   const srcChunk = files.find((name) =>
     readFileSync(join(dist, name), "utf8").includes("loadRuntime(import.meta.url")
   );
@@ -71,6 +72,14 @@ function load(): Loaded {
   const exports = Number(/exports":(\d+)/.exec(wrapper)?.[1]);
   const hash = /"hash":"([^"]+)"/.exec(wrapper)?.[1];
   if (!hash) throw new Error("@native-dom/vitest realm mode: no bundle hash in " + srcChunk);
+  // Share compiled code only. The factory below still runs in each context.
+  // Older runtime builds and a collected worker script use the source path.
+  const loaderUrl = pathToFileURL(join(dist, "code-cache-loader.js")).href;
+  const loader = (await import(/* @vite-ignore */ loaderUrl)) as {
+    getRealmScript?: (hash: string) => Pick<Loaded, "script" | "save"> | undefined;
+  };
+  const compiled = loader.getRealmScript?.(hash);
+  const script = compiled?.script ?? new Script(readFileSync(filename, "latin1"), { filename });
   const chunks = new Map<string, Script>();
   const names = new Map<string, [string, string]>();
   for (const entry of ["index.js", "internal.js"]) {
@@ -96,6 +105,7 @@ function load(): Loaded {
   }
   loaded = {
     script,
+    save: compiled?.save,
     scriptUrl: pathToFileURL(filename).href,
     exports,
     hash,
@@ -273,8 +283,9 @@ function realmRejections(context: Context): {
 }
 
 /** Evaluates the runtime in `context` and returns its exports by name. */
-export function loadRealmRuntime(context: Context): RealmRuntime {
-  const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } = load();
+export async function loadRealmRuntime(context: Context): Promise<RealmRuntime> {
+  const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } =
+    loaded ?? (await load());
   installRealmDOMException(context);
   installRealmFinalization(context);
   installRealmDisposeSymbols(context);
@@ -544,6 +555,11 @@ function installRealmImmediates(context: Context): void {
  * pending finalization cells; returns how many cells.
  */
 export function disposeRealm(context: Context): number {
+  if (loaded?.save) {
+    const save = loaded.save;
+    loaded.save = undefined;
+    save();
+  }
   const record = context as Record<symbol, unknown>;
   const disconnectRejections = record[rejectionPortKey];
   if (typeof disconnectRejections === "function") (disconnectRejections as () => void)();

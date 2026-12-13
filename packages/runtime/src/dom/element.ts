@@ -68,6 +68,7 @@ import {
   normalizeScrollValue,
   noteScrollOffset,
   noteScrolled,
+  resnapAfterStyleChange,
   scrollElement,
   scrollIntoView,
   scrollIntoViewIfNeeded,
@@ -833,8 +834,9 @@ export class Element extends Node {
     ) {
       return;
     }
-    const x = clampScroll(this, rare.scrollLeft, "width");
-    const y = clampScroll(this, rare.scrollTop, "height");
+    const snapped = resnapAfterStyleChange(this, rare.scrollLeft, rare.scrollTop);
+    const x = clampScroll(this, snapped?.[0] ?? rare.scrollLeft, "width");
+    const y = clampScroll(this, snapped?.[1] ?? rare.scrollTop, "height");
     if (x !== rare.scrollLeft || y !== rare.scrollTop) {
       rare.scrollLeft = x;
       rare.scrollTop = y;

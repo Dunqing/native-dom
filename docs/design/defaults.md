@@ -655,6 +655,21 @@ methods, which undici builds, so `blob().constructor` is still Node's Blob and
 `toStrictEqual` against a window Blob fails. Node's structured clone turns any File into a
 plain Blob; Chromium keeps the File.
 
+## Local PCM media
+
+Audio and video elements can load a WAV from a Node blob URL, set directly or
+through an inserted `source`. The runtime reads at most 64 KiB to find the RIFF
+format, the data chunk and a complete first frame. For mono or stereo 8- or
+16-bit integer PCM, every frame has the same size. The declared data must fit
+in the blob and contain a whole number of frames. That gives a duration and a
+seekable interval without decoding or copying the rest of the file.
+
+As in Chromium, changing a selected child source takes effect on `load()`,
+while setting the element's `src` starts selection again. Each request owns
+its pending load and seek events. Replacing it, even from a metadata listener,
+prevents the old request from reporting data for the new one. This is local
+resource loading, not a playback clock, a network loader or Web Audio.
+
 ## Jest map retention
 
 `@native-dom/jest-environment` turns off V8's map retention (`--retain-maps-for-n-gc=0`)

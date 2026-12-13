@@ -47,6 +47,12 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   characters of snapshots per document the oldest steps go, so a large editing host
   keeps a few steps rather than 1000 copies of itself (a native-dom memory limit, not
   Chromium's).
+- Focusing an iframe through shadow roots updates the active element in each root
+  before the parent window blurs and the child window receives focus. In Chromium
+  151, calling `iframe.focus()` also fires focus events on the element. A mouse
+  press inside the child document instead delivers the press and click there.
+  Browser mode hit-tests one frame using its content box. Nested frames, transforms
+  and pointer capture across documents still need separate coverage.
 - Tab: positive `tabindex` ascending, then tree order, per focus scope (shadow roots in
   their host's place, slots with their assigned nodes, a host that delegates focus skipped
   for its contents), rendered, enabled, non-inert elements only, one stop per radio group,
@@ -121,6 +127,11 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   commits `change`, then the default button's click or, with at most one blocking field,
   `requestSubmit()`. Enter on a checkbox, radio or range input submits the same way (a
   color input or select doesn't).
+- `:hover` follows the mouse target (including capture) before the old target's
+  `pointerout`, as in Chromium. It includes the same flat-tree ancestors and label
+  controls as a mouse press. DOM selectors and Stylo share the chain. Removing a
+  subtree drops its elements from the chain. Resetting the pointer clears it.
+  Dispatching a synthetic event on its own does neither.
 - `:active` (`runtime/src/events/active-state.ts`): a press of any mouse button makes
   the hit element active with its flat-tree ancestors and the control of a label among
   them, before `pointerdown` (cancelled or not, disabled controls too); any release
@@ -170,8 +181,8 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 - A click into a text control puts the caret at the end of its value (a second click
   selects the last word); Chromium puts it at the click point, which differs for a value
   wider than the control.
-- `:hover` never matches: the input layer tracks the hovered element but doesn't
-  mirror it into selector matching. Touch presses don't set `:active`.
+- Changes in layout under a stationary mouse don't re-hit-test for `:hover`.
+  Touch presses don't set `:active`.
 - Contenteditable typing covers text, `<br>` and `<div>` paragraphs (not tables), and undo
   restores the host's markup (new nodes).
 - Formatting commands: inline style state comes from the markup (`b`, `strong`, `i`, `em`,

@@ -617,6 +617,7 @@ impl DocumentStore {
         self.control_states.remove(&id);
         self.selector_focus.retain(|&focus| focus != id);
         self.selector_active.retain(|&active| active != id);
+        self.selector_hover.retain(|&hover| hover != id);
         if let Some(shadow) = self.shadow_roots.remove(&id) {
             self.shadow_hosts.remove(&shadow);
             self.forget_slot_tree(shadow);

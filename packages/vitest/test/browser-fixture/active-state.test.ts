@@ -71,3 +71,47 @@ test("a held Space makes a focused button alone :active, until keyup or blur", a
   $("s").remove();
   expect(active()).toEqual([]);
 });
+
+// Chromium 151 updates the full chain before the old target's pointerout.
+test("hover updates DOM selectors and computed styles before boundary events", async () => {
+  document.body.innerHTML = `<style>
+    #wrap:hover button:hover { color: rgb(255, 0, 0) }
+  </style><div id=wrap><button id=a>A</button><button id=b>B</button></div>`;
+  const states: string[] = [];
+  for (const [id, type] of [
+    ["a", "pointerover"],
+    ["a", "pointerout"],
+    ["b", "pointerover"]
+  ] as const) {
+    $(id).addEventListener(type, () => {
+      states.push(type + ":" + document.querySelector("#wrap:hover button:hover")?.id);
+    });
+  }
+  const color = () => getComputedStyle($("b")).color;
+  const initial = color();
+  await userEvent.hover($("a"));
+  await userEvent.hover($("b"));
+  expect(states).toEqual(["pointerover:a", "pointerout:b", "pointerover:b"]);
+  expect(color()).toBe("rgb(255, 0, 0)");
+  await userEvent.hover($("a"));
+  expect(color()).toBe(initial);
+});
+
+layoutTest("hover follows pointer capture and returns before lostpointercapture", async () => {
+  document.body.innerHTML = "<button id=a>A</button><button id=b>B</button>";
+  const states: string[] = [];
+  $("b").addEventListener("pointerdown", (event: PointerEvent) => {
+    $("a").setPointerCapture(event.pointerId);
+  });
+  for (const type of ["gotpointercapture", "pointerup", "lostpointercapture"]) {
+    $("a").addEventListener(type, () =>
+      states.push(type + ":" + document.querySelector("button:hover")?.id)
+    );
+  }
+  const box = $("b").getBoundingClientRect();
+  const [x, y] = [box.left + 5, box.top + 5];
+  await mouse("mousePressed", x, y);
+  await mouse("mouseMoved", x + 1, y);
+  await mouse("mouseReleased", x + 1, y);
+  expect(states).toEqual(["gotpointercapture:a", "pointerup:a", "lostpointercapture:b"]);
+});

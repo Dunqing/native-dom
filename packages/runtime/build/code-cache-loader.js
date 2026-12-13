@@ -32,6 +32,19 @@ const digestLength = 8;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
+// File realms reuse compiled code. Host-only processes can let it go.
+let compiled;
+
+export function getRealmScript(hash) {
+  if (!compiled || compiled.hash !== hash) return;
+  const script = compiled.script.deref();
+  if (!script) return;
+  // Realm windows close in a different global. Save on first teardown.
+  const cache = compiled.pending;
+  compiled.pending = undefined;
+  return { script, save: cache && (() => saveCache(script, cache)) };
+}
+
 /**
  * @param {string} entryUrl import.meta.url of the module in dist that loads the runtime
  * @param {{ hash: string, hazard: boolean, exports: number }} bundle the script's hash, whether it
@@ -55,11 +68,16 @@ export function loadRuntime(entryUrl, bundle) {
   } catch (error) {
     if (!cache?.data) throw error;
     // V8 rejects bad data itself; this only guards a throwing check. Compile without it.
+    cache.bad = true;
     cache.data = undefined;
     script = new Script(source, { filename });
   }
+  compiled = { hash: bundle.hash, script: new WeakRef(script) };
   if (cache && (!cache.data || script.cachedDataRejected)) {
-    scheduleWrite(script, cache, Boolean(cache.bad || script.cachedDataRejected));
+    cache.data = undefined;
+    cache.replace = Boolean(cache.bad || script.cachedDataRejected);
+    compiled.pending = cache;
+    scheduleWrite(script, cache);
   }
   const factory = script.runInThisContext();
   const runtime = factory(createRequire, pathToFileURL(filename).href);
@@ -79,17 +97,13 @@ function codeCacheEnabled(hazard) {
 
 /** Cache directories, most preferred first. */
 function cacheDirectories(directory) {
-  const directories = [];
-  const nodeModules = directory.indexOf(`${sep}node_modules${sep}`);
-  if (nodeModules !== -1) {
-    directories.push(join(directory.slice(0, nodeModules), "node_modules", ".cache", "native-dom"));
-  } else {
-    // A workspace checkout: the package's own node_modules.
-    directories.push(join(directory, "..", "node_modules", ".cache", "native-dom"));
-  }
-  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
-  directories.push(join(tmpdir(), uid === undefined ? "native-dom" : `native-dom-${uid}`));
-  return directories;
+  const index = directory.indexOf(`${sep}node_modules${sep}`);
+  const root = index < 0 ? dirname(directory) : directory.slice(0, index);
+  const uid = process.getuid?.();
+  return [
+    join(root, "node_modules", ".cache", "native-dom"),
+    join(tmpdir(), uid === undefined ? "native-dom" : `native-dom-${uid}`)
+  ];
 }
 
 function findCache(directory, hash) {
@@ -203,44 +217,33 @@ function releaseLock(lock) {
   } catch {}
 }
 
-function scheduleWrite(script, cache, force) {
-  let claimed = force;
-  // Written once the first Window exists (code-cache-hook.ts), so that the cache also holds the
-  // functions building a window compiles, and off that call's stack.
+// The host and file realms share the worker's cache key. A cold writer must
+// claim it first. Only that writer can enrich the entry on close, unless
+// the existing entry was corrupt or V8 rejected it.
+function saveCache(script, cache, enrichOnClose = false) {
+  const lock = cache.replace ? null : claimCache(cache);
+  if (!cache.replace && !lock) return;
+  if (enrichOnClose) cache.replace = true;
+  try {
+    writeCache(script, cache);
+  } finally {
+    releaseLock(lock);
+  }
+}
+
+function scheduleWrite(script, cache) {
+  // The first Window compiles more functions. Save off its call stack.
   Object.defineProperty(globalThis, firstWindowHook, {
     configurable: true,
     value() {
-      const timer = setTimeout(() => {
-        const lock = force ? null : claimCache(cache);
-        if (!force && !lock) return;
-        claimed = true;
-        try {
-          writeCache(script, cache);
-        } finally {
-          releaseLock(lock);
-        }
-      }, 0);
-      timer.unref?.();
+      setTimeout(() => saveCache(script, cache, true), 0).unref?.();
     }
   });
-  // Written again, replacing it, when a window closes: by then the cache also holds the DOM
-  // functions a test file compiled lazily, which every later process would otherwise compile
-  // again. Vitest closes the window as the worker stops, so this write can't wait for a timer.
+  // Vitest closes the window as the worker stops. Save synchronously so
+  // the next worker can reuse functions compiled during the test file.
   Object.defineProperty(globalThis, windowClosedHook, {
     configurable: true,
-    value() {
-      if (!claimed) {
-        const lock = claimCache(cache);
-        if (!lock) return;
-        try {
-          writeCache(script, cache);
-        } finally {
-          releaseLock(lock);
-        }
-        return;
-      }
-      writeCache(script, cache);
-    }
+    value: () => saveCache(script, cache)
   });
 }
 

@@ -174,6 +174,45 @@ fn nowrap_keeps_atomic_inlines_on_one_line() {
 }
 
 #[test]
+fn rtl_atomic_inlines_advance_from_the_right_of_each_line() {
+    let doc = layout(
+        "<div dir=rtl><span id=first>1</span><span id=second>2</span>\
+         <span id=third>3</span></div>",
+        "body { margin: 0; font: 16px/20px Arial } div { width: 65px } \
+         span { display: inline-block; width: 20px; height: 20px; margin: 0 5px 0 2px } \
+         #second { width: 23px }",
+    );
+    assert_eq!(doc.rect("first"), (40.0, 0.0, 20.0, 20.0));
+    assert_eq!(doc.rect("second"), (10.0, 0.0, 23.0, 20.0));
+    assert_eq!(doc.rect("third"), (40.0, 20.0, 20.0, 20.0));
+}
+
+#[test]
+fn rtl_atomic_inlines_keep_their_group_alignment() {
+    let doc = layout(
+        "<div> <span id=first></span> <span id=second></span> </div>",
+        "body { margin: 0 } div { direction: rtl; text-align: center; width: 100px; font-size: 0 } \
+         span { display: inline-block; width: 30px; height: 20px }",
+    );
+    assert_eq!(doc.rect("first").0, 50.0);
+    assert_eq!(doc.rect("second").0, 20.0);
+}
+
+#[test]
+fn rtl_atomic_inlines_overflow_toward_the_computed_inline_end() {
+    let doc = layout(
+        "<div dir=rtl><span id=first></span><span></span><span id=last></span></div>\
+         <div dir=rtl id=override><span id=left></span><span></span><span id=right></span></div>",
+        "body { margin: 0 } div { width: 65px; white-space: nowrap } #override { direction: ltr } \
+         span { display: inline-block; width: 30px; height: 20px }",
+    );
+    assert_eq!(doc.rect("first").0, 35.0);
+    assert_eq!(doc.rect("last").0, -25.0);
+    assert_eq!(doc.rect("left").0, 0.0);
+    assert_eq!(doc.rect("right").0, 60.0);
+}
+
+#[test]
 fn words_break_where_overflow_wrap_word_break_and_wbr_allow() {
     let a40 = "a".repeat(40);
     let doc = layout(
@@ -691,6 +730,57 @@ fn reused_inline_blocks_keep_their_baselines() {
     doc.store.set_attribute(b, "style", "color: red").unwrap();
     doc.relayout(2.0);
     assert_eq!(doc.rect("line").3, height);
+}
+
+#[test]
+fn button_centers_the_line_group_after_height_constraints() {
+    let doc = layout(
+        "<button id=a style='height:36px'><span id=label>opt-10, opt-30</span></button>\
+         <button id=b style='min-height:50px'><span id=min>label</span></button>\
+         <button id=c style='height:10px'><span id=overflow>label</span></button>\
+         <button id=d style='height:60px'><span id=lines>one<br>two</span></button>\
+         <button id=e style='height:50px;border:0;padding:2px 0 10px'><span id=pad>label</span></button>\
+         <button id=f style='height:36.015625px'><span id=odd>label</span></button>\
+         <button id=g style='height:50px'><span id=atom></span></button>",
+        "button { display:block; width:160px } #atom { display:inline-block; width:8px; height:20px; vertical-align:top }",
+    );
+    let top = |label, button| doc.rect(label).1 - doc.rect(button).1;
+    assert_eq!(top("label", "a"), 10.5);
+    assert_eq!(top("min", "b"), 17.5);
+    assert_eq!(top("overflow", "c"), 3.0);
+    assert_eq!(top("lines", "d"), 15.0);
+    assert_eq!(top("pad", "e"), 13.5);
+    assert_eq!(top("odd", "f"), 10.5);
+    assert_eq!(top("atom", "g"), 15.0);
+}
+
+#[test]
+fn button_label_baseline_and_static_positions_move_with_the_line() {
+    let mut doc = layout(
+        "<button id=b><span id=label>A<i id=nested></i></span><i id=direct></i><i id=inset></i></button>\
+         <button><span id=peer>x</span></button>",
+        "#b { height:36px; width:160px; position:relative } #label { position:relative }\
+         i { position:absolute } #inset { top:1px }",
+    );
+    let label = doc.id("label");
+    let text = doc.store.node(label).unwrap().first_child.unwrap();
+    let caret = doc
+        .layout
+        .caret_line(&doc.store, &doc.styles, text, 0, false)
+        .unwrap();
+    assert_eq!(caret.x, doc.rect("label").0);
+    for height in [36.0, 50.0] {
+        let button = doc.id("b");
+        doc.store
+            .set_attribute(button, "style", &format!("height:{height}px"))
+            .unwrap();
+        doc.relayout(height as f64);
+        let top = doc.rect("label").1;
+        assert_eq!(top, doc.rect("peer").1);
+        assert_eq!(top, doc.rect("nested").1);
+        assert_eq!(top, doc.rect("direct").1);
+        assert_eq!(doc.rect("inset").1 - doc.rect("b").1, 3.0);
+    }
 }
 
 /// An input button lays out its label (its value, or the default label of a submit or

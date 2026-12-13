@@ -47,6 +47,16 @@ import {
 } from "../media-helpers.js";
 import { RemotePlayback, type TimeRanges } from "../media-primitives.js";
 import { HTMLCanvasElement } from "../index.js";
+import { hostScheduleTask } from "../window/host-timers.js";
+import { pcmDuration } from "./wave.js";
+
+interface BlobResource {
+  currentSrc: string;
+  duration: number;
+  readyState: number;
+  networkState: number;
+  seeking: boolean;
+}
 
 export class HTMLMediaElement extends HTMLElement {
   static readonly NETWORK_EMPTY = 0;
@@ -78,17 +88,18 @@ export class HTMLMediaElement extends HTMLElement {
   #playbackRate = 1;
   #preservesPitch = true;
   #remote: RemotePlayback | null = null;
+  #resource: BlobResource | null = null;
   #sinkId = "";
   #srcObject: MediaStream | null = null;
   #textTracks: TextTrack[] = [];
   #volume = 1;
 
   get buffered(): TimeRanges {
-    return mediaTimeRange();
+    return mediaTimeRange(this.#resource?.duration || 0);
   }
 
   get duration(): number {
-    return NaN;
+    return this.#resource?.duration ?? NaN;
   }
 
   get error(): null {
@@ -100,11 +111,11 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get networkState(): number {
-    return HTMLMediaElement.NETWORK_EMPTY;
+    return this.#resource?.networkState ?? HTMLMediaElement.NETWORK_EMPTY;
   }
 
   get readyState(): number {
-    return HTMLMediaElement.HAVE_NOTHING;
+    return this.#resource?.readyState ?? HTMLMediaElement.HAVE_NOTHING;
   }
 
   get remote(): RemotePlayback {
@@ -113,11 +124,11 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get seeking(): boolean {
-    return false;
+    return this.#resource?.seeking ?? false;
   }
 
   get seekable(): TimeRanges {
-    return mediaTimeRange();
+    return mediaTimeRange(this.#resource?.duration || 0);
   }
 
   get played(): TimeRanges {
@@ -167,7 +178,7 @@ export class HTMLMediaElement extends HTMLElement {
   set src(value: string) {
     const serialized = String(value);
     setAttributeOf(this, "src", serialized);
-    if (serialized) {
+    if (serialized && !serialized.trimStart().startsWith("blob:")) {
       this.dispatchEvent(mediaEvent("canplay"));
     }
   }
@@ -224,7 +235,10 @@ export class HTMLMediaElement extends HTMLElement {
         "Failed to set the 'srcObject' property on 'HTMLMediaElement': The provided value is not of type 'MediaStream'."
       );
     }
-    this.#srcObject = value;
+    if (value !== this.#srcObject) {
+      this.#srcObject = value;
+      this._mediaSourceChanged();
+    }
   }
 
   get textTracks(): TextTrackList {
@@ -239,6 +253,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get currentSrc(): string {
+    if (this.#resource) return this.#resource.currentSrc;
     // An empty src selects no resource: "", where `src` reflects the base URL.
     if (getAttributeOf(this, "src")) {
       return this.src;
@@ -284,7 +299,30 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   set currentTime(value: number) {
-    this.#currentTime = mediaNumber(value, "currentTime");
+    const time = mediaNumber(value, "currentTime");
+    const resource = this.#resource;
+    if (!resource || !Number.isFinite(resource.duration)) {
+      this.#currentTime = time;
+      return;
+    }
+    this.#currentTime = Math.max(0, Math.min(time, resource.duration));
+    resource.seeking = true;
+    resource.readyState = HTMLMediaElement.HAVE_METADATA;
+    hostScheduleTask(() => {
+      if (
+        this.#notify(resource, "seeking") &&
+        resource.networkState === HTMLMediaElement.NETWORK_IDLE
+      ) {
+        hostScheduleTask(() => this.#finishSeek(resource));
+      }
+    });
+  }
+
+  #finishSeek(resource: BlobResource): void {
+    if (this.#resource !== resource || !resource.seeking) return;
+    resource.seeking = false;
+    resource.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    this.#notify(resource, "timeupdate", "seeked");
   }
 
   get playbackRate(): number {
@@ -360,7 +398,84 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   load(): void {
-    this.dispatchEvent(mediaEvent("emptied"));
+    if (!this._mediaSourceChanged()) this.dispatchEvent(mediaEvent("emptied"));
+  }
+
+  _mediaSourceChanged(inserted?: HTMLSourceElement): boolean {
+    const previous = this.#resource;
+    const direct = getAttributeOf(this, "src");
+    if (inserted && (previous || direct !== null || this.#srcObject)) return false;
+    let src = direct;
+    if (src === null && !this.#srcObject) {
+      for (let child = this.firstElementChild; child; child = child.nextElementSibling) {
+        if (child instanceof HTMLSourceElement) {
+          src = getAttributeOf(child, "src");
+          break;
+        }
+      }
+    }
+    if (previous) {
+      this.#resource = null;
+      this.#currentTime = 0;
+      this.#paused = true;
+      this.#playbackRate = this.#defaultPlaybackRate;
+      getHTMLElementState(this).playing = false;
+    }
+    if (this.#srcObject || !src?.trimStart().startsWith("blob:")) return false;
+    const url = resolveElementUrl(this, src);
+    const resource: BlobResource = {
+      currentSrc: previous?.currentSrc ?? "",
+      duration: NaN,
+      readyState: HTMLMediaElement.HAVE_NOTHING,
+      networkState: HTMLMediaElement.NETWORK_NO_SOURCE,
+      seeking: false
+    };
+    this.#resource = resource;
+    hostScheduleTask(() => {
+      if (this.#resource !== resource) return;
+      if (previous && !this.#notify(resource, "emptied")) return;
+      resource.currentSrc = url;
+      resource.networkState = HTMLMediaElement.NETWORK_LOADING;
+      if (!this.#notify(resource, "loadstart")) return;
+      void this.#readBlob(resource);
+    });
+    return true;
+  }
+
+  async #readBlob(resource: BlobResource): Promise<void> {
+    const duration = await pcmDuration(resource.currentSrc).catch(() => NaN);
+    if (this.#resource !== resource) return;
+    if (!Number.isFinite(duration)) {
+      resource.networkState = HTMLMediaElement.NETWORK_NO_SOURCE;
+      return;
+    }
+    resource.duration = duration;
+    this.#currentTime = Math.max(0, Math.min(this.#currentTime, duration));
+    resource.readyState = HTMLMediaElement.HAVE_METADATA;
+    if (!this.#notify(resource, "durationchange", "loadedmetadata")) return;
+    hostScheduleTask(() => {
+      if (this.#resource !== resource) return;
+      resource.networkState = HTMLMediaElement.NETWORK_IDLE;
+      resource.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+      if (!this.#notify(resource, "progress", "suspend")) return;
+      this.#finishSeek(resource);
+      this.#notify(resource, "loadeddata", "canplay", "canplaythrough");
+    });
+  }
+
+  #notify(resource: BlobResource, ...names: string[]): boolean {
+    for (const name of names) {
+      const document = this.ownerDocument;
+      if (
+        this.#resource !== resource ||
+        !document ||
+        document._withoutBrowsingContext ||
+        document._associatedWindow.closed
+      )
+        return false;
+      this.dispatchEvent(mediaEvent(name));
+    }
+    return this.#resource === resource;
   }
 
   setMediaKeys(mediaKeys: unknown): Promise<void> {

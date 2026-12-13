@@ -1,6 +1,4 @@
-//! `:active`: the elements the user is activating, which the runtime decides from its
-//! pointer and keyboard input (Chromium's active chain while a pointer button is held,
-//! and a button-like control while Space is held on it).
+//! The runtime supplies independent `:active` and `:hover` chains from user input.
 
 use super::DocumentStore;
 use crate::node::NodeId;
@@ -11,15 +9,33 @@ impl DocumentStore {
     pub(crate) fn set_selector_active(&mut self, active: Vec<NodeId>) {
         #[cfg(feature = "stylo")]
         if self.selector_active != active {
-            // Only elements whose membership changes restyle.
             let old = std::mem::take(&mut self.selector_active);
-            let removed = old.iter().filter(|id| !active.contains(id));
-            let added = active.iter().filter(|id| !old.contains(id));
-            for &id in removed.chain(added) {
-                self.note_style_state(id);
-            }
+            self.note_chain_changes(&old, &active);
         }
         self.selector_active = active;
+    }
+
+    pub(crate) fn set_selector_hover(&mut self, hover: Vec<NodeId>) {
+        #[cfg(feature = "stylo")]
+        if self.selector_hover != hover {
+            let old = std::mem::take(&mut self.selector_hover);
+            self.note_chain_changes(&old, &hover);
+        }
+        self.selector_hover = hover;
+    }
+
+    #[cfg(feature = "stylo")]
+    fn note_chain_changes(&mut self, old: &[NodeId], new: &[NodeId]) {
+        // Only elements whose membership changes restyle.
+        let removed = old.iter().filter(|id| !new.contains(id));
+        let added = new.iter().filter(|id| !old.contains(id));
+        for &id in removed.chain(added) {
+            self.note_style_state(id);
+        }
+    }
+
+    pub(crate) fn selector_hover_matches(&self, id: NodeId) -> bool {
+        !self.selector_hover.is_empty() && self.selector_hover.contains(&id)
     }
 
     pub(crate) fn selector_active_matches(&self, id: NodeId) -> bool {

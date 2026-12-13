@@ -2385,6 +2385,56 @@ it("fires checkbox and validation events as Chromium does", () => {
   expect(seen).toEqual(["input:false:true"]);
 });
 
+it("reports bad input during incomplete number edits, not after script assignment", () => {
+  const { document } = new Window();
+  document.body.innerHTML = "<form><input type=number required></form>";
+  const input = document.querySelector("input") as HTMLInputElement;
+  const validity = input.validity!;
+  input.value = "e";
+  input.dispatchEvent(new Event("input"));
+  expect([input.value, validity.badInput, validity.valueMissing]).toEqual(["", false, true]);
+  const edits: boolean[] = [];
+  input.addEventListener("input", () => edits.push(validity.badInput));
+  input.focus();
+  const type = (text: string) => document.execCommand("insertText", false, text);
+  type("1");
+  type("e");
+  expect(edits).toEqual([false, true]);
+  expect([input.value, validity.badInput, validity.valueMissing]).toEqual(["", true, true]);
+  expect(input.validationMessage).toBe("Please enter a number.");
+  input.required = false;
+  expect(validity.valueMissing).toBe(false);
+  expect(input.matches(":invalid")).toBe(true);
+  expect(input.form!.checkValidity()).toBe(false);
+  type("2");
+  expect([input.value, validity.valid, input.matches(":valid")]).toEqual(["1e2", true, true]);
+});
+
+it("clears an incomplete number edit on assignment, reset or type change", () => {
+  const { document } = new Window();
+  document.body.innerHTML = "<form><input type=number></form>";
+  const input = document.querySelector("input") as HTMLInputElement;
+  input.focus();
+  const type = (text: string) => document.execCommand("insertText", false, text);
+  type("e");
+  input.value = "";
+  type("2");
+  expect(input.value).toBe("2");
+  type("e");
+  input.form!.reset();
+  expect(input.validity!.valid).toBe(true);
+  type("3");
+  expect(input.value).toBe("3");
+  type(".");
+  expect([input.value, input.validity!.badInput]).toEqual(["3", false]);
+  type("5");
+  expect(input.value).toBe("3.5");
+  type("e");
+  input.type = "text";
+  input.type = "number";
+  expect(input.validity!.valid).toBe(true);
+});
+
 it("returns one live validity object per control", () => {
   const window = new Window();
   const input = window.document.createElement("input") as HTMLInputElement;

@@ -109,6 +109,7 @@ import {
   isConnectedForFocus,
   queueFocusFixup,
   runFocusFixup,
+  unfocusedDocuments,
   type UserFocusInput
 } from "../html-interaction.js";
 import {
@@ -1051,7 +1052,11 @@ export class Document extends Node {
 
   hasFocus(): boolean {
     // A document without a browsing context, such as createHTMLDocument()'s, has no focus.
-    return this.defaultView !== null && this.documentElement?.isConnected === true;
+    return (
+      this.defaultView !== null &&
+      !unfocusedDocuments.has(this) &&
+      this.documentElement?.isConnected === true
+    );
   }
 
   // HTML's document.title: the SVG root's title child in an SVG document, else the first

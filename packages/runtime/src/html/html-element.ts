@@ -772,6 +772,7 @@ export class HTMLElement extends Element {
     const editState = htmlElementState.get(this);
     if (editState) {
       editState.valueEditedByUser = false;
+      editState.rawEdit = undefined;
     }
     clearPendingChange(this);
     if (this.localName === "input") {
@@ -1357,7 +1358,7 @@ export class HTMLElement extends Element {
   #validityFlags(): ValidityStateFlags {
     const flags = nativeValidityFlags(this);
     return {
-      badInput: false,
+      badInput: (flags & 256) !== 0,
       customError: (flags & 512) !== 0,
       patternMismatch: (flags & 4) !== 0,
       rangeOverflow: (flags & 64) !== 0,
@@ -1497,6 +1498,7 @@ export class HTMLElement extends Element {
     if (this.localName === "input") {
       const state = getHTMLElementState(this);
       state.value = null;
+      state.rawEdit = undefined;
       forgetCleanInputValue(this);
       // A file input's reset empties its selection.
       if (state.files && state.files.length > 0) {

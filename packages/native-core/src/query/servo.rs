@@ -859,9 +859,8 @@ impl<'a> Element for El<'a> {
             PseudoClass::Link | PseudoClass::AnyLink => self.is_link(),
             PseudoClass::FocusWithin => self.store.selector_focus_within_matches(self.id),
             PseudoClass::Active => self.store.selector_active_matches(self.id),
-            // Nothing is hovered (the runtime keeps no hover state here), and no link
-            // has been visited.
-            PseudoClass::Hover | PseudoClass::Visited => false,
+            PseudoClass::Hover => self.store.selector_hover_matches(self.id),
+            PseudoClass::Visited => false,
             PseudoClass::PopoverOpen => self.store.is_popover_open(self.id),
             PseudoClass::Modal => self.store.is_modal(self.id),
             PseudoClass::Open => {

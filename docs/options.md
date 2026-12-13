@@ -29,8 +29,9 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 | `youngGeneration` | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time. |
 
 Realm mode, a realm per test file in a kept worker, has no option of its own: set Vitest's
-`pool` to `"vmThreads"` or `"vmForks"` (also with `nativeDomBrowser()`, whose default pool
-stays `threads`). See the [package README](../packages/vitest/README.md#realm-mode) and
+`pool` to `"vmThreads"` or `"vmForks"`. With `nativeDomBrowser()`, you can also set
+`pool` to the experimental `realmPool()` from `@native-dom/vitest/browser`. The default
+stays `threads`. See the [package README](../packages/vitest/README.md#realm-mode) and
 [Realm mode](design/realm-mode.md).
 
 | Variable                      | Meaning                                                                                                                                                                                                                                                     |

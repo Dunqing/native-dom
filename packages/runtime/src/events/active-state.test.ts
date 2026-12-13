@@ -142,3 +142,58 @@ it("lets a press replace Space's :active, and a release clear both", () => {
   input({ type: "pointerActive", target: null });
   expect(active()).toEqual([]);
 });
+
+it("keeps the hover chain independent of presses and script-dispatched events", () => {
+  const { window, input, $, document } = setup(
+    "<div id=wrap><label id=l for=c>L</label><button id=c>C</button></div>"
+  );
+  $("l").dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
+  expect(document.querySelector("label:hover")).toBeNull();
+  input({ type: "pointerHover", target: $("l") });
+  expect(document.querySelector("div:hover > label:hover")).toBe($("l"));
+  expect($("c").matches("button:hover")).toBe(true);
+  input({ type: "pointerActive", target: $("c") });
+  input({ type: "pointerHover", target: null });
+  expect(document.querySelector("label:hover, button:hover, div:hover")).toBeNull();
+  expect($("c").matches("button:active")).toBe(true);
+  input({ type: "pointerActive", target: null });
+});
+
+it("follows a closed shadow root's slots and drops removed subtrees from :hover", () => {
+  const { input, $ } = setup("<div id=host><span id=light>x</span></div>");
+  const root = $("host").attachShadow({ mode: "closed" });
+  root.innerHTML = "<p id=inner><slot></slot></p>";
+  const inner = root.getElementById("inner")!;
+  const light = $("light");
+  input({ type: "pointerHover", target: light });
+  expect(inner.matches("p:hover")).toBe(true);
+  expect(light.matches("span:hover")).toBe(true);
+  root.innerHTML = "";
+  expect(inner.matches("p:hover")).toBe(false);
+  expect($("host").matches("div:hover")).toBe(true);
+  light.remove();
+  expect(light.matches("span:hover")).toBe(false);
+  input({ type: "pointerHover", target: null });
+  expect($("host").matches("div:hover")).toBe(false);
+});
+
+it("removes a hovered label and its separate control independently", () => {
+  // In Chromium 151 removing either element leaves the other hovered.
+  for (const id of ["l", "c"]) {
+    const { input, $ } = setup(
+      "<div id=wrap><label id=l for=c>L</label></div><div id=other><button id=c>C</button></div>"
+    );
+    const label = $("l");
+    const control = $("c");
+    input({ type: "pointerHover", target: label });
+    $(id).remove();
+    expect(label.matches("label:hover")).toBe(id !== "l");
+    expect(control.matches("button:hover")).toBe(id !== "c");
+    if (id === "l") {
+      input({ type: "pointerHover", target: control });
+      expect($("other").matches("div:hover")).toBe(true);
+      expect($("wrap").matches("div:hover")).toBe(false);
+    }
+    input({ type: "pointerHover", target: null });
+  }
+});

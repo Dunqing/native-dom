@@ -211,6 +211,68 @@ Vitest's own caveats for its vm pools apply: Node built-ins and anything loaded 
 file's context come from the worker's realm, so an `instanceof` check against them can
 differ. Compare pass counts with the default pool before switching.
 
+### Managed forks (experimental)
+
+For a browser project, use `realmPool()` to run each file in a fresh realm and
+recycle worker processes when memory grows.
+
+```ts
+import { nativeDomBrowser, realmPool } from "@native-dom/vitest/browser";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: { pool: realmPool() }
+});
+```
+
+The pool checks memory between files. A single worker restarts at 600 MiB RSS or
+400 MiB of used heap. Parallel workers can borrow unused memory from peers to
+keep their module caches longer, up to 900 MiB RSS or 600 MiB heap.
+Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
+For example, `vmMemoryLimit: "768MiB"` still restarts a fork at 600 MiB RSS.
+These are not hard limits: a file can exceed them before it ends. Allow room
+for the coordinator and reduce `maxWorkers` on memory-constrained machines.
+The plugin keeps explicit worker counts and isolation settings. With Vitest 5.1 in a
+single project it uses at most four workers by default. An explicit `isolate: true`
+starts a new process per file. When using this pool with the native-dom environment
+without the browser plugin, set `isolate: false` for worker reuse. Each file still
+gets its own VM context. As with Vitest's `vmForks`, worker-scoped fixtures
+run and tear down once per file, not once per process.
+
+### Finding references to finished realms
+
+When migrating to `realmPool()`, run a small selection with this flag in the shell
+that starts Vitest:
+
+```sh
+NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
+```
+
+Look for `[native-dom:realm-retention]` JSON lines on stderr. Each names a test
+`file` and reports worker references to its realm at environment teardown.
+`listeners` groups surviving process listener slots by registration site, with a
+count per event in `events`. A `project` site is under the Vitest project root.
+For a `dependency` site, `packages` lists packages on the synchronous stack,
+nearest first. `projectFrame`, when present, is the first project caller, not
+necessarily the code responsible. Positions are in executed code, before source
+mapping. Missing or ambiguous sites are `unknown`.
+
+`properties` lists functions or accessors on shared `process` and `fs` objects.
+These have no assignment stack: don't attribute them to a listener's package.
+A line means a reference existed **then**, not that a realm leaked permanently,
+how much memory it used, or that it caused a worker restart. `truncated` means
+coverage was incomplete, even if both lists are empty. Silence doesn't rule out
+other references. This is separate from Vitest's `detectAsyncLeaks` for pending
+async resources and `NATIVE_DOM_VITEST_LEFTOVERS` for window tasks.
+
+Remove listeners your code owns with the same callback in fixture cleanup or
+`afterAll`. For a dependency, check its disposal API and whether the test loaded
+a Node entry or executed a worker asset that the app loads by URL. Verify behavior
+before changing resolution. Don't clear all listeners or undo shared patches
+blindly. The diagnostic never does either. It adds a temporary `newListener`
+observer and captures stacks, so leave it off for normal runs and benchmarks.
+
 ## Dependency optimizer
 
 In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer, which

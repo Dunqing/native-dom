@@ -21,6 +21,7 @@ import {
   layoutScrollportSize
 } from "./layout.js";
 import { Event, trustedEvent } from "../events/event.js";
+import { cssMutationVersion } from "../css/css-namespace.js";
 import type { Element, Node } from "../index.js";
 
 // Geometry and offsets come from the runtime's own state and layout, never from methods or
@@ -402,9 +403,32 @@ interface SnapType {
   mandatory: boolean;
 }
 
-function snapTypeOf(element: Element): SnapType | null {
+const snapStyles = new WeakMap<
+  Element,
+  { styleVersion: number; cssVersion: number; value: string }
+>();
+
+function snapTypeOf(element: Element, changedOnly = false): SnapType | null {
+  const previous = snapStyles.get(element);
+  const styleVersion = element.ownerDocument!._styleVersion();
+  const cssVersion = cssMutationVersion();
+  if (
+    changedOnly &&
+    previous?.styleVersion === styleVersion &&
+    previous.cssVersion === cssVersion
+  ) {
+    return null;
+  }
   const value = computedStyleFor(element).getPropertyValue("scroll-snap-type").trim();
-  if (!value || value === "none") {
+  const changed = previous?.value !== value;
+  if (previous) {
+    previous.styleVersion = styleVersion;
+    previous.cssVersion = cssVersion;
+    previous.value = value;
+  } else {
+    snapStyles.set(element, { styleVersion, cssVersion, value });
+  }
+  if (!value || value === "none" || (changedOnly && !changed)) {
     return null;
   }
   const [axis, strictness] = value.split(/\s+/);
@@ -617,13 +641,26 @@ function nearest(positions: number[], to: number): number {
   return positions.reduce((best, p) => (Math.abs(p - to) < Math.abs(best - to) ? p : best));
 }
 
+export function resnapAfterStyleChange(
+  element: Element,
+  left: number,
+  top: number
+): [number, number] | null {
+  const type = snapTypeOf(element, true);
+  if (!type) {
+    return null;
+  }
+  const current: [number, number] = [left, top];
+  return snapTarget(element, current, current, "end", type);
+}
+
 function snapTarget(
   element: Element,
   current: [number, number],
   target: [number, number],
-  intent: ScrollIntent
+  intent: ScrollIntent,
+  type = snapTypeOf(element)
 ): [number, number] {
-  const type = snapTypeOf(element);
   if (!type) {
     return target;
   }

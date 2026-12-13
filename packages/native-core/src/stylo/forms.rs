@@ -533,6 +533,7 @@ pub(crate) const TOO_SHORT: u32 = 1 << 4;
 pub(crate) const RANGE_UNDERFLOW: u32 = 1 << 5;
 pub(crate) const RANGE_OVERFLOW: u32 = 1 << 6;
 pub(crate) const STEP_MISMATCH: u32 = 1 << 7;
+pub(crate) const BAD_INPUT: u32 = 1 << 8;
 pub(crate) const CUSTOM_ERROR: u32 = 1 << 9;
 /// Not a ValidityState flag: `validity_flags` sets it for an element barred from
 /// constraint validation (`!will_validate`), so the runtime decides `willValidate` here.
@@ -866,6 +867,9 @@ fn validity_cached(store: &DocumentStore, id: NodeId, cache: &FormCache) -> u32 
             };
             if missing {
                 flags |= VALUE_MISSING;
+            }
+            if kind == "number" && store.control_state(id).is_some_and(|state| state.bad_input) {
+                flags |= BAD_INPUT;
             }
             if value.is_empty() || kind == "file" {
                 return flags;
