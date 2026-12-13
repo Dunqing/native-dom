@@ -578,6 +578,25 @@ it("starts CSS animations and transitions without a style read", async () => {
   window.close();
 });
 
+it("starts an inline transition in a document nothing styled yet", async () => {
+  // The first inline write that mentions a transition styles the document, so the change
+  // after it has a style to transition from, as in Chromium.
+  const window = new Window({ width: 800, height: 600 });
+  const { document } = window;
+  const element = document.createElement("div");
+  document.body.append(element);
+  const log: string[] = [];
+  element.addEventListener("transitionend", (event) =>
+    log.push(`${(event as Event & { propertyName: string }).propertyName}`)
+  );
+  await sleep(30);
+  element.style.setProperty("transition", "opacity 50ms linear");
+  element.style.opacity = "0";
+  await sleep(250);
+  expect(log).toEqual(["opacity"]);
+  window.close();
+});
+
 it("starts CSS transitions a CSSOM change causes without a style read", async () => {
   // Expected events recorded from Chromium 158 (research t251, c03 cases I and J), on real
   // timers, as frames for a change that starts nothing yet run there.

@@ -140,6 +140,7 @@ import {
 import {
   computedStyleFor,
   elementDisplay,
+  noteMayAnimate,
   noteShadowRootForStyle,
   styloCheckVisibility
 } from "../layout/rendering.js";
@@ -270,6 +271,22 @@ function createElementRareData(): ElementRareData {
     formOwnerCacheDocumentSerial: -1,
     formOwnerCache: null
   };
+}
+
+/**
+ * An inline write to `property` may start transitions or animations from now on (`all`
+ * resets the transition and animation longhands). noteMayAnimate, not a bare flag, so the
+ * document joins the CSSOM listeners and has a style to transition from.
+ */
+function noteInlineAnimationProperty(document: Document, property: string): void {
+  if (document._mayAnimate) {
+    return;
+  }
+  if (property === "all") {
+    noteMayAnimate(document);
+  } else {
+    document._noteAnimationText(property);
+  }
 }
 
 // Merges with the AriaReflectedProperties interface below.
@@ -1497,13 +1514,7 @@ export class Element extends Node {
       if (runtimeStats.enabled) {
         recordOperation("setAttribute");
       }
-      if (!document._mayAnimate) {
-        if (property === "all") {
-          document._mayAnimate = true;
-        } else {
-          document._noteAnimationText(property);
-        }
-      }
+      noteInlineAnimationProperty(document, property);
       markPendingElementStyleDirty(this);
       (this.#rare ??= createElementRareData()).dirtyStyle = true;
       document._bumpMutationVersion(false, false);
@@ -1527,6 +1538,8 @@ export class Element extends Node {
       const parentId = document._links.read(id, LINK_PARENT);
       const connected = parentId === null ? false : this.isConnected;
       if (connected || parentId === null) {
+        // Before the write, so a document never styled gets a style to transition from.
+        noteInlineAnimationProperty(document, property);
         const result = stylo.setPropertyDeferred(
           unwrapNativeDocument(document._native),
           id,
@@ -1542,7 +1555,7 @@ export class Element extends Node {
           recordOperation("setAttribute");
         }
         if (result === 2 && !document._mayAnimate) {
-          document._mayAnimate = true;
+          noteMayAnimate(document);
         }
         const rare = (this.#rare ??= createElementRareData());
         if (!rare.dirtyStyle) {
@@ -1563,6 +1576,7 @@ export class Element extends Node {
       }
       return -1;
     }
+    noteInlineAnimationProperty(document, property);
     const result = stylo.setPropertyOnElement(
       unwrapNativeDocument(document._native),
       id,
@@ -1582,7 +1596,7 @@ export class Element extends Node {
       recordOperation("setAttribute");
     }
     if (result === 2 && !document._mayAnimate) {
-      document._mayAnimate = true;
+      noteMayAnimate(document);
     }
     const connected = this.isConnected;
     document._bumpMutationVersion(
