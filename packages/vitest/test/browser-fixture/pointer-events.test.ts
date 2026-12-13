@@ -22,6 +22,57 @@ function recordPresses() {
   return log;
 }
 
+test("clicking iframe contents blurs the parent and dispatches the click only in the child", async () => {
+  document.body.innerHTML = "<div></div>";
+  const shadow = document.querySelector("div")!.attachShadow({ mode: "open" });
+  const frame = document.createElement("iframe");
+  shadow.append(frame);
+  const child = frame.contentWindow!;
+  const events: string[] = [];
+  const controller = new AbortController();
+  try {
+    for (const [name, target] of [
+      ["parent", window],
+      ["frame", frame],
+      ["child", child]
+    ] as const) {
+      for (const type of [
+        "pointerdown",
+        "mousedown",
+        "blur",
+        "focus",
+        "pointerup",
+        "mouseup",
+        "click"
+      ]) {
+        target.addEventListener(type, () => events.push(`${name} ${type}`), {
+          signal: controller.signal
+        });
+      }
+    }
+    await userEvent.click(frame);
+    expect(shadow.activeElement).toBe(frame);
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.focus();
+    button.remove();
+    expect(events).toEqual([
+      "child pointerdown",
+      "child mousedown",
+      "parent blur",
+      "child focus",
+      "child pointerup",
+      "child mouseup",
+      "child click",
+      "child blur",
+      "parent focus"
+    ]);
+  } finally {
+    controller.abort();
+    frame.remove();
+  }
+});
+
 layoutTest("a press or release whose target was removed hit-tests again", async () => {
   // The pressed element removed by its mousedown handler: the release goes to what's
   // there now, and there's no click.

@@ -47,6 +47,12 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   characters of snapshots per document the oldest steps go, so a large editing host
   keeps a few steps rather than 1000 copies of itself (a native-dom memory limit, not
   Chromium's).
+- Focusing an iframe through shadow roots updates the active element in each root
+  before the parent window blurs and the child window receives focus. In Chromium
+  151, calling `iframe.focus()` also fires focus events on the element. A mouse
+  press inside the child document instead delivers the press and click there.
+  Browser mode hit-tests one frame using its content box. Nested frames, transforms
+  and pointer capture across documents still need separate coverage.
 - Tab: positive `tabindex` ascending, then tree order, per focus scope (shadow roots in
   their host's place, slots with their assigned nodes, a host that delegates focus skipped
   for its contents), rendered, enabled, non-inert elements only, one stop per radio group,

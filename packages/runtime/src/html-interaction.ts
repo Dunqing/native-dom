@@ -11,6 +11,7 @@ import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
   Element,
   HTMLElement,
+  HTMLIFrameElement,
   HTMLTextAreaElement,
   Node,
   ShadowRoot,
@@ -149,6 +150,14 @@ function focusVisibleFor(
   return !byPointer && (element.ownerDocument?._scriptFocusVisible() ?? true);
 }
 
+// Child documents start without focus. Removing the active frame also leaves its
+// parent without focus until a focusable area next takes focus (Chromium).
+export const unfocusedDocuments = new WeakSet<Document>();
+// Chromium distinguishes focusing the iframe element by script from entering
+// its child window by mouse. Both set activeElement, only the former fires
+// focus/blur events on the iframe element itself.
+const pointerFocusedFrames = new WeakSet<HTMLIFrameElement>();
+
 /** Focuses `target`, as script does or, with `byPointer`, as the user's pointer press does. */
 export function focusElement(target: Element, focusVisible?: boolean, byPointer = false): void {
   const document = target.ownerDocument;
@@ -189,6 +198,12 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     return;
   }
 
+  if (unfocusedDocuments.delete(document)) {
+    document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
+    if (document._activeElementRaw() || !isConnectedForFocus(element) || !canFocus(element)) {
+      return;
+    }
+  }
   const previous = document._activeElementRaw();
   if (previous === element) {
     return;
@@ -217,6 +232,17 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   document._setFocusVisible(focusVisibleFor(element, focusVisible, byPointer));
   document._setActiveElement(element);
   clearSequentialFocusStartingPoint(document);
+  if (element instanceof HTMLIFrameElement) {
+    if (byPointer) pointerFocusedFrames.add(element);
+    element._setWindowFocus(true);
+    if (document._activeElementRaw() !== element) {
+      return;
+    }
+    if (byPointer) {
+      updateStyleAfterFocus(document);
+      return;
+    }
+  }
   // Focus events the user agent fires are trusted, as in Chromium.
   element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));
   // A focus handler that moved focus elsewhere skips focusin, as in Chromium.
@@ -410,7 +436,7 @@ export function blurRemovedFocus(node: Node): boolean {
   }
   // Tab goes on from where the focused element was.
   setSequentialFocusStartingPoint(documentActiveElement(node as Element), true);
-  blurFocusedElement(focused, null);
+  blurFocusedElement(focused, null, true);
   return true;
 }
 
@@ -500,19 +526,42 @@ export function blurRemovedFocusInChildren(parent: Node): void {
   // The child of `parent` the focused element is in; `parent`'s own shadow tree stays.
   for (let current: Node | null = focused; current;) {
     if (current.parentNode === parent) {
-      blurFocusedElement(focused, null);
+      blurFocusedElement(focused, null, true);
       return;
     }
     current = current instanceof ShadowRoot ? current.host : current.parentNode;
   }
 }
 
-function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
+function blurFocusedElement(
+  element: Element,
+  relatedTarget: Element | null,
+  removing = false
+): void {
   // Focus moving to another element updates styles once it moved (focusElement).
   const moving = relatedTarget !== null;
   // A text control the user edited fires change as it loses focus, before blur.
   commitPendingChange(element);
-  element.ownerDocument?._setActiveElement(null);
+  if (element instanceof HTMLIFrameElement && pointerFocusedFrames.delete(element)) {
+    element.ownerDocument?._setActiveElement(null);
+    if (removing && element.ownerDocument) unfocusedDocuments.add(element.ownerDocument);
+    element._setWindowFocus(false, removing);
+    if (!moving && element.ownerDocument) updateStyleAfterFocus(element.ownerDocument);
+    return;
+  }
+  if (removing && element instanceof HTMLIFrameElement && element.ownerDocument) {
+    element.ownerDocument._setActiveElement(null);
+    unfocusedDocuments.add(element.ownerDocument);
+    element._setWindowFocus(false, true);
+  } else {
+    if (element instanceof HTMLIFrameElement) {
+      element._setWindowFocus(false);
+      if (element.ownerDocument?._activeElementRaw() !== element) {
+        return;
+      }
+    }
+    element.ownerDocument?._setActiveElement(null);
+  }
   // Chromium's <button>, checkbox and radio stop being :active as they lose focus.
   blurActive(element);
   element.dispatchEvent(trustedEvent(new FocusEvent("blur", { composed: true, relatedTarget })));

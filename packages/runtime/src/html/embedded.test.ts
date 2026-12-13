@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { HTMLElement, HTMLImageElement, Window } from "../index.js";
+import { HTMLElement, HTMLIFrameElement, HTMLImageElement, Window } from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 
 it("reports invalid iframe sandbox flags once", () => {
@@ -11,6 +11,100 @@ it("reports invalid iframe sandbox flags once", () => {
   expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toBe(
     "Error while parsing the 'sandbox' attribute: 'invalid' is an invalid sandbox flag.\n"
   );
+});
+
+it("moves window focus before the iframe's own events through nested shadow roots", () => {
+  const window = new Window();
+  const { document } = window;
+  const outer = document.createElement("div");
+  const outerRoot = outer.attachShadow({ mode: "open" });
+  const inner = document.createElement("div");
+  const innerRoot = inner.attachShadow({ mode: "open" });
+  const frame = document.createElement("iframe") as HTMLIFrameElement;
+  innerRoot.append(frame);
+  outerRoot.append(inner);
+  document.body.append(outer);
+
+  const log: string[] = [];
+  for (const [name, target] of [
+    ["parent", window],
+    ["child", frame.contentWindow!],
+    ["frame", frame]
+  ] as const) {
+    for (const type of ["focus", "blur", "focusin", "focusout"]) {
+      target.addEventListener(type, (event) => {
+        if (event.target === target) {
+          log.push(`${name} ${type}`);
+        }
+      });
+    }
+  }
+  window.addEventListener("blur", (event) => {
+    log.push(
+      [
+        event.constructor.name,
+        event.isTrusted,
+        event.composed,
+        document.activeElement === outer,
+        outerRoot.activeElement === inner,
+        innerRoot.activeElement === frame
+      ].join(" ")
+    );
+  });
+  frame.focus();
+  frame.focus();
+  frame.blur();
+  frame.blur();
+  expect(log).toEqual([
+    "parent blur",
+    "Event true false true true true",
+    "child focus",
+    "frame focus",
+    "frame focusin",
+    "child blur",
+    "parent focus",
+    "frame blur",
+    "frame focusout"
+  ]);
+});
+
+it("defers parent window focus after a focused iframe is removed", () => {
+  const window = new Window();
+  const { document } = window;
+  const frame = document.createElement("iframe") as HTMLIFrameElement;
+  document.body.append(frame);
+  const child = frame.contentWindow!;
+  expect(child.document.hasFocus()).toBe(false);
+  frame.focus();
+  expect(child.document.hasFocus()).toBe(true);
+  expect(document.hasFocus()).toBe(true);
+
+  const log: string[] = [];
+  child.addEventListener("blur", () => log.push("child blur"));
+  window.addEventListener("focus", () => log.push("parent focus"));
+  window.addEventListener("blur", () => log.push("parent blur"));
+  frame.remove();
+  expect(log).toEqual(["child blur"]);
+  expect(document.hasFocus()).toBe(false);
+  expect(child.document.hasFocus()).toBe(false);
+  document.body.append(frame);
+  expect(frame.contentWindow).not.toBe(child);
+  frame.focus();
+  expect(log).toEqual(["child blur", "parent focus", "parent blur"]);
+  expect(document.hasFocus()).toBe(true);
+  expect(frame.contentDocument!.hasFocus()).toBe(true);
+});
+
+it("does not fire focus on an iframe if window blur redirected focus", () => {
+  const window = new Window("<button></button><iframe></iframe>");
+  const button = window.document.querySelector("button") as HTMLElement;
+  const frame = window.document.querySelector("iframe") as HTMLIFrameElement;
+  const log: string[] = [];
+  window.addEventListener("blur", () => button.focus());
+  frame.addEventListener("focus", () => log.push("frame"));
+  frame.focus();
+  expect(window.document.activeElement).toBe(button);
+  expect(log).toEqual([]);
 });
 
 it("supports basic image elements", () => {

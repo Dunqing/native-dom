@@ -102,6 +102,7 @@ const firstConnected = (chain: Element[]): Element | null =>
 interface Point {
   x: number;
   y: number;
+  frame?: HTMLIFrameElement;
 }
 
 // Without the layout feature (this repository's gate binding) nothing has a box, so
@@ -149,7 +150,7 @@ function init(point: Point, extra: Record<string, unknown> = {}) {
     bubbles: true,
     cancelable: true,
     composed: true,
-    view: w.window ?? w,
+    view: point.frame?.contentWindow ?? w.window ?? w,
     clientX: x,
     clientY: y,
     screenX: x,
@@ -166,7 +167,7 @@ function pointerInit(point: Point, extra: Record<string, unknown> = {}) {
     bubbles: true,
     cancelable: true,
     composed: true,
-    view: w.window ?? w,
+    view: point.frame?.contentWindow ?? w.window ?? w,
     clientX: point.x,
     clientY: point.y,
     screenX: point.x,
@@ -330,6 +331,25 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
   return next;
 }
 
+// A hit inside an iframe goes to its document. Its parent sees the frame take
+// focus, but pointerdown, mouseup and click don't cross the document boundary.
+// Test the contents afresh on release, as the press may have changed them.
+function frameHit(frame: HTMLIFrameElement, point: Point) {
+  const doc = frame.contentDocument;
+  if (!doc) return null;
+  let x = 0;
+  let y = 0;
+  if (hasLayout(frame.ownerDocument)) {
+    const rect = frame.getBoundingClientRect();
+    x = point.x - rect.left - frame.clientLeft;
+    y = point.y - rect.top - frame.clientTop;
+    // The border belongs to the iframe element itself.
+    if (x < 0 || y < 0 || x >= frame.clientWidth || y >= frame.clientHeight) return null;
+  }
+  const target = deepElementFromPoint(doc, x, y) ?? doc.body ?? doc.documentElement;
+  return { target, point: { x, y, frame } };
+}
+
 /**
  * Moves the mouse to `point` over `target`, firing boundary events when it changes.
  * `mouseOnly` leaves out the pointer events, for the mouse events Chromium sends after
@@ -345,9 +365,13 @@ export function moveTo(target: Element, point: Point, mouseOnly = false) {
     fire(locked, "mousemove", init(at, movement), false);
     return;
   }
-  const at = enter(target, point, mouseOnly);
+  let at = enter(target, point, mouseOnly);
   position = point;
   const movement = movementTo(point);
+  if (at.localName === "iframe" && !captureTarget) {
+    const hit = frameHit(at as HTMLIFrameElement, point);
+    if (hit) ({ target: at, point } = hit);
+  }
   const chain = ancestors(at);
   if (!mouseOnly) fire(at, "pointermove", pointerInit(point, movement), true);
   if (mouseHeldBack) return;
@@ -363,7 +387,12 @@ function pressTarget(target: Element, point: Point): { target: Element; point: P
   if (locked) return { target: locked, point: position ?? { x: 0, y: 0 } };
   const hit = hitAgain(target, point);
   if (position?.x !== point.x || position?.y !== point.y) moveTo(hit, point);
-  return { target: enter(hit, point), point };
+  const at = enter(hit, point);
+  if (at.localName === "iframe" && !captureTarget) {
+    const inner = frameHit(at as HTMLIFrameElement, point);
+    if (inner) return inner;
+  }
+  return { target: at, point };
 }
 
 const FOCUSABLE =
@@ -374,8 +403,10 @@ const FOCUSABLE =
  * user's input, which Chromium's :focus-visible heuristics, close requests (Escape) and
  * popover light dismiss follow.
  */
-export function userInputHook(): ((input: Record<string, unknown>) => unknown) | undefined {
-  const ndWindow = w.document?._associatedWindow;
+export function userInputHook(
+  document = w.document
+): ((input: Record<string, unknown>) => unknown) | undefined {
+  const ndWindow = document?._associatedWindow;
   const hook = ndWindow?.[Symbol.for("nativeDom.userInput")];
   return typeof hook === "function" ? hook.bind(ndWindow) : undefined;
 }
@@ -387,7 +418,7 @@ const pressFocusable = (el: Element) =>
 
 export function focusForPress(target: Element) {
   const focus = ancestors(target).find(pressFocusable) ?? null;
-  userInputHook()?.({ type: "press", focus, target });
+  userInputHook(target.ownerDocument)?.({ type: "press", focus, target });
 }
 
 const buttonBit = (button: number) =>
@@ -424,9 +455,9 @@ const keepsSelection = (el: Element) => el.matches("button, select, a[href], are
 
 function placeCaret(target: Element, clickCount: number) {
   const el = target as any;
-  const selection = w.document.getSelection?.();
+  const selection = target.ownerDocument.getSelection?.();
   if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
-    if (w.document.activeElement !== el) return;
+    if (target.ownerDocument.activeElement !== el) return;
     const value: string = el.value;
     const end = value.length;
     const start = clickCount % 3 === 0 ? 0 : clickCount % 3 === 2 ? wordStart(value, end) : end;
@@ -445,7 +476,7 @@ function placeCaret(target: Element, clickCount: number) {
     return;
   }
   if (!selection || ancestors(target).some(keepsSelection)) return;
-  if (w.getComputedStyle?.(target)?.userSelect === "none") return;
+  if (target.ownerDocument.defaultView?.getComputedStyle(target).userSelect === "none") return;
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
     return;
@@ -479,7 +510,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
   mouseHeldBack = !allowed;
   // Popover and dialog light dismiss follow the user's primary pointerdown and pointerup.
-  if (button === 0) userInputHook()?.({ type: "pointerdown", target });
+  if (button === 0) userInputHook(target.ownerDocument)?.({ type: "pointerdown", target });
   // A pointerdown handler that removed its target sends the mouse events to the nearest
   // ancestor still connected.
   const mouseTarget = firstConnected(chain);
@@ -487,6 +518,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const extra = { button, detail: clickCount };
   const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed && button === 0) {
+    if (point.frame) focusForPress(point.frame);
     focusForPress(mouseTarget);
     placeCaret(mouseTarget, clickCount);
   }
@@ -537,7 +569,7 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   // Any release clears :active before pointerup, as in Chromium.
   userInputHook()?.({ type: "pointerActive", target: null });
   fire(target, "pointerup", pointerInit(point, { button }), true);
-  if (button === 0) userInputHook()?.({ type: "pointerup", target });
+  if (button === 0) userInputHook(target.ownerDocument)?.({ type: "pointerup", target });
   const heldBack = mouseHeldBack;
   if (!buttonsDown) mouseHeldBack = false;
   const mouseTarget = firstConnected(chain);
