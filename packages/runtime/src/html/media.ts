@@ -401,6 +401,18 @@ export class HTMLMediaElement extends HTMLElement {
     if (!this._mediaSourceChanged()) this.dispatchEvent(mediaEvent("emptied"));
   }
 
+  /**
+   * Insertion steps (Document's `_runInsertionSteps`): a media element that innerHTML, a
+   * fragment or a clone inserted with its src or source already set has not loaded yet.
+   * A document without a browsing context loads nothing.
+   */
+  _insertionSteps(moved: boolean): void {
+    if (moved || this.#resource !== null || this.#srcObject || !this.ownerDocument?.defaultView) {
+      return;
+    }
+    this._mediaSourceChanged();
+  }
+
   _mediaSourceChanged(inserted?: HTMLSourceElement): boolean {
     const previous = this.#resource;
     const direct = getAttributeOf(this, "src");
@@ -550,6 +562,14 @@ export class HTMLVideoElement extends HTMLMediaElement {
 }
 
 export class HTMLSourceElement extends HTMLElement {
+  /** Insertion steps (Document's `_runInsertionSteps`): a new source can start its parent's load. */
+  _insertionSteps(moved: boolean): void {
+    const parent = this.parentElement;
+    if (!moved && parent instanceof HTMLMediaElement && this.ownerDocument?.defaultView) {
+      parent._mediaSourceChanged(this);
+    }
+  }
+
   get height(): number {
     return parseNonNegativeInteger(getAttributeOf(this, "height"), 0);
   }

@@ -1,5 +1,10 @@
 import { expect, it } from "vite-plus/test";
-import { type HTMLMediaElement, type HTMLSourceElement, Window } from "../index.js";
+import {
+  type HTMLMediaElement,
+  type HTMLSourceElement,
+  type HTMLTemplateElement,
+  Window
+} from "../index.js";
 
 function pcm(window: Window, frames: number, truncate = false): string {
   const bytes = new Uint8Array(54 + frames * 4);
@@ -105,6 +110,33 @@ it("holds a selected child source until load and cancels superseded loads", asyn
   } finally {
     window.URL.revokeObjectURL(first);
     window.URL.revokeObjectURL(second);
+    window.close();
+  }
+});
+
+it("loads media that innerHTML or a fragment inserts into the document", async () => {
+  const window = new Window();
+  const { document } = window;
+  const url = pcm(window, 8000);
+  try {
+    const host = document.body.appendChild(document.createElement("div"));
+    host.innerHTML = `<audio src="${url}"></audio><video><source src="${url}"></video>`;
+    const audio = host.querySelector("audio") as HTMLMediaElement;
+    const video = host.querySelector("video") as HTMLMediaElement;
+    const template = document.createElement("template") as HTMLTemplateElement;
+    template.innerHTML = `<video><source src="${url}"></video>`;
+    const fromFragment = template.content.firstElementChild as HTMLMediaElement;
+    const fragmentReady = once(fromFragment, "loadeddata");
+    document.body.append(template.content);
+    // A document without a browsing context loads nothing.
+    const inert = document.implementation.createHTMLDocument();
+    inert.body.innerHTML = `<audio src="${url}"></audio>`;
+    const inertAudio = inert.querySelector("audio") as HTMLMediaElement;
+    await Promise.all([once(audio, "loadeddata"), once(video, "loadeddata"), fragmentReady]);
+    expect([audio.duration, video.duration, fromFragment.duration]).toEqual([0.5, 0.5, 0.5]);
+    expect(inertAudio.duration).toBeNaN();
+  } finally {
+    window.URL.revokeObjectURL(url);
     window.close();
   }
 });

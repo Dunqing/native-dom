@@ -755,6 +755,22 @@ fn reports_iframes_among_a_subtrees_window_named_properties() {
 }
 
 #[test]
+fn reports_media_elements_and_their_sources_as_having_insertion_steps() {
+    let store = crate::parse_html_document(
+        "<!doctype html><html><head></head><body><video><source></video>\
+         <picture><source><img></picture><audio></audio></body></html>",
+    )
+    .unwrap();
+    let body = store.body();
+    let video = store.elements_by_tag_name("video")[0];
+    let source = store.elements_by_tag_name("source")[0];
+    let audio = store.elements_by_tag_name("audio")[0];
+    let inserted = store.inserted_nodes(body, None, None).unwrap().unwrap();
+    // A picture's source has no steps.
+    assert_eq!(inserted.step_elements, [video, source, audio]);
+}
+
+#[test]
 fn reports_inserted_elements_with_insertion_steps_in_shadow_including_tree_order() {
     let mut store = crate::parse_html_document(
         "<!doctype html><html><head></head><body><div id=a><style></style><p><link></p></div>\

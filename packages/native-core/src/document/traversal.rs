@@ -42,7 +42,14 @@ fn has_insertion_steps(element: &ElementData) -> bool {
         && (element.local_name == html5ever::local_name!("iframe")
             || element.local_name == html5ever::local_name!("link")
             || element.local_name == html5ever::local_name!("style")
-            || element.local_name == html5ever::local_name!("meta"))
+            || element.local_name == html5ever::local_name!("meta")
+            || is_html_media(element))
+}
+
+fn is_html_media(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && (element.local_name == html5ever::local_name!("audio")
+            || element.local_name == html5ever::local_name!("video"))
 }
 
 /// Whether the window's named properties include this element's `name`: the
@@ -517,7 +524,16 @@ impl DocumentStore {
                 if is_html_form(element) {
                     inserted.forms.push(id);
                 }
-                if has_insertion_steps(element) {
+                // A source's steps start its media parent's load; a picture's sources have none.
+                let media_source = element.namespace == ElementNamespace::Html
+                    && element.local_name == html5ever::local_name!("source")
+                    && node.parent.is_some_and(|parent| {
+                        matches!(
+                            self.node(parent).map(|parent| &parent.kind),
+                            Ok(NodeKind::Element(parent)) if is_html_media(parent)
+                        )
+                    });
+                if media_source || has_insertion_steps(element) {
                     inserted.step_elements.push(id);
                     // Frame elements get no browsing context (see `HTMLFrameElement`).
                     if element.local_name == html5ever::local_name!("iframe") {
