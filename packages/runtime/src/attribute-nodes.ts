@@ -782,6 +782,7 @@ export function arrayIndex(property: string): number {
 }
 
 export const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();
+export let hasAnyStoredAttributeNodes = false;
 
 /**
  * Advances whenever some element's Attr records change. The native store keeps attributes by
@@ -934,6 +935,7 @@ export function storedAttributeNodesFor(element: Element): Map<string, Attr> {
   if (!attributes) {
     attributes = new Map();
     elementAttributeNodes.set(element, attributes);
+    hasAnyStoredAttributeNodes = true;
   }
   return attributes;
 }

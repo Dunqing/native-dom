@@ -535,20 +535,11 @@ struct RuleFlags {
 impl RuleFlags {
     /// The flags of `rules`, parsed from `css`.
     fn of(css: &str, rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
-        use crate::document::link_mirror::{
-            style_mentions_pointer_events, style_mentions_visibility, SHEET_CAP_MAY_ANIMATE,
-            SHEET_CAP_MAY_HIDE, SHEET_CAP_MAY_POINTER_EVENTS,
-        };
+        use crate::document::link_mirror::{scan_style_capabilities, SHEET_CAP_MAY_ANIMATE};
         let may_animate = mentions_animation(css);
-        let mut capabilities = 0;
-        if style_mentions_visibility(css) {
-            capabilities |= SHEET_CAP_MAY_HIDE;
-        }
+        let mut capabilities = scan_style_capabilities(css);
         if may_animate || css.contains('\\') {
             capabilities |= SHEET_CAP_MAY_ANIMATE;
-        }
-        if style_mentions_pointer_events(css) {
-            capabilities |= SHEET_CAP_MAY_POINTER_EVENTS;
         }
         Self {
             relative_selectors: rules_use_has(rules, guard),

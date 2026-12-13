@@ -11,6 +11,8 @@ import {
 import { closeUnterminatedSelector, normalizeSelectorInput } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
+import { LINK_PARENT } from "../tree-links.js";
 import { htmlElementToStringTag } from "../html-state.js";
 import type { NodeId } from "../node-id.js";
 import type { notifyMutation } from "../mutation.js";
@@ -165,33 +167,50 @@ export function ensurePreInsertionValidity(
     throw hierarchyRequestError(method, "The new child element contains the parent.");
   }
   const nodeType = node.nodeType;
+  const parentDocument = (parent as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+  const parentId = (parent as unknown as { [NODE_ID]: NodeId })[NODE_ID];
   if (
     nodeType === Node.ELEMENT_NODE ||
     nodeType === Node.DOCUMENT_FRAGMENT_NODE ||
     nodeType === Node.DOCUMENT_NODE
   ) {
-    const document = nodeType === Node.DOCUMENT_NODE ? (node as Document) : node.ownerDocument;
-    const parentDocument = parentType === Node.DOCUMENT_NODE ? parent : parent.ownerDocument;
+    const document = (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+    const nodeId = (node as unknown as { [NODE_ID]: NodeId })[NODE_ID];
     if (
-      document !== null &&
       document === parentDocument &&
       !(
         nodeType === Node.ELEMENT_NODE &&
         (node as unknown as Record<symbol, ShadowRoot | undefined>)[elementShadowRootSymbol] ===
           undefined &&
-        document._links.isChildlessOutsideTemplates(node._nativeId)
+        document._links.isChildlessOutsideTemplates(nodeId)
       ) &&
-      (document._links.isHostIncludingInclusiveAncestor(node._nativeId, parent._nativeId) ??
-        document._native.hostIncludingContains(node._nativeId, parent._nativeId))
+      (document._links.isHostIncludingInclusiveAncestor(nodeId, parentId) ??
+        document._native.hostIncludingContains(nodeId, parentId))
     ) {
       throw hierarchyRequestError(method, "The new child element contains the parent.");
     }
   }
-  if (child && child.parentNode !== parent) {
-    throw new DOMException(
-      `Failed to execute '${method}' on 'Node': The node before which the new node is to be inserted is not a child of this node.`,
-      "NotFoundError"
-    );
+  if (child) {
+    const childDocument = (child as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+    const childParentId =
+      childDocument === parentDocument
+        ? parentDocument._links.read(
+            (child as unknown as { [NODE_ID]: NodeId })[NODE_ID],
+            LINK_PARENT
+          )
+        : undefined;
+    const parentMismatch =
+      childDocument !== parentDocument
+        ? true
+        : childParentId === undefined
+          ? child.parentNode !== parent
+          : childParentId !== parentId;
+    if (parentMismatch) {
+      throw new DOMException(
+        `Failed to execute '${method}' on 'Node': The node before which the new node is to be inserted is not a child of this node.`,
+        "NotFoundError"
+      );
+    }
   }
   if (
     nodeType !== Node.DOCUMENT_FRAGMENT_NODE &&

@@ -498,21 +498,16 @@ impl Declarations {
         if let Some(sheet) = &self.sheet {
             if self.in_style_rule {
                 use crate::document::link_mirror::{
-                    SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_HIDE, SHEET_CAP_MAY_POINTER_EVENTS,
+                    SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_HIDE,
+                    SHEET_CAP_MAY_OPACITY, SHEET_CAP_MAY_OVERFLOW, SHEET_CAP_MAY_POINTER_EVENTS,
                 };
                 // A declaration added through `rule.style` can affect animations or
                 // fast-path properties just as sheet text can.
                 let mut animates = false;
                 let mut caps = 0u32;
                 let existing = sheet.capabilities.get();
-                let need_all = !sheet.may_animate.get()
-                    || (existing
-                        & (SHEET_CAP_MAY_HIDE
-                            | SHEET_CAP_MAY_ANIMATE
-                            | SHEET_CAP_MAY_POINTER_EVENTS))
-                        != (SHEET_CAP_MAY_HIDE
-                            | SHEET_CAP_MAY_ANIMATE
-                            | SHEET_CAP_MAY_POINTER_EVENTS);
+                let all_bits = SHEET_CAP_ALL_STYLE_PROPS | SHEET_CAP_MAY_ANIMATE;
+                let need_all = !sheet.may_animate.get() || (existing & all_bits) != all_bits;
                 if need_all {
                     let cv_carrier = &super::carried::carrier("content-visibility")[2..];
                     let pe_carrier = &super::POINTER_EVENTS_CARRIER[2..];
@@ -527,6 +522,10 @@ impl Declarations {
                                     caps |= SHEET_CAP_MAY_HIDE;
                                 } else if name == "pointer-events" {
                                     caps |= SHEET_CAP_MAY_POINTER_EVENTS;
+                                } else if name == "opacity" {
+                                    caps |= SHEET_CAP_MAY_OPACITY;
+                                } else if name == "overflow-x" || name == "overflow-y" {
+                                    caps |= SHEET_CAP_MAY_OVERFLOW;
                                 }
                             }
                             PropertyDeclarationId::Custom(custom) => {

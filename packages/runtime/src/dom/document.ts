@@ -3058,7 +3058,7 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("customElementCheckCalls");
     }
-    if (this._withoutBrowsingContext) {
+    if (!customElementsDefined() || this._withoutBrowsingContext) {
       return false;
     }
     const registry = this._associatedWindow.customElements;

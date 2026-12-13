@@ -33,11 +33,16 @@ export const FLAG_IS_ACTIVATION_TAG = 1 << 9;
 export const FLAG_IS_FIELDSET = 1 << 10;
 export const FLAG_MAY_AFFECT_VISIBILITY = 1 << 11;
 export const FLAG_MAY_AFFECT_POINTER_EVENTS = 1 << 12;
+export const FLAG_MAY_AFFECT_OPACITY = 1 << 13;
+export const FLAG_MAY_AFFECT_OVERFLOW = 1 << 14;
+export const FLAG_UA_DISPLAY_BLOCK = 1 << 15;
 
 export const SHEET_CAP_MAY_HIDE = 1 << 0;
 export const SHEET_CAP_MAY_ANIMATE = 1 << 1;
 export const SHEET_CAP_MAY_POINTER_EVENTS = 1 << 2;
 export const SHEET_CAP_SYNCED = 1 << 3;
+export const SHEET_CAP_MAY_OPACITY = 1 << 4;
+export const SHEET_CAP_MAY_OVERFLOW = 1 << 5;
 
 const STATUS_MAY_HAVE_CHECKED = 0;
 const STATUS_MAY_HAVE_EVENT_HANDLERS = 1;

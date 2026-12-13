@@ -1,10 +1,15 @@
 import {
+  FLAG_MAY_AFFECT_OPACITY,
+  FLAG_MAY_AFFECT_OVERFLOW,
   FLAG_MAY_AFFECT_POINTER_EVENTS,
   FLAG_MAY_AFFECT_VISIBILITY,
   FLAG_NODE_TYPE_MASK,
+  FLAG_UA_DISPLAY_BLOCK,
   LINK_PARENT,
   SHEET_CAP_MAY_ANIMATE,
   SHEET_CAP_MAY_HIDE,
+  SHEET_CAP_MAY_OPACITY,
+  SHEET_CAP_MAY_OVERFLOW,
   SHEET_CAP_MAY_POINTER_EVENTS,
   SHEET_CAP_SYNCED
 } from "../tree-links.js";
@@ -1307,6 +1312,64 @@ export function sheetlessIsRendered(element: Element): boolean | null {
  * family (animation/transition, visibility, pointer-events). Returns `null` to fall back.
  */
 export function sheetlessComputedValue(element: Element, property: string): string | null {
+  if (property === "display") {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_HIDE) !== 0) {
+      return null;
+    }
+    const links = document._links;
+    const id = (element as unknown as { [NODE_ID]: number })[NODE_ID];
+    const flags = links.flags(id);
+    if (
+      flags === undefined ||
+      (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY)) !== FLAG_UA_DISPLAY_BLOCK
+    ) {
+      return null;
+    }
+    const parent = links.read(id, LINK_PARENT);
+    if (parent === undefined || parent === null) {
+      return null;
+    }
+    const parentFlags = links.flags(parent);
+    if (parentFlags === undefined || (parentFlags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "block" : null;
+  }
+  if (property === "opacity") {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_OPACITY) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_OPACITY) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "1" : null;
+  }
+  if (property === "overflow" || property === "overflow-x" || property === "overflow-y") {
+    const document = element.ownerDocument;
+    if (!document) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_OVERFLOW) !== 0) {
+      return null;
+    }
+    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+    if (flags === undefined || (flags & FLAG_MAY_AFFECT_OVERFLOW) !== 0) {
+      return null;
+    }
+    return element.isConnected ? "visible" : null;
+  }
   if (property === "pointer-events") {
     const document = element.ownerDocument;
     if (!document || (mediaDeviceOf(document.defaultView) & 8) !== 0) {

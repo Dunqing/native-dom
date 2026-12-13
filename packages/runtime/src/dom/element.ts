@@ -10,6 +10,7 @@ import {
   detachStoredAttributeNode,
   detachStoredAttributeNodesByName,
   elementAttributeNodes,
+  hasAnyStoredAttributeNodes,
   inferredAttributeNamespace,
   NamedNodeMap,
   normalizeAttributeNamespace,
@@ -1092,13 +1093,17 @@ export class Element extends Node {
     const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
     const shouldSyncWindowName =
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
-    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
-    const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
+    const document = this[NODE_DOCUMENT];
+    const hasObservers = hasMutationObservers(document);
+    const hasCustomElements = document._hasCustomElementDefinitions();
     // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
     // which needs the old value; the definition is on the element, so no lookup by name.
     const customElementReacts =
       hasCustomElements && customElementReactsToAttribute(this, normalizedName);
-    if (!suppressedAttributeNodeSync.has(this)) {
+    if (
+      (hasAnyStoredAttributeNodes || normalizedName.charCodeAt(0) === 120) &&
+      !suppressedAttributeNodeSync.has(this)
+    ) {
       const inferredNamespace = inferredAttributeNamespace(normalizedName);
       if (inferredNamespace !== null || elementAttributeNodes.has(this)) {
         setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
@@ -1116,26 +1121,29 @@ export class Element extends Node {
       const connected = !deferred && this.isConnected;
       if (deferred) {
         setPendingElementAttribute(this, normalizedName, stringValue);
-        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        if (normalizedName === "style") {
+          this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        }
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
-        this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
+        document._bumpMutationVersion(false, false);
         runAttributeChangeSteps(this, normalizedName);
         return;
       }
       flushPendingElementInit(this);
-      this[NODE_DOCUMENT]._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
-      this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
+      if (normalizedName === "style") {
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      }
       // An element without a parent (one with children, which doesn't defer) isn't rendered;
       // the mirror says so without the napi call behind getRootNode().
-      this[NODE_DOCUMENT]._bumpMutationVersion(
+      document._bumpMutationVersion(
         styleRelevantAttribute(normalizedName, this) &&
-          (connected ||
-            (this._parentId() !== null && this[NODE_DOCUMENT]._isRenderedForStyle(this))),
+          (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
         false
       );
       runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncWindowName && (connected || this.isConnected)) {
-        this[NODE_DOCUMENT]._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -1152,15 +1160,17 @@ export class Element extends Node {
       customElementReacts || mutationPlan?.needsOldValue
         ? getAttributeOf(this, normalizedName)
         : null;
-    this[NODE_DOCUMENT]._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
-    this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-    this[NODE_DOCUMENT]._bumpMutationVersion(
-      styleRelevantAttribute(normalizedName, this) && this[NODE_DOCUMENT]._isRenderedForStyle(this),
+    document._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
+    if (normalizedName === "style") {
+      this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+    }
+    document._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this) && document._isRenderedForStyle(this),
       false
     );
     runAttributeChangeSteps(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
-      this[NODE_DOCUMENT]._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
     }
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
@@ -1211,7 +1221,7 @@ export class Element extends Node {
     if (
       this[PENDING_INIT] !== null ||
       hasMutationObservers(document) ||
-      elementAttributeNodes.has(this) ||
+      (hasAnyStoredAttributeNodes && elementAttributeNodes.has(this)) ||
       (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style")) ||
       this._isIsolated()
     ) {

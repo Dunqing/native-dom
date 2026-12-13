@@ -114,12 +114,12 @@ let nodeMovingWithFocus: Node | null = null;
  * moveBefore(). Returns whether it did, since the listeners can change the tree.
  */
 function blurMovedFocus(node: Node): boolean {
-  if (node === nodeMovingWithFocus || node.parentNode === null) {
+  if (node === nodeMovingWithFocus || node._parentId() === null) {
     return false;
   }
   // A moved active element stops being :active as a removed one does.
   removeActive(node);
-  return (node.ownerDocument?._activeElementRaw() ?? null) !== null && blurRemovedFocus(node);
+  return node[NODE_DOCUMENT]._activeElementRaw() !== null && blurRemovedFocus(node);
 }
 
 function nodeTypeFromHashName(name: string): number {
@@ -932,19 +932,26 @@ export class Node extends EventTarget {
     }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
+    const document = this[NODE_DOCUMENT];
     if (referenceNode) {
       this.#assertSameDocument(referenceNode);
-      if (referenceNode.parentNode !== this) {
+      const refParentId = document._links.read(
+        (referenceNode as unknown as { [NODE_ID]: NodeId })[NODE_ID],
+        LINK_PARENT
+      );
+      if (
+        refParentId === undefined
+          ? referenceNode.parentNode !== this
+          : refParentId !== this[NODE_ID]
+      ) {
         throw new DOMException(
           "Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node.",
           "NotFoundError"
         );
       }
     }
-    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
-    const hasCustomElements =
-      this[NODE_DOCUMENT]._mayRunCustomElementReactions() ||
-      child[NODE_DOCUMENT]._mayRunCustomElementReactions();
+    const hasObservers = hasMutationObservers(document);
+    const hasCustomElements = document._mayRunCustomElementReactions();
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
         const connected = this.isConnected;
@@ -1001,10 +1008,10 @@ export class Node extends EventTarget {
       const insertedPendingInit = insertBeforePendingElementInit(this, child, referenceNode);
       if (!insertedPendingInit) {
         flushPendingElementInit(child);
-        uncheckedRadios = this[NODE_DOCUMENT]._native.insertBefore(
+        uncheckedRadios = document._native.insertBefore(
           this[NODE_ID],
-          child._nativeId,
-          referenceNode?._nativeId ?? null
+          (child as unknown as { [NODE_ID]: NodeId })[NODE_ID],
+          referenceNode ? (referenceNode as unknown as { [NODE_ID]: NodeId })[NODE_ID] : null
         );
       }
       this.#runInsertionSteps(
