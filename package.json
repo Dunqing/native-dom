@@ -25,7 +25,7 @@
     "release:native-core:sync": "vp run --filter @native-dom/native-core version && cargo check -p native_dom_native_core",
     "pack:js:check": "vp exec --filter @native-dom/runtime -- vp pack src/index.ts src/register.ts src/internal.ts --no-write --no-clean && vp exec --filter @native-dom/vitest -- vp pack src/index.ts src/reset.ts src/config.ts src/internal.ts --no-write --no-clean && vp exec --filter @native-dom/vitest -- vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/fetch-ahead.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser --no-write --no-clean && vp exec --filter vitest-environment-native-dom -- vp pack src/index.ts --no-write --no-clean && vp exec --filter @native-dom/jest-environment -- vp pack src/index.ts --no-write --no-clean",
     "staged": "vp staged",
-    "test": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter './packages/*' test",
+    "test": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/runtime --filter @native-dom/vitest build && vp run --filter './packages/*' test",
     "test:consumer": "vp run --filter @native-dom/bench test:consumer",
     "test:published": "node scripts/smoke-published.mjs",
     "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
