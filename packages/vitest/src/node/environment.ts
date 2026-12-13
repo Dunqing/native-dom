@@ -10,6 +10,7 @@ import {
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
+import { watchRealmRetention } from "./realm-retention.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
 import {
@@ -552,6 +553,8 @@ export const environment: Environment = {
           Object.defineProperty(global, key, { ...own, writable: true });
         }
       }
+    const retention = managed && options?.["@native-dom/vitest/retention"];
+    const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {
       getVmContext: () => context,
       async teardown() {
@@ -567,6 +570,7 @@ export const environment: Environment = {
           } finally {
             // After the realm's VM teardown, so less of it is still reachable when the
             // mark-compact the notification brings starts, and even if the teardown failed.
+            report?.();
             finish(global);
           }
         }

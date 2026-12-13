@@ -176,18 +176,23 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private sendNext() {
     const job = this.batch!;
     const { environment, files } = job.context;
+    const file = files[this.next++]!;
+    const options: Record<string, unknown> = {
+      ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
+      "@native-dom/vitest/realmPool": true
+    };
+    if (process.env.NATIVE_DOM_VITEST_RETENTION === "1") {
+      options["@native-dom/vitest/retention"] = {
+        file: file.filepath,
+        root: this.options.project.config.root
+      };
+    }
     this.child.send({
       ...job,
       context: {
         ...job.context,
-        files: [files[this.next++]!],
-        environment: {
-          ...environment,
-          options: {
-            ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
-            "@native-dom/vitest/realmPool": true
-          }
-        }
+        files: [file],
+        environment: { ...environment, options }
       }
     });
   }

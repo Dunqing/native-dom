@@ -67,6 +67,38 @@ found additional roots in process-wide dependency hooks. The pool keeps per-file
 exports, process listeners and DOM subclasses intact. The lifetime study's diagnostic
 patches changed observable behavior.
 
+### Retention diagnostic
+
+With [the retention flag](../../packages/vitest/README.md#finding-references-to-finished-realms),
+the managed pool passes the dispatched file and project root with the environment
+options. Only that file's `setupVM` installs the diagnostic, after successful
+environment setup. It checks references after window and VM disposal, even on a
+teardown error, before Vitest closes its module runner. This is a point-in-time
+observation, not a liveness test. There is no GC, finalizer, heap snapshot, IPC
+interception or change to worker retirement. Vitest's `detectAsyncLeaks` tracks
+async resources; a process listener or function stored on a shared object needn't
+keep the event loop alive at all.
+
+`realm-retention.ts` checks for the fresh realm's `Function.prototype` in a short
+prototype walk, skipping proxies. The connection is the prototype chain itself;
+it doesn't establish the function's creation site. The observer holds the
+prototype and callbacks weakly. On `newListener` it records bounded registration
+metadata, not errors or stack objects. At teardown it removes only its own
+observer, checks raw listeners (including the data property on `once` wrappers)
+and groups those still connected to this file. Earlier realms aren't counted
+again. At most 256 string-event registrations are traced per file, with up to
+100 frames per stack and six package names. Asynchronous imports, optimized
+bundles and callbacks registered at multiple sites can obscure attribution.
+
+The [lifetime observations](https://github.com/Dunqing/native-dom/blob/634fda13a/research/realm-balanced/FINDINGS.md) motivated
+checking own property descriptors of `process.cwd`, `chdir`, `emit`, `reallyExit`,
+`fs.close`, `closeSync` and the `graceful-fs.queue` symbol on `fs`. This doesn't
+invoke getters or infer ownership of a wrapper from another changed property.
+It misses closures behind host functions, replaced prototypes, nested objects,
+module caches, other shared properties and references added after teardown.
+The observer is itself visible to code inspecting process listeners. Its output
+is best effort, never a reason to fail a file or suppress a teardown error.
+
 ## Pool compatibility
 
 On Node 24.19.0 with Vitest 5.1.2, VueUse's four `useDateFormat` timezone tests
