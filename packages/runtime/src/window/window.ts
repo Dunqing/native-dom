@@ -120,6 +120,7 @@ import {
   keyboardActive,
   pointerActivePress,
   pointerActiveRelease,
+  pointerHover,
   spaceActivates
 } from "../events/active-state.js";
 import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
@@ -1345,6 +1346,7 @@ export class Window extends EventTarget {
    * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done). And a
    * pointer's pending capture before each of its events ("pointerCapture", with `release`
    * after pointerup), returning which capture events to fire (events/pointer-capture.ts).
+   * The mouse target for `:hover` ("pointerHover", null on reset).
    * And `:active` (events/active-state.ts): a pointer button pressed over `target`
    * ("pointerActive"; `target` null for a release), and Space's keydown and keyup default
    * actions on the focused element ("keyActive", returning whether Space activates it).
@@ -1362,10 +1364,12 @@ export class Window extends EventTarget {
       | { type: "tab"; shift: boolean }
       | { type: "clipboard"; command: ClipboardCommand }
       | { type: "pointerCapture"; pointerId: number; release?: boolean }
+      | { type: "pointerHover"; target: Element | null }
       | { type: "pointerActive"; target: Element | null }
       | { type: "keyActive"; target: Element; active: boolean }
   ): boolean | "canceled" | void | Promise<void> | PointerCaptureChange {
     const document = this.document;
+    if (input.type === "pointerHover") return pointerHover(input.target);
     if (input.type === "pointerActive") {
       if (input.target) pointerActivePress(input.target);
       else pointerActiveRelease(document);

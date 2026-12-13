@@ -340,6 +340,14 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// The hover chain, shared by DOM selectors and computed styles.
+    #[napi]
+    pub fn set_selector_hover(&mut self, ids: Vec<i64>) -> Result<()> {
+        let hover = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
+        self.store.set_selector_hover(hover);
+        Ok(())
+    }
+
     /// Sets the is value of a customized built-in element, which serialization
     /// writes as an `is` attribute when the element has none.
     #[napi]

@@ -54,6 +54,7 @@ export function onResetPointer(reset: () => void) {
 
 export function resetPointer() {
   for (const reset of resets) reset();
+  if (hovered) userInputHook()?.({ type: "pointerHover", target: null });
   hovered = null;
   hoveredChain = [];
   position = null;
@@ -274,10 +275,13 @@ function captureChange(release = false): CaptureChange | null {
 function enter(target: Element, point: Point, mouseOnly = false, button = -1): Element {
   const capture = mouseOnly ? null : captureChange();
   if (!mouseOnly) captureTarget = capture?.target ?? null;
+  const next = capture?.target ?? target;
+  // Chromium updates :hover before even the old target's pointerout. A node
+  // removed and reinserted since the last move may have lost its :hover.
+  userInputHook()?.({ type: "pointerHover", target: next });
   if (capture?.lost) {
     fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
   }
-  const next = capture?.target ?? target;
   // Once the hovered element is removed, its nearest connected ancestor counts from: the
   // relatedTarget, with no out event of its own (Chromium).
   const removed = hovered !== null && !hovered.isConnected;
@@ -504,6 +508,7 @@ export function cancelPointerForDrag() {
   buttonsDown = 0;
   pressedTarget = null;
   mouseHeldBack = false;
+  if (hovered) userInputHook()?.({ type: "pointerHover", target: null });
   hovered = null;
   hoveredChain = [];
   if (!target) return;
@@ -543,6 +548,8 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   // The implicit capture release after the last button's pointerup.
   const capture = buttonsDown ? null : captureChange(true);
   if (capture?.lost) {
+    if (!lockedTarget())
+      userInputHook()?.({ type: "pointerHover", target: hitAgain(under, point) });
     fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
   }
   // No click when the pointerdown target is gone; with the pointer captured at pointerup,

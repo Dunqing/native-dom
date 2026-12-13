@@ -173,6 +173,9 @@ pub(super) fn element_state(
     if store.selector_active_matches(id) {
         state |= ElementState::ACTIVE;
     }
+    if store.selector_hover_matches(id) {
+        state |= ElementState::HOVER;
+    }
     // `:target` is a state, so a fragment change restyles the old and new targets.
     if store.selector_target_matches(id) {
         state |= ElementState::URLTARGET;
