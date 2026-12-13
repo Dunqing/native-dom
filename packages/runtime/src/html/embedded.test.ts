@@ -113,6 +113,94 @@ it("focuses an element in an iframe that lost focus while another element was fo
   expect(child.activeElement?.id).toBe("b");
 });
 
+it("moves the parent's focus to the iframe when script focuses an element inside it", () => {
+  const window = new Window("<button></button><iframe></iframe>");
+  const { document } = window;
+  const button = document.querySelector("button") as HTMLElement;
+  const frame = document.querySelector("iframe") as HTMLIFrameElement;
+  const child = frame.contentDocument!;
+  child.body.innerHTML = "<input>";
+  const input = child.querySelector("input") as HTMLElement;
+  const log: string[] = [];
+  for (const [name, target] of [
+    ["parent", window],
+    ["child", frame.contentWindow!],
+    ["frame", frame],
+    ["button", button],
+    ["input", input]
+  ] as const) {
+    for (const type of ["focus", "blur", "focusin", "focusout"]) {
+      target.addEventListener(type, (event) => {
+        if (event.target === target) {
+          const related = (event as unknown as { relatedTarget: Element | null }).relatedTarget;
+          log.push(`${name} ${type}${related ? " from or to " + related.localName : ""}`);
+        }
+      });
+    }
+  }
+  button.focus();
+  log.length = 0;
+
+  input.focus();
+  expect(log).toEqual([
+    "button blur",
+    "button focusout",
+    "parent blur",
+    "child focus",
+    "input focus",
+    "input focusin"
+  ]);
+  expect(document.activeElement).toBe(frame);
+  expect(child.activeElement).toBe(input);
+  expect(document.hasFocus()).toBe(true);
+  expect(child.hasFocus()).toBe(true);
+  expect(button.matches(":focus")).toBe(false);
+
+  log.length = 0;
+  button.focus();
+  expect(log).toEqual(["child blur", "parent focus", "button focus", "button focusin"]);
+  expect(document.activeElement).toBe(button);
+  expect(child.hasFocus()).toBe(false);
+});
+
+it("enters an outer frame first when script focuses an element in a nested frame", () => {
+  const window = new Window("<button></button><iframe></iframe>");
+  const { document } = window;
+  const button = document.querySelector("button") as HTMLElement;
+  const outer = document.querySelector("iframe") as HTMLIFrameElement;
+  const middle = outer.contentDocument!;
+  middle.body.innerHTML = "<iframe></iframe>";
+  const inner = middle.querySelector("iframe") as HTMLIFrameElement;
+  inner.contentDocument!.body.innerHTML = "<input>";
+  const input = inner.contentDocument!.querySelector("input") as HTMLElement;
+  button.focus();
+
+  input.focus();
+  expect(document.activeElement).toBe(outer);
+  expect(middle.activeElement).toBe(inner);
+  expect(inner.contentDocument!.activeElement).toBe(input);
+  expect(middle.hasFocus()).toBe(true);
+  expect(inner.contentDocument!.hasFocus()).toBe(true);
+});
+
+it("keeps focus in the parent when its blur handler moves focus there", () => {
+  const window = new Window("<button id=a></button><button id=b></button><iframe></iframe>");
+  const { document } = window;
+  const a = document.getElementById("a") as HTMLElement;
+  const b = document.getElementById("b") as HTMLElement;
+  const frame = document.querySelector("iframe") as HTMLIFrameElement;
+  const child = frame.contentDocument!;
+  child.body.innerHTML = "<input>";
+  const input = child.querySelector("input") as HTMLElement;
+  a.focus();
+  a.addEventListener("blur", () => b.focus(), { once: true });
+
+  input.focus();
+  expect(document.activeElement).toBe(b);
+  expect(child.hasFocus()).toBe(false);
+  expect(child.activeElement).toBe(child.body);
+});
+
 it("does not fire focus on an iframe if window blur redirected focus", () => {
   const window = new Window("<button></button><iframe></iframe>");
   const button = window.document.querySelector("button") as HTMLElement;

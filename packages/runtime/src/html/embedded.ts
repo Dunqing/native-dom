@@ -12,7 +12,7 @@ import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event, trustedEvent } from "../events/event.js";
-import { unfocusedDocuments } from "../html-interaction.js";
+import { frameOwners, unfocusedDocuments } from "../html-interaction.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API, NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
@@ -201,6 +201,7 @@ export class HTMLIFrameElement extends HTMLElement {
       if (!this.#windowFocused) {
         unfocusedDocuments.add(frame.document);
       }
+      frameOwners.set(frame.document, this);
       this.#contentWindow = frame;
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
@@ -240,6 +241,11 @@ export class HTMLIFrameElement extends HTMLElement {
     }
   }
 
+  /** Whether the frame shows `document` now (it is the frame's current document). */
+  _showsFrameDocument(document: Document): boolean {
+    return this.#contentWindow?.document === document;
+  }
+
   get contentDocument(): Document | null {
     return this.contentWindow?.document ?? null;
   }
@@ -258,6 +264,7 @@ export class HTMLIFrameElement extends HTMLElement {
     if (!this.#windowFocused) {
       unfocusedDocuments.add(frame.document);
     }
+    frameOwners.set(frame.document, this);
     this.#contentWindow = frame;
     this.dispatchEvent(new Event("load"));
   }

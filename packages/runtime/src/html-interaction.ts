@@ -154,9 +154,11 @@ function focusVisibleFor(
 // Child documents start without focus. Removing the active frame also leaves its
 // parent without focus until a focusable area next takes focus (Chromium).
 export const unfocusedDocuments = new WeakSet<Document>();
+// The iframe showing each frame document (set by HTMLIFrameElement as it makes the frame).
+export const frameOwners = new WeakMap<Document, HTMLIFrameElement>();
 // Chromium distinguishes focusing the iframe element by script from entering
-// its child window by mouse. Both set activeElement, only the former fires
-// focus/blur events on the iframe element itself.
+// its child window by mouse or by focus() on an element inside it. All set
+// activeElement, only the first fires focus/blur events on the iframe element itself.
 const pointerFocusedFrames = new WeakSet<HTMLIFrameElement>();
 
 /** Focuses `target`, as script does or, with `byPointer`, as the user's pointer press does. */
@@ -199,11 +201,18 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     return;
   }
 
-  if (unfocusedDocuments.delete(document)) {
+  if (unfocusedDocuments.has(document)) {
     // A document that lost focus keeps its focused element, so only a window focus
     // handler that moved focus to another element cancels this change.
     const before = document._activeElementRaw();
-    document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
+    const entered = enterFrame(document);
+    if (entered === "cancelled") {
+      return;
+    }
+    if (entered === "none") {
+      unfocusedDocuments.delete(document);
+      document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
+    }
     const after = document._activeElementRaw();
     if (
       (after !== null && after !== before) ||
@@ -218,6 +227,12 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     return;
   }
   const relatedTarget = previous && isConnectedForFocus(previous) ? previous : null;
+  // An iframe the user or a focus() inside it entered is the activeElement without being
+  // focused (Chromium: FocusedFrameOwnerElement), so it is no relatedTarget.
+  const eventRelatedTarget =
+    relatedTarget instanceof HTMLIFrameElement && pointerFocusedFrames.has(relatedTarget)
+      ? null
+      : relatedTarget;
   if (previous && relatedTarget === null) {
     document._setActiveElement(null);
   }
@@ -253,15 +268,62 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     }
   }
   // Focus events the user agent fires are trusted, as in Chromium.
-  element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));
+  element.dispatchEvent(
+    trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget: eventRelatedTarget }))
+  );
   // A focus handler that moved focus elsewhere skips focusin, as in Chromium.
   if (document._activeElementRaw() !== element) {
     return;
   }
   element.dispatchEvent(
-    trustedEvent(new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget }))
+    trustedEvent(
+      new FocusEvent("focusin", {
+        bubbles: true,
+        composed: true,
+        relatedTarget: eventRelatedTarget
+      })
+    )
   );
   updateStyleAfterFocus(document);
+}
+
+/**
+ * Moves focus into the frame showing `document`, as focusing an element in it does, when the
+ * frame's parent document has focus: Chromium (FocusController::SetFocusedElement) blurs the
+ * parent's focused element, with no relatedTarget, then moves window focus to the frame, and
+ * the parent's activeElement becomes the iframe (FocusedFrameOwnerElement) with no focus event
+ * on it, as when a pointer press enters the frame. A frame inside a frame enters the outer one
+ * first. "none" when `document` is no frame's document or its parent has no focus to give;
+ * "cancelled" when a handler moved focus elsewhere on the way.
+ */
+function enterFrame(document: Document): "entered" | "cancelled" | "none" {
+  const owner = frameOwners.get(document);
+  const parent = owner?.ownerDocument;
+  if (!owner || !parent || !owner.isConnected || !owner._showsFrameDocument(document)) {
+    return "none";
+  }
+  if (unfocusedDocuments.has(parent)) {
+    const outer = enterFrame(parent);
+    if (outer !== "entered") {
+      return outer;
+    }
+  }
+  const previous = parent._activeElementRaw();
+  if (previous !== owner) {
+    if (previous && isConnectedForFocus(previous)) {
+      blurFocusedElement(previous, null);
+      // A blur or focusout handler that moved focus cancels this change, as in focusElement.
+      if (parent._activeElementRaw() !== null) {
+        return "cancelled";
+      }
+    }
+    parent._setActiveElement(owner);
+    clearSequentialFocusStartingPoint(parent);
+    pointerFocusedFrames.add(owner);
+  }
+  owner._setWindowFocus(true);
+  updateStyleAfterFocus(parent);
+  return unfocusedDocuments.has(document) ? "cancelled" : "entered";
 }
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
