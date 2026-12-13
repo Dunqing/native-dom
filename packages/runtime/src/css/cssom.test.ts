@@ -934,11 +934,28 @@ describe("CSSOM rule edits that reach the cascade", () => {
     style.transform = "translateX(10px)";
     expect(computed("a").transform).toBe("matrix(1, 0, 0, 1, 10, 0)");
 
-    style.setProperty("will-change", "transform");
-    expect(computed("a").getPropertyValue("will-change")).toBe("transform");
-
     style.animationName = "fade";
     expect(computed("a").animationName).toBe("fade");
+
+    // Verify `will-change` updates sheet capabilities independently of `transform`.
+    const willChangeCase = load("div { color: red }", "<div id=w></div>");
+    const willChangeStyle = (willChangeCase.rules[0] as CSSStyleRule).style;
+    expect(willChangeCase.computed("w").getPropertyValue("will-change")).toBe("auto");
+    willChangeStyle.setProperty("will-change", "transform");
+    expect(willChangeCase.computed("w").getPropertyValue("will-change")).toBe("transform");
+  });
+
+  it("does not hide active CSS transitions behind sheetless property bypasses", () => {
+    const window = new Window("<!doctype html><div></div>");
+    const el = window.document.querySelector("div") as HTMLElement;
+    el.style.cssText = "transition: 10s linear; transform: translateX(100px); opacity: 0.2";
+    expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+    expect(window.getComputedStyle(el).opacity).toBe("0.2");
+
+    el.style.removeProperty("transform");
+    el.style.removeProperty("opacity");
+    expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+    expect(window.getComputedStyle(el).opacity).toBe("0.2");
   });
 });
 

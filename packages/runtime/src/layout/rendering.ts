@@ -1308,10 +1308,10 @@ function walkLinkFlagsToDocument(element: Element, rejectMask: number): boolean 
  */
 export function sheetlessIsRendered(element: Element): boolean | null {
   const caps = documentSheetCaps(element);
-  if (caps < 0 || (caps & SHEET_CAP_MAY_HIDE) !== 0) {
+  if (caps < 0 || (caps & (SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_ANIMATE)) !== 0) {
     return null;
   }
-  return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_VISIBILITY);
+  return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION);
 }
 
 /**
@@ -1325,7 +1325,7 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_HIDE) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
     const links = document._links;
@@ -1333,7 +1333,8 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     const flags = links.flags(id);
     if (
       flags === undefined ||
-      (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY)) !== FLAG_UA_DISPLAY_BLOCK
+      (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !==
+        FLAG_UA_DISPLAY_BLOCK
     ) {
       return null;
     }
@@ -1353,11 +1354,14 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_OPACITY) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_OPACITY | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
     const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_OPACITY) !== 0) {
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_OPACITY | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
       return null;
     }
     return element.isConnected ? "1" : null;
@@ -1368,11 +1372,14 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_OVERFLOW) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_OVERFLOW | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
     const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_OVERFLOW) !== 0) {
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_OVERFLOW | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
       return null;
     }
     return element.isConnected ? "visible" : null;
@@ -1383,19 +1390,27 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_POINTER_EVENTS) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_POINTER_EVENTS | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
-    return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_POINTER_EVENTS) === true
+    return walkLinkFlagsToDocument(
+      element,
+      FLAG_MAY_AFFECT_POINTER_EVENTS | FLAG_MAY_AFFECT_ANIMATION
+    ) === true
       ? "auto"
       : null;
   }
   if (property === "direction") {
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_DIRECTION) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_DIRECTION | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
-    return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_DIRECTION) === true ? "ltr" : null;
+    return walkLinkFlagsToDocument(
+      element,
+      FLAG_MAY_AFFECT_DIRECTION | FLAG_MAY_AFFECT_ANIMATION
+    ) === true
+      ? "ltr"
+      : null;
   }
   if (property === "position") {
     const document = element.ownerDocument;
@@ -1403,11 +1418,14 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_POSITION) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_POSITION | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
     const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_POSITION) !== 0) {
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_POSITION | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
       return null;
     }
     return element.isConnected ? "static" : null;
@@ -1428,11 +1446,14 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       return null;
     }
     const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_CONTAINING_BLOCK) !== 0) {
+    if (caps < 0 || (caps & (SHEET_CAP_MAY_CONTAINING_BLOCK | SHEET_CAP_MAY_ANIMATE)) !== 0) {
       return null;
     }
     const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_CONTAINING_BLOCK) !== 0) {
+    if (
+      flags === undefined ||
+      (flags & (FLAG_MAY_AFFECT_CONTAINING_BLOCK | FLAG_MAY_AFFECT_ANIMATION)) !== 0
+    ) {
       return null;
     }
     return element.isConnected ? (property === "will-change" ? "auto" : "none") : null;

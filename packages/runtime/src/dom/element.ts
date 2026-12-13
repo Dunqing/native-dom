@@ -275,8 +275,9 @@ export class Element extends Node {
   #tagName = "";
   /** The `_serial` of the document `#tagName` was computed in: a serial, so an adopted element doesn't keep its old document. */
   #tagNameDocumentSerial = -1;
-  // Whether this HTML document lowercases this element's attribute names, once known.
-  #lowercasesAttributeNames: boolean | null = null;
+  // Document-serial-keyed cache for HTML attribute lowercasing: `doc._serial` for true,
+  // `-doc._serial - 2` for false, `-1` when unknown (invalidated automatically on adoption).
+  #lowercaseDocSerial = -1;
 
   _rareData(): ElementRareData {
     return (this.#rare ??= createElementRareData());
@@ -291,7 +292,7 @@ export class Element extends Node {
     this.#localName = localName;
     this.#tagName = tagName;
     this.#tagNameDocumentSerial = documentSerial;
-    this.#lowercasesAttributeNames = true;
+    this.#lowercaseDocSerial = documentSerial;
   }
 
   get children(): HTMLCollection<Element> {
@@ -1184,9 +1185,16 @@ export class Element extends Node {
           syncAssociatedFormNamedProperties(this);
         }
       } else {
-        // An unchanged write still clears explicit ARIA element references and restarts
-        // img source loading per the HTML and ARIA specs.
+        // An unchanged write still clears explicit ARIA element references, restarts img
+        // loading, and restores window/form named properties if a shadowing expando was deleted.
         runAttributeChangeSteps(this, normalizedName);
+        if (shouldSyncWindowName && this.isConnected) {
+          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        }
+        if (shouldSyncFormNames) {
+          document._bumpMutationVersion(false, false);
+          syncAssociatedFormNamedProperties(this);
+        }
       }
       return;
     }
@@ -1219,6 +1227,13 @@ export class Element extends Node {
       }
     } else {
       runAttributeChangeSteps(this, normalizedName);
+      if (shouldSyncWindowName && this.isConnected) {
+        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      }
+      if (shouldSyncFormNames) {
+        document._bumpMutationVersion(false, false);
+        syncAssociatedFormNamedProperties(this);
+      }
     }
     if (customElementReacts) {
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
@@ -2133,13 +2148,18 @@ export class Element extends Node {
     if (lowercaseAttributeNames.has(value)) {
       return value;
     }
-    let lowercase = this.#lowercasesAttributeNames;
-    if (lowercase === null) {
-      lowercase =
-        this[NODE_DOCUMENT].contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
+    const document = this[NODE_DOCUMENT];
+    const serial = document._serial;
+    let lowercase: boolean;
+    if (this.#lowercaseDocSerial === serial) {
+      lowercase = true;
+    } else if (this.#lowercaseDocSerial === -serial - 2) {
+      lowercase = false;
+    } else {
+      lowercase = document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
       // An element's namespace is fixed when it is created (the native store records it).
       if (!Object.hasOwn(this, elementNamespaceURISymbol)) {
-        this.#lowercasesAttributeNames = lowercase;
+        this.#lowercaseDocSerial = lowercase ? serial : -serial - 2;
       }
     }
     if (!lowercase) {

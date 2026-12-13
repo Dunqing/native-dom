@@ -340,3 +340,44 @@ it("finds no null-namespace attribute where only a namespaced one has its name",
   expect(element.getAttributeNS(null, "onclick")).toBe("plain");
   expect(element.getAttributeNS(namespace, "onclick")).toBe("namespaced");
 });
+
+it("updates attribute name lowercasing when an element is adopted between HTML and XML documents", () => {
+  const window = new Window();
+  const { document } = window;
+  const xml = document.implementation.createDocument(null, "root");
+  const el = document.createElement("div");
+
+  xml.adoptNode(el);
+  el.setAttribute("Foo", "v");
+  expect(el.getAttributeNames()).toEqual(["Foo"]);
+  expect(el.getAttributeNS(null, "Foo")).toBe("v");
+
+  document.adoptNode(el);
+  el.setAttribute("Bar", "w");
+  expect(el.getAttributeNS(null, "bar")).toBe("w");
+  expect(el.getAttributeNS(null, "Bar")).toBeNull();
+});
+
+it("restores window and form named properties on same-value setAttribute after expando deletion", () => {
+  const window = new Window();
+  const { document } = window;
+  const record = window as unknown as Record<string, unknown>;
+
+  record.myUniqueKey = 1;
+  const div = document.body.appendChild(document.createElement("div"));
+  div.id = "myUniqueKey";
+  expect(record.myUniqueKey).toBe(1);
+  delete record.myUniqueKey;
+  div.setAttribute("id", "myUniqueKey");
+  expect(record.myUniqueKey).toBe(div);
+
+  const form = document.body.appendChild(document.createElement("form")) as unknown as HTMLElement &
+    Record<string, unknown>;
+  const input = form.appendChild(document.createElement("input"));
+  form.myField = 1;
+  input.setAttribute("name", "myField");
+  expect(form.myField).toBe(1);
+  delete form.myField;
+  input.setAttribute("name", "myField");
+  expect(form.myField).toBe(input);
+});

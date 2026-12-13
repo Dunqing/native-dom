@@ -239,8 +239,8 @@ impl StyloDeclarations {
 
     /// `set_property` directly onto an element's `"style"` attribute in `document`, avoiding
     /// a `css_text` JS string round-trip and a second N-API `setAttribute` call on the common
-    /// inline-style fast path. Returns 0 when invalid/unchanged, 1 when written (no animation),
-    /// 2 when written and the style text may animate.
+    /// inline-style fast path. Returns 0 when invalid/unchanged, 1 when written (document does
+    /// not animate), 2 when written and the document may animate.
     #[napi]
     pub fn set_property_on_element(
         &mut self,
