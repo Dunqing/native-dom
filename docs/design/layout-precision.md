@@ -37,6 +37,12 @@ results are brought to Chromium's values and what still differs.
   (12 bytes each) instead of per word. A `<wbr>` has no box and is a break
   opportunity even under `nowrap`, as in Chromium (`LayoutWordBreak`). There is
   no break after `/`, as in Chromium.
+- **Button labels.** Chromium centers a horizontal button's inline content
+  as one group in the content box. The inline layout pass splits only
+  positive free space after height constraints, with the extra layout unit
+  below the content. The offset moves fragments, atomic children, static
+  positions and both baselines together. Flex and grid keep their own
+  alignment rules.
 - **Positioned inlines.** A `position: relative` span moves its fragments and
   everything laid out inside it (nested spans, atomic inlines, static
   positions), with percentages of the inline formatting context's content box.

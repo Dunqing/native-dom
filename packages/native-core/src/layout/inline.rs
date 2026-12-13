@@ -14,7 +14,7 @@ use style::values::computed::text::TextWrapMode;
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::box_::AlignmentBaseline;
 use style::values::specified::text::UnicodeBidi;
-use stylo_taffy::CopyStyleGetters as _;
+use stylo_taffy::{CopyStyleGetters as _, StyleFlags};
 use taffy::{
     AvailableSpace, AxisStaticEdge, AxisStaticPosition, BoxSizing, CollapsibleMarginSet,
     ContainingBlockClaims, CoreStyle as _, LayoutInput, LayoutOutput, LayoutPartialTree as _,
@@ -1402,9 +1402,32 @@ pub(crate) fn compute(
     }
     .maybe_max(pb_sum.map(Some));
 
+    // Chromium centers a button's lines as a group in its content box. The
+    // block algorithm normally handles this, but inline roots place their
+    // own lines. Keep overflowing content at the start and round down to a
+    // layout unit when the remaining space cannot be split evenly.
+    let shift = if pass.lbox(node).flags.contains(StyleFlags::IS_BUTTON)
+        && !root_style.writing_mode.is_vertical()
+    {
+        let spare = final_size.height - pb_sum.height - measured_size.height;
+        (spare.max(0.0) * 32.0).floor() / 64.0
+    } else {
+        0.0
+    };
+    let line_top = container_pb.top + shift;
+
     // The scrollable overflow of the boxes positioned against spans.
     let mut span_overflow: Option<Rect<f32>> = None;
     if perform {
+        if shift > 0.0 {
+            // Only direct candidates have already been placed. Candidates
+            // inside atomic children inherit the shift from their parent.
+            oof_candidates.translate(Point { x: 0.0, y: shift });
+            for (_, candidate) in &mut span_claims {
+                candidate.static_position.y.area.start += shift;
+                candidate.static_position.y.area.end += shift;
+            }
+        }
         for (child, location, _m, containing_span) in atomic_positions {
             let child_id = NodeId::from(child as usize);
             let style = pass.style(child_id);
@@ -1416,7 +1439,7 @@ pub(crate) fn compute(
             let mut output_candidates = output.oof_candidates;
             let location = Point {
                 x: location.x + container_pb.left + inset.x,
-                y: location.y + container_pb.top + inset.y,
+                y: location.y + line_top + inset.y,
             };
             let b = pass.lbox_mut(child_id);
             b.layout.size = output.size;
@@ -1456,8 +1479,8 @@ pub(crate) fn compute(
                 .push(Rect {
                     left: rect.left + container_pb.left,
                     right: rect.right + container_pb.left,
-                    top: rect.top + container_pb.top,
-                    bottom: rect.bottom + container_pb.top,
+                    top: rect.top + line_top,
+                    bottom: rect.bottom + line_top,
                 });
         }
         // Spans with no fragment this pass (all on empty lines) keep one empty fragment at
@@ -1469,8 +1492,8 @@ pub(crate) fn compute(
                     b.fragments.push(Rect {
                         left: container_pb.left,
                         right: container_pb.left,
-                        top: container_pb.top,
-                        bottom: container_pb.top,
+                        top: line_top,
+                        bottom: line_top,
                     });
                 }
             }
@@ -1536,15 +1559,15 @@ pub(crate) fn compute(
                     left: 0.0,
                     right: content_width.max(width) + padding.horizontal_axis_sum(),
                     top: 0.0,
-                    bottom: measured_size.height + padding.vertical_axis_sum(),
+                    bottom: measured_size.height + shift + padding.vertical_axis_sum(),
                 };
                 span_overflow.map_or(content, |o| content.union(o))
             },
             Point { x: false, y: false },
         ),
         baselines: taffy::Baselines {
-            first: first_baseline.map(|b| b + container_pb.top),
-            last: last_baseline.map(|b| b + container_pb.top),
+            first: first_baseline.map(|b| b + line_top),
+            last: last_baseline.map(|b| b + line_top),
         },
         top_margin: CollapsibleMarginSet::ZERO,
         bottom_margin: CollapsibleMarginSet::ZERO,

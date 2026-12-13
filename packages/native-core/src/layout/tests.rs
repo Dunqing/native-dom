@@ -732,6 +732,57 @@ fn reused_inline_blocks_keep_their_baselines() {
     assert_eq!(doc.rect("line").3, height);
 }
 
+#[test]
+fn button_centers_the_line_group_after_height_constraints() {
+    let doc = layout(
+        "<button id=a style='height:36px'><span id=label>opt-10, opt-30</span></button>\
+         <button id=b style='min-height:50px'><span id=min>label</span></button>\
+         <button id=c style='height:10px'><span id=overflow>label</span></button>\
+         <button id=d style='height:60px'><span id=lines>one<br>two</span></button>\
+         <button id=e style='height:50px;border:0;padding:2px 0 10px'><span id=pad>label</span></button>\
+         <button id=f style='height:36.015625px'><span id=odd>label</span></button>\
+         <button id=g style='height:50px'><span id=atom></span></button>",
+        "button { display:block; width:160px } #atom { display:inline-block; width:8px; height:20px; vertical-align:top }",
+    );
+    let top = |label, button| doc.rect(label).1 - doc.rect(button).1;
+    assert_eq!(top("label", "a"), 10.5);
+    assert_eq!(top("min", "b"), 17.5);
+    assert_eq!(top("overflow", "c"), 3.0);
+    assert_eq!(top("lines", "d"), 15.0);
+    assert_eq!(top("pad", "e"), 13.5);
+    assert_eq!(top("odd", "f"), 10.5);
+    assert_eq!(top("atom", "g"), 15.0);
+}
+
+#[test]
+fn button_label_baseline_and_static_positions_move_with_the_line() {
+    let mut doc = layout(
+        "<button id=b><span id=label>A<i id=nested></i></span><i id=direct></i><i id=inset></i></button>\
+         <button><span id=peer>x</span></button>",
+        "#b { height:36px; width:160px; position:relative } #label { position:relative }\
+         i { position:absolute } #inset { top:1px }",
+    );
+    let label = doc.id("label");
+    let text = doc.store.node(label).unwrap().first_child.unwrap();
+    let caret = doc
+        .layout
+        .caret_line(&doc.store, &doc.styles, text, 0, false)
+        .unwrap();
+    assert_eq!(caret.x, doc.rect("label").0);
+    for height in [36.0, 50.0] {
+        let button = doc.id("b");
+        doc.store
+            .set_attribute(button, "style", &format!("height:{height}px"))
+            .unwrap();
+        doc.relayout(height as f64);
+        let top = doc.rect("label").1;
+        assert_eq!(top, doc.rect("peer").1);
+        assert_eq!(top, doc.rect("nested").1);
+        assert_eq!(top, doc.rect("direct").1);
+        assert_eq!(doc.rect("inset").1 - doc.rect("b").1, 3.0);
+    }
+}
+
 /// An input button lays out its label (its value, or the default label of a submit or
 /// reset button), as Chromium does: 13.33px Arial, 6px + 2px of padding and border.
 #[test]
