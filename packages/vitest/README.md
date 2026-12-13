@@ -240,6 +240,49 @@ without the browser plugin, set `isolate: false` for worker reuse. Each file sti
 gets its own VM context. As with Vitest's `vmForks`, worker-scoped fixtures
 run and tear down once per file, not once per process.
 
+#### Trying a smaller V8 heap growth factor
+
+If memory is still tight after reducing `maxWorkers`, you can try letting V8
+collect garbage more often in managed forks. Native-dom leaves this choice to
+you. First check that `node --v8-options` lists `--heap-growing-percent`.
+V8 flags can change between Node releases.
+
+Add the flag to `test.execArgv` in the project that uses `realmPool()`. Keep
+any existing arguments in the array. For example, the browser project above
+would use this configuration.
+
+```ts
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: {
+    pool: realmPool(),
+    execArgv: ["--heap-growing-percent=60"]
+  }
+});
+```
+
+This example applies to forked workers. Avoid putting the flag in
+`NODE_OPTIONS` or passing it to worker threads. The value 60 requests a
+heap growth factor of 1.6. It sets no memory limit.
+
+On Base UI Solid's 431-file browser-plugin suite (Linux x64, Node 26.15.0,
+Vitest 5.1.0, three managed forks, native-dom `83cbb375b`), sampled peak
+proportional set size (PSS) across the process tree fell about 8% in
+two paired runs. A repeat of the baseline narrowed one difference to 2%.
+Both configurations had the same three test failures. In a separate
+comparison on the 27-file utilities suite (native-dom `f70b1e22b`),
+the median increase in CPU time across paired runs was 7.8%.
+
+Results varied on Directus in ordinary DOM mode (Vitest 5.1.2, native-dom
+`2e6b17e6b`, same host and worker count). Peak PSS fell 9.2% in one pair
+and rose 0.3% when we reversed the order. All four runs had the same 30
+failures and four unhandled rejections.
+
+Run your suite several times with and without the flag, keeping the worker
+count and cache conditions the same. Compare test outcomes, retries and
+unhandled errors, then check peak memory, elapsed time and CPU time. Remove
+the flag if the savings don't justify the cost. Recheck after upgrading Node.
+
 ### Finding references to finished realms
 
 When migrating to `realmPool()`, run a small selection with this flag in the shell

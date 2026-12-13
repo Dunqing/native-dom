@@ -146,7 +146,9 @@ A file can pick its environment with a `// @vitest-environment native-dom` docbl
 
 The [`@native-dom/vitest` README](packages/vitest/README.md) covers it, the
 `./reset` setup file for plain `isolate: false`, and browser mode's commands and
-settings.
+settings. It also explains how to
+[try a smaller V8 heap growth factor](packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor)
+when memory is tight in managed forks.
 
 ### Layout
 
