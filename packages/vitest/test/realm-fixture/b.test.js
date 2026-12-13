@@ -7,7 +7,8 @@ it("doesn't see the other file's globals or document", () => {
   const proto = RuntimeStyle.prototype;
   const get = Object.getOwnPropertyDescriptor(proto, "marginTop").get;
   expect(get).toBe(Object.getOwnPropertyDescriptor(proto, "margin-top").get);
-  expect(get.leakedByA).toBeUndefined();
+  expect(get.fixtureTouched).toBeUndefined();
+  get.fixtureTouched = true;
   expect(document.getElementById("a")).toBeNull();
   expect(document.body.childNodes.length).toBe(0);
 });

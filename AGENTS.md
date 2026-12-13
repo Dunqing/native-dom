@@ -150,8 +150,9 @@ Cloud sessions (dated facts, 2026-12-03):
 
 Builds and bindings:
 
-- A fresh checkout needs `pnpm -w build` before `pnpm -w test` (jest-environment can't
-  find `@native-dom/runtime/internal` otherwise).
+- `pnpm -w test` builds the runtime and Vitest package before running the workspace tests.
+  The Jest tests import the built runtime and the WPT worker imports the built Vitest
+  internal entry point.
 - `pnpm -w check` leaves a debug binding without layout, so `runtime-layout.test.ts` then
   skips its tests silently; that is why the gate ends with a layout build.
 - `pnpm -w release:packages:pack` leaves a debug `.node` in `packages/native-core`;
@@ -228,8 +229,8 @@ Vitest and Jest:
 
 - jest-environment-node's global is a Proxy: define non-configurable members on its
   target, not on the Proxy.
-- The vitest package's tests import `@native-dom/runtime` from `dist`, so they
-  don't see a change to a runtime export until `pnpm -w build` runs.
+- When running Vitest or Jest package tests directly, run
+  `pnpm --filter @native-dom/runtime build` after runtime changes. Both use its `dist`.
 - Vitest 5's default `fsModuleCache` is `<workspace root>/node_modules/.vitest-cache`,
   shared by every package of a monorepo, and it mixes install copies across variants: give
   each timed variant its own install and `--fsModuleCachePath`. `experimental.*` and

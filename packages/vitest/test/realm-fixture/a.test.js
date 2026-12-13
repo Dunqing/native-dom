@@ -10,8 +10,8 @@ it("runs in its own realm, with that realm's DOM classes", () => {
   const proto = RuntimeStyle.prototype;
   const get = Object.getOwnPropertyDescriptor(proto, "marginTop").get;
   expect(get).toBe(Object.getOwnPropertyDescriptor(proto, "margin-top").get);
-  expect(get.leakedByA).toBeUndefined();
-  get.leakedByA = true;
+  expect(get.fixtureTouched).toBeUndefined();
+  get.fixtureTouched = true;
   document.body.innerHTML = "<p id=a>a</p>";
   const p = document.getElementById("a");
   expect(p).toBeInstanceOf(HTMLElement);
