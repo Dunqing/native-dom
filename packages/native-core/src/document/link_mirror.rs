@@ -208,10 +208,8 @@ pub(crate) fn property_name_to_node_flags(name: &str) -> (u32, bool) {
                 return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
             }
         }
-        b'z' => {
-            if trimmed.eq_ignore_ascii_case("z-index") {
-                return (FLAG_MAY_AFFECT_BOX_MISC, false);
-            }
+        b'z' if trimmed.eq_ignore_ascii_case("z-index") => {
+            return (FLAG_MAY_AFFECT_BOX_MISC, false);
         }
         _ => {}
     }
