@@ -497,18 +497,50 @@ impl Declarations {
         }
         if let Some(sheet) = &self.sheet {
             if self.in_style_rule {
-                // A transition or animation given through `rule.style` can start one, as
-                // one in the sheet's text can.
-                let animates = !sheet.may_animate.get()
-                    && self.block.declarations().iter().any(|declaration| {
-                        matches!(
-                            declaration.id(),
-                            PropertyDeclarationId::Longhand(longhand)
-                                if longhand.name().starts_with("transition")
-                                    || longhand.name().starts_with("animation")
-                        )
-                    });
-                sheet.note_declarations(animates);
+                use crate::document::link_mirror::{
+                    SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_HIDE, SHEET_CAP_MAY_POINTER_EVENTS,
+                };
+                // A declaration added through `rule.style` can affect animations or
+                // fast-path properties just as sheet text can.
+                let mut animates = false;
+                let mut caps = 0u32;
+                let existing = sheet.capabilities.get();
+                let need_all = !sheet.may_animate.get()
+                    || (existing
+                        & (SHEET_CAP_MAY_HIDE
+                            | SHEET_CAP_MAY_ANIMATE
+                            | SHEET_CAP_MAY_POINTER_EVENTS))
+                        != (SHEET_CAP_MAY_HIDE
+                            | SHEET_CAP_MAY_ANIMATE
+                            | SHEET_CAP_MAY_POINTER_EVENTS);
+                if need_all {
+                    let cv_carrier = &super::carried::carrier("content-visibility")[2..];
+                    let pe_carrier = &super::POINTER_EVENTS_CARRIER[2..];
+                    for declaration in self.block.declarations() {
+                        match declaration.id() {
+                            PropertyDeclarationId::Longhand(longhand) => {
+                                let name = longhand.name();
+                                if name.starts_with("transition") || name.starts_with("animation") {
+                                    animates = true;
+                                    caps |= SHEET_CAP_MAY_ANIMATE;
+                                } else if name == "display" || name == "visibility" {
+                                    caps |= SHEET_CAP_MAY_HIDE;
+                                } else if name == "pointer-events" {
+                                    caps |= SHEET_CAP_MAY_POINTER_EVENTS;
+                                }
+                            }
+                            PropertyDeclarationId::Custom(custom) => {
+                                let name: &str = custom.as_ref();
+                                if name == cv_carrier {
+                                    caps |= SHEET_CAP_MAY_HIDE;
+                                } else if name == pe_carrier {
+                                    caps |= SHEET_CAP_MAY_POINTER_EVENTS;
+                                }
+                            }
+                        }
+                    }
+                }
+                sheet.note_declarations(animates, caps);
             } else {
                 sheet.bump();
             }

@@ -2,9 +2,10 @@
 
 use napi_derive::napi;
 
-use crate::napi_helpers::StrArg;
+use crate::napi_helpers::{decode_node_id, to_napi_error, StrArg};
 #[cfg(feature = "stylo")]
 use crate::stylo;
+use crate::NativeDocument;
 
 /// A CSSOM stylesheet held as a Stylo stylesheet. Rules are addressed by index path; see
 /// `stylo::sheets`.
@@ -233,6 +234,36 @@ impl StyloDeclarations {
         match self.inner.set_property(&name, &value, important) {
             stylo::declarations::SetResult::Changed => Some(self.inner.css_text()),
             _ => None,
+        }
+    }
+
+    /// `set_property` directly onto an element's `"style"` attribute in `document`, avoiding
+    /// a `css_text` JS string round-trip and a second N-API `setAttribute` call on the common
+    /// inline-style fast path. Returns 0 when invalid/unchanged, 1 when written (no animation),
+    /// 2 when written and the style text may animate.
+    #[napi]
+    pub fn set_property_on_element(
+        &mut self,
+        document: &mut NativeDocument,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+        important: bool,
+    ) -> napi::Result<u32> {
+        let id = decode_node_id(element_id)?;
+        match self.inner.set_property(&name, &value, important) {
+            stylo::declarations::SetResult::Changed => {
+                let css_text = self.inner.css_text();
+                document
+                    .store
+                    .set_attribute(id, "style", &css_text)
+                    .map_err(to_napi_error)?;
+                let may_animate = css_text.contains("transition")
+                    || css_text.contains("animation")
+                    || stylo::sheets::mentions_animation(&css_text);
+                Ok(if may_animate { 2 } else { 1 })
+            }
+            _ => Ok(0),
         }
     }
 

@@ -1,4 +1,13 @@
-import { FLAG_MAY_AFFECT_VISIBILITY, FLAG_NODE_TYPE_MASK, LINK_PARENT } from "../tree-links.js";
+import {
+  FLAG_MAY_AFFECT_POINTER_EVENTS,
+  FLAG_MAY_AFFECT_VISIBILITY,
+  FLAG_NODE_TYPE_MASK,
+  LINK_PARENT,
+  SHEET_CAP_MAY_ANIMATE,
+  SHEET_CAP_MAY_HIDE,
+  SHEET_CAP_MAY_POINTER_EVENTS,
+  SHEET_CAP_SYNCED
+} from "../tree-links.js";
 import { hasAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import {
@@ -1215,28 +1224,46 @@ const computedStyleCache = new WeakMap<Element, CachedComputedStyle>();
 const pseudoComputedStyleCache = new WeakMap<Element, Map<string, CachedComputedStyle>>();
 
 /**
- * Whether `document` has no author stylesheets, no shadow roots, no Web Animations,
- * and has not been disposed, so UA-only computed style invariants hold without Stylo.
+ * Returns the active author-sheet capability bitmask (`SHEET_CAP_*`), or `-1` when fast
+ * paths cannot apply (disposed, shadow roots, Web Animations, or external buffers unavailable).
+ * When a document has zero sheet owners and zero adoptedStyleSheets, returns `0` without
+ * touching Stylo; otherwise syncs sheets via `styloBindingFor` (never flushing Stylo's tree)
+ * and reads `STATUS_SHEET_CAPABILITIES`.
  */
-function isSheetlessDocument(document: Document): boolean {
-  return (
-    !renderingDisposed.has(document) &&
-    document._links.hasSheetOwners() === false &&
-    document.adoptedStyleSheets.length === 0 &&
-    !styloShadowRoots.has(document) &&
-    !hasWebAnimations(document)
-  );
+function documentSheetCaps(element: Element): number {
+  const document = element.ownerDocument;
+  if (
+    !document ||
+    renderingDisposed.has(document) ||
+    styloShadowRoots.has(document) ||
+    hasWebAnimations(document)
+  ) {
+    return -1;
+  }
+  const hasOwners = document._links.hasSheetOwners();
+  if (hasOwners === undefined) {
+    return -1;
+  }
+  if (!hasOwners && document.adoptedStyleSheets.length === 0) {
+    return 0;
+  }
+  if (!styloBindingFor(element)) {
+    return -1;
+  }
+  const caps = document._links.sheetCapabilities();
+  if (caps === undefined || (caps & SHEET_CAP_SYNCED) === 0) {
+    return -1;
+  }
+  return caps;
 }
 
 /**
- * Fast-path visibility check for sheetless documents (used by `isRenderedForFocus` and
- * `sheetlessComputedValue`): walks the shared `LinkMirror` to `Document` and returns `true`
- * when no node on the chain can hide/collapse the element under UA CSS or inline
- * `style`/`hidden`/`popover` attributes. Returns `null` whenever Stylo must answer.
+ * Walks the shared `LinkMirror` from `element` to `Document` and returns `true` when every
+ * ancestor has `(flags & rejectMask) === 0`. Returns `null` to fall back to Stylo.
  */
-export function sheetlessIsRendered(element: Element): boolean | null {
+function walkLinkFlagsToDocument(element: Element, rejectMask: number): boolean | null {
   const document = element.ownerDocument;
-  if (!document || !isSheetlessDocument(document)) {
+  if (!document) {
     return null;
   }
   const links = document._links;
@@ -1249,7 +1276,7 @@ export function sheetlessIsRendered(element: Element): boolean | null {
     if ((flags & FLAG_NODE_TYPE_MASK) === 9) {
       return true;
     }
-    if ((flags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
+    if ((flags & rejectMask) !== 0) {
       return null;
     }
     const parent = links.read(cur, LINK_PARENT);
@@ -1262,21 +1289,50 @@ export function sheetlessIsRendered(element: Element): boolean | null {
 }
 
 /**
- * Fast-path computed values on sheetless documents for properties that have constant
- * UA values when nothing can animate or hide the element. Returns `null` to fall back.
+ * Fast-path visibility check when no active author sheet can hide/collapse elements:
+ * walks the shared `LinkMirror` to `Document` and returns `true` when no node on the chain
+ * can hide/collapse the element under UA CSS or inline `style`/`hidden`/`popover` attributes.
+ * Returns `null` whenever Stylo must answer.
+ */
+export function sheetlessIsRendered(element: Element): boolean | null {
+  const caps = documentSheetCaps(element);
+  if (caps < 0 || (caps & SHEET_CAP_MAY_HIDE) !== 0) {
+    return null;
+  }
+  return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_VISIBILITY);
+}
+
+/**
+ * Fast-path computed values when active author sheets cannot touch the queried property
+ * family (animation/transition, visibility, pointer-events). Returns `null` to fall back.
  */
 export function sheetlessComputedValue(element: Element, property: string): string | null {
+  if (property === "pointer-events") {
+    const document = element.ownerDocument;
+    if (!document || (mediaDeviceOf(document.defaultView) & 8) !== 0) {
+      return null;
+    }
+    const caps = documentSheetCaps(element);
+    if (caps < 0 || (caps & SHEET_CAP_MAY_POINTER_EVENTS) !== 0) {
+      return null;
+    }
+    return walkLinkFlagsToDocument(element, FLAG_MAY_AFFECT_POINTER_EVENTS) === true
+      ? "auto"
+      : null;
+  }
   if (property === "animation-name") {
     const document = element.ownerDocument;
     if (
       document &&
-      isSheetlessDocument(document) &&
       !document._mayAnimate &&
       document._links.mayAnimate() === false &&
       !cssomMayAnimate() &&
       element.isConnected
     ) {
-      return "none";
+      const caps = documentSheetCaps(element);
+      if (caps >= 0 && (caps & SHEET_CAP_MAY_ANIMATE) === 0) {
+        return "none";
+      }
     }
     return null;
   }
@@ -1289,13 +1345,15 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     const document = element.ownerDocument;
     if (
       document &&
-      isSheetlessDocument(document) &&
       !document._mayAnimate &&
       document._links.mayAnimate() === false &&
       !cssomMayAnimate() &&
       element.isConnected
     ) {
-      return "0s";
+      const caps = documentSheetCaps(element);
+      if (caps >= 0 && (caps & SHEET_CAP_MAY_ANIMATE) === 0) {
+        return "0s";
+      }
     }
     return null;
   }

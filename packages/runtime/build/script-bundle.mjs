@@ -6,10 +6,10 @@
 //
 // Usage: node build/script-bundle.mjs [dist directory]
 import { createHash } from "node:crypto";
-import { copyFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSync } from "vite-plus";
+import { minifySync, parseSync } from "vite-plus";
 
 const buildDirectory = fileURLToPath(new URL(".", import.meta.url));
 const dist = resolve(process.argv[2] ?? join(buildDirectory, "..", "dist"));
@@ -71,7 +71,10 @@ writeFileSync(
   JSON.stringify({ ...esmMap, file: "index.script.js" })
 );
 rmSync(join(dist, `${bundleName}.map`), { force: true });
-copyFileSync(join(buildDirectory, "code-cache-loader.js"), join(dist, "code-cache-loader.js"));
+const loaderSource = readFileSync(join(buildDirectory, "code-cache-loader.js"), "utf8");
+const minifiedLoader = minifySync("code-cache-loader.js", loaderSource);
+if (minifiedLoader.errors.length > 0) fail(minifiedLoader.errors[0].message);
+writeFileSync(join(dist, "code-cache-loader.js"), minifiedLoader.code, "utf8");
 writeFileSync(
   join(dist, bundleName),
   [

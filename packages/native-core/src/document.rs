@@ -18,7 +18,7 @@ mod attributes;
 mod focus;
 mod language;
 mod lifetime;
-mod link_mirror;
+pub(crate) mod link_mirror;
 use link_mirror::LinkMirror;
 mod mutation;
 mod node_iterators;
@@ -222,6 +222,8 @@ pub struct DocumentStore {
     /// Whether any stylesheet or inline `style` attribute in this store mentioned a CSS
     /// animation or transition (`STATUS_MAY_ANIMATE`).
     may_animate: bool,
+    /// Capability bitmask of the active author stylesheets pushed to Stylo (`STATUS_SHEET_CAPABILITIES`).
+    sheet_capabilities: u32,
     /// Heap bytes held by the nodes' text, comment and attribute values: the part of
     /// a node's cost that its count doesn't predict (`string_bytes`).
     string_bytes: usize,
@@ -468,6 +470,7 @@ impl DocumentStore {
             fieldset_count: 0,
             sheet_owner_elements: 0,
             may_animate: false,
+            sheet_capabilities: 0,
             string_bytes: 0,
             sweep_string_bytes: 0,
             sweep_live_slots: 0,
@@ -618,6 +621,18 @@ impl DocumentStore {
         self.sync_sweep_due_status();
         self.link_mirror
             .write_status(link_mirror::STATUS_MAY_ANIMATE, u32::from(self.may_animate));
+        self.link_mirror.write_status(
+            link_mirror::STATUS_SHEET_CAPABILITIES,
+            self.sheet_capabilities,
+        );
+    }
+
+    pub(crate) fn set_sheet_capabilities(&mut self, caps: u32) {
+        if self.sheet_capabilities != caps {
+            self.sheet_capabilities = caps;
+            self.link_mirror
+                .write_status(link_mirror::STATUS_SHEET_CAPABILITIES, caps);
+        }
     }
 
     pub(crate) fn note_may_animate(&mut self) {

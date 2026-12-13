@@ -3368,7 +3368,7 @@ fn an_edited_author_rule_keeps_shadow_sheets_animating() {
     assert!(engine.may_animate());
 
     // A rule's declarations edited in place, as `rule.style.color = ...` does.
-    author.state().note_declarations(false);
+    author.state().note_declarations(false, 0);
     engine.set_author_stylesheets(Vec::new(), 1);
     engine.flush(&mut store, 0.0);
     assert!(

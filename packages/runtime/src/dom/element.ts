@@ -1185,6 +1185,64 @@ export class Element extends Node {
   }
 
   /**
+   * Fused inline-style write for `CSSStyleDeclaration.#setProperty`: writes directly to
+   * native-core without a `cssText` string round-trip or second N-API call on the common
+   * connected path (no observers, no custom-element reactions, no Attr node, not deferred).
+   * Returns -1 to fall back to `setPropertyCssText`, 0 if invalid/unchanged, 1 if written.
+   */
+  _setInlineStyleProperty(
+    stylo: {
+      setPropertyOnElement?(
+        document: unknown,
+        elementId: number,
+        name: string,
+        value: string,
+        important: boolean
+      ): number;
+    },
+    property: string,
+    text: string,
+    important: boolean
+  ): number {
+    if (typeof stylo.setPropertyOnElement !== "function") {
+      return -1;
+    }
+    const document = this[NODE_DOCUMENT];
+    if (
+      this[PENDING_INIT] !== null ||
+      hasMutationObservers(document) ||
+      elementAttributeNodes.has(this) ||
+      (document._hasCustomElementDefinitions() && customElementReactsToAttribute(this, "style")) ||
+      this._isIsolated()
+    ) {
+      return -1;
+    }
+    const result = stylo.setPropertyOnElement(
+      document._native,
+      this[NODE_ID],
+      property,
+      text,
+      important
+    );
+    if (result === 0) {
+      return 0;
+    }
+    if (runtimeStats.enabled) {
+      recordOperation("setAttribute");
+    }
+    if (result === 2 && !document._mayAnimate) {
+      document._mayAnimate = true;
+    }
+    const connected = this.isConnected;
+    document._bumpMutationVersion(
+      connected || (this._parentId() !== null && document._isRenderedForStyle(this)),
+      false
+    );
+    runAttributeChangeSteps(this, "style");
+    return 1;
+  }
+
+  /**
    * Fast path for `CSSStyleDeclaration.#syncText`: writes the already-serialized `"style"`
    * attribute directly without re-validating the name, checking form/window names, or
    * syncing back into `this.#rare.style`.

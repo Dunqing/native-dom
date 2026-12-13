@@ -17,6 +17,14 @@ export interface NativeDeclarations {
   removeProperty(name: string): string;
   /** setProperty, then the new cssText when the declarations changed, else null. */
   setPropertyCssText(name: string, value: string, important: boolean): string | null;
+  /** Fused setProperty directly onto an element's style attribute: 0=no-op, 1=written, 2=written+mayAnimate. */
+  setPropertyOnElement?(
+    document: unknown,
+    elementId: number,
+    name: string,
+    value: string,
+    important: boolean
+  ): number;
   /** removeProperty: [removed value], or [removed value, new cssText] when one was removed. */
   removePropertyCssText(name: string): string[];
   length(): number;
@@ -557,7 +565,15 @@ export class CSSStyleDeclaration {
       // call; a rule's block isn't serialized on every write. A blank value doesn't parse,
       // except as a custom property's.
       if (this.#element) {
-        const cssText = stylo.setPropertyCssText(property, text, lowerPriority === "important");
+        const important = lowerPriority === "important";
+        const direct = this.#element._setInlineStyleProperty(stylo, property, text, important);
+        if (direct !== -1) {
+          if (direct === 1) {
+            this.#changed();
+          }
+          return;
+        }
+        const cssText = stylo.setPropertyCssText(property, text, important);
         if (cssText !== null) {
           this.#changed();
           this.#syncText(cssText);

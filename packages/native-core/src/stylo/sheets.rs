@@ -523,20 +523,37 @@ fn contains_ignore_ascii_case(haystack: &str, needle: &[u8]) -> bool {
 }
 
 /// What the engine needs to know of a sheet's rules beyond the cascade data: whether a
-/// selector uses `:has()`, which needs broader invalidation, and whether the text may
-/// declare transitions or animations, so style changes may start some.
+/// selector uses `:has()`, which needs broader invalidation, whether the text may
+/// declare transitions or animations, and which fast-path properties it may touch.
 #[derive(Clone, Copy, Default)]
 struct RuleFlags {
     relative_selectors: bool,
     may_animate: bool,
+    capabilities: u32,
 }
 
 impl RuleFlags {
     /// The flags of `rules`, parsed from `css`.
     fn of(css: &str, rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
+        use crate::document::link_mirror::{
+            style_mentions_pointer_events, style_mentions_visibility, SHEET_CAP_MAY_ANIMATE,
+            SHEET_CAP_MAY_HIDE, SHEET_CAP_MAY_POINTER_EVENTS,
+        };
+        let may_animate = mentions_animation(css);
+        let mut capabilities = 0;
+        if style_mentions_visibility(css) {
+            capabilities |= SHEET_CAP_MAY_HIDE;
+        }
+        if may_animate || css.contains('\\') {
+            capabilities |= SHEET_CAP_MAY_ANIMATE;
+        }
+        if style_mentions_pointer_events(css) {
+            capabilities |= SHEET_CAP_MAY_POINTER_EVENTS;
+        }
         Self {
             relative_selectors: rules_use_has(rules, guard),
-            may_animate: mentions_animation(css),
+            may_animate,
+            capabilities,
         }
     }
 }
@@ -642,6 +659,8 @@ pub struct SheetState {
     /// rule's declarations were given one, so style changes may start some (sticky until
     /// the sheet is replaced).
     pub may_animate: std::cell::Cell<bool>,
+    /// Conservative bitmask (`SHEET_CAP_*`) of property families declared in this sheet.
+    pub capabilities: std::cell::Cell<u32>,
     /// The sheet, while its contents are still shared with other sheets of the same text
     /// and must be cloned before an edit (`ContentsCache`, `unshare`).
     shared_contents: std::cell::RefCell<Option<Arc<Stylesheet>>>,
@@ -738,10 +757,13 @@ impl SheetState {
     }
 
     /// Records that a style rule's declarations changed, to `animates` (whether they
-    /// hold a transition or animation longhand).
-    pub fn note_declarations(&self, animates: bool) {
+    /// hold a transition or animation longhand) and `caps` (`SHEET_CAP_*` bits).
+    pub fn note_declarations(&self, animates: bool, caps: u32) {
         if animates {
             self.may_animate.set(true);
+        }
+        if caps != 0 {
+            self.capabilities.set(self.capabilities.get() | caps);
         }
         if self.stale_blocks.get() {
             self.bump();
@@ -756,6 +778,10 @@ impl SheetState {
         }
         if flags.may_animate {
             self.may_animate.set(true);
+        }
+        if flags.capabilities != 0 {
+            self.capabilities
+                .set(self.capabilities.get() | flags.capabilities);
         }
     }
 }
@@ -903,6 +929,7 @@ impl CssomSheet {
             // ever turn on.
             self.state.has_relative_selectors.set(false);
             self.state.may_animate.set(false);
+            self.state.capabilities.set(0);
         }
         {
             let mut guard = self.lock().write();
@@ -1222,6 +1249,7 @@ impl CssomSheet {
         self.state.note(RuleFlags {
             relative_selectors: selectors_use_has(&selectors),
             may_animate: false,
+            capabilities: 0,
         });
         {
             let mut guard = self.lock().write();

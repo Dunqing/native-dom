@@ -91,6 +91,9 @@ pub struct StyleEngine {
     /// `set_author_stylesheets` keeps in the two flags above.
     shadow_have_relative_selectors: bool,
     shadow_may_animate: bool,
+    /// Conservative OR of `SheetState::capabilities` across active author sheets.
+    sheet_capabilities: u32,
+    shadow_sheet_capabilities: u32,
     /// Styled elements whose child lists changed since the last flush, with their old
     /// children, for `:has()` invalidation.
     child_lists: Vec<(NodeId, Vec<NodeId>)>,
@@ -297,6 +300,8 @@ impl StyleEngine {
             sheets_have_relative_selectors: false,
             shadow_have_relative_selectors: false,
             shadow_may_animate: false,
+            sheet_capabilities: 0,
+            shadow_sheet_capabilities: 0,
             child_lists: Vec::new(),
             custom_states_changed: Vec::new(),
             shadow: Box::default(),
@@ -457,9 +462,18 @@ impl StyleEngine {
                 .any(|sheet| sheet.state.has_relative_selectors.get());
         self.sheets_may_animate =
             self.shadow_may_animate || wanted.iter().any(|sheet| sheet.state.may_animate.get());
+        self.sheet_capabilities = self.shadow_sheet_capabilities
+            | wanted
+                .iter()
+                .fold(0u32, |acc, sheet| acc | sheet.state.capabilities.get());
         self.author_sheets = wanted;
         self.author_sources.clear();
         self.sheets_dirty = true;
+    }
+
+    /// Conservative capability bitmask (`SHEET_CAP_*`) of active author stylesheets.
+    pub fn sheet_capabilities(&self) -> u32 {
+        self.sheet_capabilities
     }
 
     /// Replaces the stylesheets of the shadow root `root` with sheets parsed from
@@ -511,6 +525,11 @@ impl StyleEngine {
             if state.may_animate.get() {
                 self.sheets_may_animate = true;
                 self.shadow_may_animate = true;
+            }
+            let caps = state.capabilities.get();
+            if caps != 0 {
+                self.sheet_capabilities |= caps;
+                self.shadow_sheet_capabilities |= caps;
             }
             for sheet in state.segments.borrow().iter() {
                 styles

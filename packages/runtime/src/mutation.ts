@@ -610,6 +610,10 @@ const MASK_SUBTREE = 8;
 
 function computeMutationMask(document: Document): number {
   let mask = 0;
+  let singleId = -1;
+  let singleRef: WeakRef<Node> | null = null;
+  let singleSubtree = false;
+  let liveObserved = 0;
   const observed = document._mutationObservedNodes;
   if (observed !== null) {
     for (const [id, ref] of observed) {
@@ -619,12 +623,22 @@ function computeMutationMask(document: Document): number {
         observed.delete(id);
         continue;
       }
+      liveObserved++;
+      let nodeSubtree = false;
       for (let i = 0; i < list.length; i++) {
         const opts = list[i].options;
         if (opts.childList) mask |= MASK_CHILD_LIST;
         if (opts.attributes) mask |= MASK_ATTRIBUTES;
         if (opts.characterData) mask |= MASK_CHARACTER_DATA;
-        if (opts.subtree) mask |= MASK_SUBTREE;
+        if (opts.subtree) {
+          mask |= MASK_SUBTREE;
+          nodeSubtree = true;
+        }
+      }
+      if (liveObserved === 1) {
+        singleId = id;
+        singleRef = ref;
+        singleSubtree = nodeSubtree;
       }
     }
     if (observed.size === 0) {
@@ -642,6 +656,15 @@ function computeMutationMask(document: Document): number {
         if (opts.subtree) mask |= MASK_SUBTREE;
       }
     }
+  }
+  if (transients === null && liveObserved === 1) {
+    document._mutationSingleId = singleId;
+    document._mutationSingleRef = singleRef;
+    document._mutationSingleSubtree = singleSubtree;
+  } else {
+    document._mutationSingleId = -1;
+    document._mutationSingleRef = null;
+    document._mutationSingleSubtree = false;
   }
   document._mutationMask = mask;
   return mask;
@@ -688,9 +711,41 @@ function collectInterestedObservers(
         if (observed!.size === 0) {
           document._mutationObservedNodes = null;
           document._mutationMask = 0;
+          document._mutationSingleId = -1;
+          document._mutationSingleRef = null;
+          document._mutationSingleSubtree = false;
         }
       } else if (node === target) {
         considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
+      }
+    }
+    return interestedCount;
+  }
+  const singleRef = transients === null ? document._mutationSingleRef : null;
+  if (singleRef !== null) {
+    const node = singleRef.deref();
+    const list = node === undefined ? undefined : registrationsByNode.get(node)?.list;
+    if (node === undefined || list === undefined) {
+      observed?.delete(document._mutationSingleId);
+      if (observed !== null && observed.size === 0) {
+        document._mutationObservedNodes = null;
+      }
+      document._mutationMask = -1;
+      document._mutationSingleId = -1;
+      document._mutationSingleRef = null;
+      document._mutationSingleSubtree = false;
+      return 0;
+    }
+    if (node === target) {
+      considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
+    } else if (document._mutationSingleSubtree) {
+      const matches =
+        document._mutationSingleId === document._documentNodeId()
+          ? (document._links.isConnected((target as unknown as { [NODE_ID]: number })[NODE_ID]) ??
+            isInclusiveAncestor(document, node, target))
+          : isInclusiveAncestor(document, node, target);
+      if (matches) {
+        considerRegistrations(list, false, type, attributeName, attributeNamespace, removing);
       }
     }
     return interestedCount;

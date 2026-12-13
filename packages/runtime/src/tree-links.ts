@@ -32,6 +32,12 @@ export const FLAG_HAS_DISABLED_ATTR = 1 << 8;
 export const FLAG_IS_ACTIVATION_TAG = 1 << 9;
 export const FLAG_IS_FIELDSET = 1 << 10;
 export const FLAG_MAY_AFFECT_VISIBILITY = 1 << 11;
+export const FLAG_MAY_AFFECT_POINTER_EVENTS = 1 << 12;
+
+export const SHEET_CAP_MAY_HIDE = 1 << 0;
+export const SHEET_CAP_MAY_ANIMATE = 1 << 1;
+export const SHEET_CAP_MAY_POINTER_EVENTS = 1 << 2;
+export const SHEET_CAP_SYNCED = 1 << 3;
 
 const STATUS_MAY_HAVE_CHECKED = 0;
 const STATUS_MAY_HAVE_EVENT_HANDLERS = 1;
@@ -41,6 +47,7 @@ const STATUS_SHEET_OWNER_ATTRIBUTES = 4;
 const STATUS_HAS_SHEET_OWNERS = 5;
 const STATUS_SWEEP_DUE = 6;
 const STATUS_MAY_ANIMATE = 7;
+const STATUS_SHEET_CAPABILITIES = 8;
 
 const CHUNK_SHIFT = 10;
 const CHUNK_MASK = (1 << CHUNK_SHIFT) - 1;
@@ -539,6 +546,11 @@ export class TreeLinks {
   mayAnimate(): boolean | undefined {
     const status = this.#statusChunk();
     return status === null ? undefined : status[STATUS_MAY_ANIMATE]! !== 0;
+  }
+
+  sheetCapabilities(): number | undefined {
+    const status = this.#statusChunk();
+    return status === null ? undefined : status[STATUS_SHEET_CAPABILITIES]!;
   }
 
   /**

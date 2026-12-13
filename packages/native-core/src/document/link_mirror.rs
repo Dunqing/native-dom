@@ -36,14 +36,16 @@ const FLAGS_SLOT: usize = 7;
 // bit 9: HTML element with click activation behavior tag (a, area, button, input, label, summary)
 // bit 10: element with local name `fieldset`
 // bit 11: element may hide/collapse itself or descendants under UA CSS or inline style/hidden/popover
+// bit 12: element may set pointer-events (non-HTML namespace or inline style mentioning pointer-events/all)
 pub(crate) const FLAG_HAS_ATTRIBUTES: u32 = 1 << 7;
 pub(crate) const FLAG_HAS_DISABLED_ATTR: u32 = 1 << 8;
 pub(crate) const FLAG_IS_ACTIVATION_TAG: u32 = 1 << 9;
 pub(crate) const FLAG_IS_FIELDSET: u32 = 1 << 10;
 pub(crate) const FLAG_MAY_AFFECT_VISIBILITY: u32 = 1 << 11;
+pub(crate) const FLAG_MAY_AFFECT_POINTER_EVENTS: u32 = 1 << 12;
 
 /// Word indices in the document status chunk (`DocumentStore::status_chunk`).
-pub(crate) const STATUS_WORDS: usize = 8;
+pub(crate) const STATUS_WORDS: usize = 9;
 pub(crate) const STATUS_MAY_HAVE_CHECKED: usize = 0;
 pub(crate) const STATUS_MAY_HAVE_EVENT_HANDLERS: usize = 1;
 pub(crate) const STATUS_MAY_HAVE_DISABLED: usize = 2;
@@ -52,6 +54,13 @@ pub(crate) const STATUS_SHEET_OWNER_ATTRIBUTES: usize = 4;
 pub(crate) const STATUS_HAS_SHEET_OWNERS: usize = 5;
 pub(crate) const STATUS_SWEEP_DUE: usize = 6;
 pub(crate) const STATUS_MAY_ANIMATE: usize = 7;
+pub(crate) const STATUS_SHEET_CAPABILITIES: usize = 8;
+
+/// Bit flags in `STATUS_SHEET_CAPABILITIES`.
+pub(crate) const SHEET_CAP_MAY_HIDE: u32 = 1 << 0;
+pub(crate) const SHEET_CAP_MAY_ANIMATE: u32 = 1 << 1;
+pub(crate) const SHEET_CAP_MAY_POINTER_EVENTS: u32 = 1 << 2;
+pub(crate) const SHEET_CAP_SYNCED: u32 = 1 << 3;
 
 /// One chunk's memory, freed when the store and every typed array over it are gone.
 pub struct LinkChunk {
@@ -314,9 +323,22 @@ fn slot_node_mut(nodes: &mut [NodeSlot], id: NodeId) -> Option<&mut NodeData> {
         .and_then(|slot| slot.node.as_mut())
 }
 
-/// Conservative check for whether an inline `style` value could set `display`,
-/// `visibility`, `content-visibility`, or `all` (including CSS escapes).
-fn style_mentions_visibility(value: &str) -> bool {
+/// Whether `bytes[i..]` matches `all` at ASCII identifier boundaries.
+#[inline]
+fn matches_ascii_word_all(bytes: &[u8], i: usize) -> bool {
+    if bytes.len() < i + 3 || !bytes[i..i + 3].eq_ignore_ascii_case(b"all") {
+        return false;
+    }
+    let before_ident = i > 0
+        && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'-' || bytes[i - 1] == b'_');
+    let after_ident = bytes.len() > i + 3
+        && (bytes[i + 3].is_ascii_alphanumeric() || bytes[i + 3] == b'-' || bytes[i + 3] == b'_');
+    !before_ident && !after_ident
+}
+
+/// Conservative check for whether CSS text could set `display`, `visibility`,
+/// `content-visibility`, or `all` (including CSS escapes).
+pub(crate) fn style_mentions_visibility(value: &str) -> bool {
     let bytes = value.as_bytes();
     if bytes.is_empty() {
         return false;
@@ -336,18 +358,33 @@ fn style_mentions_visibility(value: &str) -> bool {
         {
             return true;
         }
-        if lower == b'a' && bytes.len() >= i + 3 && bytes[i..i + 3].eq_ignore_ascii_case(b"all") {
-            let before_ident = i > 0
-                && (bytes[i - 1].is_ascii_alphanumeric()
-                    || bytes[i - 1] == b'-'
-                    || bytes[i - 1] == b'_');
-            let after_ident = bytes.len() > i + 3
-                && (bytes[i + 3].is_ascii_alphanumeric()
-                    || bytes[i + 3] == b'-'
-                    || bytes[i + 3] == b'_');
-            if !before_ident && !after_ident {
-                return true;
-            }
+        if lower == b'a' && matches_ascii_word_all(bytes, i) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Conservative check for whether CSS text could set `pointer-events` or `all`
+/// (including CSS escapes).
+pub(crate) fn style_mentions_pointer_events(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'\\' {
+            return true;
+        }
+        let lower = b | 0x20;
+        if lower == b'p'
+            && bytes.len() >= i + 14
+            && bytes[i..i + 14].eq_ignore_ascii_case(b"pointer-events")
+        {
+            return true;
+        }
+        if lower == b'a' && matches_ascii_word_all(bytes, i) {
+            return true;
         }
     }
     false
@@ -454,7 +491,7 @@ impl DocumentStore {
                         _ => {}
                     }
                 } else {
-                    flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                    flags |= FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_POINTER_EVENTS;
                     if element.local_name == html5ever::local_name!("fieldset") {
                         flags |= FLAG_IS_FIELDSET;
                     }
@@ -470,11 +507,17 @@ impl DocumentStore {
                             "type" if is_html_input && value.eq_ignore_ascii_case("hidden") => {
                                 flags |= FLAG_MAY_AFFECT_VISIBILITY;
                             }
-                            "style"
+                            "style" => {
                                 if flags & FLAG_MAY_AFFECT_VISIBILITY == 0
-                                    && style_mentions_visibility(value) =>
-                            {
-                                flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                                    && style_mentions_visibility(value)
+                                {
+                                    flags |= FLAG_MAY_AFFECT_VISIBILITY;
+                                }
+                                if flags & FLAG_MAY_AFFECT_POINTER_EVENTS == 0
+                                    && style_mentions_pointer_events(value)
+                                {
+                                    flags |= FLAG_MAY_AFFECT_POINTER_EVENTS;
+                                }
                             }
                             _ => {}
                         }

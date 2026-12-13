@@ -308,6 +308,10 @@ export class Document extends Node {
   declare _mutationTransients: Map<number, Registration[]> | null;
   /** Union of observed mutation flags (childList=1, attributes=2, characterData=4, subtree=8), or -1 when dirty. */
   declare _mutationMask: number;
+  /** Cached single observed node id/ref/subtree when only one node is observed and no transients exist. */
+  declare _mutationSingleId: number;
+  declare _mutationSingleRef: WeakRef<Node> | null;
+  declare _mutationSingleSubtree: boolean;
   /**
    * Set once script or editing has set the selection of a textarea of this document (or of
    * a document a node was adopted from). Until then no children change can move a
@@ -488,6 +492,9 @@ export class Document extends Node {
     defineInternal(this, "_mutationObservedNodes", null);
     defineInternal(this, "_mutationTransients", null);
     defineInternal(this, "_mutationMask", 0);
+    defineInternal(this, "_mutationSingleId", -1);
+    defineInternal(this, "_mutationSingleRef", null);
+    defineInternal(this, "_mutationSingleSubtree", false);
     defineInternal(this, "_textareaSelectionSet", false);
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);

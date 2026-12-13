@@ -41,14 +41,16 @@ impl NativeDocument {
     #[napi]
     pub fn stylo_apply_sheets(&mut self, width: u32, height: u32, keep: u32) {
         let sheets = std::mem::take(&mut self.stylo_queued_sheets);
-        let may_animate = {
+        let (may_animate, caps) = {
             let engine = self.stylo_engine(width, height);
             engine.set_author_stylesheets(sheets, keep as usize);
-            engine.may_animate()
+            (engine.may_animate(), engine.sheet_capabilities())
         };
         if may_animate {
             self.store.note_may_animate();
         }
+        self.store
+            .set_sheet_capabilities(caps | crate::document::link_mirror::SHEET_CAP_SYNCED);
     }
 
     /// Makes the queued sheets the stylesheets of shadow root `root_id`.
