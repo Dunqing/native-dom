@@ -2,6 +2,19 @@ import { expect, it } from "vite-plus/test";
 import { Text, Window } from "./index.js";
 import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
+it("appends a deferred element for an explicit undefined insertBefore reference", () => {
+  const { document } = new Window();
+  const parent = document.createElement("div");
+  parent.appendChild(document.createElement("i"));
+  const child = document.createElement("b");
+  child.id = "example";
+  child.textContent = "test";
+
+  expect(() => Reflect.apply(parent.insertBefore, parent, [child])).toThrow(TypeError);
+  expect(parent.insertBefore(child, undefined as unknown as null)).toBe(child);
+  expect(parent.innerHTML).toBe('<i></i><b id="example">test</b>');
+});
+
 it("materializes deferred detached element initialization on tree reads", () => {
   resetRuntimeStats(true);
   try {

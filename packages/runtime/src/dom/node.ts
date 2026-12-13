@@ -887,7 +887,9 @@ export class Node extends EventTarget {
         "Failed to execute 'insertBefore' on 'Node': parameter 1 is not of type 'Node'."
       );
     }
-    if (referenceNode != null && !(referenceNode instanceof Node)) {
+    // Web IDL converts an explicit undefined to null for the required Node? argument.
+    referenceNode ??= null;
+    if (referenceNode !== null && !(referenceNode instanceof Node)) {
       throw new TypeError(
         "Failed to execute 'insertBefore' on 'Node': parameter 2 is not of type 'Node'."
       );
