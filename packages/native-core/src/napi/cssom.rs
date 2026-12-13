@@ -283,7 +283,7 @@ impl StyloDeclarations {
             stylo::declarations::SetResult::Changed => {
                 let may_animate = document
                     .store
-                    .note_deferred_style_property(id, &name)
+                    .note_deferred_style_property(id, &name, &value)
                     .map_err(to_napi_error)?;
                 Ok(if may_animate { 2 } else { 1 })
             }
@@ -308,7 +308,7 @@ impl StyloDeclarations {
         }
         document
             .store
-            .note_deferred_style_property(id, &name)
+            .note_deferred_style_property(id, &name, "")
             .map_err(to_napi_error)?;
         Ok(Some(previous))
     }

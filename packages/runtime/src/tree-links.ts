@@ -16,6 +16,7 @@
 // frees removed subtrees with no marks, and the runtime clears a wrapper mark once a
 // detached tree's wrappers are collected (docs/design/node-lifetime.md).
 import type { NativeDocument } from "@native-dom/native-core";
+import { hostQueueMicrotask } from "./window/host-timers.js";
 
 export const LINK_PARENT = 0;
 export const LINK_FIRST_CHILD = 1;
@@ -333,7 +334,7 @@ export class TreeLinks {
   #scheduleFlush(): void {
     if (!this.#flushQueued) {
       this.#flushQueued = true;
-      queueMicrotask(this.#flush);
+      hostQueueMicrotask(this.#flush);
     }
   }
 
@@ -400,6 +401,129 @@ export class TreeLinks {
     return chunk === undefined
       ? undefined
       : chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + LINK_FLAGS]!;
+  }
+
+  /**
+   * Parent element id of `id`, null when parent is absent or non-element (Document /
+   * ShadowRoot / DocumentFragment), or undefined when native must answer. Reuses the same
+   * chunk lookup when `id` and its parent share a 1024-node chunk.
+   */
+  parentElementId(id: number): number | null | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunkIndex = index >>> CHUNK_SHIFT;
+    const chunk = this.#chunks[chunkIndex] ?? this.#load(chunkIndex);
+    if (chunk === undefined) {
+      return undefined;
+    }
+    const parent = chunk[(index & CHUNK_MASK) << SLOTS_SHIFT]!;
+    if (parent === 0) {
+      return null;
+    }
+    if (parent === UNKNOWN) {
+      return undefined;
+    }
+    const parentIndex = (parent & INDEX_MASK) - 1;
+    const parentChunkIndex = parentIndex >>> CHUNK_SHIFT;
+    const parentChunk =
+      parentChunkIndex === chunkIndex
+        ? chunk
+        : (this.#chunks[parentChunkIndex] ?? this.#load(parentChunkIndex));
+    if (parentChunk === undefined) {
+      return undefined;
+    }
+    const parentFlags = parentChunk[((parentIndex & CHUNK_MASK) << SLOTS_SHIFT) + LINK_FLAGS]!;
+    return (parentFlags & FLAG_NODE_TYPE_MASK) === 1 ? parent : null;
+  }
+
+  /**
+   * Walks parent links (and shadow host links when `composed` is true) to find the root
+   * node id of `id`, or undefined when deeper than 64 steps or unmirrored.
+   */
+  rootNodeId(id: number, composed: boolean): number | undefined {
+    let cur = id;
+    let lastChunkIndex = -1;
+    let chunk: Uint32Array | undefined;
+    for (let steps = 0; steps < 64; steps++) {
+      if (cur > MAX_MIRRORED_ID) {
+        return undefined;
+      }
+      const index = (cur & INDEX_MASK) - 1;
+      const chunkIndex = index >>> CHUNK_SHIFT;
+      if (chunkIndex !== lastChunkIndex) {
+        chunk = this.#chunks[chunkIndex] ?? this.#load(chunkIndex);
+        if (chunk === undefined) {
+          return undefined;
+        }
+        lastChunkIndex = chunkIndex;
+      }
+      const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
+      const parent = chunk![base]!;
+      if (parent !== 0) {
+        if (parent === UNKNOWN) {
+          return undefined;
+        }
+        cur = parent;
+        continue;
+      }
+      if (composed) {
+        const host = chunk![base + LINK_HOST]!;
+        if (host !== 0) {
+          if (host === UNKNOWN) {
+            return undefined;
+          }
+          cur = host;
+          continue;
+        }
+      }
+      return cur;
+    }
+    return undefined;
+  }
+
+  /**
+   * Walks element ancestors from `id` (inclusive) looking for the first node whose
+   * attribute Bloom bits intersect `bloomMask`. Returns that candidate NodeId, `null` when
+   * no ancestor up to the tree root can possibly match, or `undefined` when unmirrored or
+   * deeper than 64 steps.
+   */
+  closestBloomCandidate(id: number, bloomMask: number): number | null | undefined {
+    let cur = id;
+    let lastChunkIndex = -1;
+    let chunk: Uint32Array | undefined;
+    for (let steps = 0; steps < 64; steps++) {
+      if (cur > MAX_MIRRORED_ID) {
+        return undefined;
+      }
+      const index = (cur & INDEX_MASK) - 1;
+      const chunkIndex = index >>> CHUNK_SHIFT;
+      if (chunkIndex !== lastChunkIndex) {
+        chunk = this.#chunks[chunkIndex] ?? this.#load(chunkIndex);
+        if (chunk === undefined) {
+          return undefined;
+        }
+        lastChunkIndex = chunkIndex;
+      }
+      const base = (index & CHUNK_MASK) << SLOTS_SHIFT;
+      const flags = chunk![base + LINK_FLAGS]!;
+      if ((flags & FLAG_NODE_TYPE_MASK) !== 1) {
+        return null;
+      }
+      if ((flags & FLAG_HAS_ATTRIBUTES) !== 0 && (flags & bloomMask) !== 0) {
+        return cur;
+      }
+      const parent = chunk![base]!;
+      if (parent === 0) {
+        return null;
+      }
+      if (parent === UNKNOWN) {
+        return undefined;
+      }
+      cur = parent;
+    }
+    return undefined;
   }
 
   /** Whether `id` has no parent and no first child in one chunk lookup, or undefined if unknown. */

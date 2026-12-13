@@ -1566,8 +1566,7 @@ impl DocumentStore {
                         if !self.may_animate
                             && !animates
                             && name == "style"
-                            && (value.contains('\\')
-                                || crate::stylo::sheets::mentions_animation(value))
+                            && link_mirror::inline_style_may_animate(value)
                         {
                             animates = true;
                         }

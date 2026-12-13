@@ -76,7 +76,9 @@ const ALL_INLINE_STYLE_NODE_FLAGS: u32 = FLAG_MAY_AFFECT_VISIBILITY
     | FLAG_MAY_AFFECT_BOX_MISC;
 
 /// Conservative 8-bit attribute-name Bloom bit stored in bits 24..=31 of `FLAGS_SLOT`.
-/// Must match `attrBloomMask` in `packages/runtime/src/dom/element.ts` for ASCII names.
+/// ASCII-lowercases sampled bytes so CSS attribute selectors match soundly across both
+/// HTML and XML/NS mixed-case attributes. Must match `attrBloomMask` in
+/// `packages/runtime/src/dom/element.ts` for lowercase ASCII names.
 #[inline]
 pub(crate) fn attr_bloom_mask(name: &str) -> u32 {
     let bytes = name.as_bytes();
@@ -85,11 +87,81 @@ pub(crate) fn attr_bloom_mask(name: &str) -> u32 {
         return 1 << 24;
     }
     let mut h = len as u32;
-    h = h.wrapping_mul(31).wrapping_add(bytes[0] as u32);
-    h = h.wrapping_mul(31).wrapping_add(bytes[len >> 1] as u32);
-    h = h.wrapping_mul(31).wrapping_add(bytes[len - 1] as u32);
+    h = h
+        .wrapping_mul(31)
+        .wrapping_add(bytes[0].to_ascii_lowercase() as u32);
+    h = h
+        .wrapping_mul(31)
+        .wrapping_add(bytes[len >> 1].to_ascii_lowercase() as u32);
+    h = h
+        .wrapping_mul(31)
+        .wrapping_add(bytes[len - 1].to_ascii_lowercase() as u32);
     let bit = (h ^ (h >> 3) ^ (h >> 6)) & 7;
     1u32 << (24 + bit)
+}
+
+/// Whether an inline CSS animation/transition declaration value is provably inert (matches
+/// CSS initial values and cannot start an animation or transition on its own, e.g.
+/// `transition-duration: 0s`, `animation-name: none`, `transition: none`, `animation: none`).
+#[inline]
+pub(crate) fn is_inert_animation_declaration(name: &str, value: &str) -> bool {
+    let trimmed_prop = name.trim();
+    let prop = if trimmed_prop.len() > 8
+        && trimmed_prop.as_bytes()[..8].eq_ignore_ascii_case(b"-webkit-")
+    {
+        &trimmed_prop[8..]
+    } else {
+        trimmed_prop
+    };
+    let mut val = value.trim();
+    // Strip an optional trailing `!important`.
+    if val.len() >= 10 && val.as_bytes()[val.len() - 9..].eq_ignore_ascii_case(b"important") {
+        let before = val[..val.len() - 9].trim_end();
+        if let Some(stripped) = before.strip_suffix('!') {
+            val = stripped.trim_end();
+        }
+    }
+    if val.is_empty() {
+        return true;
+    }
+    if prop.eq_ignore_ascii_case("animation-name")
+        || prop.eq_ignore_ascii_case("transition-property")
+    {
+        return val.eq_ignore_ascii_case("none");
+    }
+    if prop.eq_ignore_ascii_case("animation") {
+        // Stylo serializes `animation: none` as `auto ease 0s 1 normal none running none`;
+        // Chromium serializes it as `0s ease 0s 1 normal none running none`.
+        return val.eq_ignore_ascii_case("none")
+            || val.eq_ignore_ascii_case("auto ease 0s 1 normal none running none")
+            || val.eq_ignore_ascii_case("0s ease 0s 1 normal none running none");
+    }
+    if prop.eq_ignore_ascii_case("transition") {
+        return val.eq_ignore_ascii_case("none")
+            || val.eq_ignore_ascii_case("all 0s ease 0s")
+            || val.eq_ignore_ascii_case("none 0s ease 0s");
+    }
+    if prop.eq_ignore_ascii_case("transition-duration")
+        || prop.eq_ignore_ascii_case("animation-duration")
+        || prop.eq_ignore_ascii_case("transition-delay")
+        || prop.eq_ignore_ascii_case("animation-delay")
+    {
+        return val == "0" || val.eq_ignore_ascii_case("0s") || val.eq_ignore_ascii_case("0ms");
+    }
+    false
+}
+
+/// Maps a single CSS property name and value to conservative `(node_flags, may_animate)` for
+/// inline style writes, skipping `FLAG_MAY_AFFECT_ANIMATION` / `may_animate` for inert
+/// animation/transition declarations like `transition-duration: 0s` and `animation-name: none`.
+#[inline]
+pub(crate) fn property_name_to_node_flags_with_value(name: &str, value: &str) -> (u32, bool) {
+    let (flags, animates) = property_name_to_node_flags(name);
+    if animates && flags == FLAG_MAY_AFFECT_ANIMATION && is_inert_animation_declaration(name, value)
+    {
+        return (0, false);
+    }
+    (flags, animates)
 }
 
 /// Maps a single CSS property name to conservative `(node_flags, may_animate)` for deferred
@@ -724,6 +796,103 @@ pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
     caps
 }
 
+/// Scans an inline `style` attribute value into conservative `FLAG_MAY_AFFECT_*` node flags.
+/// For declaration lists without escapes, quotes, or comments (and with balanced parentheses,
+/// e.g. `var(...)`, `calc(...)`, `translate3d(...)`), inspects each top-level `name: value` pair
+/// so custom properties and inert animation/transition declarations (`transition-duration: 0s`,
+/// `animation: none`, etc.) do not set spurious `FLAG_MAY_AFFECT_*` flags or trigger document-wide
+/// animation ticks.
+pub(crate) fn scan_inline_style_node_flags(value: &str) -> u32 {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return 0;
+    }
+    let has_unescaped_complex = bytes
+        .iter()
+        .any(|&b| matches!(b, b'\\' | b'"' | b'\'' | b'/'));
+    if !has_unescaped_complex {
+        let mut flags = 0u32;
+        let mut paren_depth = 0i32;
+        let mut decl_start = 0usize;
+        let mut balanced = true;
+        for (index, &b) in bytes.iter().enumerate() {
+            match b {
+                b'(' => paren_depth += 1,
+                b')' => {
+                    paren_depth -= 1;
+                    if paren_depth < 0 {
+                        balanced = false;
+                        break;
+                    }
+                }
+                b';' if paren_depth == 0 => {
+                    if let Some((raw_prop, raw_val)) = value[decl_start..index].split_once(':') {
+                        let prop = raw_prop.trim();
+                        if !prop.is_empty() {
+                            let (prop_flags, _) =
+                                property_name_to_node_flags_with_value(prop, raw_val);
+                            flags |= prop_flags;
+                            if flags == ALL_INLINE_STYLE_NODE_FLAGS {
+                                return flags;
+                            }
+                        }
+                    }
+                    decl_start = index + 1;
+                }
+                _ => {}
+            }
+        }
+        if balanced && paren_depth == 0 {
+            if decl_start < bytes.len() {
+                if let Some((raw_prop, raw_val)) = value[decl_start..].split_once(':') {
+                    let prop = raw_prop.trim();
+                    if !prop.is_empty() {
+                        let (prop_flags, _) = property_name_to_node_flags_with_value(prop, raw_val);
+                        flags |= prop_flags;
+                    }
+                }
+            }
+            return flags;
+        }
+    }
+    let caps = scan_style_capabilities(value);
+    let mut flags = 0u32;
+    if caps & SHEET_CAP_MAY_HIDE != 0 {
+        flags |= FLAG_MAY_AFFECT_VISIBILITY;
+    }
+    if caps & SHEET_CAP_MAY_ANIMATE != 0 {
+        flags |= FLAG_MAY_AFFECT_ANIMATION;
+    }
+    if caps & SHEET_CAP_MAY_POINTER_EVENTS != 0 {
+        flags |= FLAG_MAY_AFFECT_POINTER_EVENTS;
+    }
+    if caps & SHEET_CAP_MAY_OPACITY != 0 {
+        flags |= FLAG_MAY_AFFECT_OPACITY;
+    }
+    if caps & SHEET_CAP_MAY_OVERFLOW != 0 {
+        flags |= FLAG_MAY_AFFECT_OVERFLOW;
+    }
+    if caps & SHEET_CAP_MAY_DIRECTION != 0 {
+        flags |= FLAG_MAY_AFFECT_DIRECTION;
+    }
+    if caps & SHEET_CAP_MAY_POSITION != 0 {
+        flags |= FLAG_MAY_AFFECT_POSITION;
+    }
+    if caps & SHEET_CAP_MAY_CONTAINING_BLOCK != 0 {
+        flags |= FLAG_MAY_AFFECT_CONTAINING_BLOCK;
+    }
+    if caps & SHEET_CAP_MAY_BOX_MISC != 0 {
+        flags |= FLAG_MAY_AFFECT_BOX_MISC;
+    }
+    flags
+}
+
+/// Whether an inline `style` attribute value may start a CSS transition or animation.
+#[inline]
+pub(crate) fn inline_style_may_animate(value: &str) -> bool {
+    (scan_inline_style_node_flags(value) & FLAG_MAY_AFFECT_ANIMATION) != 0
+}
+
 impl DocumentStore {
     /// `node_mut` for writes to tree links, which keeps the mirror in step.
     pub(crate) fn links_mut(&mut self, id: NodeId) -> Result<LinksMut<'_>, super::StoreError> {
@@ -910,11 +1079,15 @@ impl DocumentStore {
                         }
                     }
                 } else {
+                    // Non-HTML elements (SVG, MathML, XML) may differ from HTML UA defaults for
+                    // geometry/display/overflow, but UA stylesheets never define animations or
+                    // transitions; leaving `FLAG_MAY_AFFECT_ANIMATION` clear avoids turning on
+                    // document-wide animation ticks whenever an `<svg style="display: block">`
+                    // writes an unrelated inline style.
                     flags |= FLAG_MAY_AFFECT_VISIBILITY
                         | FLAG_MAY_AFFECT_POINTER_EVENTS
                         | FLAG_MAY_AFFECT_OPACITY
                         | FLAG_MAY_AFFECT_OVERFLOW
-                        | FLAG_MAY_AFFECT_ANIMATION
                         | FLAG_MAY_AFFECT_DIRECTION
                         | FLAG_MAY_AFFECT_POSITION
                         | FLAG_MAY_AFFECT_CONTAINING_BLOCK
@@ -950,35 +1123,7 @@ impl DocumentStore {
                                 flags |= FLAG_MAY_AFFECT_VISIBILITY;
                             }
                             "style" => {
-                                flags |= FLAG_HAS_STYLE_ATTR;
-                                let caps = scan_style_capabilities(value);
-                                if caps & SHEET_CAP_MAY_HIDE != 0 {
-                                    flags |= FLAG_MAY_AFFECT_VISIBILITY;
-                                }
-                                if caps & SHEET_CAP_MAY_ANIMATE != 0 {
-                                    flags |= FLAG_MAY_AFFECT_ANIMATION;
-                                }
-                                if caps & SHEET_CAP_MAY_POINTER_EVENTS != 0 {
-                                    flags |= FLAG_MAY_AFFECT_POINTER_EVENTS;
-                                }
-                                if caps & SHEET_CAP_MAY_OPACITY != 0 {
-                                    flags |= FLAG_MAY_AFFECT_OPACITY;
-                                }
-                                if caps & SHEET_CAP_MAY_OVERFLOW != 0 {
-                                    flags |= FLAG_MAY_AFFECT_OVERFLOW;
-                                }
-                                if caps & SHEET_CAP_MAY_DIRECTION != 0 {
-                                    flags |= FLAG_MAY_AFFECT_DIRECTION;
-                                }
-                                if caps & SHEET_CAP_MAY_POSITION != 0 {
-                                    flags |= FLAG_MAY_AFFECT_POSITION;
-                                }
-                                if caps & SHEET_CAP_MAY_CONTAINING_BLOCK != 0 {
-                                    flags |= FLAG_MAY_AFFECT_CONTAINING_BLOCK;
-                                }
-                                if caps & SHEET_CAP_MAY_BOX_MISC != 0 {
-                                    flags |= FLAG_MAY_AFFECT_BOX_MISC;
-                                }
+                                flags |= FLAG_HAS_STYLE_ATTR | scan_inline_style_node_flags(value);
                             }
                             _ => {}
                         }
@@ -1180,7 +1325,7 @@ mod tests {
 
         // Deferred inline style sets conservative flags and syncs exact css_text on flush.
         assert!(store
-            .note_deferred_style_property(div, "animation-name")
+            .note_deferred_style_property(div, "animation-name", "fade")
             .unwrap());
         let flags = read_flags();
         assert_ne!(flags & FLAG_HAS_STYLE_ATTR, 0);
@@ -1193,5 +1338,61 @@ mod tests {
         let synced_flags = read_flags();
         assert_eq!(synced_flags & FLAG_MAY_AFFECT_ANIMATION, 0);
         assert_ne!(synced_flags & FLAG_HAS_STYLE_ATTR, 0);
+    }
+
+    #[test]
+    fn inert_inline_animations_svg_styles_and_case_insensitive_bloom() {
+        // Case-insensitive attribute Bloom mask ensures uppercase/mixed-case attributes match
+        // lowercase CSS attribute selectors in HTML documents.
+        assert_eq!(attr_bloom_mask("DATA-STATE"), attr_bloom_mask("data-state"));
+        assert_eq!(attr_bloom_mask("viewBox"), attr_bloom_mask("viewbox"));
+
+        let mut store = DocumentStore::new();
+        let body = store.body();
+        let div = store.create_element("div");
+        store.append_child(body, div).unwrap();
+
+        // Inert inline animation/transition writes, including Stylo's expanded `animation: none`
+        // alongside `var(...)` custom properties, do not flip `may_animate`.
+        assert!(!store
+            .note_deferred_style_property(div, "transition-duration", "0s")
+            .unwrap());
+        assert!(!store
+            .note_deferred_style_property(div, "animation-name", "none")
+            .unwrap());
+        assert!(!store
+            .note_deferred_style_property(div, "animation", "none")
+            .unwrap());
+        store
+            .sync_deferred_style_attribute(
+                div,
+                "--reka-transform-origin: var(--popper-origin); animation: auto ease 0s 1 normal none running none; pointer-events: auto;",
+            )
+            .unwrap();
+        assert!(!store.may_animate());
+
+        // Non-HTML `<svg>` elements writing unrelated inline styles do not flip `may_animate`.
+        let svg = store.create_element_with_attributes(
+            html5ever::local_name!("svg"),
+            crate::node::ElementNamespace::Svg,
+            std::iter::empty::<(&str, &str)>(),
+        );
+        store.append_child(body, svg).unwrap();
+        assert!(!store
+            .note_deferred_style_property(svg, "display", "block")
+            .unwrap());
+        store
+            .sync_deferred_style_attribute(svg, "display: block;")
+            .unwrap();
+        assert!(!store.may_animate());
+
+        // Real animations and `var(...)` in an animation property still flip `may_animate`.
+        assert!(inline_style_may_animate("animation: fade 1s;"));
+        assert!(inline_style_may_animate("animation: var(--enter);"));
+        assert!(inline_style_may_animate("transition-duration: 100ms;"));
+        assert!(inline_style_may_animate("all: unset;"));
+        assert!(!inline_style_may_animate(
+            "--x: var(--y); animation: 0s ease 0s 1 normal none running none; transition: all 0s ease 0s;"
+        ));
     }
 }

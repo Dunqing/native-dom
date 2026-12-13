@@ -40,6 +40,7 @@ import {
 } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import { CSSStyleDeclaration } from "../css/style-declaration.js";
+import { hasSelectorAttributeName } from "../css/css-namespace.js";
 import {
   customElementDefinitionFor,
   customElementReactsToAttribute,
@@ -142,6 +143,7 @@ import {
   elementDisplay,
   noteMayAnimate,
   noteShadowRootForStyle,
+  sheetlessCheckVisibility,
   styloCheckVisibility
 } from "../layout/rendering.js";
 import { recordNativeCall, recordOperation, runtimeStats, unwrapNativeDocument } from "../stats.js";
@@ -278,13 +280,13 @@ function createElementRareData(): ElementRareData {
  * resets the transition and animation longhands). noteMayAnimate, not a bare flag, so the
  * document joins the CSSOM listeners and has a style to transition from.
  */
-function noteInlineAnimationProperty(document: Document, property: string): void {
+function noteInlineAnimationProperty(document: Document, property: string, text: string): void {
   if (document._mayAnimate) {
     return;
   }
   if (property === "all") {
     noteMayAnimate(document);
-  } else {
+  } else if (!isInertAnimationPropertyValue(property, text)) {
     document._noteAnimationText(property);
   }
 }
@@ -1110,6 +1112,9 @@ export class Element extends Node {
     }
     const checkOpacity = Boolean(options?.checkOpacity || options?.opacityProperty);
     const checkVisibilityCSS = Boolean(options?.checkVisibilityCSS || options?.visibilityProperty);
+    if (box === undefined && sheetlessCheckVisibility(this, checkOpacity) === true) {
+      return true;
+    }
     const own = computedStyleFor(this);
     // Stylo walks the flat tree itself, in one call.
     const visible = styloCheckVisibility(
@@ -1172,13 +1177,19 @@ export class Element extends Node {
     if (arguments.length < 2) {
       requireArguments(arguments.length, 2, "setAttribute", "Element");
     }
-    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+    if (
+      (name === "type" || (name?.length === 4 && asciiLowercase(name) === "type")) &&
+      this instanceof HTMLInputElement
+    ) {
       const previousType = canonicalInputType(this);
       this.#setAttribute(name, value);
       applyInputTypeChange(this, previousType);
       return;
     }
-    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+    if (
+      (name === "popover" || (name?.length === 7 && asciiLowercase(name) === "popover")) &&
+      this instanceof HTMLElement
+    ) {
       const oldValue = getAttributeOf(this, "popover");
       this.#setAttribute(name, value);
       popoverAttributeChanged(this, oldValue);
@@ -1186,13 +1197,15 @@ export class Element extends Node {
     }
     this.#setAttribute(name, value);
     if (
-      name?.length === 8 &&
-      this instanceof HTMLFieldSetElement &&
-      asciiLowercase(name) === "disabled"
+      (name === "disabled" || (name?.length === 8 && asciiLowercase(name) === "disabled")) &&
+      this instanceof HTMLFieldSetElement
     ) {
       blurFocusInDisabledFieldset(this);
     } else if (this[NODE_DOCUMENT]._activeElementRaw() === this) {
-      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
+      const len = typeof name === "string" ? name.length : -1;
+      if (len === 6 || len === 8 || len === 15 || len === -1) {
+        blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
+      }
     }
   }
 
@@ -1317,7 +1330,10 @@ export class Element extends Node {
       if (specialSet && normalizedName === "style") {
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       }
-      const styleRelevant = styleRelevantAttribute(normalizedName, this, knownLowercase);
+      const styleRelevant =
+        (meta & ATTR_META_DATA_OR_ARIA) !== 0
+          ? hasSelectorAttributeName(normalizedName)
+          : styleRelevantAttribute(normalizedName, this, knownLowercase);
       const connected = styleRelevant || shouldSyncWindowName ? this.isConnected : false;
       // An element without a parent (one with children, which doesn't defer) isn't rendered;
       // the mirror says so without the napi call behind getRootNode().
@@ -1514,7 +1530,7 @@ export class Element extends Node {
       if (runtimeStats.enabled) {
         recordOperation("setAttribute");
       }
-      noteInlineAnimationProperty(document, property);
+      noteInlineAnimationProperty(document, property, text);
       markPendingElementStyleDirty(this);
       (this.#rare ??= createElementRareData()).dirtyStyle = true;
       document._bumpMutationVersion(false, false);
@@ -1539,7 +1555,7 @@ export class Element extends Node {
       const connected = parentId === null ? false : this.isConnected;
       if (connected || parentId === null) {
         // Before the write, so a document never styled gets a style to transition from.
-        noteInlineAnimationProperty(document, property);
+        noteInlineAnimationProperty(document, property, text);
         const result = stylo.setPropertyDeferred(
           unwrapNativeDocument(document._native),
           id,
@@ -1576,7 +1592,7 @@ export class Element extends Node {
       }
       return -1;
     }
-    noteInlineAnimationProperty(document, property);
+    noteInlineAnimationProperty(document, property, text);
     const result = stylo.setPropertyOnElement(
       unwrapNativeDocument(document._native),
       id,
@@ -1714,7 +1730,7 @@ export class Element extends Node {
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
     }
-    if (!document._mayAnimate) {
+    if (!document._mayAnimate && inlineStyleMayAnimate(cssText)) {
       document._noteAnimationText(cssText);
     }
     const hasObservers = hasMutationObservers(document);
@@ -1765,7 +1781,7 @@ export class Element extends Node {
     }
     const cssText = value ?? "";
     // Before the mutation's style change is noted: an inline transition starts with it.
-    if (!this[NODE_DOCUMENT]._mayAnimate) {
+    if (!this[NODE_DOCUMENT]._mayAnimate && inlineStyleMayAnimate(cssText)) {
       this[NODE_DOCUMENT]._noteAnimationText(cssText);
     }
     const style = this.#rare?.style ?? null;
@@ -2145,6 +2161,21 @@ export class Element extends Node {
     if (arguments.length === 0) {
       requireArguments(0, 1, "matches", "Element");
     }
+    if (typeof selector === "string" && this[PENDING_INIT] === null) {
+      const bloomMask = fastAttrSelectorBloomMask(selector);
+      if (bloomMask !== 0) {
+        const document = this[NODE_DOCUMENT];
+        const id = this[NODE_ID];
+        const flags = document._links.flags(id);
+        if (
+          flags !== undefined &&
+          ((flags & FLAG_HAS_ATTRIBUTES) === 0 || (flags & bloomMask) === 0)
+        ) {
+          return false;
+        }
+        return document._matchesSelectorNoSync(id, selector);
+      }
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
@@ -2375,14 +2406,27 @@ export class Element extends Node {
       requireArguments(0, 1, "closest", "Element");
     }
     flushPendingElementInit(this);
+    const document = this[NODE_DOCUMENT];
+    let startId = this[NODE_ID];
+    if (typeof selector === "string") {
+      const bloomMask = fastAttrSelectorBloomMask(selector);
+      if (bloomMask !== 0) {
+        const candidate = document._links.closestBloomCandidate(startId, bloomMask);
+        if (candidate === null) {
+          return null;
+        }
+        const matched = document._closestNoSync(candidate ?? startId, selector);
+        return matched == null ? null : (document._wrap(matched) as Element);
+      }
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
     let id: NodeId | null;
     try {
-      id = this[NODE_DOCUMENT]._closest(this[NODE_ID], normalizedSelector);
+      id = document._closest(startId, normalizedSelector);
     } catch {
       throw invalidSelectorError("closest", selectorReceiverName(this), normalizedSelector);
     }
-    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
+    return id == null ? null : (document._wrap(id) as Element);
   }
 
   // getElementsBy*() return one live list per name, as Chromium caches them per node.
@@ -2670,24 +2714,28 @@ const lowercaseAttributeNames = new Set<string>();
 // bit 1: ATTR_META_SPECIAL_SET (id, name, sandbox, style, xml*)
 // bit 2: ATTR_META_HAS_CHANGE_STEP (src, srcset, sizes, crossorigin, referrerpolicy, loading, style, hidden, open, class, id, selected)
 // bit 3: ATTR_META_IS_ARIA (aria-*)
+// bit 4: ATTR_META_DATA_OR_ARIA (data-*, aria-*, role, tabindex: never in alwaysStyleRelevantAttributes)
 const ATTR_BLOOM_SHIFTED_MASK = 0x00ff0000;
 const ATTR_META_SPECIAL_SET = 1 << 1;
 const ATTR_META_HAS_CHANGE_STEP = 1 << 2;
 const ATTR_META_IS_ARIA = 1 << 3;
+const ATTR_META_DATA_OR_ARIA = 1 << 4;
+
+function attrBloomBit(lowerName: string): number {
+  const len = lowerName.length;
+  if (len === 0) {
+    return 0;
+  }
+  let h = len >>> 0;
+  h = (Math.imul(h, 31) + lowerName.charCodeAt(0)) >>> 0;
+  h = (Math.imul(h, 31) + lowerName.charCodeAt(len >>> 1)) >>> 0;
+  h = (Math.imul(h, 31) + lowerName.charCodeAt(len - 1)) >>> 0;
+  return (h ^ (h >>> 3) ^ (h >>> 6)) & 7;
+}
 
 function computeAttrNameMeta(name: string): number {
   const len = name.length;
-  let bit: number;
-  if (len === 0) {
-    bit = 0;
-  } else {
-    let h = len >>> 0;
-    h = (Math.imul(h, 31) + name.charCodeAt(0)) >>> 0;
-    h = (Math.imul(h, 31) + name.charCodeAt(len >>> 1)) >>> 0;
-    h = (Math.imul(h, 31) + name.charCodeAt(len - 1)) >>> 0;
-    bit = (h ^ (h >>> 3) ^ (h >>> 6)) & 7;
-  }
-  let meta = 1 << (16 + bit);
+  let meta = 1 << (16 + attrBloomBit(name));
   if (
     name === "id" ||
     name === "name" ||
@@ -2713,9 +2761,156 @@ function computeAttrNameMeta(name: string): number {
   ) {
     meta |= ATTR_META_HAS_CHANGE_STEP;
   } else if (len > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
-    meta |= ATTR_META_IS_ARIA;
+    meta |= ATTR_META_IS_ARIA | ATTR_META_DATA_OR_ARIA;
+  } else if (
+    (len > 5 && name.charCodeAt(0) === 100 && name.startsWith("data-")) ||
+    name === "role" ||
+    name === "tabindex"
+  ) {
+    meta |= ATTR_META_DATA_OR_ARIA;
   }
   return meta;
+}
+
+/**
+ * Whether an inline CSS animation/transition property write is provably inert (e.g.
+ * `transition-duration: 0s`, `animation-name: none`, `transition: none`, `animation: none`)
+ * and cannot start an animation or transition on its own.
+ */
+function isInertAnimationPropertyValue(property: string, value: string): boolean {
+  let prop = asciiLowercase(property.trim());
+  if (prop.startsWith("-webkit-")) {
+    prop = prop.slice(8);
+  }
+  let val = value.trim();
+  if (val.length >= 10 && asciiLowercase(val.slice(-9)) === "important") {
+    const before = val.slice(0, -9).trimEnd();
+    if (before.endsWith("!")) {
+      val = before.slice(0, -1).trimEnd();
+    }
+  }
+  if (val.length === 0) {
+    return true;
+  }
+  const lowerVal = asciiLowercase(val);
+  if (prop === "animation-name" || prop === "transition-property") {
+    return lowerVal === "none";
+  }
+  if (prop === "animation") {
+    return (
+      lowerVal === "none" ||
+      lowerVal === "auto ease 0s 1 normal none running none" ||
+      lowerVal === "0s ease 0s 1 normal none running none"
+    );
+  }
+  if (prop === "transition") {
+    return lowerVal === "none" || lowerVal === "all 0s ease 0s" || lowerVal === "none 0s ease 0s";
+  }
+  if (
+    prop === "transition-duration" ||
+    prop === "animation-duration" ||
+    prop === "transition-delay" ||
+    prop === "animation-delay"
+  ) {
+    return lowerVal === "0" || lowerVal === "0s" || lowerVal === "0ms";
+  }
+  return false;
+}
+
+/** Whether an inline `style` attribute string may start a CSS transition or animation. */
+function inlineStyleMayAnimate(cssText: string): boolean {
+  if (!cssText.includes("transition") && !cssText.includes("animation")) {
+    const lower = asciiLowercase(cssText);
+    if (!lower.includes("transition") && !lower.includes("animation")) {
+      return false;
+    }
+  }
+  if (
+    cssText.includes("\\") ||
+    cssText.includes('"') ||
+    cssText.includes("'") ||
+    cssText.includes("/")
+  ) {
+    return true;
+  }
+  let parenDepth = 0;
+  let start = 0;
+  for (let i = 0; i <= cssText.length; i++) {
+    const ch = i < cssText.length ? cssText.charCodeAt(i) : 59; // ';'
+    if (ch === 40 /* '(' */) {
+      parenDepth++;
+    } else if (ch === 41 /* ')' */) {
+      parenDepth--;
+      if (parenDepth < 0) {
+        return true;
+      }
+    } else if (ch === 59 /* ';' */ && parenDepth === 0) {
+      const decl = cssText.slice(start, i);
+      start = i + 1;
+      const colon = decl.indexOf(":");
+      if (colon === -1) {
+        continue;
+      }
+      const prop = asciiLowercase(decl.slice(0, colon).trim());
+      if (prop.startsWith("--")) {
+        continue;
+      }
+      if (prop === "all") {
+        return true;
+      }
+      if (prop.includes("transition") || prop.includes("animation")) {
+        if (!isInertAnimationPropertyValue(prop, decl.slice(colon + 1))) {
+          return true;
+        }
+      }
+    }
+  }
+  return parenDepth !== 0;
+}
+
+// Strictly valid pure attribute selector clause: `[name]` or `[name op value (i|s)?]`.
+// Excludes namespaces (`|`), escapes (`\`), pseudo-classes (`:`), combinators, and `style`.
+const FAST_ATTR_SELECTOR_CLAUSE =
+  /^\s*\[([A-Za-z_][A-Za-z0-9_-]*)(?:\s*(?:[~|^$*]?=)\s*(?:"[^"\\\n\r\f]*"|'[^'\\\n\r\f]*'|[A-Za-z_][A-Za-z0-9_-]*)(?:\s+[iIsS])?)?\s*\]\s*$/;
+const fastAttrSelectorCache = new Map<string, number>();
+const FAST_ATTR_SELECTOR_CACHE_LIMIT = 512;
+
+/**
+ * Returns the union of `FLAGS_SLOT` Bloom bits (bits 24..31) required to match `selector`
+ * when `selector` is a strictly valid pure attribute selector or comma-separated list of
+ * pure attribute selectors; returns `0` otherwise.
+ */
+function fastAttrSelectorBloomMask(selector: string): number {
+  const cached = fastAttrSelectorCache.get(selector);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let mask = 0;
+  if (selector.includes("[") && !selector.includes("\\") && !selector.includes(":")) {
+    const parts = selector.split(",");
+    let valid = parts.length > 0;
+    for (let i = 0; i < parts.length; i++) {
+      const match = FAST_ATTR_SELECTOR_CLAUSE.exec(parts[i]!);
+      if (match === null) {
+        valid = false;
+        break;
+      }
+      const lower = asciiLowercase(match[1]!);
+      if (lower === "style") {
+        valid = false;
+        break;
+      }
+      mask |= 1 << (24 + attrBloomBit(lower));
+    }
+    if (!valid) {
+      mask = 0;
+    }
+  }
+  if (fastAttrSelectorCache.size >= FAST_ATTR_SELECTOR_CACHE_LIMIT) {
+    fastAttrSelectorCache.clear();
+  }
+  fastAttrSelectorCache.set(selector, mask);
+  return mask;
 }
 
 /** Valid ASCII-lowercase attribute names mapped to their packed Bloom bit + metadata SMI; bounded. */

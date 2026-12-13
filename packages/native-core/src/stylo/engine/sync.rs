@@ -2,10 +2,10 @@
 
 use crate::document::StyleChange;
 use crate::stylo::dom::{Entry, StyNode, ENTRY_IS_DOCUMENT, ENTRY_IS_SHADOW_ROOT, ENTRY_IS_TEXT};
+use crate::stylo::forms;
 use crate::stylo::state::{
     apply_attrs, changed_attr_names, derive_from_attrs, element_state, snapshot_attrs,
 };
-use crate::stylo::{forms, sheets};
 use crate::stylo::{is_connected, namespace, quirks_mode, StyleEngine, Synced};
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 use html5ever::{local_name, ns, LocalName};
@@ -361,10 +361,9 @@ impl StyleEngine {
         };
         if attrs_changed
             && !self.inline_may_animate
-            && element
-                .attributes
-                .iter()
-                .any(|(n, v)| n == "style" && sheets::mentions_animation(v))
+            && element.attributes.iter().any(|(n, v)| {
+                n == "style" && crate::document::link_mirror::inline_style_may_animate(v)
+            })
         {
             self.inline_may_animate = true;
         }

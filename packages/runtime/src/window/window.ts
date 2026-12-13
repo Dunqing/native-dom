@@ -1168,13 +1168,14 @@ export class Window extends EventTarget {
     if (isHostTimerCall(handler)) {
       return hostSetTimeout(handler as () => void, timeout, ...arguments_) as unknown as number;
     }
+    const callArgs = arguments.length > 2 ? arguments_ : NO_ARGUMENTS;
     this.#timeoutCount++;
     const timer = hostSetTimeout(() => {
       this.#timeouts.delete(id);
       if (this.#closed) {
         return;
       }
-      this.#runTimerHandler(handler, arguments_);
+      this.#runTimerHandler(handler, callArgs);
     }, timeout);
     const id = timerId(timer);
     this.#timeouts.set(id, timer);
@@ -1191,11 +1192,12 @@ export class Window extends EventTarget {
     if (isHostTimerCall(handler)) {
       return hostSetInterval(handler as () => void, timeout, ...arguments_) as unknown as number;
     }
+    const callArgs = arguments.length > 2 ? arguments_ : NO_ARGUMENTS;
     const timer = hostSetInterval(() => {
       if (this.#closed) {
         return;
       }
-      this.#runTimerHandler(handler, arguments_);
+      this.#runTimerHandler(handler, callArgs);
     }, timeout);
     const id = timerId(timer);
     this.#intervals.set(id, timer);
@@ -1486,6 +1488,7 @@ export class Window extends EventTarget {
     // The scroll steps of the rendering update run before the frame's callbacks.
     runScrollSteps(this);
     if (this.#closed) {
+      releaseDocumentTime(this.document);
       return;
     }
     // Then CSS animations and transitions update and fire their events, after a
@@ -1496,6 +1499,7 @@ export class Window extends EventTarget {
   /** The animation frame callbacks of a rendering step, and the rest of the step. */
   #runAnimationFrameCallbacks(): void {
     if (this.#closed) {
+      releaseDocumentTime(this.document);
       return;
     }
     if (this.#idlePeriodAfterFrame) {
@@ -1524,11 +1528,14 @@ export class Window extends EventTarget {
         this.#animationFrames.delete(handles[index]);
         this.#runTimerHandler(callback, [time]);
         if (this.#closed) {
+          releaseDocumentTime(this.document);
           return;
         }
         afterMicrotaskCheckpoint(() => {
           if (!this.#closed) {
             runFrom(index + 1);
+          } else {
+            releaseDocumentTime(this.document);
           }
         });
         return;
@@ -1541,6 +1548,7 @@ export class Window extends EventTarget {
   /** The rest of a rendering step, after its animation frame callbacks. */
   #finishRenderingFrame(): void {
     if (this.#closed) {
+      releaseDocumentTime(this.document);
       return;
     }
     // Then the style update, before the observation steps.
@@ -2060,7 +2068,9 @@ export class Window extends EventTarget {
     try {
       result =
         typeof handler === "function"
-          ? handler(...arguments_)
+          ? arguments_.length === 0
+            ? (handler as () => unknown)()
+            : handler(...arguments_)
           : globalThis.Function(String(handler)).call(this);
     } catch (error) {
       reportException(this, error);
@@ -2086,6 +2096,7 @@ export class Window extends EventTarget {
 
   #closeWindow(disposeRendering: boolean): void {
     this.#closed = true;
+    releaseDocumentTime(this.document);
     disconnectMutationObserversForDocument(this.document);
     // Observers and animations nobody stopped must not keep the closed window alive.
     releaseLayoutObservers(this.document);

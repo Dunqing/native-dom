@@ -201,6 +201,11 @@ export function recordSelectorAttributeNames(selectorText: string): void {
   }
 }
 
+/** Whether any selector seen so far tests attribute `lowerName` (already lowercased). */
+export function hasSelectorAttributeName(lowerName: string): boolean {
+  return selectorAttributeNames.size !== 0 && selectorAttributeNames.has(lowerName);
+}
+
 /**
  * Whether changing attribute `name` can change any element's computed style:
  * attributes the cascade always reads, and those some selector tests.

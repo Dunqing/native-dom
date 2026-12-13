@@ -30,11 +30,13 @@ export let navigateLocation: (location: Location, url: string, context: string) 
 
 export class Location {
   #href: string;
+  #canonical: boolean;
+  #parsedUrl: globalThis.URL | null = null;
   readonly #eventTarget: LocationEventTarget | null;
 
   static {
     setLocationHref = (location, href) => {
-      location.#href = location.#resolveHref(href);
+      location.#setResolvedHref(href);
     };
     navigateLocation = (location, url, context) => location.#navigate(url, context);
   }
@@ -43,8 +45,14 @@ export class Location {
     Object.defineProperties(this, locationUnforgeables);
     this.#eventTarget = eventTarget;
     this.#href = "about:blank";
+    this.#canonical = true;
     if (href !== "about:blank") {
-      this.#href = canonicalLocalhostRoot(href) ?? this.#resolveHref(href);
+      const fast = canonicalLocalhostRoot(href);
+      if (fast !== null) {
+        this.#href = fast;
+      } else {
+        this.#setResolvedHref(href);
+      }
     }
   }
 
@@ -57,11 +65,26 @@ export class Location {
   }
 
   get origin(): string {
-    return this.#url().origin;
+    if (this.#href === "about:blank") {
+      return "null";
+    }
+    return this.#readUrl().origin;
   }
 
   get protocol(): string {
-    return this.#url().protocol;
+    const href = this.#href;
+    if (this.#canonical) {
+      if (href.startsWith("http://")) {
+        return "http:";
+      }
+      if (href.startsWith("https://")) {
+        return "https:";
+      }
+      if (href === "about:blank") {
+        return "about:";
+      }
+    }
+    return this.#readUrl().protocol;
   }
 
   set protocol(value: string) {
@@ -69,7 +92,10 @@ export class Location {
   }
 
   get host(): string {
-    return this.#url().host;
+    if (this.#href === "about:blank") {
+      return "";
+    }
+    return this.#readUrl().host;
   }
 
   set host(value: string) {
@@ -77,7 +103,10 @@ export class Location {
   }
 
   get hostname(): string {
-    return this.#url().hostname;
+    if (this.#href === "about:blank") {
+      return "";
+    }
+    return this.#readUrl().hostname;
   }
 
   set hostname(value: string) {
@@ -85,7 +114,10 @@ export class Location {
   }
 
   get port(): string {
-    return this.#url().port;
+    if (this.#href === "about:blank") {
+      return "";
+    }
+    return this.#readUrl().port;
   }
 
   set port(value: string) {
@@ -93,7 +125,10 @@ export class Location {
   }
 
   get pathname(): string {
-    return this.#url().pathname;
+    if (this.#href === "about:blank") {
+      return "blank";
+    }
+    return this.#readUrl().pathname;
   }
 
   set pathname(value: string) {
@@ -101,7 +136,10 @@ export class Location {
   }
 
   get search(): string {
-    return this.#url().search;
+    if (this.#href === "about:blank") {
+      return "";
+    }
+    return this.#readUrl().search;
   }
 
   set search(value: string) {
@@ -109,14 +147,19 @@ export class Location {
   }
 
   get hash(): string {
-    return this.#url().hash;
+    if (this.#href === "about:blank") {
+      return "";
+    }
+    return this.#readUrl().hash;
   }
 
   set hash(value: string) {
     const oldURL = this.href;
-    const url = this.#url();
+    const url = this.#mutableUrl();
     url.hash = String(value);
     this.#href = url.href;
+    this.#canonical = true;
+    this.#parsedUrl = url;
     this.#dispatchHashChange(oldURL, this.#href);
   }
 
@@ -146,6 +189,8 @@ export class Location {
     }
     const oldURL = this.#href;
     this.#href = url;
+    this.#canonical = false;
+    this.#parsedUrl = null;
     const fragment = url.indexOf("#");
     if (fragment !== -1 && url.slice(0, fragment) === withoutFragment(oldURL)) {
       this.#dispatchHashChange(oldURL, url);
@@ -161,23 +206,53 @@ export class Location {
     part: "protocol" | "host" | "hostname" | "port" | "pathname" | "search",
     value: string
   ): void {
-    const url = this.#url();
+    const url = this.#mutableUrl();
     url[part] = String(value);
     this.#navigate(url.href, `Failed to set the '${part}' property on 'Location'`);
   }
 
-  #url(): URL {
+  #readUrl(): globalThis.URL {
+    let parsed = this.#parsedUrl;
+    if (parsed === null) {
+      parsed = this.#mutableUrl();
+      this.#parsedUrl = parsed;
+    }
+    return parsed;
+  }
+
+  #mutableUrl(): globalThis.URL {
     try {
-      return new URL(this.#href);
+      return new HostURL(this.#href);
     } catch {
-      return new URL(this.#href, locationFallbackBase(this.#href));
+      return new HostURL(this.#href, locationFallbackBase(this.#href));
+    }
+  }
+
+  #setResolvedHref(value: string): void {
+    const next = String(value);
+    const fast = canonicalLocalhostRoot(next);
+    if (fast !== null) {
+      this.#href = fast;
+      this.#canonical = true;
+      this.#parsedUrl = null;
+      return;
+    }
+    try {
+      const parsed = new HostURL(next, locationFallbackBase(this.#href));
+      this.#href = parsed.href;
+      this.#canonical = true;
+      this.#parsedUrl = parsed;
+    } catch {
+      this.#href = next;
+      this.#canonical = false;
+      this.#parsedUrl = null;
     }
   }
 
   #resolveHref(value: string): string {
     const next = String(value);
     try {
-      return new URL(next, locationFallbackBase(this.#href)).href;
+      return new HostURL(next, locationFallbackBase(this.#href)).href;
     } catch {
       return next;
     }
@@ -254,36 +329,55 @@ let objectUrlCounter = 0;
 // reading globalThis.URL later would find this class and recurse.
 const HostURL = globalThis.URL;
 
-export class URL extends HostURL {
-  constructor(url: string | globalThis.URL, base?: string | globalThis.URL) {
-    try {
-      super(url, base);
-    } catch {
-      throw new TypeError("Invalid URL");
-    }
-  }
+// Outside Vitest realm mode, reuse Node's own URL directly when it provides
+// createObjectURL and revokeObjectURL: Window.URL === globalThis.URL lets
+// populateWindowGlobals leave globalThis.URL as a fast native data property,
+// avoiding both global getter dispatch and JS subclass Reflect.construct overhead
+// on every `new URL(...)` (Vitest's module runner calls it on every import).
+// Realm mode keeps a per-realm subclass so TypeError and static/prototype
+// mutations stay isolated between files in a shared worker.
+const inRealm = Symbol.for("native-dom.realm") in globalThis;
 
-  static createObjectURL(object: Blob): string {
-    const createObjectURL = HostURL.createObjectURL;
-    if (typeof createObjectURL === "function") {
-      return createObjectURL.call(HostURL, object);
+function createFallbackURL(): typeof globalThis.URL {
+  return class URL extends HostURL {
+    constructor(url: string | globalThis.URL, base?: string | globalThis.URL) {
+      try {
+        super(url, base);
+      } catch {
+        throw new TypeError("Invalid URL");
+      }
     }
-    const random =
-      typeof globalThis.crypto?.randomUUID === "function"
-        ? globalThis.crypto.randomUUID()
-        : String(++objectUrlCounter);
-    return `blob:native-dom:${random}`;
-  }
 
-  static revokeObjectURL(url: string): void {
-    const revokeObjectURL = HostURL.revokeObjectURL;
-    // String() runs either way; the fallback's URLs hold nothing to revoke.
-    const href = String(url);
-    if (typeof revokeObjectURL === "function") {
-      revokeObjectURL.call(HostURL, href);
+    static override createObjectURL(object: Blob): string {
+      const createObjectURL = HostURL.createObjectURL;
+      if (typeof createObjectURL === "function") {
+        return createObjectURL.call(HostURL, object);
+      }
+      const random =
+        typeof globalThis.crypto?.randomUUID === "function"
+          ? globalThis.crypto.randomUUID()
+          : String(++objectUrlCounter);
+      return `blob:native-dom:${random}`;
     }
-  }
+
+    static override revokeObjectURL(url: string): void {
+      const revokeObjectURL = HostURL.revokeObjectURL;
+      // String() runs either way; the fallback's URLs hold nothing to revoke.
+      const href = String(url);
+      if (typeof revokeObjectURL === "function") {
+        revokeObjectURL.call(HostURL, href);
+      }
+    }
+  } as unknown as typeof globalThis.URL;
 }
+
+export type URL = globalThis.URL;
+export const URL: typeof globalThis.URL =
+  !inRealm &&
+  typeof HostURL.createObjectURL === "function" &&
+  typeof HostURL.revokeObjectURL === "function"
+    ? HostURL
+    : createFallbackURL();
 
 /**
  * Canonicalizes `"http(s)://localhost"` and `"http(s)://localhost:<port>"` (with or without

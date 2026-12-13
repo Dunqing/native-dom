@@ -27,9 +27,7 @@ import { Element, HTMLElement, HTMLMediaElement, Node, ShadowRoot, Text } from "
 export const require = createRequire(import.meta.url);
 export { nativeCore };
 export const { parseHtmlDocumentNative } = nativeCore;
-const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
-const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;
-const otherElementNamePattern = /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10ffff}]*$/iu;
+let otherElementNamePattern: RegExp | null = null;
 
 /**
  * Node names of valid, lowercase HTML tag names `createElement` has seen, so a repeated
@@ -106,11 +104,39 @@ export function requireNodeArgument(value: unknown, method: string, interfaceNam
 
 /** The DOM Standard's "valid element local name". */
 export function isValidElementLocalName(name: string): boolean {
-  return (
-    simpleElementNamePattern.test(name) ||
-    asciiAlphaStartedNamePattern.test(name) ||
-    otherElementNamePattern.test(name)
-  );
+  const len = name.length;
+  if (len === 0) {
+    return false;
+  }
+  const first = name.charCodeAt(0);
+  // Fast charCode path for ASCII-alpha-started names (matches simpleElementNamePattern and
+  // asciiAlphaStartedNamePattern without compiling any RegExp on first createElement).
+  if ((first >= 0x61 && first <= 0x7a) || (first >= 0x41 && first <= 0x5a)) {
+    for (let i = 1; i < len; i++) {
+      const code = name.charCodeAt(i);
+      if (code > 0x3e || (code >= 0x30 && code <= 0x39) || code === 0x2d) {
+        continue;
+      }
+      if (
+        code === 0x09 ||
+        code === 0x0a ||
+        code === 0x0c ||
+        code === 0x0d ||
+        code === 0x20 ||
+        code === 0x00 ||
+        code === 0x2f ||
+        code === 0x3e
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (first !== 0x3a && first !== 0x5f && first < 0x80) {
+    return false;
+  }
+  otherElementNamePattern ??= /^[:_\u0080-\u{10ffff}][a-z0-9\-.:_\u0080-\u{10ffff}]*$/iu;
+  return otherElementNamePattern.test(name);
 }
 
 export function hierarchyRequestError(method: string, detail: string): DOMException {

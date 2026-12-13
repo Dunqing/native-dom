@@ -154,7 +154,7 @@ import {
   HTMLUnknownElement,
   MathMLElement
 } from "../index.js";
-import { hostSetTimeout } from "../window/host-timers.js";
+import { hostQueueMicrotask, hostSetTimeout } from "../window/host-timers.js";
 import {
   HTML_NAMESPACE,
   htmlNodeNames,
@@ -286,6 +286,39 @@ function defineInternal(document: Document, key: string, value: unknown): void {
   internalField.value = undefined;
 }
 
+function isAsciiString(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    if (value.charCodeAt(i) > 0x7f) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const SELECTOR_SYNC_FLAG_STYLE = 1;
+const SELECTOR_SYNC_FLAG_PSEUDO = 2;
+const selectorSyncFlagsCache = new Map<string, number>();
+const SELECTOR_SYNC_FLAGS_CACHE_LIMIT = 512;
+
+function selectorSyncFlags(selector: string): number {
+  const cached = selectorSyncFlagsCache.get(selector);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let flags = 0;
+  if (selector.includes("[") && (selector.includes("\\") || /style/i.test(selector))) {
+    flags |= SELECTOR_SYNC_FLAG_STYLE;
+  }
+  if (selector.includes(":")) {
+    flags |= SELECTOR_SYNC_FLAG_PSEUDO;
+  }
+  if (selectorSyncFlagsCache.size >= SELECTOR_SYNC_FLAGS_CACHE_LIMIT) {
+    selectorSyncFlagsCache.clear();
+  }
+  selectorSyncFlagsCache.set(selector, flags);
+  return flags;
+}
+
 export class Document extends Node {
   /**
    * A number no other document of the process has, for caches that must tell documents
@@ -403,6 +436,16 @@ export class Document extends Node {
   declare _animationObserved: boolean;
   /** Internal: counts animation frames, whose restyles no mutation caused. */
   declare _animationEpoch: number;
+  /** Internal: cached document timeline clock state (rendering.ts). */
+  declare _clock: {
+    source: number;
+    time: number;
+    serial: number;
+    taskTime: number;
+    frame: number | null;
+  } | null;
+  /** Internal: true while a rendering step holds the document timeline pinned. */
+  declare _framePinned: boolean;
   /** Element namespaces; null for elements in no namespace. */
   #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();
@@ -509,6 +552,8 @@ export class Document extends Node {
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);
     defineInternal(this, "_animationEpoch", 0);
+    defineInternal(this, "_clock", null);
+    defineInternal(this, "_framePinned", false);
     defineInternal(this, "_urlOverride", constructed ? "about:blank" : null);
     defineInternal(this, "_withoutBrowsingContext", withoutBrowsingContext);
     defineInternal(this, "_images", null);
@@ -1282,7 +1327,7 @@ export class Document extends Node {
     const nodeName = asciiUppercase(normalizedName);
     // Only an ASCII name is its node name in lowercase, which lets the element keep its
     // names on the wrapper (see #createHTMLElement); the cache holds only those.
-    const ascii = /^\p{ASCII}*$/u.test(normalizedName);
+    const ascii = isAsciiString(normalizedName);
     if (normalizedName === localName && ascii && htmlNodeNames.size < 512) {
       htmlNodeNames.set(normalizedName, nodeName);
     }
@@ -2051,16 +2096,13 @@ export class Document extends Node {
   }
 
   #syncSelectorState(selector: string, subject?: NodeId): void {
-    if (
-      this.#dirtyStyleCount !== 0 &&
-      selector.includes("[") &&
-      (selector.includes("\\") || /style/i.test(selector))
-    ) {
+    const syncFlags = selectorSyncFlags(selector);
+    if ((syncFlags & SELECTOR_SYNC_FLAG_STYLE) !== 0 && this.#dirtyStyleCount !== 0) {
       this._flushDirtyStyles();
     }
     // Each sync is for a pseudo-class; most selectors have none, and role queries
     // match every element against about a hundred selectors.
-    if (!selector.includes(":")) {
+    if ((syncFlags & SELECTOR_SYNC_FLAG_PSEUDO) === 0) {
       return;
     }
     // Form pseudo-classes read the runtime's control state (values, custom validity).
@@ -3026,7 +3068,7 @@ export class Document extends Node {
     const released = this.#releasedIds;
     if (released.length === 0) {
       // Finalizers run together after a collection: release them in one call.
-      queueMicrotask(() => this.#flushReleasedIds());
+      hostQueueMicrotask(() => this.#flushReleasedIds());
     }
     for (const id of ids) {
       const index = (id & NODE_ID_INDEX_MASK) - 1;
@@ -3050,7 +3092,7 @@ export class Document extends Node {
   #queueReleasedId(id: NodeId): void {
     const released = this.#releasedIds;
     if (released.length === 0) {
-      queueMicrotask(() => this.#flushReleasedIds());
+      hostQueueMicrotask(() => this.#flushReleasedIds());
     }
     released.push(id);
   }
@@ -4077,6 +4119,11 @@ export class Document extends Node {
 
   _matchesSelector(id: NodeId, selector: string): boolean {
     this.#syncSelectorState(selector, id);
+    return this._matchesSelectorNoSync(id, selector);
+  }
+
+  /** `_matchesSelector` when the caller already proved `selector` needs no style/pseudo sync. */
+  _matchesSelectorNoSync(id: NodeId, selector: string): boolean {
     const handle = compiledSelector(selector);
     const version = this.#mutationVersion;
     const cached = this.#matchesCache.get(version, handle, selector, id);
@@ -4090,7 +4137,11 @@ export class Document extends Node {
 
   _closest(id: NodeId, selector: string): NodeId | null {
     this.#syncSelectorState(selector);
+    return this._closestNoSync(id, selector);
+  }
 
+  /** `_closest` when the caller already proved `selector` needs no style/pseudo sync. */
+  _closestNoSync(id: NodeId, selector: string): NodeId | null {
     if (
       this.#lastClosestVersion === this.#mutationVersion &&
       this.#lastClosestId === id &&
@@ -4183,6 +4234,19 @@ export class Document extends Node {
         runtimeStats.wrappers.documentHits++;
       }
       return this;
+    }
+
+    // Inline the dense strong-wrapper hit path to avoid a #wrapperFor call on hot
+    // parentNode/parentElement/sibling reads.
+    if (id <= MAX_DENSE_NODE_ID) {
+      const index = (id & NODE_ID_INDEX_MASK) - 1;
+      const node = this.#wrappers[index >>> WRAPPER_CHUNK_SHIFT]?.[index & WRAPPER_CHUNK_MASK];
+      if (node !== undefined && (node as unknown as { [NODE_ID]: NodeId })[NODE_ID] === id) {
+        if (runtimeStats.enabled) {
+          runtimeStats.wrappers.cacheHits++;
+        }
+        return node;
+      }
     }
 
     const existing = this.#wrapperFor(id);

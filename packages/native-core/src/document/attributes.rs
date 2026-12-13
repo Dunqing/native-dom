@@ -162,7 +162,7 @@ impl DocumentStore {
         if !self.may_animate && name == "style" {
             let may_animate = match mirrored_flags {
                 Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
-                None => value.contains('\\') || crate::stylo::sheets::mentions_animation(value),
+                None => link_mirror::inline_style_may_animate(value),
             };
             if may_animate {
                 self.note_may_animate();
@@ -255,6 +255,7 @@ impl DocumentStore {
         &mut self,
         element_id: NodeId,
         prop_name: &str,
+        value: &str,
     ) -> Result<bool, StoreError> {
         let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
             return Err(StoreError::InvalidNode(element_id));
@@ -264,8 +265,11 @@ impl DocumentStore {
                 .attributes
                 .insert(LocalName::from("style"), CompactString::const_new(""));
         }
-        let (prop_flags, animates) = link_mirror::property_name_to_node_flags(prop_name);
-        *self.deferred_style_flags.entry(element_id).or_insert(0) |= prop_flags;
+        let (prop_flags, animates) =
+            link_mirror::property_name_to_node_flags_with_value(prop_name, value);
+        if prop_flags != 0 {
+            *self.deferred_style_flags.entry(element_id).or_insert(0) |= prop_flags;
+        }
         let bits = prop_flags
             | link_mirror::FLAG_HAS_ATTRIBUTES
             | link_mirror::FLAG_HAS_STYLE_ATTR
@@ -321,9 +325,7 @@ impl DocumentStore {
         if !self.may_animate {
             let may_animate = match mirrored_flags {
                 Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
-                None => {
-                    css_text.contains('\\') || crate::stylo::sheets::mentions_animation(css_text)
-                }
+                None => link_mirror::inline_style_may_animate(css_text),
             };
             if may_animate {
                 self.note_may_animate();

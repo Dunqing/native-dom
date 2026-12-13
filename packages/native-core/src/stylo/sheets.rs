@@ -317,7 +317,7 @@ fn parse_normalized(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>,
         contents.rules.read_with(&guard).0.clone()
     };
     normalize_rule_blocks(&rules, lock);
-    let flags = RuleFlags::of(css, &rules, &lock.read());
+    let flags = RuleFlags::of(&rules, &lock.read());
     (contents, flags)
 }
 
@@ -503,28 +503,9 @@ impl StylesheetLoader for ImportLoader {
     }
 }
 
-/// Whether CSS text may declare a transition or animation. Property names are ASCII
-/// case-insensitive, so `TRANSITION: …` counts too.
-pub(crate) fn mentions_animation(css: &str) -> bool {
-    // Most sheets write property names in lowercase: try the fast search first.
-    css.contains("transition")
-        || css.contains("animation")
-        || contains_ignore_ascii_case(css, b"transition")
-        || contains_ignore_ascii_case(css, b"animation")
-}
-
-/// Whether `haystack` contains `needle` (lowercase ASCII) in any ASCII case.
-fn contains_ignore_ascii_case(haystack: &str, needle: &[u8]) -> bool {
-    let first = needle[0];
-    haystack
-        .as_bytes()
-        .windows(needle.len())
-        .any(|window| window[0] | 0x20 == first && window.eq_ignore_ascii_case(needle))
-}
-
 /// What the engine needs to know of a sheet's rules beyond the cascade data: whether a
-/// selector uses `:has()`, which needs broader invalidation, whether the text may
-/// declare transitions or animations, and which fast-path properties it may touch.
+/// selector uses `:has()`, which needs broader invalidation, whether the rules may
+/// declare transitions or animations, and which fast-path properties they may touch.
 #[derive(Clone, Copy, Default)]
 struct RuleFlags {
     relative_selectors: bool,
@@ -533,16 +514,15 @@ struct RuleFlags {
 }
 
 impl RuleFlags {
-    /// The flags of `rules`, parsed from `css`.
-    fn of(css: &str, rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
-        use crate::document::link_mirror::scan_style_capabilities;
-        let capabilities = scan_style_capabilities(css);
-        let may_animate = mentions_animation(css);
-        Self {
-            relative_selectors: rules_use_has(rules, guard),
-            may_animate,
-            capabilities,
-        }
+    /// Computes flags directly from the parsed `CssRule` AST so comments, selector text,
+    /// dropped vendor properties (`-ms-overflow-style`, `-webkit-overflow-scrolling`),
+    /// dropped pseudo-element rules (`::-webkit-scrollbar { display: none }`), and
+    /// pseudo-element-only declarations (`::before { display: block }`) do not set
+    /// false-positive document capabilities.
+    fn of(rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
+        let mut out = Self::default();
+        collect_rule_flags(rules, guard, true, &mut out);
+        out
     }
 }
 
@@ -573,22 +553,82 @@ fn selectors_use_has(list: &selectors::SelectorList<style::selector_parser::Sele
     })
 }
 
-/// Whether a selector of `rules` or the rules nested in them uses `:has()`.
-fn rules_use_has(rules: &[CssRule], guard: &SharedRwLockReadGuard) -> bool {
-    rules.iter().any(|rule| {
-        let own = match rule {
-            CssRule::Style(rule) => selectors_use_has(&rule.read_with(guard).selectors),
-            CssRule::Scope(rule) => rule
-                .bounds
-                .start
-                .iter()
-                .chain(&rule.bounds.end)
-                .any(selectors_use_has),
-            _ => false,
-        };
-        own || child_rules(rule, guard)
-            .is_some_and(|children| rules_use_has(&children.read_with(guard).0, guard))
-    })
+/// Walks parsed `CssRule`s in a single pass to collect `:has()`, animation capability, and
+/// `SHEET_CAP_*` flags for non-pseudo element rules (plus animations on any pseudo-element rule).
+fn collect_rule_flags(
+    rules: &[CssRule],
+    guard: &SharedRwLockReadGuard,
+    in_element_rule: bool,
+    out: &mut RuleFlags,
+) {
+    use crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE;
+    for rule in rules {
+        match rule {
+            CssRule::Style(style) => {
+                let style = style.read_with(guard);
+                if !out.relative_selectors && selectors_use_has(&style.selectors) {
+                    out.relative_selectors = true;
+                }
+                let has_el = style
+                    .selectors
+                    .slice()
+                    .iter()
+                    .any(|s| !s.has_pseudo_element());
+                let (ma, caps) =
+                    super::declarations::block_capabilities(style.block.read_with(guard));
+                if has_el {
+                    out.may_animate |= ma;
+                    out.capabilities |= caps;
+                } else if ma {
+                    out.may_animate = true;
+                    out.capabilities |= SHEET_CAP_MAY_ANIMATE;
+                }
+                if let Some(children) = &style.rules {
+                    collect_rule_flags(&children.read_with(guard).0, guard, has_el, out);
+                }
+            }
+            CssRule::NestedDeclarations(nested) => {
+                let (ma, caps) = super::declarations::block_capabilities(
+                    nested.read_with(guard).block.read_with(guard),
+                );
+                if in_element_rule {
+                    out.may_animate |= ma;
+                    out.capabilities |= caps;
+                } else if ma {
+                    out.may_animate = true;
+                    out.capabilities |= SHEET_CAP_MAY_ANIMATE;
+                }
+            }
+            CssRule::Keyframes(_) => {
+                out.may_animate = true;
+                out.capabilities |= SHEET_CAP_MAY_ANIMATE;
+            }
+            CssRule::Import(import) => {
+                if let Some(sheet) = import.read_with(guard).stylesheet.as_sheet() {
+                    let imported_rules = &sheet.contents.read_with(guard).rules.read_with(guard).0;
+                    collect_rule_flags(imported_rules, guard, true, out);
+                }
+            }
+            CssRule::Scope(scope) => {
+                if !out.relative_selectors
+                    && scope
+                        .bounds
+                        .start
+                        .iter()
+                        .chain(&scope.bounds.end)
+                        .any(selectors_use_has)
+                {
+                    out.relative_selectors = true;
+                }
+                collect_rule_flags(&scope.rules.read_with(guard).0, guard, in_element_rule, out);
+            }
+            _ => {
+                if let Some(children) = child_rules(rule, guard) {
+                    collect_rule_flags(&children.read_with(guard).0, guard, in_element_rule, out);
+                }
+            }
+        }
+    }
 }
 
 /// Whether `sheet` has a `@keyframes` rule, at any depth.
@@ -1234,11 +1274,24 @@ impl CssomSheet {
         if input.expect_exhausted().is_err() || rejects_selectors(&selectors) {
             return false;
         }
-        self.state.note(RuleFlags {
+        let mut noted = RuleFlags {
             relative_selectors: selectors_use_has(&selectors),
             may_animate: false,
             capabilities: 0,
-        });
+        };
+        // Changing a previously pseudo-element-only rule's selector to match elements
+        // activates its declarations' capabilities for non-pseudo element reads.
+        if selectors.slice().iter().any(|s| !s.has_pseudo_element()) {
+            let guard = self.lock().read();
+            let style = rule.read_with(&guard);
+            let (ma, caps) = super::declarations::block_capabilities(style.block.read_with(&guard));
+            noted.may_animate |= ma;
+            noted.capabilities |= caps;
+            if let Some(children) = &style.rules {
+                collect_rule_flags(&children.read_with(&guard).0, &guard, true, &mut noted);
+            }
+        }
+        self.state.note(noted);
         {
             let mut guard = self.lock().write();
             rule.write_with(&mut guard).selectors = selectors;
@@ -1308,11 +1361,8 @@ impl CssomSheet {
             }
         }
         normalize_rule_blocks(std::slice::from_ref(&rule), &lock);
-        self.state.note(RuleFlags::of(
-            text,
-            std::slice::from_ref(&rule),
-            &lock.read(),
-        ));
+        self.state
+            .note(RuleFlags::of(std::slice::from_ref(&rule), &lock.read()));
         let appended = {
             let mut guard = lock.write();
             let list = &mut rules.write_with(&mut guard).0;
@@ -2070,6 +2120,53 @@ mod tests {
         assert!(
             !sheet.set_keyframes_name(&[0], "x"),
             "not a @keyframes rule"
+        );
+    }
+
+    #[test]
+    fn ast_sheet_capabilities_ignore_pseudo_element_display_and_track_selector_mutations() {
+        // SelectViewport-style sheet: unknown vendor properties + `::-webkit-scrollbar { display: none }`
+        // must not disable element fast paths document-wide.
+        let viewport = CssomSheet::new(
+            "[data-reka-select-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;} \
+             [data-reka-select-viewport]::-webkit-scrollbar{display:none;}",
+        );
+        assert_eq!(viewport.state().capabilities.get(), 0);
+        assert!(!viewport.state().may_animate.get());
+
+        // Pseudo-element-only rules skip non-animation caps, but still record animation caps.
+        let pseudo_anim = CssomSheet::new(
+            ".a::before { display: none; overflow: hidden; } .b::after { animation: spin 1s; }",
+        );
+        assert_eq!(
+            pseudo_anim.state().capabilities.get(),
+            crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE
+        );
+        assert!(pseudo_anim.state().may_animate.get());
+
+        // Mutating a pseudo-element rule's selector to match normal elements records its block caps.
+        let mut mutated = CssomSheet::new(".a::before { display: none; }");
+        assert_eq!(mutated.state().capabilities.get(), 0);
+        assert!(mutated.set_selector_text(&[0], ".a"));
+        assert_ne!(
+            mutated.state().capabilities.get() & crate::document::link_mirror::SHEET_CAP_MAY_HIDE,
+            0
+        );
+
+        // Carried properties (`content-visibility`, `scrollbar-gutter`) and logical overflow
+        // longhands are tracked from parsed declarations.
+        let carried = CssomSheet::new(
+            ".a { content-visibility: hidden; scrollbar-gutter: stable; overflow-block: hidden; }",
+        );
+        let caps = carried.state().capabilities.get();
+        assert_ne!(caps & crate::document::link_mirror::SHEET_CAP_MAY_HIDE, 0);
+        assert_ne!(
+            caps & crate::document::link_mirror::SHEET_CAP_MAY_BOX_MISC,
+            0
+        );
+        assert_ne!(
+            caps & crate::document::link_mirror::SHEET_CAP_MAY_OVERFLOW,
+            0
         );
     }
 }

@@ -67,6 +67,9 @@ impl DocumentStore {
     }
 
     pub(super) fn note_sheet_owner_attribute(&mut self, element_id: NodeId) {
+        if self.sheet_owner_elements == 0 {
+            return;
+        }
         if matches!(
             self.node(element_id).map(|node| &node.kind),
             Ok(NodeKind::Element(element)) if is_sheet_owner(element)

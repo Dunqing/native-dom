@@ -424,6 +424,14 @@ export class Node extends EventTarget {
   }
 
   get parentElement(): Element | null {
+    const document = this[NODE_DOCUMENT];
+    const id = document._links.parentElementId(this[NODE_ID]);
+    if (id === null) {
+      return null;
+    }
+    if (id !== undefined) {
+      return document._wrap(id) as Element;
+    }
     const parent = this.parentNode;
     return parent instanceof Element ? parent : null;
   }
@@ -1492,13 +1500,25 @@ export class Node extends EventTarget {
         "Failed to execute 'getRootNode' on 'Node': The provided value is not of type 'GetRootNodeOptions'."
       );
     }
-    // One native call finds the root, instead of a wrapper per ancestor.
     const document = this[NODE_DOCUMENT];
-    const rootId = document._native.rootNode(this[NODE_ID]);
-    const current = rootId === this[NODE_ID] ? (this as Node) : (document._wrap(rootId) as Node);
+    const id = this[NODE_ID];
+    const composed = options?.composed === true;
+    const mirroredRoot = document._links.rootNodeId(id, composed);
+    if (mirroredRoot !== undefined) {
+      if (mirroredRoot === id) {
+        return this as Node;
+      }
+      if (mirroredRoot === document[NODE_ID]) {
+        return document;
+      }
+      return document._wrap(mirroredRoot) as Node;
+    }
+    // One native call finds the root, instead of a wrapper per ancestor.
+    const rootId = document._native.rootNode(id);
+    const current = rootId === id ? (this as Node) : (document._wrap(rootId) as Node);
     // The shadow-including root: through each shadow root to its host's root, whether or
     // not the host is connected.
-    if (options?.composed && current instanceof ShadowRoot) {
+    if (composed && current instanceof ShadowRoot) {
       return current.host.getRootNode(options);
     }
     return current;

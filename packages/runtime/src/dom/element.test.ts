@@ -422,3 +422,55 @@ it("handles absent, removed, re-added, case-sensitive SVG, and contenteditable a
   isolated.removeAttribute("contenteditable");
   expect(isolated.isContentEditable).toBe(false);
 });
+
+it("handles Bloom-accelerated matches()/closest(), parentElement/getRootNode(), and sheetless checkVisibility()", () => {
+  const window = new Window();
+  const { document } = window;
+  const root = document.createElement("div");
+  root.setAttribute("data-v-app", "");
+  const child = document.createElement("span");
+  child.setAttribute("data-role", "item");
+  root.appendChild(child);
+  document.body.appendChild(root);
+
+  // parentElement and getRootNode fast paths through TreeLinks (including ShadowRoot + composed).
+  expect(child.parentElement).toBe(root);
+  expect(document.documentElement.parentElement).toBeNull();
+  expect(child.getRootNode()).toBe(document);
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const shadow = host.attachShadow({ mode: "open" });
+  const inner = document.createElement("em");
+  shadow.appendChild(inner);
+  expect(inner.parentElement).toBeNull();
+  expect(inner.getRootNode()).toBe(shadow);
+  expect(inner.getRootNode({ composed: true })).toBe(document);
+
+  // Bloom-accelerated attribute selectors in matches() and closest(), including XML/NS case and invalid selectors.
+  expect(child.matches("[data-agent-hidden], [data-agent-secret]")).toBe(false);
+  expect(child.closest("[data-agent-hidden], [data-agent-secret]")).toBeNull();
+  expect(child.closest("[data-v-app]")).toBe(root);
+  expect(root.matches("[data-v-app]")).toBe(true);
+  child.setAttributeNS(null, "DATA-MIXED", "1");
+  expect(child.matches("[data-mixed]")).toBe(true);
+  expect(child.closest("[data-mixed]")).toBe(child);
+  expect(() => child.matches("[invalid")).toThrow(window.DOMException);
+  expect(() => child.closest("[invalid")).toThrow(window.DOMException);
+
+  // Sheetless checkVisibility() matches Stylo across hidden, display:none, visibility, opacity, and style sheet rules.
+  expect(child.checkVisibility()).toBe(true);
+  expect(child.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
+  root.style.opacity = "0";
+  expect(child.checkVisibility()).toBe(true);
+  expect(child.checkVisibility({ checkOpacity: true })).toBe(false);
+  root.style.opacity = "";
+  root.style.visibility = "hidden";
+  expect(child.checkVisibility()).toBe(true);
+  expect(child.checkVisibility({ checkVisibilityCSS: true })).toBe(false);
+  root.style.visibility = "";
+  const style = document.createElement("style");
+  style.textContent = "[data-role='item'] { display: none; }";
+  document.head.appendChild(style);
+  expect(child.checkVisibility()).toBe(false);
+  window.close();
+});

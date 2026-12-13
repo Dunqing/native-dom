@@ -291,3 +291,26 @@ it("canonicalizes about:blank and localhost root URLs in Location without losing
   expect(httpsDefaultPort.location.port).toBe("");
   httpsDefaultPort.close();
 });
+
+it("reuses host URL outside realm mode and updates cached Location parts across mutations", () => {
+  const window = new Window({ url: "https://example.com:8443/a/b?x=1#top" });
+  expect(window.URL).toBe(globalThis.URL);
+  expect(new window.URL("https://example.com/") instanceof globalThis.URL).toBe(true);
+  expect(window.location.protocol).toBe("https:");
+  expect(window.location.hostname).toBe("example.com");
+  expect(window.location.port).toBe("8443");
+  expect(window.location.pathname).toBe("/a/b");
+  expect(window.location.search).toBe("?x=1");
+  expect(window.location.hash).toBe("#top");
+
+  window.location.hash = "#next";
+  expect(window.location.hash).toBe("#next");
+  expect(window.location.href).toBe("https://example.com:8443/a/b?x=1#next");
+
+  window.history.replaceState(null, "", "/c?y=2");
+  expect(window.location.pathname).toBe("/c");
+  expect(window.location.search).toBe("?y=2");
+  expect(window.location.hash).toBe("");
+  expect(window.location.protocol).toBe("https:");
+  window.close();
+});

@@ -17,8 +17,10 @@ import { createRequestConstructor } from "./window-options.js";
  */
 export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
   "BroadcastChannel",
+  "ByteLengthQueuingStrategy",
   "CloseEvent",
   "CompressionStream",
+  "CountQueuingStrategy",
   "Crypto",
   "CryptoKey",
   "DecompressionStream",
@@ -28,6 +30,8 @@ export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
   "MessageChannel",
   "MessageEvent",
   "MessagePort",
+  "Navigator",
+  "QuotaExceededError",
   "ReadableByteStreamController",
   "ReadableStream",
   "ReadableStreamBYOBReader",
@@ -36,6 +40,7 @@ export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
   "ReadableStreamDefaultReader",
   "Request",
   "Response",
+  "Storage",
   "SubtleCrypto",
   "TextDecoderStream",
   "TextEncoderStream",

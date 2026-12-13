@@ -72,7 +72,7 @@ import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
 import { type TypeTable, typeTableGet, typeTableWith } from "../type-table.js";
 import {
   afterMicrotaskCheckpoint,
-  hostSetImmediate,
+  hostQueueMicrotask,
   hostSetTimeout
 } from "../window/host-timers.js";
 import {
@@ -187,7 +187,7 @@ let serializeSvgLength: (text: string) => string | null = () => null;
   // A changed value can change a text control's laid-out size (field-sizing: content),
   // which observers see once the change reaches the engine. Without a style or layout read
   // that would not happen before the next one, so flush in a microtask.
-  enableStyloControlTracking(() => queueMicrotask(flushStyloControls));
+  enableStyloControlTracking(() => hostQueueMicrotask(flushStyloControls));
   enablePresentationalHintAttributes();
   enableStyloDeclarations(() => new StyloDeclarations());
   setScriptAnimationHost(scriptAnimationHost(() => new StyloDeclarations()));
@@ -1371,6 +1371,26 @@ export function sheetlessIsRendered(element: Element): boolean | null {
 }
 
 /**
+ * Fast-path `Element.prototype.checkVisibility()` in non-layout mode: returns `true` when
+ * no active author sheet and no node on the ancestor chain to `Document` can hide, collapse,
+ * skip contents of, or (when `checkOpacity` is set) zero-opacity `element`. Returns `null`
+ * whenever Stylo must answer.
+ */
+export function sheetlessCheckVisibility(element: Element, checkOpacity: boolean): boolean | null {
+  const caps = documentSheetCaps(element);
+  const capMask = checkOpacity
+    ? SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_OPACITY | SHEET_CAP_MAY_ANIMATE
+    : SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_ANIMATE;
+  if (caps < 0 || (caps & capMask) !== 0) {
+    return null;
+  }
+  const flagMask = checkOpacity
+    ? FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_OPACITY | FLAG_MAY_AFFECT_ANIMATION
+    : FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION;
+  return walkLinkFlagsToDocument(element, flagMask);
+}
+
+/**
  * Fast-path computed values when active author sheets cannot touch the queried property
  * family (animation/transition, visibility, pointer-events). Returns `null` to fall back.
  */
@@ -1960,35 +1980,27 @@ const lastAnimationTime = new WeakMap<object, number>();
 let taskSerial = 0;
 let taskSerialQueued = false;
 
-// Per document, the last clock reading and the timeline time it gave, and the time of
-// the checkpoint `serial` (documentTime). Each document has its own: windows' clocks
-// differ (fake timers installed for one).
+// Per document (`document._clock`), the last clock reading and the timeline time it gave,
+// and the time of the checkpoint `serial` (documentTime). Each document has its own:
+// windows' clocks differ (fake timers installed for one).
 // `frame` is the time of the rendering step running, if any (pinDocumentTime).
-const documentClocks = new WeakMap<
-  object,
-  { source: number; time: number; serial: number; taskTime: number; frame: number | null }
->();
 
 /**
  * Holds the document timeline at the current time until `releaseDocumentTime`, for one
  * rendering step: as in Chromium 158, the CSS animation tick, its events and every
  * animation frame callback of a step see one time, however long they run, so animations
- * that callbacks start in one frame start together. A host task after the step releases
- * it too, should the step not end.
+ * that callbacks start in one frame start together. Callers release it at frame end and
+ * on window close.
  */
 export function pinDocumentTime(document: Document): void {
-  documentTime(document);
-  const clock = documentClocks.get(document)!;
-  if (clock.frame === null) {
-    clock.frame = clock.time;
-    hostSetImmediate(() => releaseDocumentTime(document));
-  }
+  document._framePinned = true;
 }
 
 /** Releases the time a rendering step pinned. */
 export function releaseDocumentTime(document: Document): void {
-  const clock = documentClocks.get(document);
-  if (clock !== undefined && clock.frame !== null) {
+  document._framePinned = false;
+  const clock = document._clock;
+  if (clock !== null && clock.frame !== null) {
     clock.frame = null;
     // The next read, in this checkpoint or a later one, takes the clock's time.
     clock.serial = -1;
@@ -2005,10 +2017,10 @@ function documentTime(document: Document): number {
   // The timeline only moves forward, by the clock's forward steps: installing fake
   // timers can restart performance.now() near 0, and native-core's animation time
   // never goes back, so following the clock there would freeze running transitions.
-  let clock = documentClocks.get(document);
-  if (!clock) {
+  let clock = document._clock;
+  if (clock === null) {
     clock = { source, time: source, serial: -1, taskTime: 0, frame: null };
-    documentClocks.set(document, clock);
+    document._clock = clock;
   } else {
     clock.time += Math.max(0, source - clock.source);
     clock.source = source;
@@ -2016,10 +2028,14 @@ function documentTime(document: Document): number {
   if (clock.frame !== null) {
     return clock.frame;
   }
+  if (document._framePinned) {
+    clock.frame = clock.time;
+    return clock.time;
+  }
   const now = clock.time;
   if (!taskSerialQueued) {
     taskSerialQueued = true;
-    queueMicrotask(() => {
+    hostQueueMicrotask(() => {
       taskSerialQueued = false;
       taskSerial++;
     });

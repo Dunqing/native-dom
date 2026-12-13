@@ -1,5 +1,5 @@
 import { DOMRectReadOnly } from "./geometry.js";
-import { computedStyleFor } from "./rendering.js";
+import { computedStyleFor, sheetlessComputedValue } from "./rendering.js";
 import { px, scheduleScrollClamps } from "./scrolling.js";
 import {
   composedParent,
@@ -350,16 +350,26 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
     typeof target.getBoundingClientRect === "function"
       ? target.getBoundingClientRect()
       : new DOMRectReadOnly();
-  const style = computedStyleForElement(target);
-  // Computed longhands always resolve, so the shorthands add nothing.
-  const horizontalPadding =
-    longhandPixels(style, "padding-left") + longhandPixels(style, "padding-right");
-  const verticalPadding =
-    longhandPixels(style, "padding-top") + longhandPixels(style, "padding-bottom");
-  const horizontalBorder =
-    longhandPixels(style, "border-left-width") + longhandPixels(style, "border-right-width");
-  const verticalBorder =
-    longhandPixels(style, "border-top-width") + longhandPixels(style, "border-bottom-width");
+  let horizontalPadding = 0;
+  let verticalPadding = 0;
+  let horizontalBorder = 0;
+  let verticalBorder = 0;
+  let paddingLeft = 0;
+  let paddingTop = 0;
+  // All eight padding/border-width longhands share SHEET_CAP_MAY_BOX_MISC +
+  // FLAG_MAY_AFFECT_BOX_MISC, so `"0px"` on `padding-left` guarantees all eight are 0px.
+  if (sheetlessComputedValue(target, "padding-left") !== "0px") {
+    const style = computedStyleForElement(target);
+    // Computed longhands always resolve, so the shorthands add nothing.
+    paddingLeft = longhandPixels(style, "padding-left");
+    paddingTop = longhandPixels(style, "padding-top");
+    horizontalPadding = paddingLeft + longhandPixels(style, "padding-right");
+    verticalPadding = paddingTop + longhandPixels(style, "padding-bottom");
+    horizontalBorder =
+      longhandPixels(style, "border-left-width") + longhandPixels(style, "border-right-width");
+    verticalBorder =
+      longhandPixels(style, "border-top-width") + longhandPixels(style, "border-bottom-width");
+  }
   // getBoundingClientRect() gives the border box, as in Chromium. With layout off it is
   // zero (docs/design/defaults.md), unless the page replaced it.
   const contentWidth = Math.max(0, rect.width - horizontalPadding - horizontalBorder);
@@ -373,8 +383,8 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
     contentWidth,
     devicePixelContentHeight: contentHeight * devicePixelRatio,
     devicePixelContentWidth: contentWidth * devicePixelRatio,
-    paddingLeft: longhandPixels(style, "padding-left"),
-    paddingTop: longhandPixels(style, "padding-top"),
+    paddingLeft,
+    paddingTop,
     vertical: false
   };
 }
