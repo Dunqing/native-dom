@@ -155,6 +155,41 @@ describe("compiled selector binding", () => {
 });
 
 describe("single-node selector caches", () => {
+  it("searches the tree and attributes left by closest() argument conversion", () => {
+    const { document } = new Window();
+    const other = document.implementation.createHTMLDocument("new");
+    other.body.className = "new";
+    const target = document.body.appendChild(document.createElement("div"));
+    let calls = 0;
+    expect(
+      target.closest({
+        toString() {
+          calls++;
+          other.body.appendChild(target);
+          return ".new";
+        }
+      } as unknown as string)
+    ).toBe(other.body);
+    expect(calls).toBe(1);
+    const detached = document.createElement("div");
+    expect(
+      detached.closest({
+        toString() {
+          detached.id = "new";
+          return "#new";
+        }
+      } as unknown as string)
+    ).toBe(detached);
+    const failure = new Error("conversion failed");
+    expect(() =>
+      detached.closest({
+        toString() {
+          throw failure;
+        }
+      } as unknown as string)
+    ).toThrow(failure);
+  });
+
   it("answer each node separately and refresh after a mutation", () => {
     const { document } = new Window(
       "<section class=a><p id=x><span id=s1></span></p></section><p id=y><span id=s2></span></p>"

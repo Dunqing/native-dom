@@ -2437,12 +2437,12 @@ export class Element extends Node {
     if (arguments.length === 0) {
       requireArguments(0, 1, "closest", "Element");
     }
-    flushPendingElementInit(this);
-    const document = this[NODE_DOCUMENT];
-    let startId = this[NODE_ID];
     if (typeof selector === "string") {
       const bloomMask = fastAttrSelectorBloomMask(selector);
       if (bloomMask !== 0) {
+        flushPendingElementInit(this);
+        const document = this[NODE_DOCUMENT];
+        const startId = this[NODE_ID];
         const candidate = document._links.closestBloomCandidate(startId, bloomMask);
         if (candidate === null) {
           return null;
@@ -2457,9 +2457,11 @@ export class Element extends Node {
       }
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
+    flushPendingElementInit(this);
+    const document = this[NODE_DOCUMENT];
     let id: NodeId | null;
     try {
-      id = document._closest(startId, normalizedSelector);
+      id = document._closest(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("closest", selectorReceiverName(this), normalizedSelector);
     }
