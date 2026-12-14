@@ -1,5 +1,5 @@
 import { DOMException } from "../errors.js";
-import type { Node } from "../index.js";
+import { HTMLStyleElement, type Node } from "../index.js";
 import {
   bumpCssMutationVersion,
   noteCssomText,
@@ -1210,6 +1210,9 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
   }
 
   get ownerNode(): Node | null {
+    if (this.#ownerNode instanceof HTMLStyleElement && !this.#ownerNode.isConnected) {
+      this.#ownerNode = null;
+    }
     return this.#ownerNode;
   }
 

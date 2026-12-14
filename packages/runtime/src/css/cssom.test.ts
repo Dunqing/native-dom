@@ -79,6 +79,34 @@ it("supports basic CSSStyleSheet and style elements", () => {
   expect(style.sheet).toBeNull();
 });
 
+it.each([false, true])("rebuilds a reinserted style block from its text (layout: %s)", (layout) => {
+  const window = new Window({ layout });
+  try {
+    const { document } = window;
+    const target = document.body.appendChild(document.createElement("span"));
+    const host = document.head.appendChild(document.createElement("div"));
+    const style = host.appendChild(document.createElement("style")) as HTMLStyleElement;
+    style.textContent = "span { opacity: .5 }";
+    for (const read of ["none", "owner", "sheet"]) {
+      const previous = style.sheet!;
+      (previous.cssRules[0] as CSSStyleRule).style.opacity = ".2";
+      expect(window.getComputedStyle(target).opacity).toBe("0.2");
+      target.id = read;
+      expect(style.sheet).toBe(previous);
+      host.remove();
+      if (read === "owner") expect(previous.ownerNode).toBeNull();
+      if (read === "sheet") expect(style.sheet).toBeNull();
+      document.head.appendChild(host);
+      expect(previous.ownerNode).toBeNull();
+      expect(window.getComputedStyle(target).opacity).toBe("0.5");
+      expect(style.sheet).not.toBe(previous);
+      expect(style.sheet!.ownerNode).toBe(style);
+    }
+  } finally {
+    window.close();
+  }
+});
+
 it("keeps a style element's @import rules and applies data: imports", () => {
   const window = new Window();
   const { document } = window;

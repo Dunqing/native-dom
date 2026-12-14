@@ -8,6 +8,7 @@ import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { fetchPriorityOf, readLinkedStylesheet } from "./resource-loading.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
+import { bumpCssMutationVersion } from "../css/css-namespace.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
@@ -400,10 +401,7 @@ export class HTMLStyleElement extends HTMLElement {
   get sheet(): CSSStyleSheet | null {
     // As in Chromium, a type other than CSS (case-insensitively) leaves no sheet.
     if (!this.isConnected || !isCssStyleType(getAttributeOf(this, "type"))) {
-      if (this.#sheet !== null) {
-        this.#sheet._setOwnerNode(null);
-        this.#sheet = null;
-      }
+      this.#discardSheet();
       return null;
     }
     // The text changes only with the element's children, so skip reading it
@@ -423,8 +421,17 @@ export class HTMLStyleElement extends HTMLElement {
     return this.#sheet;
   }
 
+  #discardSheet(): void {
+    if (this.#sheet === null) return;
+    this.#sheet._setOwnerNode(null);
+    this.#sheet = null;
+    this.#sheetStore = null;
+    bumpCssMutationVersion();
+  }
+
   /** Internal: the insertion steps (Document's `_runInsertionSteps`). */
   _insertionSteps(): void {
+    this.#discardSheet();
     this._queueLoadEvent();
   }
 
