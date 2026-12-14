@@ -35,7 +35,9 @@ window.close();
 
 `HTMLCanvasElement` and `OffscreenCanvas` support 2D drawing, `Path2D`, pixel
 readback and image encoding through the optional `@napi-rs/canvas` package.
-The runtime loads it on first use. A standard install includes the platform
+Basic shapes and pixel reads skip system font discovery with the pinned backend.
+The first font assignment, text operation or Blob conversion can incur that
+cost. A standard install includes the platform
 binary where available. Without it, drawing has no effect and pixels read as
 transparent black. Canvas-to-canvas drawing is supported. Use Chromium for
 WebGL, drawing decoded HTML images and exact browser font rendering.

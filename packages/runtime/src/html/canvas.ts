@@ -1,5 +1,5 @@
 // The canvas element, OffscreenCanvas and the 2D context's objects.
-import { createRequire } from "node:module";
+import { skia } from "./canvas-backend.js";
 import { captureCanvasReset, getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { HTMLElement } from "./html-element.js";
 import { DOMMatrix, type DOMMatrixInit } from "../layout/dom-matrix.js";
@@ -70,32 +70,8 @@ export class ImageData {
   }
 }
 
-type Skia = typeof import("@napi-rs/canvas");
 type Drawing = import("@napi-rs/canvas").SKRSContext2D;
 type NativePath = import("@napi-rs/canvas").Path2D;
-
-// createRequire loads the addon in the host, once per worker. Do not resolve it or
-// initialize system fonts for applications that never draw.
-let backend: Skia | null | undefined;
-function skia(): Skia | null {
-  if (backend === undefined) {
-    try {
-      backend = createRequire(import.meta.url)("@napi-rs/canvas") as Skia;
-    } catch (error) {
-      const { code, message } = error as NodeJS.ErrnoException;
-      if (
-        !(code === "MODULE_NOT_FOUND" && message.includes("'@napi-rs/canvas'")) &&
-        !message.startsWith("Cannot find native binding") &&
-        message !== "Failed to load native binding"
-      ) {
-        throw error;
-      }
-      // Optional dependencies may be disabled, or unavailable for this target.
-      backend = null;
-    }
-  }
-  return backend;
-}
 
 // Bound allocations before passing dimensions to a native integer API.
 function fitsBitmap(width: number, height: number): boolean {
@@ -280,6 +256,7 @@ export class CanvasRenderingContext2D {
     return this.#styles.font;
   }
   set font(value: string) {
+    skia("public");
     this.#styles.font = value;
   }
   get globalAlpha(): number {
@@ -408,6 +385,7 @@ export class CanvasRenderingContext2D {
     this.#context?.fillRect(x, y, width, height);
   }
   fillText(text: string, x: number, y: number, maxWidth?: number): void {
+    skia("public");
     this.#context?.fillText(text, x, y, maxWidth);
   }
   resetTransform(): void {
@@ -429,6 +407,7 @@ export class CanvasRenderingContext2D {
     this.#context?.strokeRect(x, y, width, height);
   }
   strokeText(text: string, x: number, y: number, maxWidth?: number): void {
+    skia("public");
     this.#context?.strokeText(text, x, y, maxWidth);
   }
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void {
@@ -556,6 +535,7 @@ export class CanvasRenderingContext2D {
   }
 
   measureText(text: string): TextMetrics {
+    skia("public");
     const metrics = this.#context?.measureText(String(text));
     if (!metrics) return new TextMetrics(String(text).length * 10);
     return new TextMetrics(metrics.width, metrics);
@@ -658,6 +638,7 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   toBlob(callback: (blob: Blob | null) => void, type?: string, quality?: unknown): void {
+    skia("public");
     const source = sourceBitmap(this);
     if (source)
       source.toBlob(
@@ -724,6 +705,7 @@ export class OffscreenCanvas {
   }
 
   convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
+    skia("public");
     const source = sourceBitmap(this);
     if (source)
       return source.convertToBlob(options).then((blob) => new Blob([blob], { type: blob.type }));

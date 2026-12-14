@@ -603,11 +603,25 @@ the runtime makes for frames keep the runtime's class.
 A 2D context keeps its native-dom identity and owns a private Skia drawing surface.
 The runtime loads the optional `@napi-rs/canvas` package through Node on first use.
 Creating a window, a canvas element or a 2D context alone leaves the addon unloaded.
-The package manager still downloads a platform binary on supported hosts. The
-first drawing operation can be expensive even for simple shapes. Loading the
-package initializes system fonts. A worker shares the addon and its font cache
-across realms. Each realm owns its DOM prototypes
-and wraps paths, paints, image data, matrices and text metrics locally.
+The package manager still downloads a platform binary on supported hosts.
+A worker shares the addon and its font cache across realms. Each realm owns
+its DOM prototypes and wraps paths, paints, image data, matrices and text
+metrics locally.
+
+The public entry of `@napi-rs/canvas` scans the installed fonts on import.
+For version 1.2.1 the adapter starts with the package's internal
+`js-binding.js` loader for paths, shapes and pixels. It loads the public
+entry when setting a font, measuring or drawing text, or converting a
+canvas to a Blob. The public entry installs the Blob wrappers on the same
+prototypes, so a context keeps its pixels and drawing state through the
+switch. The runtime leaves the process environment alone. When the public
+entry is already loaded, the package version differs or its internal path
+is unavailable, the adapter uses the public API directly.
+
+On a backend upgrade, check overloads, pixel data, transforms, paths, paints
+and Blob encoding before enabling the internal loader for the new version.
+Exercise both import orders and a switch to text on a live context. The
+public entry can change how it wraps native methods between releases.
 
 Setting a canvas dimension, even to the same value, discards the bitmap, drawing
 state and saved states. The attribute change step covers both reflected properties
