@@ -2343,6 +2343,14 @@ it("reports select.type and reflects numeric text control attributes", () => {
   const input = document.createElement("input") as HTMLInputElement;
   input.setAttribute("size", "0");
   expect(input.size).toBe(20);
+  for (const value of [0, "foobar", 2 ** 32]) {
+    expect(() => (input.size = value as number)).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" })
+    );
+  }
+  expect(input.getAttribute("size")).toBe("0");
+  input.size = -1;
+  expect(input.getAttribute("size")).toBe("20");
   input.setAttribute("maxlength", "-3");
   expect(input.maxLength).toBe(-1);
   input.setAttribute("maxlength", "5x");

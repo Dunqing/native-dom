@@ -391,7 +391,15 @@ export class HTMLInputElement extends HTMLElement {
     return reflectedPositiveWithFallback(getAttributeOf(this, "size"), 20);
   }
 
+  // Chromium throws for a value that converts to 0, as for an attribute limited to only
+  // positive numbers; textarea cols and rows, also "with fallback", set the default instead.
   set size(value: number) {
+    if (Number(value) >>> 0 === 0) {
+      throw new DOMException(
+        "Failed to set the 'size' property on 'HTMLInputElement': The value provided is 0, which is an invalid size.",
+        "IndexSizeError"
+      );
+    }
     setAttributeOf(this, "size", positiveWithFallbackAttributeValue(value, 20));
   }
 
