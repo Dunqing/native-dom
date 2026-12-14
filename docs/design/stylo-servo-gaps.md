@@ -113,7 +113,7 @@ Declarations the Servo build doesn't parse, and drops:
 
 ### Container lengths
 
-Stylo 0.24 gates the six container units on Gecko in
+Stylo 0.25 gates the six container units on Gecko in
 `values/specified/length.rs`. The local Servo patch enables them and only
 calls the size hook for size containers. Stylo chooses ancestors per axis,
 accounts for writing modes and falls back to the small viewport. This does
@@ -169,13 +169,16 @@ lists (custom property values, strings, selectors) is never rewritten.
   re-evaluates the queries: JSS and MUI v4 `makeStyles` keep editing rules they
   hold. `@custom-media` definitions keep the settings they were parsed with.
 - The others have the values of Chromium 158 on a desktop screen (labeled
-  Chromium in `FEATURES`, for a Firefox profile): `prefers-contrast` and
-  `prefers-reduced-transparency` `no-preference`, `display-mode: browser`,
+  Chromium in `FEATURES`, for a Firefox profile): `display-mode: browser`,
   `scripting: enabled`, `update: fast`, `color: 8`, `color-index: 0`,
   `monochrome: 0`, `grid: 0`, `color-gamut: srgb`, `dynamic-range: standard`,
   `overflow-block` and `overflow-inline` `scroll`, `device-posture: continuous`,
   and one horizontal and vertical viewport segment. Features Chromium lacks too
   (`inverted-colors`, `prefers-reduced-data`) stay unknown.
+
+Stylo 0.25 evaluates `prefers-contrast` and `prefers-reduced-transparency`
+directly. Both default to `no-preference`. The engine still rewrites
+`prefers-reduced-motion` to follow the window settings above.
 
 `matchMedia` evaluates through the same Stylo media list, against the device the
 window's sheets are styled for (its viewport, device pixel ratio 1), with the
@@ -269,7 +272,7 @@ parses, computes and serializes as Chromium does (checked against Chromium's
 and its longhands, `text-decoration-inset`, `initial-letter`, `scrollbar-color`,
 `scrollbar-width`, `font-synthesis` and its longhands, `font-size-adjust`,
 `font-variant-emoji`, the `font-variant-caps` values past `small-caps`,
-`forced-color-adjust`, `dominant-baseline`, `math-depth`, `math-style`,
+`forced-color-adjust`, `math-depth`, `math-style`,
 `appearance` (with `-webkit-appearance`), `view-transition-name`,
 `view-transition-class`, `animation-timeline`, `animation-range-start`,
 `animation-range-end`, `offset-path`, the `corner-*-shape` properties and
@@ -667,7 +670,7 @@ The engine moves CSS animations along the timeline and fires their events
 - `display` in keyframes is ignored, in `@keyframes` and in script animations
   (`stylo/effects.rs`), where Chromium flips it at the keyframe.
 - Servo treats every custom property as discrete before checking the computed
-  values. The local change in `vendor/stylo-0.24.0/servo/animation.rs` lets
+  values. The local change in `vendor/stylo-0.25.0/servo/animation.rs` lets
   `interpolable_with` decide for custom properties. A registered number can
   transition, while universal syntax and incompatible components still fail
   interpolation. Stylo handles easing, retargeting and reversal. This covers

@@ -9,7 +9,7 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-compact_str = "0.9"
+compact_str = "0.10"
 cssparser = "0.38"
 precomputed-hash = "0.1"
 selectors = "0.43"
@@ -29,15 +29,15 @@ napi = { version = "=3.10.5", default-features = false, features = ["napi8"] }
 napi-derive = "=3.5.10"
 # Styles through Stylo (Servo's style engine): getComputedStyle, CSSOM declarations and
 # stylesheets.
-stylo = "=0.24.0"
-stylo_traits = "=0.24.0"
-stylo_dom = "=0.24.0"
-stylo_static_prefs = "=0.24.0"
+stylo = "=0.25.0"
+stylo_traits = "=0.25.0"
+stylo_dom = "=0.25.0"
+stylo_static_prefs = "=0.25.0"
 url = "2"
 app_units = "0.7"
 euclid = "0.22"
 # Lazy box layout (Taffy) over Stylo's computed styles, for geometry APIs.
-taffy = { version = "=0.16.0", default-features = false, features = [
+taffy = { version = "=0.16.1", default-features = false, features = [
   "std",
   "block_layout",
   "flexbox",
@@ -46,7 +46,7 @@ taffy = { version = "=0.16.0", default-features = false, features = [
   "calc",
   "detailed_layout_info"
 ] }
-stylo_taffy = { version = "=0.3.0-beta.6", default-features = false, features = [
+stylo_taffy = { version = "=0.3.0-beta.7", default-features = false, features = [
   "std",
   "block",
   "flexbox",
@@ -62,13 +62,13 @@ stylo_taffy = { version = "=0.3.0-beta.6", default-features = false, features = 
 pprof = { version = "0.15", optional = true, default-features = false, features = ["cpp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-mimalloc-safe = { version = "0.1.70", features = ["skip_collect_on_exit"] }
+mimalloc-safe = { version = "0.2.1", features = ["skip_collect_on_exit"] }
 
 [target.'cfg(all(target_os = "linux", not(target_arch = "arm"), not(target_arch = "aarch64")))'.dependencies]
-mimalloc-safe = { version = "0.1.70", features = ["skip_collect_on_exit", "local_dynamic_tls"] }
+mimalloc-safe = { version = "0.2.1", features = ["skip_collect_on_exit", "local_dynamic_tls"] }
 
 [target.'cfg(all(target_os = "linux", target_arch = "aarch64"))'.dependencies]
-mimalloc-safe = { version = "0.1.70", features = [
+mimalloc-safe = { version = "0.2.1", features = [
   "skip_collect_on_exit",
   "local_dynamic_tls",
   "no_opt_arch"

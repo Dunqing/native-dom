@@ -1,8 +1,8 @@
 //! Media queries: features rewritten before Stylo parses them, and matchMedia.
 //!
 //! Stylo's Servo build lacks most media features Chromium has (`forced-colors`,
-//! `prefers-contrast`, `scripting`, `color`, ...), and turns a query that names one into
-//! `not all`. It does know `prefers-color-scheme`, but reads it from the device's color
+//! `scripting`, `color`, ...), and turns a query that names one into `not all`.
+//! It knows `prefers-color-scheme`, but reads it from the device's color
 //! scheme, which the engine sets to the page's used color scheme
 //! (`page_color_scheme_is_dark`). So inside media query lists (the preludes of
 //! `@media`, `@import` and `@custom-media`, and CSSOM and matchMedia text) each of these
@@ -73,7 +73,7 @@ enum Values {
 /// the settings (Chromium-specific: a Firefox profile differs in which it supports).
 /// Features Chromium lacks too (`inverted-colors`, `prefers-reduced-data`) stay
 /// unknown, as in Chromium.
-const FEATURES: [(&str, Values); 19] = [
+const FEATURES: [(&str, Values); 17] = [
     (
         "prefers-reduced-motion",
         Values::Keywords(&["no-preference", "reduce"], |s| {
@@ -103,16 +103,6 @@ const FEATURES: [(&str, Values); 19] = [
                 "none"
             }
         }),
-    ),
-    (
-        "prefers-contrast",
-        Values::Keywords(&["no-preference", "more", "less", "custom"], |_| {
-            "no-preference"
-        }),
-    ),
-    (
-        "prefers-reduced-transparency",
-        Values::Keywords(&["no-preference", "reduce"], |_| "no-preference"),
     ),
     (
         "display-mode",
@@ -757,8 +747,11 @@ mod tests {
             ("(forced-colors: active)", false),
             ("not (forced-colors: active)", true),
             ("(forced-colors)", false),
+            ("(prefers-contrast)", false),
             ("(prefers-contrast: no-preference)", true),
             ("(prefers-contrast: more)", false),
+            ("(prefers-reduced-transparency)", false),
+            ("(prefers-reduced-transparency: reduce)", false),
             ("(prefers-reduced-transparency: no-preference)", true),
             ("(display-mode: browser)", true),
             ("(display-mode: standalone)", false),

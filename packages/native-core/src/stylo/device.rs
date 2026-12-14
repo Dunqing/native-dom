@@ -8,7 +8,9 @@ use style::font_metrics::FontMetrics;
 use style::media_queries::MediaType;
 use style::properties::style_structs::Font;
 use style::properties::ComputedValues;
-use style::queries::values::PrefersColorScheme;
+use style::queries::values::{
+    PrefersColorScheme, PrefersContrast, PrefersReducedMotion, PrefersReducedTransparency,
+};
 use style::servo::media_features::PointerCapabilities;
 use style::values::computed::font::{
     FontFamily, GenericFontFamily, QueryFontMetricsFlags, SingleFontFamily,
@@ -168,6 +170,8 @@ pub(super) fn make_device_for(width: f32, height: f32, media_type: MediaType) ->
             },
         }),
         "Submit Query".into(),
+        // Keep CSS random() stable when a viewport change rebuilds the device.
+        (0, 0),
         MediaData {
             media_type,
             viewport_size: size,
@@ -175,6 +179,9 @@ pub(super) fn make_device_for(width: f32, height: f32, media_type: MediaType) ->
             device_pixel_ratio: euclid::Scale::new(1.0),
             quirks_mode: QuirksMode::NoQuirks,
             prefers_color_scheme: PrefersColorScheme::Light,
+            prefers_contrast: PrefersContrast::NoPreference,
+            prefers_reduced_motion: PrefersReducedMotion::NoPreference,
+            prefers_reduced_transparency: PrefersReducedTransparency::NoPreference,
             primary_pointer_capabilities: PointerCapabilities::default(),
             all_pointer_capabilities: PointerCapabilities::default(),
         },

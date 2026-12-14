@@ -26,4 +26,4 @@ debug-assertions = false
 
 # Local Servo fixes pending upstream support. See docs/design/stylo-servo-gaps.md.
 [patch.crates-io]
-stylo = { path = "vendor/stylo-0.24.0" }
+stylo = { path = "vendor/stylo-0.25.0" }

@@ -71,7 +71,6 @@ pub(in crate::stylo) fn init_prefs() {
         // all-small-caps, petite-caps, all-petite-caps, unicase and titling-caps.
         stylo_static_prefs::set_pref!("layout.css.font-variant-caps.all-values.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.forced-color-adjust.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.dominant-baseline.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.math-properties.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.appearance.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.view-transitions.enabled", true);
