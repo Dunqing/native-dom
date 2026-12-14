@@ -2173,7 +2173,11 @@ export class Element extends Node {
         ) {
           return false;
         }
-        return document._matchesSelectorNoSync(id, selector);
+        try {
+          return document._matchesSelectorNoSync(id, selector);
+        } catch {
+          throw invalidSelectorError("matches", selectorReceiverName(this), selector);
+        }
       }
     }
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
@@ -2415,7 +2419,12 @@ export class Element extends Node {
         if (candidate === null) {
           return null;
         }
-        const matched = document._closestNoSync(candidate ?? startId, selector);
+        let matched: NodeId | null;
+        try {
+          matched = document._closestNoSync(candidate ?? startId, selector);
+        } catch {
+          throw invalidSelectorError("closest", selectorReceiverName(this), selector);
+        }
         return matched == null ? null : (document._wrap(matched) as Element);
       }
     }
@@ -2829,7 +2838,11 @@ function inlineStyleMayAnimate(cssText: string): boolean {
     cssText.includes("\\") ||
     cssText.includes('"') ||
     cssText.includes("'") ||
-    cssText.includes("/")
+    cssText.includes("/") ||
+    cssText.includes("{") ||
+    cssText.includes("}") ||
+    cssText.includes("[") ||
+    cssText.includes("]")
   ) {
     return true;
   }
@@ -2838,13 +2851,19 @@ function inlineStyleMayAnimate(cssText: string): boolean {
   for (let i = 0; i <= cssText.length; i++) {
     const ch = i < cssText.length ? cssText.charCodeAt(i) : 59; // ';'
     if (ch === 40 /* '(' */) {
+      if (i >= 3 && asciiLowercase(cssText.slice(i - 3, i)) === "url") {
+        return true;
+      }
       parenDepth++;
     } else if (ch === 41 /* ')' */) {
       parenDepth--;
       if (parenDepth < 0) {
         return true;
       }
-    } else if (ch === 59 /* ';' */ && parenDepth === 0) {
+    } else if (ch === 59 /* ';' */) {
+      if (parenDepth !== 0) {
+        return true;
+      }
       const decl = cssText.slice(start, i);
       start = i + 1;
       const colon = decl.indexOf(":");
@@ -2852,6 +2871,22 @@ function inlineStyleMayAnimate(cssText: string): boolean {
         continue;
       }
       const prop = asciiLowercase(decl.slice(0, colon).trim());
+      if (prop.length === 0) {
+        continue;
+      }
+      for (let j = 0; j < prop.length; j++) {
+        const c = prop.charCodeAt(j);
+        if (
+          !(
+            (c >= 97 && c <= 122) ||
+            (c >= 48 && c <= 57) ||
+            c === 45 /* '-' */ ||
+            c === 95 /* '_' */
+          )
+        ) {
+          return true;
+        }
+      }
       if (prop.startsWith("--")) {
         continue;
       }
@@ -2868,10 +2903,11 @@ function inlineStyleMayAnimate(cssText: string): boolean {
   return parenDepth !== 0;
 }
 
-// Strictly valid pure attribute selector clause: `[name]` or `[name op value (i|s)?]`.
-// Excludes namespaces (`|`), escapes (`\`), pseudo-classes (`:`), combinators, and `style`.
+// Strictly valid pure attribute selector clause: `[name]` or `[name op value i?]`.
+// Uses CSS whitespace only (`[ \t\n\r\f]`, not JS `\s`), omits unsupported `s` modifier,
+// and excludes namespaces (`|`), escapes (`\`), pseudo-classes (`:`), combinators, and `style`.
 const FAST_ATTR_SELECTOR_CLAUSE =
-  /^\s*\[([A-Za-z_][A-Za-z0-9_-]*)(?:\s*(?:[~|^$*]?=)\s*(?:"[^"\\\n\r\f]*"|'[^'\\\n\r\f]*'|[A-Za-z_][A-Za-z0-9_-]*)(?:\s+[iIsS])?)?\s*\]\s*$/;
+  /^[ \t\n\r\f]*\[[ \t\n\r\f]*([A-Za-z_][A-Za-z0-9_-]*)(?:[ \t\n\r\f]*(?:[~|^$*]?=)[ \t\n\r\f]*(?:"[^"\\\n\r\f]*"|'[^'\\\n\r\f]*'|[A-Za-z_][A-Za-z0-9_-]*)(?:[ \t\n\r\f]+[iI])?)?[ \t\n\r\f]*\][ \t\n\r\f]*$/;
 const fastAttrSelectorCache = new Map<string, number>();
 const FAST_ATTR_SELECTOR_CACHE_LIMIT = 512;
 

@@ -68,7 +68,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "null";
     }
-    return this.#readUrl().origin;
+    return hostUrlOrigin.call(this.#readUrl());
   }
 
   get protocol(): string {
@@ -84,7 +84,7 @@ export class Location {
         return "about:";
       }
     }
-    return this.#readUrl().protocol;
+    return hostUrlProtocol.call(this.#readUrl());
   }
 
   set protocol(value: string) {
@@ -95,7 +95,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "";
     }
-    return this.#readUrl().host;
+    return hostUrlHost.call(this.#readUrl());
   }
 
   set host(value: string) {
@@ -106,7 +106,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "";
     }
-    return this.#readUrl().hostname;
+    return hostUrlHostname.call(this.#readUrl());
   }
 
   set hostname(value: string) {
@@ -117,7 +117,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "";
     }
-    return this.#readUrl().port;
+    return hostUrlPort.call(this.#readUrl());
   }
 
   set port(value: string) {
@@ -128,7 +128,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "blank";
     }
-    return this.#readUrl().pathname;
+    return hostUrlPathname.call(this.#readUrl());
   }
 
   set pathname(value: string) {
@@ -139,7 +139,7 @@ export class Location {
     if (this.#href === "about:blank") {
       return "";
     }
-    return this.#readUrl().search;
+    return hostUrlSearch.call(this.#readUrl());
   }
 
   set search(value: string) {
@@ -150,14 +150,14 @@ export class Location {
     if (this.#href === "about:blank") {
       return "";
     }
-    return this.#readUrl().hash;
+    return hostUrlHash.call(this.#readUrl());
   }
 
   set hash(value: string) {
     const oldURL = this.href;
     const url = this.#mutableUrl();
-    url.hash = String(value);
-    this.#href = url.href;
+    hostUrlSetHash.call(url, String(value));
+    this.#href = hostUrlHref.call(url);
     this.#canonical = true;
     this.#parsedUrl = url;
     this.#dispatchHashChange(oldURL, this.#href);
@@ -207,8 +207,8 @@ export class Location {
     value: string
   ): void {
     const url = this.#mutableUrl();
-    url[part] = String(value);
-    this.#navigate(url.href, `Failed to set the '${part}' property on 'Location'`);
+    hostUrlPartSetters[part].call(url, String(value));
+    this.#navigate(hostUrlHref.call(url), `Failed to set the '${part}' property on 'Location'`);
   }
 
   #readUrl(): globalThis.URL {
@@ -239,7 +239,7 @@ export class Location {
     }
     try {
       const parsed = new HostURL(next, locationFallbackBase(this.#href));
-      this.#href = parsed.href;
+      this.#href = hostUrlHref.call(parsed);
       this.#canonical = true;
       this.#parsedUrl = parsed;
     } catch {
@@ -252,7 +252,7 @@ export class Location {
   #resolveHref(value: string): string {
     const next = String(value);
     try {
-      return new HostURL(next, locationFallbackBase(this.#href)).href;
+      return hostUrlHref.call(new HostURL(next, locationFallbackBase(this.#href)));
     } catch {
       return next;
     }
@@ -262,8 +262,8 @@ export class Location {
     if (!this.#eventTarget || oldURL === newURL) {
       return;
     }
-    const oldHash = new globalThis.URL(oldURL, locationFallbackBase(oldURL)).hash;
-    const newHash = new globalThis.URL(newURL, locationFallbackBase(newURL)).hash;
+    const oldHash = hostUrlHash.call(new HostURL(oldURL, locationFallbackBase(oldURL)));
+    const newHash = hostUrlHash.call(new HostURL(newURL, locationFallbackBase(newURL)));
     if (oldHash === newHash) {
       return;
     }
@@ -328,9 +328,73 @@ let objectUrlCounter = 0;
 // Captured before an environment installs this class as the global URL;
 // reading globalThis.URL later would find this class and recurse.
 const HostURL = globalThis.URL;
+// Captured native URL accessors keep Location's cached #parsedUrl from escaping through
+// a monkey-patched URL.prototype getter or setter.
+const hostUrlHref = Object.getOwnPropertyDescriptor(HostURL.prototype, "href")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlOrigin = Object.getOwnPropertyDescriptor(HostURL.prototype, "origin")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlProtocol = Object.getOwnPropertyDescriptor(HostURL.prototype, "protocol")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlHost = Object.getOwnPropertyDescriptor(HostURL.prototype, "host")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlHostname = Object.getOwnPropertyDescriptor(HostURL.prototype, "hostname")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlPort = Object.getOwnPropertyDescriptor(HostURL.prototype, "port")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlPathname = Object.getOwnPropertyDescriptor(HostURL.prototype, "pathname")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlSearch = Object.getOwnPropertyDescriptor(HostURL.prototype, "search")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlHash = Object.getOwnPropertyDescriptor(HostURL.prototype, "hash")!.get as (
+  this: globalThis.URL
+) => string;
+const hostUrlSetHash = Object.getOwnPropertyDescriptor(HostURL.prototype, "hash")!.set as (
+  this: globalThis.URL,
+  value: string
+) => void;
+const hostUrlPartSetters: Record<
+  "protocol" | "host" | "hostname" | "port" | "pathname" | "search",
+  (this: globalThis.URL, value: string) => void
+> = {
+  protocol: Object.getOwnPropertyDescriptor(HostURL.prototype, "protocol")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void,
+  host: Object.getOwnPropertyDescriptor(HostURL.prototype, "host")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void,
+  hostname: Object.getOwnPropertyDescriptor(HostURL.prototype, "hostname")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void,
+  port: Object.getOwnPropertyDescriptor(HostURL.prototype, "port")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void,
+  pathname: Object.getOwnPropertyDescriptor(HostURL.prototype, "pathname")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void,
+  search: Object.getOwnPropertyDescriptor(HostURL.prototype, "search")!.set as (
+    this: globalThis.URL,
+    value: string
+  ) => void
+};
 
 // Outside Vitest realm mode, reuse Node's own URL directly when it provides
-// createObjectURL and revokeObjectURL: Window.URL === globalThis.URL lets
+// createObjectURL and revokeObjectURL (matching URLSearchParams, Blob, Headers, and
+// other shared host classes; Jest restores patches on teardown, and Vitest isolates
+// workers per file in default mode). Window.URL === globalThis.URL lets
 // populateWindowGlobals leave globalThis.URL as a fast native data property,
 // avoiding both global getter dispatch and JS subclass Reflect.construct overhead
 // on every `new URL(...)` (Vitest's module runner calls it on every import).

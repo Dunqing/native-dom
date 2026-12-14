@@ -446,16 +446,60 @@ it("handles Bloom-accelerated matches()/closest(), parentElement/getRootNode(), 
   expect(inner.getRootNode()).toBe(shadow);
   expect(inner.getRootNode({ composed: true })).toBe(document);
 
-  // Bloom-accelerated attribute selectors in matches() and closest(), including XML/NS case and invalid selectors.
+  // Bloom-accelerated attribute selectors in matches() and closest(), including SVG/XML case and invalid selectors.
   expect(child.matches("[data-agent-hidden], [data-agent-secret]")).toBe(false);
   expect(child.closest("[data-agent-hidden], [data-agent-secret]")).toBeNull();
   expect(child.closest("[data-v-app]")).toBe(root);
   expect(root.matches("[data-v-app]")).toBe(true);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 10 10");
+  root.appendChild(svg);
+  expect(svg.matches("[viewBox]")).toBe(true);
+  expect(svg.matches("[viewbox]")).toBe(true);
+  expect(svg.closest("[viewbox]")).toBe(svg);
+  const xml = document.implementation.createDocument(null, "root");
+  const xmlEl = xml.documentElement!.appendChild(xml.createElement("item"));
+  xmlEl.setAttribute("DATA-MIXED", "1");
+  expect(xmlEl.matches("[DATA-MIXED]")).toBe(true);
+  expect(xmlEl.closest("[DATA-MIXED]")).toBe(xmlEl);
   child.setAttributeNS(null, "DATA-MIXED", "1");
-  expect(child.matches("[data-mixed]")).toBe(true);
-  expect(child.closest("[data-mixed]")).toBe(child);
-  expect(() => child.matches("[invalid")).toThrow(window.DOMException);
-  expect(() => child.closest("[invalid")).toThrow(window.DOMException);
+  expect(child.matches("[data-mixed]")).toBe(false);
+  expect(() => child.matches("[123]")).toThrow(window.DOMException);
+  expect(() => child.closest("[123]")).toThrow(window.DOMException);
+  // Unsupported `s` modifier and non-CSS whitespace (`\u00a0`) must not bypass validation or Bloom.
+  const probe = document.body.appendChild(document.createElement("div"));
+  expect(() => probe.matches("[x=a s]")).toThrow(window.DOMException);
+  expect(() => probe.closest("[x=a s]")).toThrow(window.DOMException);
+  probe.setAttribute("x", "a");
+  expect(() => probe.matches("[x=a s]")).toThrow(window.DOMException);
+  expect(() => probe.closest("[x=a s]")).toThrow(window.DOMException);
+  probe.removeAttribute("x");
+  probe.setAttribute("x\u00a0", "foo");
+  expect(probe.matches("[x\u00a0=foo]")).toBe(true);
+  expect(probe.closest("[x\u00a0=foo]")).toBe(probe);
+
+  // getRootNode() coerces truthy composed values and evaluates getters before reading receiver state.
+  expect(inner.getRootNode({ composed: 1 as unknown as boolean })).toBe(document);
+  expect(inner.getRootNode({ composed: "false" as unknown as boolean })).toBe(document);
+  const otherDoc = document.implementation.createHTMLDocument("other");
+  const moved = document.createElement("div");
+  document.body.appendChild(moved);
+  const adoptedRoot = moved.getRootNode({
+    get composed() {
+      otherDoc.body.appendChild(moved);
+      return false;
+    }
+  });
+  expect(adoptedRoot).toBe(otherDoc);
+
+  // Inline style scanner falls back conservatively on malformed unquoted url() and recognizes -moz- aliases.
+  const badUrl = document.body.appendChild(document.createElement("div"));
+  badUrl.setAttribute("style", "background:url(a();display:none;foo:)");
+  expect(badUrl.checkVisibility()).toBe(false);
+  expect(window.getComputedStyle(badUrl).display).toBe("none");
+  const moz = document.body.appendChild(document.createElement("div"));
+  moz.setAttribute("style", "-moz-transform:translateX(1px)");
+  expect(window.getComputedStyle(moz).transform).toBe("matrix(1, 0, 0, 1, 1, 0)");
 
   // Sheetless checkVisibility() matches Stylo across hidden, display:none, visibility, opacity, and style sheet rules.
   expect(child.checkVisibility()).toBe(true);

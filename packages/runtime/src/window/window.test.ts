@@ -1270,3 +1270,25 @@ it("has the window members and small APIs Chromium has", async () => {
   expect(window.document.body.innerHTML).toBe("<b>x</b>");
   expect(() => policy.createScript("x")).toThrow(TypeError);
 });
+
+it("unpins the document timeline if a rendering-step observation throws", async () => {
+  const window = new Window({ width: 800, height: 600 });
+  const { document } = window;
+  const element = document.body.appendChild(document.createElement("div"));
+  const observer = new window.ResizeObserver(() => {});
+  element.getBoundingClientRect = () => {
+    throw new Error("rect boom");
+  };
+  const reported = await captureHostErrors(async () => {
+    observer.observe(element);
+    window.requestAnimationFrame(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 35));
+  });
+  observer.disconnect();
+  expect(reported).toContain("uncaughtException rect boom");
+  expect(document._framePinned).toBe(false);
+  const before = document.timeline.currentTime as number;
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect((document.timeline.currentTime as number) - before).toBeGreaterThan(0);
+  window.close();
+});

@@ -174,6 +174,8 @@ pub(crate) fn property_name_to_node_flags(name: &str) -> (u32, bool) {
     }
     let trimmed = if bytes.len() > 8 && bytes[..8].eq_ignore_ascii_case(b"-webkit-") {
         &name[8..]
+    } else if bytes.len() > 5 && bytes[..5].eq_ignore_ascii_case(b"-moz-") {
+        &name[5..]
     } else {
         name
     };
@@ -809,26 +811,45 @@ pub(crate) fn scan_inline_style_node_flags(value: &str) -> u32 {
     }
     let has_unescaped_complex = bytes
         .iter()
-        .any(|&b| matches!(b, b'\\' | b'"' | b'\'' | b'/'));
+        .any(|&b| matches!(b, b'\\' | b'"' | b'\'' | b'/' | b'{' | b'}' | b'[' | b']'));
     if !has_unescaped_complex {
         let mut flags = 0u32;
         let mut paren_depth = 0i32;
         let mut decl_start = 0usize;
-        let mut balanced = true;
+        let mut simple = true;
         for (index, &b) in bytes.iter().enumerate() {
             match b {
-                b'(' => paren_depth += 1,
+                b'(' => {
+                    // Unquoted CSS `url(...)` tokens have special bad-url recovery rules; fall
+                    // back conservatively whenever `url(` appears.
+                    if index >= 3 && bytes[index - 3..index].eq_ignore_ascii_case(b"url") {
+                        simple = false;
+                        break;
+                    }
+                    paren_depth += 1;
+                }
                 b')' => {
                     paren_depth -= 1;
                     if paren_depth < 0 {
-                        balanced = false;
+                        simple = false;
                         break;
                     }
                 }
-                b';' if paren_depth == 0 => {
+                b';' => {
+                    if paren_depth != 0 {
+                        simple = false;
+                        break;
+                    }
                     if let Some((raw_prop, raw_val)) = value[decl_start..index].split_once(':') {
                         let prop = raw_prop.trim();
                         if !prop.is_empty() {
+                            if !prop
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+                            {
+                                simple = false;
+                                break;
+                            }
                             let (prop_flags, _) =
                                 property_name_to_node_flags_with_value(prop, raw_val);
                             flags |= prop_flags;
@@ -842,17 +863,27 @@ pub(crate) fn scan_inline_style_node_flags(value: &str) -> u32 {
                 _ => {}
             }
         }
-        if balanced && paren_depth == 0 {
+        if simple && paren_depth == 0 {
             if decl_start < bytes.len() {
                 if let Some((raw_prop, raw_val)) = value[decl_start..].split_once(':') {
                     let prop = raw_prop.trim();
                     if !prop.is_empty() {
-                        let (prop_flags, _) = property_name_to_node_flags_with_value(prop, raw_val);
-                        flags |= prop_flags;
+                        if !prop
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+                        {
+                            simple = false;
+                        } else {
+                            let (prop_flags, _) =
+                                property_name_to_node_flags_with_value(prop, raw_val);
+                            flags |= prop_flags;
+                        }
                     }
                 }
             }
-            return flags;
+            if simple {
+                return flags;
+            }
         }
     }
     let caps = scan_style_capabilities(value);

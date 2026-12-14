@@ -2381,30 +2381,49 @@ function runAnimationTick(document: Document, next?: () => void, onHost = false)
     return;
   }
   pinDocumentTime(document);
-  const now = documentTime(document);
-  binding.styloSetAnimationTime(now);
-  // The restyle can end transitions and animations without a mutation: cached computed
-  // styles key on the epoch (styloAnimationTime).
-  document._animationEpoch++;
-  clearAnimationTimeMemo();
-  // The frame's restyle matches :focus against the current focus, as style reads do.
-  document._syncSelectorFocusForStyle();
-  const events = binding.styloTickAnimations(document._animationObserved || observedAnywhere);
-  bumpRenderInputs();
-  // CSS animation objects take the frame's times first: their pending plays settle,
-  // and those that ended resolve `finished`. Chromium 158 then runs a microtask
-  // checkpoint, so `finished` reactions run before the frame's events: when script waits
-  // for one that settled, the events and the rest of the frame follow that checkpoint.
-  syncCssAnimations(document, true, now);
-  if (cssFrameSettledFinished()) {
-    afterMicrotaskCheckpoint(() => {
-      dispatchAnimationFrameEvents(document, binding, events, onHost);
-      next?.();
-    });
-    return;
+  let handedOff = false;
+  try {
+    const now = documentTime(document);
+    binding.styloSetAnimationTime(now);
+    // The restyle can end transitions and animations without a mutation: cached computed
+    // styles key on the epoch (styloAnimationTime).
+    document._animationEpoch++;
+    clearAnimationTimeMemo();
+    // The frame's restyle matches :focus against the current focus, as style reads do.
+    document._syncSelectorFocusForStyle();
+    const events = binding.styloTickAnimations(document._animationObserved || observedAnywhere);
+    bumpRenderInputs();
+    // CSS animation objects take the frame's times first: their pending plays settle,
+    // and those that ended resolve `finished`. Chromium 158 then runs a microtask
+    // checkpoint, so `finished` reactions run before the frame's events: when script waits
+    // for one that settled, the events and the rest of the frame follow that checkpoint.
+    syncCssAnimations(document, true, now);
+    const finishTick = (): void => {
+      let passedToNext = false;
+      try {
+        dispatchAnimationFrameEvents(document, binding, events, onHost);
+        if (next) {
+          passedToNext = true;
+          next();
+        }
+      } finally {
+        if (!passedToNext) {
+          releaseDocumentTime(document);
+        }
+      }
+    };
+    if (cssFrameSettledFinished()) {
+      handedOff = true;
+      afterMicrotaskCheckpoint(finishTick);
+      return;
+    }
+    handedOff = true;
+    finishTick();
+  } finally {
+    if (!handedOff) {
+      releaseDocumentTime(document);
+    }
   }
-  dispatchAnimationFrameEvents(document, binding, events, onHost);
-  next?.();
 }
 
 /** The CSS animation and transition events of a frame, then their objects' `finish`. */

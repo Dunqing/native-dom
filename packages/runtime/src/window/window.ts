@@ -1485,85 +1485,110 @@ export class Window extends EventTarget {
     }
     // The step's callbacks all see its time, as in Chromium 158.
     pinDocumentTime(this.document);
-    // The scroll steps of the rendering update run before the frame's callbacks.
-    runScrollSteps(this);
-    if (this.#closed) {
-      releaseDocumentTime(this.document);
-      return;
+    let handedOff = false;
+    try {
+      // The scroll steps of the rendering update run before the frame's callbacks.
+      runScrollSteps(this);
+      if (this.#closed) {
+        return;
+      }
+      // Then CSS animations and transitions update and fire their events, after a
+      // microtask checkpoint when that settles a `finished` promise script waits for.
+      handedOff = true;
+      runAnimationFrameSteps(this.document, () => this.#runAnimationFrameCallbacks());
+    } finally {
+      if (!handedOff) {
+        releaseDocumentTime(this.document);
+      }
     }
-    // Then CSS animations and transitions update and fire their events, after a
-    // microtask checkpoint when that settles a `finished` promise script waits for.
-    runAnimationFrameSteps(this.document, () => this.#runAnimationFrameCallbacks());
   }
 
   /** The animation frame callbacks of a rendering step, and the rest of the step. */
   #runAnimationFrameCallbacks(): void {
-    if (this.#closed) {
-      releaseDocumentTime(this.document);
-      return;
-    }
-    if (this.#idlePeriodAfterFrame) {
-      this.#idlePeriodAfterFrame = false;
-      // After this frame's callbacks, which run synchronously below.
-      hostQueueMicrotask(() => {
-        this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
-      });
-    }
-    const handles = [...this.#animationFrames.keys()];
-    if (handles.length === 0) {
-      this.#finishRenderingFrame();
-      return;
-    }
-    // The frame's timestamp is the document timeline's time, as in Chromium.
-    const time = documentTimeline(this.document).currentTime ?? this.performance.now();
-    // A microtask checkpoint follows each callback, as after any callback a browser runs:
-    // promises a callback resolves settle before the next callback.
-    const runFrom = (start: number): void => {
-      for (let index = start; index < handles.length; index++) {
-        const callback = this.#animationFrames.get(handles[index]);
-        // Cancelled by an earlier callback of this frame.
-        if (!callback) {
-          continue;
-        }
-        this.#animationFrames.delete(handles[index]);
-        this.#runTimerHandler(callback, [time]);
-        if (this.#closed) {
-          releaseDocumentTime(this.document);
-          return;
-        }
-        afterMicrotaskCheckpoint(() => {
-          if (!this.#closed) {
-            runFrom(index + 1);
-          } else {
-            releaseDocumentTime(this.document);
-          }
-        });
+    let handedOff = false;
+    try {
+      if (this.#closed) {
         return;
       }
-      this.#finishRenderingFrame();
-    };
-    runFrom(0);
+      if (this.#idlePeriodAfterFrame) {
+        this.#idlePeriodAfterFrame = false;
+        // After this frame's callbacks, which run synchronously below.
+        hostQueueMicrotask(() => {
+          this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
+        });
+      }
+      const handles = [...this.#animationFrames.keys()];
+      if (handles.length === 0) {
+        handedOff = true;
+        this.#finishRenderingFrame();
+        return;
+      }
+      // The frame's timestamp is the document timeline's time, as in Chromium.
+      const time = documentTimeline(this.document).currentTime ?? this.performance.now();
+      // A microtask checkpoint follows each callback, as after any callback a browser runs:
+      // promises a callback resolves settle before the next callback.
+      const runFrom = (start: number): void => {
+        let continued = false;
+        try {
+          for (let index = start; index < handles.length; index++) {
+            const callback = this.#animationFrames.get(handles[index]);
+            // Cancelled by an earlier callback of this frame.
+            if (!callback) {
+              continue;
+            }
+            this.#animationFrames.delete(handles[index]);
+            this.#runTimerHandler(callback, [time]);
+            if (this.#closed) {
+              return;
+            }
+            continued = true;
+            afterMicrotaskCheckpoint(() => {
+              if (!this.#closed) {
+                runFrom(index + 1);
+              } else {
+                releaseDocumentTime(this.document);
+              }
+            });
+            return;
+          }
+          continued = true;
+          this.#finishRenderingFrame();
+        } finally {
+          if (!continued) {
+            releaseDocumentTime(this.document);
+          }
+        }
+      };
+      handedOff = true;
+      runFrom(0);
+    } finally {
+      if (!handedOff) {
+        releaseDocumentTime(this.document);
+      }
+    }
   }
 
   /** The rest of a rendering step, after its animation frame callbacks. */
   #finishRenderingFrame(): void {
-    if (this.#closed) {
-      releaseDocumentTime(this.document);
-      return;
-    }
-    // Then the style update, before the observation steps.
-    updateFrameStyle(this.document);
-    // Resize and intersection observations follow the frame's callbacks.
-    runWindowObservationSteps(this, this.#invokeObserverCallback);
-    // Focus fixup ends the rendering update.
-    if (this.#focusFixups.size > 0 && !this.#closed) {
-      const documents = [...this.#focusFixups];
-      this.#focusFixups.clear();
-      for (const document of documents) {
-        document._runFocusFixup();
+    try {
+      if (this.#closed) {
+        return;
       }
+      // Then the style update, before the observation steps.
+      updateFrameStyle(this.document);
+      // Resize and intersection observations follow the frame's callbacks.
+      runWindowObservationSteps(this, this.#invokeObserverCallback);
+      // Focus fixup ends the rendering update.
+      if (this.#focusFixups.size > 0 && !this.#closed) {
+        const documents = [...this.#focusFixups];
+        this.#focusFixups.clear();
+        for (const document of documents) {
+          document._runFocusFixup();
+        }
+      }
+    } finally {
+      releaseDocumentTime(this.document);
     }
-    releaseDocumentTime(this.document);
   }
 
   readonly #invokeObserverCallback = (callback: () => void): void => {

@@ -312,5 +312,22 @@ it("reuses host URL outside realm mode and updates cached Location parts across 
   expect(window.location.search).toBe("?y=2");
   expect(window.location.hash).toBe("");
   expect(window.location.protocol).toBe("https:");
+
+  // Patching URL.prototype getters cannot capture or corrupt Location's cached URL.
+  const origDesc = Object.getOwnPropertyDescriptor(globalThis.URL.prototype, "pathname")!;
+  let captured: URL | null = null;
+  Object.defineProperty(globalThis.URL.prototype, "pathname", {
+    configurable: true,
+    get() {
+      captured = this as URL;
+      return origDesc.get!.call(this);
+    }
+  });
+  try {
+    expect(window.location.pathname).toBe("/c");
+    expect(captured).toBeNull();
+  } finally {
+    Object.defineProperty(globalThis.URL.prototype, "pathname", origDesc);
+  }
   window.close();
 });

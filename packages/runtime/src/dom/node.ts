@@ -1500,9 +1500,11 @@ export class Node extends EventTarget {
         "Failed to execute 'getRootNode' on 'Node': The provided value is not of type 'GetRootNodeOptions'."
       );
     }
+    // WebIDL dictionary conversion runs before reading receiver state (a `composed` getter
+    // can adopt `this` into another document) and is read once even on shadow fallback.
+    const composed = Boolean(options?.composed);
     const document = this[NODE_DOCUMENT];
     const id = this[NODE_ID];
-    const composed = options?.composed === true;
     const mirroredRoot = document._links.rootNodeId(id, composed);
     if (mirroredRoot !== undefined) {
       if (mirroredRoot === id) {
@@ -1513,15 +1515,19 @@ export class Node extends EventTarget {
       }
       return document._wrap(mirroredRoot) as Node;
     }
-    // One native call finds the root, instead of a wrapper per ancestor.
-    const rootId = document._native.rootNode(id);
-    const current = rootId === id ? (this as Node) : (document._wrap(rootId) as Node);
-    // The shadow-including root: through each shadow root to its host's root, whether or
-    // not the host is connected.
-    if (composed && current instanceof ShadowRoot) {
-      return current.host.getRootNode(options);
+    // One native call per shadow root finds the root, instead of a wrapper per ancestor.
+    let current: Node = this;
+    while (true) {
+      const currentDoc = current[NODE_DOCUMENT];
+      const currentId = current[NODE_ID];
+      const rootId = currentDoc._native.rootNode(currentId);
+      current = rootId === currentId ? current : (currentDoc._wrap(rootId) as Node);
+      if (composed && current instanceof ShadowRoot) {
+        current = current.host;
+        continue;
+      }
+      return current;
     }
-    return current;
   }
 
   isSameNode(other: Node | null): boolean {
