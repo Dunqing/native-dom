@@ -4,7 +4,11 @@ import {
   customElementDefinitionOf,
   setCustomElementDefinition
 } from "./custom-element-definitions.js";
-import type { CustomElementConstructor, CustomElementDefinition } from "./custom-elements.js";
+import type {
+  CustomElementConstructor,
+  CustomElementDefinition,
+  CustomElementRegistry
+} from "./custom-elements.js";
 import { elementIsValueSymbol, elementShadowRootSymbol } from "./element-symbols.js";
 import {
   DocumentFragment,
@@ -20,7 +24,7 @@ import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidat
 import { reportException } from "./events/event.js";
 import { isDisabledFormElement, resyncUpgradedFormNamedProperties } from "./forms.js";
 import { isFormAssociatedCustomElement } from "./element-internals.js";
-import { documentOf, SHADOW_REGISTRY } from "./internal-symbols.js";
+import { documentOf } from "./internal-symbols.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -215,29 +219,17 @@ export function constructCustomElementOrReport(
   }
 }
 
-/**
- * The registry custom elements at `id` are looked up in: none for a document
- * without a browsing context (one from DOMParser) or inside template
- * contents, as in Chromium, so nothing there is upgraded.
- */
-export function customElementRegistryAt(document: Document, id: NodeId) {
-  if (!document._hasCustomElementDefinitions() || document._native.isInTemplateContents(id)) {
-    return null;
-  }
-  return document._associatedWindow.customElements;
-}
-
 /** The HTML Standard's look up a custom element definition for `element`. */
 export function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
   const document = element.ownerDocument;
   return lookUpCustomElementDefinition(
-    document && customElementRegistryAt(document, element._nativeId),
+    document && document._hasCustomElementDefinitions() ? registryOf(element) : null,
     element
   );
 }
 
 function lookUpCustomElementDefinition(
-  registry: ReturnType<typeof customElementRegistryAt>,
+  registry: CustomElementRegistry | null,
   element: Element
 ): CustomElementDefinition | undefined {
   if (typeof registry?._definitionFor !== "function") {
@@ -430,10 +422,14 @@ function wrapCandidates(document: Document, ids: readonly NodeId[]): Node[] {
  * descendants that is not yet custom, in shadow-including tree order: clone's and import's
  * upgrades, and customElements.upgrade().
  */
-export function upgradeCustomElementsInSubtree(node: Node): void {
+export function upgradeCustomElementsInSubtree(node: Node, registry?: CustomElementRegistry): void {
   const document = documentOf(node);
   for (const candidate of wrapCandidates(document, customElementCandidateIds(document, node))) {
-    if (candidate instanceof HTMLElement && customElementDefinitionOf(candidate) === undefined) {
+    if (
+      candidate instanceof HTMLElement &&
+      customElementDefinitionOf(candidate) === undefined &&
+      (!registry || registryOf(candidate) === registry)
+    ) {
       enqueueUpgradeReaction(candidate);
     }
   }
@@ -477,42 +473,102 @@ export function queueCustomElementUpgradesInSubtree(node: Node): void {
  * order. The store finds them, so an undefined element that leaves the
  * document holds nothing that would keep it alive.
  */
-export function queueCustomElementUpgradesForDefinition(document: Document, name: string): void {
+export function queueCustomElementUpgradesForDefinition(
+  document: Document,
+  name: string,
+  registry: CustomElementRegistry
+): void {
   const candidateIds = document._native.customElementCandidateIdsNamed(document._nativeId, name);
   if (candidateIds.length === 0) {
     return;
   }
   for (const candidate of wrapCandidates(document, candidateIds)) {
-    tryToUpgrade(candidate);
+    if (registryOf(candidate) === registry) tryToUpgrade(candidate);
   }
 }
 
-// Elements created with a registry other than their window's (createElement()'s
-// customElementRegistry). Scoped registries aren't implemented, so the window's definitions
-// don't apply to them, nor to elements in a shadow tree with its own registry.
-const scopedRegistryElements = new WeakSet<Node>();
+// Store only deviations from the document default. An explicit null survives
+// insertion and is distinct from an omitted option until initialize() runs.
+const overrides = new WeakMap<Node, CustomElementRegistry | null>();
 
-/** Records that `element` was created with a scoped registry (or none). */
-export function noteScopedRegistryElement(element: Node): void {
-  scopedRegistryElements.add(element);
+export function setRegistryOverride(node: Node, registry: CustomElementRegistry | null): void {
+  const document = documentOf(node);
+  if (registry && registry._document()) {
+    overrides.delete(node);
+    return;
+  }
+  overrides.set(node, registry);
+  // The store assumes that future candidates named by a global definition
+  // are :defined. Undo that assumption for scoped candidates. Only the JS
+  // failedCustomElements set prevents a later upgrade.
+  if (
+    node instanceof HTMLElement &&
+    customElementConstruction?.element !== node &&
+    !customElementDefinitionOf(node) &&
+    node.localName.includes("-") &&
+    document._associatedWindow.customElements._definitionFor(node.localName)
+  ) {
+    document._native.setCustomElementFailed(node._nativeId);
+  }
+  if (registry) registry._associate(document);
+  else document._hasScopedRegistries = true;
 }
 
-/** Whether the window's custom element definitions don't apply to `element`. */
-export function usesScopedRegistry(element: Node): boolean {
-  return (
-    scopedRegistryElements.has(element) ||
-    (element.ownerDocument?._hasScopedShadowRoots === true && inScopedShadowTree(element))
-  );
+export function registryOf(node: Node): CustomElementRegistry | null {
+  const document = documentOf(node);
+  const registry = overrides.get(node);
+  if (registry !== undefined) return registry;
+  if (node !== document) {
+    if (
+      document._links.mayHaveTemplateContents() &&
+      document._native.isInTemplateContents(node._nativeId)
+    )
+      return null;
+    return document.customElementRegistry;
+  }
+  return document._withoutBrowsingContext ? null : document._associatedWindow.customElements;
 }
 
-/** Whether `node` is in a shadow tree, or nested in one, that has its own registry. */
-function inScopedShadowTree(node: Node): boolean {
-  for (let root = node.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
-    if (root[SHADOW_REGISTRY] !== null) {
-      return true;
+/** Ordinary descendants only. Snapshot before running any upgrade reactions. */
+function registryDescendants(root: Node): Node[] {
+  const document = documentOf(root);
+  return wrapCandidates(document, document._querySelectorAll(root._nativeId, "*"));
+}
+
+export function initializeCustomElements(root: Node, registry: CustomElementRegistry): void {
+  if (!(root instanceof Node)) throw new TypeError("Expected a Node.");
+  const document = documentOf(root);
+  if (registry._document() && registry !== document.customElementRegistry) {
+    throw new DOMException(
+      "Cannot initialize with another document's global registry.",
+      "NotSupportedError"
+    );
+  }
+  if (!(root instanceof Element || root instanceof DocumentFragment || root === document)) return;
+  const descendants = registryDescendants(root);
+  if ((root === document || root instanceof ShadowRoot) && registryOf(root) === null) {
+    setRegistryOverride(root, registry);
+  }
+  if (root instanceof Element) descendants.unshift(root);
+  for (const element of descendants) {
+    const current = registryOf(element);
+    if (current === null) setRegistryOverride(element, registry);
+    else if (current !== registry) continue;
+    if (
+      element instanceof HTMLElement &&
+      !customElementDefinitionOf(element) &&
+      customElementDefinitionFor(element)
+    ) {
+      enqueueUpgradeReaction(element);
     }
   }
-  return false;
+}
+
+/** Bind newly parsed elements before first access can construct a global definition. */
+export function associateParsedElements(context: Node, root: Node = context): void {
+  const registry = context instanceof HTMLTemplateElement ? null : overrides.get(context);
+  if (registry === undefined) return;
+  for (const child of registryDescendants(root)) setRegistryOverride(child, registry);
 }
 
 /**
@@ -521,7 +577,7 @@ function inScopedShadowTree(node: Node): boolean {
  * and the scan would then see it as upgraded and skip the upgrade reaction
  * that enqueues connectedCallback.
  */
-function wrapWithoutConstruction(document: Document, id: NodeId): Node {
+export function wrapWithoutConstruction(document: Document, id: NodeId): Node {
   document._customElementConstructionSuppressed++;
   try {
     return document._wrap(id);
@@ -544,17 +600,8 @@ function tryToUpgrade(node: Node): void {
   const document = node.ownerDocument;
   if (
     !document ||
-    document._withoutBrowsingContext ||
     customElementFailed(document, node._nativeId) ||
-    usesScopedRegistry(node)
-  ) {
-    return;
-  }
-  // An element without a definition yet waits for define(), which finds it in the store. A
-  // connected element isn't in template contents, so its registry is its window's.
-  if (
-    !document._hasCustomElementDefinitions() ||
-    lookUpCustomElementDefinition(document._associatedWindow.customElements, node) === undefined
+    customElementDefinitionFor(node) === undefined
   ) {
     return;
   }

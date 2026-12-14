@@ -837,6 +837,11 @@ export class TreeLinks {
     this.#templateContents = true;
   }
 
+  /** Only a held template can have exposed its contents to script. */
+  mayHaveTemplateContents(): boolean {
+    return this.#templateContents;
+  }
+
   /**
    * Whether `id` has no children and no template contents: the mirror records no first
    * child, and script holds no template element (only a held one can be the node asked

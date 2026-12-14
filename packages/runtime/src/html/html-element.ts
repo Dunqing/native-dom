@@ -14,6 +14,7 @@ import {
 } from "../custom-element-definitions.js";
 import {
   currentCustomElementConstruction,
+  setRegistryOverride,
   notifyCustomElementFormReset,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
@@ -247,13 +248,8 @@ export class HTMLElement extends Element {
       super(document, id, nodeName);
       return;
     }
-    const defined = definitionForConstructor(new.target);
-    // HTML's [HTMLConstructor]: only a defined custom element's constructor may run it.
-    if (defined === undefined) {
-      throw new TypeError("Illegal constructor");
-    }
     const construction = currentCustomElementConstruction();
-    if (construction && construction.definition === defined.definition) {
+    if (construction && Object.is(construction.definition.constructor, new.target)) {
       if (construction.element === null) {
         const previous = construction.previous;
         if (previous) {
@@ -268,6 +264,9 @@ export class HTMLElement extends Element {
         }
         super(construction.document, construction.id, construction.nodeName);
         construction.element = this;
+        if (construction.definition.scopedRegistry) {
+          setRegistryOverride(this, construction.definition.scopedRegistry);
+        }
         // The node's wrapper from here on, so the constructor's own DOM calls see it.
         construction.document._storeWrapper(construction.id, this);
         return;
@@ -282,6 +281,8 @@ export class HTMLElement extends Element {
     // `new MyElement()` for a defined custom element creates an element
     // with the defined name, already in the custom state, as the HTML
     // Standard's HTMLElement constructor does.
+    const defined = definitionForConstructor(new.target);
+    if (!defined) throw new TypeError("Illegal constructor");
     const definition = defined.definition;
     const active = defined.document ?? activeDocument();
     const localName = definition?.extends ?? definition?.name ?? "div";

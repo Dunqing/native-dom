@@ -31,7 +31,11 @@ export function setConstructorDefinition(
   definition: CustomElementDefinition,
   registry: CustomElementRegistry
 ): void {
-  constructorDefinitions.set(constructor, { definition, registry });
+  // Direct construction resolves only global definitions. A scoped definition
+  // is selected by the active construction stack, even for a shared constructor.
+  if (registry._document()) {
+    constructorDefinitions.set(constructor, { definition, registry });
+  }
   anyCustomElementDefinitions = true;
 }
 

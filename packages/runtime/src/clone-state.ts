@@ -16,6 +16,12 @@ import {
 import type { NodeId } from "./node-id.js";
 import { FileList } from "./platform/platform.js";
 import { elementIsValueSymbol } from "./element-symbols.js";
+import type { CustomElementRegistry } from "./custom-elements.js";
+import {
+  registryOf,
+  setRegistryOverride,
+  wrapWithoutConstruction
+} from "./custom-element-lifecycle.js";
 import { documentOf } from "./internal-symbols.js";
 
 function copyHTMLElementState(source: Node, clone: Node): void {
@@ -55,9 +61,26 @@ export function copyCloneState(
   source: Node,
   clone: Node,
   deep: boolean,
-  pairs: readonly NodeId[] | null
+  pairs: readonly NodeId[] | null,
+  fallback: CustomElementRegistry | null | undefined
 ): void {
-  copyNodeCloneState(source, clone);
+  // Explicit import options also apply to unwrapped elements, in particular
+  // template contents. Match the two ordinary trees before upgrading the copy.
+  if (fallback && !fallback._document()) {
+    applyImportFallback(source, clone, fallback);
+    if (deep && (source instanceof Element || source.nodeType === Node.DOCUMENT_FRAGMENT_NODE)) {
+      const ids = documentOf(source)._querySelectorAll(source._nativeId, "*");
+      const copies = documentOf(clone)._querySelectorAll(clone._nativeId, "*");
+      for (let i = 0; i < ids.length; i++) {
+        applyImportFallback(
+          wrapWithoutConstruction(documentOf(source), ids[i]),
+          documentOf(clone)._wrap(copies[i]),
+          fallback
+        );
+      }
+    }
+  }
+  copyNodeCloneState(source, clone, fallback === null);
   if (!deep) {
     return;
   }
@@ -70,7 +93,7 @@ export function copyCloneState(
       if (pairs[index] === sourceId || sourceChild === undefined || !hasCloneState(sourceChild)) {
         continue;
       }
-      copyNodeCloneState(sourceChild, cloneDocument._wrap(pairs[index + 1]));
+      copyNodeCloneState(sourceChild, cloneDocument._wrap(pairs[index + 1]), fallback === null);
     }
     return;
   }
@@ -86,11 +109,26 @@ export function copyCloneState(
       continue;
     }
     cloneIds ??= cloneDocument._native.documentOrderIds(clone._nativeId);
-    copyNodeCloneState(sourceChild, cloneDocument._wrap(cloneIds[index]));
+    copyNodeCloneState(sourceChild, cloneDocument._wrap(cloneIds[index]), fallback === null);
   }
 }
 
-function copyNodeCloneState(source: Node, clone: Node): void {
+function applyImportFallback(source: Node, clone: Node, registry: CustomElementRegistry): void {
+  if (source instanceof Element && registryOf(source) === null)
+    setRegistryOverride(clone, registry);
+}
+
+function copyNodeCloneState(source: Node, clone: Node, preserveNull: boolean): void {
+  if (source instanceof Element && documentOf(source)._hasScopedRegistries) {
+    const registry = registryOf(source);
+    if (
+      registry
+        ? !registry._document()
+        : preserveNull && !documentOf(source)._native.isInTemplateContents(source._nativeId)
+    ) {
+      setRegistryOverride(clone, registry);
+    }
+  }
   copyHTMLElementState(source, clone);
   copyElementCloneState(source, clone);
 }
@@ -99,6 +137,7 @@ function hasCloneState(node: Node): boolean {
   if (!(node instanceof Element)) {
     return false;
   }
+  if (documentOf(node)._hasScopedRegistries && !registryOf(node)?._document()) return true;
   if (node instanceof HTMLElement && htmlElementState.has(node)) {
     return true;
   }
@@ -171,6 +210,8 @@ function copyElementCloneState(source: Node, clone: Node): void {
   }
   // The shadow tree is copied whole even by a shallow clone, as the DOM Standard and
   // Chromium do.
+  const registry = registryOf(sourceShadowRoot);
+  if (!registry?._document()) setRegistryOverride(cloneShadowRoot, registry);
   cloneShadowRoot.textContent = "";
   const cloneDocument = documentOf(clone);
   for (const child of sourceShadowRoot.childNodes) {

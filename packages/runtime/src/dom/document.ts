@@ -36,10 +36,17 @@ import {
   replaceAdoptedStyleSheets,
   type StyleSheetList
 } from "../css/cssom.js";
-import type { CustomElementDefinition } from "../custom-elements.js";
+import {
+  type CustomElementDefinition,
+  type CustomElementRegistry,
+  type ElementCreationOptions,
+  validateRegistry
+} from "../custom-elements.js";
 import {
   constructCustomElementOrReport,
-  noteScopedRegistryElement,
+  registryOf,
+  setRegistryOverride,
+  wrapWithoutConstruction,
   upgradeCustomElementsInSubtree,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
@@ -144,7 +151,11 @@ import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
 import { titleTextContent } from "../title-text.js";
 import { type FontFaceSet, fontsOf } from "../css/font-loading.js";
-import { createHTMLElementWrapper, createSVGElementWrapper } from "../wrapper-factory.js";
+import {
+  createBuiltinHTMLElementWrapper,
+  createHTMLElementWrapper,
+  createSVGElementWrapper
+} from "../wrapper-factory.js";
 import {
   HTMLFormElement,
   HTMLHtmlElement,
@@ -560,7 +571,7 @@ export class Document extends Node {
     defineInternal(this, "_images", null);
     defineInternal(this, "_customElementConstructionSuppressed", 0);
     defineInternal(this, "_hasAdoptedCustomElements", false);
-    defineInternal(this, "_hasScopedShadowRoots", false);
+    defineInternal(this, "_hasScopedRegistries", false);
     this.#documentNodeId = documentNodeId;
     this.#documentElementId = native.documentElement();
     this.#headId = native.head();
@@ -1295,10 +1306,7 @@ export class Document extends Node {
     return new Attr(String(qualifiedName), namespaceURI, "", this);
   }
 
-  createElement(
-    localName: string,
-    options?: { is?: string; customElementRegistry?: unknown }
-  ): HTMLElement {
+  createElement(localName: string, options?: ElementCreationOptions): HTMLElement {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
     }
@@ -1343,18 +1351,12 @@ export class Document extends Node {
   #createHTMLElement(
     normalizedName: string,
     nodeName: string,
-    options: { is?: string; customElementRegistry?: unknown } | undefined,
+    options: ElementCreationOptions | undefined,
     namesOnWrapper: boolean
   ): HTMLElement {
+    const registry = this.#creationRegistry(options);
     const id = this._native.createElement(normalizedName);
-    // A registry other than the window's is a scoped one, which isn't implemented: the
-    // window's definitions don't apply to the element.
-    const scoped =
-      options?.customElementRegistry !== undefined &&
-      options.customElementRegistry !== this._associatedWindow?.customElements;
-    const definition = scoped
-      ? undefined
-      : this.#customElementDefinitionForCreation(normalizedName, options);
+    const definition = this.#customElementDefinitionForCreation(normalizedName, options, registry);
     if (definition || !namesOnWrapper) {
       // A custom element's constructor can read its names before it has a wrapper.
       this.#namespaces.set(id, HTML_NAMESPACE);
@@ -1374,8 +1376,8 @@ export class Document extends Node {
       wrapper._initHtmlNames(normalizedName, nodeName, this._serial);
     }
     const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
-    if (scoped) {
-      noteScopedRegistryElement(element);
+    if (registry !== undefined) {
+      setRegistryOverride(element, registry);
     }
     if (normalizedName.includes("-") || options?.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
@@ -1386,7 +1388,7 @@ export class Document extends Node {
   createElementNS(
     namespaceURI: string | null,
     qualifiedName: string,
-    options: { is?: string } = {}
+    options: ElementCreationOptions = {}
   ): Element {
     const name = String(qualifiedName);
     const validated = validateAndExtractElementName(
@@ -1411,7 +1413,7 @@ export class Document extends Node {
     namespaceURI: string | null,
     elementPrefix: string | null,
     elementLocalName: string,
-    options: { is?: string } = {}
+    options: ElementCreationOptions = {}
   ): Element {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
@@ -1428,6 +1430,7 @@ export class Document extends Node {
       // way), with its names on the wrapper rather than in this document's maps.
       return this.#createHTMLElement(elementLocalName, nodeName, options, true);
     }
+    const registry = this.#creationRegistry(options);
     const id = this._native.createElementNS(name, namespaceURI || null);
     // The qualified name keeps the prefix; the local name is the part after it.
     const prefix = elementPrefix;
@@ -1440,6 +1443,7 @@ export class Document extends Node {
       // An SVG or MathML element whose local name is its node name in lowercase keeps its
       // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
       const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
+      if (registry !== undefined) setRegistryOverride(element, registry);
       element[RECORDED_NAMESPACE] = namespaceURI;
       this.#remember(id, element);
       if (runtimeStats.enabled) {
@@ -1456,7 +1460,7 @@ export class Document extends Node {
       this.#prefixes.set(id, prefix);
     }
     if (namespaceURI === HTML_NAMESPACE) {
-      const definition = this.#customElementDefinitionForCreation(localName, options);
+      const definition = this.#customElementDefinitionForCreation(localName, options, registry);
       if (definition) {
         const element = storeElementIsValue(
           this.#constructCreatedCustomElement(id, nodeName, definition),
@@ -1471,6 +1475,7 @@ export class Document extends Node {
         if (runtimeStats.enabled) {
           recordWrapperCreated(nodeName);
         }
+        if (registry !== undefined) setRegistryOverride(element, registry);
         storeElementIsValue(element, options.is);
         if (name.includes("-") || options.is?.includes("-")) {
           markCustomElementCandidateSubtree(element);
@@ -1478,7 +1483,12 @@ export class Document extends Node {
         return element;
       }
     }
-    const element = this._wrap(id, nodeName) as Element;
+    const element = (
+      registry !== undefined && namespaceURI === HTML_NAMESPACE
+        ? wrapWithoutConstruction(this, id)
+        : this._wrap(id, nodeName)
+    ) as Element;
+    if (registry !== undefined) setRegistryOverride(element, registry);
     if (namespaceURI === HTML_NAMESPACE) {
       storeElementIsValue(element, options.is);
     }
@@ -1693,8 +1703,15 @@ export class Document extends Node {
     return parseHTMLUnsafeDocument(String(html), activeDocument());
   }
 
-  importNode<T extends Node>(node: T, subtree = false): T {
-    const deep = Boolean(subtree);
+  importNode<T extends Node>(
+    node: T,
+    subtree: boolean | { selfOnly?: boolean; customElementRegistry?: CustomElementRegistry } = false
+  ): T {
+    const options = typeof subtree === "object" && subtree !== null ? subtree : undefined;
+    const deep = options ? !options.selfOnly : Boolean(subtree);
+    const registry = options?.customElementRegistry;
+    if (registry === null) throw new TypeError("importNode requires a non-null registry.");
+    if (registry !== undefined) validateRegistry(this, registry);
     if (node instanceof Attr) {
       // An Attr is cloned with its namespace, prefix and value, as the DOM standard has it.
       return new Attr(node.name, node.namespaceURI, node.value, this) as unknown as T;
@@ -1707,7 +1724,7 @@ export class Document extends Node {
     }
     // The DOM Standard's clone into this document: one native copy, from another
     // document's store too, with the copy's upgrade reactions.
-    return node._cloneInto(this, deep, false) as T;
+    return node._cloneInto(this, deep, false, registry) as T;
   }
 
   adoptNode<T extends Node>(node: T): T {
@@ -3139,8 +3156,7 @@ export class Document extends Node {
 
   /**
    * Set for a document without a browsing context that shares a window, as
-   * DOMParser's do: it has no custom element registry, so nothing in it is
-   * upgraded.
+   * DOMParser's do. It starts without a custom element registry.
    */
   declare _withoutBrowsingContext: boolean;
   /** Its images' available sizes and loads in flight (image-loading.ts), made on first load. */
@@ -3152,8 +3168,8 @@ export class Document extends Node {
   /** Set once a node is adopted from a document with custom element definitions. */
   declare _hasAdoptedCustomElements: boolean;
 
-  /** Set once a shadow root here is attached with its own custom element registry. */
-  declare _hasScopedShadowRoots: boolean;
+  /** Whether registry associations can differ from the window default. */
+  declare _hasScopedRegistries: boolean;
 
   /**
    * Whether mutations here may run custom element reactions: the document has
@@ -3167,7 +3183,9 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("customElementCheckCalls");
     }
-    if (!customElementsDefined() || this._withoutBrowsingContext) {
+    if (!customElementsDefined()) return false;
+    if (this._hasScopedRegistries) return true;
+    if (this._withoutBrowsingContext) {
       return false;
     }
     const registry = this._associatedWindow.customElements;
@@ -3203,18 +3221,36 @@ export class Document extends Node {
       return element;
     }
     const unknown = new HTMLUnknownElement(this, id, nodeName);
+    if (definition.scopedRegistry) setRegistryOverride(unknown, definition.scopedRegistry);
     this.#remember(id, unknown);
     return unknown;
   }
 
+  get customElementRegistry(): CustomElementRegistry | null {
+    return this._withoutBrowsingContext ? registryOf(this) : this._associatedWindow.customElements;
+  }
+
+  #creationRegistry(options?: ElementCreationOptions): CustomElementRegistry | null | undefined {
+    const registry = options?.customElementRegistry;
+    if (registry === undefined)
+      return this._withoutBrowsingContext ? (this.customElementRegistry ?? undefined) : undefined;
+    validateRegistry(this, registry, options?.is);
+    return registry && registry._document() ? undefined : registry;
+  }
+
   #customElementDefinitionForCreation(
     localName: string,
-    options: { is?: string } | undefined
+    options: ElementCreationOptions | undefined,
+    override: CustomElementRegistry | null | undefined
   ): CustomElementDefinition | undefined {
-    if (this._customElementConstructionSuppressed > 0 || !this._hasCustomElementDefinitions()) {
+    if (
+      this._customElementConstructionSuppressed > 0 ||
+      (override === undefined && !this._hasCustomElementDefinitions())
+    ) {
       return undefined;
     }
-    const registry = this._associatedWindow.customElements;
+    const registry = override === undefined ? this.customElementRegistry : override;
+    if (!registry) return undefined;
     if (options?.is !== undefined) {
       const definition = registry._definitionFor(options.is);
       return definition?.extends === localName ? definition : undefined;
@@ -4208,7 +4244,7 @@ export class Document extends Node {
   }
 
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
-    const wrapper = createHTMLElementWrapper(this, id, nodeName);
+    const wrapper = createBuiltinHTMLElementWrapper(this, id, nodeName);
     this.#remember(id, wrapper);
     // A new form has no controls, so its named properties wait for the first insertion.
     if (nodeName === "FORM") {

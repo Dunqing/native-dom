@@ -10,6 +10,8 @@ import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { svgHitTest } from "../svg/geometry.js";
 import { type Animation, animationsOf } from "../animations/animations.js";
 import { isConnectedForFocus } from "../html-interaction.js";
+import { type CustomElementRegistry, validateRegistry } from "../custom-elements.js";
+import { registryOf, setRegistryOverride } from "../custom-element-lifecycle.js";
 import { DOMException } from "../errors.js";
 import type { NodeId } from "../node-id.js";
 import { layoutHitTest } from "../layout/layout.js";
@@ -24,8 +26,7 @@ import { serializeChildHTMLWithShadowRoots } from "./serialization.js";
 import {
   NODE_DOCUMENT,
   SHADOW_DECLARATIVE,
-  SHADOW_AVAILABLE_TO_INTERNALS,
-  SHADOW_REGISTRY
+  SHADOW_AVAILABLE_TO_INTERNALS
 } from "../internal-symbols.js";
 
 export interface ShadowRootInit {
@@ -34,8 +35,7 @@ export interface ShadowRootInit {
   mode: "open" | "closed";
   serializable?: boolean;
   slotAssignment?: "manual" | "named";
-  /** A scoped registry; only kept so the window's define() leaves this tree alone. */
-  customElementRegistry?: unknown;
+  customElementRegistry?: CustomElementRegistry | null;
 }
 
 /**
@@ -131,12 +131,9 @@ export class ShadowRoot extends DocumentFragment {
   [SHADOW_DECLARATIVE] = false;
   /** Set for declarative shadow roots, which ElementInternals.shadowRoot returns when closed. */
   [SHADOW_AVAILABLE_TO_INTERNALS] = false;
-  /**
-   * The registry attachShadow() was given, or null for the window's. Scoped
-   * registries aren't implemented; the window's define() skips such a tree, as
-   * Chromium does.
-   */
-  readonly [SHADOW_REGISTRY]: unknown;
+  get customElementRegistry(): CustomElementRegistry | null {
+    return registryOf(this);
+  }
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
@@ -147,11 +144,10 @@ export class ShadowRoot extends DocumentFragment {
     this.#delegatesFocus = Boolean(init.delegatesFocus);
     this.#serializable = Boolean(init.serializable);
     this.#slotAssignment = init.slotAssignment === "manual" ? "manual" : "named";
-    const registry = init.customElementRegistry ?? null;
-    this[SHADOW_REGISTRY] =
-      registry === document._associatedWindow?.customElements ? null : registry;
-    if (this[SHADOW_REGISTRY] !== null) {
-      document._hasScopedShadowRoots = true;
+    const registry = init.customElementRegistry;
+    if (registry !== undefined) {
+      validateRegistry(document, registry);
+      setRegistryOverride(this, registry);
     }
   }
 
@@ -280,7 +276,7 @@ export class ShadowRoot extends DocumentFragment {
   /** Replaces the children with `html` parsed in the host's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
     this.replaceChildren(
-      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this.#host._nativeId, true)
+      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this.#host._nativeId, true, this)
     );
   }
 

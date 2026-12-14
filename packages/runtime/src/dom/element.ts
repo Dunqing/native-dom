@@ -50,11 +50,12 @@ import {
   notifyCustomElementConnected,
   notifyCustomElementDisconnected,
   notifyCustomElementsDisconnected,
-  usesScopedRegistry,
+  registryOf,
+  associateParsedElements,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
 import { customElementsDefined } from "../custom-element-definitions.js";
-import { isValidCustomElementName } from "../custom-elements.js";
+import { type CustomElementRegistry, isValidCustomElementName } from "../custom-elements.js";
 import {
   type AriaElementReferenceProperty,
   hasAnyAriaReferenceStates,
@@ -475,7 +476,7 @@ export class Element extends Node {
         "NotSupportedError"
       );
     }
-    if (customElementsDefined() && !usesScopedRegistry(this)) {
+    if (customElementsDefined()) {
       const definition = customElementDefinitionFor(this);
       if (definition?.disabledFeatures.includes("shadow")) {
         throw new DOMException(
@@ -603,6 +604,10 @@ export class Element extends Node {
     blurElement(this);
   }
 
+  get customElementRegistry(): CustomElementRegistry | null {
+    return registryOf(this);
+  }
+
   get innerHTML(): string {
     flushPendingElementInit(this);
     const document = this[NODE_DOCUMENT];
@@ -643,6 +648,7 @@ export class Element extends Node {
     // The custom elements that leave, read from the store before the children go.
     const disconnected = hasCustomElements && connected ? customElementsBelow(this) : null;
     this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
+    if (this[NODE_DOCUMENT]._hasScopedRegistries) associateParsedElements(this);
     if (namespace !== undefined) {
       this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
     }
@@ -2602,6 +2608,7 @@ export class Element extends Node {
     }
     if (
       hasMutationObservers(this[NODE_DOCUMENT]) ||
+      this[NODE_DOCUMENT]._hasScopedRegistries ||
       this[NODE_DOCUMENT]._hasCustomElementDefinitions()
     ) {
       this.#insertAdjacentNode(where, fragmentFromHtml(this[NODE_DOCUMENT], markup, contextId));

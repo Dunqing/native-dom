@@ -1,7 +1,6 @@
 import {
   constructCustomElementOrReport,
   customElementFailed,
-  customElementRegistryAt,
   notifyCustomElementExistingAttributes
 } from "./custom-element-lifecycle.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
@@ -151,10 +150,18 @@ export function createHTMLElementWrapper(
   id: NodeId,
   nodeName: string
 ): HTMLElement {
-  const customElement = createCustomElementWrapper(document, id, nodeName);
-  if (customElement) {
-    return customElement;
-  }
+  return (
+    createCustomElementWrapper(document, id, nodeName) ??
+    createBuiltinHTMLElementWrapper(document, id, nodeName)
+  );
+}
+
+/** createElement already resolved its registry. Never retry with the global one. */
+export function createBuiltinHTMLElementWrapper(
+  document: Document,
+  id: NodeId,
+  nodeName: string
+): HTMLElement {
   switch (nodeName) {
     case "DIV":
       return new HTMLDivElement(document, id, nodeName);
@@ -331,7 +338,8 @@ function createCustomElementWrapper(
   ) {
     return null;
   }
-  const registry = document._associatedWindow.customElements;
+  const registry = document.customElementRegistry;
+  if (!registry) return null;
   // Only a customized built-in definition applies to a name without a hyphen.
   if (!nodeName.includes("-") && !registry._hasCustomizedBuiltIns()) {
     return null;
@@ -347,7 +355,7 @@ function createCustomElementWrapper(
     !definition ||
     (isValue ? definition.extends !== localName : definition.extends !== undefined) ||
     customElementFailed(document, id) ||
-    !customElementRegistryAt(document, id)
+    document._native.isInTemplateContents(id)
   ) {
     return null;
   }

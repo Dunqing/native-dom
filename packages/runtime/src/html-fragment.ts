@@ -1,4 +1,9 @@
-import type { Document, DocumentFragment } from "./index.js";
+import {
+  associateParsedElements,
+  notifyCustomElementChildrenParsed,
+  withCustomElementReactions
+} from "./custom-element-lifecycle.js";
+import type { Document, DocumentFragment, Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
 import { loadParsedImages } from "./html/image-loading.js";
@@ -22,7 +27,8 @@ export function fragmentFromHtml(
   document: Document,
   html: string,
   contextId: NodeId | null = null,
-  declarativeShadowRoots = false
+  declarativeShadowRoots = false,
+  registryContext?: Node
 ): DocumentFragment {
   const namespace = contextId === null ? undefined : document._fragmentContextNamespace(contextId);
   const fragment = document._wrap(
@@ -35,6 +41,13 @@ export function fragmentFromHtml(
     document._recordParsedOtherNamespaces(fragment._nativeId, namespace);
   }
   markCustomElementCandidateSubtree(fragment);
+  if (document._hasScopedRegistries && contextId !== null) {
+    const context = registryContext ?? document._existingWrapper(contextId);
+    if (context) {
+      associateParsedElements(context, fragment);
+      withCustomElementReactions(() => notifyCustomElementChildrenParsed(fragment, false));
+    }
+  }
   loadParsedImages(fragment, html);
   return fragment;
 }

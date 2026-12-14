@@ -16,6 +16,7 @@ import {
   compareDocumentPositionWithAttributes,
   elementAttributeNodes
 } from "../attribute-nodes.js";
+import type { CustomElementRegistry } from "../custom-elements.js";
 import { copyCloneState } from "../clone-state.js";
 import { NativeNodeList } from "../collections.js";
 import {
@@ -1424,7 +1425,12 @@ export class Node extends EventTarget {
    * then copy what only wrappers keep, for wrapped source nodes alone. `cloneNode` says
    * whether a copy made in template contents stays un-upgraded, as cloneNode()'s does.
    */
-  _cloneInto(document: Document, deep: boolean, cloneNode: boolean): Node {
+  _cloneInto(
+    document: Document,
+    deep: boolean,
+    cloneNode: boolean,
+    fallback?: CustomElementRegistry
+  ): Node {
     flushPendingElementInit(this);
     const source = this[NODE_DOCUMENT];
     if (this instanceof Element && this._hasDirtyStyle()) {
@@ -1460,7 +1466,7 @@ export class Node extends EventTarget {
     let clone: Node;
     try {
       clone = document._wrapNewTree(cloneId);
-      copyCloneState(this, clone, deep, pairs);
+      copyCloneState(this, clone, deep, pairs, cloneNode ? null : fallback);
     } finally {
       document._customElementConstructionSuppressed--;
     }

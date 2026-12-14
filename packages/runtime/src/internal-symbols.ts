@@ -41,8 +41,6 @@ export const SHADOW_DECLARATIVE: unique symbol = Symbol.for("nativeDom.shadowDec
 export const SHADOW_AVAILABLE_TO_INTERNALS: unique symbol = Symbol.for(
   "nativeDom.shadowAvailableToInternals"
 );
-/** A shadow root's custom element registry (`ShadowRoot`). */
-export const SHADOW_REGISTRY: unique symbol = Symbol.for("nativeDom.shadowRegistry");
 
 /**
  * Where a Window keeps its happy-dom-style API (settings, virtual console, viewport and

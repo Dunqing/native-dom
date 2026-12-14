@@ -4,6 +4,8 @@ import { activeDocument } from "../character-data-utils.js";
 import { type HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import {
+  associateParsedElements,
+  notifyCustomElementChildrenParsed,
   notifyCustomElementConnected,
   notifyCustomElementDisconnected,
   withCustomElementReactions
@@ -117,12 +119,15 @@ export class DocumentFragment extends Node {
       if (namespace !== undefined) {
         this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
       }
+      if (this[NODE_DOCUMENT]._hasScopedRegistries) associateParsedElements(this);
       this[NODE_DOCUMENT]._bumpMutationVersion();
       const steps = this[NODE_DOCUMENT]._finishParsedInsertion(this[NODE_ID], null, null, html);
       for (const child of previousChildren) {
         notifyCustomElementDisconnected(child);
       }
-      if (wasConnected) {
+      if (this[NODE_DOCUMENT]._hasScopedRegistries) {
+        notifyCustomElementChildrenParsed(this, wasConnected);
+      } else if (wasConnected) {
         for (const child of this.childNodes) {
           notifyCustomElementConnected(child);
         }
@@ -138,6 +143,10 @@ export class DocumentFragment extends Node {
     ) as DocumentFragment;
     if (namespace !== undefined) {
       this[NODE_DOCUMENT]._recordParsedOtherNamespaces(fragment[NODE_ID], namespace);
+    }
+    if (this[NODE_DOCUMENT]._hasScopedRegistries) {
+      associateParsedElements(this, fragment);
+      if (!this.isConnected) notifyCustomElementChildrenParsed(fragment, false);
     }
     this._appendChild(fragment);
     loadParsedImages(this, html);

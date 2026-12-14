@@ -526,17 +526,10 @@ it("attaches shadow roots only to valid shadow hosts, as Chromium does", () => {
   }
   window.customElements.define("d-div", DisabledDiv, { extends: "div" });
   expect(attach(document.createElement("div", { is: "d-div" }))).toBe("NotSupportedError");
-  // Scoped registries aren't implemented: the window's definitions don't apply to an element
-  // created with one.
-  const scoped = (document.createElement as (name: string, options: object) => Element).call(
-    document,
-    "d-a",
-    {
-      customElementRegistry: new (
-        window as unknown as { CustomElementRegistry: new () => object }
-      ).CustomElementRegistry()
-    }
-  );
+  // A definition in the window registry cannot disable a scoped element's shadow.
+  const scoped = document.createElement("d-a", {
+    customElementRegistry: new window.CustomElementRegistry()
+  });
   expect(attach(scoped)).toBe("ok");
 });
 

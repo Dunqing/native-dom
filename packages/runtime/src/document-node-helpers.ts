@@ -1,4 +1,8 @@
-import { notifyCustomElementAdopted } from "./custom-element-lifecycle.js";
+import {
+  notifyCustomElementAdopted,
+  setRegistryOverride,
+  registryOf
+} from "./custom-element-lifecycle.js";
 import { noteShadowRootAdopted } from "./layout/rendering.js";
 import { captureLiveRanges, restoreLiveRanges } from "./range.js";
 import { adoptMutationRegistrations } from "./mutation.js";
@@ -58,11 +62,17 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
 /** Points `wrapper`, of a node `oldDocument` holds, at `id`, its copy in `document`. */
 function moveWrapper(document: Document, oldDocument: Document, wrapper: Node, id: NodeId): void {
   const mutable = wrapper as unknown as { [NODE_DOCUMENT]: Document; [NODE_ID]: NodeId };
+  const registry =
+    oldDocument._hasScopedRegistries &&
+    (wrapper instanceof Element || wrapper instanceof ShadowRoot)
+      ? registryOf(wrapper)
+      : undefined;
   oldDocument._wrapperAdoptedAway(wrapper);
   adoptMutationRegistrations(wrapper, oldDocument, document, id);
   mutable[NODE_DOCUMENT] = document;
   mutable[NODE_ID] = id;
   document._storeWrapper(id, wrapper);
+  if (registry && !registry._document()) setRegistryOverride(wrapper, registry);
   if (wrapper instanceof Element) {
     adoptAttributeNodes(wrapper, document);
   }

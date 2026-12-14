@@ -81,3 +81,25 @@ template contents is upgraded, and a clone made in template contents keeps its c
 elements un-upgraded (wrapped without construction) until they are inserted where a
 registry applies. `importNode(template.content, true)` upgrades, as the copy is in the
 document.
+
+## Scoped custom element registries
+
+An element keeps the registry selected at creation when it moves within a document.
+The parent can supply that registry as the options dictionary for `createElementNS`.
+An absent option selects the document default. Explicit `null` leaves a candidate for
+`initialize()`. A weak map holds the overrides so ordinary elements need no extra field.
+Scoped registries track associated documents through weak references for late `define()`.
+The native candidate scan supplies tree order and the runtime filters by registry identity.
+
+Resolve a definition once when creating an element. Falling through to the parser's
+wrapper lookup would let a same-name global definition construct an element whose scoped
+lookup missed. During construction the active definition selects the registry before
+`super()` returns. Direct construction outside that stack requires a global definition.
+For fragment parsing, associate the new descendants before wrapping can run constructors.
+Initialization walks ordinary descendants and leaves nested shadow roots for their own
+registries. Cloning preserves scoped associations, while an explicit import fallback
+applies to source elements without a registry.
+
+Declarative shadow roots with `shadowrootcustomelementregistry` still need the parser
+to carry that flag into the runtime. Cross-document registry changes during a pending
+upgrade and serialization of registry attributes also need further compatibility work.

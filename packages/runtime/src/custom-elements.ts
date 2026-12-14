@@ -2,6 +2,7 @@ import { DOMException } from "./errors.js";
 import { asciiLowercase, isKnownHTMLElementName } from "./element-names.js";
 import { setConstructorDefinition } from "./custom-element-definitions.js";
 import {
+  initializeCustomElements,
   queueCustomElementUpgradesForDefinition,
   upgradeCustomElementsInSubtree,
   withCustomElementReactions
@@ -24,7 +25,27 @@ export type CustomElementConstructor = {
   };
 };
 
+export interface ElementCreationOptions {
+  is?: string;
+  customElementRegistry?: CustomElementRegistry | null;
+}
+
+/** Resolve an explicit registry before allocating an element or attaching a root. */
+export function validateRegistry(
+  document: Document,
+  registry: CustomElementRegistry | null,
+  is?: string
+): void {
+  if (registry !== null && !(registry instanceof CustomElementRegistry)) {
+    throw new TypeError("Expected a CustomElementRegistry or null.");
+  }
+  if (is !== undefined || (registry?._document() && registry !== document.customElementRegistry)) {
+    throw new DOMException("Incompatible custom element registry.", "NotSupportedError");
+  }
+}
+
 export interface CustomElementDefinition {
+  readonly scopedRegistry?: CustomElementRegistry;
   readonly attributeChangedCallback?: (
     this: HTMLElement,
     name: string,
@@ -127,6 +148,9 @@ export class CustomElementRegistry {
       resolve: (constructor: CustomElementConstructor) => void;
     }
   >();
+  // Only scoped registries can serve several documents. Do not keep their windows alive.
+  #documents?: Set<WeakRef<Document>>;
+  #associated?: WeakSet<Document>;
   #definitionRunning = false;
   #document: Document | null = null;
   #version = 0;
@@ -224,6 +248,7 @@ export class CustomElementRegistry {
         }
       }
       definition = {
+        scopedRegistry: this.#document ? undefined : this,
         attributeChangedCallback:
           callbacks.attributeChangedCallback as CustomElementDefinition["attributeChangedCallback"],
         connectedCallback:
@@ -259,10 +284,21 @@ export class CustomElementRegistry {
     // The document's upgrade candidates for this name, from the store: nothing
     // keeps a list of undefined elements waiting for their definition.
     const document = this.#document;
-    if (document) {
-      withCustomElementReactions(() =>
-        queueCustomElementUpgradesForDefinition(document, normalizedName)
-      );
+    if (document || this.#documents) {
+      withCustomElementReactions(() => {
+        if (document) {
+          queueCustomElementUpgradesForDefinition(document, normalizedName, this);
+        } else if (this.#documents) {
+          for (const ref of this.#documents) {
+            const associated = ref.deref();
+            if (associated) {
+              queueCustomElementUpgradesForDefinition(associated, normalizedName, this);
+            } else {
+              this.#documents.delete(ref);
+            }
+          }
+        }
+      });
     }
   }
 
@@ -308,8 +344,19 @@ export class CustomElementRegistry {
     return pending.promise;
   }
 
+  _associate(document: Document): void {
+    if (this.#document || this.#associated?.has(document)) return;
+    (this.#associated ??= new WeakSet()).add(document);
+    (this.#documents ??= new Set()).add(new WeakRef(document));
+    document._hasScopedRegistries = true;
+  }
+
+  initialize(root: Node): void {
+    withCustomElementReactions(() => initializeCustomElements(root, this));
+  }
+
   upgrade(root: Node): void {
-    withCustomElementReactions(() => upgradeCustomElementsInSubtree(root));
+    withCustomElementReactions(() => upgradeCustomElementsInSubtree(root, this));
   }
 
   _setDocument(document: Document): void {
