@@ -100,8 +100,9 @@ turns `test.browser` off for that project (see the package README). Decisions:
   `nativeDom()` adds its setup files: Vite serves them through the module runner, and an
   install outside the workspace root (pnpm's global virtual store) failed every file.
   The consumer test installs the browser project's packages outside its workspace root.
-- `pool: "threads"` unless the project sets a pool: as fast as forks or faster
-  with less memory and the same pass counts.
+- `realmPool()` unless the project sets a pool (user decision 2026-12-14; see
+  [Realm mode](realm-mode.md)). It was `pool: "threads"`, as fast as forks or faster with
+  less memory and the same pass counts.
 - No young-generation flags (`nativeDom({ youngGeneration: true })` from
   `@native-dom/vitest/config`, off by default everywhere; see "Young generation"):
   on Vuetify's suite they raised peak PSS from 1279 to 1619 MB with the same

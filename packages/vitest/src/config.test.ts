@@ -109,6 +109,52 @@ describe("nativeDom plugin", () => {
     );
   });
 
+  test("defaults native-dom projects to realmPool(), keeping a pool they set", () => {
+    const name = realmPool().name;
+    const poolOf = (test: Test) => {
+      const pool = apply(test, {}).pool;
+      return typeof pool === "object" ? pool.name : pool;
+    };
+    expect(poolOf({ environment: "native-dom" } as Test)).toBe(name);
+    expect(poolOf({ environment: "@native-dom/vitest" } as Test)).toBe(name);
+    expect(poolOf({ environment: "native-dom", pool: "forks" } as Test)).toBe("forks");
+    expect(poolOf({ environment: "jsdom" } as Test)).toBeUndefined();
+    expect(poolOf({})).toBeUndefined();
+    const projects = apply(
+      {
+        environment: "node",
+        projects: [
+          { test: { environment: "native-dom" } },
+          { extends: true, test: { environment: "native-dom", pool: "threads" } },
+          { extends: "./other.config.ts", test: { environment: "native-dom" } },
+          { extends: true, test: {} }
+        ]
+      } as Test,
+      {}
+    ).projects as { test: Test }[];
+    expect(
+      projects.map(({ test }) => (test.pool as { name: string } | undefined)?.name ?? test.pool)
+    ).toEqual([name, "threads", undefined, undefined]);
+  });
+
+  test("resolves the default to kept realm workers", async () => {
+    const run = await createVitest(
+      "test",
+      {
+        root: fileURLToPath(new URL("../test/", import.meta.url)),
+        config: false,
+        watch: false,
+        reporters: []
+      },
+      { plugins: [nativeDom()], test: { environment: "native-dom" } }
+    );
+    try {
+      expect(run.projects[0]!.config).toMatchObject({ pool: realmPool().name, isolate: false });
+    } finally {
+      await run.close();
+    }
+  });
+
   test("gives realmPool() kept workers, keeping explicit and CLI choices", async () => {
     const root = fileURLToPath(new URL("../test/", import.meta.url));
     const cases = [

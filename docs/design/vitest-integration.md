@@ -14,8 +14,10 @@ say which of them native-dom sets, which it recommends, and which are upstream's
 
 ## What native-dom sets by default
 
-- `nativeDomBrowser()` keeps `pool: "threads"`. On bits-ui it ties forks on wall time (0.93-1.06
-  against an A/A spread of 0.90-1.01) and uses less memory (v03). Forks wait longer on module
+- `nativeDom()` and `nativeDomBrowser()` use `realmPool()` for a native-dom project that sets no
+  pool ([Realm mode](realm-mode.md), user decision 2026-12-14). Before that, `nativeDomBrowser()`
+  kept `pool: "threads"`: on bits-ui it tied forks on wall time (0.93-1.06 against an A/A
+  spread of 0.90-1.01) and used less memory (v03). Forks wait longer on module
   fetch because a process pipe costs 2-3x a `MessagePort` per reply. That is Node's cost of
   process isolation, not a Vitest bug.
 - Node's compile cache is not turned on. It saves 3-10% of wall time (v04, t62), but on Node 22

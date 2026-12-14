@@ -530,7 +530,10 @@ What changes:
 
 - Layout is always on, and input follows Chromium: actions at the element's center on the
   element hit there, Chromium's pointer event order, clipboard shortcuts.
-- The pool is `threads` unless you set one.
+- The pool is `realmPool()` unless you set one: each file gets its own realm in a kept fork,
+  as Chromium gives each file an iframe. Files in a fork share its `process` (env,
+  listeners, `cwd()`) and Node's built-in modules; set `pool: "forks"` if a suite relies on
+  a process per file.
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node
   `Timeout` objects of `@native-dom/vitest` ([timer handles](#fix-timer-handles-are-node-timeout-objects)).
   The window's `fetch()` replaces Node's default undici Agent with a timer-free one, so it

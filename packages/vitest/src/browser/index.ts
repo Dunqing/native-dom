@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
-import { configureRealmPool, realmPoolName } from "../node/realm-pool.js";
+import { configureRealmPool, realmPool, realmPoolName } from "../node/realm-pool.js";
 export { realmPool } from "../node/realm-pool.js";
 import { checkBrowserLayout } from "./layout-check.js";
 import { fileCommands } from "./commands/files.js";
@@ -273,8 +273,8 @@ export function nativeDomBrowser(): Plugin {
         // docs/design/image-loading.md). Internal, not user options.
         "@native-dom/vitest/browser": { integerTimerIds: true, images: true }
       };
-      // Threads: as fast as forks or faster in browser-mode suites, with less memory.
-      test.pool ??= "threads";
+      // A realm per file, as Chromium gives each file an iframe (user decision 2026-12-14).
+      test.pool ??= realmPool();
       checkBrowserLayout();
       // A browser loads the CSS a test imports; layout and hit testing need it.
       test.css ??= { include: /.+/ };

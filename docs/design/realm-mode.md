@@ -2,11 +2,11 @@
 
 Realm mode runs each test file in its own realm (a vm context) inside a worker that Vitest
 keeps for many files, the way Chromium's browser mode gives each file a fresh iframe in one
-page. It is opt-in: a project picks Vitest's `vmThreads`, `vmForks` or the managed `realmPool()`, and
-native-dom's environment implements Vitest's `setupVM` for it. `nativeDomBrowser()` keeps
-`threads` as its default pool, and `@native-dom/vitest` adds no option of its own (user
-decision 2026-12-11: land it opt-in, so the design can be proposed to Vitest upstream rather
-than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`setupVM`),
+page. Native-dom's environment implements Vitest's `setupVM` for Vitest's `vmThreads` and
+`vmForks` and for the managed `realmPool()`. `nativeDom()` and `nativeDomBrowser()` make
+`realmPool()` the pool of a native-dom project that sets none, and `@native-dom/vitest` adds
+no option of its own: a pool the project sets opts out (user decision 2026-12-14, replacing
+2026-12-11's opt-in landing). Code: `packages/vitest/src/node/environment.ts` (`setupVM`),
 `realm.ts` (the per-realm runtime), `realm-gc.ts` (the memory hints) and native-core's
 `v8_hints.rs`.
 
@@ -14,10 +14,11 @@ than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`
 
 The experimental `realmPool()`, exported by `@native-dom/vitest/config` and
 `@native-dom/vitest/browser`, is a Vitest 5 pool initializer. Set `test.pool` to
-`realmPool()` alongside `nativeDom()` or `nativeDomBrowser()`. It started with browser
-mode, where a realm per file matches Chromium's iframe per file; regular projects get
-the same isolation as Vitest's `vmForks` (user decision 2026-12-14: offer it to all
-projects). This keeps the choice on Vitest's pool setting. A CLI pool override takes
+`realmPool()` alongside `nativeDom()` or `nativeDomBrowser()`, or let either plugin set it
+when the project sets no pool. It started with browser mode, where a realm per file matches
+Chromium's iframe per file; regular projects get the same isolation as Vitest's `vmForks`.
+Files in one fork share the worker's `process` (env, listeners, `cwd()`), Node's built-in
+modules and native addons. This keeps the choice on Vitest's pool setting. A CLI pool override takes
 precedence. Either plugin enables worker reuse for this pool only, after Vitest resolves
 overrides.
 An explicit `isolate: true` still gives each file a new worker. For a single project,

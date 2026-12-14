@@ -31,7 +31,8 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 Realm mode, a realm per test file in a kept worker, has no option of its own: set Vitest's
 `pool` to `"vmThreads"`, `"vmForks"` or the experimental `realmPool()`, exported by
 `@native-dom/vitest/config` and `@native-dom/vitest/browser`. `nativeDom()` and
-`nativeDomBrowser()` give `realmPool()` its worker defaults. The default stays `threads`. See the [package README](../packages/vitest/README.md#realm-mode) and
+`nativeDomBrowser()` use `realmPool()` when a project on native-dom's environment sets no
+pool, and give it its worker defaults. Set `pool` to `"forks"` or `"threads"` to opt out. See the [package README](../packages/vitest/README.md#realm-mode) and
 [Realm mode](design/realm-mode.md).
 
 | Variable                      | Meaning                                                                                                                                                                                                                                                     |

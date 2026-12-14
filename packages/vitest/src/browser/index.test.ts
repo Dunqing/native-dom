@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
-import { instanceBrowser, nativeDomBrowser } from "./index.js";
+import { instanceBrowser, nativeDomBrowser, realmPool } from "./index.js";
 import { checkBrowserLayout } from "./layout-check.js";
 import {
   checkVitestVersions,
@@ -56,7 +56,8 @@ describe("nativeDomBrowser()", () => {
       nativeDom: { layout: true },
       "@native-dom/vitest/browser": { integerTimerIds: true, images: true }
     });
-    expect(test.pool).toBe("threads");
+    expect(test.pool.name).toBe(realmPool().name);
+    expect(configured({ pool: "threads" }).pool).toBe("threads");
     expect(test.css).toEqual({ include: /.+/ });
     expect(test.deps.optimizer.client).toEqual({ enabled: true });
   });

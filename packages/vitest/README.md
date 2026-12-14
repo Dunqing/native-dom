@@ -97,11 +97,11 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   that is fine for normal runs. Give each variant its own `--fsModuleCachePath` only when you
   benchmark several installs or builds against each other, so one doesn't use the other's
   cached transforms.
-- **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
-  time, made react-query's tests about 10% slower, and breaks suites that set the time zone
-  per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
-  `forks` on bits-ui, with less memory (main 978a15a, release `--features layout` binding). For a realm
-  per file in a kept worker, see [Realm mode](#realm-mode).
+- **Pool:** with `nativeDom()` or `nativeDomBrowser()`, a project on native-dom's environment
+  that sets no pool runs on [`realmPool()`](#realm-mode). Set `test.pool` (or pass `--pool`)
+  to use another one. Without the plugins, keep Vitest's default, `forks`: `threads` didn't
+  change wall time, made react-query's tests about 10% slower, and breaks suites that set the
+  time zone per process.
 - **Browser mode's client optimizer:** leave it on, as `nativeDomBrowser()` sets it. The plugin
   also works around a Vitest 5.1 bug that drops `@testing-library/dom`'s exports from
   pre-bundled packages that re-export it (`@solidjs/testing-library`); nothing to configure.
@@ -182,7 +182,9 @@ Realm mode gives each test file its own realm (a `vm` context) in a worker that 
 files, as Chromium's browser mode gives each file a fresh iframe. Files keep their
 isolation: fresh globals, built-ins, modules and window, so nothing a file leaves behind
 reaches the next one. Workers and their compiled code are kept, which saves most of the
-module loading that dominates small test files. It is opt-in: pick one of Vitest's vm pools.
+module loading that dominates small test files. With `nativeDom()` or `nativeDomBrowser()`
+it is the default, through [`realmPool()`](#managed-forks-experimental). Without them, pick one
+of Vitest's vm pools.
 
 ```ts
 // vitest.config.ts
@@ -207,12 +209,15 @@ without V8 flags or Vitest's `vmMemoryLimit` (see
 [`docs/design/realm-mode.md`](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md)).
 Vitest's own caveats for its vm pools apply: Node built-ins and anything loaded outside the
 file's context come from the worker's realm, so an `instanceof` check against them can
-differ. Compare pass counts with the default pool before switching.
+differ. If a suite's pass counts drop in realm mode, compare with `pool: "forks"`.
 
 ### Managed forks (experimental)
 
-Use `realmPool()` to run each file in a fresh realm and recycle worker processes
-when memory grows. It works for any project with the native-dom environment:
+`realmPool()` runs each file in a fresh realm and recycles worker processes when memory
+grows. `nativeDom()` and `nativeDomBrowser()` use it for a project on native-dom's
+environment that sets no pool, and for each extending inline project that doesn't either.
+A pool set in the config or with `--pool` stays; `pool: "forks"` (or `"threads"`) opts a
+project out. You can also set it yourself:
 
 ```ts
 import { nativeDom, realmPool } from "@native-dom/vitest/config";
@@ -502,7 +507,7 @@ The plugin sets:
 - `test.environment`: this package's environment, also over one the project inherits (`jsdom`, `happy-dom`; Chromium mode ignores it), with `environmentOptions.nativeDom.layout: true` (layout stays on even if the project sets it off). A file's `@vitest-environment` docblock doesn't change it either, as in Chromium mode: the file runs on native-dom with the project's `environmentOptions`.
 - `test.testTimeout` and `test.hookTimeout`: browser mode's 15 s and 30 s, unless the project sets them (Vitest gives Node tests 5 s and 10 s).
 - `server.fs.allow`: adds this package's files and Vitest's browser client files, which Vite then serves from wherever they are installed (pnpm's global virtual store, an install above the workspace).
-- `test.pool`: `"threads"`, unless the project sets one. In browser-mode suites it was as fast as `forks` or faster, with less memory and the same pass counts.
+- `test.pool`: [`realmPool()`](#managed-forks-experimental), unless the project sets one. Before 2026-12-14 it was `"threads"`, which you can set to go back.
 - `test.css`: `{ include: /.+/ }`, unless the project sets it.
 - A setup file of its own, before the project's.
 - `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and `@native-dom/vitest/browser`'s own modules, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.

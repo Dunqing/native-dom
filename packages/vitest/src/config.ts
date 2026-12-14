@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import type { Plugin } from "vitest/config";
 import { missingYoungGenerationFlags, youngGenerationFlags } from "./node/young-generation.js";
-import { configureRealmPool, realmPoolName } from "./node/realm-pool.js";
+import { configureRealmPool, realmPool, realmPoolName } from "./node/realm-pool.js";
 
 export { realmPool } from "./node/realm-pool.js";
 
@@ -53,10 +53,18 @@ const isThreadPool = (pool: PoolOption | undefined) => {
 };
 
 interface TestOptions {
+  environment?: string;
   execArgv?: string[];
   pool?: PoolOption;
   projects?: unknown[];
 }
+
+// `test.environment` values that name native-dom's environment.
+const nativeDomEnvironments = new Set([
+  "native-dom",
+  "@native-dom/vitest",
+  "vitest-environment-native-dom"
+]);
 
 interface InlineProject {
   extends?: unknown;
@@ -110,6 +118,7 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
     config(config) {
       // Edited in place: Vitest resolves projects from this object.
       const root = ((config as { test?: TestOptions }).test ??= {});
+      addDefaultPool(root);
       if (youngGeneration) addYoungGenerationFlags(root);
     }
   };
@@ -127,6 +136,22 @@ function* inlineProjects(root: TestOptions): Generator<{ test: TestOptions; inhe
       test: (inline.test ??= {}),
       inherits: inline.extends === undefined || inline.extends === true
     };
+  }
+}
+
+/**
+ * Sets `realmPool()` as the pool of the root and of each extending inline project that runs
+ * on native-dom's environment and sets no pool itself (user decision 2026-12-14). A pool the
+ * config or the CLI names stays. A project that doesn't extend the root doesn't get this
+ * plugin, so its workers wouldn't be reused: it keeps Vitest's default.
+ */
+function addDefaultPool(root: TestOptions): void {
+  // An extending project starts from the root options as written.
+  const { pool, environment } = root;
+  if (pool === undefined && nativeDomEnvironments.has(environment ?? "")) root.pool = realmPool();
+  for (const { test, inherits } of inlineProjects(root)) {
+    if (!inherits || test.pool !== undefined || pool !== undefined) continue;
+    if (nativeDomEnvironments.has(test.environment ?? environment ?? "")) test.pool = realmPool();
   }
 }
 

@@ -10,7 +10,7 @@ Behavior and API:
 - [Public API](public-api.md): what each package exports and why.
 - [Vitest integration](vitest-integration.md): what native-dom sets, recommends, and
   leaves to Vitest or Node.
-- [Realm mode](realm-mode.md): a realm per test file in Vitest's vm pools (opt-in), its
+- [Realm mode](realm-mode.md): a realm per test file, the plugins' default pool, its
   memory bar and the V8 hints that meet it.
 - [Editing, keyboard input and focus navigation](editing.md).
 - [Dialogs and popovers](dialog-popover.md).
