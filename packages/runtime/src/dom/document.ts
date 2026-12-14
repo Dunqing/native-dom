@@ -3251,15 +3251,14 @@ export class Document extends Node {
     }
     const registry = override === undefined ? this.customElementRegistry : override;
     if (!registry) return undefined;
-    if (options?.is !== undefined) {
-      const definition = registry._definitionFor(options.is);
-      return definition?.extends === localName ? definition : undefined;
+    // An autonomous definition wins even when an is value was supplied.
+    if (localName.includes("-")) {
+      const autonomous = registry._definitionFor(localName);
+      if (autonomous && autonomous.extends === undefined) return autonomous;
     }
-    if (!localName.includes("-")) {
-      return undefined;
-    }
-    const definition = registry._definitionFor(localName);
-    return definition?.extends === undefined ? definition : undefined;
+    if (options?.is === undefined) return undefined;
+    const definition = registry._definitionFor(options.is);
+    return definition?.extends === localName ? definition : undefined;
   }
 
   /**

@@ -242,6 +242,7 @@ it("upgrades clones of custom elements before cloneNode() and importNode() retur
   expect(hostClone.firstElementChild).toBeInstanceOf(FancyButton);
   // An autonomous definition for the local name wins over the is value.
   const autonomous = document.createElement("x-autonomous", { is: "x-other" });
+  expect(autonomous).toBeInstanceOf(Autonomous);
   expect(autonomous.cloneNode()).toBeInstanceOf(Autonomous);
   const prefixed = document.createElementNS("http://www.w3.org/1999/xhtml", "p:x-autonomous");
   expect(prefixed).toBeInstanceOf(Autonomous);
