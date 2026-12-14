@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
   compareWithHappyDomAsync,
+  createHappyWindow,
   createNativeWindow
 } from "./happy-dom-compat-helpers.js";
 
@@ -168,6 +169,12 @@ describe("happy-dom selected platform compatibility", () => {
     expect(root.delegatesFocus).toBe(true);
   });
 
+  it("checks image completion without a source in plain windows and happy-dom", () => {
+    // happy-dom 21 agrees with Chromium and native-dom browser mode for an image without src.
+    expect(createHappyWindow().document.createElement("img").complete).toBe(true);
+    expect(createNativeWindow().document.createElement("img").complete).toBe(false);
+  });
+
   it("matches basic image element behavior", () => {
     compareWithHappyDom((window) => {
       const image = window.document.createElement("img");
@@ -177,7 +184,6 @@ describe("happy-dom selected platform compatibility", () => {
         alt: image.alt,
         src: image.src,
         currentSrc: image.currentSrc,
-        complete: image.complete,
         naturalWidth: image.naturalWidth,
         naturalHeight: image.naturalHeight,
         width: image.width,

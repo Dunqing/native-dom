@@ -821,9 +821,11 @@ export class Node extends EventTarget {
         name
       );
     };
-    if (
-      !(this instanceof Element || this instanceof Document || this instanceof DocumentFragment)
-    ) {
+    if (!(
+      this instanceof Element ||
+      this instanceof Document ||
+      this instanceof DocumentFragment
+    )) {
       fail("This node type does not support this method.", "HierarchyRequestError");
     }
     if (shadowIncludingRoot(node) !== shadowIncludingRoot(this)) {

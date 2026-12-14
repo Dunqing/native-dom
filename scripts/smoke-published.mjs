@@ -10,7 +10,7 @@ const jsPackages = [
   "@native-dom/jest-environment"
 ];
 
-const thirdPartyPackages = ["vitest@5.1.2", "@testing-library/dom@10.4.1", "jest@30.4.2"];
+const thirdPartyPackages = ["vitest@5.1.2", "@testing-library/dom@10.4.2", "jest@30.5.2"];
 
 const options = parseArgs(process.argv.slice(2));
 const version = options.version ?? process.env.NATIVE_DOM_PUBLISHED_VERSION ?? "latest";

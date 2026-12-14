@@ -14,9 +14,9 @@ import { basename, join } from "node:path";
 import { projectRoot } from "./realworld-native-dom.js";
 
 const tempRoot = join(projectRoot, "tmp");
-const consumerViteVersion = "8.0.12";
+const consumerViteVersion = "8.4.3";
 const consumerVitestVersion = "5.1.2";
-const consumerJestVersion = "30.4.2";
+const consumerJestVersion = "30.5.2";
 // Browser mode's optional peer of @native-dom/vitest, installed for the browser-mode test only.
 const browserPeers = [`@vitest/browser-playwright@${consumerVitestVersion}`];
 // Browser mode doesn't use Testing Library: the browser-mode test runs without it installed.

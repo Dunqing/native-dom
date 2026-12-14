@@ -2949,14 +2949,12 @@ function inlineStyleMayAnimate(cssText: string): boolean {
       }
       for (let j = 0; j < prop.length; j++) {
         const c = prop.charCodeAt(j);
-        if (
-          !(
-            (c >= 97 && c <= 122) ||
-            (c >= 48 && c <= 57) ||
-            c === 45 /* '-' */ ||
-            c === 95 /* '_' */
-          )
-        ) {
+        if (!(
+          (c >= 97 && c <= 122) ||
+          (c >= 48 && c <= 57) ||
+          c === 45 /* '-' */ ||
+          c === 95 /* '_' */
+        )) {
           return true;
         }
       }

@@ -129,14 +129,17 @@ describe("WPT worker timeouts", () => {
     expect(result.subtests).toEqual(subtests("runner timeout"));
   });
 
-  it("gives a script test with META timeout=long the long timeout, up to --timeout", async () => {
-    const { budgetMs, result } = await runWorker("long.any.js", 60_000);
-    expect(budgetMs).toBe(62_000);
+  it.each([
+    [60_000, 62_000],
+    [10_000, 12_000]
+  ])("caps META timeout=long at --timeout=%i before adding grace", async (timeout, budget) => {
+    const { budgetMs, result } = await runWorker("long.any.js", timeout);
+    expect(budgetMs).toBe(budget);
+    expect(result.harness).toBe("TIMEOUT");
     // The stand-in harness's long timeout.
     expect(result.durationMs).toBeGreaterThanOrEqual(600);
     expect(result.message).toBeUndefined();
     expect(result.subtests).toEqual(subtests("Test timed out"));
-    expect((await runWorker("long.any.js", 10_000)).budgetMs).toBe(12_000);
   });
 });
 

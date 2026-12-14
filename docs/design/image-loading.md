@@ -10,9 +10,11 @@ in a browser. The code is in `packages/runtime/src/html/image-loading.ts` and
 Only in browser mode. `@native-dom/vitest/browser` sets the runtime's internal
 `imageLoadingOption` (`window-options.ts`), as it sets integer timer ids; the WPT runner
 sets it too. The Node environments (`@native-dom/vitest`, `@native-dom/jest-environment`)
-and a plain `new Window()` keep the earlier behavior, which matches jsdom and happy-dom:
-nothing loads, `complete` is false, `currentSrc` is `src`, `naturalWidth` is 0 and
-`decode()` resolves. Tests written for jsdom expect that: with images loading, Mantine's
+and a plain `new Window()` keep images inert. Nothing loads, `complete` is false,
+`currentSrc` is `src`, `naturalWidth` is 0 and `decode()` resolves. For an image
+without a source, happy-dom 21 and jsdom 31 report `complete` as true, as Chromium
+and native-dom browser mode do. Tests written for jsdom can rely on images staying
+inert. With images loading, Mantine's
 Avatar test failed on React's "not wrapped in act(...)" warning for the `error` event of an
 image whose URL no server answers. The same reasoning keeps layout off by default
 (`defaults.md`). The switch is internal; whether to expose it as an option is open.

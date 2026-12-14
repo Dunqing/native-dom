@@ -307,9 +307,7 @@ describe("native-dom Vitest environment", () => {
       const record = (error: unknown) => errors.push(error);
       process.on("uncaughtException", record);
       process.on("unhandledRejection", record);
-      const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
-      const global = globalThis as unknown as Record<symbol, unknown>;
-      const previousDispatcher = global[dispatcherKey];
+      const restoreDispatchers = saveUndiciDispatchers();
       const result = environment.setup(globalThis, options) as { teardown(global: object): void };
       const agent = new undici.Agent({ keepAliveTimeout: 1000 });
       try {
@@ -320,7 +318,7 @@ describe("native-dom Vitest environment", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         expect(errors).toEqual([]);
       } finally {
-        global[dispatcherKey] = previousDispatcher;
+        restoreDispatchers();
         await agent.close();
         result.teardown(globalThis);
         process.off("uncaughtException", record);
@@ -356,13 +354,6 @@ describe("native-dom Vitest environment", () => {
     cpSync(join(createRequire(import.meta.url).resolve("undici"), ".."), join(vendored, "undici"), {
       recursive: true
     });
-    const dispatcherKey = Symbol.for(
-      Number.parseInt(process.versions.undici ?? "", 10) >= 8
-        ? "undici.globalDispatcher.2"
-        : "undici.globalDispatcher.1"
-    );
-    const global = globalThis as unknown as Record<symbol, unknown>;
-    const previousDispatcher = global[dispatcherKey];
     const result = environment.setup(globalThis, {
       "@native-dom/vitest/browser": { integerTimerIds: true }
     }) as { teardown(global: object): void };
@@ -400,27 +391,22 @@ describe("native-dom Vitest environment", () => {
 
       // A default-options Agent the suite installs is used as it is.
       expect(await (await fetch(url)).text()).toBe("ok");
-      const Agent = (global[dispatcherKey] as { constructor: new () => object }).constructor;
-      const own = new Agent() as {
-        dispatch(...arguments_: unknown[]): boolean;
-        close(): Promise<void>;
-      };
-      let dispatched = 0;
-      const dispatch = own.dispatch.bind(own);
-      own.dispatch = (...arguments_) => {
-        dispatched++;
-        return dispatch(...arguments_);
-      };
-      global[dispatcherKey] = own;
-      expect(await (await fetch(url)).text()).toBe("ok");
-      expect(dispatched).toBe(1);
-      global[dispatcherKey] = previousDispatcher;
-      await own.close();
+      const own = new undici.Agent();
+      const dispatch = vi.spyOn(own, "dispatch");
+      const restoreDispatchers = saveUndiciDispatchers();
+      try {
+        undici.setGlobalDispatcher(own);
+        expect(await (await fetch(url)).text()).toBe("ok");
+        expect(dispatch).toHaveBeenCalledTimes(1);
+      } finally {
+        restoreDispatchers();
+        dispatch.mockRestore();
+        await own.close();
+      }
 
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(errors).toEqual([]);
     } finally {
-      global[dispatcherKey] = previousDispatcher;
       await mock.close();
       result.teardown(globalThis);
       process.off("uncaughtException", record);
@@ -1258,6 +1244,20 @@ describe("native-dom Vitest environment", () => {
     }
   });
 });
+
+// Undici 8 installs both an Agent and a wrapper for older Node versions.
+// Restore both identities before closing the temporary Agent.
+function saveUndiciDispatchers(): () => void {
+  const global = globalThis as unknown as Record<symbol, unknown>;
+  const key = Symbol.for("undici.globalDispatcher.2");
+  const legacyKey = Symbol.for("undici.globalDispatcher.1");
+  const previous = global[key];
+  const previousLegacy = global[legacyKey];
+  return () => {
+    global[key] = previous;
+    global[legacyKey] = previousLegacy;
+  };
+}
 
 async function setupEnvironment(options: Record<string, unknown> = {}): Promise<{
   global: typeof globalThis;

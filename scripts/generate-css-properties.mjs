@@ -238,7 +238,10 @@ function initialComputedValue(name) {
   const property = properties.get(name);
   const definition = property?.legacyAliasOf ? properties.get(property.legacyAliasOf) : property;
   const initial = definition?.initial?.trim();
-  if (!initial || /see individual properties|depends on|see prose|see below|n\/a/i.test(initial)) {
+  if (
+    !initial ||
+    /see individual properties|depends on|see prose|see below|^tbd$|n\/a/i.test(initial)
+  ) {
     return undefined;
   }
   const reached = reachableTerms(propertySyntax(name));

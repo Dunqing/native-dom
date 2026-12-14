@@ -72,8 +72,8 @@ function browsingContextDocument(element: Element): Document | null {
 }
 
 /**
- * Whether the element's window loads images: browser mode turns it on; off, img elements
- * behave as in jsdom and happy-dom (window-options.ts, imageLoadingOption).
+ * Browser mode enables image loading. Plain windows keep images inert
+ * (window-options.ts, imageLoadingOption).
  */
 function loadsImages(node: { ownerDocument: Document | null }): boolean {
   return node.ownerDocument?._associatedWindow?._loadsImages === true;
