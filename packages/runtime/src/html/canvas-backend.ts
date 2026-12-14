@@ -40,6 +40,9 @@ let publicLoaded = false;
 export function skia(mode: "drawing" | "public" = "drawing"): Backend | null {
   const publicApi = mode === "public";
   if (backend !== undefined && (!publicApi || publicLoaded || backend === null)) return backend;
+  // Both napi-rs loaders honor this override. Loading native-core as Skia
+  // would mutate the core exports and fail while installing Canvas wrappers.
+  if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) return (backend = null);
   const require = createRequire(import.meta.url);
   try {
     if (!publicApi) {

@@ -173,7 +173,8 @@ function wrapPaint<T extends Paint>(wrapper: T, paint?: NativePaint | null): T {
 export class CanvasGradient {
   addColorStop(offset: number, color: string): void {
     const gradient = paints.get(this);
-    if (gradient && "addColorStop" in gradient) gradient.addColorStop(offset, color);
+    if (arguments.length < 2) throw new TypeError("addColorStop requires two arguments.");
+    if (gradient && "addColorStop" in gradient) gradient.addColorStop(offset, String(color));
   }
 }
 
@@ -295,7 +296,7 @@ export class CanvasRenderingContext2D {
   }
 
   getLineDash(): number[] {
-    return this.#context?.getLineDash() ?? [...this.#lineDash];
+    return [...(this.#context?.getLineDash() ?? this.#lineDash)];
   }
 
   setLineDash(segments: Iterable<number>): void {
@@ -418,6 +419,7 @@ export class CanvasRenderingContext2D {
   }
 
   clip(path?: Path2D | CanvasFillRule, rule?: CanvasFillRule): void {
+    checkFillRule(path instanceof Path2D ? rule : path);
     if (path instanceof Path2D) {
       const native = pathOf(path);
       if (native) this.#context?.clip(native, rule);
@@ -425,6 +427,7 @@ export class CanvasRenderingContext2D {
   }
 
   fill(path?: Path2D | CanvasFillRule, rule?: CanvasFillRule): void {
+    checkFillRule(path instanceof Path2D ? rule : path);
     if (path instanceof Path2D) {
       const native = pathOf(path);
       if (native) this.#context?.fill(native, rule);
@@ -453,11 +456,13 @@ export class CanvasRenderingContext2D {
   }
 
   createPattern(image: unknown, repetition: string | null): CanvasPattern {
+    if (arguments.length < 2) throw new TypeError("createPattern requires two arguments.");
     const source = sourceBitmap(image);
+    const repeat = repetition === null ? null : String(repetition);
     return wrapPaint(
       new CanvasPattern(),
       source &&
-        this.#context?.createPattern(source, repetition as Parameters<Drawing["createPattern"]>[1])
+        this.#context?.createPattern(source, repeat as Parameters<Drawing["createPattern"]>[1])
     );
   }
 
@@ -476,6 +481,12 @@ export class CanvasRenderingContext2D {
   }
 
   drawImage(image: unknown, ...args: number[]): void {
+    if (args.length !== 2 && args.length !== 4 && args.length < 8) {
+      throw new TypeError("drawImage requires 3, 5 or 9 arguments.");
+    }
+    if (args.length > 8) args.length = 8;
+    // Web IDL converts an explicit undefined coordinate to NaN, which skips drawing.
+    if (args.some((value) => value === undefined)) return;
     const source = sourceBitmap(image);
     if (!source) return;
     const [x, y, w, h, dx, dy, dw, dh] = args;
@@ -507,10 +518,13 @@ export class CanvasRenderingContext2D {
   }
 
   putImageData(image: ImageData, dx: number, dy: number, ...dirty: number[]): void {
+    if (arguments.length < 3 || (dirty.length > 0 && dirty.length < 4)) {
+      throw new TypeError("putImageData requires 3 or 7 arguments.");
+    }
     const api = skia();
     if (!api || !this.#context) return;
     const native = new api.ImageData(image.data, image.width, image.height);
-    if (dirty.length === 4)
+    if (dirty.length >= 4)
       this.#context.putImageData(native, dx, dy, dirty[0], dirty[1], dirty[2], dirty[3]);
     else this.#context.putImageData(native, dx, dy);
   }
@@ -555,8 +569,8 @@ function fallbackStyles() {
   };
 }
 
-let htmlContext: (canvas: HTMLCanvasElement, options?: unknown) => CanvasRenderingContext2D;
-let offscreenContext: (canvas: OffscreenCanvas, options?: unknown) => CanvasRenderingContext2D;
+let htmlContext: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
+let offscreenContext: (canvas: OffscreenCanvas) => CanvasRenderingContext2D | null;
 
 function createContext(canvas: CanvasOwner, options: unknown) {
   const alpha = (options as { alpha?: unknown } | null)?.alpha;
@@ -568,9 +582,20 @@ function createContext(canvas: CanvasOwner, options: unknown) {
 }
 
 function sourceBitmap(image: unknown) {
-  if (image instanceof HTMLCanvasElement) return bitmapOf(htmlContext(image));
-  if (image instanceof OffscreenCanvas) return bitmapOf(offscreenContext(image));
-  return undefined;
+  if (!(image instanceof HTMLCanvasElement || image instanceof OffscreenCanvas)) return undefined;
+  const context = image instanceof HTMLCanvasElement ? htmlContext(image) : offscreenContext(image);
+  // Reading a blank source must leave the first getContext call free to choose alpha.
+  if (context) return bitmapOf(context);
+  const { width, height } = image;
+  return width && height && fitsBitmap(width, height)
+    ? skia()?.createCanvas(width, height)
+    : undefined;
+}
+
+function checkFillRule(rule: CanvasFillRule | undefined) {
+  if (rule !== undefined && rule !== "nonzero" && rule !== "evenodd") {
+    throw new TypeError("Invalid CanvasFillRule.");
+  }
 }
 
 function checkRadii(radii: number | DOMPointInit | (number | DOMPointInit)[]) {
@@ -603,7 +628,7 @@ export class HTMLCanvasElement extends HTMLElement {
   #context2d: CanvasRenderingContext2D | null = null;
 
   static {
-    htmlContext = (canvas, options) => (canvas.#context2d ??= createContext(canvas, options));
+    htmlContext = (canvas) => canvas.#context2d;
     // The HTML bitmap resets even when the attribute value is unchanged.
     captureCanvasReset((element) => {
       if (#context2d in element && element.#context2d) discardBitmap(element.#context2d);
@@ -627,7 +652,9 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   getContext(contextId: string, options?: unknown): CanvasRenderingContext2D | null {
-    return String(contextId).toLowerCase() === "2d" ? htmlContext(this, options) : null;
+    return String(contextId).toLowerCase() === "2d"
+      ? (this.#context2d ??= createContext(this, options))
+      : null;
   }
 
   toDataURL(type?: string, quality?: unknown): string {
@@ -638,6 +665,11 @@ export class HTMLCanvasElement extends HTMLElement {
   }
 
   toBlob(callback: (blob: Blob | null) => void, type?: string, quality?: unknown): void {
+    if (typeof callback !== "function") throw new TypeError("toBlob requires a callback.");
+    if (!this.width || !this.height) {
+      queueMicrotask(() => callback(null));
+      return;
+    }
     skia("public");
     const source = sourceBitmap(this);
     if (source)
@@ -674,7 +706,7 @@ export class OffscreenCanvas {
   #context2d: CanvasRenderingContext2D | null = null;
 
   static {
-    offscreenContext = (canvas, options) => (canvas.#context2d ??= createContext(canvas, options));
+    offscreenContext = (canvas) => canvas.#context2d;
   }
 
   constructor(width: number, height: number) {
@@ -701,15 +733,19 @@ export class OffscreenCanvas {
   }
 
   getContext(contextId: string, options?: unknown): CanvasRenderingContext2D | null {
-    return String(contextId).toLowerCase() === "2d" ? offscreenContext(this, options) : null;
+    return String(contextId).toLowerCase() === "2d"
+      ? (this.#context2d ??= createContext(this, options))
+      : null;
   }
 
-  convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
+  async convertToBlob(options: { type?: string; quality?: number } = {}): Promise<Blob> {
+    if (!this.width || !this.height) throw new DOMException("Empty canvas.", "IndexSizeError");
+    if (!this.#context2d) throw new DOMException("No rendering context.", "InvalidStateError");
     skia("public");
-    const source = sourceBitmap(this);
-    if (source)
-      return source.convertToBlob(options).then((blob) => new Blob([blob], { type: blob.type }));
-    return Promise.resolve(new Blob([], { type: normalizeCanvasImageType(options.type) }));
+    const source = bitmapOf(this.#context2d);
+    if (!source) return new Blob([], { type: normalizeCanvasImageType(options.type) });
+    const blob = await source.convertToBlob(options);
+    return new Blob([blob], { type: blob.type });
   }
 
   transferToImageBitmap(): ImageBitmap {

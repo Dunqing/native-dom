@@ -39,7 +39,9 @@ Basic shapes and pixel reads skip system font discovery with the pinned backend.
 The first font assignment, text operation or Blob conversion can incur that
 cost. A standard install includes the platform
 binary where available. Without it, drawing has no effect and pixels read as
-transparent black. Canvas-to-canvas drawing is supported. Use Chromium for
+transparent black. The same fallback applies when `NAPI_RS_NATIVE_LIBRARY_PATH`
+overrides the native-core binary because both addons read that variable.
+Canvas-to-canvas drawing is supported. Use Chromium for
 WebGL, drawing decoded HTML images and exact browser font rendering.
 
 ## Main Exports

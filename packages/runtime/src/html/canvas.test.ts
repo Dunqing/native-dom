@@ -183,3 +183,37 @@ it("keeps the first alpha setting across bitmap replacement and bounds oversized
   expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(255);
   window.close();
 });
+
+it("leaves the first context options to the caller after reading blank sources", async () => {
+  const window = new Window();
+  const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
+  const offscreen = new window.OffscreenCanvas(4, 4);
+  const target = new window.OffscreenCanvas(4, 4).getContext("2d")!;
+  expect(canvas.toDataURL()).toMatch(/^data:image\/png;base64,iVBOR/);
+  await expect(new Promise((resolve) => canvas.toBlob(resolve))).resolves.toBeInstanceOf(
+    window.Blob
+  );
+  await expect(offscreen.convertToBlob()).rejects.toMatchObject({ name: "InvalidStateError" });
+  for (const source of [canvas, offscreen]) {
+    target.drawImage(source, 0, 0);
+    target.createPattern(source, "repeat");
+    const context = source.getContext("2d", { alpha: false })!;
+    context.clearRect(0, 0, 1, 1);
+    expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(255);
+  }
+  window.close();
+});
+
+it("validates encoding callbacks synchronously and rejects incomplete dirty rectangles", async () => {
+  const window = new Window();
+  const canvas = window.document.createElement("canvas") as HTMLCanvasElement;
+  expect(() => Reflect.apply(canvas.toBlob, canvas, [null])).toThrow(TypeError);
+  const context = canvas.getContext("2d")!;
+  const image = context.createImageData(1, 1);
+  image.data.fill(255);
+  expect(() => context.putImageData(image, 0, 0, 0, 0)).toThrow(TypeError);
+  expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(0);
+  canvas.width = 0;
+  await expect(new Promise((resolve) => canvas.toBlob(resolve))).resolves.toBeNull();
+  window.close();
+});

@@ -18,10 +18,23 @@ it("draws paths before loading fonts and keeps the bitmap when text loads the pu
     context.save();
     context.fillStyle = "blue";
     expect([...context.getImageData(2, 2, 1, 1).data]).toEqual([255, 0, 0, 255]);
+    const checkOverloads = () => {
+      const source = new window.OffscreenCanvas(1, 1);
+      const gradient = context.createLinearGradient(0, 0, 1, 1);
+      expect(() => Reflect.apply(context.drawImage, context, [source, 0, undefined])).not.toThrow();
+      expect(() => Reflect.apply(context.createPattern, context, [source, undefined])).toThrow(
+        expect.objectContaining({ name: "SyntaxError" })
+      );
+      expect(() => Reflect.apply(gradient.addColorStop, gradient, [0, undefined])).toThrow(
+        expect.objectContaining({ name: "SyntaxError" })
+      );
+    };
+    checkOverloads();
     expect(require.cache[entry]).toBeUndefined();
 
     expect(context.measureText("hello").width).toBeGreaterThan(0);
     expect(require.cache[entry]?.loaded).toBe(true);
+    checkOverloads();
     expect(canvas.getContext("2d")).toBe(context);
     expect(context.getTransform().e).toBe(1);
     expect([...context.getImageData(2, 2, 1, 1).data]).toEqual([255, 0, 0, 255]);
