@@ -10,6 +10,12 @@ no option of its own: a pool the project sets opts out (user decision 2026-12-14
 `realm.ts` (the per-realm runtime), `realm-gc.ts` (the memory hints) and native-core's
 `v8_hints.rs`.
 
+Vitest reuses the worker's config object across VM runs. `nativeDomBrowser()` keeps that
+object in place for `vi.setConfig()` and gives the browser client and `server.config`
+the same file-local `browser` settings, including a copy of the viewport. Realm disposal
+restores the original `config.browser` even when a file only collects tests. Otherwise the
+worker keeps the guest object and the next file inherits changes such as an action timeout.
+
 ## Managed forks
 
 The experimental `realmPool()`, exported by `@native-dom/vitest/config` and

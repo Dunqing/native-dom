@@ -136,23 +136,34 @@ export function installRunnerState(
     win.__vitest_worker__ = w.__vitest_worker__;
   }
   const workerConfig = w.__vitest_worker__?.config ?? {};
+  const browser = workerConfig.browser;
   const browserConfig = {
-    ...workerConfig.browser,
+    ...browser,
     name: "chromium",
     provider: "playwright",
+    viewport: browser?.viewport && { ...browser.viewport },
     locators: {
       testIdAttribute: "data-testid",
       errorFormat: "html",
-      ...workerConfig.browser?.locators
+      ...browser?.locators
     },
     // No trace viewer: no snapshots are taken.
-    traceView: { mode: "off", ...workerConfig.browser?.traceView },
+    traceView: { mode: "off", ...browser?.traceView },
     // No actionTimeout unless the project sets one: an action then gets the test's remaining
     // time, as in Chromium mode (followRunnerDeadline()).
-    providerOptions: { ...workerConfig.browser?.providerOptions }
+    providerOptions: { ...browser?.providerOptions }
   };
   if (w.__vitest_worker__?.config) {
-    w.__vitest_worker__.config.browser = browserConfig;
+    const restore = Symbol.for("@native-dom/vitest/browser:restore-config");
+    if (w[Symbol.for("native-dom.realm")] && !w[restore]) {
+      Object.defineProperty(w, restore, {
+        configurable: true,
+        value() {
+          workerConfig.browser = browser;
+        }
+      });
+    }
+    workerConfig.browser = browserConfig;
   }
 
   const state = {

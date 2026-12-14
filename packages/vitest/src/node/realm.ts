@@ -572,6 +572,8 @@ export function disposeRealm(context: Context): number {
   if (typeof disconnectRejections === "function") (disconnectRejections as () => void)();
   const cancelImmediates = record[cancelImmediatesKey];
   if (typeof cancelImmediates === "function") (cancelImmediates as () => void)();
+  const restoreBrowserConfig = record[Symbol.for("@native-dom/vitest/browser:restore-config")];
+  if (typeof restoreBrowserConfig === "function") (restoreBrowserConfig as () => void)();
   const dispose = record[realmDisposeKey];
   return typeof dispose === "function" ? (dispose as () => number)() : 0;
 }

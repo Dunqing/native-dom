@@ -376,6 +376,58 @@ describe("nativeDomBrowser()", () => {
     }
   );
 
+  it("isolates browser settings between files in one worker", { timeout: 60_000 }, async () => {
+    const root = mkdtempSync(join(fixture, "..", "browser-config-"));
+    const exitCode = process.exitCode;
+    try {
+      for (const name of ["first", "second"]) {
+        writeFileSync(
+          join(root, `${name}.test.js`),
+          `import { expect, test, vi } from 'vitest';
+          import { server } from 'vitest/browser';
+          test(String(process.pid), () => {
+            const worker = globalThis.__vitest_worker__;
+            vi.setConfig({ testTimeout: 3000 });
+            expect(worker.ctx.config.testTimeout).toBe(3000);
+            vi.resetConfig();
+            const { providerOptions, viewport } = server.config.browser;
+            expect.soft(providerOptions.actionTimeout).toBeUndefined();
+            expect.soft(viewport.width).toBe(713);
+            expect.soft(window.innerWidth).toBe(713);
+            providerOptions.actionTimeout = 123;
+            viewport.width = 321;
+            expect(worker.config.browser.providerOptions.actionTimeout).toBe(123);
+          });`
+        );
+      }
+      const vitest = await startVitest(
+        "test",
+        [],
+        { root, config: false, watch: false, reporters: [], maxWorkers: 1 },
+        {
+          plugins: [nativeDomBrowser()],
+          test: { browser: { viewport: { width: 713, height: 480 } } }
+        }
+      );
+      await vitest.close();
+      const files = vitest.state.getFiles();
+      const tests = files.flatMap((file) => file.tasks);
+      expect(vitest.state.getUnhandledErrors()).toEqual([]);
+      expect(
+        [...files, ...tests].flatMap(
+          (task) => task.result?.errors?.map((error) => error.message) ?? []
+        )
+      ).toEqual([]);
+      expect(files).toHaveLength(2);
+      expect(tests).toHaveLength(2);
+      expect(tests[0]!.name).toBe(tests[1]!.name);
+      expect(tests.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
+    } finally {
+      process.exitCode = exitCode;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {
     // The project's own commands, for test/fixture/commands*.test.ts: they run here, in
     // Vitest's main process.
