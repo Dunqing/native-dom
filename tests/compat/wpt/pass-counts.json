@@ -5714,12 +5714,12 @@
   },
   "custom-elements/Document-createElement-customized-builtins.html": {
     "pass": [
+      "document.createElement with unknown \"is\" value should create \"undefined\" state element",
       "document.createElement()'s second argument is to be ignored when it's a string"
     ],
     "fail": [
       "document.createElement must create an instance of autonomous custom elements when it has is attribute",
-      "document.createElement must report an exception thrown by a custom built-in element constructor",
-      "document.createElement with unknown \"is\" value should create \"undefined\" state element"
+      "document.createElement must report an exception thrown by a custom built-in element constructor"
     ]
   },
   "custom-elements/Document-createElement.html": {
@@ -6404,11 +6404,9 @@
     ]
   },
   "custom-elements/registries/adoption-global-registry.window.js": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Element given the global registry by initialize() in a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
       "Element given the global registry by initialize() in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context",
-      "Element with a null registry whose parent has the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
       "Element with the global registry in a shadow root with a null registry, adopted into a document with a global registry",
       "Element with the global registry in a shadow root with a null registry, adopted into a document without a browsing context",
       "Element with the global registry in a shadow root with a null registry, whose host is adopted into a document with a global registry",
@@ -6417,17 +6415,19 @@
       "Element with the global registry in a shadow root with a scoped registry, adopted into a document without a browsing context",
       "Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
       "Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context",
-      "Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context and then into a document with a global registry",
       "Element with the global registry in a shadow root with a scoped registry, whose host is appended to another document, is upgraded by that document's registry",
       "Element with the global registry, adopted into another document and appended back to its shadow root with a scoped registry, is upgraded by the global registry",
       "Element with the global registry, appended from a shadow root with a scoped registry to one in another document, is upgraded by that document's registry",
       "Element without a parent given the global registry by initialize(), adopted into a document with a global registry",
       "Element without a parent given the global registry by initialize(), adopted into a document without a browsing context"
+    ],
+    "fail": [
+      "Element with a null registry whose parent has the global registry in a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
+      "Element with the global registry in a shadow root with a scoped registry, whose host is adopted into a document without a browsing context and then into a document with a global registry"
     ]
   },
   "custom-elements/registries/adoption-inherited-scoped-registry.window.js": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document with a global registry",
       "Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document with a scoped registry",
       "Element created with the scoped registry of the shadow root it is appended to, whose host is adopted into a document without a registry",
@@ -6440,184 +6440,112 @@
       "Element of a document with a scoped registry, appended to a shadow root with another scoped registry in a document with a global registry",
       "Element parsed into a shadow root with a scoped registry, whose host is adopted into a document with a global registry",
       "Element parsed into a shadow root with a scoped registry, whose host is adopted into a document with a scoped registry",
-      "Element parsed into a shadow root with a scoped registry, whose host is adopted into a document without a registry",
+      "Element parsed into a shadow root with a scoped registry, whose host is adopted into a document without a registry"
+    ],
+    "fail": [
       "Element with the global registry, appended to a shadow root with a scoped registry in a document with a scoped registry"
     ]
   },
   "custom-elements/registries/adoption-null-registry-element.window.js": {
-    "pass": [],
+    "pass": [
+      "Null registry elements appended from a document with a null registry into a shadow root with a scoped registry"
+    ],
     "fail": [
       "Null registry element appended from a shadow root with a scoped registry to another document",
-      "Null registry elements adopted in a shadow root with a null registry stay null when appended elsewhere",
-      "Null registry elements appended from a document with a null registry into a shadow root with a scoped registry"
+      "Null registry elements adopted in a shadow root with a null registry stay null when appended elsewhere"
     ]
   },
   "custom-elements/registries/adoption-null-registry-shadow-root.window.js": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Shadow root adopted into a document with a null registry and back",
-      "Shadow root attached in a document with a null registry, adopted into a document with a scoped registry",
       "Shadow root cloned into a document with a null registry, then adopted",
       "Shadow root with a null registry adopted into a document with a scoped registry",
-      "Shadow root with a null registry cloned into a document with a global registry",
       "initialize() on a shadow root adopted into a document with a null registry",
       "initialize() on a shadow root attached in a document with a null registry"
-    ]
-  },
-  "custom-elements/registries/adoption.window.js": {
-    "pass": [],
-    "fail": [
-      "Adoption with global registry"
-    ]
-  },
-  "custom-elements/registries/Construct.html": {
-    "pass": [
-      "A constructor uses the global registry to create an element"
     ],
     "fail": [
-      "A constructor creating an element from another registry before or after super call should work",
-      "A constructor with only a scoped custom element registry definition should fail upon construction"
+      "Shadow root attached in a document with a null registry, adopted into a document with a scoped registry",
+      "Shadow root with a null registry cloned into a document with a global registry"
     ]
   },
-  "custom-elements/registries/constructor-direct-call-fallback-registry.window.js": {
-    "pass": [],
-    "fail": [
-      "Direct construction of a global-only element after super() during a scoped upgrade",
-      "Direct construction of a global-only element before super() during a scoped upgrade"
-    ]
-  },
+  "custom-elements/registries/adoption.window.js": 1,
+  "custom-elements/registries/Construct.html": 3,
+  "custom-elements/registries/constructor-direct-call-fallback-registry.window.js": 2,
   "custom-elements/registries/constructor-from-another-window.window.js": {
     "pass": [
+      "Upgrade with a scoped registry and a constructor from another window",
       "Upgrade with another window's global registry and a constructor from this window"
     ],
     "fail": [
-      "Constructing directly uses the registry of the HTMLElement constructor's window",
-      "Upgrade with a scoped registry and a constructor from another window"
+      "Constructing directly uses the registry of the HTMLElement constructor's window"
     ]
   },
-  "custom-elements/registries/constructor-reentry-createElement.window.js": {
-    "pass": [],
-    "fail": [
-      "Direct construction of a global-only element after super() during a scoped createElement construction",
-      "Direct construction of a global-only element before super() during a scoped createElement construction",
-      "Re-entry via createElement with a different registry after super()",
-      "Re-entry via createElement with a different registry before super()"
-    ]
-  },
-  "custom-elements/registries/constructor-reentry-with-different-definition.html": {
-    "pass": [],
-    "fail": [
-      "Re-entry via direct constructor call after calling super()",
-      "Re-entry via direct constructor call before calling super()",
-      "Re-entry via upgrade after calling super()",
-      "Re-entry via upgrade before calling super()"
-    ]
-  },
+  "custom-elements/registries/constructor-reentry-createElement.window.js": 4,
+  "custom-elements/registries/constructor-reentry-with-different-definition.html": 4,
   "custom-elements/registries/CustomElementRegistry-define.html": 3,
   "custom-elements/registries/CustomElementRegistry-initialize.html": {
-    "pass": [],
-    "fail": [
-      "initialize does not set descendants whose customElementRegistry already uses a different registry",
-      "initialize does not set the registry of nested shadow tree to a scoped registry",
-      "initialize does not set the registry of nested shadow tree to the global registry",
+    "pass": [
       "initialize is a function on both global and scoped CustomElementRegistry",
       "initialize is no-op on a subtree with a non-null registry",
-      "initialize sets element.customElementRegistry permantently",
-      "initialize sets element.customElementRegistry to a scoped registry",
-      "initialize sets element.customElementRegistry to the global registry",
-      "initialize sets registry on shadow root descendants with no registry",
       "initialize throws when the registry scoped is false and the root document already has another registry",
       "initialize throws when the registry scoped is false and the root is the document.",
       "initialize works on Document",
       "initialize works on DocumentFragment"
+    ],
+    "fail": [
+      "initialize does not set descendants whose customElementRegistry already uses a different registry",
+      "initialize does not set the registry of nested shadow tree to a scoped registry",
+      "initialize does not set the registry of nested shadow tree to the global registry",
+      "initialize sets element.customElementRegistry permantently",
+      "initialize sets element.customElementRegistry to a scoped registry",
+      "initialize sets element.customElementRegistry to the global registry",
+      "initialize sets registry on shadow root descendants with no registry"
     ]
   },
   "custom-elements/registries/CustomElementRegistry-multi-register.html": 2,
   "custom-elements/registries/CustomElementRegistry-upgrade.html": {
     "pass": [
-      "upgrade is a function on both global and scoped CustomElementRegistry"
+      "upgrade is a function on both global and scoped CustomElementRegistry",
+      "upgrade is a no-op when called on an element associated with a different registry"
     ],
     "fail": [
       "upgrade is a no-op when called on a shadow root with no association",
-      "upgrade is a no-op when called on an element associated with a different registry",
       "upgrade should not upgrade a candidate element not associated with a registry",
       "upgrade should upgrade a candidate element when called on a shadow root with an association"
     ]
   },
   "custom-elements/registries/define-customized-builtins.html": 15,
   "custom-elements/registries/define.html": 70,
-  "custom-elements/registries/Document-createElement.html": {
-    "pass": [
-      "createElement should use the global registry by default",
-      "createElement should use the specified global registry"
-    ],
-    "fail": [
-      "createElement on a non-HTML document should still handle registries correctly",
-      "createElement should create a builtin element regardless of a custom element registry specified",
-      "createElement should create an upgrade candidate and the candidate should be upgraded when the element is defined",
-      "createElement should create an upgrade candidate when there is no matching definition in the specified registry",
-      "createElement should use the specified scoped registry",
-      "document.createElement should create a builtin element with null registry if customElementRegistry is set to null",
-      "document.createElement should create a custom element candidate with null registry if customElementRegistry is set to null",
-      "document.createElement should create a custom element candidate with null registry if customElementRegistry is set to null even if there is a custom element of the same name in the glboal registry"
-    ]
-  },
-  "custom-elements/registries/Document-createElementNS.html": {
-    "pass": [
-      "createElementNS should use the global registry by default",
-      "createElementNS should use the specified global registry"
-    ],
-    "fail": [
-      "createElementNS on a non-HTML document should still handle registries correctly",
-      "createElementNS should create a builtin element regardless of a custom element registry specified",
-      "createElementNS should create an upgrade candidate and the candidate should be upgraded when the element is defined",
-      "createElementNS should create an upgrade candidate when there is no matching definition in the specified registry",
-      "createElementNS should use the specified scoped registry",
-      "document.createElement should create a builtin element with null registry if customElement is set to null",
-      "document.createElement should create a custom element candidate with null registry if customElement is set to null",
-      "document.createElement should create a defined custom element with null registry if customElement is set to null"
-    ]
-  },
-  "custom-elements/registries/Document-customElementRegistry.html": {
-    "pass": [],
-    "fail": [
-      "customElementRegistry on a document of a connected iframe should return contentWindow.customElements",
-      "customElementRegistry on a document of a disconnected iframe should return contentWindow.customElements",
-      "customElementRegistry on a document should return window.customElements by default",
-      "customElementRegistry on a document without a browsing context should return null"
-    ]
-  },
-  "custom-elements/registries/Document-importNode-cross-document.window.js": {
-    "pass": [],
-    "fail": [
-      "Cloning with global registry"
-    ]
-  },
+  "custom-elements/registries/Document-createElement.html": 10,
+  "custom-elements/registries/Document-createElementNS.html": 10,
+  "custom-elements/registries/Document-customElementRegistry.html": 4,
+  "custom-elements/registries/Document-importNode-cross-document.window.js": 1,
   "custom-elements/registries/Document-importNode-explicit-registry.window.js": {
-    "pass": [],
-    "fail": [
-      "Cloning including shadow tree with explicit global registry (scoped registry target)",
-      "Cloning with explicit global registry (scoped registry target)",
+    "pass": [
       "Cloning with null registry (scoped registry target)",
       "Cloning with scoped registry (scoped registry target)"
+    ],
+    "fail": [
+      "Cloning including shadow tree with explicit global registry (scoped registry target)",
+      "Cloning with explicit global registry (scoped registry target)"
     ]
   },
   "custom-elements/registries/Document-importNode.html": {
     "pass": [
-      "importNode should clone using target's registry if non-null",
-      "importNode should clone using the global regsitry by default",
-      "importNode: pass options argument with value { customElementRegistry: null }"
-    ],
-    "fail": [
-      "importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry",
       "importNode should clone a shadow host with a declarative shadow DOM using the global registry by default",
       "importNode should clone a template content using a specified scoped registry",
       "importNode should clone a template content using the global registry by default",
       "importNode should clone a template content with a nested template element using a scoped registry",
+      "importNode should clone using target's registry if non-null",
       "importNode should clone using target's registry if non-null, including when it's not the global registry",
+      "importNode should clone using the global regsitry by default",
       "importNode should clone using the specified registry if target's registry is null",
-      "importNode should preserve null-ness of custom element registry",
       "importNode should use the provided fallback registry for null-registry descendants nested under non-null-registry ancestors",
+      "importNode: pass options argument with value { customElementRegistry: null }"
+    ],
+    "fail": [
+      "importNode should clone a shadow host with a declarative shadow DOM using a specified scoped registry",
+      "importNode should preserve null-ness of custom element registry",
       "importNode: don't pass options argument",
       "importNode: pass options argument with value false",
       "importNode: pass options argument with value true",
@@ -6628,71 +6556,61 @@
       "importNode: pass options argument with value { }"
     ]
   },
-  "custom-elements/registries/Element-attachShadow-disabled-shadow.window.js": {
-    "pass": [
-      "attachShadow() ignores the global registry for an element in a shadow tree with a scoped registry",
-      "attachShadow() ignores the global registry for an element with a scoped registry"
-    ],
-    "fail": [
-      "attachShadow() ignores the global registry for an element with a null registry",
-      "attachShadow() throws when the element's scoped registry disables shadow for its name",
-      "attachShadow() throws when the element's scoped registry disables shadow for its name, after the element is appended to the document",
-      "attachShadow() throws when the global registry disables shadow for the name of an element that keeps it in a shadow tree with a scoped registry",
-      "attachShadow() throws when the scoped registry of the element's shadow tree disables shadow for its name"
-    ]
-  },
+  "custom-elements/registries/Element-attachShadow-disabled-shadow.window.js": 7,
   "custom-elements/registries/Element-customElementRegistry-exceptions.html": {
     "pass": [
-      "customElementRegistry on a failed custom element created by parser should return the specified custom regsitry"
-    ],
-    "fail": [
       "customElementRegistry on a failed custom element created by calling createElement on CustomElementRegistry should return the registry",
       "customElementRegistry on a failed custom element created by setting innerHTML should return the associated scoped registry"
+    ],
+    "fail": [
+      "customElementRegistry on a failed custom element created by parser should return the specified custom regsitry"
     ]
   },
   "custom-elements/registries/Element-customElementRegistry.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "customElementRegistry inside a custom element constructor should return the correct registry",
       "customElementRegistry on a builtin element created by calling createElement on CustomElementRegistry should return the registry",
-      "customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return null",
-      "customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return the global registry after getting inserted into a document",
       "customElementRegistry on a defined custom element created by calling createElement on CustomElementRegistry should return the registry",
       "customElementRegistry on a newly constrcuted element should return window.customElements by default",
       "customElementRegistry on an element inside a declarative shadow DOM should return window.customElements by default",
-      "customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return null",
-      "customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return the scoped registry after calling initialize",
       "customElementRegistry on an unknown element created by calling createElement on CustomElementRegistry should return the registry",
       "customElementRegistry on an upgarde candidate created by calling createElement on CustomElementRegistry should return the registry"
+    ],
+    "fail": [
+      "customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return null",
+      "customElementRegistry on a clone of a declarative shadow tree with shadowrootcustomelementregistry should return the global registry after getting inserted into a document",
+      "customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return null",
+      "customElementRegistry on an element inside a declarative shadow DOM with shadowrootcustomelementregistry should return the scoped registry after calling initialize"
     ]
   },
   "custom-elements/registries/Element-innerHTML.html": {
-    "pass": [],
-    "fail": [
-      "createContextualFragment on a range inside a template should use null registry even when the template has a scoped registry",
+    "pass": [
       "createContextualFragment on a range inside an element with scoped registry should use the scoped registry of the element",
       "innerHTML on a disconnected element should use the scoped registry it was created with",
       "innerHTML on a disconnected element should use the scoped registry it was created with when parsing a simple HTML",
       "innerHTML on a template with a scoped registry should use the scoped registry of the document",
       "innerHTML on an inserted element should continue to use the scoped registry it was created with",
-      "insertAdjacentHTML should use the element's registry even when the registry is null",
       "insertAdjacentHTML with afterend should use the containing scope's registry",
       "insertAdjacentHTML with beforebegin should use the containing scope's registry",
       "nested descendants in innerHTML on a disconnected element should use the scoped registry the element was created with",
-      "nested descendants in innerHTML should use the null registry when the container element has null registry",
       "outerHTML setter should use the parent scope's registry, not the replaced element's"
+    ],
+    "fail": [
+      "createContextualFragment on a range inside a template should use null registry even when the template has a scoped registry",
+      "insertAdjacentHTML should use the element's registry even when the registry is null",
+      "nested descendants in innerHTML should use the null registry when the container element has null registry"
     ]
   },
   "custom-elements/registries/element-mutation-null-registry-removal.html": {
-    "pass": [],
-    "fail": [
-      "An element's null customElementRegistry should not mutate after removal from a declarative shadow root with shadowrootcustomelementregistry.",
+    "pass": [
       "An element's null customElementRegistry should not mutate after removal from a shadow root with a scoped registry."
+    ],
+    "fail": [
+      "An element's null customElementRegistry should not mutate after removal from a declarative shadow root with shadowrootcustomelementregistry."
     ]
   },
   "custom-elements/registries/element-mutation.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "A freshly created element should preserve global registry after append into and removal from a scoped shadow root.",
       "A freshly created element should preserve global registry after appendChild into and removal from a scoped shadow root.",
       "A freshly created element should preserve global registry after prepend into and removal from a scoped shadow root.",
@@ -6701,7 +6619,9 @@
       "A freshly created element should preserve global registry when run prepend between scoped shadow roots.",
       "An element with global registry should not change its registry when run append into a shadow tree with scoped registry.",
       "An element with global registry should not change its registry when run appendChild into a shadow tree with scoped registry.",
-      "An element with global registry should not change its registry when run prepend into a shadow tree with scoped registry.",
+      "An element with global registry should not change its registry when run prepend into a shadow tree with scoped registry."
+    ],
+    "fail": [
       "An element with scoped registry should not change its registry when run append into another shadow tree with different scoped registry.",
       "An element with scoped registry should not change its registry when run append out of the shadow tree.",
       "An element with scoped registry should not change its registry when run appendChild into another shadow tree with different scoped registry.",
@@ -6710,41 +6630,13 @@
       "An element with scoped registry should not change its registry when run prepend out of the shadow tree."
     ]
   },
-  "custom-elements/registries/global-registry-access-timing.window.js": {
-    "pass": [],
-    "fail": [
-      "Declarative shadow root attached after customElements is accessed",
-      "Declarative shadow root attached before customElements is accessed",
-      "Element appended to a shadow root with a null registry after customElements is accessed",
-      "Element appended to a shadow root with a null registry before customElements is accessed",
-      "Shadow root adopted after both documents' customElements are accessed",
-      "Shadow root adopted after only the new document's customElements is accessed",
-      "Shadow root adopted after only the old document's customElements is accessed",
-      "Shadow root adopted before either document's customElements is accessed",
-      "Shadow root attached after customElements is accessed",
-      "Shadow root attached before customElements is accessed",
-      "Shadow root cloned after customElements is accessed",
-      "Shadow root cloned before customElements is accessed",
-      "Shadow root imported into a document after its customElements is accessed",
-      "Shadow root imported into a document before its customElements is accessed",
-      "Template contents imported after customElements is accessed",
-      "Template contents imported before customElements is accessed"
-    ]
-  },
-  "custom-elements/registries/global.window.js": {
-    "pass": [],
-    "fail": [
-      "attachShadow() should throw with global registry from another document",
-      "createElement() should throw with global registry from another document",
-      "createElementNS() should throw with global registry from another document",
-      "importNode() should throw with global registry from another document",
-      "initialize() of global registry should throw for nodes from another document"
-    ]
-  },
+  "custom-elements/registries/global-registry-access-timing.window.js": 16,
+  "custom-elements/registries/global.window.js": 5,
   "custom-elements/registries/initial-about-blank.window.js": {
-    "pass": [],
+    "pass": [
+      "A removed iframe's window keeps its document's registry after garbage collection"
+    ],
     "fail": [
-      "A removed iframe's window keeps its document's registry after garbage collection",
       "Each navigable document has its own registry",
       "The initial about:blank document keeps its registry when its window is reused",
       "define() on the initial about:blank document's registry after its window is reused upgrades nothing"
@@ -6760,41 +6652,42 @@
       "Navigating from the transient about:blank must replace window.customElements"
     ]
   },
-  "custom-elements/registries/pseudo-class-defined.window.js": {
-    "pass": [],
-    "fail": [
-      "\"custom\" :defined doesn't care about your registry",
-      "\"custom\" :defined should apply after initialize",
-      "\"uncustomized\" :defined doesn't care about your registry'"
-    ]
-  },
+  "custom-elements/registries/pseudo-class-defined.window.js": 3,
   "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html": {
     "pass": [
-      "Element and global shadow root registry boundaries serialize independently"
+      "An element initialized after parsing no longer keeps a null registry",
+      "Element and global shadow root registry boundaries serialize independently",
+      "Importing applies the destination fallback registry to an unflagged null registry element",
+      "customelementregistry has no parser effect on non-HTML elements"
     ],
     "fail": [
       "A non-empty customelementregistry value has boolean attribute semantics",
       "A scoped registry can initialize and clone an intentionally null registry subtree",
       "Adoption preserves a parser-created intentionally null registry subtree",
       "Adoption resolves an unflagged null registry from the destination document",
-      "An element initialized after parsing no longer keeps a null registry",
       "Changing the attribute after parsing does not change the established registry boundary",
       "Cloning and adopting preserves a parser-created intentionally null registry subtree",
       "Element and null shadow root registry boundaries serialize independently",
       "Element and shadow root null registry attributes compose",
-      "Importing applies the destination fallback registry to an unflagged null registry element",
       "Importing does not apply a fallback registry to an intentionally null registry subtree",
       "Importing with an explicit registry leaves an intentionally null registry subtree to initialize()",
       "Initial parse: a non-empty customelementregistry value has boolean semantics",
       "Markup parsed into an element with customelementregistry gets a null registry",
       "customelementregistry does not set a declarative shadow root registry to null",
-      "customelementregistry has no parser effect on non-HTML elements",
       "htmlCustomElementRegistry reflects as a string",
       "innerHTML gives an element with customelementregistry and its descendants a null registry"
     ]
   },
   "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html": {
-    "pass": [],
+    "pass": [
+      "Descendants of an element with customelementregistry should use null registry",
+      "Initial parse: built-in element without customelementregistry uses global registry",
+      "Initial parse: custom element candidate without customelementregistry uses global registry",
+      "Setting customelementregistry content attribute after a builtin element had finishsed parsing should not set null registry",
+      "Setting customelementregistry content attribute after a custom element candidate had finishsed parsing should not set null registry",
+      "Setting customelementregistry content attribute after a custom element had finishsed parsing should not set null registry",
+      "Setting customelementregistry content attribute during constructor should not make it use null registry"
+    ],
     "fail": [
       "Body with customelementregistry attribute during initial parse should have null registry and propagate to children",
       "Body with customelementregistry in a complete document structure should have null registry",
@@ -6802,64 +6695,59 @@
       "Cloning a custom element candidate with null regsitry should create an element with null registry",
       "Cloning a custom element with null regsitry should create an element with null registry",
       "Custom element candidate child of body with customelementregistry should have null registry during initial parse",
-      "Descendants of an element with customelementregistry should use null registry",
       "Descendants of body with customelementregistry should all have null registry during initial parse",
       "HTML parser should create a builtin element with null registry if customelementregistry is set",
       "HTML parser should create a custom element candidate with null registry if customelementregistry is set",
       "HTML parser should create a custom element with null registry if customelementregistry is set",
       "Initial parse: built-in element with customelementregistry has null registry",
-      "Initial parse: built-in element without customelementregistry uses global registry",
       "Initial parse: child of element with customelementregistry inherits null registry",
       "Initial parse: custom element candidate child inherits null registry from parent",
       "Initial parse: custom element candidate with customelementregistry has null registry",
-      "Initial parse: custom element candidate without customelementregistry uses global registry",
       "Initial parse: deeply nested descendant inherits null registry",
-      "Initial parse: global registry define only upgrades elements without customelementregistry",
-      "Setting customelementregistry content attribute after a builtin element had finishsed parsing should not set null registry",
-      "Setting customelementregistry content attribute after a custom element candidate had finishsed parsing should not set null registry",
-      "Setting customelementregistry content attribute after a custom element had finishsed parsing should not set null registry",
-      "Setting customelementregistry content attribute during constructor should not make it use null registry"
+      "Initial parse: global registry define only upgrades elements without customelementregistry"
     ]
   },
   "custom-elements/registries/scoped-custom-element-registry-serialization.html": {
     "pass": [
       "A detached global registry element does not serialize the attribute",
+      "A global registry child of a global registry parent does not serialize the attribute",
+      "A global registry child of a null registry parent does not serialize an inverse marker",
+      "A global registry child of a scoped registry parent does not serialize an inverse marker",
+      "A literal attribute on a non-HTML element serializes without registry semantics",
+      "A null registry child of a null registry parent does not redundantly serialize the attribute",
+      "A registry boundary on a non-HTML element does not synthesize the attribute",
+      "A shadow tree child compares against its null registry ShadowRoot",
       "Nested template serialization uses the template contents registry",
       "Serialization does not repeat the attribute through a null registry subtree",
-      "Serialization preserves an existing non-empty attribute value"
+      "Serialization entry points omit a child using the same scoped registry as its parent",
+      "Serialization preserves an existing non-empty attribute value",
+      "ShadowRoot serialization omits a child using the same scoped registry",
+      "Template serialization uses the template contents registry",
+      "outerHTML omits the attribute when a null registry matches its parent"
     ],
     "fail": [
       "A detached null registry element serializes the attribute",
       "A detached scoped registry element serializes the attribute",
       "A different scoped registry child serializes the attribute",
-      "A global registry child of a global registry parent does not serialize the attribute",
-      "A global registry child of a null registry parent does not serialize an inverse marker",
-      "A global registry child of a scoped registry parent does not serialize an inverse marker",
-      "A literal attribute on a non-HTML element serializes without registry semantics",
       "A null registry child of a global registry parent serializes the attribute",
-      "A null registry child of a null registry parent does not redundantly serialize the attribute",
       "A null registry element in a DocumentFragment serializes the attribute like a detached one",
       "A null registry shadow tree child serializes a boundary from a global registry ShadowRoot",
-      "A registry boundary on a non-HTML element does not synthesize the attribute",
       "A serialized null registry boundary survives reparsing without redundant markers",
       "A serialized scoped registry boundary reparses as null and can be initialized",
-      "A shadow tree child compares against its null registry ShadowRoot",
       "A synthesized registry attribute precedes content attributes",
-      "Serialization entry points agree for a scoped registry boundary",
-      "Serialization entry points omit a child using the same scoped registry as its parent",
-      "ShadowRoot serialization omits a child using the same scoped registry",
-      "Template serialization uses the template contents registry",
-      "outerHTML omits the attribute when a null registry matches its parent"
+      "Serialization entry points agree for a scoped registry boundary"
     ]
   },
   "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html": {
     "pass": [
       "XML serialization does not generate registry attributes on foreign elements",
       "XML serialization preserves an existing registry attribute without duplicating it",
+      "XML serialization uses the template contents registry for descendants",
       "XMLSerializer handles a global registry child of a null registry parent",
       "XMLSerializer handles a global registry child of a scoped registry parent",
       "XMLSerializer handles a null registry child of a null registry parent",
-      "XMLSerializer handles a scoped registry child of a scoped registry parent"
+      "XMLSerializer handles a scoped registry child of a scoped registry parent",
+      "XMLSerializer uses the document context for a detached global registry element"
     ],
     "fail": [
       "A namespaced attribute does not suppress the generated XML registry attribute",
@@ -6867,14 +6755,12 @@
       "XML document serialization propagates registry context from the document root",
       "XML serialization detects an HTML registry boundary inside a foreign element",
       "XML serialization keeps each sibling registry context independent",
-      "XML serialization uses the template contents registry for descendants",
       "XMLSerializer compares an element with its parent registry, like outerHTML",
       "XMLSerializer handles a null registry child of a global registry parent",
       "XMLSerializer handles a null registry child of a scoped registry parent",
       "XMLSerializer handles a other registry child of a scoped registry parent",
       "XMLSerializer handles a scoped registry child of a global registry parent",
       "XMLSerializer handles a scoped registry child of a null registry parent",
-      "XMLSerializer uses the document context for a detached global registry element",
       "XMLSerializer uses the document context for a detached null registry element",
       "XMLSerializer uses the document context for a detached scoped registry element",
       "XMLSerializer uses the document context for top-level fragment children",
@@ -6882,84 +6768,74 @@
     ]
   },
   "custom-elements/registries/scoped-registry-append.html": {
-    "pass": [],
-    "fail": [
-      "Connecting a custom element candiate in a shadow root with a scoped custom element registry has null registry by default",
-      "Connecting a custom element candiate with a scoped custom element registry does not change the registry",
-      "Connecting a custom element candiate with null registry does not set the registry",
-      "Declarative shadow DOM with shadowrootcustomelementregistry attribute without registry initialized should remain null registry after adoption.",
+    "pass": [
       "Declarative shadow DOM without shadowrootcustomelementregistry attribute without registry initialized should gain effective global registry after adoption.",
-      "Global registry element should gain effective global registry of scoped registry from its parent upon adoption.",
-      "Inserting a custom element candiate with null registry does not change the registry",
-      "Inserting a node cloned from a template with null registry into a scoped shadow root should set global registry",
       "Inserting a node from another document with global registry results in the custom element registry to be set and upgraded.",
       "Inserting a node from another document with null registry results in the custom element registry to be set and upgraded.",
       "Inserting an element with its document's scoped registry into a shadow root with another registry does not change the registry",
       "Inserting the shadow host of a shadow root with a scoped custom element registry does not change the registry",
       "Null registry element should gain effective global registry of global registry from its parent upon adoption.",
-      "Null registry element should gain effective global registry of null from its parent upon adoption.",
       "Null registry element should gain effective global registry of scoped registry from its parent upon adoption.",
-      "adoptNode then inserting into a scoped shadow root should preserve global registry",
       "customElementRegistry of an upgrade candidate created in a document without a browsing context uses null regsitry by default"
-    ]
-  },
-  "custom-elements/registries/scoped-registry-define-upgrade-criteria.html": {
-    "pass": [
-      "Adding definition to global registry should affect shadow roots also using global registry",
-      "Adding definition to global registry should not affect shadow roots using scoped registry",
-      "Adding definition to scoped registry should not upgrade disconnected elements",
-      "Adding definition to scoped registry should not upgrade nodes in closed windows",
-      "Adding definition to scoped registry should not upgrade nodes in constructed documents",
-      "Adding definition to scoped registry should not upgrade nodes in detached frames"
     ],
     "fail": [
-      "Adding definition to scoped registry affects associated shadow roots in all iframes",
-      "Adding definition to scoped registry affects associated shadow roots in other frame trees",
-      "Adding definition to scoped registry should affect all associated shadow roots",
-      "Adding definition to scoped registry should not affect document tree scope",
-      "Adding definition to scoped registry should not affect shadow roots using other registries",
-      "Adding definition to scoped registry should upgrade nodes associated with the registry.",
-      "Adding definition to scoped registry should upgrade nodes even after the node is moved into a separate shadow tree.",
-      "Adding definition to scoped registry should upgrade nodes even after the node is moved to a separate shadow tree using a different registry."
+      "Connecting a custom element candiate in a shadow root with a scoped custom element registry has null registry by default",
+      "Connecting a custom element candiate with a scoped custom element registry does not change the registry",
+      "Connecting a custom element candiate with null registry does not set the registry",
+      "Declarative shadow DOM with shadowrootcustomelementregistry attribute without registry initialized should remain null registry after adoption.",
+      "Global registry element should gain effective global registry of scoped registry from its parent upon adoption.",
+      "Inserting a custom element candiate with null registry does not change the registry",
+      "Inserting a node cloned from a template with null registry into a scoped shadow root should set global registry",
+      "Null registry element should gain effective global registry of null from its parent upon adoption.",
+      "adoptNode then inserting into a scoped shadow root should preserve global registry"
     ]
   },
-  "custom-elements/registries/scoped-registry-define-upgrade-order.html": {
-    "pass": [],
-    "fail": [
-      "Elements in the \"owner\" window of a scoped registry are not always upgraded first",
-      "Upgrade in association order across documents, then tree order in each document",
-      "Upgrade in shadow-including tree order across tree scopes",
-      "Upgrade in tree order in the same tree scope",
-      "Upgrade order does not depend on shadow root attach order",
-      "Upgrade order is affected by shadow tree adoption across documents",
-      "Upgrade order is not affected by DOM order between child frames"
-    ]
-  },
+  "custom-elements/registries/scoped-registry-define-upgrade-criteria.html": 14,
+  "custom-elements/registries/scoped-registry-define-upgrade-order.html": 7,
   "custom-elements/registries/scoped-registry-effective-global-registry.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Global registry element with declarative shadow root parent with custom element registry attribute (global registry) adopted by new document",
       "Global registry element with declarative shadow root parent with custom element registry attribute (global registry) appended to new document",
-      "Global registry element with declarative shadow root parent with custom element registry attribute (null registry) adopted by new document",
-      "Global registry element with declarative shadow root parent with custom element registry attribute (null registry) appended to new document",
-      "Global registry element with declarative shadow root parent with custom element registry attribute (scoped registry) adopted by new document",
-      "Global registry element with declarative shadow root parent with custom element registry attribute (scoped registry) appended to new document",
       "Global registry element with declarative shadow root parent without custom element registry attribute adopted by new document",
       "Global registry element with declarative shadow root parent without custom element registry attribute appended to new document",
       "Global registry element with element parent without custom element registry attribute (global registry) adopted by new document",
       "Global registry element with element parent without custom element registry attribute (global registry) appended to new document",
-      "Global registry element with element parent without custom element registry attribute (null registry) adopted by new document",
-      "Global registry element with element parent without custom element registry attribute (null registry) appended to new document",
       "Global registry element with element parent without custom element registry attribute (scoped registry) adopted by new document",
       "Global registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
       "Global registry element with exclusive DocumentFragment parent adopted by new document",
       "Global registry element with exclusive DocumentFragment parent appended to new document",
       "Global registry element with imperative shadow root parent (global registry) adopted by new document",
       "Global registry element with imperative shadow root parent (global registry) appended to new document",
-      "Global registry element with imperative shadow root parent (null registry) adopted by new document",
-      "Global registry element with imperative shadow root parent (null registry) appended to new document",
       "Global registry element with imperative shadow root parent (scoped registry) adopted by new document",
       "Global registry element with imperative shadow root parent (scoped registry) appended to new document",
+      "Null registry element with element parent without custom element registry attribute (scoped registry) adopted by new document",
+      "Null registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
+      "Null registry element with imperative shadow root parent (scoped registry) adopted by new document",
+      "Null registry element with imperative shadow root parent (scoped registry) appended to new document",
+      "Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) adopted by new document",
+      "Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) appended to new document",
+      "Scoped registry element with declarative shadow root parent without custom element registry attribute adopted by new document",
+      "Scoped registry element with declarative shadow root parent without custom element registry attribute appended to new document",
+      "Scoped registry element with element parent without custom element registry attribute (global registry) adopted by new document",
+      "Scoped registry element with element parent without custom element registry attribute (global registry) appended to new document",
+      "Scoped registry element with element parent without custom element registry attribute (scoped registry) adopted by new document",
+      "Scoped registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
+      "Scoped registry element with exclusive DocumentFragment parent adopted by new document",
+      "Scoped registry element with exclusive DocumentFragment parent appended to new document",
+      "Scoped registry element with imperative shadow root parent (global registry) adopted by new document",
+      "Scoped registry element with imperative shadow root parent (global registry) appended to new document",
+      "Scoped registry element with imperative shadow root parent (scoped registry) adopted by new document",
+      "Scoped registry element with imperative shadow root parent (scoped registry) appended to new document"
+    ],
+    "fail": [
+      "Global registry element with declarative shadow root parent with custom element registry attribute (null registry) adopted by new document",
+      "Global registry element with declarative shadow root parent with custom element registry attribute (null registry) appended to new document",
+      "Global registry element with declarative shadow root parent with custom element registry attribute (scoped registry) adopted by new document",
+      "Global registry element with declarative shadow root parent with custom element registry attribute (scoped registry) appended to new document",
+      "Global registry element with element parent without custom element registry attribute (null registry) adopted by new document",
+      "Global registry element with element parent without custom element registry attribute (null registry) appended to new document",
+      "Global registry element with imperative shadow root parent (null registry) adopted by new document",
+      "Global registry element with imperative shadow root parent (null registry) appended to new document",
       "Null registry element with declarative shadow root parent with custom element registry attribute (global registry) adopted by new document",
       "Null registry element with declarative shadow root parent with custom element registry attribute (global registry) appended to new document",
       "Null registry element with declarative shadow root parent with custom element registry attribute (null registry) adopted by new document",
@@ -6972,45 +6848,25 @@
       "Null registry element with element parent without custom element registry attribute (global registry) appended to new document",
       "Null registry element with element parent without custom element registry attribute (null registry) adopted by new document",
       "Null registry element with element parent without custom element registry attribute (null registry) appended to new document",
-      "Null registry element with element parent without custom element registry attribute (scoped registry) adopted by new document",
-      "Null registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
       "Null registry element with exclusive DocumentFragment parent adopted by new document",
       "Null registry element with exclusive DocumentFragment parent appended to new document",
       "Null registry element with imperative shadow root parent (global registry) adopted by new document",
       "Null registry element with imperative shadow root parent (global registry) appended to new document",
       "Null registry element with imperative shadow root parent (null registry) adopted by new document",
       "Null registry element with imperative shadow root parent (null registry) appended to new document",
-      "Null registry element with imperative shadow root parent (scoped registry) adopted by new document",
-      "Null registry element with imperative shadow root parent (scoped registry) appended to new document",
-      "Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) adopted by new document",
-      "Scoped registry element with declarative shadow root parent with custom element registry attribute (global registry) appended to new document",
       "Scoped registry element with declarative shadow root parent with custom element registry attribute (null registry) adopted by new document",
       "Scoped registry element with declarative shadow root parent with custom element registry attribute (null registry) appended to new document",
       "Scoped registry element with declarative shadow root parent with custom element registry attribute (scoped registry) adopted by new document",
       "Scoped registry element with declarative shadow root parent with custom element registry attribute (scoped registry) appended to new document",
-      "Scoped registry element with declarative shadow root parent without custom element registry attribute adopted by new document",
-      "Scoped registry element with declarative shadow root parent without custom element registry attribute appended to new document",
-      "Scoped registry element with element parent without custom element registry attribute (global registry) adopted by new document",
-      "Scoped registry element with element parent without custom element registry attribute (global registry) appended to new document",
       "Scoped registry element with element parent without custom element registry attribute (null registry) adopted by new document",
       "Scoped registry element with element parent without custom element registry attribute (null registry) appended to new document",
-      "Scoped registry element with element parent without custom element registry attribute (scoped registry) adopted by new document",
-      "Scoped registry element with element parent without custom element registry attribute (scoped registry) appended to new document",
-      "Scoped registry element with exclusive DocumentFragment parent adopted by new document",
-      "Scoped registry element with exclusive DocumentFragment parent appended to new document",
-      "Scoped registry element with imperative shadow root parent (global registry) adopted by new document",
-      "Scoped registry element with imperative shadow root parent (global registry) appended to new document",
       "Scoped registry element with imperative shadow root parent (null registry) adopted by new document",
-      "Scoped registry element with imperative shadow root parent (null registry) appended to new document",
-      "Scoped registry element with imperative shadow root parent (scoped registry) adopted by new document",
-      "Scoped registry element with imperative shadow root parent (scoped registry) appended to new document"
+      "Scoped registry element with imperative shadow root parent (null registry) appended to new document"
     ]
   },
   "custom-elements/registries/scoped-registry-initialize-upgrades.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "CustomElementRegistry.prototype.initialize upgrades already initialized elements",
-      "CustomElementRegistry.prototype.initialize upgrades custom elements in declarative shadow root when initialize() runs before define()",
       "CustomElementRegistry.prototype.initialize upgrades custom elements in imperative shadow root when inserted before define()",
       "Document: CustomElementRegistry.prototype.initialize only upgrades elements beloning to the registry",
       "Document: CustomElementRegistry.prototype.initialize should upgrade elements in tree order",
@@ -7021,44 +6877,15 @@
       "XHTMLDocument: CustomElementRegistry.prototype.initialize only upgrades elements beloning to the registry",
       "XHTMLDocument: CustomElementRegistry.prototype.initialize should upgrade elements in tree order",
       "XHTMLDocument: CustomElementRegistry.prototype.initialize should upgrade the element given to the first argument"
-    ]
-  },
-  "custom-elements/registries/scoped-registry-initialize.html": {
-    "pass": [],
+    ],
     "fail": [
-      "Document: customElementRegistry of an element created after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "Document: customElementRegistry of an unknown element after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "Document: customElementRegistry of an unknown element created with a document without a browsing context uses null regsitry by default",
-      "Document: customElementRegistry of an unknown element created with an explicit customElementRegistry argument should return the registry",
-      "Document: customElementRegistry of an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "Document: customElementRegistry of an upgrade candidate connected to a document without a browsing context uses null regsitry by default",
-      "Document: customElementRegistry of an upgrade candidate created with a document without a browsing context uses null regsitry by default",
-      "Document: customElementRegistry of an upgrade candidate created with an explicit customElementRegistry argument should return the registry",
-      "Document: customElementRegistry of document and an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "HTMLDocument: customElementRegistry of an element created after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "HTMLDocument: customElementRegistry of an unknown element after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "HTMLDocument: customElementRegistry of an unknown element created with a document without a browsing context uses null regsitry by default",
-      "HTMLDocument: customElementRegistry of an unknown element created with an explicit customElementRegistry argument should return the registry",
-      "HTMLDocument: customElementRegistry of an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "HTMLDocument: customElementRegistry of an upgrade candidate connected to a document without a browsing context uses null regsitry by default",
-      "HTMLDocument: customElementRegistry of an upgrade candidate created with a document without a browsing context uses null regsitry by default",
-      "HTMLDocument: customElementRegistry of an upgrade candidate created with an explicit customElementRegistry argument should return the registry",
-      "HTMLDocument: customElementRegistry of document and an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "XHTMLDocument: customElementRegistry of an element created after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "XHTMLDocument: customElementRegistry of an unknown element after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "XHTMLDocument: customElementRegistry of an unknown element created with a document without a browsing context uses null regsitry by default",
-      "XHTMLDocument: customElementRegistry of an unknown element created with an explicit customElementRegistry argument should return the registry",
-      "XHTMLDocument: customElementRegistry of an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry",
-      "XHTMLDocument: customElementRegistry of an upgrade candidate connected to a document without a browsing context uses null regsitry by default",
-      "XHTMLDocument: customElementRegistry of an upgrade candidate created with a document without a browsing context uses null regsitry by default",
-      "XHTMLDocument: customElementRegistry of an upgrade candidate created with an explicit customElementRegistry argument should return the registry",
-      "XHTMLDocument: customElementRegistry of document and an upgrade candidate after calling CustomElementRegistry.prototype.initialize should return the registry"
+      "CustomElementRegistry.prototype.initialize upgrades custom elements in declarative shadow root when initialize() runs before define()"
     ]
   },
+  "custom-elements/registries/scoped-registry-initialize.html": 27,
   "custom-elements/registries/scoped-registry-registry-define-get-etc.html": 7,
   "custom-elements/registries/ShadowRoot-init-customElementRegistry.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "A ShadowRoot attached in a document without a browsing context should use the scoped registry if explicitly specified in attachShadow",
       "A newly attached ShadowRoot should use the global registry by default even if the host is within another shadow tree that uses a custom registry",
       "A newly attached ShadowRoot should use the global registry by default even if the host uses a custom registry",
@@ -7068,10 +6895,12 @@
       "A newly attached disconnected ShadowRoot should use the scoped registry if explicitly specified in attachShadow",
       "attachShadow() should use null registry when customElementRegistry is null (host uses custom registry)",
       "attachShadow() should use null registry when customElementRegistry is null (host uses global registry)",
-      "attachShadow() should use the null registry when the shadow host uses null registry and customElementRegistry is null",
       "attchShadow on a builtin element with null customElementRegistry should create a ShadowRoot with null registry",
       "attchShadow on a custom elememnt candidate with null customElementRegistry should create a ShadowRoot with null registry",
       "attchShadow on a custom elememnt with null customElementRegistry should create a ShadowRoot with null registry"
+    ],
+    "fail": [
+      "attachShadow() should use the null registry when the shadow host uses null registry and customElementRegistry is null"
     ]
   },
   "custom-elements/registries/ShadowRoot-init-declarative.html": {
@@ -7082,24 +6911,16 @@
       "Custom element inside 'shadowrootcustomelementregistry' declarative shadow root should use document's registry as attachShadow default registry"
     ]
   },
-  "custom-elements/registries/ShadowRoot-innerHTML.html": {
-    "pass": [],
-    "fail": [
-      "innerHTML on a connected shadow root should be able to create an unknown element",
-      "innerHTML on a connected shadow root should not upgrade a custom element inside a template element",
-      "innerHTML on a connected shadow root should use the associated scoped registry",
-      "innerHTML on a shadow root should use the scoped registry"
-    ]
-  },
+  "custom-elements/registries/ShadowRoot-innerHTML.html": 4,
   "custom-elements/registries/template.window.js": {
     "pass": [
-      "Custom element upgrades inside a declarative shadow root parsed via template.setHTMLUnsafe()"
+      "A declarative shadow root gets its default registry from its node document",
+      "Custom element upgrades inside a declarative shadow root parsed via template.setHTMLUnsafe()",
+      "Serializing a global registry ShadowRoot with a global registry host (document)",
+      "Serializing a null registry ShadowRoot with a null registry host (document)"
     ],
     "fail": [
-      "A declarative shadow root gets its default registry from its node document",
-      "Serializing a global registry ShadowRoot with a global registry host (document)",
       "Serializing a null registry ShadowRoot with a global registry host (document)",
-      "Serializing a null registry ShadowRoot with a null registry host (document)",
       "Serializing a null registry ShadowRoot with a scoped registry host (document)",
       "Serializing a scoped registry ShadowRoot with a global registry host (document)",
       "Serializing a scoped registry ShadowRoot with a null registry host (document)",
@@ -7195,19 +7016,8 @@
     ]
   },
   "custom-elements/upgrading/Document-importNode-customized-builtins.html": 2,
-  "custom-elements/upgrading/Document-importNode.html": {
-    "pass": [],
-    "fail": [
-      "autonomous: document.importNode() should import \"undefined\" custom elements successfully",
-      "autonomous: document.importNode() should import custom elements successfully"
-    ]
-  },
-  "custom-elements/upgrading/Node-cloneNode-customized-builtins.html": {
-    "pass": [],
-    "fail": [
-      "Node.prototype.cloneNode(false) must be able to clone as a customized built-in element when it has an inconsistent \"is\" attribute"
-    ]
-  },
+  "custom-elements/upgrading/Document-importNode.html": 2,
+  "custom-elements/upgrading/Node-cloneNode-customized-builtins.html": 1,
   "custom-elements/upgrading/Node-cloneNode.html": 10,
   "custom-elements/upgrading/upgrade-custom-element-error-event.html": {
     "pass": [],
