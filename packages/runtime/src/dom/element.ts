@@ -2016,7 +2016,7 @@ export class Element extends Node {
     if (previous === attribute) {
       return attribute;
     }
-    if (previous === null && attribute.namespaceURI !== null) {
+    if (attribute.namespaceURI !== null && previous?.name !== attribute.name) {
       attrForElement(this, attribute.name);
     }
     const key = attributeNodeKey(attribute.namespaceURI, attribute.localName);

@@ -124,6 +124,21 @@ it("keeps an unread attribute before a namespaced Attr with the same name", () =
   expect(element.getAttributeNS("urn:other", "key")).toBe("second");
 });
 
+it("keeps an unread plain attribute when a namespaced replacement drops its prefix", () => {
+  const { document } = new Window();
+  const element = document.createElement("div");
+  element.setAttribute("key", "original");
+  element.setAttributeNS("urn:other", "x:key", "old");
+  const replacement = document.createAttributeNS("urn:other", "key");
+  replacement.value = "new";
+  const previous = element.attributes.setNamedItemNS(replacement);
+  expect(previous?.name).toBe("x:key");
+  expect(previous?.ownerElement).toBeNull();
+  expect(element.getAttributeNS(null, "key")).toBe("original");
+  expect(element.getAttributeNodeNS("urn:other", "key")).toBe(replacement);
+  expect(element.getAttributeNS("urn:other", "key")).toBe("new");
+});
+
 it("keeps one live NamedNodeMap and children collection per node", () => {
   const window = new Window();
   const document = window.document;
