@@ -1625,7 +1625,6 @@ for (const name of SHARED_HTML_ELEMENT_MEMBERS) {
 
 export function defineHTMLElementForwarders(prototype: object, names: readonly string[]): void {
   beginPrototypeSetup(prototype);
-  const descriptors: PropertyDescriptorMap = {};
   for (const name of names) {
     const descriptor =
       sharedHTMLElementMembers.get(name) ??
@@ -1634,16 +1633,16 @@ export function defineHTMLElementForwarders(prototype: object, names: readonly s
       throw new Error(`Missing HTMLElement prototype member: ${name}`);
     }
     if ("value" in descriptor && typeof descriptor.value === "function") {
-      descriptors[name] = {
+      Object.defineProperty(prototype, name, {
         configurable: true,
         enumerable: descriptor.enumerable,
         writable: descriptor.writable,
         value(this: HTMLElement, ...args: unknown[]): unknown {
           return descriptor.value.apply(this, args);
         }
-      };
+      });
     } else {
-      descriptors[name] = {
+      Object.defineProperty(prototype, name, {
         configurable: true,
         enumerable: descriptor.enumerable,
         get: descriptor.get
@@ -1656,10 +1655,9 @@ export function defineHTMLElementForwarders(prototype: object, names: readonly s
               descriptor.set?.call(this, value);
             }
           : undefined
-      };
+      });
     }
   }
-  Object.defineProperties(prototype, descriptors);
 }
 
 // The task that fires a details element's queued toggle event (HTML "details toggle task

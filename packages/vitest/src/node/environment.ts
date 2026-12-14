@@ -894,12 +894,6 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
     return cached;
   }
   const eventHandlerKeys: string[] = [];
-  const seenEventKeys = new Set<string>([
-    "addEventListener",
-    "removeEventListener",
-    "dispatchEvent",
-    "_invoke"
-  ]);
   const accessors = new Set<string>();
   const seenDescriptor = new Set<string>();
   for (let proto: object | null = rootProto; proto; proto = Object.getPrototypeOf(proto)) {
@@ -914,8 +908,7 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
       }
       if (!("value" in descriptor)) {
         accessors.add(key);
-        if (key.startsWith("on") && descriptor.get && descriptor.set && !seenEventKeys.has(key)) {
-          seenEventKeys.add(key);
+        if (key.startsWith("on") && descriptor.get && descriptor.set) {
           eventHandlerKeys.push(key);
         }
       }
@@ -1015,17 +1008,12 @@ function populateWindowGlobals(
     }
     keys.add(key);
   };
-  for (const key of additionalKeys) {
-    consider(key);
-  }
-  for (const key of listed) {
-    consider(key);
-  }
-  for (const key of Object.getOwnPropertyNames(window)) {
-    consider(key);
-  }
+  // Each realm walks hundreds of names before V8 can optimize away iterator results.
+  additionalKeys.forEach(consider);
+  listed.forEach(consider);
+  Object.getOwnPropertyNames(window).forEach(consider);
 
-  for (const key of keys as Set<string>) {
+  (keys as Set<string>).forEach((key) => {
     // Every accessor but document's goes on the global live, without running its getter
     // (pageXOffset and length would run a scroll read and a query in every test file):
     // only a function is captured, and the window's accessors that return functions are
@@ -1051,7 +1039,7 @@ function populateWindowGlobals(
             ? capturedValueAccessor(win, key, value)
             : windowValueAccessor(win, key)
     );
-  }
+  });
 
   // The same accessor and state register uses, so the two can take turns on one global.
   rt.installUnforgeableLocation(global, window);

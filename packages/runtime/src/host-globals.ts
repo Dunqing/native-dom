@@ -55,8 +55,6 @@ export const hostLazyGlobalNames: ReadonlySet<string> = new Set([
 
 type HostGlobalWindow = { location: { href: string } };
 
-const lazyHostGetters = new Set<unknown>();
-
 function lazyHostDescriptor(
   name: string,
   create: (window: HostGlobalWindow) => unknown
@@ -74,7 +72,6 @@ function lazyHostDescriptor(
     define(this, value);
     return value;
   };
-  lazyHostGetters.add(get);
   return {
     configurable: true,
     enumerable: true,
@@ -113,6 +110,9 @@ export const windowLazyHostProperties: PropertyDescriptorMap = {
  * global can leave the host's property as it is.
  */
 export function isUntouchedHostGlobal(window: object, name: string): boolean {
-  const getter = Object.getOwnPropertyDescriptor(window, name)?.get;
-  return getter !== undefined && lazyHostGetters.has(getter);
+  // Setup checks every window key. Only the lazy properties need a descriptor lookup.
+  return (
+    Object.hasOwn(windowLazyHostProperties, name) &&
+    Object.getOwnPropertyDescriptor(window, name)?.get === windowLazyHostProperties[name]!.get
+  );
 }
