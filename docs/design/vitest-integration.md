@@ -94,7 +94,10 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   another directory, pre-bundled, or resolves to another file under the client's conditions
   and main fields than under Node's (`node`, `import`, `module-sync` and the `--conditions`
   Vitest gives its workers). It reads `package.json` files, not imports, and caches per
-  package. Vitest, Vite and pre-bundled files stay in Node, and so do CommonJS
+  package. The pattern skips the installed native-dom environment entries and browser
+  client files. The environment loads in Node and the plugin explicitly inlines the client.
+  Checking either would walk Vitest's peer dependencies before the first test.
+  Vitest, Vite and pre-bundled files stay in Node, and so do CommonJS
   files: an inlined CommonJS module still loads its dependencies with Node's `require()`, so
   inlining it only evaluates it again for every test file. The first version inlined VueUse's
   `@vue/test-utils`, which Vitest's conditions resolve to its CommonJS build: 1.6 MB per file,

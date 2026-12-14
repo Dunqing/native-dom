@@ -41,6 +41,12 @@ type PackageJson = {
 // Vitest's own packages and Vite stay in Node: this package inlines what it needs of them.
 const neverInlined = /\/node_modules\/(vitest|vite|@vitest\/[^/]+)\//;
 
+// The environment loads in Node. The plugin already inlines its browser client explicitly.
+// Walking either entry's dependencies would scan Vitest's peer graph before the first test.
+const environmentEntry =
+  /\/node_modules\/(?:vitest-environment-native-dom|@native-dom\/vitest)\/dist\/index\.js$/;
+export const browserClient = /\/@native-dom\/vitest\/dist\/browser\//;
+
 function readPackage(dir: string): PackageJson | undefined {
   try {
     return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as PackageJson;
@@ -127,6 +133,7 @@ export class DependencyCopiesPattern extends RegExp {
     if (!differences || !id.includes("/node_modules/") || neverInlined.test(id)) return false;
     if (id.startsWith(differences.cacheDir)) return false;
     const file = id.replace(/[?#].*$/, "");
+    if (environmentEntry.test(file) || browserClient.test(file)) return false;
     // Only ES modules: an inlined CommonJS module still loads its dependencies with Node's
     // require(), so inlining it would load it again for every file and leave the second copy
     // (@vue/test-utils' CommonJS build, which Vitest's conditions pick).

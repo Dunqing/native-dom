@@ -9,6 +9,7 @@ import { checkBrowserLayout } from "./layout-check.js";
 import { fileCommands } from "./commands/files.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
 import {
+  browserClient,
   DependencyCopiesPattern,
   packageName,
   type ResolveDifferences
@@ -31,11 +32,7 @@ const ownModule = (name: string) => {
 // Packages that import `vitest/browser` (and so need the alias) run through
 // Vite instead of Node. Testing Library stays in Node, loaded once per worker:
 // inlining it cost Vuetify's suite about 1 s of wall time.
-const inlineDependencies = [
-  /\/@native-dom\/vitest\/dist\/browser\//,
-  /\/@vitest\/browser/,
-  /\/vitest-browser-/
-];
+const inlineDependencies = [browserClient, /\/@vitest\/browser/, /\/vitest-browser-/];
 
 // This package's own directory: dist when built, src in this repo's tests. Vite serves the setup
 // files, the environment and the client modules from it.

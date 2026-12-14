@@ -111,6 +111,17 @@ describe("DependencyCopiesPattern", () => {
     expect(copies.test("/project/node_modules/@vitest/browser/dist/index.js")).toBe(false);
   });
 
+  it("keeps the environment and browser client out of the dependency check", () => {
+    const copies = pattern({ alias: [{ find: "aliased" }] });
+    for (const name of ["vitest-environment-native-dom", "@native-dom/vitest"]) {
+      // Give the package a peer that would normally make the pattern inline it.
+      cpSync(join(modules, "uses-aliased"), join(modules, name), { recursive: true });
+      expect(copies.test(join(modules, name, "dist/index.js") + "?v=1")).toBe(false);
+    }
+    expect(copies.test(join(modules, "@native-dom/vitest/dist/browser/setup.js"))).toBe(false);
+    expect(copies.test(join(modules, "@native-dom/vitest/dist/reset.js"))).toBe(true);
+  });
+
   it("matches nothing before it is configured", () => {
     expect(new DependencyCopiesPattern().test(file("uses-aliased"))).toBe(false);
   });
