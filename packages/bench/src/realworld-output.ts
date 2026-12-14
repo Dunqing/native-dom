@@ -109,8 +109,13 @@ export function failedVitestTests(output: string): string[] {
 export function failedJestTests(output: string): string[] {
   const failed = new Set<string>();
   let file = "";
-  for (const line of stripVTControlCharacters(output).split("\n")) {
-    const fileMatch = /^FAIL +(\S+)/.exec(line);
+  for (const line of stripVTControlCharacters(output).split(/\r?\n/)) {
+    // Jest repeats failures without project names in the final summary.
+    // Keep the original project and path, dropping timing and heap details.
+    if (line === "Summary of all failing tests" && failed.size > 0) {
+      break;
+    }
+    const fileMatch = /^FAIL +(.+?)(?: \([^)]+\))?$/.exec(line);
     if (fileMatch) {
       file = fileMatch[1];
       continue;

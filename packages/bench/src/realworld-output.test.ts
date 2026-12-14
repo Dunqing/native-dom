@@ -74,6 +74,27 @@ describe("colored test failures", () => {
     const output = "\u001b[7mFAIL\u001b[27m src/a.test.ts\n  \u001b[31m●\u001b[39m menu › opens";
     expect(failedJestTests(output)).toEqual(["src/a.test.ts > menu > opens"]);
   });
+
+  it.each(["\n", "\r\n"])(
+    "counts a Jest failure once when the summary omits the project name (%j)",
+    (newline) => {
+      const output = [
+        "FAIL Web src/a.test.ts",
+        "  ● menu › opens",
+        "FAIL Web src/b.test.ts (6.2 s)",
+        "  ● menu › opens",
+        "Summary of all failing tests",
+        "FAIL src/a.test.ts",
+        "  ● menu › opens",
+        "FAIL src/b.test.ts (6.2 s)",
+        "  ● menu › opens"
+      ].join(newline);
+      expect(failedJestTests(output)).toEqual([
+        "Web src/a.test.ts > menu > opens",
+        "Web src/b.test.ts > menu > opens"
+      ]);
+    }
+  );
 });
 
 describe("splitFailedTests", () => {
