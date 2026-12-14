@@ -32,7 +32,9 @@ The @native-dom/native-core binaries link the Stylo style engine crates (stylo,
 stylo_atoms, stylo_derive, stylo_dom, stylo_malloc_size_of, stylo_static_prefs,
 stylo_traits, version 0.24.0), which are licensed under the Mozilla Public
 License, v. 2.0. Their source code is available at https://github.com/servo/stylo
-and https://crates.io/crates/stylo.
+and https://crates.io/crates/stylo. The source of the modified stylo crate is
+in vendor/stylo-0.24.0 in the corresponding native-dom release at
+https://github.com/Dunqing/native-dom.
 
 -------------------------------------------------------------------------------
 User-agent style sheet (Mozilla Public License 2.0)
