@@ -97,6 +97,7 @@ const additionalWindowGlobalNames = [
   "MessageChannel",
   "MessagePort",
   "OffscreenCanvas",
+  "Path2D",
   "OfflineAudioCompletionEvent",
   "OverconstrainedError",
   "PaymentRequestUpdateEvent",

@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-09T11:04:54.190Z",
+  "generatedAt": "2026-12-14T05:10:20.590Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5071,
-    "expectedFail": 392,
+    "pass": 5069,
+    "expectedFail": 394,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3823,
-        "expectedFail": 197,
+        "pass": 3821,
+        "expectedFail": 199,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 158
+        "count": 159
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -366,15 +366,15 @@
         "count": 11
       },
       {
-        "area": "packages/happy-dom/test/mutation-observer",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 8
-      },
-      {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "runtime-error",
+        "count": 9
+      },
+      {
+        "area": "packages/happy-dom/test/mutation-observer",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
         "count": 8
       },
       {
@@ -626,6 +626,12 @@
         "count": 3
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -669,12 +675,6 @@
       },
       {
         "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 353.77 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 512.765 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1783,25 +1783,31 @@
       "status": "expected-fail",
       "tests": {
         "total": 22,
-        "pass": 20,
-        "expectedFail": 2,
+        "pass": 19,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 3,
       "failureSamples": [
         {
           "fullName": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+          "message": "AssertionError: expected CanvasRenderingContext2D{ …(1) } to be null // Object.is equality"
         },
         {
           "fullName": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'data:image/png;base64,' to be '' // Object.is equality"
+          "message": "AssertionError: expected 'data:image/png;base64,iVBORw0KGgoAAAA…' to be '' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLCanvasElement toBlob() Returns an empty Blob (not implemented yet).",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be an instance of Blob"
         }
       ]
     },
@@ -1826,19 +1832,25 @@
       "status": "expected-fail",
       "tests": {
         "total": 5,
-        "pass": 4,
-        "expectedFail": 1,
+        "pass": 3,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
         {
           "fullName": "OffscreenCanvas getContext() Returns null (not implemented yet).",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+          "message": "AssertionError: expected CanvasRenderingContext2D{ …(1) } to be null // Object.is equality"
+        },
+        {
+          "fullName": "OffscreenCanvas convertToBlob() Returns an empty Blob (not implemented yet).",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "InvalidStateError: No rendering context."
         }
       ]
     },
@@ -5895,7 +5907,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 353.77 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 512.765 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6223,7 +6235,7 @@
       "test": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+      "message": "AssertionError: expected CanvasRenderingContext2D{ …(1) } to be null // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -6231,7 +6243,15 @@
       "test": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'data:image/png;base64,' to be '' // Object.is equality"
+      "message": "AssertionError: expected 'data:image/png;base64,iVBORw0KGgoAAAA…' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement toBlob() Returns an empty Blob (not implemented yet).",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be an instance of Blob"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -6239,7 +6259,15 @@
       "test": "OffscreenCanvas getContext() Returns null (not implemented yet).",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected CanvasRenderingContext2D{ …(9) } to be null // Object.is equality"
+      "message": "AssertionError: expected CanvasRenderingContext2D{ …(1) } to be null // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
+      "test": "OffscreenCanvas convertToBlob() Returns an empty Blob (not implemented yet).",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "InvalidStateError: No rendering context."
     },
     {
       "area": "packages/happy-dom/test/nodes",

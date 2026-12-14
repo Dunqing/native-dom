@@ -58,3 +58,14 @@ it("gives structuredClone's copies the realm's prototypes", () => {
   expect(shared.buffer).toBeInstanceOf(SharedArrayBuffer);
   expect(structuredClone(new DOMRect(1, 2, 3, 4))).toBeInstanceOf(DOMRect);
 });
+
+it("returns canvas values with this realm's prototypes", async () => {
+  const canvas = new OffscreenCanvas(2, 2);
+  const context = canvas.getContext("2d");
+  expect(context.getLineDash()).toBeInstanceOf(Array);
+  expect(context.getImageData(0, 0, 1, 1).data).toBeInstanceOf(Uint8ClampedArray);
+  expect(() => context.fill("invalid")).toThrow(TypeError);
+  const encoding = canvas.convertToBlob();
+  expect(encoding).toBeInstanceOf(Promise);
+  expect(await encoding).toBeInstanceOf(Blob);
+});

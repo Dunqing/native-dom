@@ -404,6 +404,7 @@ export {
   ImageBitmap,
   ImageData,
   OffscreenCanvas,
+  Path2D,
   TextMetrics
 } from "./html/canvas.js";
 export {

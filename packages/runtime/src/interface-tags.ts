@@ -141,6 +141,7 @@ export const taggedInterfaceNames: readonly string[] = [
   "Navigator",
   "NodeIterator",
   "OffscreenCanvas",
+  "Path2D",
   "PerformanceObserverEntryList",
   "Permissions",
   "Plugin",

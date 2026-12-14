@@ -40,7 +40,7 @@ describe("realm mode (Vitest's vm pools)", () => {
       expect(files).toHaveLength(8);
       expect(
         tasks.filter((task) => task.type === "test" && task.result?.state === "pass")
-      ).toHaveLength(12);
+      ).toHaveLength(13);
     });
   }
 

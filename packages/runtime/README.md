@@ -31,6 +31,23 @@ window.close();
 [`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md#native-domruntime-new-windowoptions).
 `close()` stops the window's timers and frees its native style and layout state.
 
+## Canvas 2D
+
+`HTMLCanvasElement` and `OffscreenCanvas` support 2D drawing, `Path2D`, pixel
+readback and image encoding through the optional `@napi-rs/canvas` package.
+Basic shapes and pixel reads skip system font discovery with the pinned backend.
+The first font assignment, text operation or Blob conversion can incur that
+cost. A standard install includes the platform
+binary where available. Without it, drawing has no effect and pixels read as
+transparent black. The same fallback applies when `NAPI_RS_NATIVE_LIBRARY_PATH`
+overrides the native-core binary because both addons read that variable.
+Canvas-to-canvas drawing is supported. Use Chromium for
+WebGL, drawing decoded HTML images and exact browser font rendering.
+
+An untouched HTML canvas with `alpha: false` reads as opaque black in Skia.
+Chromium 153 initially reads transparent black. Both return opaque black
+after `clearRect()` or a resize.
+
 ## Main Exports
 
 - `Window`, `Document`, `DOMParser`, `XMLSerializer`, `Selection`, `Range`.
