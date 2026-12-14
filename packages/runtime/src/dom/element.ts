@@ -253,6 +253,8 @@ export interface ElementRareData {
   shadowRoot: ShadowRoot | null;
   style: CSSStyleDeclaration | null;
   dirtyStyle: boolean;
+  /** The element's slot in its document's pending inline style list, while dirtyStyle. */
+  dirtyStyleSlot: number;
   scrollLeft: number;
   scrollTop: number;
   formOwnerCacheVersion: number;
@@ -270,6 +272,7 @@ function createElementRareData(): ElementRareData {
     shadowRoot: null,
     style: null,
     dirtyStyle: false,
+    dirtyStyleSlot: -1,
     scrollLeft: 0,
     scrollTop: 0,
     formOwnerCacheVersion: -1,
@@ -560,7 +563,7 @@ export class Element extends Node {
     }
     rare.dirtyStyle = false;
     const document = this[NODE_DOCUMENT];
-    document._unnoteDirtyStyleElement(this);
+    document._unnoteDirtyStyleElement(this, rare.dirtyStyleSlot);
     const init = this[PENDING_INIT];
     if (init !== null && init.hasDirtyStyle) {
       init.hasDirtyStyle = false;
@@ -586,7 +589,7 @@ export class Element extends Node {
     }
     if (rare.dirtyStyle) {
       rare.dirtyStyle = false;
-      this[NODE_DOCUMENT]._unnoteDirtyStyleElement(this);
+      this[NODE_DOCUMENT]._unnoteDirtyStyleElement(this, rare.dirtyStyleSlot);
     }
     const style = rare.style;
     return style === null ? null : style._materializePendingCssText();
@@ -1309,7 +1312,7 @@ export class Element extends Node {
     if (deferred) {
       if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
         this.#rare.dirtyStyle = false;
-        document._unnoteDirtyStyleElement(this);
+        document._unnoteDirtyStyleElement(this, this.#rare.dirtyStyleSlot);
       }
       setPendingElementAttribute(this, normalizedName, stringValue);
       if (specialSet && normalizedName === "style") {
@@ -1579,7 +1582,7 @@ export class Element extends Node {
         const rare = (this.#rare ??= createElementRareData());
         if (!rare.dirtyStyle) {
           rare.dirtyStyle = true;
-          document._noteDirtyStyleElement(this);
+          rare.dirtyStyleSlot = document._noteDirtyStyleElement(this);
         }
         document._bumpMutationVersion(connected, false);
         runAttributeChangeSteps(this, "style");
@@ -1608,7 +1611,7 @@ export class Element extends Node {
     }
     if (this.#rare?.dirtyStyle) {
       this.#rare.dirtyStyle = false;
-      document._unnoteDirtyStyleElement(this);
+      document._unnoteDirtyStyleElement(this, this.#rare.dirtyStyleSlot);
     }
     if (runtimeStats.enabled) {
       recordNativeCall("setAttribute");
@@ -1709,7 +1712,7 @@ export class Element extends Node {
     const rare = (this.#rare ??= createElementRareData());
     if (!rare.dirtyStyle) {
       rare.dirtyStyle = true;
-      document._noteDirtyStyleElement(this);
+      rare.dirtyStyleSlot = document._noteDirtyStyleElement(this);
     }
     document._bumpMutationVersion(connected, false);
     runAttributeChangeSteps(this, "style");
@@ -1750,7 +1753,7 @@ export class Element extends Node {
     const document = this[NODE_DOCUMENT];
     if (this.#rare?.dirtyStyle) {
       this.#rare.dirtyStyle = false;
-      document._unnoteDirtyStyleElement(this);
+      document._unnoteDirtyStyleElement(this, this.#rare.dirtyStyleSlot);
     }
     if (runtimeStats.enabled) {
       recordOperation("setAttribute");
@@ -2313,7 +2316,7 @@ export class Element extends Node {
     }
     if (normalizedName === "style" && this.#rare?.dirtyStyle) {
       this.#rare.dirtyStyle = false;
-      document._unnoteDirtyStyleElement(this);
+      document._unnoteDirtyStyleElement(this, this.#rare.dirtyStyleSlot);
     }
     if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
       if (!hasObservers && !customElementReacts && !hasAttributeOf(this, normalizedName)) {

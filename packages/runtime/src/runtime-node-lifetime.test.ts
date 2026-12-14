@@ -92,6 +92,28 @@ describe("node lifetime", () => {
     expect(reclaim()).toBeGreaterThanOrEqual(6);
   });
 
+  it("lets go of a removed element whose inline style already synced", async () => {
+    const { document, host } = setup();
+    const pending = document.createElement("div");
+    document.body.append(pending);
+    // Not the element noted last, and removed by a path that doesn't flush pending styles.
+    function removeSynced(): WeakRef<Element> {
+      const synced = document.createElement("div");
+      host.append(synced);
+      synced.style.color = "red";
+      pending.style.color = "blue";
+      expect(synced.getAttribute("style")).toBe("color: red;");
+      host.textContent = "";
+      return new WeakRef(synced);
+    }
+    const removed = removeSynced();
+    expect(document._hasDirtyStyles()).toBe(true);
+    document._sweepDetachedWrappers();
+    await collect();
+    expect(removed.deref()).toBeUndefined();
+    expect(pending.getAttribute("style")).toBe("color: blue;");
+  });
+
   it("keeps only its own pin group's trees for a list held through a query loop", async () => {
     const { host, reclaim } = setup();
     const trees = Array.from({ length: 200 }, (_, n) => `<p><b data-n=${n}></b></p>`).join("");

@@ -358,8 +358,9 @@ export class Document extends Node {
    * Elements whose inline `style` declarations haven't serialized to the `style` attribute
    * yet, the first `#dirtyStyleCount` slots. A plain array reused across flushes: a Set's
    * delete and clear allocate a new table, which a style write per layout read paid each
-   * time. An element that synced on its own can stay listed until the next flush, which
-   * skips it (its dirtyStyle flag is off).
+   * time. An element that syncs on its own empties its slot (it keeps the index), so the
+   * list holds only elements with a write still pending, which a removed element that
+   * synced no longer has.
    */
   #dirtyStyleElements: (Element | undefined)[] | null = null;
   #dirtyStyleCount = 0;
@@ -2060,20 +2061,27 @@ export class Document extends Node {
     this.#syncSelectorFocus(":focus");
   }
 
-  _noteDirtyStyleElement(element: Element): void {
-    (this.#dirtyStyleElements ??= [])[this.#dirtyStyleCount++] = element;
+  /** Lists `element` and returns its slot, for `_unnoteDirtyStyleElement`. */
+  _noteDirtyStyleElement(element: Element): number {
+    const slot = this.#dirtyStyleCount++;
+    (this.#dirtyStyleElements ??= [])[slot] = element;
     if (this.#dirtyStyleCount > 256) {
       this._flushDirtyStyles();
     }
+    return slot;
   }
 
-  _unnoteDirtyStyleElement(element: Element): void {
-    // The common case, the element noted last; any other stays until the next flush.
-    const last = this.#dirtyStyleCount - 1;
+  _unnoteDirtyStyleElement(element: Element, slot: number): void {
     const dirty = this.#dirtyStyleElements;
-    if (last >= 0 && dirty !== null && dirty[last] === element) {
-      dirty[last] = undefined;
-      this.#dirtyStyleCount = last;
+    // The slot may have been flushed and reused since (or the element adopted from here).
+    if (dirty === null || slot < 0 || slot >= this.#dirtyStyleCount || dirty[slot] !== element) {
+      return;
+    }
+    dirty[slot] = undefined;
+    // Only the last slot shrinks the list: a flush in progress has emptied the slots below
+    // its index, and the list must not shrink past them while it runs.
+    if (slot === this.#dirtyStyleCount - 1) {
+      this.#dirtyStyleCount = slot;
     }
   }
 
