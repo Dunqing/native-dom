@@ -406,6 +406,12 @@ keeps out instead:
   and the top level by about 0.6 ms (t545, against 59b7b5d, release binding with
   layout); creating and using one element of each tag afterwards allocates no more.
   Own keys, their order and descriptors are the same either way.
+- **Temporary descriptors during setup.** HTML forwarders go on their prototypes
+  directly. Each SVG constant uses one descriptor for the constructor and prototype.
+  Both targets receive their own properties. Window setup checks the lazy host
+  property table before asking for a descriptor and uses `forEach` on the large
+  global key lists. In fresh realms V8 still allocates iterator results in these loops.
+  The getters and setters themselves remain local to the realm.
 
 ## Garbage collection
 

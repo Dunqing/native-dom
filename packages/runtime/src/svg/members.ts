@@ -617,15 +617,15 @@ export function defineSVGConstants(
   constants: Record<string, number>
 ): void {
   beginPrototypeSetup(constructor.prototype);
-  for (const target of [constructor, constructor.prototype]) {
-    for (const [name, value] of Object.entries(constants)) {
-      Object.defineProperty(target, name, {
-        configurable: false,
-        enumerable: true,
-        writable: false,
-        value
-      });
-    }
+  for (const name of Object.keys(constants)) {
+    const descriptor = {
+      configurable: false,
+      enumerable: true,
+      writable: false,
+      value: constants[name]
+    };
+    Object.defineProperty(constructor, name, descriptor);
+    Object.defineProperty(constructor.prototype, name, descriptor);
   }
 }
 
@@ -649,10 +649,12 @@ export function installSVGElementAccessors(
     );
   }
   const enumerableDescriptors = new Map<string, PropertyDescriptor>();
-  for (const [name, members] of Object.entries(SVG_INTERFACE_MEMBERS)) {
+  for (const name of Object.keys(SVG_INTERFACE_MEMBERS)) {
+    const members = SVG_INTERFACE_MEMBERS[name]!;
     const prototype = interfaces[name].prototype;
     beginPrototypeSetup(prototype);
-    for (const member of members) {
+    for (let index = 0; index < members.length; index++) {
+      const member = members[index]!;
       let descriptor = enumerableDescriptors.get(member);
       if (descriptor === undefined) {
         const raw = Object.getOwnPropertyDescriptor(holder, member);
@@ -667,10 +669,10 @@ export function installSVGElementAccessors(
       }
     }
   }
-  for (const [name, constants] of Object.entries(SVG_CONSTANTS)) {
+  for (const name of Object.keys(SVG_CONSTANTS)) {
     const constructor = interfaces[name];
     if (constructor) {
-      defineSVGConstants(constructor, constants);
+      defineSVGConstants(constructor, SVG_CONSTANTS[name]!);
     }
   }
 }

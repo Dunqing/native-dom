@@ -15,3 +15,20 @@ it("wraps parser-created SVG elements with SVG classes", () => {
   expect(path?.constructor.name).toBe("SVGPathElement");
   expect(unknown?.constructor.name).toBe("SVGElement");
 });
+
+it("exposes the same read-only SVG constants on the interface and its prototype", () => {
+  const window = new Window();
+  try {
+    const blend = window.SVGFEBlendElement;
+    for (const target of [blend, blend.prototype]) {
+      expect(Object.getOwnPropertyDescriptor(target, "SVG_FEBLEND_MODE_NORMAL")).toEqual({
+        configurable: false,
+        enumerable: true,
+        writable: false,
+        value: 1
+      });
+    }
+  } finally {
+    window.close();
+  }
+});
