@@ -427,8 +427,8 @@ optimized the loop. Commit `0232f4362` illustrates three ways to reduce that wor
   Vitest's list once per worker, in installation order. Each window still
   contributes its own keys. Teardown deletes every installed key, so it only
   needs descriptors for existing host properties. When setup replaces a key
-  twice (event methods and the tester's `frameElement`), the installed keys
-  distinguish the first replacement from the original host property.
+  twice, as it does for `dispatchEvent`, it checks the installed keys so it
+  doesn't save the first replacement as the original host property.
 - **Measure the specific loop.** In `populateWindowGlobals`, profiling showed
   that `for...of` allocated iterator results when walking large arrays and sets.
   These loops visit every key, so `forEach` worked here. Keep early exits and
