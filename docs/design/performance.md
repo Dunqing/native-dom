@@ -423,6 +423,12 @@ optimized the loop. Commit `0232f4362` illustrates three ways to reduce that wor
   constant, pass one descriptor to both `defineProperty` calls. Preserve key order,
   descriptor flags and aliases. Keep prototypes and accessor functions local to
   each realm so a test can patch them without affecting another file.
+- **Share names only.** The Vitest environment merges its extra names with
+  Vitest's list once per worker, in installation order. Each window still
+  contributes its own keys. Teardown deletes every installed key, so it only
+  needs descriptors for existing host properties. When setup replaces a key
+  twice (event methods and the tester's `frameElement`), the installed keys
+  distinguish the first replacement from the original host property.
 - **Measure the specific loop.** In `populateWindowGlobals`, profiling showed
   that `for...of` allocated iterator results when walking large arrays and sets.
   These loops visit every key, so `forEach` worked here. Keep early exits and

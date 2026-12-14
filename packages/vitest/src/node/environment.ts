@@ -616,7 +616,7 @@ export const environment: Environment = {
       // Uncaught errors fail the test, as under jsdom and happy-dom.
       uncaughtErrors: "host"
     } as WindowOptions);
-    // The descriptors of the globals setup replaces, which teardown restores.
+    // The installed keys tell teardown what to delete. Only existing globals need restoring.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
     let installed: ReturnType<typeof installWindowGlobals>;
     const testerFrame = browserModeFlag(options, "testerFrame");
@@ -730,7 +730,7 @@ function installTesterGlobals(
     }
   });
   defineProperty(global, "top", { configurable: true, enumerable: true, get: parent });
-  captureOriginal(global, "frameElement", originals);
+  if (!keys.has("frameElement")) captureOriginal(global, "frameElement", originals);
   keys.add("frameElement");
   defineProperty(global, "frameElement", {
     configurable: true,
@@ -935,14 +935,13 @@ export function installWindowGlobals(
   }
 
   const installEventTargetStart = mark(profile);
-  for (const key of installGlobalEventTarget(
+  installGlobalEventTarget(
     global as Record<string, unknown>,
     window,
+    keys,
     originals,
     options.testerFrame
-  )) {
-    keys.add(key);
-  }
+  );
   profileRecord(profile, "installEventTargetMs", installEventTargetStart);
   const restoreNamedProperties = window._installNamedPropertiesObject(global);
   return { keys, hostCompatKeyCount: hostCompatValues.size, restoreNamedProperties };
@@ -995,14 +994,16 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
 function installGlobalEventTarget(
   global: Record<string, unknown>,
   window: Window,
+  keys: Set<string | symbol>,
   originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined,
   testerFrame = false
-): readonly string[] {
+): void {
   const target = window as unknown as Record<string, unknown>;
-  const keys = ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"];
 
-  for (const key of keys) {
-    captureOriginal(global, key, originals);
+  for (const key of ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"]) {
+    // A forwarding accessor installed above isn't the original global.
+    if (!keys.has(key)) captureOriginal(global, key, originals);
+    keys.add(key);
     const value = target[key];
     // Expose the tester global as target, currentTarget and listener this.
     // Registration still uses the Window's shared listener lists.
@@ -1024,7 +1025,6 @@ function installGlobalEventTarget(
     if (Object.hasOwn(global, key)) {
       continue;
     }
-    captureOriginal(global, key, originals);
     Object.defineProperty(global, key, {
       configurable: true,
       enumerable: true,
@@ -1033,10 +1033,8 @@ function installGlobalEventTarget(
         target[key] = value;
       }
     });
-    keys.push(key);
+    keys.add(key);
   }
-
-  return keys;
 }
 
 // Vitest's populateGlobal, without its reads of the globals it replaces: reading
@@ -1056,16 +1054,12 @@ function populateWindowGlobals(
   originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
 ): Set<string | symbol> {
   const win = window as unknown as Record<string, unknown>;
-  const listed = vitestWindowKeys();
-  const extra = additionalKeysSet();
+  const listed = listedWindowKeys();
   const protoAccessors = windowProtoMetadata(window).accessors;
   const keys = new Set<string | symbol>();
   const consider = (key: string): void => {
     // location is installed below as an unforgeable accessor.
-    if (keys.has(key) || windowSelfKeySet.has(key) || key === "location") {
-      return;
-    }
-    if (key in global && !extra.has(key) && !listed.has(key)) {
+    if (windowSelfKeySet.has(key) || key === "location") {
       return;
     }
     if (keysLeftOff.has(key)) {
@@ -1087,9 +1081,10 @@ function populateWindowGlobals(
     keys.add(key);
   };
   // Each realm walks hundreds of names before V8 can optimize away iterator results.
-  additionalKeys.forEach(consider);
   listed.forEach(consider);
-  Object.getOwnPropertyNames(window).forEach(consider);
+  Object.getOwnPropertyNames(window).forEach((key) => {
+    if (!listed.has(key) && !(key in global)) consider(key);
+  });
 
   (keys as Set<string>).forEach((key) => {
     // Every accessor but document's goes on the global live, without running its getter
@@ -1160,7 +1155,7 @@ function hasSameOwnValue(window: object, global: object, key: string): boolean {
   if (rt.hostLazyGlobalNames.has(key)) {
     return false;
   }
-  if (!Object.hasOwn(window, key) || !Object.hasOwn(global, key)) {
+  if (!Object.hasOwn(global, key) || !Object.hasOwn(window, key)) {
     return false;
   }
   const own = Object.getOwnPropertyDescriptor(window, key);
@@ -1301,10 +1296,6 @@ const undiciGlobalOrigin = Symbol.for("undici.globalOrigin.1");
 
 const windowSelfKeys = ["window", "self", "top", "parent"];
 const windowSelfKeySet = new Set(windowSelfKeys);
-let cachedAdditionalKeysSet: ReadonlySet<string> | undefined;
-function additionalKeysSet(): ReadonlySet<string> {
-  return (cachedAdditionalKeysSet ??= new Set(additionalKeys));
-}
 // Window members the environment leaves off the global, as Vitest's jsdom environment
 // does: React and VueUse report errors through a global reportError when there is one,
 // which would fail the test (docs/design/defaults.md). Other callers of
@@ -1316,25 +1307,28 @@ const noKeys: ReadonlySet<string> = new Set();
 // fixed when the window is made.
 const unforgeableValueKeys = new Set(["document"]);
 
-let vitestWindowKeyList: ReadonlySet<string> | undefined;
+let listedKeys: ReadonlySet<string> | undefined;
 
 /**
- * Vitest's list of window keys, which it doesn't export: populateGlobal on an
+ * The names that can override host globals, in installation order. Only the names
+ * are shared across realms. Vitest doesn't export its list: populateGlobal on an
  * empty window and a global that has nothing installs exactly those (and the
  * self keys). The global is a Proxy that drops what populateGlobal defines.
  */
-function vitestWindowKeys(): ReadonlySet<string> {
-  if (!vitestWindowKeyList) {
+function listedWindowKeys(): ReadonlySet<string> {
+  if (!listedKeys) {
     const sink = new Proxy(
       {},
       { defineProperty: () => true, get: () => undefined, has: () => false, set: () => true }
     );
     const { keys } = populateGlobal(sink, {});
-    vitestWindowKeyList = new Set(
-      [...keys].filter((key) => typeof key === "string" && !windowSelfKeys.includes(key))
-    );
+    const names = new Set(additionalKeys);
+    for (const key of keys) {
+      if (typeof key === "string") names.add(key);
+    }
+    listedKeys = names;
   }
-  return vitestWindowKeyList;
+  return listedKeys;
 }
 
 function isClassLikeName(name: string): boolean {
@@ -1360,8 +1354,7 @@ function isWindowAccessor(
 }
 
 /**
- * Records `key`'s descriptor on `global`, or that it had none, the first time setup
- * replaces it. Node's
+ * Records an existing descriptor before setup first replaces a global. Node's
  * lazy globals are not read, as that loads their module: teardown, which Vitest runs
  * only as the worker stops, deletes them instead.
  */
@@ -1373,7 +1366,8 @@ function captureOriginal(
   if (!originals || originals.has(key) || rt.hostLazyGlobalNames.has(key as string)) {
     return;
   }
-  originals.set(key, Object.getOwnPropertyDescriptor(global, key));
+  const descriptor = Object.getOwnPropertyDescriptor(global, key);
+  if (descriptor) originals.set(key, descriptor);
 }
 
 type ProfileTiming =

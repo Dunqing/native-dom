@@ -687,6 +687,26 @@ describe("native-dom Vitest environment", () => {
     } finally {
       await teardown();
     }
+    expect(Object.hasOwn(global, "addEventListener")).toBe(false);
+    expect(Object.hasOwn(global, "dispatchEvent")).toBe(false);
+  });
+
+  it("restores the host descriptors when tester setup replaces a global twice", async () => {
+    const global = Object.create(globalThis) as typeof globalThis;
+    const original = { configurable: true, enumerable: true, get: () => null, set: undefined };
+    Object.defineProperty(global, "frameElement", original);
+    Object.defineProperty(global, "dispatchEvent", original);
+    const result = await environment.setup(global, {
+      "@native-dom/vitest/browser": { testerFrame: true }
+    });
+    try {
+      expect(global.frameElement).toBeInstanceOf(global.HTMLIFrameElement);
+      expect(typeof global.dispatchEvent).toBe("function");
+    } finally {
+      await result.teardown(global);
+    }
+    expect(Object.getOwnPropertyDescriptor(global, "frameElement")).toEqual(original);
+    expect(Object.getOwnPropertyDescriptor(global, "dispatchEvent")).toEqual(original);
   });
 
   it("installs the window's accessors on the global without running their getters", async () => {
