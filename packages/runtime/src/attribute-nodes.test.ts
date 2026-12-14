@@ -110,6 +110,20 @@ it("supports Attr nodes and NamedNodeMap mutations", () => {
   expect(clone.value).toBe("dialog");
 });
 
+it("keeps an unread attribute before a namespaced Attr with the same name", () => {
+  const { document } = new Window();
+  const element = document.createElement("div");
+  element.setAttribute("key", "first");
+  const second = document.createAttributeNS("urn:other", "key");
+  second.value = "second";
+  const attributes = element.attributes;
+  expect(attributes.setNamedItem(second)).toBeNull();
+  expect(attributes.getNamedItem("key")?.value).toBe("first");
+  expect(attributes.getNamedItemNS("urn:other", "key")).toBe(second);
+  expect(element.getAttribute("key")).toBe("first");
+  expect(element.getAttributeNS("urn:other", "key")).toBe("second");
+});
+
 it("keeps one live NamedNodeMap and children collection per node", () => {
   const window = new Window();
   const document = window.document;
