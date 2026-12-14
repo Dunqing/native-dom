@@ -722,12 +722,14 @@ operations became own properties.
 
 ## One Blob
 
-Chromium has one `Blob` and one `File`. The window's extend Node's: Node converts the
-parts as Chromium does, Node APIs that take Blobs and Files take them, and a File's `name`
-and `lastModified` stay Node's prototype getters, so `toEqual` and inspect treat it as
-Node's File (a File with own data properties broke React Hook Form's `toEqual` on two
-Files). The cost is that `Object.getPrototypeOf(File)` is Node's `File`, not the window's
-`Blob`, so a patch to the window's `Blob.prototype` doesn't reach Files.
+The window's `Blob` and `File` extend Node's classes. Node converts the parts as
+Chromium does, Node APIs accept the instances, and `name` and `lastModified` stay
+on the prototype. The window constructors make Node's internal symbols
+non-enumerable. Otherwise object spread and deep comparisons expose private state,
+including the timestamps that made React Hook Form's `toEqual` fail on two files
+created milliseconds apart. The symbols remain visible to reflection.
+`Object.getPrototypeOf(File)` is Node's `File`, so a patch to the window's
+`Blob.prototype` doesn't reach Files.
 
 Node still hands out its own: `Response` and `Request` (Node's) return Node's Blob from
 `blob()`, and `formData()` and Node's `File` constructor give Node's File. So the window's
@@ -739,8 +741,8 @@ Vitest environment already did; the Jest environment and `register()` since t488
 test's own Blobs are the window's. Wrapping Node's `Response` to return the window's Blob
 was not done: it would also have to cover `fetch()` results, `clone()` and the static
 methods, which undici builds, so `blob().constructor` is still Node's Blob and
-`toStrictEqual` against a window Blob fails. Node's structured clone turns any File into a
-plain Blob; Chromium keeps the File.
+`toStrictEqual` against a window Blob fails. Structured cloning a File returns a Blob in Node
+22.24 and a File in Node 24.19, Node 26.15 and Chromium.
 
 ## Local PCM media
 

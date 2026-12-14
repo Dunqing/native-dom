@@ -19,6 +19,11 @@ export class Blob extends HostBlob {
     return this === Blob ? value instanceof HostBlob : ordinaryHasInstance(this, value);
   }
 
+  constructor(...args: ConstructorParameters<typeof HostBlob>) {
+    super(...args);
+    hideHostState(this);
+  }
+
   slice(start?: number, end?: number, contentType?: string): Blob {
     return sliceBlob(this, start, end, contentType);
   }
@@ -53,6 +58,7 @@ export class File extends HostFile {
       lastModified: lastModified === undefined ? undefined : toLongLong(lastModified),
       type
     });
+    hideHostState(this);
   }
 
   get webkitRelativePath(): string {
@@ -61,6 +67,15 @@ export class File extends HostFile {
 
   slice(start?: number, end?: number, contentType?: string): Blob {
     return sliceBlob(this, start, end, contentType);
+  }
+}
+
+// Node stores internal slots on enumerable symbols, including File's
+// lastModified on newer versions. Keep them for Node's getters and cloning,
+// but leave them out of object spreads and deep comparisons as in Chromium.
+function hideHostState(blob: globalThis.Blob): void {
+  for (const key of Object.getOwnPropertySymbols(blob)) {
+    Object.defineProperty(blob, key, { enumerable: false });
   }
 }
 

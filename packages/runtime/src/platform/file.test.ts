@@ -14,6 +14,15 @@ it("converts Blob parts as Chromium does", async () => {
   expect(await wrapped.slice(0, 5).text()).toBe("image");
 });
 
+it("keeps Blob and File internals out of enumerable own properties", async () => {
+  const window = new Window();
+  const blob = new window.Blob(["hello"], { type: "text/plain" });
+  const file = new window.File([blob], "hello.txt", { lastModified: 42 });
+  expect(Reflect.ownKeys({ ...blob })).toEqual([]);
+  expect(Reflect.ownKeys({ ...file })).toEqual([]);
+  expect([file.name, file.lastModified, await file.text()]).toEqual(["hello.txt", 42, "hello"]);
+});
+
 it("slices a Blob into the window's Blob", async () => {
   const window = new Window();
   const blob = new window.Blob(["0123456789"], { type: "text/plain" });
