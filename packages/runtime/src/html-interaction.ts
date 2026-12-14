@@ -179,6 +179,14 @@ export function connectFocusedFrame(frame: HTMLIFrameElement): void {
   pointerFocusedFrames.add(frame);
 }
 
+// Reset is not a user focus change. Disconnect without dispatching into the
+// reused tester or allowing the old iframe to blur its next document.
+export function disconnectFocusedFrame(frame: HTMLIFrameElement): void {
+  pointerFocusedFrames.delete(frame);
+  const parent = frame.ownerDocument;
+  if (parent?._activeElementRaw() === frame) parent._setActiveElement(null);
+}
+
 /** Focuses `target`, as script does or, with `byPointer`, as the user's pointer press does. */
 export function focusElement(target: Element, focusVisible?: boolean, byPointer = false): void {
   const document = target.ownerDocument;
@@ -314,19 +322,17 @@ function focusDocument(document: Document): boolean {
     return !unfocusedDocuments.has(document);
   }
   const parent = owner.ownerDocument;
-  if (!parent || !owner.isConnected || !owner._showsFrameDocument(document)) return false;
-  if (unfocusedDocuments.has(parent) && !focusDocument(parent)) return false;
+  const current = () =>
+    owner.ownerDocument === parent && owner.isConnected && owner._showsFrameDocument(document);
+  if (!parent || !current()) return false;
+  // Entering an ancestor fires focus handlers that can remove or navigate the frame.
+  if (unfocusedDocuments.has(parent) && (!focusDocument(parent) || !current())) return false;
   const previous = parent._activeElementRaw();
   if (previous !== owner) {
     if (previous && isConnectedForFocus(previous)) {
       blurFocusedElement(previous, null);
       // A blur or focusout handler that moved focus cancels this change, as in focusElement.
-      if (
-        parent._activeElementRaw() !== null ||
-        !owner.isConnected ||
-        !owner._showsFrameDocument(document)
-      )
-        return false;
+      if (parent._activeElementRaw() !== null || !current()) return false;
     }
     parent._setActiveElement(owner);
     clearSequentialFocusStartingPoint(parent);

@@ -573,6 +573,7 @@ describe("native-dom Vitest environment", () => {
       "@native-dom/vitest/browser": { testerFrame: true }
     });
     let last: WindowProxy | undefined;
+    let lastFrame: HTMLIFrameElement | undefined;
     try {
       const log: string[] = [];
       global.addEventListener("focus", () => log.push("focus"));
@@ -580,18 +581,30 @@ describe("native-dom Vitest environment", () => {
       global.focus();
       expect(global.document.hasFocus()).toBe(true);
       const parent = global.parent;
-      expect(parent.document.activeElement).toBe(global.frameElement);
+      const frame = global.frameElement as HTMLIFrameElement;
+      const input = parent.document.createElement("input");
+      parent.document.body.append(input);
+      global.addEventListener("blur", () => log.push("blur"));
+      expect(parent.document.activeElement).toBe(frame);
       expect(log).toEqual(["focus"]);
       (global as unknown as Record<symbol, FileReset>)[fileResetKey].end("a.test.ts");
       expect(parent.closed).toBe(true);
+      expect(frame.contentWindow).toBeNull();
       expect(global.document.hasFocus()).toBe(false);
       last = global.parent;
       expect(last).not.toBe(parent);
       expect(last.document.activeElement).toBe(last.document.body);
+      global.focus();
+      lastFrame = global.frameElement as HTMLIFrameElement;
+      input.focus();
+      expect(last.document.activeElement).toBe(lastFrame);
+      expect(global.document.hasFocus()).toBe(true);
+      expect(log).toEqual(["focus", "focus"]);
     } finally {
       await teardown();
     }
     expect(last?.closed).toBe(true);
+    expect(lastFrame?.contentWindow).toBeNull();
     expect(Object.hasOwn(global, "frameElement")).toBe(false);
   });
 

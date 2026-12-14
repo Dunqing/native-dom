@@ -8,6 +8,7 @@ import {
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
 import { Window } from "../window/window.js";
+import { removeNode } from "../dom/node.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
@@ -17,7 +18,12 @@ import {
   trustedEvent,
   windowEventTargets
 } from "../events/event.js";
-import { connectFocusedFrame, frameOwners, unfocusedDocuments } from "../html-interaction.js";
+import {
+  connectFocusedFrame,
+  disconnectFocusedFrame,
+  frameOwners,
+  unfocusedDocuments
+} from "../html-interaction.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API, NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
@@ -106,6 +112,19 @@ export function prepareTesterFrame(window: Window) {
   unfocusedDocuments.add(document);
   let frame: HTMLIFrameElement | undefined;
   let parent: Window | undefined;
+  function releaseParent(): void {
+    if (!frame) return;
+    const oldFrame = frame;
+    const oldParent = parent;
+    frame = undefined;
+    parent = undefined;
+    frameOwners.delete(document);
+    try {
+      oldFrame._detachTesterWindow(view);
+    } finally {
+      oldParent?.close();
+    }
+  }
   return {
     get frame(): HTMLIFrameElement {
       if (!frame) {
@@ -118,18 +137,12 @@ export function prepareTesterFrame(window: Window) {
       return frame;
     },
     reset() {
-      if (frame) {
-        frameOwners.delete(document);
-        frame = undefined;
-        parent?.close();
-        parent = undefined;
-      }
+      releaseParent();
       unfocusedDocuments.add(document);
     },
     close() {
       windowEventTargets.delete(view);
-      frameOwners.delete(document);
-      parent?.close();
+      releaseParent();
     }
   };
 }
@@ -258,6 +271,14 @@ export class HTMLIFrameElement extends HTMLElement {
       }
     }
     return frame;
+  }
+
+  _detachTesterWindow(view: Window): void {
+    if (this.#contentWindow !== view) return;
+    disconnectFocusedFrame(this);
+    this.#windowFocused = false;
+    this.#contentWindow = null;
+    removeNode(this);
   }
 
   // Reading contentDocument can create a window or force layout during blur.

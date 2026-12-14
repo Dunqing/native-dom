@@ -361,3 +361,19 @@ it("cancels window focus if a parent blur handler removes or redirects the targe
     expect(parent.document.activeElement).toBe(remove ? parent.document.body : button);
   }
 });
+
+it("rechecks a nested frame removed while entering its parent", () => {
+  const window = new Window("<iframe></iframe>");
+  const outer = window.document.querySelector("iframe") as HTMLIFrameElement;
+  const middle = outer.contentWindow!;
+  const inner = middle.document.createElement("iframe") as HTMLIFrameElement;
+  middle.document.body.append(inner);
+  const child = inner.contentWindow!;
+  const events: string[] = [];
+  child.addEventListener("focus", () => events.push("focus"));
+  middle.addEventListener("focus", () => inner.remove(), { once: true });
+  child.focus();
+  expect(events).toEqual([]);
+  expect(child.document.hasFocus()).toBe(false);
+  expect(middle.document.activeElement).toBe(middle.document.body);
+});
