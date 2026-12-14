@@ -307,6 +307,13 @@ limits only if peak memory falls without increasing elapsed or CPU time.
 If peak memory is high with `realmPool()`, try one run without V8's map
 retention. V8 can keep object shapes (maps) from optimized code alive across
 garbage collections. Those shapes can keep a finished file's realm alive too.
+On Node 26.15.0 we saw this with optimized async functions and `URL` instances
+whose prototypes belonged to a finished realm. A later collection reclaimed
+those realms, so a warning alone doesn't prove a permanent leak.
+
+See [V8 issue 571157135](https://issues.chromium.org/issues/571157135) and
+related reports for [Jest](https://github.com/nodejs/node/issues/66490) and
+[Vitest with jsdom](https://github.com/vitest-dev/vitest/issues/11398).
 The Vitest plugins leave V8's default alone because the flag affects all code
 in the worker and can slow it down.
 
