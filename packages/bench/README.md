@@ -261,7 +261,9 @@ pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-
 
 ### Nuxt UI and TanStack Query
 
-`nuxt-ui` runs nuxt/ui at `657697d` and only its `vue` test project, which uses happy-dom upstream, so it compares native-dom with happy-dom. Its snapshots were recorded under happy-dom; the snapshot tests native-dom fails, mostly from deliberate serialization differences, are listed in `benchmarks/realworld-known-failures/nuxt-ui.json`. `tanstack-react-query` and `tanstack-solid-query` run TanStack/query at `635aad6` and compare all three environments, with typecheck turned off.
+`nuxt-ui` runs nuxt/ui at `657697d` and only its `vue` test project, which uses happy-dom upstream, so it compares native-dom with happy-dom. Its snapshots were recorded under happy-dom; the snapshot tests native-dom fails, mostly from deliberate serialization differences, are listed in `benchmarks/realworld-known-failures/nuxt-ui.json`. The inline style cases were checked by running the same Vue render tests in Chromium. Chromium adds a new `style` attribute to the list when it is first read, so attributes set after a CSSOM write can appear before `style`. Assigning `hidden = "until-found"` preserves the keyword on collapsed regions. Compare timings only across runs with the same exclusions.
+
+`tanstack-react-query` and `tanstack-solid-query` run TanStack/query at `635aad6` and compare all three environments, with typecheck turned off.
 
 ```sh
 pnpm --filter @native-dom/bench bench:real:setup nuxt-ui tanstack-query
