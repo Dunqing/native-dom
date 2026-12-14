@@ -1623,3 +1623,25 @@ it("advances a parsed inline style's animation between reads without a change", 
     vi.useRealTimers();
   }
 });
+
+it("holds the timeline for a whole task, its microtasks included, on the real clock", async () => {
+  // Vue's TransitionGroup reads the layout in a later microtask of the task that started a
+  // move transition; Chromium's frame time hasn't moved, so the item is still at its start.
+  const window = new Window(
+    '<style>#a { transition: transform 50ms linear }</style><div id=a style="transform: translateX(100px)"></div>'
+  );
+  const el = window.document.getElementById("a") as HTMLElement;
+  expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  el.style.transform = "none";
+  expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+  await Promise.resolve();
+  const until = performance.now() + 5;
+  while (performance.now() < until) {
+    // A task that runs long.
+  }
+  expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
+  await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  expect(window.getComputedStyle(el).transform).not.toBe("matrix(1, 0, 0, 1, 100, 0)");
+  window.close();
+});

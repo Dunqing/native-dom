@@ -73,6 +73,7 @@ import { type TypeTable, typeTableGet, typeTableWith } from "../type-table.js";
 import {
   afterMicrotaskCheckpoint,
   hostQueueMicrotask,
+  hostSetImmediate,
   hostSetTimeout
 } from "../window/host-timers.js";
 import {
@@ -1974,9 +1975,11 @@ function noteEngineMayAnimate(document: Document): void {
 // Per document, what styloAnimationTime last returned.
 const lastAnimationTime = new WeakMap<object, number>();
 
-// Counts microtask checkpoints in which a timeline was read: a document's timeline time
-// stays the same for reads in one, as a browser frame's does, unless the clock moved by a
-// millisecond or more since (fake timers advanced, or the task ran long).
+// Counts tasks in which a timeline was read: a document's timeline time stays the same for
+// reads in one, its microtasks included, as a browser frame's does, however long the task
+// runs (a transition a style change starts then reads at its start until the next task).
+// While the global timers are fake, the time follows the clock once it moved by a
+// millisecond or more, so a test that advances them in one task sees animations move.
 let taskSerial = 0;
 let taskSerialQueued = false;
 
@@ -2035,12 +2038,12 @@ function documentTime(document: Document): number {
   const now = clock.time;
   if (!taskSerialQueued) {
     taskSerialQueued = true;
-    hostQueueMicrotask(() => {
+    hostSetImmediate(() => {
       taskSerialQueued = false;
       taskSerial++;
     });
   }
-  if (clock.serial === taskSerial && now - clock.taskTime < 1) {
+  if (clock.serial === taskSerial && (now - clock.taskTime < 1 || !fakeGlobalTimers())) {
     return clock.taskTime;
   }
   clock.serial = taskSerial;
