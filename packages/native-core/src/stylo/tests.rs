@@ -1928,6 +1928,31 @@ fn pseudo_element_styles_resolve_whether_or_not_they_generate_a_box() {
     assert_eq!(value("c", "::marker", "color"), some("rgb(7, 8, 9)"));
     assert_eq!(value("a", "::nope", "color"), None);
 }
+/// A zoomed element's line-height is unzoomed in f32, then serialized with six
+/// significant digits as Chromium serializes lengths: 31px at zoom 1.1 is 30.999998px
+/// before rounding.
+#[test]
+fn unzoomed_line_height_has_six_significant_digits() {
+    let mut store = parse_html_document(
+        "<div style='zoom: 1.1'><p id=a style='line-height: 31px'></p>\
+         <p id=b style='line-height: 20.25px'></p></div>\
+         <div style='zoom: 0.9'><p id=c style='line-height: 12px'></p></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let value = |id: &str| {
+        let node = store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap();
+        engine.value(&store, node, "line-height").unwrap()
+    };
+    assert_eq!(
+        [value("a"), value("b"), value("c")],
+        ["31px", "20.25px", "12px"]
+    );
+}
 /// The properties behind the Servo prefs `init_prefs` enables parse and compute, and
 /// getComputedStyle reports zoomed elements' lengths unzoomed, as Chromium does.
 #[test]

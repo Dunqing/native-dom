@@ -2,7 +2,7 @@
 
 use crate::stylo::forms;
 use crate::stylo::profile::chromium::{
-    chromium_font_shorthand, chromium_transform, patch_chromium,
+    chromium_font_shorthand, chromium_number, chromium_transform, patch_chromium,
 };
 use crate::stylo::POINTER_EVENTS_CARRIER;
 use crate::{DocumentStore, NodeId};
@@ -128,10 +128,20 @@ fn unresolve_fragment_urls(css: String) -> String {
 
 /// A `<length>` in pixels divided by the effective zoom. Stylo computes lengths zoomed,
 /// as Chromium does, and unzooms them for getComputedStyle, but the Servo build's
-/// resolved `line-height` skips that step.
+/// resolved `line-height` skips that step. The quotient is serialized as any length is
+/// (six significant digits), so 31px at zoom 1.1 reads 31px, not 30.999998px.
 fn unzoom_pixels(styles: &ComputedValues, css: String) -> String {
     match css.strip_suffix("px").and_then(|n| n.parse::<f32>().ok()) {
-        Some(px) => format!("{}px", styles.effective_zoom.unzoom(px)),
+        Some(px) => {
+            let px = styles.effective_zoom.unzoom(px);
+            if crate::stylo::profile::is_chromium() {
+                format!("{}px", chromium_number(px as f64))
+            } else {
+                style_traits::ToCss::to_css_string(&style::values::computed::CSSPixelLength::new(
+                    px,
+                ))
+            }
+        }
         None => css,
     }
 }

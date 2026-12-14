@@ -962,6 +962,69 @@ it("starts a CSS animation pending at 0 whatever the timeline's time", () => {
   window.close();
 });
 
+it("keeps a CSS transition's object while it runs, whatever the timeline's time", async () => {
+  // The runtime tells a transition from an earlier one of the same property by its
+  // creation time. 1001 ms is 1.001 s, which reads back as 1000.9999999999999 ms: the
+  // creation time stays the timeline's own after many newer timeline times, or the
+  // transition would be canceled for a new object.
+  const window = new Window();
+  const { document } = window;
+  let now = 1001;
+  Object.defineProperty(window, "performance", { value: { now: () => now } });
+  document.head.innerHTML =
+    "<style>#a { transition: opacity 10s linear } #a.on { opacity: 0 }</style>";
+  document.body.innerHTML = "<div id=a></div>";
+  const a = document.getElementById("a")!;
+  window.getComputedStyle(a).opacity;
+  a.className = "on";
+  const [transition] = a.getAnimations();
+  for (let task = 0; task < 40; task++) {
+    // The timeline moves between tasks.
+    now += 16;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const listed = a.getAnimations();
+    expect([listed.length, listed[0] === transition]).toEqual([1, true]);
+  }
+  expect(transition.playState).toBe("running");
+  window.close();
+});
+
+it("reports CSS animation times in the timeline's milliseconds", async () => {
+  // Computed in seconds, a delayed transition's creation, `(1 ms + 0.1 s) - 0.1 s`, an
+  // animation's after its iterations, and a paused animation's time read a rounding
+  // step off: 1.0000000000000009 and 14.999999999999998.
+  const window = new Window();
+  const { document } = window;
+  let now = 1;
+  Object.defineProperty(window, "performance", { value: { now: () => now } });
+  document.head.innerHTML =
+    "<style>@keyframes g { to { opacity: 0.5 } } #t { transition: opacity 1s linear 0.1s } " +
+    "#t.on { opacity: 0 } .run { animation: g 100ms linear infinite } " +
+    ".run.paused { animation-play-state: paused }</style>";
+  document.body.innerHTML = "<div id=t></div><div id=r class=run></div><div id=p class=run></div>";
+  const [t, r, p] = ["t", "r", "p"].map((id) => document.getElementById(id)!);
+  window.getComputedStyle(t).opacity;
+  t.className = "on";
+  const [transition] = t.getAnimations();
+  const [running] = r.getAnimations();
+  const [paused] = p.getAnimations();
+  // A frame starts them; the next task's reads see the new times.
+  const frame = async () => {
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  await frame();
+  now = 16;
+  p.classList.add("paused");
+  p.getAnimations();
+  expect(paused.currentTime).toBe(15);
+  now = 351;
+  r.getAnimations();
+  await frame();
+  expect([transition.startTime, running.startTime, running.currentTime]).toEqual([1, 1, 350]);
+  window.close();
+});
+
 // Web Animations (expected values recorded from Chromium 158).
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

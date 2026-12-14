@@ -62,10 +62,9 @@ pub struct NativeDocument {
     /// The document timeline's time in seconds (`stylo_set_animation_time`), which a
     /// style engine created later starts from.
     pub(super) stylo_time: f64,
-    /// The latest distinct `stylo_time` values, newest last, with the milliseconds each
-    /// came from, so a time native-core reports back in milliseconds is the runtime's
-    /// own (`stylo_ms`): milliseconds to seconds and back can miss by a rounding step.
-    pub(super) stylo_times_ms: std::collections::VecDeque<(f64, f64)>,
+    /// The `stylo_time` values with the milliseconds each came from, so a time
+    /// native-core reports back in milliseconds is the runtime's own.
+    pub(super) stylo_times_ms: super::style::TimelineTimes,
     pub(super) layout: Option<Box<layout::LayoutEngine>>,
     /// The values `layout_box_into` writes, shared with the runtime as one `Float64Array`
     /// (`layout_geometry_buffer`), so a geometry read allocates nothing on either side.
@@ -691,7 +690,7 @@ impl NativeDocument {
             stylo: None,
             stylo_queued_sheets: Vec::new(),
             stylo_time: 0.0,
-            stylo_times_ms: std::collections::VecDeque::new(),
+            stylo_times_ms: Default::default(),
             layout: None,
             geometry: Default::default(),
             layout_style_version: None,

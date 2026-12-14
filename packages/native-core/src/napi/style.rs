@@ -10,19 +10,86 @@ use style::selector_parser::PseudoElement;
 use super::cssom::StyloStyleSheet;
 use super::document::NativeDocument;
 
-/// How many of the latest timeline times `stylo_ms` reads back exactly.
-const STYLO_TIMES_KEPT: usize = 16;
+/// The timeline times native-core ran on, in seconds, with the milliseconds the runtime
+/// gave each, so a time native-core reports in milliseconds is the runtime's own: `ms /
+/// 1000 * 1000` isn't always `ms` (1001 ms reads back as 1000.9999999999999), and a
+/// time computed from one, such as a delayed transition's `(now + delay) - delay`, can
+/// miss it by a rounding step too.
+#[derive(Default)]
+pub(super) struct TimelineTimes {
+    /// `(seconds, milliseconds, listed)`, oldest first. A listed time is the creation
+    /// time of a CSS animation or transition the latest `stylo_css_animations` reported:
+    /// it stays while that one is listed, so its creation time (which the runtime tells
+    /// a transition from an earlier one of the same property by) never changes.
+    times: std::collections::VecDeque<(f64, f64, bool)>,
+}
 
-/// A timeline time in seconds, as native-core keeps it, in milliseconds: the runtime's
-/// own milliseconds when `stylo_set_animation_time` set it lately, since `ms / 1000 *
-/// 1000` isn't always `ms` (an animation created at `ms` would read a hold time of
-/// 2e-13 ms, not 0), else the product.
-fn stylo_ms(times: &std::collections::VecDeque<(f64, f64)>, seconds: f64) -> f64 {
-    times
-        .iter()
-        .rev()
-        .find(|(kept, _)| *kept == seconds)
-        .map_or(seconds * 1000.0, |(_, ms)| *ms)
+impl TimelineTimes {
+    /// How many unlisted times to keep, newest first, for animations not listed yet.
+    const RECENT: usize = 16;
+    /// How far, in seconds, a computed time may be from the timeline time it stands
+    /// for: rounding steps, even accumulated over many iterations, are far smaller, and
+    /// two timeline times are never this close.
+    const TOLERANCE: f64 = 1e-9;
+
+    /// Records timeline time `ms`, which native-core runs on as `seconds`.
+    pub(super) fn push(&mut self, seconds: f64, ms: f64) {
+        self.times.push_back((seconds, ms, false));
+        self.trim();
+    }
+
+    /// `seconds` in the runtime's milliseconds: the milliseconds of the timeline time it
+    /// stands for, or else rounded to the nanosecond, which drops the rounding steps.
+    pub(super) fn ms(&self, seconds: f64) -> f64 {
+        self.find(seconds)
+            .map_or_else(|| round_ns(seconds * 1000.0), |index| self.times[index].1)
+    }
+
+    /// Keeps the times of `listed` (creation times in seconds) while they are listed.
+    pub(super) fn relist(&mut self, listed: impl IntoIterator<Item = f64>) {
+        for time in &mut self.times {
+            time.2 = false;
+        }
+        for seconds in listed {
+            if let Some(index) = self.find(seconds) {
+                self.times[index].2 = true;
+            }
+        }
+        self.trim();
+    }
+
+    fn find(&self, seconds: f64) -> Option<usize> {
+        let mut best: Option<(usize, f64)> = None;
+        for (index, (kept, _, _)) in self.times.iter().enumerate() {
+            let distance = (kept - seconds).abs();
+            if distance <= Self::TOLERANCE && best.is_none_or(|(_, d)| distance < d) {
+                best = Some((index, distance));
+            }
+        }
+        best.map(|(index, _)| index)
+    }
+
+    /// Drops the oldest unlisted times beyond the latest `RECENT`.
+    fn trim(&mut self) {
+        let mut unlisted = self.times.iter().filter(|time| !time.2).count();
+        self.times.retain(|time| {
+            if time.2 || unlisted <= Self::RECENT {
+                return true;
+            }
+            unlisted -= 1;
+            false
+        });
+    }
+
+    fn is_empty(&self) -> bool {
+        self.times.is_empty()
+    }
+}
+
+/// Milliseconds rounded to the nanosecond: far below a timeline's resolution, and far
+/// above the rounding steps of a time computed in seconds.
+fn round_ns(ms: f64) -> f64 {
+    (ms * 1e6).round() / 1e6
 }
 
 /// `CSS.supports(conditionText)` and `CSS.supports(property, value)`, as Stylo's
@@ -107,10 +174,7 @@ impl NativeDocument {
     pub fn stylo_set_animation_time(&mut self, time: f64) {
         let seconds = time / 1000.0;
         if seconds > self.stylo_time || self.stylo_times_ms.is_empty() {
-            if self.stylo_times_ms.len() == STYLO_TIMES_KEPT {
-                self.stylo_times_ms.pop_front();
-            }
-            self.stylo_times_ms.push_back((seconds, time));
+            self.stylo_times_ms.push(seconds, time);
         }
         self.stylo_time = self.stylo_time.max(seconds);
         if let Some(engine) = self.stylo.as_mut() {
@@ -268,12 +332,15 @@ impl NativeDocument {
     /// events wait for the next `styloTickAnimations()`.
     #[napi]
     pub fn stylo_css_animations(&mut self) -> Vec<String> {
-        let times = self.stylo_times_ms.clone();
         let Some((engine, store)) = self.flushed_stylo(0.0) else {
             return Vec::new();
         };
-        let mut out = Vec::new();
-        for item in engine.css_animations(store) {
+        let items = engine.css_animations(store);
+        self.stylo_times_ms
+            .relist(items.iter().map(|item| item.created));
+        let times = &self.stylo_times_ms;
+        let mut out = Vec::with_capacity(items.len() * 12);
+        for item in items {
             let (state, paused) = match item.state {
                 stylo::CssAnimationState::Running => ("running", 0.0),
                 stylo::CssAnimationState::Paused(time) => ("paused", time),
@@ -294,9 +361,10 @@ impl NativeDocument {
                     .unwrap_or_default(),
             );
             out.push(item.name);
-            out.push(stylo_ms(&times, item.created).to_string());
+            out.push(times.ms(item.created).to_string());
             // Stylo keeps delays and durations as f32: go through the f32's shortest
-            // form, so 0.1 s reads 100 ms.
+            // form, so 0.1 s reads 100 ms. Chromium keeps them in seconds and reports
+            // `seconds * 1000` too, so 1001ms reads 1000.9999999999999 there as here.
             for time in [item.delay, item.duration] {
                 let seconds: f64 = (time as f32).to_string().parse().unwrap_or(time);
                 out.push((seconds * 1000.0).to_string());
@@ -309,7 +377,9 @@ impl NativeDocument {
             out.push(item.direction);
             out.push(item.fill);
             out.push(state.to_owned());
-            out.push((paused * 1000.0).to_string());
+            // Computed from the f32 delay and duration and a progress: a paused animation
+            // 15 ms in would read 14.999999999999998.
+            out.push(round_ns(paused * 1000.0).to_string());
         }
         out
     }
@@ -609,5 +679,42 @@ fn optional_pseudo_element(text: &str) -> Option<Option<PseudoElement>> {
         Some(None)
     } else {
         stylo::pseudo_element(text).map(Some)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TimelineTimes;
+
+    #[test]
+    fn reports_the_runtimes_milliseconds_for_a_computed_time() {
+        let mut times = TimelineTimes::default();
+        times.push(1001.0 / 1000.0, 1001.0);
+        assert_eq!(1001.0 / 1000.0 * 1000.0, 1000.9999999999999);
+        assert_eq!(times.ms(1001.0 / 1000.0), 1001.0);
+        // A transition delayed by 0.1 s (an f32) created at 1 ms: (now + delay) - delay.
+        let delay = 0.1f32 as f64;
+        times.push(0.001, 1.0);
+        let created = (0.001 + delay) - delay;
+        assert_ne!(created * 1000.0, 1.0);
+        assert_eq!(times.ms(created), 1.0);
+        // A time that isn't a timeline time loses only its rounding steps.
+        assert_eq!(times.ms(0.015), 15.0);
+    }
+
+    #[test]
+    fn keeps_a_listed_time_past_the_recent_ones() {
+        let mut times = TimelineTimes::default();
+        times.push(1.001, 1001.0);
+        times.relist([1.001]);
+        for frame in 1..=40 {
+            let ms = 1001.0 + f64::from(frame) * 16.0;
+            times.push(ms / 1000.0, ms);
+        }
+        assert_eq!(times.ms(1.001), 1001.0);
+        assert_eq!(times.times.len(), TimelineTimes::RECENT + 1);
+        // Once no longer listed, it goes with the old unlisted times.
+        times.relist([]);
+        assert_eq!(times.times.len(), TimelineTimes::RECENT);
     }
 }
