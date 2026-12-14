@@ -46,31 +46,21 @@ export function liveElementChildren(
   });
 }
 
-export function scriptElementsInSubtree(node: Node): HTMLScriptElement[] {
-  const scripts: HTMLScriptElement[] = [];
-  if (node instanceof HTMLScriptElement) {
-    scripts.push(node);
+// The explicit Window setting runs scripts after the other insertion steps.
+// The native walk includes shadow trees. The old subtree query only reached
+// scripts in the insertion parent's own tree.
+export function runOptInScripts(parent: Node, document: Document, steps: readonly Element[]): void {
+  if (!scriptEvaluationEnabledForDocument(document)) {
+    return;
   }
-  if (node instanceof Element || node instanceof Document || node instanceof DocumentFragment) {
-    for (const script of node.querySelectorAll("script")) {
-      scripts.push(script as HTMLScriptElement);
+  for (const element of steps) {
+    if (element instanceof HTMLScriptElement && element.getRootNode() === parent.getRootNode()) {
+      runConnectedScript(element);
     }
   }
-  return scripts;
 }
 
-export function runConnectedScripts(scripts: readonly HTMLScriptElement[]): void {
-  for (const script of scripts) {
-    runConnectedScript(script);
-  }
-}
-
-export function scriptEvaluationEnabledForNode(node: Node): boolean {
-  const document = node instanceof Document ? node : node.ownerDocument;
-  return document !== null && scriptEvaluationEnabledForDocument(document);
-}
-
-export function scriptEvaluationEnabledForDocument(document: Document): boolean {
+function scriptEvaluationEnabledForDocument(document: Document): boolean {
   const settings = document._associatedWindow[HAPPY_DOM_API]?.settings;
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }

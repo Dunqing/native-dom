@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { HAPPY_DOM_API } from "../internal-symbols.js";
 import {
   DocumentFragment,
   HTMLElement,
@@ -77,6 +78,49 @@ it("evaluates connected inline scripts when JavaScript evaluation is enabled", (
   } finally {
     delete (globalThis as unknown as Record<string, number>)[key];
   }
+});
+
+it("skips script settings for insertions without elements with steps", () => {
+  const window = new Window();
+  const { body } = window.document;
+  let reads = 0;
+  Object.defineProperty(window[HAPPY_DOM_API].settings, "enableJavaScriptEvaluation", {
+    get() {
+      reads++;
+      return false;
+    }
+  });
+  const div = window.document.createElement("div");
+  const fragment = window.document.createDocumentFragment();
+  fragment.appendChild(window.document.createElement("span"));
+  body.appendChild(div);
+  body.insertBefore(fragment, div);
+  body.append(div, window.document.createElement("p"));
+  expect(reads).toBe(0);
+});
+
+it("keeps opt-in script order and tree boundaries when inserting fragments and batches", () => {
+  const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
+  const { document } = window;
+  const calls: string[] = [];
+  Object.defineProperty(window, "eval", { value: (code: string) => calls.push(code) });
+  function script(text: string) {
+    const element = document.createElement("script");
+    element.textContent = text;
+    return element;
+  }
+  const host = document.createElement("div");
+  const root = host.attachShadow({ mode: "open" });
+  root.appendChild(script("shadow"));
+  host.appendChild(script("nested"));
+  const fragment = document.createDocumentFragment();
+  fragment.append(host, script("sibling"));
+  expect(calls).toEqual([]);
+  document.body.insertBefore(fragment, null);
+  expect(calls).toEqual(["nested", "sibling"]);
+  root.appendChild(script("direct"));
+  document.body.replaceChildren(script("first"), host, script("last"));
+  expect(calls).toEqual(["nested", "sibling", "direct", "first", "last"]);
 });
 
 it("supports basic script and link elements", () => {

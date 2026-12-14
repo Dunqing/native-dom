@@ -87,12 +87,7 @@ import {
   requireNodeArgument,
   shadowIncludingRoot
 } from "./node-helpers.js";
-import {
-  runConnectedScripts,
-  scriptElementsInSubtree,
-  scriptEvaluationEnabledForDocument,
-  scriptEvaluationEnabledForNode
-} from "../html/script-running.js";
+import { runOptInScripts } from "../html/script-running.js";
 import type { DocumentType } from "./document-type.js";
 import {
   CharacterData,
@@ -582,8 +577,6 @@ export class Node extends EventTarget {
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
         const connected = this.isConnected;
-        const scripts =
-          connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
         // Read the fragment's controls and children before the insertion empties it.
         const formInsertion = this[NODE_DOCUMENT]._formNamedPropertiesForInsertion(this[NODE_ID], [
           child._nativeId
@@ -616,8 +609,7 @@ export class Node extends EventTarget {
             markCustomElementCandidateSubtree(this);
             queueCustomElementUpgradesInSubtree(this);
           }
-          this[NODE_DOCUMENT]._runInsertionSteps(steps);
-          runConnectedScripts(scripts);
+          this.#runInsertionSteps(null, steps);
         }
         return child;
       }
@@ -974,8 +966,6 @@ export class Node extends EventTarget {
     if (child instanceof DocumentFragment) {
       if (!hasObservers && !hasCustomElements) {
         const connected = this.isConnected;
-        const scripts =
-          connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
         // Read the fragment's controls and children before the insertion empties it.
         const formInsertion = this[NODE_DOCUMENT]._formNamedPropertiesForInsertion(this[NODE_ID], [
           child._nativeId
@@ -1000,8 +990,7 @@ export class Node extends EventTarget {
           if (moved !== true) {
             this[NODE_DOCUMENT]._uncheckRadios(moved);
           }
-          this[NODE_DOCUMENT]._runInsertionSteps(steps);
-          runConnectedScripts(scripts);
+          this.#runInsertionSteps(null, steps);
         }
         return child;
       }
@@ -2158,10 +2147,7 @@ export class Node extends EventTarget {
     if (moved !== true) {
       this[NODE_DOCUMENT]._uncheckRadios(moved);
     }
-    this[NODE_DOCUMENT]._runInsertionSteps(steps);
-    for (const child of children) {
-      this.#runScriptsIn(child);
-    }
+    this.#runInsertionSteps(null, steps);
   }
 
   /**
@@ -2279,25 +2265,15 @@ export class Node extends EventTarget {
     return document._noteInsertedNodes(this[NODE_ID], node._nativeId, node._nativeId);
   }
 
-  /**
-   * The rest of `node`'s insertion steps, once the insertion's bookkeeping is done: the own
-   * steps of `steps` (from `#noteInsertedNode`), then the scripts in its subtree, the HTML
-   * Standard's post-connection steps, which follow every insertion step.
-   */
-  #runInsertionSteps(node: Node, steps: Element[] | null): void {
-    this[NODE_DOCUMENT]._runInsertionSteps(steps, node === nodeMovingWithFocus);
-    this.#runScriptsIn(node);
-  }
-
-  /** Runs the scripts in `node`'s subtree, just connected here, with script evaluation on. */
-  #runScriptsIn(node: Node): void {
-    if (
-      node instanceof Element &&
-      scriptEvaluationEnabledForDocument(this[NODE_DOCUMENT]) &&
-      this.isConnected
-    ) {
-      runConnectedScripts(scriptElementsInSubtree(node));
+  /** No insertion work, including script evaluation, without elements with steps.
+   * A batch has no single moved node. */
+  #runInsertionSteps(node: Node | null, steps: Element[] | null): void {
+    if (steps === null) {
+      return;
     }
+    const document = this[NODE_DOCUMENT];
+    document._runInsertionSteps(steps, node !== null && node === nodeMovingWithFocus);
+    runOptInScripts(this, document, steps);
   }
 }
 
