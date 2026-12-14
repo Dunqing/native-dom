@@ -1391,6 +1391,21 @@ export function sheetlessCheckVisibility(element: Element, checkOpacity: boolean
   return walkLinkFlagsToDocument(element, flagMask);
 }
 
+function sheetlessLocalValue(
+  element: Element,
+  sheetMask: number,
+  nodeMask: number,
+  value: string
+): string | null {
+  const document = element.ownerDocument;
+  if (!document) return null;
+  const caps = documentSheetCaps(element);
+  if (caps < 0 || (caps & (sheetMask | SHEET_CAP_MAY_ANIMATE)) !== 0) return null;
+  const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
+  if (flags === undefined || (flags & (nodeMask | FLAG_MAY_AFFECT_ANIMATION)) !== 0) return null;
+  return element.isConnected ? value : null;
+}
+
 /**
  * Fast-path computed values when active author sheets cannot touch the queried property
  * family (animation/transition, visibility, pointer-events). Returns `null` to fall back.
@@ -1455,61 +1470,16 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     return null;
   }
   if (property === "content-visibility") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_HIDE | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "visible" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_HIDE, FLAG_MAY_AFFECT_VISIBILITY, "visible");
   }
   if (property === "z-index" || property === "scrollbar-gutter") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "auto" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_BOX_MISC, FLAG_MAY_AFFECT_BOX_MISC, "auto");
   }
   if (property === "margin-left" || property === "margin-right") {
     if (element.localName !== "body") {
       return null;
     }
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "8px" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_BOX_MISC, FLAG_MAY_AFFECT_BOX_MISC, "8px");
   }
   if (
     property === "padding-top" ||
@@ -1525,58 +1495,18 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     property === "border-left-width" ||
     property === "border-right-width"
   ) {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_BOX_MISC | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_BOX_MISC | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "0px" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_BOX_MISC, FLAG_MAY_AFFECT_BOX_MISC, "0px");
   }
   if (property === "opacity") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_OPACITY | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_OPACITY | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "1" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_OPACITY, FLAG_MAY_AFFECT_OPACITY, "1");
   }
   if (property === "overflow" || property === "overflow-x" || property === "overflow-y") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_OVERFLOW | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_OVERFLOW | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "visible" : null;
+    return sheetlessLocalValue(
+      element,
+      SHEET_CAP_MAY_OVERFLOW,
+      FLAG_MAY_AFFECT_OVERFLOW,
+      "visible"
+    );
   }
   if (property === "pointer-events") {
     const document = element.ownerDocument;
@@ -1607,22 +1537,7 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       : null;
   }
   if (property === "position") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_POSITION | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_POSITION | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? "static" : null;
+    return sheetlessLocalValue(element, SHEET_CAP_MAY_POSITION, FLAG_MAY_AFFECT_POSITION, "static");
   }
   if (
     property === "transform" ||
@@ -1635,37 +1550,15 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     property === "contain" ||
     property === "will-change"
   ) {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & (SHEET_CAP_MAY_CONTAINING_BLOCK | SHEET_CAP_MAY_ANIMATE)) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (
-      flags === undefined ||
-      (flags & (FLAG_MAY_AFFECT_CONTAINING_BLOCK | FLAG_MAY_AFFECT_ANIMATION)) !== 0
-    ) {
-      return null;
-    }
-    return element.isConnected ? (property === "will-change" ? "auto" : "none") : null;
+    return sheetlessLocalValue(
+      element,
+      SHEET_CAP_MAY_CONTAINING_BLOCK,
+      FLAG_MAY_AFFECT_CONTAINING_BLOCK,
+      property === "will-change" ? "auto" : "none"
+    );
   }
   if (property === "animation-name") {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_ANIMATE) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_ANIMATION) !== 0) {
-      return null;
-    }
-    return element.isConnected ? "none" : null;
+    return sheetlessLocalValue(element, 0, 0, "none");
   }
   if (
     property === "animation-duration" ||
@@ -1673,19 +1566,7 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     property === "transition-duration" ||
     property === "transition-delay"
   ) {
-    const document = element.ownerDocument;
-    if (!document) {
-      return null;
-    }
-    const caps = documentSheetCaps(element);
-    if (caps < 0 || (caps & SHEET_CAP_MAY_ANIMATE) !== 0) {
-      return null;
-    }
-    const flags = document._links.flags((element as unknown as { [NODE_ID]: number })[NODE_ID]);
-    if (flags === undefined || (flags & FLAG_MAY_AFFECT_ANIMATION) !== 0) {
-      return null;
-    }
-    return element.isConnected ? "0s" : null;
+    return sheetlessLocalValue(element, 0, 0, "0s");
   }
   if (property === "visibility") {
     return sheetlessIsRendered(element) === true ? "visible" : null;
