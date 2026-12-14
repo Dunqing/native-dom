@@ -59,7 +59,8 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
-import { isContentEditableElement, toggleBooleanAttribute } from "../html-helpers.js";
+import { toDOMString } from "../dom/node-helpers.js";
+import { isContentEditableElement } from "../html-helpers.js";
 import { ValidityState, type ValidityStateFlags } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import {
@@ -404,12 +405,24 @@ export class HTMLElement extends Element {
     setAttributeOf(this, "autocapitalize", String(value));
   }
 
-  get hidden(): boolean {
-    return hasAttributeOf(this, "hidden");
+  get hidden(): boolean | "until-found" {
+    const value = getAttributeOf(this, "hidden");
+    return value?.toLowerCase() === "until-found" ? "until-found" : value !== null;
   }
 
-  set hidden(value: boolean) {
-    toggleBooleanAttribute(this, "hidden", value);
+  set hidden(value: boolean | number | string | null | undefined) {
+    // Web IDL preserves booleans and numbers, and converts other non-null
+    // values to DOMString. Only the property setter treats "" as visible.
+    if (value == null || typeof value === "boolean" || typeof value === "number") {
+      this.#toggleBooleanAttribute("hidden", Boolean(value));
+      return;
+    }
+    const text = toDOMString(value);
+    if (text.toLowerCase() === "until-found") {
+      setAttributeOf(this, "hidden", "until-found");
+    } else {
+      this.#toggleBooleanAttribute("hidden", text !== "");
+    }
   }
 
   get inert(): boolean {
