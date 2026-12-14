@@ -44,6 +44,102 @@ describe("the layout option", () => {
 });
 
 describe("native layout", () => {
+  it("computes container lengths per axis and follows moves between containers", () => {
+    const window = page(
+      `#outer { container-type: size; width: 400px; height: 300px }
+       #inner { container-type: inline-size; width: 220px; height: 120px;
+                padding: 10px; border: 4px solid }
+       #inner.table { display: table }
+       #inner.table > div { display: table-row }
+       #inner.table > div > div { display: table-cell }
+       #child { width: 100cqw; height: 100cqh; margin-left: 100cqi; margin-top: 100cqb;
+                padding-left: 100cqmin; padding-top: 100cqmax }`,
+      "<div id=outer><div id=inner><div><div><div id=child></div></div></div></div></div>"
+    );
+    const { document } = window;
+    const inner = document.getElementById("inner") as HTMLElement;
+    const child = document.getElementById("child") as HTMLElement;
+    const lengths = () => {
+      const style = window.getComputedStyle(child);
+      return ["width", "height", "margin-left", "margin-top", "padding-left", "padding-top"].map(
+        (name) => parseFloat(style.getPropertyValue(name))
+      );
+    };
+    expect(lengths()).toEqual([220, 300, 220, 300, 220, 300]);
+    inner.style.width = "320px";
+    expect(lengths()).toEqual([320, 300, 320, 300, 300, 320]);
+    inner.style.setProperty("writing-mode", "vertical-rl");
+    expect(lengths()).toEqual([400, 120, 120, 400, 120, 400]);
+    child.style.setProperty("writing-mode", "horizontal-tb");
+    expect(lengths()).toEqual([400, 120, 400, 120, 120, 400]);
+    inner.className = "table";
+    expect(lengths()).toEqual([400, 300, 400, 300, 300, 400]);
+    inner.className = "";
+    expect(lengths()).toEqual([400, 120, 400, 120, 120, 400]);
+    document.getElementById("outer")!.append(child);
+    expect(lengths()).toEqual([400, 300, 400, 300, 300, 400]);
+    document.body.append(child);
+    expect(lengths()).toEqual([800, 600, 800, 600, 600, 800]);
+  });
+
+  it("refreshes the block axis through an unchanged inline-size container", () => {
+    const window = page(
+      `#outer, #middle { container-type: size; height: 600px }
+       #middle { height: 400px }
+       #inner { container-type: inline-size }
+       #leaf { padding-right: 10cqb }`,
+      "<div id=outer><div id=middle><div id=inner><div id=leaf></div></div></div></div>"
+    );
+    const middle = window.document.getElementById("middle") as HTMLElement;
+    const leaf = window.document.getElementById("leaf")!;
+    const padding = () => window.getComputedStyle(leaf).getPropertyValue("padding-right");
+    expect(padding()).toBe("40px");
+    middle.style.setProperty("container-type", "normal");
+    expect(padding()).toBe("60px");
+    middle.style.removeProperty("container-type");
+    expect(padding()).toBe("40px");
+  });
+
+  it("sizes an auto-height size container independently of its children", () => {
+    const window = page(
+      "#outer { container-type: size } #child { width: 100cqh; height: calc(100px + 1000cqh) }",
+      "<div id=outer><div id=child></div></div>"
+    );
+    const child = window.document.getElementById("child")!;
+    expect(window.getComputedStyle(child).width).toBe("0px");
+    expect(child.getBoundingClientRect().height).toBe(100);
+  });
+
+  it("settles nested container sizes in the same style read", () => {
+    const window = page(
+      `#outer { width: 400px; container-type: size }
+       section { width: calc(100cqw - 10px); container-type: inline-size }
+       #leaf { width: 100cqw }`,
+      `<div id=outer>${"<section>".repeat(12)}<div id=leaf></div>${"</section>".repeat(12)}</div>`
+    );
+    const leaf = window.document.getElementById("leaf")!;
+    expect(window.getComputedStyle(leaf).width).toBe("280px");
+    (window.document.getElementById("outer") as HTMLElement).style.width = "500px";
+    expect(leaf.getBoundingClientRect().width).toBe(380);
+  });
+
+  it("resolves substituted container lengths against the content box before transforms", () => {
+    const window = page(
+      `#rail { container-type: inline-size; width: 220px; transform: translateX(10px) }
+       #thumb { width: 20px; height: 20px; --ratio: 75;
+                transform: translate(calc(var(--ratio) * (1cqw - 1%)), -50%) }`,
+      "<div id=rail><div id=thumb></div></div>"
+    );
+    const rail = window.document.getElementById("rail") as HTMLElement;
+    const thumb = window.document.getElementById("thumb")!;
+    expect(window.CSS.supports("width", "1cqw")).toBe(true);
+    const offset = () => thumb.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    expect(offset()).toBe(150);
+    rail.style.width = "320px";
+    expect(window.getComputedStyle(thumb).transform).toBe("matrix(1, 0, 0, 1, 225, -10)");
+    expect(offset()).toBe(225);
+  });
+
   it("lays out blocks, flex items and absolute boxes", () => {
     const window = page(
       "body { margin: 0 } .cb { position: relative; margin: 20px; width: 300px; height: 100px; border: 2px solid; }",

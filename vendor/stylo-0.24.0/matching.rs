@@ -1110,10 +1110,16 @@ pub trait MatchMethods: TElement {
         }
 
         let old_container_type = *old_primary_style.get_container_type();
-        if old_container_type != new_container_type && !new_container_type.is_size_container_type()
+        // Gecko's UpdateContainerQueryStyles handles changes into and between
+        // size containers. Servo must also recascade through unchanged children
+        // when the selected axes or eligibility change without a resize.
+        if (old_container_type != new_container_type
+            && (cfg!(feature = "servo") || !new_container_type.is_size_container_type()))
+            || (cfg!(feature = "servo")
+                && new_container_type.is_size_container_type()
+                && (old_primary_style.get_display() != new_primary_style.get_display()
+                    || !old_primary_style.writing_mode_equals(new_primary_style)))
         {
-            // Stopped being a size container. Re-evaluate container queries and units on all our descendants.
-            // Changes into and between different size containment is handled in `UpdateContainerQueryStyles`.
             child_restyle_hint |= RestyleHint::restyle_subtree();
         } else if old_container_type.is_size_container_type()
             && !old_primary_style.is_display_contents()

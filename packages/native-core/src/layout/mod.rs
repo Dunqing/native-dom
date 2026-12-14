@@ -331,13 +331,14 @@ impl LayoutEngine {
 
     /// Lays the document out again if the store, the styles (`style_version`, which the
     /// caller already flushed `styles` with) or the viewport changed since the last layout.
+    /// Returns whether the box tree was rebuilt.
     pub fn update(
         &mut self,
         store: &DocumentStore,
         styles: &StyleEngine,
         style_version: f64,
         viewport: (u32, u32),
-    ) {
+    ) -> bool {
         let key = LayoutKey {
             style_version,
             style_flushes: styles.stats.restyles,
@@ -350,7 +351,7 @@ impl LayoutEngine {
             } else if !self.scrolled.is_empty() {
                 self.place_scrolled();
             }
-            return;
+            return false;
         }
         let same_viewport = self.key.is_some_and(|k| k.viewport == viewport);
         self.key = Some(key);
@@ -397,6 +398,7 @@ impl LayoutEngine {
         if self.verify && reuse.clean_boxes > 0 {
             self.verify_full(store, styles, &reuse.clean);
         }
+        true
     }
 
     /// Lays the document out again from scratch and panics where the result differs from
@@ -920,6 +922,21 @@ impl LayoutEngine {
         }
         let b = self.boxes.get(index as usize)?;
         (b.node == Some(id)).then_some(index)
+    }
+
+    pub(crate) fn container_size(
+        &self,
+        id: NodeId,
+    ) -> Option<euclid::default::Size2D<Option<app_units::Au>>> {
+        let b = &self.boxes[self.box_of(id)? as usize];
+        if b.kind == Kind::Span || !b.style.get_box().container_type.is_size_container_type() {
+            return None;
+        }
+        let size = b.layout.content_box_size();
+        Some(euclid::default::Size2D::new(
+            Some(app_units::Au::from_f32_px(size.width)),
+            Some(app_units::Au::from_f32_px(size.height)),
+        ))
     }
 
     /// The geometry of the principal box of `id`, or `None` when it generates no box.

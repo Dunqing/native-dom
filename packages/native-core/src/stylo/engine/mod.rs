@@ -76,7 +76,7 @@ pub struct StyleEngine {
     /// canceled), which are due in the next frame.
     pub(super) next_frame_events: Vec<AnimationEvent>,
     epoch: Option<u64>,
-    sheets_dirty: bool,
+    cascade_dirty: bool,
     /// Whether a style rule's declarations changed in place: the document restyles
     /// with the cascade data it has (`SheetState::declarations`).
     restyle_document: bool,
@@ -266,6 +266,7 @@ impl StyleEngine {
         stylist.append_stylesheet(DocumentStyleSheet(Arc::new(ua)), &lock.read());
         Self {
             shared: Box::new(Shared {
+                containers: Default::default(),
                 store: std::cell::Cell::new(std::ptr::null()),
                 nodes: std::cell::Cell::new(std::ptr::null()),
                 shadow: std::cell::Cell::new(std::ptr::null()),
@@ -298,7 +299,7 @@ impl StyleEngine {
             frame_events: None,
             next_frame_events: Vec::new(),
             epoch: None,
-            sheets_dirty: true,
+            cascade_dirty: true,
             restyle_document: false,
             rules_changed: false,
             sheets_have_relative_selectors: false,
@@ -365,7 +366,7 @@ impl StyleEngine {
         }
         self.stylist.device_mut().set_color_scheme(scheme);
         self.restyle_subtree(store, store.document_element());
-        self.sheets_dirty = true;
+        self.cascade_dirty = true;
     }
 
     /// Resizes the viewport: media queries and viewport units follow, and the elements,
@@ -389,7 +390,7 @@ impl StyleEngine {
         }
         drop(guard);
         self.restyle_subtree(store, store.document_element());
-        self.sheets_dirty = true;
+        self.cascade_dirty = true;
     }
 
     /// Makes the author stylesheets the first `keep` current CSSOM sheets followed by
@@ -422,7 +423,7 @@ impl StyleEngine {
                 // The cascade data points at the edited blocks: restyle, don't rebuild.
                 self.update_sheet_capabilities(&wanted);
                 self.restyle_document = true;
-                self.sheets_dirty = true;
+                self.cascade_dirty = true;
             }
             self.author_sheets = wanted;
             return;
@@ -465,7 +466,7 @@ impl StyleEngine {
         self.update_sheet_capabilities(&wanted);
         self.author_sheets = wanted;
         self.author_sources.clear();
-        self.sheets_dirty = true;
+        self.cascade_dirty = true;
     }
 
     fn update_sheet_capabilities(&mut self, sheets: &[EngineSheet]) {
@@ -543,8 +544,35 @@ impl StyleEngine {
         self.shadow.styles.insert(root, styles);
         self.shadow_sources.remove(&root);
         self.shadow_sheets_changed.push(root);
-        self.sheets_dirty = true;
+        self.cascade_dirty = true;
         self.rules_changed = true;
+    }
+
+    pub(crate) fn queried_container_count(&mut self) -> usize {
+        self.shared.containers.get_mut().len()
+    }
+
+    /// Invalidate only subtrees whose queried content box changed. Stylo selects
+    /// the axes and merges partial results with those of outer containers.
+    pub(crate) fn update_containers(
+        &mut self,
+        store: &DocumentStore,
+        layout: &crate::layout::LayoutEngine,
+    ) -> bool {
+        let mut changed = false;
+        self.shared.containers.borrow_mut().retain(|&id, old| {
+            let Some(size) = layout.container_size(id) else {
+                return false;
+            };
+            if *old != size {
+                *old = size;
+                self.restyle_subtree(store, id);
+                changed = true;
+            }
+            true
+        });
+        self.cascade_dirty |= changed;
+        changed
     }
 
     /// Brings styles up to date with the store: re-syncs the nodes its style log names
@@ -565,13 +593,13 @@ impl StyleEngine {
             self.stylist.set_quirks_mode(quirks);
             self.nodes.clear();
             self.synced_in.clear();
-            self.sheets_dirty = true;
+            self.cascade_dirty = true;
             self.epoch = None;
         }
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
         if !full
             && changes.is_empty()
-            && !self.sheets_dirty
+            && !self.cascade_dirty
             && !self.time_dirty
             && !self.web_effects.dirty
         {
@@ -579,7 +607,7 @@ impl StyleEngine {
             return;
         }
         if full
-            || self.sheets_dirty
+            || self.cascade_dirty
             || self.web_effects.dirty
             || !self.shadow_sheets_changed.is_empty()
             || (self.time_dirty && self.animating_layout())
@@ -588,7 +616,7 @@ impl StyleEngine {
         }
         self.time_dirty = false;
         self.epoch = Some(store.style_log.epoch);
-        self.sheets_dirty = false;
+        self.cascade_dirty = false;
         let store = &*store;
         self.stats.flushes += 1;
         self.flush_count = self.flush_count.wrapping_add(1);

@@ -615,8 +615,8 @@ impl NativeDocument {
         &mut self,
         version: f64,
     ) -> Option<(&mut stylo::StyleEngine, &crate::DocumentStore)> {
+        self.flush_rendering(version, false);
         let engine = self.stylo.as_mut()?;
-        engine.flush(&mut self.store, version);
         Some((engine, &self.store))
     }
 

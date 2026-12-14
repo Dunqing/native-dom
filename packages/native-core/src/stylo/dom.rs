@@ -211,6 +211,10 @@ pub(crate) const EMPTY_AT_SYNC: usize = 1 << (usize::BITS - 1);
 /// State shared by every entry, pointed to from each entry so handles stay one pointer wide
 /// (Stylo's style-sharing cache requires that).
 pub(crate) struct Shared {
+    /// Only populated when Stylo resolves a container length against an ancestor.
+    pub(crate) containers: std::cell::RefCell<
+        rustc_hash::FxHashMap<NodeId, euclid::default::Size2D<Option<app_units::Au>>>,
+    >,
     pub(crate) store: Cell<*const DocumentStore>,
     pub(crate) nodes: Cell<*const Vec<Option<Box<Entry>>>>,
     pub(crate) shadow: Cell<*const ShadowState>,
@@ -1048,9 +1052,30 @@ impl<'a> TElement for SN<'a> {
     }
     fn query_container_size(
         &self,
-        _display: &style::values::specified::Display,
+        display: &style::values::specified::Display,
     ) -> euclid::default::Size2D<Option<app_units::Au>> {
-        Default::default()
+        use style::values::specified::box_::DisplayInside;
+        // Tables, internal table boxes and non-atomic inlines do not provide
+        // size containment. Missing axes keep looking further up the tree.
+        if display.is_inline_flow()
+            || !matches!(
+                display.inside(),
+                DisplayInside::Flow
+                    | DisplayInside::FlowRoot
+                    | DisplayInside::Flex
+                    | DisplayInside::Grid
+                    | DisplayInside::GridLanes
+            )
+        {
+            return Default::default();
+        }
+        // Layout consumes computed styles. Never re-enter it from the cascade.
+        *self
+            .shared()
+            .containers
+            .borrow_mut()
+            .entry(self.0.id)
+            .or_default()
     }
     fn each_custom_state<F>(&self, mut callback: F)
     where

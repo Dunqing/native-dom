@@ -667,6 +667,9 @@ impl<'a> ContainerSizeQuery<'a> {
         let box_style = style.get_box();
 
         let container_type = *box_style.get_container_type();
+        if !container_type.is_size_container_type() {
+            return TraversalResult::InProgress;
+        }
         let size = e.query_container_size(box_style.get_display());
         if container_type.intersects(ContainerType::SIZE) {
             TraversalResult::Done(ContainerSizeQueryResult {

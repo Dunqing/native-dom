@@ -480,9 +480,25 @@ fn stretch_measure_without_definite_height(
 /// here is always a content-based one. Its content is still laid out inside the size it
 /// then gets.
 fn size_containment(tree: &LayoutPass<'_>, node: NodeId, mut inputs: LayoutInput) -> LayoutInput {
-    use style::values::specified::box_::Contain;
+    use style::values::specified::box_::{Contain, ContainerType};
     use taffy::{CoreStyle as _, MaybeResolve as _, ResolveOrZero as _};
-    let contain = tree.lbox(node).style.get_box().contain;
+    let computed = &tree.lbox(node).style;
+    let box_style = computed.get_box();
+    let mut contain = box_style.contain;
+    // Servo does not fold container-type into effective containment. The
+    // child dimensions may themselves depend on this box via cq units.
+    if box_style.container_type.intersects(ContainerType::SIZE) {
+        contain.insert(Contain::INLINE_SIZE | Contain::BLOCK_SIZE);
+    } else if box_style
+        .container_type
+        .intersects(ContainerType::INLINE_SIZE)
+    {
+        contain.insert(if computed.writing_mode.is_horizontal() {
+            Contain::INLINE_SIZE
+        } else {
+            Contain::BLOCK_SIZE
+        });
+    }
     if !contain.intersects(Contain::INLINE_SIZE | Contain::BLOCK_SIZE) {
         return inputs;
     }

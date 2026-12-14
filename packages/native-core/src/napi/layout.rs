@@ -349,10 +349,18 @@ impl NativeDocument {
 impl NativeDocument {
     /// Flushes styles and layout; false when the runtime never pushed style sheets.
     pub(super) fn layout_flush(&mut self, version: f64) -> bool {
+        self.flush_rendering(version, true)
+    }
+
+    pub(super) fn flush_rendering(&mut self, version: f64, layout_requested: bool) -> bool {
         let Some(styles) = self.stylo.as_mut() else {
             return false;
         };
         styles.flush(&mut self.store, version);
+        let containers = styles.queried_container_count();
+        if !layout_requested && containers == 0 {
+            return true;
+        }
         // The runtime's style version also advances for child-list changes in detached
         // trees, which change no rendered style: while the store logged no other change,
         // layout keeps the version it last laid out with.
@@ -365,9 +373,20 @@ impl NativeDocument {
             }
         };
         let viewport = styles.viewport();
-        self.layout
-            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
-            .update(&self.store, styles, version, viewport);
+        let layout = self
+            .layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()));
+        if layout.update(&self.store, styles, version, viewport) {
+            // In a chain of nested containers each pass resolves at least one
+            // level. Stop even if a cyclic layout never reaches a fixed point.
+            for _ in 0..containers {
+                if !styles.update_containers(&self.store, layout) {
+                    break;
+                }
+                styles.flush(&mut self.store, version);
+                layout.update(&self.store, styles, version, viewport);
+            }
+        }
         true
     }
 }

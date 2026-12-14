@@ -96,9 +96,8 @@ getComputedStyle reads "". Each can be carried as above once a suite needs it.
 `-webkit-text-stroke-color`.
 
 Some values are dropped with their declaration though the property is kept:
-`background-clip: text`, the container query units (`cqw`, `cqh`, `cqi`, `cqb`,
-`cqmin`, `cqmax`) and `anchor-size()`. `CSS.supports()` answers false for all of
-these, where Chromium answers true.
+`background-clip: text` and `anchor-size()`. `CSS.supports()` answers false for
+both, where Chromium answers true.
 
 The legacy flexbox values `display: -webkit-box` and `-webkit-inline-box`, and
 the `-webkit-box-*` properties, are dropped too, so Tailwind's `line-clamp-*`
@@ -111,6 +110,23 @@ Declarations the Servo build doesn't parse, and drops:
   `text-wrap: nowrap` and `wrap` work.
 - `filter: url(#f)`, alone or in a list (`url(#f) blur(1px)`). `filter`
   functions without a URL parse.
+
+### Container lengths
+
+Stylo 0.24 gates the six container units on Gecko in
+`values/specified/length.rs`. The local Servo patch enables them and only
+calls the size hook for size containers. Stylo chooses ancestors per axis,
+accounts for writing modes and falls back to the small viewport. This does
+not enable `@container` rules.
+
+Layout depends on computed styles, so the size hook records the queried
+ancestors and reads their last untransformed content boxes. After layout,
+a changed size restyles that subtree. Nested sizes can depend on outer ones,
+so a flush allows one extra pass per queried container. Documents without a
+query keep lazy layout. The existing layout size-containment step also
+accounts for `container-type`, keeping an auto height from growing with
+children that use `cqh`. Servo recascades descendants on changes of container
+type, display and writing mode because it lacks Gecko’s container update step.
 
 ## `pointer-events`
 
