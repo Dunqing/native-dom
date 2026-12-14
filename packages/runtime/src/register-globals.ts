@@ -221,6 +221,7 @@ export const nativeDomGlobalNames = [
   "DocumentType",
   "Event",
   "EventTarget",
+  "AbortController",
   "AnimationEvent",
   "BeforeUnloadEvent",
   "BlobEvent",

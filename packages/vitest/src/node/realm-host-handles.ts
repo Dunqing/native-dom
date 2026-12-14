@@ -144,6 +144,7 @@ export function trackRealmHostHandles(
       for (const ref of signals) {
         const signal = ref.deref();
         if (!signal) continue;
+        runtime.releaseControllerSignal(signal);
         for (const listener of events.getEventListeners(signal, "abort")) {
           signal.removeEventListener("abort", listener as EventListener);
           listeners++;

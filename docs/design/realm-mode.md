@@ -126,6 +126,18 @@ module caches, other shared properties and references added after teardown.
 The observer is itself visible to code inspecting process listeners. Its output
 is best effort, never a reason to fail a file or suppress a teardown error.
 
+### Controller signals
+
+A window's `AbortController` keeps Node's signal so that fetch and
+`AbortSignal.any()` can follow its cancellation. Its signal uses the window's
+event listeners for script dispatch. A synthetic `abort` fires those listeners
+without aborting requests or removing DOM listeners registered with the signal.
+Node's own subscriptions stay on the underlying signal.
+
+Undici can retain that signal in a finalization cell. VM teardown drops the
+window's listener table and restores the host prototype. Leaving either on the
+signal would keep the whole realm alive.
+
 ### Timeout signals
 
 Node keeps a timeout signal with abort listeners alive until it fires. Even the

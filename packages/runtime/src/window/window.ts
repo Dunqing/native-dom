@@ -1,4 +1,5 @@
 // Window.
+import { AbortController } from "../events/abort-controller.js";
 import { abortImageLoads } from "../html/image-loading.js";
 import { Attr, NamedNodeMap } from "../attribute-nodes.js";
 import { DOMStringMap, DOMTokenList } from "../attributes.js";
@@ -594,7 +595,7 @@ export class Window extends EventTarget {
   declare readonly Headers: typeof globalThis.Headers;
   declare readonly Request: typeof globalThis.Request;
   declare readonly Response: typeof globalThis.Response;
-  readonly AbortController = globalThis.AbortController;
+  readonly AbortController = AbortController;
   readonly AbortSignal = globalThis.AbortSignal;
   readonly fetch: typeof globalThis.fetch;
   readonly Object = globalThis.Object;

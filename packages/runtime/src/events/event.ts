@@ -90,26 +90,27 @@ const hostEventTarget = globalThis.EventTarget as unknown as { prototype: object
 const hostEventCallerPrefix = "node:internal/deps/undici/";
 const hostEventStackHolder: { stack?: unknown } = {};
 
-function isHostEventCall(): boolean {
+export function calledFromNode(method: Function, prefix = "node:"): boolean {
   const errorConstructor = Error as ErrorConstructor & {
     prepareStackTrace?: (error: Error, frames: NodeJS.CallSite[]) => unknown;
   };
   const prepare = errorConstructor.prepareStackTrace;
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = 1;
-  // The frame below the Event constructor: undici's event factory or its dispatch.
   errorConstructor.prepareStackTrace = (_, frames) =>
-    frames[0]?.getFileName()?.startsWith(hostEventCallerPrefix) === true;
+    frames[0]?.getFileName()?.startsWith(prefix) === true;
   try {
-    Error.captureStackTrace(hostEventStackHolder, Event);
-    if (hostEventStackHolder.stack !== true) {
-      return false;
-    }
+    Error.captureStackTrace(hostEventStackHolder, method);
+    return hostEventStackHolder.stack === true;
   } finally {
     hostEventStackHolder.stack = undefined;
     errorConstructor.prepareStackTrace = prepare;
     Error.stackTraceLimit = limit;
   }
+}
+
+function isHostEventCall(): boolean {
+  if (!calledFromNode(Event, hostEventCallerPrefix)) return false;
   // undici has loaded, so reading WebSocket costs nothing. If undici loaded with the
   // window's classes on the global (no test environment guarded it), its targets take
   // the window's events.
@@ -696,10 +697,21 @@ function signalListenerGroup(signal: AbortSignal): SignalListeners {
     const created: SignalListeners = {
       signal,
       records: new Set(),
-      onAbort: () => abortSignalListeners(created)
+      onAbort: () => {
+        if (signal.aborted) {
+          signal.removeEventListener("abort", created.onAbort);
+          abortSignalListeners(created);
+        }
+      }
     };
     groups.set(signal, created);
-    signal.addEventListener("abort", created.onAbort, { once: true });
+    // A controller's cancellation steps run before its DOM abort listeners, even
+    // when a listener stops propagation. Subscribe to the underlying Node signal.
+    if (Object.prototype.isPrototypeOf.call(AbortSignal.prototype, signal)) {
+      AbortSignal.prototype.addEventListener.call(signal, "abort", created.onAbort);
+    } else {
+      signal.addEventListener("abort", created.onAbort);
+    }
     group = created;
   }
   return group;
@@ -2173,6 +2185,12 @@ function windowForEventTarget(target: EventTarget): Window | null {
     (candidate.window === candidate ? candidate.window : null) ??
     null
   );
+}
+
+/** Detaches a host target from a disposed realm, including the realm's Map. */
+export function releaseForeignEventTarget(target: object): void {
+  EventTarget.prototype[eventTargetDestroySymbol].call(target as EventTarget);
+  Reflect.deleteProperty(target, foreignEventListenersKey);
 }
 
 function foreignEventListenersFor(

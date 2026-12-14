@@ -1526,3 +1526,48 @@ it("converts event init members as WebIDL does and keeps attributes on the proto
   expect(new window.StorageEvent("storage").key).toBeNull();
   expect(new window.CustomEvent("c", { detail: { a: 1 } }).detail).toEqual({ a: 1 });
 });
+
+it("dispatches the original event on a signal without running abort steps", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const { signal } = controller;
+  const event = new window.Event("abort", { cancelable: true });
+  const request = new window.Request("https://example.org", { signal });
+  const dependent = window.AbortSignal.any([signal]);
+  const seen: unknown[] = [];
+  const target = new window.EventTarget();
+  signal.addEventListener("abort", () => target.dispatchEvent(new window.Event("check")));
+  target.addEventListener("check", () => seen.push("check"), { signal });
+  signal.onabort = (e) =>
+    seen.push([
+      e === (event as unknown),
+      e.target === signal,
+      e.currentTarget === signal,
+      e.isTrusted,
+      signal.aborted
+    ]);
+  signal.addEventListener("abort", (e) => e.preventDefault(), { once: true });
+  expect(signal.dispatchEvent(event)).toBe(false);
+  expect(event.target).toBe(signal);
+  expect(event.currentTarget).toBeNull();
+  expect(signal.aborted).toBe(false);
+  expect(request.signal.aborted).toBe(false);
+  expect(dependent.aborted).toBe(false);
+  target.dispatchEvent(new window.Event("check"));
+  controller.abort("reason");
+  controller.abort();
+  target.dispatchEvent(new window.Event("check"));
+  expect(seen).toEqual([
+    "check",
+    [true, true, true, false, false],
+    "check",
+    [false, true, true, true, true]
+  ]);
+  expect(request.signal.reason).toBe("reason");
+  expect(dependent.reason).toBe("reason");
+  expect(signal).toBeInstanceOf(globalThis.AbortSignal);
+  const host = new globalThis.AbortController();
+  expect(host.signal.dispatchEvent(new globalThis.Event("abort"))).toBe(true);
+  expect(host.signal.dispatchEvent).toBe(globalThis.AbortSignal.prototype.dispatchEvent);
+  window.close();
+});
