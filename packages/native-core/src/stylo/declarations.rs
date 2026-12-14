@@ -37,9 +37,9 @@ pub(super) fn url_data() -> UrlExtraData {
     URL.with(Clone::clone)
 }
 
-/// Computes `(may_animate, SHEET_CAP_*)` directly from a parsed `PropertyDeclarationBlock`,
+/// Computes `SHEET_CAP_*` directly from a parsed `PropertyDeclarationBlock`,
 /// including carried custom properties (`content-visibility`, `scrollbar-gutter`, `pointer-events`).
-pub(super) fn block_capabilities(block: &PropertyDeclarationBlock) -> (bool, u32) {
+pub(super) fn block_capabilities(block: &PropertyDeclarationBlock) -> u32 {
     use crate::document::link_mirror::{
         SHEET_CAP_ALL_STYLE_PROPS, SHEET_CAP_MAY_ANIMATE, SHEET_CAP_MAY_BOX_MISC,
         SHEET_CAP_MAY_CONTAINING_BLOCK, SHEET_CAP_MAY_DIRECTION, SHEET_CAP_MAY_FLOAT,
@@ -49,14 +49,12 @@ pub(super) fn block_capabilities(block: &PropertyDeclarationBlock) -> (bool, u32
     const CV_CARRIER: &str = "_nd-content-visibility";
     const SG_CARRIER: &str = "_nd-scrollbar-gutter";
     let pe_carrier = &super::POINTER_EVENTS_CARRIER[2..];
-    let mut animates = false;
     let mut caps = 0u32;
     for declaration in block.declarations() {
         match declaration.id() {
             PropertyDeclarationId::Longhand(longhand) => {
                 let name = longhand.name();
                 if name.starts_with("transition") || name.starts_with("animation") {
-                    animates = true;
                     caps |= SHEET_CAP_MAY_ANIMATE;
                 } else if matches!(name, "display" | "visibility" | "writing-mode") {
                     caps |= SHEET_CAP_MAY_HIDE;
@@ -108,11 +106,11 @@ pub(super) fn block_capabilities(block: &PropertyDeclarationBlock) -> (bool, u32
                 }
             }
         }
-        if animates && caps == SHEET_CAP_ALL_STYLE_PROPS {
+        if caps == SHEET_CAP_ALL_STYLE_PROPS {
             break;
         }
     }
-    (animates, caps)
+    caps
 }
 
 pub(super) fn with_context<R>(url: &UrlExtraData, f: impl FnOnce(&mut ParserContext) -> R) -> R {
@@ -578,15 +576,13 @@ impl Declarations {
                 use crate::document::link_mirror::SHEET_CAP_ALL_STYLE_PROPS;
                 // A declaration added through `rule.style` can affect animations or
                 // fast-path properties just as sheet text can.
-                let mut animates = false;
-                let mut caps = 0u32;
-                let existing = sheet.capabilities.get();
                 let all_bits = SHEET_CAP_ALL_STYLE_PROPS;
-                let need_all = !sheet.may_animate.get() || (existing & all_bits) != all_bits;
-                if need_all {
-                    (animates, caps) = block_capabilities(&self.block);
-                }
-                sheet.note_declarations(animates, caps);
+                let caps = if sheet.capabilities.get() & all_bits == all_bits {
+                    0
+                } else {
+                    block_capabilities(&self.block)
+                };
+                sheet.note_declarations(caps);
             } else {
                 sheet.bump();
             }

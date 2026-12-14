@@ -509,7 +509,6 @@ impl StylesheetLoader for ImportLoader {
 #[derive(Clone, Copy, Default)]
 struct RuleFlags {
     relative_selectors: bool,
-    may_animate: bool,
     capabilities: u32,
 }
 
@@ -574,37 +573,31 @@ fn collect_rule_flags(
                     .slice()
                     .iter()
                     .any(|s| !s.has_pseudo_element());
-                let (ma, caps) =
-                    super::declarations::block_capabilities(style.block.read_with(guard));
-                if has_el {
-                    out.may_animate |= ma;
-                    out.capabilities |= caps;
-                } else if ma {
-                    out.may_animate = true;
-                    out.capabilities |= SHEET_CAP_MAY_ANIMATE;
-                }
+                let caps = super::declarations::block_capabilities(style.block.read_with(guard));
+                out.capabilities |= if has_el {
+                    caps
+                } else {
+                    caps & SHEET_CAP_MAY_ANIMATE
+                };
                 if let Some(children) = &style.rules {
                     collect_rule_flags(&children.read_with(guard).0, guard, has_el, out);
                 }
             }
             CssRule::NestedDeclarations(nested) => {
-                let (ma, caps) = super::declarations::block_capabilities(
+                let caps = super::declarations::block_capabilities(
                     nested.read_with(guard).block.read_with(guard),
                 );
-                if in_element_rule {
-                    out.may_animate |= ma;
-                    out.capabilities |= caps;
-                } else if ma {
-                    out.may_animate = true;
-                    out.capabilities |= SHEET_CAP_MAY_ANIMATE;
-                }
+                out.capabilities |= if in_element_rule {
+                    caps
+                } else {
+                    caps & SHEET_CAP_MAY_ANIMATE
+                };
             }
             CssRule::StartingStyle(start) => {
                 out.capabilities |= crate::document::link_mirror::SHEET_CAP_STARTING_STYLE;
                 collect_rule_flags(&start.rules.read_with(guard).0, guard, in_element_rule, out);
             }
             CssRule::Keyframes(_) => {
-                out.may_animate = true;
                 out.capabilities |= SHEET_CAP_MAY_ANIMATE;
             }
             CssRule::Import(import) => {
@@ -687,10 +680,6 @@ pub struct SheetState {
     /// Whether a selector parsed into the sheet used `:has()`, which needs broader
     /// invalidation (sticky until the sheet is replaced).
     pub has_relative_selectors: std::cell::Cell<bool>,
-    /// Whether any text parsed into the sheet mentioned transitions or animations, or a
-    /// rule's declarations were given one, so style changes may start some (sticky until
-    /// the sheet is replaced).
-    pub may_animate: std::cell::Cell<bool>,
     /// Conservative bitmask (`SHEET_CAP_*`) of property families declared in this sheet.
     pub capabilities: std::cell::Cell<u32>,
     /// The sheet, while its contents are still shared with other sheets of the same text
@@ -788,12 +777,8 @@ impl SheetState {
         self.stale_blocks.set(false);
     }
 
-    /// Records that a style rule's declarations changed, to `animates` (whether they
-    /// hold a transition or animation longhand) and `caps` (`SHEET_CAP_*` bits).
-    pub fn note_declarations(&self, animates: bool, caps: u32) {
-        if animates {
-            self.may_animate.set(true);
-        }
+    /// Records a style rule's changed declarations and their `SHEET_CAP_*` bits.
+    pub fn note_declarations(&self, caps: u32) {
         if caps != 0 {
             self.capabilities.set(self.capabilities.get() | caps);
         }
@@ -807,9 +792,6 @@ impl SheetState {
     fn note(&self, flags: RuleFlags) {
         if flags.relative_selectors {
             self.has_relative_selectors.set(true);
-        }
-        if flags.may_animate {
-            self.may_animate.set(true);
         }
         if flags.capabilities != 0 {
             self.capabilities
@@ -960,7 +942,6 @@ impl CssomSheet {
             // The flags of an imported sheet are the importing sheet's too, so they only
             // ever turn on.
             self.state.has_relative_selectors.set(false);
-            self.state.may_animate.set(false);
             self.state.capabilities.set(0);
         }
         {
@@ -1280,7 +1261,6 @@ impl CssomSheet {
         }
         let mut noted = RuleFlags {
             relative_selectors: selectors_use_has(&selectors),
-            may_animate: false,
             capabilities: 0,
         };
         // Changing a previously pseudo-element-only rule's selector to match elements
@@ -1288,9 +1268,8 @@ impl CssomSheet {
         if selectors.slice().iter().any(|s| !s.has_pseudo_element()) {
             let guard = self.lock().read();
             let style = rule.read_with(&guard);
-            let (ma, caps) = super::declarations::block_capabilities(style.block.read_with(&guard));
-            noted.may_animate |= ma;
-            noted.capabilities |= caps;
+            noted.capabilities |=
+                super::declarations::block_capabilities(style.block.read_with(&guard));
             if let Some(children) = &style.rules {
                 collect_rule_flags(&children.read_with(&guard).0, &guard, true, &mut noted);
             }
@@ -1498,6 +1477,7 @@ impl CssomSheet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE;
 
     #[test]
     fn serializes_rules_like_chromium() {
@@ -1985,7 +1965,7 @@ mod tests {
             let sheet = CssomSheet::new(css);
             (
                 sheet.state().has_relative_selectors.get(),
-                sheet.state().may_animate.get(),
+                sheet.state().capabilities.get() & SHEET_CAP_MAY_ANIMATE != 0,
             )
         };
         assert_eq!(flags(".p:HAS(.c) { color: red }"), (true, false));
@@ -2011,10 +1991,10 @@ mod tests {
             .insert_rule(&[], 1, ".q:Has(.c) { TRANSITION: top 1s }")
             .unwrap();
         assert!(sheet.state().has_relative_selectors.get());
-        assert!(sheet.state().may_animate.get());
+        assert_ne!(sheet.state().capabilities.get() & SHEET_CAP_MAY_ANIMATE, 0);
         sheet.replace(".p {}");
         assert!(!sheet.state().has_relative_selectors.get());
-        assert!(!sheet.state().may_animate.get());
+        assert_eq!(sheet.state().capabilities.get() & SHEET_CAP_MAY_ANIMATE, 0);
     }
 
     #[test]
@@ -2060,10 +2040,10 @@ mod tests {
             Some("rgb(0, 128, 0)")
         );
         assert_eq!(sheet.state().generation.get(), generation, "no rebuild");
-        assert!(!sheet.state().may_animate.get());
+        assert_eq!(sheet.state().capabilities.get() & SHEET_CAP_MAY_ANIMATE, 0);
         edit(&[0], "transition", "opacity 1s", false);
         assert!(
-            sheet.state().may_animate.get(),
+            sheet.state().capabilities.get() & SHEET_CAP_MAY_ANIMATE != 0,
             "a transition set through rule.style can start one"
         );
 
@@ -2136,7 +2116,6 @@ mod tests {
              [data-reka-select-viewport]::-webkit-scrollbar{display:none;}",
         );
         assert_eq!(viewport.state().capabilities.get(), 0);
-        assert!(!viewport.state().may_animate.get());
 
         // Pseudo-element-only rules skip non-animation caps, but still record animation caps.
         let pseudo_anim = CssomSheet::new(
@@ -2146,7 +2125,6 @@ mod tests {
             pseudo_anim.state().capabilities.get(),
             crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE
         );
-        assert!(pseudo_anim.state().may_animate.get());
 
         // Mutating a pseudo-element rule's selector to match normal elements records its block caps.
         let mut mutated = CssomSheet::new(".a::before { display: none; }");

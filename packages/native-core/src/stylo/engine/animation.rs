@@ -382,7 +382,9 @@ impl StyleEngine {
     /// Whether a style change may start a transition or animation: some stylesheet or
     /// inline style mentions them, or one runs.
     pub fn may_animate(&self) -> bool {
-        self.animating || self.sheets_may_animate || self.inline_may_animate
+        self.animating
+            || self.sheet_capabilities & crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE != 0
+            || self.inline_may_animate
     }
 
     /// The animation and transition events found since the last call.

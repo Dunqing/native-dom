@@ -65,8 +65,7 @@ pub struct StyleEngine {
     pub(super) marks: animation::AnimationMarks,
     /// The CSS animations and transitions script controls (`css_animations.rs`).
     pub(super) script_timings: Vec<super::css_animations::ScriptTiming>,
-    /// Whether the stylesheets or an inline style mention transitions or animations.
-    sheets_may_animate: bool,
+    /// Whether an inline style mentions transitions or animations.
     inline_may_animate: bool,
     /// Animation and transition events the flushes found, for the runtime to fire.
     pub(super) animation_events: Vec<AnimationEvent>,
@@ -87,10 +86,8 @@ pub struct StyleEngine {
     rules_changed: bool,
     /// Whether a sheet uses `:has()`, which child-list changes must then invalidate.
     sheets_have_relative_selectors: bool,
-    /// Whether a shadow root's sheets ever used `:has()` or mentioned animations, which
-    /// `set_author_stylesheets` keeps in the two flags above.
+    /// Whether a shadow root's sheets ever used `:has()`.
     shadow_have_relative_selectors: bool,
-    shadow_may_animate: bool,
     /// Conservative OR of `SheetState::capabilities` across active author sheets.
     sheet_capabilities: u32,
     shadow_sheet_capabilities: u32,
@@ -296,7 +293,6 @@ impl StyleEngine {
             animating: false,
             needs_ticks: false,
             time_dirty: false,
-            sheets_may_animate: false,
             inline_may_animate: false,
             animation_events: Vec::new(),
             frame_events: None,
@@ -307,7 +303,6 @@ impl StyleEngine {
             rules_changed: false,
             sheets_have_relative_selectors: false,
             shadow_have_relative_selectors: false,
-            shadow_may_animate: false,
             sheet_capabilities: 0,
             shadow_sheet_capabilities: 0,
             child_lists: Vec::new(),
@@ -425,12 +420,7 @@ impl StyleEngine {
         if extends && wanted_flat.len() == current.len() && !content_changed {
             if declarations_changed {
                 // The cascade data points at the edited blocks: restyle, don't rebuild.
-                self.sheets_may_animate = self.shadow_may_animate
-                    || wanted.iter().any(|sheet| sheet.state.may_animate.get());
-                self.sheet_capabilities = self.shadow_sheet_capabilities
-                    | wanted
-                        .iter()
-                        .fold(0u32, |acc, sheet| acc | sheet.state.capabilities.get());
+                self.update_sheet_capabilities(&wanted);
                 self.restyle_document = true;
                 self.sheets_dirty = true;
             }
@@ -472,15 +462,18 @@ impl StyleEngine {
             || wanted
                 .iter()
                 .any(|sheet| sheet.state.has_relative_selectors.get());
-        self.sheets_may_animate =
-            self.shadow_may_animate || wanted.iter().any(|sheet| sheet.state.may_animate.get());
-        self.sheet_capabilities = self.shadow_sheet_capabilities
-            | wanted
-                .iter()
-                .fold(0u32, |acc, sheet| acc | sheet.state.capabilities.get());
+        self.update_sheet_capabilities(&wanted);
         self.author_sheets = wanted;
         self.author_sources.clear();
         self.sheets_dirty = true;
+    }
+
+    fn update_sheet_capabilities(&mut self, sheets: &[EngineSheet]) {
+        self.sheet_capabilities = sheets
+            .iter()
+            .fold(self.shadow_sheet_capabilities, |caps, sheet| {
+                caps | sheet.state.capabilities.get()
+            });
     }
 
     /// Conservative capability bitmask (`SHEET_CAP_*`) of active author stylesheets.
@@ -533,10 +526,6 @@ impl StyleEngine {
             if state.has_relative_selectors.get() {
                 self.sheets_have_relative_selectors = true;
                 self.shadow_have_relative_selectors = true;
-            }
-            if state.may_animate.get() {
-                self.sheets_may_animate = true;
-                self.shadow_may_animate = true;
             }
             let caps = state.capabilities.get();
             if caps != 0 {
