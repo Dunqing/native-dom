@@ -96,6 +96,9 @@ wrapper lookup would let a same-name global definition construct an element whos
 lookup missed. During construction the active definition selects the registry before
 `super()` returns. Direct construction outside that stack requires a global definition.
 For fragment parsing, associate the new descendants before wrapping can run constructors.
+Queue their reactions until the mutation completes so constructors see their final parent.
+Template contents stay inert through template membership. They can upgrade on insertion,
+unlike elements explicitly created with a null registry.
 Initialization walks ordinary descendants and leaves nested shadow roots for their own
 registries. Cloning preserves scoped associations, while an explicit import fallback
 applies to source elements without a registry.

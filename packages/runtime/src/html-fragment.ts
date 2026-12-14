@@ -1,7 +1,7 @@
 import {
   associateParsedElements,
   notifyCustomElementChildrenParsed,
-  withCustomElementReactions
+  wrapCustomElementCandidatesUnupgraded
 } from "./custom-element-lifecycle.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
@@ -28,7 +28,7 @@ export function fragmentFromHtml(
   html: string,
   contextId: NodeId | null = null,
   declarativeShadowRoots = false,
-  registryContext?: Node
+  registryContext?: Node | null
 ): DocumentFragment {
   const namespace = contextId === null ? undefined : document._fragmentContextNamespace(contextId);
   const fragment = document._wrap(
@@ -42,10 +42,15 @@ export function fragmentFromHtml(
   }
   markCustomElementCandidateSubtree(fragment);
   if (document._hasScopedRegistries && contextId !== null) {
-    const context = registryContext ?? document._existingWrapper(contextId);
-    if (context) {
-      associateParsedElements(context, fragment);
-      withCustomElementReactions(() => notifyCustomElementChildrenParsed(fragment, false));
+    if (registryContext === null) {
+      // Template contents are inert only until their nodes leave the template.
+      wrapCustomElementCandidatesUnupgraded(fragment);
+    } else {
+      const context = registryContext ?? document._existingWrapper(contextId);
+      if (context) associateParsedElements(context, fragment);
+      // The caller's reaction queue runs after insertion, when constructors can
+      // observe the final parent. Range flushes its own queue before returning.
+      notifyCustomElementChildrenParsed(fragment, false);
     }
   }
   loadParsedImages(fragment, html);

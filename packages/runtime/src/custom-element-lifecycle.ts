@@ -1,3 +1,4 @@
+import { storeElementIsValue } from "./dom/node-helpers.js";
 import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import {
@@ -566,9 +567,17 @@ export function initializeCustomElements(root: Node, registry: CustomElementRegi
 
 /** Bind newly parsed elements before first access can construct a global definition. */
 export function associateParsedElements(context: Node, root: Node = context): void {
-  const registry = context instanceof HTMLTemplateElement ? null : overrides.get(context);
+  const registry = overrides.get(context);
   if (registry === undefined) return;
-  for (const child of registryDescendants(root)) setRegistryOverride(child, registry);
+  for (const child of registryDescendants(root)) {
+    setRegistryOverride(child, registry);
+    // Association wraps parsed built-ins before insertion. Save the parser's
+    // is value so a subsequent attribute mutation cannot create a candidate.
+    if (child instanceof HTMLElement && !child.localName.includes("-")) {
+      const is = getAttributeOf(child, "is");
+      if (is !== null) storeElementIsValue(child, is);
+    }
+  }
 }
 
 /**
@@ -755,9 +764,11 @@ function connectOrUpgradeCandidates(
       if (connect) {
         enqueueConnected(existing as Element);
       }
-    } else if ((existing as Element).localName?.includes("-")) {
-      // An `is` attribute set after creation is not an is value: an element whose local
-      // name has no `-` is upgraded only from a parsed `is` attribute.
+    } else if (
+      (existing as Element).localName?.includes("-") ||
+      Object.hasOwn(existing, elementIsValueSymbol)
+    ) {
+      // An `is` attribute set after creation is not an is value.
       tryToUpgrade(existing);
     }
   }

@@ -10,8 +10,12 @@ import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { svgHitTest } from "../svg/geometry.js";
 import { type Animation, animationsOf } from "../animations/animations.js";
 import { isConnectedForFocus } from "../html-interaction.js";
-import { type CustomElementRegistry, validateRegistry } from "../custom-elements.js";
-import { registryOf, setRegistryOverride } from "../custom-element-lifecycle.js";
+import type { CustomElementRegistry } from "../custom-elements.js";
+import {
+  registryOf,
+  setRegistryOverride,
+  withCustomElementReactions
+} from "../custom-element-lifecycle.js";
 import { DOMException } from "../errors.js";
 import type { NodeId } from "../node-id.js";
 import { layoutHitTest } from "../layout/layout.js";
@@ -135,7 +139,13 @@ export class ShadowRoot extends DocumentFragment {
     return registryOf(this);
   }
 
-  constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
+  constructor(
+    document: Document,
+    id: NodeId,
+    host: Element,
+    init: ShadowRootInit,
+    registry: CustomElementRegistry | null | undefined
+  ) {
     super(document, id, "#document-fragment");
     document._noteShadowRoot();
     this.#host = host;
@@ -144,11 +154,7 @@ export class ShadowRoot extends DocumentFragment {
     this.#delegatesFocus = Boolean(init.delegatesFocus);
     this.#serializable = Boolean(init.serializable);
     this.#slotAssignment = init.slotAssignment === "manual" ? "manual" : "named";
-    const registry = init.customElementRegistry;
-    if (registry !== undefined) {
-      validateRegistry(document, registry);
-      setRegistryOverride(this, registry);
-    }
+    if (registry !== undefined) setRegistryOverride(this, registry);
   }
 
   declare onslotchange: ((event: Event) => unknown) | null;
@@ -275,8 +281,10 @@ export class ShadowRoot extends DocumentFragment {
 
   /** Replaces the children with `html` parsed in the host's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
-    this.replaceChildren(
-      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this.#host._nativeId, true, this)
+    withCustomElementReactions(() =>
+      this.replaceChildren(
+        fragmentFromHtml(this[NODE_DOCUMENT], String(html), this.#host._nativeId, true, this)
+      )
     );
   }
 

@@ -55,7 +55,11 @@ import {
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
 import { customElementsDefined } from "../custom-element-definitions.js";
-import { type CustomElementRegistry, isValidCustomElementName } from "../custom-elements.js";
+import {
+  type CustomElementRegistry,
+  isValidCustomElementName,
+  validateRegistry
+} from "../custom-elements.js";
 import {
   type AriaElementReferenceProperty,
   hasAnyAriaReferenceStates,
@@ -458,6 +462,8 @@ export class Element extends Node {
   }
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
+    const registry = init.customElementRegistry;
+    if (registry !== undefined) validateRegistry(this[NODE_DOCUMENT], registry);
     const mode = init.mode;
     if (mode !== "open" && mode !== "closed") {
       throw new TypeError('Shadow root mode must be "open" or "closed".');
@@ -500,7 +506,8 @@ export class Element extends Node {
       this[NODE_DOCUMENT],
       this[NODE_DOCUMENT]._native.createDocumentFragment(),
       this,
-      init
+      init,
+      registry
     );
     this.#installShadowRoot(root, true);
     if (root.slotAssignment === "manual") {
@@ -511,7 +518,13 @@ export class Element extends Node {
 
   /** Wraps `rootId`, a shadow root the parser attached from `<template shadowrootmode>`. */
   _adoptDeclarativeShadowRoot(rootId: NodeId, init: ShadowRootInit): void {
-    const root = new ShadowRoot(this[NODE_DOCUMENT], rootId, this, init);
+    const root = new ShadowRoot(
+      this[NODE_DOCUMENT],
+      rootId,
+      this,
+      init,
+      init.customElementRegistry
+    );
     root[SHADOW_DECLARATIVE] = true;
     root[SHADOW_AVAILABLE_TO_INTERNALS] = true;
     this.#installShadowRoot(root, false);
@@ -696,7 +709,9 @@ export class Element extends Node {
 
   /** Replaces the children with `html` parsed in this element's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
-    this.replaceChildren(fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true));
+    withCustomElementReactions(() =>
+      this.replaceChildren(fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true))
+    );
   }
 
   getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
@@ -749,6 +764,7 @@ export class Element extends Node {
     blurRemovedFocus(this);
     if (
       !hasMutationObservers(this[NODE_DOCUMENT]) &&
+      !this[NODE_DOCUMENT]._hasScopedRegistries &&
       !this[NODE_DOCUMENT]._hasCustomElementDefinitions()
     ) {
       // The replacement lands between these siblings.

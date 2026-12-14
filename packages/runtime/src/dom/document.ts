@@ -38,7 +38,7 @@ import {
 } from "../css/cssom.js";
 import {
   type CustomElementDefinition,
-  type CustomElementRegistry,
+  CustomElementRegistry,
   type ElementCreationOptions,
   validateRegistry
 } from "../custom-elements.js";
@@ -1310,27 +1310,33 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
     }
-    // The common case: a tag name seen before, which is valid and already lowercase.
-    if (this.#contentType === "text/html" && typeof localName === "string") {
-      const nodeName = htmlNodeNames.get(localName);
-      if (nodeName !== undefined) {
-        return this.#createHTMLElement(localName, nodeName, options, true);
-      }
-    }
-    if (!isValidElementLocalName(String(localName))) {
-      throw new DOMException(
-        `Failed to execute 'createElement' on 'Document': The tag name provided ('${String(localName)}') is not a valid name.`,
-        "InvalidCharacterError"
-      );
-    }
-    // In an XML document the name keeps its case, and the element is in the
-    // HTML namespace only for an XHTML document.
-    if (this.#contentType !== "text/html" && !String(localName).includes(":")) {
+    localName = String(localName);
+    // XML delegates conversion of the options to the namespace-aware path.
+    if (
+      this.#contentType !== "text/html" &&
+      !localName.includes(":") &&
+      isValidElementLocalName(localName)
+    ) {
       return this.createElementNS(
         this.#contentType === "application/xhtml+xml" ? HTML_NAMESPACE : null,
-        String(localName),
+        localName,
         options
       ) as HTMLElement;
+    }
+    const requested = options?.customElementRegistry;
+    const is = creationIsValue(options, requested);
+    // The common case: a tag name seen before, which is valid and already lowercase.
+    if (this.#contentType === "text/html") {
+      const nodeName = htmlNodeNames.get(localName);
+      if (nodeName !== undefined) {
+        return this.#createHTMLElement(localName, nodeName, requested, is, true);
+      }
+    }
+    if (!isValidElementLocalName(localName)) {
+      throw new DOMException(
+        `Failed to execute 'createElement' on 'Document': The tag name provided ('${localName}') is not a valid name.`,
+        "InvalidCharacterError"
+      );
     }
     const normalizedName = asciiLowercase(localName);
     const nodeName = asciiUppercase(normalizedName);
@@ -1346,7 +1352,7 @@ export class Document extends Node {
     ) {
       htmlNodeNames.set(normalizedName, nodeName);
     }
-    return this.#createHTMLElement(normalizedName, nodeName, options, ascii);
+    return this.#createHTMLElement(normalizedName, nodeName, requested, is, ascii);
   }
 
   /**
@@ -1357,12 +1363,11 @@ export class Document extends Node {
   #createHTMLElement(
     normalizedName: string,
     nodeName: string,
-    options: ElementCreationOptions | undefined,
+    requested: CustomElementRegistry | null | undefined,
+    is: string | undefined,
     namesOnWrapper: boolean
   ): HTMLElement {
-    const requested = options?.customElementRegistry;
-    const registry = this.#creationRegistry(requested);
-    const is = creationIsValue(options, requested);
+    const registry = this.#creationRegistry(requested, is);
     const id = this._native.createElement(normalizedName);
     const hyphenated = normalizedName.includes("-");
     const definition =
@@ -1402,26 +1407,27 @@ export class Document extends Node {
     qualifiedName: string,
     options?: ElementCreationOptions
   ): Element {
+    const namespace =
+      namespaceURI === null || namespaceURI === undefined ? null : String(namespaceURI);
     const name = String(qualifiedName);
+    const requested = options?.customElementRegistry;
+    const is = creationIsValue(options, requested);
     // Cached names are valid in HTML with or without namespace processing.
     // Still read the creation options on every call, including a parent's registry.
-    if (namespaceURI === HTML_NAMESPACE && this.#contentType === "text/html") {
+    if (namespace === HTML_NAMESPACE && this.#contentType === "text/html") {
       const nodeName = htmlNodeNames.get(name);
       if (nodeName !== undefined) {
         if (runtimeStats.enabled) recordOperation("createElementNS");
-        return this.#createHTMLElement(name, nodeName, options, true);
+        return this.#createHTMLElement(name, nodeName, requested, is, true);
       }
     }
-    const validated = validateAndExtractElementName(
-      namespaceURI === null || namespaceURI === undefined ? null : String(namespaceURI),
-      name,
-      "createElementNS"
-    );
+    const validated = validateAndExtractElementName(namespace, name, "createElementNS");
     return this._createElementNSUnchecked(
       validated.namespace,
       validated.prefix,
       validated.localName,
-      options
+      requested,
+      is
     );
   }
 
@@ -1434,7 +1440,8 @@ export class Document extends Node {
     namespaceURI: string | null,
     elementPrefix: string | null,
     elementLocalName: string,
-    options?: ElementCreationOptions
+    requested?: CustomElementRegistry | null,
+    is?: string
   ): Element {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
@@ -1452,11 +1459,9 @@ export class Document extends Node {
       if (htmlNodeNames.size < 512 && name !== "xmlns" && isValidElementLocalName(name)) {
         htmlNodeNames.set(name, nodeName);
       }
-      return this.#createHTMLElement(elementLocalName, nodeName, options, true);
+      return this.#createHTMLElement(elementLocalName, nodeName, requested, is, true);
     }
-    const requested = options?.customElementRegistry;
-    const registry = this.#creationRegistry(requested);
-    const is = creationIsValue(options, requested);
+    const registry = this.#creationRegistry(requested, is);
     const id = this._native.createElementNS(name, namespaceURI || null);
     // The qualified name keeps the prefix; the local name is the part after it.
     const prefix = elementPrefix;
@@ -3257,10 +3262,14 @@ export class Document extends Node {
   }
 
   #creationRegistry(
-    registry: CustomElementRegistry | null | undefined
+    registry: CustomElementRegistry | null | undefined,
+    is: string | undefined
   ): CustomElementRegistry | null | undefined {
     if (registry === undefined)
       return this._withoutBrowsingContext ? (this.customElementRegistry ?? undefined) : undefined;
+    if (is !== undefined) {
+      throw new DOMException("Incompatible custom element registry.", "NotSupportedError");
+    }
     if (!this._withoutBrowsingContext && registry === this._associatedWindow.customElements)
       return undefined;
     validateRegistry(this, registry);
@@ -4425,11 +4434,11 @@ function creationIsValue(
   options: ElementCreationOptions | undefined,
   requested: CustomElementRegistry | null | undefined
 ): string | undefined {
+  if (requested != null && !(requested instanceof CustomElementRegistry)) {
+    throw new TypeError("Expected a CustomElementRegistry or null.");
+  }
   const is = options?.is;
   if (is === undefined) return undefined;
-  if (requested !== undefined) {
-    throw new DOMException("Incompatible custom element registry.", "NotSupportedError");
-  }
   if (typeof is === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
   return String(is);
 }

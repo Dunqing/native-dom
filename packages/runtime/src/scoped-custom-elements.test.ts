@@ -254,3 +254,104 @@ it("keeps prefixes, reserved names and invalid names out of the shared HTML name
   );
   expect(document.createElementNS(html, "DIV").localName).toBe("DIV");
 });
+
+it("runs fragment parser reactions with the final parent and connection state", () => {
+  const window = new Window();
+  const { document, customElements } = window;
+  const log: unknown[] = [];
+  class Item extends window.HTMLElement {
+    constructor() {
+      super();
+      log.push([this.parentNode?.nodeName, this.isConnected]);
+    }
+    connectedCallback() {
+      log.push("connected");
+    }
+  }
+  customElements.define("x-item", Item);
+  document.createElement("span", { customElementRegistry: null });
+  document.body.insertAdjacentHTML("beforeend", "<x-item></x-item>");
+  document.body.firstElementChild!.outerHTML = "<x-item></x-item>";
+  document.body.setHTMLUnsafe("<x-item></x-item>");
+  const detached = document.createElement("div");
+  detached.setHTMLUnsafe("<x-item></x-item>");
+  const range = document.createRange();
+  range.selectNodeContents(detached);
+  range.createContextualFragment("<x-item></x-item>");
+  expect(log).toEqual([
+    ["BODY", true],
+    "connected",
+    ["BODY", true],
+    "connected",
+    ["BODY", true],
+    "connected",
+    ["DIV", false],
+    ["#document-fragment", false]
+  ]);
+});
+
+it("keeps template contents inert until they are inserted in a live document", () => {
+  const window = new Window();
+  const { document, customElements } = window;
+  class Item extends window.HTMLElement {}
+  customElements.define("x-item", Item);
+  document.createElement("span", { customElementRegistry: null });
+  const template = document.createElement("template") as InstanceType<
+    typeof window.HTMLTemplateElement
+  >;
+  template.setHTMLUnsafe("<x-item></x-item>");
+  const item = template.content.firstElementChild!;
+  expect(item.customElementRegistry).toBeNull();
+  expect(item).not.toBeInstanceOf(Item);
+  document.body.append(template.content);
+  expect(item.customElementRegistry).toBe(customElements);
+  expect(item).toBeInstanceOf(Item);
+});
+
+it("uses the parent's registry for outerHTML even before a definition exists", () => {
+  const window = new Window();
+  const { document } = window;
+  const registry = new window.CustomElementRegistry();
+  const parent = document.createElement("div", { customElementRegistry: registry });
+  document.body.append(parent);
+  parent.innerHTML = "<div></div>";
+  parent.firstElementChild!.outerHTML = "<x-item></x-item>";
+  const item = parent.firstElementChild!;
+  expect(item.customElementRegistry).toBe(registry);
+  window.customElements.define("x-item", class extends window.HTMLElement {});
+  class Item extends window.HTMLElement {}
+  registry.define("x-item", Item);
+  expect(item).toBeInstanceOf(Item);
+});
+
+it("upgrades parsed customized built-ins in connected scoped trees", () => {
+  const window = new Window();
+  const { document } = window;
+  const registry = new window.CustomElementRegistry();
+  class Button extends window.HTMLButtonElement {}
+  registry.define("x-button", Button, { extends: "button" });
+  const parent = document.createElement("div", { customElementRegistry: registry });
+  document.body.append(parent);
+  parent.innerHTML = '<button is="x-button"></button>';
+  expect(parent.firstElementChild).toBeInstanceOf(Button);
+});
+
+it("rejects invalid registries before clearing a declarative shadow root", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.setHTMLUnsafe('<div><template shadowrootmode="open">content</template></div>');
+  const host = document.body.firstElementChild!;
+  expect(() =>
+    host.attachShadow({ mode: "open", customElementRegistry: {} as typeof window.customElements })
+  ).toThrow(TypeError);
+  expect(host.shadowRoot!.textContent).toBe("content");
+});
+
+it("converts creation options before checking names or conflicting values", () => {
+  const { document } = new Window();
+  const options = { customElementRegistry: null, is: Symbol() as unknown as string };
+  for (const name of ["div", "1bad"]) {
+    expect(() => document.createElement(name, options)).toThrow(TypeError);
+    expect(() => document.createElementNS(html, name, options)).toThrow(TypeError);
+  }
+});

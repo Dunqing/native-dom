@@ -1,6 +1,7 @@
 import { DOMException } from "./errors.js";
 import { Event } from "./events/event.js";
 import { DOMRect, DOMRectList } from "./layout/geometry.js";
+import { withCustomElementReactions } from "./custom-element-lifecycle.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
 import { documentOf, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
@@ -1059,9 +1060,11 @@ export class Range {
     // ELEMENT_NODE; TEXT_NODE, CDATA_SECTION_NODE, COMMENT_NODE.
     const contextNode =
       type === 1 ? node : type === 3 || type === 4 || type === 8 ? node.parentNode : null;
-    return contextNode === null
-      ? fragmentFromHtml(this.#document, html)
-      : fragmentFromHtml(contextNode.ownerDocument ?? this.#document, html, contextNode._nativeId);
+    return withCustomElementReactions(() =>
+      contextNode === null
+        ? fragmentFromHtml(this.#document, html)
+        : fragmentFromHtml(contextNode.ownerDocument ?? this.#document, html, contextNode._nativeId)
+    );
   }
 
   getBoundingClientRect(): DOMRect {

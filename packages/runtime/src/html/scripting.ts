@@ -304,7 +304,7 @@ export class HTMLTemplateElement extends HTMLElement {
   /** As on other elements, but into the template's contents. */
   setHTMLUnsafe(html: string): void {
     this.#content.replaceChildren(
-      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true)
+      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true, null)
     );
   }
 
