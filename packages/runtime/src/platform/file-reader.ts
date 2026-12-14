@@ -3,6 +3,10 @@ import { type Event, EventTarget } from "../events/event.js";
 import { ProgressEvent } from "../events/ui-events.js";
 import type { Window } from "../index.js";
 
+// FileReader consumes the Blob's bytes. A File can override its public methods
+// with implementations that themselves use FileReader.
+const readBytes = Blob.prototype.arrayBuffer;
+
 type WindowTimerHost = Pick<Window, "setTimeout">;
 
 export class FileReader extends EventTarget {
@@ -47,23 +51,25 @@ export class FileReader extends EventTarget {
   }
 
   readAsText(blob: Blob): void {
-    this.#start(blob, "readAsText", (source) => source.text());
+    this.#start(blob, "readAsText", (source) =>
+      readBytes.call(source).then((bytes) => new TextDecoder().decode(bytes))
+    );
   }
 
   readAsArrayBuffer(blob: Blob): void {
-    this.#start(blob, "readAsArrayBuffer", (source) => source.arrayBuffer());
+    this.#start(blob, "readAsArrayBuffer", (source) => readBytes.call(source));
   }
 
   readAsDataURL(blob: Blob): void {
     this.#start(blob, "readAsDataURL", async (source) => {
-      const bytes = Buffer.from(await source.arrayBuffer());
+      const bytes = Buffer.from(await readBytes.call(source));
       return `data:${source.type || ""};base64,${bytes.toString("base64")}`;
     });
   }
 
   readAsBinaryString(blob: Blob): void {
     this.#start(blob, "readAsBinaryString", async (source) =>
-      Buffer.from(await source.arrayBuffer()).toString("binary")
+      Buffer.from(await readBytes.call(source)).toString("binary")
     );
   }
 

@@ -22,6 +22,28 @@ it("supports FileReader data URL, binary string, and Blob validation", async () 
   );
 });
 
+it("reads the bytes of a File without invoking its public read methods", async () => {
+  const window = new Window();
+  const file = new window.File(["café"], "a.txt", { type: "text/plain" });
+  const unexpected = () => {
+    throw new Error("FileReader called a public read method");
+  };
+  file.arrayBuffer = file.text = unexpected;
+  const reader = new window.FileReader();
+  for (const [method, expected] of [
+    ["readAsArrayBuffer", new TextEncoder().encode("café").buffer],
+    ["readAsBinaryString", "caf\xc3\xa9"],
+    ["readAsDataURL", "data:text/plain;base64,Y2Fmw6k="],
+    ["readAsText", "café"]
+  ] as const) {
+    reader[method](file);
+    await window[HAPPY_DOM_API].waitUntilComplete();
+    expect(reader.error).toBeNull();
+    expect(reader.result).toEqual(expected);
+  }
+  window.close();
+});
+
 it("runs each FileReader on* handler once, with ProgressEvents, as Chromium does", async () => {
   const window = new Window();
   const reader = new window.FileReader();
