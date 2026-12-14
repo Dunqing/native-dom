@@ -240,6 +240,43 @@ without the browser plugin, set `isolate: false` for worker reuse. Each file sti
 gets its own VM context. As with Vitest's `vmForks`, worker-scoped fixtures
 run and tear down once per file, not once per process.
 
+#### Trying fewer native threads in CI
+
+If CI memory is tight and your project uses Vite with Rolldown, try a
+single test run with smaller native thread pools. On macOS or Linux,
+set the variables for just the Vitest command.
+
+```sh
+RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1 pnpm exec vitest run
+```
+
+For a cross-platform package script, install `cross-env` as a dev dependency
+and add a separate script alongside your usual test command.
+
+```json
+{
+  "scripts": {
+    "test:low-memory": "cross-env RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1 vitest run"
+  }
+}
+```
+
+Set the variables before Vitest starts. Vite can load Rolldown before
+your project config runs. Other native dependencies in the process and
+its children can also read these variables. They leave Vitest's
+`maxWorkers` unchanged. Native-dom sets neither variable.
+
+On Base UI Solid's 431-file browser-plugin suite (Linux x64, four CPUs,
+Node 26.15.0, Vitest 5.1.0, three managed forks, native-dom `5e8fe1610`),
+one matched pair used 9.6% less peak process-tree memory (PSS) and
+finished 2.4% faster. Both runs had the same three failures. A repeat
+had an extra Dialog failure on the baseline and was excluded. On Preact,
+peak memory fell in only two of four pairs.
+
+Alternate several runs with and without the variables under the same
+cache and worker settings. Check that test outcomes match. Keep the
+limits only if peak memory falls without increasing elapsed or CPU time.
+
 #### Trying a smaller V8 heap growth factor
 
 If memory is still tight after reducing `maxWorkers`, you can try letting V8
@@ -282,6 +319,42 @@ Run your suite several times with and without the flag, keeping the worker
 count and cache conditions the same. Compare test outcomes, retries and
 unhandled errors, then check peak memory, elapsed time and CPU time. Remove
 the flag if the savings don't justify the cost. Recheck after upgrading Node.
+
+#### Checking Linux transparent huge pages
+
+If a Vitest run uses much more memory than its JavaScript heap, check the
+runner process as well as its forks. During a run, replace `PID` below
+with the process ID of the Vitest coordinator or one of its workers.
+
+```sh
+grep -E '^(Pss|AnonHugePages):' /proc/PID/smaps_rollup
+```
+
+`Pss` counts each process's share of resident memory. `AnonHugePages`
+reports anonymous memory backed by transparent huge pages. These readings
+overlap. A large second number can come from native tools such as Vite's
+Rolldown binding, even when the JavaScript heap is small.
+
+If the process loads a build of mimalloc that supports `MIMALLOC_ALLOW_THP`
+and the second number is large, try a single run with this setting.
+
+```sh
+MIMALLOC_ALLOW_THP=0 pnpm exec vitest run
+```
+
+Set it before starting Vitest. A project config can run after Vite has
+already initialized the allocator. On Linux the setting can disable
+transparent huge pages for the whole process and its descendants. Keep
+it scoped to the command. Native-dom does not set it for you.
+
+On Base UI Solid's 431-file browser-plugin suite (Linux x64, Node 26.15.0,
+Vitest 5.1.0, three managed forks, native-dom `5e8fe1610`), one matched
+pair used 17% less peak process-tree PSS and took 6% longer with 4% more
+CPU time. Both runs had the same three failing tests. A second pair
+differed on a Dialog assertion and was excluded. Baseline times varied
+substantially. Compare several alternating runs with identical test
+outcomes, worker counts and cache conditions before keeping this setting.
+Check elapsed time and CPU time alongside peak PSS.
 
 ### Finding references to finished realms
 

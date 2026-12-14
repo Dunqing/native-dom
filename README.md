@@ -148,7 +148,8 @@ The [`@native-dom/vitest` README](packages/vitest/README.md) covers it, the
 `./reset` setup file for plain `isolate: false`, and browser mode's commands and
 settings. It also explains how to
 [try a smaller V8 heap growth factor](packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor)
-when memory is tight in managed forks.
+when memory is tight in managed forks. For CI projects using Vite with Rolldown,
+you can also [try fewer native threads](packages/vitest/README.md#trying-fewer-native-threads-in-ci).
 
 ### Layout
 
