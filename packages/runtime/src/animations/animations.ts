@@ -2437,6 +2437,7 @@ export function animateElement(
 /** A CSS animation or transition as native-core lists it. Times are in milliseconds. */
 export interface NativeCssAnimation {
   transition: boolean;
+  transitionId: number;
   target: AnimationTarget;
   /** The pseudo-element, as `::before`, or null for the element itself. */
   pseudo: string | null;
@@ -2458,6 +2459,8 @@ export interface NativeCssAnimation {
 export interface CssAnimationHost {
   /** The document timeline's time, which native-core runs CSS animations at. */
   now(document: object): number;
+  /** Last real frame, or undefined on a clock that advances without rendering. */
+  presented(document: object): number | undefined;
   /** Whether the document's styles can have CSS animations or transitions. */
   mayAnimate(document: object): boolean;
   /**
@@ -2495,16 +2498,14 @@ const targetIds = new WeakMap<object, number>();
 let nextTargetId = 0;
 
 function cssKey(item: NativeCssAnimation): string {
+  // A replacement can start at exactly the previous transition's rebased time.
+  if (item.transition) return `t|${item.transitionId}`;
   let id = targetIds.get(item.target);
   if (id === undefined) {
     id = ++nextTargetId;
     targetIds.set(item.target, id);
   }
-  // A transition's creation time tells it from an earlier one of the same property;
-  // an element runs one animation of a name at a time.
-  return item.transition
-    ? `t|${id}|${item.pseudo ?? ""}|${item.name}|${item.created}`
-    : `a|${id}|${item.pseudo ?? ""}|${item.name}`;
+  return `a|${id}|${item.pseudo ?? ""}|${item.name}`;
 }
 
 function cssTiming(item: NativeCssAnimation, easing: string): EffectTiming {
@@ -2761,6 +2762,10 @@ function copyCssState(
     if (animation.playState !== "paused" || animation.currentTime !== item.pausedTime) {
       animation._cssSetTimes(null, item.pausedTime, false);
     }
+  } else if (item.transition && frame && item.created === now && animation.pending) {
+    // Chromium 158 still reports a pending play during the frame that first
+    // presents the transition. The following frame settles its ready promise.
+    return;
   } else if (created && !frame) {
     // As in browsers, a new animation's play is pending until the next frame. One that
     // ran before it was first listed holds the time it ran to, which the frame then
@@ -2776,12 +2781,21 @@ function copyCssState(
 }
 
 /** Ends a CSS animation object whose animation native-core no longer runs. */
-function dropCssAnimation(animation: CssOwnedAnimation, now: number): void {
+function dropCssAnimation(document: object, animation: CssOwnedAnimation, now: number): void {
   if (animation.playState === "idle") {
     return;
   }
   syncingCss = true;
   try {
+    // A long task can outlast a transition before its first frame. If the
+    // transition disappeared before presentation, it was canceled.
+    if (animation._native.transition && animation.pending && !animation._scripted) {
+      const presented = cssHost?.presented(document);
+      if (presented !== undefined && animation._native.created > presented) {
+        cancelCssAnimation(animation);
+        return;
+      }
+    }
     endCssAnimation(animation, now);
   } finally {
     syncingCss = false;
@@ -2856,7 +2870,7 @@ export function syncCssAnimations(
   const result: CssOwnedAnimation[] = [];
   for (const [key, animation] of live) {
     if (!seen.has(key)) {
-      dropCssAnimation(animation, now);
+      dropCssAnimation(document, animation, now);
       const fill = animation.effect?.getTiming().fill;
       if (
         animation instanceof CSSAnimation &&

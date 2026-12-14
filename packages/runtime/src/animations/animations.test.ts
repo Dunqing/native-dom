@@ -1763,7 +1763,159 @@ it("holds the timeline for a whole task, its microtasks included, on the real cl
     // A task that runs long.
   }
   expect(window.getComputedStyle(el).transform).toBe("matrix(1, 0, 0, 1, 100, 0)");
-  await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  // A short timeout can still see the first sample in Chromium. Wait for a
+  // rendering opportunity and the following frame to see movement.
+  await new Promise((resolve) =>
+    window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))
+  );
   expect(window.getComputedStyle(el).transform).not.toBe("matrix(1, 0, 0, 1, 100, 0)");
   window.close();
+});
+
+it("starts a transition at its first rendering opportunity after a long task, as Chromium 158", async () => {
+  const window = new Window(
+    "<style>div { opacity: 1; transition: opacity 100ms linear } .exit { opacity: 0 }</style><div></div><div></div>"
+  );
+  const [listed, unlisted] = window.document.querySelectorAll("div");
+  let now = 1000;
+  const clock = vi.spyOn(window.performance, "now").mockImplementation(() => now);
+  const frame = () => new Promise<number>((resolve) => window.requestAnimationFrame(resolve));
+  try {
+    const events: string[] = [];
+    for (const name of ["transitionrun", "transitionstart", "transitionend"]) {
+      listed.addEventListener(name, () => events.push(name));
+    }
+    expect(window.getComputedStyle(listed).opacity).toBe("1");
+    listed.className = unlisted.className = "exit";
+    const [animation] = listed.getAnimations();
+    const finished = animation.finished;
+    // The task that flushed style occupies the main thread for longer than the
+    // transition. No frame could have presented the new style yet.
+    now += 150;
+    // A layout flush in the next task can precede the frame's animation step.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    unlisted.setAttribute("data-measure", "");
+    unlisted.getBoundingClientRect();
+    expect(window.getComputedStyle(unlisted).opacity).toBe("1");
+    await frame();
+    expect(events).toEqual(["transitionrun", "transitionstart"]);
+    expect(listed.getAnimations()[0]).toBe(animation);
+    expect(animation.finished).toBe(finished);
+    expect(animation.currentTime).toBe(0);
+    expect(animation.pending).toBe(true);
+    expect(window.getComputedStyle(unlisted).opacity).toBe("1");
+    now += 50;
+    await frame();
+    expect(window.getComputedStyle(listed).opacity).toBe("0.5");
+    now += 60;
+    await frame();
+    expect(events).toEqual(["transitionrun", "transitionstart", "transitionend"]);
+    expect(listed.getAnimations()).toEqual([]);
+    expect(await finished).toBe(animation);
+  } finally {
+    clock.mockRestore();
+    window.close();
+  }
+});
+
+it("keeps the previous frame's transitions moving while a new transition waits for a frame", async () => {
+  const window = new Window(
+    "<style>div { opacity: 1; transition: opacity 1s linear } .exit { opacity: 0 }</style><div></div><div></div><div></div>"
+  );
+  const [running, pending, held] = window.document.querySelectorAll("div");
+  let now = 1000;
+  const clock = vi.spyOn(window.performance, "now").mockImplementation(() => now);
+  const frame = () => new Promise<number>((resolve) => window.requestAnimationFrame(resolve));
+  try {
+    expect(window.getComputedStyle(running).opacity).toBe("1");
+    running.className = "exit";
+    const [first] = running.getAnimations();
+    await frame();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    now += 150;
+    pending.className = held.className = "exit";
+    const [second] = pending.getAnimations();
+    const [third] = held.getAnimations();
+    third.pause();
+    third.currentTime = 250;
+    now += 200;
+    await frame();
+    expect(first.currentTime).toBeCloseTo(350);
+    expect(second.currentTime).toBe(0);
+    expect(third.currentTime).toBe(250);
+    expect(window.getComputedStyle(held).opacity).toBe("0.75");
+  } finally {
+    clock.mockRestore();
+    window.close();
+  }
+});
+
+it.each([false, true])(
+  "cancels a listed transition replaced before presentation, held = %s",
+  async (held) => {
+    const window = new Window(
+      "<style>div { opacity: 1; transition: opacity 1s linear } .first { opacity: 0 } .second { opacity: .5 }</style><div></div>"
+    );
+    const el = window.document.querySelector("div")!;
+    let now = 1000;
+    const clock = vi.spyOn(window.performance, "now").mockImplementation(() => now);
+    try {
+      expect(window.getComputedStyle(el).opacity).toBe("1");
+      el.className = "first";
+      const [first] = el.getAnimations();
+      if (held) {
+        first.pause();
+        first.currentTime = 0;
+      }
+      const finished = first.finished.catch((error: Error) => error.name);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      now += 1200;
+      el.className = "second";
+      const [second] = el.getAnimations();
+      expect(second).not.toBe(first);
+      expect(first.playState).toBe("idle");
+      expect(await finished).toBe("AbortError");
+      expect(second.currentTime).toBe(0);
+      now += 30;
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(el.getAnimations()[0]).toBe(second);
+      expect(window.getComputedStyle(el).opacity).toBe("1");
+      now += 500;
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(window.getComputedStyle(el).opacity).toBe("0.75");
+    } finally {
+      clock.mockRestore();
+      window.close();
+    }
+  }
+);
+
+it("preserves sibling transition identity when one property is held at zero", async () => {
+  const window = new Window(
+    "<style>div { opacity: 1; width: 100px; transition: opacity 1s linear, width 1s linear } .exit { opacity: 0; width: 0 }</style><div></div>"
+  );
+  const el = window.document.querySelector("div")!;
+  let now = 1000;
+  const clock = vi.spyOn(window.performance, "now").mockImplementation(() => now);
+  const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+  try {
+    expect(window.getComputedStyle(el).opacity).toBe("1");
+    el.className = "exit";
+    const [opacity, width] = el.getAnimations();
+    opacity.pause();
+    opacity.currentTime = 0;
+    now += 100;
+    await frame();
+    expect(el.getAnimations()[0]).toBe(opacity);
+    expect(el.getAnimations()[1]).toBe(width);
+    expect(width.currentTime).toBe(0);
+    now += 100;
+    await frame();
+    expect(opacity.currentTime).toBe(0);
+    expect(width.currentTime).toBe(100);
+    expect(window.getComputedStyle(el).width).toBe("90px");
+  } finally {
+    clock.mockRestore();
+    window.close();
+  }
 });

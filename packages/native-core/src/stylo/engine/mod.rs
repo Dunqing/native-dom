@@ -65,6 +65,8 @@ pub struct StyleEngine {
     pub(super) marks: animation::AnimationMarks,
     /// The CSS animations and transitions script controls (`css_animations.rs`).
     pub(super) script_timings: Vec<super::css_animations::ScriptTiming>,
+    /// Stable identities for the last getAnimations() listing, independent of start times.
+    pub(super) listed_transitions: super::css_animations::ListedTransitions,
     /// Whether an inline style mentions transitions or animations.
     inline_may_animate: bool,
     /// Animation and transition events the flushes found, for the runtime to fire.
@@ -292,6 +294,7 @@ impl StyleEngine {
             ticked_at: f64::NAN,
             marks: Default::default(),
             script_timings: Vec::new(),
+            listed_transitions: Default::default(),
             animating: false,
             needs_ticks: false,
             time_dirty: false,

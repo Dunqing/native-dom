@@ -592,11 +592,9 @@ impl StyleEngine {
                     );
                 } else if transition.is_new {
                     let elapsed = transition_start_elapsed(transition);
-                    event(
-                        AnimationEventKind::TransitionRun,
-                        transition_name(transition),
-                        elapsed,
-                    );
+                    let name = transition_name(transition);
+                    self.listed_transitions.forget(key, &name);
+                    event(AnimationEventKind::TransitionRun, name, elapsed);
                     if transition.state == AnimationState::Pending && transition.start_time <= now {
                         transition.state = AnimationState::Running;
                         event(

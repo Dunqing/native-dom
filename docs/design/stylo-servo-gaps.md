@@ -498,8 +498,8 @@ keeps no playback rate, so at a rate other than 1 the state moves at each flush,
 and the iterations passed that way fire no `animationiteration`. Moving
 forwards at its own pace, Stylo's ticks fire its events: an animation or
 transition script plays to its end fires `animationend` or `transitionend`. A
-held transition moves its start, so native-core keeps the creation time the
-runtime knows it by. A play or pause of one of these objects completes at the
+held transition moves its start, so native-core records its original creation
+time per property. A play or pause of one of these objects completes at the
 next animation frame, as in browsers, not on the host's timer that other
 animations use. An object first listed after its animation started (before the
 document's last frame) runs from its start rather than pending.
@@ -547,10 +547,22 @@ Every read that flushes styles sets Stylo's clock to that time first: computed-s
 reads, `getAnimations()`, and, in a document whose CSS may animate, layout reads
 (`getBoundingClientRect()`, `offsetWidth`, `elementFromPoint()`, used values) once
 styles changed since a layout read last set it (`syncAnimationClockForFlush`). A
-transition or animation a read starts then starts at the current time, as in
-Chromium 158, rather than at the last time the clock was set, which could list it as
-finished while it runs (t232 cause A). A layout read with styles unchanged leaves the
-clock where frames and style reads put it.
+transition or animation a read creates uses the current time. A stale timestamp
+could list it as finished while it runs (t232 cause A). A layout read with styles
+unchanged leaves the clock where frames and style reads put it.
+
+In Chromium 158 a CSS transition created between rendering steps stays at local
+time zero until the first frame presents it. Even a task longer than the entire
+transition must leave that first sample available to a frame callback. On the
+real clock, `start_pending_transitions` moves the start of transitions whose
+`transitionrun` is still queued and whose creation time is after the last
+presented frame. This also covers a layout flush before the frame. The delay
+still applies. Transitions started in a frame callback already had that frame
+to render. Script-controlled timing takes precedence. Native-core assigns a stable
+ID to each listed transition and discards it when Stylo starts a replacement
+on the same property, even at the same timestamp. Moving a start preserves
+the existing object and promises. Replacing the transition cancels them.
+Fake timers continue to advance from the style change.
 
 Stylo's clock and `document.timeline` share one per-document monotonic clock,
 which advances with the window's `performance.now()` but never moves back: a

@@ -170,15 +170,22 @@ impl NativeDocument {
 
     /// Sets the document timeline's time, in milliseconds, that CSS animations and
     /// transitions run on. The next computed-style read or animation tick applies it.
+    /// On the real clock, `presented` is the last rendered frame's timestamp.
     #[napi]
-    pub fn stylo_set_animation_time(&mut self, time: f64) {
+    pub fn stylo_set_animation_time(&mut self, time: f64, presented: Option<f64>) {
         let seconds = time / 1000.0;
         if seconds > self.stylo_time || self.stylo_times_ms.is_empty() {
             self.stylo_times_ms.push(seconds, time);
         }
-        self.stylo_time = self.stylo_time.max(seconds);
+        if !seconds.is_finite() || seconds <= self.stylo_time {
+            return;
+        }
+        self.stylo_time = seconds;
         if let Some(engine) = self.stylo.as_mut() {
-            engine.set_time(self.stylo_time);
+            engine.set_time(seconds);
+            if let Some(frame) = presented {
+                engine.start_pending_transitions(frame / 1000.0);
+            }
         }
     }
 
@@ -328,7 +335,7 @@ impl NativeDocument {
     /// transitions of connected elements, as `[kind ("animation" or "transition"),
     /// element id, pseudo-element, name or property, creation time, delay, duration,
     /// iterations ("Infinity" for infinite), direction, fill, state ("running",
-    /// "paused" or "finished"), paused local time, ...]`, times in milliseconds. Their
+    /// "paused" or "finished"), paused local time, transition id, ...]`, times in milliseconds. Their
     /// events wait for the next `styloTickAnimations()`.
     #[napi]
     pub fn stylo_css_animations(&mut self) -> Vec<String> {
@@ -339,7 +346,7 @@ impl NativeDocument {
         self.stylo_times_ms
             .relist(items.iter().map(|item| item.created));
         let times = &self.stylo_times_ms;
-        let mut out = Vec::with_capacity(items.len() * 12);
+        let mut out = Vec::with_capacity(items.len() * 13);
         for item in items {
             let (state, paused) = match item.state {
                 stylo::CssAnimationState::Running => ("running", 0.0),
@@ -380,12 +387,13 @@ impl NativeDocument {
             // Computed from the f32 delay and duration and a progress: a paused animation
             // 15 ms in would read 14.999999999999998.
             out.push(round_ns(paused * 1000.0).to_string());
+            out.push(item.transition_id.to_string());
         }
         out
     }
 
     /// Finishes (`finish` true) or cancels a CSS animation of `element_id` (by name)
-    /// or a transition (by property and creation time in milliseconds), as
+    /// or a transition (by property and listed id), as
     /// `Animation.finish()` and `cancel()` do. Returns false when there is none.
     #[napi]
     pub fn stylo_control_css_animation(
@@ -394,7 +402,7 @@ impl NativeDocument {
         pseudo: String,
         transition: bool,
         name: String,
-        created: f64,
+        transition_id: u32,
         finish: bool,
     ) -> Result<bool> {
         let target = decode_node_id(element_id)?;
@@ -409,18 +417,20 @@ impl NativeDocument {
         } else {
             stylo::CssAnimationControl::Cancel
         };
-        Ok(engine.control_css_animation(
-            &self.store,
-            target,
-            pseudo,
-            transition.then_some(created / 1000.0),
-            &name,
-            control,
-        ))
+        let created = if transition {
+            let Some(start) = engine.listed_transition_start(target, pseudo, &name, transition_id)
+            else {
+                return Ok(false);
+            };
+            Some(start)
+        } else {
+            None
+        };
+        Ok(engine.control_css_animation(&self.store, target, pseudo, created, &name, control))
     }
 
     /// Holds a CSS animation of `element_id` (by name) or a transition (by property and
-    /// creation time in milliseconds) at local time `local` at timeline time `at`
+    /// listed id) at local time `local` at timeline time `at`
     /// (milliseconds), moving at `rate` from there, as script's `pause()`, `play()`,
     /// `reverse()`, seeks and playback rates set it. Returns false when there is none.
     #[napi]
@@ -431,7 +441,7 @@ impl NativeDocument {
         pseudo: String,
         transition: bool,
         name: String,
-        created: f64,
+        transition_id: u32,
         local: f64,
         at: f64,
         rate: f64,
@@ -443,11 +453,20 @@ impl NativeDocument {
         let Some(pseudo) = optional_pseudo_element(&pseudo) else {
             return Ok(false);
         };
+        let created = if transition {
+            let Some(start) = engine.listed_transition_start(target, pseudo, &name, transition_id)
+            else {
+                return Ok(false);
+            };
+            Some(start)
+        } else {
+            None
+        };
         Ok(engine.hold_css_animation(
             &self.store,
             target,
             pseudo,
-            transition.then_some(created / 1000.0),
+            created,
             &name,
             local / 1000.0,
             at / 1000.0,

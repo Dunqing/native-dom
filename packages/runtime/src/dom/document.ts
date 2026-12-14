@@ -458,6 +458,7 @@ export class Document extends Node {
     time: number;
     serial: number;
     taskTime: number;
+    presented: number;
     frame: number | null;
   } | null;
   /** Internal: true while a rendering step holds the document timeline pinned. */

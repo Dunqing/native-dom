@@ -131,7 +131,7 @@ export interface StyloBinding {
   // restyle that returns the events due in it as [type, element id, name, elapsed
   // seconds, pseudo, ...] (those its restyle found are due in the next frame, or go
   // when nothing observed this one), and whether it found any.
-  styloSetAnimationTime(time: number): void;
+  styloSetAnimationTime(time: number, presented?: number): void;
   styloTickAnimations(observed: boolean): string[];
   styloHasNextFrameEvents(): boolean;
   styloAnimating(): boolean;
@@ -139,7 +139,7 @@ export interface StyloBinding {
   styloMayAnimate(): boolean;
   // The CSS animations and transitions of connected elements, after a restyle at the
   // set time: [kind, element id, pseudo, name, created, delay, duration, iterations,
-  // direction, fill, state, paused time, ...], times in milliseconds.
+  // direction, fill, state, paused time, transition id, ...], times in milliseconds.
   styloCssAnimations(): string[];
   // finish() (`finish` true) or cancel() of one of them.
   styloControlCssAnimation(
@@ -147,7 +147,7 @@ export interface StyloBinding {
     pseudo: string,
     transition: boolean,
     name: string,
-    created: number,
+    transitionId: number,
     finish: boolean
   ): boolean;
   // Script's timing of one of them: held at `local` at timeline time `at`, moving at `rate`.
@@ -156,7 +156,7 @@ export interface StyloBinding {
     pseudo: string,
     transition: boolean,
     name: string,
-    created: number,
+    transitionId: number,
     local: number,
     at: number,
     rate: number
@@ -906,7 +906,7 @@ function pushDocumentSheets(
     if (!document._mayAnimate && binding.styloMayAnimate()) {
       // A read that skipped the clock (styloAnimationTime) sets it before its restyle,
       // which may start transitions.
-      binding.styloSetAnimationTime(documentTime(document));
+      setAnimationTime(document, binding, documentTime(document));
       trackAnimationDocument(document);
       document._mayAnimate = true;
       if (document._animationObserved || observedAnywhere) {
@@ -1741,7 +1741,7 @@ function styloAnimationTime(document: Document): number {
   ) {
     return memo.time;
   }
-  binding.styloSetAnimationTime(now);
+  setAnimationTime(document, binding, now);
   const time = binding.styloAnimating() ? now : -document._animationEpoch;
   if (lastAnimationTime.get(document) !== time) {
     lastAnimationTime.set(document, time);
@@ -1784,7 +1784,7 @@ export function syncAnimationClockForFlush(document: Document): void {
     synced.styleVersion = styleVersion;
     synced.cssVersion = cssVersion;
   }
-  (document._native as unknown as StyloBinding).styloSetAnimationTime(documentTime(document));
+  setAnimationTime(document, document._native as unknown as StyloBinding, documentTime(document));
 }
 
 // Per document, the style and CSS versions at which syncAnimationClockForFlush last set the
@@ -1885,6 +1885,7 @@ export function releaseDocumentTime(document: Document): void {
   document._framePinned = false;
   const clock = document._clock;
   if (clock !== null && clock.frame !== null) {
+    clock.presented = clock.frame;
     clock.frame = null;
     // The next read, in this checkpoint or a later one, takes the clock's time.
     clock.serial = -1;
@@ -1903,7 +1904,7 @@ function documentTime(document: Document): number {
   // never goes back, so following the clock there would freeze running transitions.
   let clock = document._clock;
   if (clock === null) {
-    clock = { source, time: source, serial: -1, taskTime: 0, frame: null };
+    clock = { source, time: source, serial: -1, taskTime: 0, presented: -1, frame: null };
     document._clock = clock;
   } else {
     clock.time += Math.max(0, source - clock.source);
@@ -1930,6 +1931,17 @@ function documentTime(document: Document): number {
   clock.serial = taskSerial;
   clock.taskTime = now;
   return now;
+}
+
+// A task can last longer than a transition it starts. Style and layout reads
+// before the first rendering opportunity must still see the initial sample.
+// Fake timers explicitly advance transitions from the original style change.
+function presentedTime(document: Document): number | undefined {
+  return fakeGlobalTimers() ? undefined : document._clock?.presented;
+}
+
+function setAnimationTime(document: Document, binding: StyloBinding, now: number): void {
+  binding.styloSetAnimationTime(now, presentedTime(document));
 }
 
 // Documents with an animation frame scheduled, and the setTimeout it was scheduled with.
@@ -2012,7 +2024,7 @@ function styleDocumentNow(document: Document): boolean {
   if (!binding) {
     return false;
   }
-  binding.styloSetAnimationTime(documentTime(document));
+  setAnimationTime(document, binding, documentTime(document));
   clearAnimationTimeMemo();
   document._syncSelectorFocusForStyle();
   binding.styloComputedValue(nodeIdOf(root), "display", document._styleVersion(), undefined);
@@ -2268,7 +2280,7 @@ function runAnimationTick(document: Document, next?: () => void, onHost = false)
   let handedOff = false;
   try {
     const now = documentTime(document);
-    binding.styloSetAnimationTime(now);
+    setAnimationTime(document, binding, now);
     // The restyle can end transitions and animations without a mutation: cached computed
     // styles key on the epoch (styloAnimationTime).
     document._animationEpoch++;
@@ -2391,6 +2403,9 @@ function computedList(value: string): string[] {
 }
 
 setCssAnimationHost({
+  presented(document) {
+    return presentedTime(document as Document);
+  },
   now(document) {
     return documentTime(document as Document);
   },
@@ -2419,14 +2434,15 @@ setCssAnimationHost({
     }
     // The objects settle and finish with frames.
     observeAnimationFrames(doc);
-    binding.styloSetAnimationTime(documentTime(doc));
+    setAnimationTime(doc, binding, documentTime(doc));
     clearAnimationTimeMemo();
     const raw = binding.styloCssAnimations();
     const items: NativeCssAnimation[] = [];
-    for (let index = 0; index < raw.length; index += 12) {
+    for (let index = 0; index < raw.length; index += 13) {
       const target = doc._wrap(Number(raw[index + 1])) as Element;
       items.push({
         transition: raw[index] === "transition",
+        transitionId: Number(raw[index + 12]),
         target,
         pseudo: raw[index + 2] || null,
         name: raw[index + 3],
@@ -2475,7 +2491,7 @@ setCssAnimationHost({
       native.pseudo ?? "",
       native.transition,
       native.name,
-      native.created,
+      native.transitionId,
       finish
     );
     if (done) {
@@ -2498,7 +2514,7 @@ setCssAnimationHost({
       native.pseudo ?? "",
       native.transition,
       native.name,
-      native.created,
+      native.transitionId,
       local,
       at,
       rate

@@ -3,9 +3,11 @@
 //! `finish()` and `cancel()` reach the animations Stylo runs. See
 //! docs/design/stylo-servo-gaps.md, "Web Animations".
 
+use rustc_hash::FxHashMap;
 use style::animation::{AnimationSetKey, AnimationState, KeyframesIterationState};
 use style::dom::OpaqueNode;
 use style::selector_parser::PseudoElement;
+use style::Atom;
 use style_traits::ToCss;
 
 use super::engine::animation::{
@@ -13,6 +15,22 @@ use super::engine::animation::{
 };
 use super::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
 use crate::{DocumentStore, NodeId};
+
+/// Only listed transitions need an identity. A flush may both rebase an
+/// existing transition and replace it at exactly the same timestamp.
+#[derive(Default)]
+pub(super) struct ListedTransitions {
+    next: u32,
+    entries: FxHashMap<(AnimationSetKey, Atom), (u32, f64)>,
+}
+
+impl ListedTransitions {
+    pub(super) fn forget(&mut self, key: &AnimationSetKey, name: &str) {
+        if !self.entries.is_empty() {
+            self.entries.remove(&(key.clone(), Atom::from(name)));
+        }
+    }
+}
 
 /// A CSS animation or transition on a connected element. Times are in seconds.
 #[derive(Clone, Debug, PartialEq)]
@@ -23,9 +41,9 @@ pub struct CssAnimationInfo {
     pub transition: bool,
     /// The animation's name or the transition's property.
     pub name: String,
-    /// When it was created on the timeline: its start time before the delay. A
-    /// transition's never changes, which identifies it among the transitions of the
-    /// same property.
+    /// Stable across pending start-time changes, zero for CSS animations.
+    pub transition_id: u32,
+    /// Its timeline start before the delay.
     pub created: f64,
     pub delay: f64,
     pub duration: f64,
@@ -53,7 +71,7 @@ pub enum CssAnimationState {
 pub(super) struct ScriptTiming {
     key: AnimationSetKey,
     name: String,
-    /// A transition's creation time as the runtime knows it, which identifies it.
+    /// A transition's creation time before script took control.
     created: Option<f64>,
     /// Its creation time now: holding a transition moves its start.
     moved_created: f64,
@@ -79,7 +97,8 @@ pub enum CssAnimationControl {
 impl StyleEngine {
     /// The CSS animations and transitions of connected elements and their
     /// pseudo-elements, as of the last flush. Canceled ones are left out.
-    pub fn css_animations(&self, store: &DocumentStore) -> Vec<CssAnimationInfo> {
+    pub fn css_animations(&mut self, store: &DocumentStore) -> Vec<CssAnimationInfo> {
+        let previous = std::mem::take(&mut self.listed_transitions.entries);
         let sets = self.animations.sets.read();
         let mut out = Vec::new();
         for (key, set) in sets.iter() {
@@ -98,16 +117,31 @@ impl StyleEngine {
                     ),
                     _ => CssAnimationState::Running,
                 };
+                let name = transition
+                    .property_animation
+                    .property_id()
+                    .name()
+                    .into_owned();
+                let created =
+                    self.script_created(key, &name, transition.start_time - transition.delay);
+                let identity = (key.clone(), Atom::from(name.as_str()));
+                let id = previous
+                    .get(&identity)
+                    .map(|entry| entry.0)
+                    .unwrap_or_else(|| {
+                        self.listed_transitions.next = self.listed_transitions.next.wrapping_add(1);
+                        self.listed_transitions.next
+                    });
+                self.listed_transitions
+                    .entries
+                    .insert(identity, (id, created));
                 out.push(CssAnimationInfo {
                     target,
                     pseudo: key.pseudo_element,
                     transition: true,
-                    name: transition
-                        .property_animation
-                        .property_id()
-                        .name()
-                        .into_owned(),
-                    created: self.script_created(key, transition.start_time - transition.delay),
+                    transition_id: id,
+                    name,
+                    created,
                     delay: transition.delay,
                     duration: transition.property_animation.duration,
                     iterations: 1.0,
@@ -141,6 +175,7 @@ impl StyleEngine {
                     target,
                     pseudo: key.pseudo_element,
                     transition: false,
+                    transition_id: 0,
                     name: animation.name.to_string(),
                     // `started_at` is the start of the current iteration, after the delay.
                     created: animation.started_at - current * animation.duration - animation.delay,
@@ -154,6 +189,23 @@ impl StyleEngine {
             }
         }
         out
+    }
+
+    /// Resolve controls on listed objects even if a layout read moved their
+    /// start since the last listing. A replacement invalidates the old ID.
+    pub fn listed_transition_start(
+        &self,
+        target: NodeId,
+        pseudo: Option<PseudoElement>,
+        name: &str,
+        id: u32,
+    ) -> Option<f64> {
+        let key = AnimationSetKey::new(OpaqueNode(target.index() + 1), pseudo);
+        let &(listed, created) = self
+            .listed_transitions
+            .entries
+            .get(&(key, Atom::from(name)))?;
+        (listed == id).then_some(created)
     }
 
     /// Finishes or cancels a CSS animation (by name) or transition (by property, with
@@ -266,18 +318,70 @@ impl StyleEngine {
         true
     }
 
-    /// A held transition's creation time as the runtime knows it.
-    fn script_created(&self, key: &AnimationSetKey, created: f64) -> f64 {
+    /// A style flush between rendering steps can create a transition long before
+    /// the browser gets to present its first frame. Keep its local time at zero until then,
+    /// preserving the delay. Only a transition whose run event is still waiting
+    /// for delivery can be pending here. Those created by the previous frame's
+    /// restyle have already been presented (their events are in next_frame_events).
+    pub fn start_pending_transitions(&mut self, presented: f64) {
+        if self.animation_events.is_empty() {
+            return;
+        }
+        let mut sets = self.animations.sets.write();
+        for event in &self.animation_events {
+            if event.kind != AnimationEventKind::TransitionRun {
+                continue;
+            }
+            let key = AnimationSetKey::new(OpaqueNode(event.target.index() + 1), event.pseudo);
+            let Some(set) = sets.get_mut(&key) else {
+                continue;
+            };
+            for t in &mut set.transitions {
+                if !matches!(t.state, AnimationState::Pending | AnimationState::Running)
+                    || t.property_animation.property_id().name() != event.name
+                {
+                    continue;
+                }
+                let created = t.start_time - t.delay;
+                if created <= presented + 1e-9
+                    || self.now - created < 1e-9
+                    || self.script_timings.iter().any(|timing| {
+                        timing.key == key
+                            && timing.name == event.name
+                            && timing.created.is_some()
+                            && (timing.moved_created - created).abs() < 1e-9
+                    })
+                {
+                    continue;
+                }
+                t.start_time = self.now + t.delay;
+                let entries = &mut self.listed_transitions.entries;
+                if !entries.is_empty() {
+                    if let Some(entry) =
+                        entries.get_mut(&(key.clone(), Atom::from(event.name.as_str())))
+                    {
+                        entry.1 = self.now;
+                    }
+                }
+            }
+        }
+    }
+
+    /// A held transition's original creation time, scoped to its own property.
+    fn script_created(&self, key: &AnimationSetKey, name: &str, created: f64) -> f64 {
         self.script_timings
             .iter()
             .find(|t| {
-                t.key == *key && t.created.is_some() && (t.moved_created - created).abs() < 1e-9
+                t.key == *key
+                    && t.name == name
+                    && t.created.is_some()
+                    && (t.moved_created - created).abs() < 1e-9
             })
             .and_then(|t| t.created)
             .unwrap_or(created)
     }
 
-    /// A transition's creation time now, from the one the runtime knows it by.
+    /// A held transition's current start before delay, from its original creation time.
     fn moved_created(&self, key: &AnimationSetKey, name: &str, created: f64) -> f64 {
         self.script_timings
             .iter()
@@ -364,7 +468,10 @@ impl StyleEngine {
                 let playing = timing.rate != 0.0;
                 if timing.created.is_some() {
                     let Some(found) = set.transitions.iter_mut().find(|t| {
-                        t.state != AnimationState::Canceled
+                        // A traversal may have replaced a held transition at exactly
+                        // its moved start time. Script only controls the old one.
+                        !t.is_new
+                            && t.state != AnimationState::Canceled
                             && t.property_animation.property_id().name() == timing.name
                             && (t.start_time - t.delay - timing.moved_created).abs() < 1e-9
                     }) else {
