@@ -1,9 +1,47 @@
 // Run by realm.test.ts in a forks worker with --expose-gc and --experimental-vm-modules:
 // sets up realm mode's environment by hand, so the file's host side can watch a realm's
 // global after teardown.
+import { createRequire } from "node:module";
 import { runInContext } from "node:vm";
 import { expect, it } from "vitest";
 import environment from "../../src/node/environment.ts";
+import { disposeRealm } from "../../src/node/realm.ts";
+
+it("releases only the disposed runtime's selectors, including after eviction", async () => {
+  const core = createRequire(import.meta.url)("../../../native-core");
+  const { compileSelector, releaseSelector } = core;
+  const handles = [];
+  core.compileSelector = (selector) => {
+    const handle = compileSelector(selector);
+    handles.push(handle);
+    return handle;
+  };
+  try {
+    const options = { "@native-dom/vitest/realmPool": true };
+    const first = await environment.setupVM(options);
+    const context = first.getVmContext();
+    runInContext(
+      `for (let index = 0; index < 1030; index++) document.querySelector('.item' + index)`,
+      context
+    );
+    const owned = handles.splice(0);
+    expect(owned.length).toBeGreaterThan(1024);
+    const second = await environment.setupVM(options);
+    const other = second.getVmContext();
+    const query = `document.body.matches('body:not(.item1029)')`;
+    expect(runInContext(query, other)).toBe(true);
+    await first.teardown();
+    expect(owned.filter(releaseSelector)).toEqual([]);
+    expect(runInContext(`document.querySelector('.item1029')`, other)).toBeNull();
+    disposeRealm(context);
+    expect(runInContext(query, other)).toBe(true);
+    await second.teardown();
+    expect(handles.length).toBeGreaterThan(0);
+    expect(handles.filter(releaseSelector)).toEqual([]);
+  } finally {
+    core.compileSelector = compileSelector;
+  }
+});
 
 const tick = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Promises of the host's a realm's listener returns, which outlive the realm.

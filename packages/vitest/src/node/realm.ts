@@ -316,10 +316,6 @@ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime> 
   installRealmImmediates(context);
   if (values.length !== exports)
     throw new Error("@native-dom/vitest realm mode: runtime export count mismatch");
-  Object.defineProperty(context, realmRuntimeKey, {
-    configurable: true,
-    value: { hash, runtime: values }
-  });
   const src = new Proxy({} as Record<string, unknown>, {
     get: (_, key) => values[position.get(key as string)!]
   });
@@ -335,7 +331,12 @@ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime> 
     named[name] =
       file === srcChunk ? values[position.get(local)!] : chunkExports.get(file)?.[local];
   }
-  return named as RealmRuntime;
+  const runtime = named as RealmRuntime;
+  Object.defineProperty(context, realmRuntimeKey, {
+    configurable: true,
+    value: { hash, runtime: values, releaseSelectors: runtime.releaseCompiledSelectors }
+  });
+  return runtime;
 }
 
 // A DOMException class of the context's own (Chromium has one per realm). It extends the
@@ -565,6 +566,8 @@ export function disposeRealm(context: Context): number {
     save();
   }
   const record = context as Record<symbol, unknown>;
+  const runtime = record[realmRuntimeKey] as { releaseSelectors?: () => void } | undefined;
+  runtime?.releaseSelectors?.();
   const disconnectRejections = record[rejectionPortKey];
   if (typeof disconnectRejections === "function") (disconnectRejections as () => void)();
   const cancelImmediates = record[cancelImmediatesKey];

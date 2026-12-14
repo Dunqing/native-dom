@@ -29,7 +29,7 @@ const { compileSelector, releaseSelector } = nativeCore;
 const PAGE_SLOTS = 512;
 /** Results at least this long get a page of their own, sized to fit. */
 const DEDICATED_PAGE_MIN_SLOTS = PAGE_SLOTS / 2;
-/** Compiled selectors kept per thread before the oldest is released. */
+/** Compiled selectors kept per runtime before the oldest is released. */
 const COMPILED_SELECTOR_LIMIT = 1024;
 
 const Float64ArrayConstructor = Float64Array;
@@ -67,6 +67,12 @@ export class NodeIdRange {
 }
 
 const compiledSelectors = new Map<string, number>();
+
+export function releaseCompiledSelectors(): void {
+  compiledSelectors.forEach(releaseSelector);
+  compiledSelectors.clear();
+}
+
 /**
  * What compiling each invalid selector threw. Libraries probe for support in a loop, such
  * as Floating UI's `matches(":modal")` inside try/catch on every position update, so a
