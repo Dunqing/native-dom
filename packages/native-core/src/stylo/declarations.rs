@@ -332,6 +332,17 @@ fn rewrite_declarations(
     }
 }
 
+/// Chromium 160 omits the keyword transparent from the last background layer.
+/// An empty layer still needs an image token.
+fn chromium_background(value: &str) -> Option<String> {
+    let rest = value.strip_suffix("transparent")?;
+    if rest.is_empty() || rest.ends_with(", ") {
+        Some(format!("{rest}none"))
+    } else {
+        rest.strip_suffix(' ').map(str::to_owned)
+    }
+}
+
 /// The start and end side shorthands of `border-block` or `border-inline`.
 fn border_sides(shorthand: ShorthandId) -> [ShorthandId; 2] {
     if shorthand == ShorthandId::BorderBlock {
@@ -668,10 +679,32 @@ impl Declarations {
             }
             _ => None,
         };
-        for declaration in &source.declarations {
+        for declaration in source.declarations.iter_mut() {
             let PropertyDeclarationId::Longhand(longhand) = declaration.id() else {
                 continue;
             };
+            // Stylo drops an explicit transparent black (#0000, rgba(...)) as the
+            // initial color. Chromium keeps it, unlike the keyword transparent.
+            if let PropertyDeclaration::BackgroundColor(
+                style::values::specified::Color::Absolute(color),
+            ) = declaration
+            {
+                if super::profile::is_chromium()
+                    && color.authored.is_none()
+                    && color.color == style::color::AbsoluteColor::TRANSPARENT_BLACK
+                    && explicit.as_ref().map_or_else(
+                        || {
+                            property.as_shorthand().is_err()
+                                || components(value).is_some_and(|parts| {
+                                    parts.iter().any(|part| parses_as(longhand, part, url))
+                                })
+                        },
+                        |ids| ids.contains(&longhand),
+                    )
+                {
+                    color.authored = Some("rgba(0, 0, 0, 0)".into());
+                }
+            }
             let implicit = explicit.as_ref().is_some_and(|e| !e.contains(&longhand));
             let position = self.implicit.iter().position(|l| *l == longhand);
             match (implicit, position) {
@@ -762,6 +795,17 @@ impl Declarations {
         }
         if let Some(emphasis) = self.chromium_text_emphasis() {
             css = self.replace_stylo_value(css, ShorthandId::TextEmphasis.into(), &emphasis);
+        }
+        if super::profile::is_chromium() && css.contains("transparent") {
+            css = rewrite_declarations(css, |name, value, priority| {
+                if name != "background" {
+                    return None;
+                }
+                Some(format!(
+                    "background: {}{priority}",
+                    chromium_background(value)?
+                ))
+            });
         }
         if super::profile::is_chromium() && css.contains("border") {
             css = self.chromium_border_fallback(css);
@@ -1073,6 +1117,9 @@ impl Declarations {
             };
         }
         match non_custom.as_shorthand() {
+            Some(ShorthandId::Background) if super::profile::is_chromium() => {
+                chromium_background(&value).unwrap_or(value)
+            }
             Some(ShorthandId::Animation) => self.chromium_animation().unwrap_or(value),
             Some(ShorthandId::Outline) => self.chromium_outline().unwrap_or(value),
             Some(ShorthandId::TextEmphasis) => self.chromium_text_emphasis().unwrap_or(value),

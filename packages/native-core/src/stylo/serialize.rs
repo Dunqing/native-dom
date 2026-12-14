@@ -161,6 +161,9 @@ fn serialize_shorthand(styles: &ComputedValues, shorthand: ShorthandId) -> Strin
             styles.computed_or_resolved_declaration(longhand, Some(&mut context))
         })
         .collect();
+    if shorthand == ShorthandId::Background && super::profile::is_chromium() {
+        return super::profile::chromium::chromium_background(&declarations);
+    }
     let refs: Vec<&PropertyDeclaration> = declarations.iter().collect();
     let mut css = CssStringWriter::new();
     let _ = shorthand.longhands_to_css(&refs, &mut css);

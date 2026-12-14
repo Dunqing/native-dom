@@ -170,6 +170,58 @@ pub(in crate::stylo) fn chromium_number(value: f64) -> String {
     }
 }
 
+/// Chromium serializes every resolved background component, including defaults.
+/// List lengths can differ when longhands were set individually. A missing component
+/// takes its initial value, and only the last layer includes the color.
+pub(in crate::stylo) fn chromium_background(declarations: &[PropertyDeclaration]) -> String {
+    use style::properties::shorthands::background::LonghandsToSerialize;
+    use style_traits::{CssWriter, ToCss};
+
+    let bg = LonghandsToSerialize::from_iter(declarations.iter()).unwrap();
+    let layers = [
+        bg.background_image.0.len(),
+        bg.background_repeat.0.len(),
+        bg.background_attachment.0.len(),
+        bg.background_position_x.0.len(),
+        bg.background_position_y.0.len(),
+        bg.background_size.0.len(),
+        bg.background_origin.0.len(),
+        bg.background_clip.0.len(),
+    ]
+    .into_iter()
+    .max()
+    .unwrap();
+    let mut css = String::new();
+    for i in 0..layers {
+        if i != 0 {
+            css.push_str(", ");
+        }
+        if i + 1 == layers {
+            let _ = bg.background_color.to_css(&mut CssWriter::new(&mut css));
+            css.push(' ');
+        }
+        macro_rules! component {
+            ($field:ident, $initial:literal, $separator:literal) => {
+                if let Some(value) = bg.$field.0.get(i) {
+                    let _ = value.to_css(&mut CssWriter::new(&mut css));
+                } else {
+                    css.push_str($initial);
+                }
+                css.push_str($separator);
+            };
+        }
+        component!(background_image, "none", " ");
+        component!(background_repeat, "repeat", " ");
+        component!(background_attachment, "scroll", " ");
+        component!(background_position_x, "0%", " ");
+        component!(background_position_y, "0%", " / ");
+        component!(background_size, "auto", " ");
+        component!(background_origin, "padding-box", " ");
+        component!(background_clip, "border-box", "");
+    }
+    css
+}
+
 /// Chromium serializations that differ from Stylo's (Firefox's).
 #[inline]
 pub(in crate::stylo) fn patch_chromium(name: &str, css: String) -> String {

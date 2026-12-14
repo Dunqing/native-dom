@@ -188,6 +188,7 @@ export interface CSSStyleDeclaration {
   [Symbol.iterator](): ArrayIterator<string>;
   display: string;
   flexDirection: string;
+  background: string;
   backgroundColor: string;
   color: string;
   cursor: string;

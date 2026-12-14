@@ -1,6 +1,38 @@
 import { expect, it, vi } from "vite-plus/test";
 import { Attr, CSSStyleDeclaration, Element, HTMLElement, Window } from "../index.js";
 
+it("serializes specified and computed backgrounds like Chromium 160", () => {
+  const window = new Window();
+  const element = window.document.body.appendChild(window.document.createElement("div"));
+  const { style } = element;
+  const background = () => window.getComputedStyle(element).background;
+  const defaults = "repeat scroll 0% 0% / auto padding-box border-box";
+  const transparent = "rgba(0, 0, 0, 0)";
+  expect(background()).toBe(`${transparent} none ${defaults}`);
+  style.background = "transparent";
+  expect(style.background).toBe("none");
+  expect(style.backgroundColor).toBe("transparent");
+  expect(style.cssText).toBe("background: none;");
+  expect(background()).toBe(`${transparent} none ${defaults}`);
+  style.background = "#0000 no-repeat";
+  expect(style.background).toBe(`no-repeat ${transparent}`);
+  style.cssText = "background: none, center / cover transparent !important";
+  expect(style.cssText).toBe("background: none, center center / cover !important;");
+  expect(background()).toBe(
+    `none ${defaults}, ${transparent} none repeat scroll 50% 50% / cover padding-box border-box`
+  );
+  style.background = "red url(#i) fixed center / cover no-repeat content-box";
+  expect(background()).toBe(
+    'rgb(255, 0, 0) url("#i") no-repeat fixed 50% 50% / cover content-box content-box'
+  );
+  style.cssText = "background-repeat: no-repeat, repeat-x";
+  expect(style.background).toBe("");
+  expect(background()).toBe(
+    `none no-repeat scroll 0% 0% / auto padding-box border-box, ${transparent} none repeat-x scroll 0% 0% / auto padding-box border-box`
+  );
+  window.close();
+});
+
 it("supports inline style and getComputedStyle basics", () => {
   const window = new Window();
   const element = window.document.createElement("button");
