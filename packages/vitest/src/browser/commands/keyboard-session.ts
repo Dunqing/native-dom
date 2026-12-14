@@ -52,8 +52,7 @@ export function resetKeyboard(): void {
   keyboard.reset();
 }
 
-// Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste through native-dom's editing, with the
-// window's own clipboard (Vitest's userEvent.copy(), cut() and paste() send these chords).
+// Vitest's userEvent.copy(), cut() and paste() use the window's own clipboard.
 async function clipboardShortcut(key: "c" | "x" | "v") {
   const command = key === "c" ? "copy" : key === "x" ? "cut" : "paste";
   await userInputHook()?.({ type: "clipboard", command });

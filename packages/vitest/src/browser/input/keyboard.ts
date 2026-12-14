@@ -197,7 +197,7 @@ export function isLayoutKey(key: string): boolean {
 }
 
 export interface KeyboardHooks {
-  /** Ctrl+C, Ctrl+X, Ctrl+V: the clipboard shortcuts. */
+  /** Copy, cut and paste through the platform clipboard shortcuts. */
   clipboard(key: "c" | "x" | "v"): Promise<void>;
   /**
    * Arrow keys, Home, End, PageUp and PageDown (with Control: by word or to the ends) in
@@ -447,19 +447,21 @@ export class Keyboard {
       return true;
     }
     if (key === "Escape" && held.size === 0) escapeDefault(target);
-    if (control && !other) {
-      const letter = description.code.startsWith("Key")
-        ? description.code.slice(3).toLowerCase()
-        : "";
-      if (letter === "a" && !held.has("Shift")) {
+    if (description.code.startsWith("Key") && held.size !== 0) {
+      const letter = description.code.slice(3).toLowerCase();
+      if (letter === "a" && control && held.size === 1) {
         hook?.({ type: "selectAll" });
         return true;
       }
-      if (letter === "z") {
+      if (letter === "z" && control && !other) {
         hook?.({ type: "history", redo: held.has("Shift") });
         return true;
       }
-      if ((letter === "c" || letter === "x" || letter === "v") && !held.has("Shift")) {
+      if (
+        (letter === "c" || letter === "x" || letter === "v") &&
+        held.size === 1 &&
+        (control || held.has(controlOrMeta()))
+      ) {
         await this.#hooks.clipboard(letter);
         return true;
       }

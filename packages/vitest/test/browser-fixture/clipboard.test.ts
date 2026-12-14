@@ -1,11 +1,12 @@
 // Copy, cut and paste against Chromium 158: each case's event log was recorded with
 // Playwright's keyboard (Control+C, Control+X, Control+V) in Chromium 158.0.8127.36, after a
 // copy that puts "PRIME" on the clipboard, and Vitest's userEvent.copy(), cut() and paste()
-// here send the same keys. See docs/design/editing.md. Generated from the probe recordings;
+// here use Meta on macOS. See docs/design/editing.md. Generated from the probe recordings;
 // the select event (queued, so its position varies) is not recorded.
 import { afterEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+const mac = navigator.platform.startsWith("Mac");
 const TYPES = [
   "keydown",
   "copy",
@@ -29,11 +30,13 @@ const value = (el: any) =>
     : "";
 const record = (e: any) => {
   const t = e.type;
-  if ((t === "keydown" || t === "keyup") && !["c", "x", "v", "z", "Control"].includes(e.key))
-    return;
   const el = e.target;
   const parts = [t, describe(el)];
-  if (t === "keydown" || t === "keyup") parts.push(e.key);
+  if (t === "keydown" || t === "keyup") {
+    const key = mac && e.key === "Meta" ? "Control" : e.key;
+    if (!["c", "x", "v", "z", "Control"].includes(key)) return;
+    parts.push(key);
+  }
   if (t === "copy" || t === "cut" || t === "paste") {
     const cd = e.clipboardData;
     parts.push(
@@ -108,6 +111,31 @@ const prime = [
   () => userEvent.copy(),
   () => $("prime").remove()
 ];
+
+test("clipboard commands use the platform modifier and release it", async () => {
+  document.body.innerHTML = '<input id="source" value="hello">';
+  sel("source", 1, 4);
+  const keys: [string, string, boolean, boolean][] = [];
+  const recordKey = (event: KeyboardEvent) => {
+    keys.push([event.type, event.key, event.ctrlKey, event.metaKey]);
+  };
+  addListener("keydown", recordKey);
+  addListener("keyup", recordKey);
+  await userEvent.copy();
+  await userEvent.cut();
+  expect($("source").value).toBe("ho");
+  await userEvent.paste();
+  expect($("source").value).toBe("hello");
+  const modifier = mac ? "Meta" : "Control";
+  expect(keys).toEqual(
+    ["c", "x", "v"].flatMap((key) => [
+      ["keydown", modifier, !mac, mac],
+      ["keydown", key, !mac, mac],
+      ["keyup", key, !mac, mac],
+      ["keyup", modifier, false, false]
+    ])
+  );
+});
 
 test("copy-paste-input", async () => {
   const result = await run("<input id=a value=hello><input id=b value=XY>", [

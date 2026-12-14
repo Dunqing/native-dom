@@ -143,7 +143,8 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   subtree; its old ancestors stay active until release. Touch input sets none.
 - `which` is on `UIEvent.prototype`: a key's `keyCode`, a mouse button plus one, else 0;
   an init's `which` is ignored.
-- Ctrl+C, Ctrl+X, Ctrl+V: `copy`, `cut` or `paste` (a `ClipboardEvent`, bubbling,
+- Ctrl+C, Ctrl+X, Ctrl+V (also Command on macOS, as sent by Vitest's `ControlOrMeta`):
+  `copy`, `cut` or `paste` (a `ClipboardEvent`, bubbling,
   cancelable, composed, with `clipboardData`) goes to the focused text control, else the
   element where the selection starts, else the focused element or the body; password
   fields fire no copy or cut. Copy writes the selection (a control's text as
