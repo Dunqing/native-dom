@@ -90,3 +90,63 @@ test("reports exceptions on the window and restores currentScript", () => {
     script.remove();
   }
 });
+
+test("classifies dynamic scripts before consuming them on connection", () => {
+  const cases: [Record<string, string>, "first" | "second" | "never"][] = [
+    [{ type: "", language: "json" }, "first"],
+    [{ type: "\tApplication/X-JavaScript\n" }, "first"],
+    [{ language: "JavaScript1.5" }, "first"],
+    [{ for: " Window ", event: "onLoad()" }, "first"],
+    [{ event: "onclick" }, "first"],
+    [{ type: " " }, "second"],
+    [{ type: "\u00a0text/javascript\u00a0" }, "second"],
+    [{ type: " module " }, "second"],
+    [{ language: "json" }, "second"],
+    [{ language: " javascript " }, "second"],
+    [{ type: "application/json", src: "" }, "second"],
+    [{ type: "MODULE" }, "never"],
+    [{ type: "importmap" }, "never"],
+    [{ type: "speculationrules" }, "never"],
+    [{ type: "webbundle" }, "never"],
+    [{ nomodule: "" }, "never"],
+    [{ src: "" }, "never"],
+    [{ for: "item", event: "onclick" }, "never"]
+  ];
+  for (const [attributes, expected] of cases) {
+    const script = document.createElement("script");
+    for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
+    script.textContent = 'document.currentScript.dataset.ran = "first"';
+    try {
+      document.body.append(script);
+      expect(script.dataset.ran, JSON.stringify(attributes)).toBe(
+        expected === "first" ? "first" : undefined
+      );
+      script.remove();
+      for (const name of Object.keys(attributes)) script.removeAttribute(name);
+      script.textContent = 'document.currentScript.dataset.ran = "second"';
+      document.body.append(script);
+      expect(script.dataset.ran, JSON.stringify(attributes)).toBe(
+        expected === "never" ? undefined : expected
+      );
+    } finally {
+      script.remove();
+    }
+  }
+});
+
+test("only an external script is consumed when initially empty", () => {
+  for (const external of [false, true]) {
+    const script = document.createElement("script");
+    if (external) script.setAttribute("src", "");
+    try {
+      document.body.append(script);
+      script.remove();
+      script.removeAttribute("src");
+      script.textContent = 'document.currentScript.dataset.ran = "yes"';
+      document.body.append(script);
+      expect(script.dataset.ran).toBe(external ? undefined : "yes");
+    } finally {
+      script.remove();
+    }
+  }
+});

@@ -244,6 +244,12 @@ It now includes HTML scripts, so a detached subtree can connect without a second
 selector search. Only scripts created by the enabled document are eligible.
 Moving markup parsed by `innerHTML` into a live document does not enable its
 scripts. External scripts, modules and parser execution are outside this mode.
+Once a nonempty module or an external script connects, removing its attributes
+and reinserting it cannot turn its text into a classic script. A data block can
+still become executable if its type changes before reinsertion.
+
+The evaluator uses indirect `eval`. Top-level `let` and `const` declarations
+do not persist across script elements as they do in Chromium.
 
 The test worker evaluates the code with its own privileges. Use trusted scripts.
 The plain DOM environments retain their default of no script execution, including

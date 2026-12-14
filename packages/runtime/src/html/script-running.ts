@@ -4,12 +4,13 @@ import { HTMLCollection } from "../collections.js";
 import { Event } from "../events/event.js";
 import type { NodeId } from "../node-id.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
-import { hasAttributeOf } from "../attribute-access.js";
+import { asciiLowercase } from "../element-names.js";
+import { getAttributeOf, hasAttributeOf } from "../attribute-access.js";
 import { evaluateScriptSymbol } from "../dom/node-helpers.js";
 import type { Node } from "../dom/node.js";
 import { Document, DocumentFragment, Element, HTMLScriptElement } from "../index.js";
 
-const evaluatedScriptElements = new WeakSet<HTMLScriptElement>();
+const startedScripts = new WeakSet<HTMLScriptElement>();
 
 // Only the browser plugin's test document runs dynamically created scripts. Marking
 // createElement results keeps parsed markup inert even if moved or reconnected.
@@ -65,15 +66,60 @@ function scriptEvaluationEnabledForDocument(document: Document): boolean {
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
 
-function runConnectedScript(script: HTMLScriptElement, browser = false): void {
-  if (evaluatedScriptElements.has(script) || !script.isConnected) {
-    return;
+// Chromium 158 strips these characters around script MIME types and legacy
+// event attributes. String.trim() would also accept e.g. non-breaking spaces.
+function scriptKeyword(value: string): string {
+  const space = /[\t\n\v\f\r \u1680\u2000-\u200a\u2028\u205f\u3000]/;
+  let start = 0;
+  let end = value.length;
+  while (start < end && space.test(value.charAt(start))) start++;
+  while (end > start && space.test(value.charAt(end - 1))) end--;
+  return asciiLowercase(value.slice(start, end));
+}
+
+function matchesScriptEvent(script: HTMLScriptElement): boolean {
+  const target = getAttributeOf(script, "for");
+  const event = getAttributeOf(script, "event");
+  if (target === null || event === null) return true;
+  const name = scriptKeyword(event);
+  return scriptKeyword(target) === "window" && (name === "onload" || name === "onload()");
+}
+
+function prepareDynamicScript(script: HTMLScriptElement): string {
+  const type = getAttributeOf(script, "type");
+  const language = type === null ? getAttributeOf(script, "language") : null;
+  // An explicitly empty type defaults to classic, even with a language.
+  const mime = type
+    ? scriptKeyword(type)
+    : language
+      ? "text/" + asciiLowercase(language)
+      : "text/javascript";
+  const classic =
+    /^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/.test(
+      mime
+    );
+  if (
+    !classic &&
+    !(type && /^(module|importmap|speculationrules|webbundle)$/.test(asciiLowercase(type)))
+  ) {
+    return "";
   }
-  const document = script.ownerDocument;
-  const window = document?._associatedWindow;
-  if (!window || (!browser && !scriptEvaluationEnabledForDocument(document))) {
-    return;
+
+  // Only direct text children are source. Never execute a nested data block.
+  const external = hasAttributeOf(script, "src");
+  const text = external ? "" : childTextContent(script);
+  if (!external && !text) return "";
+
+  // Preparation consumes recognized scripts even when execution is skipped.
+  // Removing src, nomodule or type must not enable fallback text on reinsertion.
+  startedScripts.add(script);
+  if (!classic || external || hasAttributeOf(script, "nomodule") || !matchesScriptEvent(script)) {
+    return "";
   }
+  return text;
+}
+
+function prepareOptInScript(script: HTMLScriptElement): string {
   const type = script.type.trim().toLowerCase();
   if (
     type &&
@@ -82,19 +128,25 @@ function runConnectedScript(script: HTMLScriptElement, browser = false): void {
     type !== "text/ecmascript" &&
     type !== "application/ecmascript"
   ) {
-    return;
+    return "";
   }
-  if (browser ? hasAttributeOf(script, "src") || script.noModule : script.src) {
-    return;
-  }
-  // Only direct text children are source. For example, a nested data block
-  // must never become part of an outer script's executable code.
-  const text = browser ? childTextContent(script) : script.textContent;
-  if (!text) {
-    return;
-  }
+  const text = script.src ? "" : script.textContent;
+  if (text) startedScripts.add(script);
+  return text;
+}
 
-  evaluatedScriptElements.add(script);
+function runConnectedScript(script: HTMLScriptElement, browser = false): void {
+  if (startedScripts.has(script) || !script.isConnected) {
+    return;
+  }
+  const document = script.ownerDocument;
+  const window = document?._associatedWindow;
+  if (!window || (!browser && !scriptEvaluationEnabledForDocument(document))) {
+    return;
+  }
+  const text = browser ? prepareDynamicScript(script) : prepareOptInScript(script);
+  if (!text) return;
+
   const previous = document.currentScript;
   document._setCurrentScript(script.getRootNode() === document ? script : null);
   try {
