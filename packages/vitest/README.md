@@ -302,6 +302,35 @@ Alternate several runs with and without the variables under the same
 cache and worker settings. Check that test outcomes match. Keep the
 limits only if peak memory falls without increasing elapsed or CPU time.
 
+#### Trying managed forks without V8 map retention
+
+If peak memory is high with `realmPool()`, try one run without V8's map
+retention. V8 can keep object shapes (maps) from optimized code alive across
+garbage collections. Those shapes can keep a finished file's realm alive too.
+The Vitest plugins leave V8's default alone because the flag affects all code
+in the worker and can slow it down.
+
+Check that `node --v8-options` lists `--retain-maps-for-n-gc`, then run:
+
+```sh
+vitest run --execArgv=--retain-maps-for-n-gc=0
+```
+
+Use this with forks, not worker threads or `NODE_OPTIONS`. Inline Vitest
+projects may ignore the CLI argument. In that case, append the flag to the
+managed project's `test.execArgv` for the trial, preserving existing arguments.
+
+With one managed fork (macOS arm64, Node 26.15.0, release `7857ca9cc`), median
+peak process-tree RSS fell 10% on Bootstrap (browser plugin) and 8% on Radix UI
+(DOM). Directus and Element Web (DOM) showed no consistent savings. Across
+three alternating pairs per suite, test outcomes matched and median elapsed
+time changed by less than 1% in each suite.
+
+Compare peak memory, elapsed time, CPU time and test outcomes over several
+runs with and without the flag. Keep the same tests, worker count and cache
+conditions. Fewer [realm warnings](#realm-leak-warning) alone don't show that
+memory use fell or that a leak is fixed.
+
 #### Trying a smaller V8 heap growth factor
 
 If memory is still tight after reducing `maxWorkers`, you can try letting V8
@@ -421,7 +450,8 @@ reference to each finished file's realm. If a realm is still in memory three fil
 and two major garbage collections after its teardown, the worker prints one Node
 warning with code `NATIVE_DOM_REALM_LEAK` naming that file, and stops after three
 per worker. A warning means the realm was still alive at that check. A later
-collection may still reclaim it. If memory keeps growing, run
+collection may still reclaim it. [V8 map retention](#trying-managed-forks-without-v8-map-retention)
+can delay collection even after teardown. If memory keeps growing, run
 the named file with `NATIVE_DOM_VITEST_RETENTION=1` or take a heap snapshot to find
 what still holds it. Hide the warning with
 `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
