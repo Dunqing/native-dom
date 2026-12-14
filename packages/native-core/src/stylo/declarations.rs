@@ -58,7 +58,7 @@ pub(super) fn block_capabilities(block: &PropertyDeclarationBlock) -> (bool, u32
                 if name.starts_with("transition") || name.starts_with("animation") {
                     animates = true;
                     caps |= SHEET_CAP_MAY_ANIMATE;
-                } else if name == "display" || name == "visibility" {
+                } else if matches!(name, "display" | "visibility" | "writing-mode") {
                     caps |= SHEET_CAP_MAY_HIDE;
                 } else if name == "pointer-events" {
                     caps |= SHEET_CAP_MAY_POINTER_EVENTS;

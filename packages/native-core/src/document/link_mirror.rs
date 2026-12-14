@@ -278,6 +278,9 @@ pub(crate) fn property_name_to_node_flags(name: &str) -> (u32, bool) {
             }
         }
         b'w' => {
+            if trimmed.eq_ignore_ascii_case("writing-mode") {
+                return (FLAG_MAY_AFFECT_VISIBILITY, false);
+            }
             if trimmed.eq_ignore_ascii_case("will-change") {
                 return (FLAG_MAY_AFFECT_CONTAINING_BLOCK, false);
             }
@@ -778,6 +781,12 @@ pub(crate) fn scan_style_capabilities(value: &str) -> u32 {
                 && bytes[i..i + 7].eq_ignore_ascii_case(b"z-index") =>
             {
                 caps |= SHEET_CAP_MAY_BOX_MISC;
+            }
+            b'w' if caps & SHEET_CAP_MAY_HIDE == 0
+                && len >= i + 12
+                && bytes[i..i + 12].eq_ignore_ascii_case(b"writing-mode") =>
+            {
+                caps |= SHEET_CAP_MAY_HIDE;
             }
             b'w' if caps & SHEET_CAP_MAY_CONTAINING_BLOCK == 0
                 && len >= i + 11

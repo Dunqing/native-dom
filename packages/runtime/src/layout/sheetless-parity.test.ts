@@ -428,6 +428,43 @@ function buildTagAndContextCases(window: Window): Array<{ label: string; element
 
 describe("sheetless fast-path Stylo parity", () => {
   it.each([false, true])(
+    "computes atomic inline display across writing axes (layout: %s)",
+    (layout) => {
+      const window = new Window({ layout });
+      try {
+        const { document } = window;
+        const parent = document.body.appendChild(document.createElement("div"));
+        const span = parent.appendChild(document.createElement("span"));
+        const style = document.head.appendChild(
+          document.createElement("style")
+        ) as HTMLStyleElement;
+        const saved = window.getComputedStyle(span);
+        const check = (expected: string) => {
+          expect(saved.display).toBe(expected);
+          expect(window.getComputedStyle(span).display).toBe(expected);
+        };
+        check("inline");
+        style.sheet!.insertRule("span { writing-mode: vertical-rl }");
+        check("inline-block");
+        style.sheet!.insertRule(".never { display: none }");
+        check("inline-block");
+        style.textContent = "span { writing-mode: vertical-rl }";
+        check("inline-block");
+        parent.style.setProperty("writing-mode", "vertical-lr");
+        check("inline-block");
+        parent.style.setProperty("writing-mode", "vertical-rl");
+        check("inline");
+        style.textContent = "span { writing-mode: horizontal-tb }";
+        check("inline-block");
+        style.textContent = "";
+        check("inline");
+      } finally {
+        window.close();
+      }
+    }
+  );
+
+  it.each([false, true])(
     "matches Stylo across HTML, SVG, MathML, custom elements and UA contexts (layout: %s)",
     (layout) => {
       const window = new Window({ width: 800, height: 600, layout });
