@@ -423,7 +423,10 @@ function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
  * An internal `environmentOptions["@native-dom/vitest/browser"]` flag, which
  * nativeDomBrowser() sets.
  */
-function browserModeFlag(options: unknown, name: "integerTimerIds" | "images"): boolean {
+function browserModeFlag(
+  options: unknown,
+  name: "integerTimerIds" | "images" | "inlineScripts"
+): boolean {
   const browser = (options as Record<string, Record<string, unknown> | undefined> | undefined)?.[
     "@native-dom/vitest/browser"
   ];
@@ -621,6 +624,9 @@ export const environment: Environment = {
       // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
       // assignments to read-only members").
       r.allowTestAssignments(window);
+      if (browserModeFlag(options, "inlineScripts")) {
+        r.enableDynamicScripts(window.document);
+      }
 
       installed = installWindowGlobals(global, window, {
         profile,

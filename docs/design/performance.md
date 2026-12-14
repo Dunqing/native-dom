@@ -54,7 +54,7 @@ profile says otherwise.
   named properties, forms, and the elements whose insertion steps run) is one
   `connectedInsertedNodes` call, which also answers whether the parent is
   connected and returns null, allocating nothing, when the subtree has no ids,
-  forms, iframes, links, style or meta elements.
+  forms or elements with insertion or post-connection steps.
 - **Keep one live object per node for collection getters.** `attributes`,
   `children` and `childNodes` return the same object on every access, as the
   DOM Standard requires, and refill it only when the document's version (and,

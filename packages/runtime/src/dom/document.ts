@@ -191,7 +191,11 @@ import {
 import { parseXmlIntoDocument } from "./xml-parser.js";
 import { chromiumEditingCommands } from "../window/window-support.js";
 import { installNodeMixins, parentNodeMembers, Node } from "./node.js";
-import { liveElementChildren } from "../html/script-running.js";
+import {
+  liveElementChildren,
+  noteCreatedScript,
+  runDynamicScript
+} from "../html/script-running.js";
 import { hitElements, ownedStyleSheets } from "./shadow-root.js";
 import {
   CDATASection,
@@ -3302,7 +3306,7 @@ export class Document extends Node {
   /**
    * The first part of the HTML insertion steps for the children of `parentId` from `firstId`
    * through `lastId` (null for the first or the last child), just inserted: the window's named
-   * properties. Returns the inserted iframe, link, style and meta elements in shadow-including
+   * properties. Returns the elements with insertion or post-connection steps in shadow-including
    * tree order, wrapped so they stay alive, for `_runInsertionSteps` once the insertion's own
    * bookkeeping is done (an iframe's steps fire load synchronously, which runs page script).
    * Null when there are none or `parentId` isn't connected.
@@ -3330,9 +3334,8 @@ export class Document extends Node {
   /**
    * Runs the insertion steps of `elements` (from `_noteInsertedNodes`), as Chromium runs them
    * for every inserted element, not only the inserted root: the link and style elements' first,
-   * as each is inserted, then the iframe and meta elements', once all of them are, each in tree
-   * order. An element that an earlier step's script disconnected is skipped. `moved` when
-   * moveBefore() moved them.
+   * as each is inserted, then the iframe, meta and script elements' in tree order. An
+   * element that an earlier step disconnected is skipped. `moved` when moveBefore() moved them.
    */
   _runInsertionSteps(elements: readonly Element[] | null, moved = false): void {
     if (elements === null) {
@@ -3341,7 +3344,15 @@ export class Document extends Node {
     for (const late of [false, true]) {
       for (const element of elements) {
         const localName = element.localName;
-        if ((localName === "iframe" || localName === "meta") === late && element.isConnected) {
+        if (
+          (localName === "iframe" || localName === "meta" || localName === "script") !== late ||
+          !element.isConnected
+        ) {
+          continue;
+        }
+        if (localName === "script") {
+          runDynamicScript(this, element);
+        } else {
           (element as Element & Partial<ElementWithInsertionSteps>)._insertionSteps?.(moved);
         }
       }
@@ -4283,6 +4294,9 @@ export class Document extends Node {
   _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
     const wrapper = createBuiltinHTMLElementWrapper(this, id, nodeName);
     this.#remember(id, wrapper);
+    if (nodeName === "SCRIPT") {
+      noteCreatedScript(this, wrapper);
+    }
     // A new form has no controls, so its named properties wait for the first insertion.
     if (nodeName === "FORM") {
       this.#hasFormWrappers = true;

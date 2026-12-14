@@ -229,6 +229,26 @@ Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Nod
 which would stop undici's shared timer tick for every later window in the worker, and
 happy-dom's `whenAsyncComplete()` would wait for undici's keep-alive timers.
 
+## Dynamically inserted scripts
+
+The Vitest browser plugin enables inline classic scripts created through
+`document.createElement("script")` in the test document. Base UI Solid's
+TabsIndicator inserts such a script after the indicator. It looks up the
+indicator through `document.currentScript` and starts observing its size before
+hydration. The script runs synchronously on connection, once per element.
+The runtime restores the previous script after a nested insertion, and reports
+exceptions to the window. A script in a shadow tree sees a null current script.
+
+The native insertion walk already collects elements with post-connection steps.
+It now includes HTML scripts, so a detached subtree can connect without a second
+selector search. Only scripts created by the enabled document are eligible.
+Moving markup parsed by `innerHTML` into a live document does not enable its
+scripts. External scripts, modules and parser execution are outside this mode.
+
+The test worker evaluates the code with its own privileges. Use trusted scripts.
+The plain DOM environments retain their default of no script execution, including
+when layout is on. The separate happy-dom evaluation flag stays off in browser mode.
+
 ## Linked style sheets
 
 `<link rel="stylesheet">` gets a sheet, as in Chromium: `link.sheet` exists

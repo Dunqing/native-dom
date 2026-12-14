@@ -774,7 +774,7 @@ fn reports_media_elements_and_their_sources_as_having_insertion_steps() {
 fn reports_inserted_elements_with_insertion_steps_in_shadow_including_tree_order() {
     let mut store = crate::parse_html_document(
         "<!doctype html><html><head></head><body><div id=a><style></style><p><link></p></div>\
-         <svg><style></style></svg><meta><span></span></body></html>",
+         <svg><style></style><script></script></svg><meta><script></script><span></span></body></html>",
     )
     .unwrap();
     let body = store.body();
@@ -791,8 +791,12 @@ fn reports_inserted_elements_with_insertion_steps_in_shadow_including_tree_order
     store.append_child(shadow, shadow_iframe).unwrap();
 
     let inserted = store.inserted_nodes(body, None, None).unwrap().unwrap();
-    // The SVG style element has no HTML insertion steps.
-    assert_eq!(inserted.step_elements, [style, shadow_iframe, link, meta]);
+    // SVG style and script elements have no HTML insertion steps.
+    let script = store.elements_by_tag_name("script")[1];
+    assert_eq!(
+        inserted.step_elements,
+        [style, shadow_iframe, link, meta, script]
+    );
     assert_eq!(inserted.names, ["a"]);
     // Window names and frames come from the tree, not from shadow trees.
     assert!(!inserted.has_frames);

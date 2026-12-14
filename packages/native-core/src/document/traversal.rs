@@ -19,9 +19,8 @@ pub struct InsertedNodes {
     pub forms: Vec<NodeId>,
     /// An iframe in the subtree gives the window a child navigable, and so an index.
     pub has_frames: bool,
-    /// The HTML `iframe`, `link`, `style` and `meta` elements, whose insertion steps
-    /// (a browsing context, a style sheet, a load event, a pragma) the runtime runs, in
-    /// shadow-including tree order: unlike the names, these include shadow trees.
+    /// Elements with HTML insertion or post-connection steps, including scripts,
+    /// in shadow-including tree order. Unlike the names, these include shadow trees.
     pub step_elements: Vec<NodeId>,
 }
 
@@ -43,6 +42,7 @@ fn has_insertion_steps(element: &ElementData) -> bool {
             || element.local_name == html5ever::local_name!("link")
             || element.local_name == html5ever::local_name!("style")
             || element.local_name == html5ever::local_name!("meta")
+            || element.local_name == html5ever::local_name!("script")
             || is_html_media(element))
 }
 

@@ -262,6 +262,20 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
+  it("leaves inline scripts inert in the plain environment even with layout", async () => {
+    const result = environment.setup(globalThis, { nativeDom: { layout: true } }) as {
+      teardown(global: object): void | Promise<void>;
+    };
+    try {
+      const script = document.createElement("script");
+      script.textContent = 'document.body.dataset.ran = "yes"';
+      document.body.appendChild(script);
+      expect(document.body.dataset.ran).toBeUndefined();
+    } finally {
+      await result.teardown(globalThis);
+    }
+  });
+
   it.each([
     [{}, false],
     [{ "@native-dom/vitest/browser": { integerTimerIds: true, images: true } }, true]

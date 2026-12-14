@@ -1,14 +1,39 @@
 // Running connected script elements.
+import { childTextContent } from "./form-controls.js";
 import { HTMLCollection } from "../collections.js";
 import { Event } from "../events/event.js";
 import type { NodeId } from "../node-id.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
-import { HTMLScriptElement } from "../index.js";
+import { hasAttributeOf } from "../attribute-access.js";
 import { evaluateScriptSymbol } from "../dom/node-helpers.js";
 import type { Node } from "../dom/node.js";
-import { Document, DocumentFragment, Element } from "../index.js";
+import { Document, DocumentFragment, Element, HTMLScriptElement } from "../index.js";
 
 const evaluatedScriptElements = new WeakSet<HTMLScriptElement>();
+
+// Only the browser plugin's test document runs dynamically created scripts. Marking
+// createElement results keeps parsed markup inert even if moved or reconnected.
+// Use the native insertion walk rather than searching every inserted subtree.
+const dynamicScripts = new WeakMap<Document, WeakSet<Element>>();
+
+export function enableDynamicScripts(document: Document): void {
+  dynamicScripts.set(document, new WeakSet());
+}
+
+export function noteCreatedScript(document: Document, element: Element): void {
+  dynamicScripts.get(document)?.add(element);
+}
+
+export function runDynamicScript(document: Document, element: Element): void {
+  if (
+    dynamicScripts.get(document)?.has(element) &&
+    element.ownerDocument === document &&
+    element instanceof HTMLScriptElement &&
+    !document._associatedWindow.closed
+  ) {
+    runConnectedScript(element, true);
+  }
+}
 
 /** The live `children` collection of `owner`, which follows it if it is adopted. */
 export function liveElementChildren(
@@ -50,12 +75,13 @@ export function scriptEvaluationEnabledForDocument(document: Document): boolean 
   return Boolean(settings?.enableJavaScriptEvaluation) && !settings.disableJavaScriptEvaluation;
 }
 
-function runConnectedScript(script: HTMLScriptElement): void {
+function runConnectedScript(script: HTMLScriptElement, browser = false): void {
   if (evaluatedScriptElements.has(script) || !script.isConnected) {
     return;
   }
-  const window = script.ownerDocument?._associatedWindow;
-  if (!window || !scriptEvaluationEnabledForDocument(script.ownerDocument)) {
+  const document = script.ownerDocument;
+  const window = document?._associatedWindow;
+  if (!window || (!browser && !scriptEvaluationEnabledForDocument(document))) {
     return;
   }
   const type = script.type.trim().toLowerCase();
@@ -68,22 +94,26 @@ function runConnectedScript(script: HTMLScriptElement): void {
   ) {
     return;
   }
-  if (script.src) {
+  if (browser ? hasAttributeOf(script, "src") || script.noModule : script.src) {
     return;
   }
-  const text = script.textContent;
+  // Only direct text children are source. For example, a nested data block
+  // must never become part of an outer script's executable code.
+  const text = browser ? childTextContent(script) : script.textContent;
   if (!text) {
     return;
   }
 
   evaluatedScriptElements.add(script);
-  script.ownerDocument._setCurrentScript(script);
+  const previous = document.currentScript;
+  document._setCurrentScript(script.getRootNode() === document ? script : null);
   try {
     window[evaluateScriptSymbol](text);
-    script.dispatchEvent(new Event("load"));
-  } catch {
-    script.dispatchEvent(new Event("error"));
+    if (!browser) script.dispatchEvent(new Event("load"));
+  } catch (error) {
+    if (browser) window.reportError(error);
+    else script.dispatchEvent(new Event("error"));
   } finally {
-    script.ownerDocument._setCurrentScript(null);
+    document._setCurrentScript(previous);
   }
 }
