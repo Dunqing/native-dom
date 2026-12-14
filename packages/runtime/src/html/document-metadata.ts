@@ -4,7 +4,6 @@ import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-acc
 import { nodeTextContent } from "../dom/node.js";
 import { DOMTokenList } from "../attributes.js";
 import { hostScheduleTask } from "../window/host-timers.js";
-import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { fetchPriorityOf, readLinkedStylesheet } from "./resource-loading.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";

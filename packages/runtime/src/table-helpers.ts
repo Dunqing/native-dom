@@ -1,6 +1,6 @@
 import { cachedCollection, HTMLCollection } from "./collections.js";
 import { DOMException } from "./errors.js";
-import type { Document, Element } from "./index.js";
+import type { Element } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { documentOf } from "./internal-symbols.js";
 

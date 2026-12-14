@@ -1,30 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 import {
-  CSSMediaRule,
-  CSSStyleRule,
-  Comment,
-  DocumentType,
-  DocumentFragment,
   DOMRect,
-  HTMLButtonElement,
-  HTMLCanvasElement,
-  HTMLFormElement,
   HTMLElement,
-  HTMLImageElement,
-  HTMLInputElement,
-  HTMLLinkElement,
-  HTMLScriptElement,
-  HTMLStyleElement,
-  HTMLTableCellElement,
-  HTMLTableElement,
-  HTMLTableRowElement,
-  HTMLTableSectionElement,
-  HTMLTemplateElement,
   type MutationRecord as NativeMutationRecord,
   type Node as NativeNode,
-  PopStateEvent,
-  ShadowRoot,
   Text,
   Window
 } from "../index.js";

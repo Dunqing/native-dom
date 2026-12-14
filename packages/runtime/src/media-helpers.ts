@@ -1,6 +1,5 @@
 import { setAttributeOf } from "./attribute-access.js";
 import { Event } from "./events/event.js";
-import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 import { finiteReflectedDouble } from "./numeric-elements.js";

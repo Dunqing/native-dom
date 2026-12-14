@@ -225,20 +225,6 @@ export function defineReflectedAttributes(prototype: object, table: ReflectionTa
   }
 }
 
-/** Defines constants on an interface object and its prototype, as Web IDL does. */
-export function defineIDLConstants(
-  constructor: { prototype: object },
-  constants: Record<string, number>
-): void {
-  for (const target of [constructor, constructor.prototype]) {
-    for (const [name, value] of Object.entries(constants)) {
-      if (!Object.prototype.hasOwnProperty.call(target, name)) {
-        Object.defineProperty(target, name, { value, enumerable: true });
-      }
-    }
-  }
-}
-
 // Obsolete but conforming-to-implement attributes ("Obsolete features" in the
 // HTML Standard), by interface.
 const align = "string";

@@ -35,7 +35,6 @@
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
     "@types/node": "catalog:",
-    "@voidzero-dev/vite-plus-core": "catalog:",
     "@webref/css": "catalog:",
     "bumpp": "catalog:",
     "tsx": "catalog:",

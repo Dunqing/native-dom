@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 
 test("clicks and types through locators", async () => {

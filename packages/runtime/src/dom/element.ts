@@ -32,12 +32,7 @@ import {
   validateAndExtractAttributeName
 } from "../attribute-nodes.js";
 import { createDataset, type DOMStringMap, DOMTokenList } from "../attributes.js";
-import {
-  cachedCollection,
-  HTMLCollection,
-  NativeNodeList,
-  weaklyCachedCollection
-} from "../collections.js";
+import { HTMLCollection, NativeNodeList, weaklyCachedCollection } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import { CSSStyleDeclaration } from "../css/style-declaration.js";
 import { hasSelectorAttributeName } from "../css/css-namespace.js";
@@ -47,8 +42,6 @@ import {
   customElementsBelow,
   notifyCustomElementAttributeChanged,
   notifyCustomElementChildrenParsed,
-  notifyCustomElementConnected,
-  notifyCustomElementDisconnected,
   notifyCustomElementsDisconnected,
   registryOf,
   associateParsedElements,

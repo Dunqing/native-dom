@@ -31,7 +31,6 @@ export const FLAG_NODE_TYPE_MASK = 0x0f;
 export const FLAG_HAS_ATTRIBUTES = 1 << 7;
 export const FLAG_HAS_DISABLED_ATTR = 1 << 8;
 export const FLAG_IS_ACTIVATION_TAG = 1 << 9;
-export const FLAG_IS_FIELDSET = 1 << 10;
 export const FLAG_MAY_AFFECT_VISIBILITY = 1 << 11;
 export const FLAG_MAY_AFFECT_POINTER_EVENTS = 1 << 12;
 export const FLAG_MAY_AFFECT_OPACITY = 1 << 13;

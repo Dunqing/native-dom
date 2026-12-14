@@ -1,6 +1,6 @@
 import { getAttributeOf } from "./attribute-access.js";
 import { arrayIndex } from "./attribute-nodes.js";
-import { Element, HTMLElement, HTMLInputElement, type Document, type Node } from "./index.js";
+import { Element, HTMLInputElement, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { NodeIdRange } from "./query-results.js";
 import { NODE_DOCUMENT } from "./internal-symbols.js";

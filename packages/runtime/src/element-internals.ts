@@ -16,7 +16,7 @@ import { customElementDefinitionFor } from "./custom-element-lifecycle.js";
 import { DOMException } from "./errors.js";
 import { ValidityState, type ValidityStateFlags } from "./layout/geometry.js";
 import type { NativeNodeList } from "./collections.js";
-import { HTMLElement, ShadowRoot, type Element, type Node } from "./index.js";
+import { HTMLElement, ShadowRoot, type Element } from "./index.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { sharedHTMLElementMember } from "./shared-html-element-members.js";
 

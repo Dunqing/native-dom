@@ -4,7 +4,6 @@ import { DOMException } from "../errors.js";
 import { windowEvent } from "../events/event.js";
 import { HTML_NAMESPACE } from "../dom/node-helpers.js";
 import type { Window } from "./window.js";
-import type { Document } from "../dom/document.js";
 import type { Element } from "../dom/element.js";
 import { DocumentFragment } from "../index.js";
 

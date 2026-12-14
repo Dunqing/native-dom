@@ -1,4 +1,3 @@
-import { LIFETIME_GROUP } from "./internal-symbols.js";
 // Wrappers of a detached tree, which its document holds weakly (docs/design/node-lifetime.md,
 // "Wrappers of detached trees").
 //

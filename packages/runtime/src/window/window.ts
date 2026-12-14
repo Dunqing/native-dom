@@ -484,7 +484,7 @@ import {
   windowViewportDescriptors
 } from "./window-support.js";
 import { Node } from "../dom/node.js";
-import { Document, HTMLDocument, XMLDocument } from "../dom/document.js";
+import { Document } from "../dom/document.js";
 import { Element } from "../dom/element.js";
 import { HTMLElement } from "../html/html-element.js";
 import {

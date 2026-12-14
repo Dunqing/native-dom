@@ -5,14 +5,7 @@ import {
 } from "./element-symbols.js";
 import { elementAttributeNodes, setStoredAttributeNode } from "./attribute-nodes.js";
 import { htmlElementState, syncSelectorFormState } from "./html-state.js";
-import {
-  Element,
-  HTMLElement,
-  Node,
-  ShadowRoot,
-  type Document,
-  type ShadowRootInit
-} from "./index.js";
+import { Element, HTMLElement, Node, ShadowRoot } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { FileList } from "./platform/platform.js";
 import { elementIsValueSymbol } from "./element-symbols.js";

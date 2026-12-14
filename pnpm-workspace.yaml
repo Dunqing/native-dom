@@ -17,7 +17,6 @@ catalog:
   "@vitest/browser": 5.1.2
   "@vitest/browser-playwright": 5.1.2
   "@webref/css": 8.8.3
-  "@voidzero-dev/vite-plus-core": 8.4.2000
   bumpp: 12.3.0
   happy-dom: 21.0.4
   jest-environment-node: ^30.5.2

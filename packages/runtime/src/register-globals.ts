@@ -1,14 +1,4 @@
-import {
-  CanvasRenderingContext2D,
-  Document,
-  Element,
-  FormData,
-  InputEvent,
-  Location,
-  Node,
-  Window
-} from "./index.js";
-import { Blob, File } from "./platform/file.js";
+import { CanvasRenderingContext2D, Document, InputEvent, Window } from "./index.js";
 import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";

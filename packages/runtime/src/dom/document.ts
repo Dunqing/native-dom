@@ -47,7 +47,6 @@ import {
   registryOf,
   setRegistryOverride,
   wrapWithoutConstruction,
-  upgradeCustomElementsInSubtree,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
 import { customElementsDefined } from "../custom-element-definitions.js";

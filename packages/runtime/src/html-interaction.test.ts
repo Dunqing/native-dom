@@ -791,7 +791,7 @@ describe(":focus-visible", () => {
 
   // Checked against Chromium 158 with real input: Playwright's mouse and keyboard.
   it("follows Chromium's heuristics for the user's input", () => {
-    const { get, visible, press, key, tab } = setup();
+    const { get, visible, press, tab } = setup();
     const results: boolean[] = [];
     get("a").focus();
     results.push(visible("a"));

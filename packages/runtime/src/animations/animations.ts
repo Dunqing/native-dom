@@ -35,13 +35,6 @@ export interface EffectTiming {
   easing?: string;
 }
 
-export interface KeyframeAnimationOptions extends EffectTiming {
-  id?: string;
-  composite?: string;
-  pseudoElement?: string | null;
-  timeline?: AnimationTimeline | null;
-}
-
 type Keyframe = Record<string, unknown>;
 
 interface AnimationTarget {
