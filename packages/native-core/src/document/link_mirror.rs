@@ -316,6 +316,8 @@ pub(crate) const SHEET_CAP_MAY_POSITION: u32 = 1 << 7;
 pub(crate) const SHEET_CAP_MAY_CONTAINING_BLOCK: u32 = 1 << 8;
 pub(crate) const SHEET_CAP_MAY_BOX_MISC: u32 = 1 << 9;
 pub(crate) const SHEET_CAP_MAY_FLOAT: u32 = 1 << 10;
+// Rule flag only. No declaration, including `all`, can introduce @starting-style.
+pub(crate) const SHEET_CAP_STARTING_STYLE: u32 = 1 << 11;
 pub(crate) const SHEET_CAP_ALL_STYLE_PROPS: u32 = SHEET_CAP_MAY_HIDE
     | SHEET_CAP_MAY_ANIMATE
     | SHEET_CAP_MAY_POINTER_EVENTS

@@ -3,18 +3,54 @@
 use crate::stylo::dom::SN;
 use std::sync::atomic::Ordering;
 use style::context::{SharedStyleContext, StyleContext};
-use style::data::RestyleKind;
+use style::data::{ElementData, RestyleKind};
 use style::dom::{TElement, TNode};
-use style::style_resolver::{PrimaryStyle, ResolvedStyle};
+use style::matching::MatchMethods;
+use style::style_resolver::{
+    PrimaryStyle, PseudoElementResolution, ResolvedStyle, StyleResolverForElement,
+};
+use style::stylist::RuleInclusion;
 use style::traversal::{recalc_style_at, DomTraversal};
 
 pub(super) struct RecalcStyle<'a> {
     pub(super) context: SharedStyleContext<'a>,
     /// Marks the elements this traversal has visited (`StyNode::traversed`).
     pub(super) stamp: u32,
+    pub(super) starting_style: bool,
 }
 
 impl RecalcStyle<'_> {
+    // Stylo's Servo path skips transitions when there's no rendered before-change
+    // style. Its resolver can still cascade the matching @starting-style rules.
+    // Feed that style to the usual transition machinery before visiting children.
+    fn start_transitions<'dom>(
+        context: &mut StyleContext<SN<'dom>>,
+        el: SN<'dom>,
+        data: &mut ElementData,
+    ) {
+        if data.styles.is_display_none() || !data.styles.primary().get_ui().specifies_transitions()
+        {
+            return;
+        }
+        let mut resolver = StyleResolverForElement::new(
+            el,
+            context,
+            RuleInclusion::All,
+            PseudoElementResolution::IfApplicable,
+        );
+        let Some(start) = resolver.resolve_starting_style(data.styles.primary()) else {
+            return;
+        };
+        if start.style().get_box().get_display().is_none() {
+            return;
+        }
+        // Reuse the just-matched rules and pseudo styles. Children of an entering
+        // element already need styling and will see its initial animated values.
+        let after = data.share_styles();
+        data.styles.primary = Some(start.0);
+        el.finish_restyle(context, data, after, false);
+    }
+
     /// Offers Stylo's style sharing cache the styled siblings of an element about to be
     /// matched again, before `recalc_style_at` looks it up there.
     ///
@@ -94,7 +130,12 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
             {
                 self.offer_siblings(context, el);
             }
+            let entering =
+                self.starting_style && (!data.has_styles() || data.styles.is_display_none());
             recalc_style_at(self, context, el, &mut data, note_child);
+            if entering {
+                Self::start_transitions(context, el, &mut data);
+            }
             unsafe { el.unset_dirty_descendants() };
         }
     }

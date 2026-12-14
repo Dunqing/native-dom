@@ -860,6 +860,9 @@ impl StyleEngine {
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {
                 let traversal = RecalcStyle {
+                    starting_style: self.sheet_capabilities
+                        & crate::document::link_mirror::SHEET_CAP_STARTING_STYLE
+                        != 0,
                     context,
                     stamp: self.flush_count.wrapping_mul(2).wrapping_add(pass),
                 };

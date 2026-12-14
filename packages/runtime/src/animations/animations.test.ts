@@ -4,11 +4,52 @@ import { expect, it, vi } from "vite-plus/test";
 import {
   Event,
   HTMLElement,
+  type HTMLDialogElement,
   Window,
   type CSSAnimation,
   type CSSStyleSheet,
   type CSSTransition
 } from "../index.js";
+
+it("starts a dialog's entry transition without delaying autofocus", () => {
+  vi.useFakeTimers();
+  const window = new Window();
+  try {
+    const { document } = window;
+    document.head.innerHTML = `<style>
+      dialog { display: none; visibility: hidden; --closed: translateX(-80px);
+        transition: transform 1s linear, visibility 1s linear }
+      dialog[open] { display: flex; visibility: visible;
+        @starting-style { visibility: visible; transform: var(--closed) }
+      }
+    </style>`;
+    document.body.innerHTML = "<dialog><input autofocus></dialog>";
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    const style = window.getComputedStyle(dialog);
+    expect(style.visibility).toBe("hidden");
+    dialog.showModal();
+    expect(document.activeElement).toBe(dialog.querySelector("input"));
+    const animations = dialog.getAnimations();
+    expect(animations).toHaveLength(1);
+    const transition = animations[0] as CSSTransition;
+    expect(transition.transitionProperty).toBe("transform");
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, -80, 0)");
+    transition.currentTime = 500;
+    expect(style.transform).toBe("matrix(1, 0, 0, 1, -40, 0)");
+    expect(dialog.getAnimations()[0]).toBe(transition);
+    transition.finish();
+    expect(style.transform).toBe("none");
+    expect(dialog.getAnimations()).toEqual([]);
+    dialog.close();
+    expect(style.display).toBe("none");
+    dialog.showModal();
+    expect(dialog.getAnimations()).toHaveLength(1);
+    expect(dialog.getAnimations()[0]).not.toBe(transition);
+  } finally {
+    window.close();
+    vi.useRealTimers();
+  }
+});
 
 it("runs CSS transitions and animations on the timeline", () => {
   // Expected values recorded from Chromium.

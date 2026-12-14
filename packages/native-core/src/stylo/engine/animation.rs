@@ -965,6 +965,59 @@ mod tests {
     }
 
     #[test]
+    fn starting_style_only_supplies_a_missing_before_change_style() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div><div id=c></div><div id=d></div>",
+            "div { opacity: 1; transition: opacity 1s linear } \
+             @starting-style { #a { opacity: .25 } #b { opacity: .5 } \
+                #c { opacity: 0; display: none } } \
+             #b { opacity: 1 } #a.dim { opacity: 0 }",
+        );
+        // Lower source order loses on b. A hidden starting style on c and
+        // the absence of a starting style on d must not start transitions.
+        assert_eq!(doc.value("a", "opacity"), "0.25");
+        for id in ["b", "c", "d"] {
+            assert_eq!(doc.value(id, "opacity"), "1");
+        }
+        assert_eq!(
+            doc.events(),
+            ["transitionrun:opacity:0", "transitionstart:opacity:0"]
+        );
+        doc.at(0.5);
+        assert_eq!(doc.value("a", "opacity"), "0.625");
+        doc.at(1.0);
+        assert_eq!(doc.events(), ["transitionend:opacity:1"]);
+        // A subsequent visible change must start from 1, not .25.
+        doc.set("a", "class", "dim");
+        assert_eq!(doc.value("a", "opacity"), "1");
+        doc.at(1.5);
+        assert_eq!(doc.value("a", "opacity"), "0.5");
+    }
+
+    #[test]
+    fn starting_style_cascades_on_each_reveal_and_propagates_to_children() {
+        let mut doc = Doc::new(
+            "<section id=p class=hide><div id=a><span id=b></span></div></section>",
+            ".hide { display: none } #p { --start: red } \
+             #a { color: blue; transition: color 1s linear; @starting-style { color: var(--start) } }",
+        );
+        assert!(doc.events().is_empty());
+        for time in [0.0, 1.0] {
+            doc.set("p", "class", "");
+            assert_eq!(doc.value("a", "color"), "rgb(255, 0, 0)");
+            assert_eq!(doc.value("b", "color"), "rgb(255, 0, 0)");
+            assert_eq!(
+                doc.events(),
+                ["transitionrun:color:0", "transitionstart:color:0"]
+            );
+            doc.at(time + 1.0);
+            assert_eq!(doc.value("b", "color"), "rgb(0, 0, 255)");
+            assert_eq!(doc.events(), ["transitionend:color:1"]);
+            doc.set("p", "class", "hide");
+        }
+    }
+
+    #[test]
     fn display_none_cancels_animations_and_transitions() {
         let mut doc = Doc::new(
             "<section id=p><div id=a></div><div id=t></div></section><div id=n></div>",

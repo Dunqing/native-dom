@@ -293,6 +293,8 @@ impl StyleEngine {
                 // Every element has a hint until this traversal stamps it, so no sibling
                 // is offered to the sharing cache and the stamp only has to be constant.
                 let traversal = RecalcStyle {
+                    // Verification must preserve the copied animation state.
+                    starting_style: false,
                     context,
                     stamp: u32::MAX,
                 };

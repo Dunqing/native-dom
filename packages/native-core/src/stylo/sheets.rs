@@ -599,6 +599,10 @@ fn collect_rule_flags(
                     out.capabilities |= SHEET_CAP_MAY_ANIMATE;
                 }
             }
+            CssRule::StartingStyle(start) => {
+                out.capabilities |= crate::document::link_mirror::SHEET_CAP_STARTING_STYLE;
+                collect_rule_flags(&start.rules.read_with(guard).0, guard, in_element_rule, out);
+            }
             CssRule::Keyframes(_) => {
                 out.may_animate = true;
                 out.capabilities |= SHEET_CAP_MAY_ANIMATE;

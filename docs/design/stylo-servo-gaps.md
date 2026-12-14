@@ -342,10 +342,13 @@ it against that URL, keeping no copy of the text.
 - `@counter-style`, `@font-palette-values`, `@position-try` and
   `@view-transition` are dropped the same way; Chromium keeps them in
   `cssRules`.
-- `@starting-style` parses and stays in `cssRules`, but starts no transition:
-  Stylo reads starting styles only in its Gecko build. An element that appears
-  or leaves `display: none` takes its final style at once, without
-  `transitionrun` or `transitionstart`.
+- Stylo's Servo build parses `@starting-style` but skips transition creation
+  without a rendered before-change style. For an element's first style or
+  a change from `display: none`, native-dom asks Stylo to cascade matching
+  starting rules, including nested declarations. If both styles are rendered,
+  the traversal passes the starting values to Stylo's ordinary transition
+  machinery before styling children. A stylesheet flag keeps this work off
+  pages without starting rules. Pseudo-elements still lack entry transitions.
 - `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
   Chromium. `CSS.registerProperty()` isn't implemented.
 
