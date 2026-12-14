@@ -472,10 +472,14 @@ impl NativeDocument {
     #[napi]
     pub fn clone_node(&mut self, env: Env, node_id: i64, deep: bool) -> Result<i64> {
         self.reclaim_detached(&env);
-        let clone = self
-            .store
-            .clone_node(decode_node_id(node_id)?, deep)
-            .map_err(to_napi_error)?;
+        let id = decode_node_id(node_id)?;
+        // Cloning reads the source's attributes in order, as Chromium synchronizes them first.
+        if deep {
+            self.store.observe_style_attributes_in(id);
+        } else {
+            self.store.observe_style_attribute(id);
+        }
+        let clone = self.store.clone_node(id, deep).map_err(to_napi_error)?;
         self.store.note_created(clone);
         Ok(encode_node_id(clone))
     }
@@ -658,6 +662,31 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// `set_attribute` of `"style"` for a write through the element's `CSSStyleDeclaration`:
+    /// an attribute it creates stays after attributes added later until script reads it, as
+    /// Chromium adds it only then.
+    #[napi]
+    pub fn set_style_attribute_from_declaration(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<bool> {
+        let id = decode_node_id(element_id)?;
+        let created = self
+            .store
+            .attribute(id, "style")
+            .map_err(to_napi_error)?
+            .is_none();
+        let changed = self
+            .store
+            .set_attribute_changed(id, "style", value)
+            .map_err(to_napi_error)?;
+        if created {
+            self.store.note_style_attribute_unsynced(id);
+        }
+        Ok(changed)
+    }
+
     /// Whether any element may be checked; false means insertions uncheck no radio.
     #[napi]
     pub fn may_have_checked_elements(&self) -> bool {
@@ -692,25 +721,42 @@ impl NativeDocument {
 
     #[napi]
     pub fn get_attribute(
-        &self,
+        &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] name: StrArg,
     ) -> Result<Option<&str>> {
-        self.store
-            .attribute(decode_node_id(element_id)?, &name)
-            .map_err(to_napi_error)
+        let id = decode_node_id(element_id)?;
+        if &*name == "style" {
+            self.store.observe_style_attribute(id);
+        }
+        self.store.attribute(id, &name).map_err(to_napi_error)
     }
 
     /// Whether the element has the attribute, without making its value a string.
     #[napi]
     pub fn has_attribute(
-        &self,
+        &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] name: StrArg,
     ) -> Result<bool> {
+        let id = decode_node_id(element_id)?;
+        if &*name == "style" {
+            self.store.observe_style_attribute(id);
+        }
         Ok(self
             .store
-            .attribute(decode_node_id(element_id)?, &name)
+            .attribute(id, &name)
+            .map_err(to_napi_error)?
+            .is_some())
+    }
+
+    /// Whether the element has a `"style"` attribute, without counting as script reading it
+    /// (an unread one created by an inline style write stays last).
+    #[napi]
+    pub fn has_style_attribute_unobserved(&self, element_id: i64) -> Result<bool> {
+        Ok(self
+            .store
+            .attribute(decode_node_id(element_id)?, "style")
             .map_err(to_napi_error)?
             .is_some())
     }
@@ -720,11 +766,13 @@ impl NativeDocument {
     /// NamedNodeMap compares it with the names it was filled from to tell whether a
     /// mutation elsewhere in the document left this element's attributes alone.
     #[napi]
-    pub fn attribute_names_key(&self, element_id: i64) -> Result<String> {
+    pub fn attribute_names_key(&mut self, element_id: i64) -> Result<String> {
+        let id = decode_node_id(element_id)?;
+        self.store.observe_style_attribute(id);
         let mut key = String::new();
         for (index, name) in self
             .store
-            .attribute_name_strs(decode_node_id(element_id)?)
+            .attribute_name_strs(id)
             .map_err(to_napi_error)?
             .enumerate()
         {
@@ -737,10 +785,12 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn attribute_names(&self, element_id: i64) -> Result<Vec<&str>> {
+    pub fn attribute_names(&mut self, element_id: i64) -> Result<Vec<&str>> {
+        let id = decode_node_id(element_id)?;
+        self.store.observe_style_attribute(id);
         Ok(self
             .store
-            .attribute_name_strs(decode_node_id(element_id)?)
+            .attribute_name_strs(id)
             .map_err(to_napi_error)?
             .collect())
     }
@@ -777,13 +827,27 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn serialize_node(&self, node_id: i64) -> Result<String> {
-        serialize_node(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    pub fn serialize_node(&mut self, node_id: i64) -> Result<String> {
+        let id = decode_node_id(node_id)?;
+        self.store.observe_style_attributes_in(id);
+        serialize_node(&self.store, id).map_err(to_napi_error)
     }
 
     #[napi]
-    pub fn serialize_children(&self, node_id: i64) -> Result<String> {
-        serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    pub fn serialize_children(&mut self, node_id: i64) -> Result<String> {
+        let id = decode_node_id(node_id)?;
+        self.store.observe_style_attributes_in(id);
+        serialize_children(&self.store, id).map_err(to_napi_error)
+    }
+
+    /// Records that an inline style write created `element_id`'s `"style"` attribute
+    /// before the element reached the store (a pending init applied on insertion), so it
+    /// stays after attributes added later until script reads it.
+    #[napi]
+    pub fn note_style_attribute_unsynced(&mut self, element_id: i64) -> Result<()> {
+        self.store
+            .note_style_attribute_unsynced(decode_node_id(element_id)?);
+        Ok(())
     }
 
     /// Changes whenever the node's child list or one of its child texts' data changes.

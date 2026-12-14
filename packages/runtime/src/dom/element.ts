@@ -153,7 +153,10 @@ import {
   markPendingElementStyleDirty,
   pendingElementAttribute,
   removePendingElementAttribute,
-  setPendingElementAttribute
+  notePendingElementStyleUnsynced,
+  setPendingElementAttribute,
+  setPendingElementStyleFromDeclaration,
+  storeHasStyleAttribute
 } from "../pending-element-init.js";
 import {
   hasPointerCaptureForElement,
@@ -1716,6 +1719,28 @@ export class Element extends Node {
     return removed;
   }
 
+  /** Whether the element has a `"style"` attribute, without counting as script reading it. */
+  _hasStyleAttributeUnobserved(): boolean {
+    const init = this[PENDING_INIT];
+    if (init !== null && init.attributeNames.indexOf("style") !== -1) {
+      return true;
+    }
+    return storeHasStyleAttribute(this);
+  }
+
+  /**
+   * After an inline style write created the `"style"` attribute through `setAttribute`:
+   * keeps it last until script reads it, as Chromium adds it only then.
+   */
+  _noteStyleAttributeCreatedByDeclaration(): void {
+    const init = this[PENDING_INIT];
+    if (init !== null && init.attributeNames.indexOf("style") !== -1) {
+      notePendingElementStyleUnsynced(this);
+    } else {
+      this[NODE_DOCUMENT]._native.noteStyleAttributeUnsynced(this[NODE_ID]);
+    }
+  }
+
   /**
    * Fast path for `CSSStyleDeclaration.#syncText`: writes the already-serialized `"style"`
    * attribute directly without re-validating the name, checking form/window names, or
@@ -1744,14 +1769,14 @@ export class Element extends Node {
       (this[PENDING_INIT] !== null || this._isIsolated()) &&
       !(hasObservers && mayObserveParentlessNode(this));
     if (deferred) {
-      setPendingElementAttribute(this, "style", cssText);
+      setPendingElementStyleFromDeclaration(this, cssText);
       document._bumpMutationVersion(false, false);
       runAttributeChangeSteps(this, "style");
       return;
     }
     if (!hasObservers && !customElementReacts) {
       flushPendingElementInit(this);
-      document._native.setAttribute(this[NODE_ID], "style", cssText);
+      document._native.setStyleAttributeFromDeclaration(this[NODE_ID], cssText);
       const connected = this.isConnected;
       document._bumpMutationVersion(
         connected || (this._parentId() !== null && document._isRenderedForStyle(this)),
@@ -1764,7 +1789,7 @@ export class Element extends Node {
     const mutationPlan = hasObservers ? planAttributeMutation(this, "style") : null;
     const oldValue =
       customElementReacts || mutationPlan?.needsOldValue ? getAttributeOf(this, "style") : null;
-    document._native.setAttribute(this[NODE_ID], "style", cssText);
+    document._native.setStyleAttributeFromDeclaration(this[NODE_ID], cssText);
     document._bumpMutationVersion(document._isRenderedForStyle(this), false);
     runAttributeChangeSteps(this, "style");
     if (customElementReacts) {

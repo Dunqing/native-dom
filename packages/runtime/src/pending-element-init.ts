@@ -1,6 +1,7 @@
 import { Element, Node, type Document } from "./index.js";
 import { mayObserveParentlessNode } from "./mutation.js";
 import { NODE_DOCUMENT, NODE_ID, PENDING_INIT } from "./internal-symbols.js";
+import { FLAG_HAS_STYLE_ATTR } from "./tree-links.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
@@ -11,6 +12,10 @@ export interface PendingElementInit {
   hasTextContent: boolean;
   textContent: string;
   hasDirtyStyle: boolean;
+  // Whether an inline style write created the `"style"` entry and script hasn't read it:
+  // Chromium adds that attribute only when it is first read, so until then it stays last
+  // (the store's `unsynced_style_attributes` once the init is applied).
+  styleUnsynced: boolean;
 }
 
 // A node keeps its pending init in its `PENDING_INIT` field, not in a WeakMap: a side-table
@@ -27,7 +32,8 @@ function pendingElementInitFor(element: Element): PendingElementInit {
       attributeValues: [],
       hasTextContent: false,
       textContent: "",
-      hasDirtyStyle: false
+      hasDirtyStyle: false,
+      styleUnsynced: false
     };
     element[PENDING_INIT] = init;
   }
@@ -42,16 +48,32 @@ function releasePendingElementInit(node: Node, init: PendingElementInit): void {
     init.hasTextContent = false;
     init.textContent = "";
     init.hasDirtyStyle = false;
+    init.styleUnsynced = false;
     initPool.push(init);
   }
 }
 
 /** Ensures a `"style"` slot exists in `element`'s pending init and marks it dirty for lazy serialization. */
+/**
+ * Whether the store, as opposed to the pending init, holds a `"style"` attribute (a clone
+ * keeps its source's), without counting as script reading it.
+ */
+export function storeHasStyleAttribute(element: Element): boolean {
+  const document = element[NODE_DOCUMENT];
+  const id = element[NODE_ID];
+  const flags = document._links.flags(id);
+  if (flags !== undefined && (flags & FLAG_HAS_STYLE_ATTR) === 0) {
+    return false;
+  }
+  return document._native.hasStyleAttributeUnobserved(id);
+}
+
 export function markPendingElementStyleDirty(element: Element): void {
   const init = pendingElementInitFor(element);
   if (init.attributeNames.indexOf("style") === -1) {
     init.attributeNames.push("style");
     init.attributeValues.push("");
+    init.styleUnsynced = !storeHasStyleAttribute(element);
   }
   init.hasDirtyStyle = true;
 }
@@ -111,13 +133,46 @@ export function setPendingElementAttribute(element: Element, name: string, value
   const init = pendingElementInitFor(element);
   const index = init.attributeNames.indexOf(name);
   if (index === -1) {
-    init.attributeNames.push(name);
-    init.attributeValues.push(value);
+    if (init.styleUnsynced) {
+      // Before the unread `"style"` entry, which is last.
+      const last = init.attributeNames.length - 1;
+      init.attributeNames.splice(last, 0, name);
+      init.attributeValues.splice(last, 0, value);
+    } else {
+      init.attributeNames.push(name);
+      init.attributeValues.push(value);
+    }
   } else {
     init.attributeValues[index] = value;
   }
   if (name === "style") {
     init.hasDirtyStyle = false;
+    init.styleUnsynced = false;
+  }
+}
+
+/** `setPendingElementAttribute` of `"style"` for a write through the element's declaration. */
+export function setPendingElementStyleFromDeclaration(element: Element, value: string): void {
+  const init = pendingElementInitFor(element);
+  const index = init.attributeNames.indexOf("style");
+  if (index === -1) {
+    init.attributeNames.push("style");
+    init.attributeValues.push(value);
+    init.styleUnsynced = !storeHasStyleAttribute(element);
+  } else {
+    init.attributeValues[index] = value;
+  }
+  init.hasDirtyStyle = false;
+}
+
+/**
+ * After `setAttribute("style")` on behalf of an inline style write that created the attribute:
+ * keeps it last until script reads it, as Chromium adds it only then.
+ */
+export function notePendingElementStyleUnsynced(element: Element): void {
+  const init = element[PENDING_INIT];
+  if (init !== null && init.attributeNames[init.attributeNames.length - 1] === "style") {
+    init.styleUnsynced = true;
   }
 }
 
@@ -134,6 +189,7 @@ export function removePendingElementAttribute(element: Element, name: string): v
   }
   if (name === "style") {
     init.hasDirtyStyle = false;
+    init.styleUnsynced = false;
   }
 }
 
@@ -142,8 +198,11 @@ export function pendingElementAttribute(element: Element, name: string): string 
   if (init === null) {
     return undefined;
   }
-  if (init.hasDirtyStyle && name === "style") {
-    materializePendingStyle(element, init);
+  if (name === "style") {
+    if (init.hasDirtyStyle) {
+      materializePendingStyle(element, init);
+    }
+    init.styleUnsynced = false;
   }
   const index = init.attributeNames.indexOf(name);
   return index === -1 ? undefined : init.attributeValues[index];
@@ -185,6 +244,9 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
       attributeValues[last],
       textContent
     );
+  }
+  if (init.styleUnsynced) {
+    native.noteStyleAttributeUnsynced(childId);
   }
   releasePendingElementInit(child, init);
   return true;
@@ -249,6 +311,9 @@ export function insertBeforePendingElementInit(
       textContent
     );
   }
+  if (init.styleUnsynced) {
+    native.noteStyleAttributeUnsynced(childId);
+  }
   releasePendingElementInit(child, init);
   return true;
 }
@@ -271,6 +336,9 @@ export function flushPendingElementInit(node: Node): void {
   const { attributeNames, attributeValues } = init;
   for (let index = 0; index < attributeNames.length; index++) {
     document._native.setAttribute(nodeId, attributeNames[index], attributeValues[index]);
+  }
+  if (init.styleUnsynced) {
+    document._native.noteStyleAttributeUnsynced(nodeId);
   }
   if (init.hasTextContent) {
     document._native.setTextContent(nodeId, init.textContent);

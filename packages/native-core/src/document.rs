@@ -187,6 +187,13 @@ pub struct DocumentStore {
     /// whose `"style"` attribute string has not been serialized yet. Preserved across
     /// `compute_node_flags()` rebuilds and cleared on sync, overwrite, removal, or free.
     pub(crate) deferred_style_flags: FxHashMap<NodeId, u32>,
+    /// Elements whose `"style"` attribute an inline `CSSStyleDeclaration` write created and
+    /// that script hasn't read in attribute order yet. Chromium adds the attribute to the
+    /// element's list only when something first reads it (Element::SynchronizeAttribute), so
+    /// until then an attribute added later goes before it: `"style"` stays last. Cleared when
+    /// the attribute is set, removed or read (serialization, `getAttribute("style")`, the
+    /// attribute names, cloning), or the element is freed.
+    pub(crate) unsynced_style_attributes: FxHashSet<NodeId>,
     pub(crate) is_html_document: bool,
     /// Whether the document is in quirks mode, as the HTML parser decides from
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
@@ -462,6 +469,7 @@ impl DocumentStore {
             processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
             deferred_style_flags: FxHashMap::default(),
+            unsynced_style_attributes: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
             scripting: true,

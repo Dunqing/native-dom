@@ -33,6 +33,15 @@ impl DocumentStore {
         let had_deferred_style = name == "style"
             && !self.deferred_style_flags.is_empty()
             && self.deferred_style_flags.remove(&element_id).is_some();
+        // A new attribute goes before a `"style"` attribute script hasn't read yet (see
+        // `unsynced_style_attributes`); setting `"style"` itself reads it first.
+        let keep_style_last = !self.unsynced_style_attributes.is_empty()
+            && if name == "style" {
+                self.unsynced_style_attributes.remove(&element_id);
+                false
+            } else {
+                self.unsynced_style_attributes.contains(&element_id)
+            };
         let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
             return Err(StoreError::InvalidNode(element_id));
         };
@@ -83,6 +92,9 @@ impl DocumentStore {
                 element
                     .attributes
                     .insert(LocalName::from(name), value_string);
+                if keep_style_last {
+                    element.attributes.move_to_end("style");
+                }
                 self.string_bytes += added;
                 if is_event_handler_attribute(name) {
                     let was_zero = self.event_handler_attributes == 0;
@@ -245,9 +257,46 @@ impl DocumentStore {
         }
     }
 
+    /// Records that an inline `CSSStyleDeclaration` write just created `element_id`'s
+    /// `"style"` attribute, which must be its last (see `unsynced_style_attributes`).
+    pub(crate) fn note_style_attribute_unsynced(&mut self, element_id: NodeId) {
+        if let Ok(NodeKind::Element(element)) = self.node_mut(element_id).map(|node| &mut node.kind)
+        {
+            if element.attributes.get("style").is_some() {
+                element.attributes.move_to_end("style");
+                self.unsynced_style_attributes.insert(element_id);
+            }
+        }
+    }
+
+    /// Script read `element_id`'s `"style"` attribute or its attribute order: it now keeps
+    /// its place, as in Chromium once it synchronizes the attribute.
+    pub(crate) fn observe_style_attribute(&mut self, element_id: NodeId) {
+        if !self.unsynced_style_attributes.is_empty() {
+            self.unsynced_style_attributes.remove(&element_id);
+        }
+    }
+
+    /// [`Self::observe_style_attribute`] for `root` and its descendants, which serializing
+    /// or cloning `root` reads.
+    pub(crate) fn observe_style_attributes_in(&mut self, root: NodeId) {
+        if self.unsynced_style_attributes.is_empty() {
+            return;
+        }
+        let observed: Vec<NodeId> = self
+            .unsynced_style_attributes
+            .iter()
+            .copied()
+            .filter(|&id| id == root || self.contains(root, id).unwrap_or(false))
+            .collect();
+        for id in observed {
+            self.unsynced_style_attributes.remove(&id);
+        }
+    }
+
     /// Marks `element_id`'s `"style"` attribute dirty after an inline `CSSStyleDeclaration`
-    /// mutation without serializing `css_text`. Ensures the `"style"` attribute slot exists to
-    /// preserve DOM attribute ordering and ORs conservative capability flags for `prop_name` into
+    /// mutation without serializing `css_text`. Ensures the `"style"` attribute slot exists, last
+    /// until script reads it (`unsynced_style_attributes`), and ORs conservative capability flags for `prop_name` into
     /// `LinkMirror`. Returns whether the document may animate.
     pub(crate) fn note_deferred_style_property(
         &mut self,
@@ -262,6 +311,7 @@ impl DocumentStore {
             element
                 .attributes
                 .insert(LocalName::from("style"), CompactString::const_new(""));
+            self.unsynced_style_attributes.insert(element_id);
         }
         let (prop_flags, animates) =
             link_mirror::property_name_to_node_flags_with_value(prop_name, value);
@@ -308,6 +358,7 @@ impl DocumentStore {
                 element
                     .attributes
                     .insert(LocalName::from("style"), value_string);
+                self.unsynced_style_attributes.insert(element_id);
                 self.string_bytes += added;
                 if added != 0 {
                     self.sync_sweep_due_status();
@@ -380,6 +431,9 @@ impl DocumentStore {
         }
         if name == "style" && !self.deferred_style_flags.is_empty() {
             self.deferred_style_flags.remove(&element_id);
+        }
+        if name == "style" && !self.unsynced_style_attributes.is_empty() {
+            self.unsynced_style_attributes.remove(&element_id);
         }
         self.mirror_node_flags(element_id);
         if !self.namespaced_xml_lang.is_empty() && name == "xml:lang" {

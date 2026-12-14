@@ -645,6 +645,9 @@ impl DocumentStore {
         if !self.deferred_style_flags.is_empty() {
             self.deferred_style_flags.remove(&id);
         }
+        if !self.unsynced_style_attributes.is_empty() {
+            self.unsynced_style_attributes.remove(&id);
+        }
         self.children_stamps.remove(&id);
     }
 

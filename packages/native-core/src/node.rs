@@ -204,6 +204,16 @@ impl AttributeList {
         Some(self.entries.remove(index).value)
     }
 
+    /// Moves `name` after every other attribute, keeping their order.
+    pub(crate) fn move_to_end(&mut self, name: &str) {
+        if let Some(index) = self.position(name) {
+            if index + 1 < self.entries.len() {
+                let attribute = self.entries.remove(index);
+                self.entries.push(attribute);
+            }
+        }
+    }
+
     pub(crate) fn keys(&self) -> impl Iterator<Item = &str> {
         self.entries.iter().map(|attribute| &*attribute.name)
     }

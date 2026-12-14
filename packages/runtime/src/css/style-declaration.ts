@@ -686,8 +686,13 @@ export class CSSStyleDeclaration {
    * leaves `style=""`, as in Chromium.
    */
   #sync(): void {
-    if (this.#element) {
-      setAttributeOf(this.#element, "style", this.cssText);
+    const element = this.#element;
+    if (element) {
+      const created = !element._hasStyleAttributeUnobserved();
+      setAttributeOf(element, "style", this.cssText);
+      if (created) {
+        element._noteStyleAttributeCreatedByDeclaration();
+      }
     }
   }
 

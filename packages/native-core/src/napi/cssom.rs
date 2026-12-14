@@ -253,10 +253,18 @@ impl StyloDeclarations {
         match self.inner.set_property(&name, &value, important) {
             stylo::declarations::SetResult::Changed => {
                 let css_text = self.inner.css_text();
+                let created = document
+                    .store
+                    .attribute(id, "style")
+                    .map_err(to_napi_error)?
+                    .is_none();
                 document
                     .store
                     .set_attribute(id, "style", &css_text)
                     .map_err(to_napi_error)?;
+                if created {
+                    document.store.note_style_attribute_unsynced(id);
+                }
                 Ok(if document.store.may_animate() { 2 } else { 1 })
             }
             _ => Ok(0),
