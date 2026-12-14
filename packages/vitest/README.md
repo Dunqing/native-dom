@@ -422,8 +422,10 @@ what still holds it. Hide the warning with
 `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
 
 At teardown native-dom closes `BroadcastChannel`s the realm opened and removes
-abort listeners it added to its `AbortController` and `Request` signals. Libraries
-such as msw leave these open, and Node keeps them reachable after the realm ends.
+abort listeners it added to its `AbortController` and `Request` signals. It also
+detaches the realm's listeners from signals it created with `AbortSignal.timeout()`.
+Node otherwise keeps those callbacks and their realm alive until the timeout fires.
+The timeout itself and listeners from other realms remain active.
 
 ## Dependency optimizer
 

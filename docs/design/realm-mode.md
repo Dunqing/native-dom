@@ -104,6 +104,21 @@ module caches, other shared properties and references added after teardown.
 The observer is itself visible to code inspecting process listeners. Its output
 is best effort, never a reason to fail a file or suppress a teardown error.
 
+### Timeout signals
+
+Node keeps a timeout signal with abort listeners alive until it fires. Even the
+runtime's one callback for DOM listeners registered with `{ signal }` keeps its
+whole VM alive. Each VM gets a local `AbortSignal.timeout` that records weak
+references to its signals. The factory closes over no VM objects: a library can
+keep the factory after teardown.
+
+Teardown removes callbacks belonging to the finished VM, not those of the worker
+or another VM. If it removes the last listener, it leaves a one-shot worker
+callback instead. Node can otherwise collect the timeout source before a live
+`AbortSignal.any()` that follows it aborts. This keeps the original timer, not
+the VM. Listener ownership is best effort: a revoked proxy, for example, can
+prevent Node from listing a signal's listeners. That must not stop VM disposal.
+
 ## Pool compatibility
 
 On Node 24.19.0 with Vitest 5.1.2, VueUse's four `useDateFormat` timezone tests

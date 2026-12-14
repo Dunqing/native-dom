@@ -556,7 +556,7 @@ export const environment: Environment = {
           Object.defineProperty(global, key, { ...own, writable: true });
         }
       }
-    const handles = trackRealmHostHandles(global as never);
+    const handles = trackRealmHostHandles(global);
     const retention = managed && options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {
@@ -568,8 +568,11 @@ export const environment: Environment = {
         } finally {
           try {
             try {
-              handles.release();
-              disposeRealm(context);
+              try {
+                handles.release();
+              } finally {
+                disposeRealm(context);
+              }
             } finally {
               await nodeVm.teardown();
             }

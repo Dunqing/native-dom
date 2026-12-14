@@ -139,6 +139,85 @@ it("collects a realm that opened a BroadcastChannel and listened to a Request's 
   expect(await collected(await realmWithHostHandles())).toBe(true);
 });
 
+async function realmWithTimeout(other) {
+  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const context = vm.getVmContext();
+  const opaque = runInContext("AbortSignal.timeout(60000)", context);
+  const { proxy, revoke } = Proxy.revocable(() => {}, {});
+  opaque.addEventListener("abort", proxy);
+  revoke();
+  const [signal, factory] = runInContext(
+    `const { timeout } = window.AbortSignal;
+     const signal = timeout(60000);
+     document.addEventListener("click", () => document, { signal });
+     signal.addEventListener("abort", () => document, { capture: true });
+     signal.addEventListener("abort", { __proto__: null, handleEvent() { return document } });
+     signal.onabort = () => document;
+     [signal, timeout]`,
+    context
+  );
+  expect(runInContext("signal instanceof AbortSignal", context)).toBe(true);
+  expect(runInContext("signal.constructor === AbortSignal", context)).toBe(true);
+  expect(factory.name).toBe("timeout");
+  const global = new WeakRef(runInContext("globalThis", context));
+  let calls = 0;
+  signal.addEventListener("abort", () => calls++, { once: true });
+  other.shared = signal;
+  runInContext(
+    `shared.addEventListener("abort", () => globalThis.notified = true, { once: true })`,
+    other
+  );
+  try {
+    await vm.teardown();
+  } finally {
+    opaque.removeEventListener("abort", proxy);
+  }
+  return { global, signal, factory, calls: () => calls };
+}
+
+it("collects a realm before its timeout expires without cancelling other listeners", async () => {
+  const timeout = AbortSignal.timeout;
+  const other = await environment.setupVM({});
+  try {
+    const context = other.getVmContext();
+    const { global, signal, factory, calls } = await realmWithTimeout(context);
+    expect(AbortSignal.timeout).toBe(timeout);
+    expect(await collected(global)).toBe(true);
+    expect(signal.aborted).toBe(false);
+    expect(calls()).toBe(0);
+    signal.dispatchEvent(new Event("abort"));
+    expect(calls()).toBe(1);
+    expect(context.notified).toBe(true);
+    expect(factory(1)).toBeInstanceOf(AbortSignal);
+  } finally {
+    await other.teardown();
+  }
+});
+
+async function compositeTimeout() {
+  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const source = runInContext(
+    `const signal = AbortSignal.timeout(250);
+     document.addEventListener("click", () => document, { signal });
+     signal`,
+    vm.getVmContext()
+  );
+  const composite = AbortSignal.any([source]);
+  await vm.teardown();
+  return composite;
+}
+
+it("keeps a host composite alive when its only timeout source is in a finished realm", async () => {
+  const composite = await compositeTimeout();
+  await tick(0);
+  globalThis.gc();
+  await tick(0);
+  globalThis.gc();
+  await tick(300);
+  expect(composite.aborted).toBe(true);
+  expect(composite.reason.name).toBe("TimeoutError");
+});
+
 // A realm that leaves a listener in a host array, which keeps it alive.
 const held = [];
 async function finishedRealm(leak) {

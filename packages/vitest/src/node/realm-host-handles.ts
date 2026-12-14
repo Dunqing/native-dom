@@ -10,10 +10,55 @@ export interface RealmHostHandles {
   release(): { channels: number; listeners: number };
 }
 
-export function trackRealmHostHandles(global: Record<string, unknown>): RealmHostHandles {
+function keepTimeoutAlive() {}
+
+function trackTimeouts(Host: typeof AbortSignal) {
+  const Signal = Object.defineProperties(
+    Host.bind(undefined),
+    Object.getOwnPropertyDescriptors(Host)
+  );
+  let pending: WeakRef<AbortSignal>[] | undefined = [];
+  Object.assign(Signal, {
+    timeout(delay: number) {
+      const signal = Host.timeout(delay);
+      Object.defineProperty(signal, "constructor", {
+        value: Signal,
+        writable: true,
+        configurable: true
+      });
+      pending?.push(new WeakRef(signal));
+      return signal;
+    }
+  });
+  return {
+    Signal,
+    take() {
+      const signals = pending;
+      pending = undefined;
+      return signals ?? [];
+    }
+  };
+}
+
+function ownsListener(listener: unknown, RealmObject: ObjectConstructor): boolean {
+  try {
+    return (
+      listener instanceof RealmObject ||
+      (Object.getPrototypeOf(listener) === null &&
+        Object.getOwnPropertyDescriptor(listener, "handleEvent")?.value instanceof RealmObject)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function trackRealmHostHandles(global: typeof globalThis): RealmHostHandles {
   const channels = new Set<{ close(): void }>();
   const signals: WeakRef<AbortSignal>[] = [];
-  const wrap = (name: string, made: (value: object) => void) => {
+  const wrap = (
+    name: "BroadcastChannel" | "AbortController" | "Request",
+    made: (value: object) => void
+  ) => {
     const Host = global[name] as Ctor | undefined;
     if (typeof Host !== "function") return;
     // A proxy keeps Host.prototype, so instanceof still matches objects the host makes.
@@ -33,6 +78,13 @@ export function trackRealmHostHandles(global: Record<string, unknown>): RealmHos
   wrap("BroadcastChannel", (value) => channels.add(value as { close(): void }));
   wrap("AbortController", (value) => signals.push(new WeakRef((value as AbortController).signal)));
   wrap("Request", (value) => signals.push(new WeakRef((value as Request).signal)));
+  const RealmObject = global.Object;
+  const timeouts = trackTimeouts(global.AbortSignal);
+  Object.defineProperty(global, "AbortSignal", {
+    value: timeouts.Signal,
+    writable: true,
+    configurable: true
+  });
   return {
     release() {
       let closed = 0;
@@ -54,6 +106,25 @@ export function trackRealmHostHandles(global: Record<string, unknown>): RealmHos
         }
       }
       signals.length = 0;
+      for (const ref of timeouts.take()) {
+        const signal = ref.deref();
+        if (!signal) continue;
+        try {
+          if (signal.onabort instanceof RealmObject) signal.onabort = null;
+          const callbacks = events.getEventListeners(signal, "abort");
+          let removed = 0;
+          for (const listener of callbacks) {
+            if (!ownsListener(listener, RealmObject)) continue;
+            signal.removeEventListener("abort", listener as EventListener);
+            signal.removeEventListener("abort", listener as EventListener, { capture: true });
+            removed++;
+          }
+          listeners += removed;
+          if (removed && removed === callbacks.length && !signal.aborted) {
+            signal.addEventListener("abort", keepTimeoutAlive, { once: true });
+          }
+        } catch {}
+      }
       return { channels: closed, listeners };
     }
   };
