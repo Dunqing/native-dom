@@ -117,6 +117,11 @@ it("makes a loaded URL available at once to later images", async () => {
 
 it("fires error for an empty src, an unreachable host and an undecodable body", async () => {
   const window = loadingWindow();
+  const invalid = new window.Image();
+  const invalidEvent = events(invalid);
+  invalid.src = "data:image/png;base64,base64data";
+  expect(await invalidEvent).toBe("error");
+
   const empty = new window.Image();
   const emptyEvent = events(empty);
   empty.src = "";
