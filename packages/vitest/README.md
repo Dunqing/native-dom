@@ -213,7 +213,7 @@ differ. If a suite's pass counts drop in realm mode, compare with `pool: "forks"
 
 ### Managed forks (experimental)
 
-`realmPool()` runs each file in a fresh realm and recycles worker processes when memory
+`realmPool()` runs each native-dom file in a fresh realm and recycles worker processes when memory
 grows. `nativeDom()` and `nativeDomBrowser()` use it for a project on native-dom's
 environment that sets no pool, and for each extending inline project that doesn't either.
 A pool set in the config or with `--pool` stays; `pool: "forks"` (or `"threads"`) opts a
@@ -241,7 +241,12 @@ export default defineConfig({
 });
 ```
 
-The pool checks memory between files. A single worker restarts at 600 MiB RSS or
+Files that use Vitest's built-in `node` environment, including those marked
+`// @vitest-environment node`, run in a fresh regular fork per file, even with
+`isolate: false`. They don't share a VM or process with DOM files, so errors from
+Node built-ins pass `instanceof Error` in those files.
+
+The pool checks memory between VM files. A single worker restarts at 600 MiB RSS or
 400 MiB of used heap. Parallel workers can borrow unused memory from peers to
 keep their module caches longer, up to 900 MiB RSS or 600 MiB heap.
 Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
@@ -251,7 +256,7 @@ for the coordinator and reduce `maxWorkers` on memory-constrained machines.
 Either plugin keeps explicit worker counts and isolation settings. With Vitest 5.1 in a
 single project it uses at most four workers by default. An explicit `isolate: true`
 starts a new process per file. Without either plugin, set `isolate: false` for worker
-reuse. Each file still gets its own VM context. As with Vitest's `vmForks`, worker-scoped
+reuse. Each native-dom file still gets its own VM context. As with Vitest's `vmForks`, worker-scoped
 fixtures run and tear down once per file, not once per process.
 
 Files in one fork are isolated as in Vitest's `vmForks`: each has its own globals,

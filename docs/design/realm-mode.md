@@ -26,8 +26,15 @@ when Vitest reports that the worker count was implicit, the plugin limits it to 
 Vitest 5.0 can't identify explicit worker counts, and projects in one sequence group
 must have the same count, so those cases retain Vitest's count.
 
-The pool delegates process creation, IPC, termination and stream handling to Vitest's
-`VmForksPoolWorker`. Vitest schedules the custom pool by its own name, but the
+For Vitest's built-in `node` environment, `realmPool()` uses a fresh `ForksPoolWorker`
+per file. A VM would give the file a different `Error` constructor from Node built-ins
+such as `node:fs`. Vitest resolves the environment before scheduling, including file
+docblocks. The pool refuses reuse across environments and replaces the Node fork even
+between files in a single run or collection batch. Only the child sees `pool: "forks"`
+and `isolate: true`; the project keeps its scheduling settings.
+
+For VM environments the pool delegates process creation, IPC, termination and stream handling
+to Vitest's `VmForksPoolWorker`. Vitest schedules the custom pool by its own name, but the
 start request sent to the child identifies its actual pool (`vmForks`). This gives
 worker-scoped fixtures file scope. With the custom name inside the worker, Vitest
 defers their cleanup to process exit and keeps a callback from every realm alive,

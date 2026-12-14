@@ -1,9 +1,10 @@
 import { EventEmitter } from "node:events";
 import { totalmem } from "node:os";
 import type {
-  VmForksPoolWorker,
+  ForksPoolWorker,
   PoolOptions,
   PoolRunnerInitializer,
+  PoolTask,
   PoolWorker,
   TestProject,
   WorkerRequest,
@@ -29,7 +30,7 @@ export class RealmBudget {
   ): boolean {
     // An explicit vmMemoryLimit keeps the original per-fork thresholds.
     if (limit !== undefined || rss === undefined || heap === undefined) {
-      // Other environments (e.g. a node docblock) only report the heap.
+      // Other VM environments only report the heap.
       this.usage.delete(worker);
       return (heap ?? 0) >= (limit ?? defaultHeapLimit) || (rss ?? 0) >= rssLimit;
     }
@@ -106,11 +107,11 @@ type Start = Extract<WorkerRequest, { type: "start" }>;
 
 class RealmWorker extends EventEmitter implements PoolWorker {
   readonly name = realmPoolName;
-  readonly reportMemory = true;
   readonly cacheFs = true;
+  private readonly node: boolean;
   private readonly explicitHeapLimit?: number;
   private rss?: number;
-  private child!: VmForksPoolWorker;
+  private child!: ForksPoolWorker;
   private startRequest!: Start;
   private batch?: Job;
   private next = 0;
@@ -128,6 +129,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     private readonly budget: RealmBudget
   ) {
     super();
+    this.node = options.environment.name === "node";
     const { config, vitest } = options.project;
     // Vitest cancels running tasks by RPC. Finish the current file, but
     // don't dispatch any remaining files from its batch.
@@ -135,11 +137,20 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       this.batch = undefined;
     });
     const limit = config.vmMemoryLimit ?? vitest.config.vmMemoryLimit;
-    if (limit !== undefined) this.explicitHeapLimit = heapLimit(limit, vitest.config.watch);
+    if (!this.node && limit !== undefined)
+      this.explicitHeapLimit = heapLimit(limit, vitest.config.watch);
   }
 
-  canReuse() {
-    return !this.recycle && !this.cancelled;
+  get reportMemory() {
+    return !this.node;
+  }
+
+  canReuse(task: PoolTask) {
+    return (
+      !this.recycle &&
+      !this.cancelled &&
+      task.context.environment.name === this.options.environment.name
+    );
   }
 
   deserialize(data: unknown) {
@@ -150,8 +161,9 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     if (this.retiring.size) await Promise.all(this.retiring);
     if (this.cancelled) return;
     // Loaded here so importing nativeDom()'s entry doesn't load vitest/node.
-    const { VmForksPoolWorker: Worker } = await import("vitest/node");
+    const { ForksPoolWorker, VmForksPoolWorker } = await import("vitest/node");
     if (this.cancelled) return;
+    const Worker = this.node ? ForksPoolWorker : VmForksPoolWorker;
     this.child = new Worker(this.options);
     this.stopping = undefined;
     await this.child.start();
@@ -164,11 +176,15 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     // Vitest also forwards RPC messages through send.
     if (message.__vitest_worker_request__) {
       switch (message.type) {
-        case "start":
+        case "start": {
           if (this.cancelled) return;
-          message = { ...message, context: { ...message.context, pool: this.child.name } };
+          const { context } = message;
+          const pool = this.child.name;
+          const config = this.node ? { ...context.config, pool, isolate: true } : context.config;
+          message = { ...message, context: { ...context, pool, config } };
           this.startRequest = message;
           break;
+        }
         case "run":
         case "collect":
           // Vitest batches a custom pool's files when maxWorkers is one. The
@@ -203,6 +219,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const job = this.batch!;
     const { environment, files } = job.context;
     const file = files[this.next++]!;
+    if (this.node) return this.child.send({ ...job, context: { ...job.context, files: [file] } });
     const options: Record<string, unknown> = {
       ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
       "@native-dom/vitest/realmPool": true
@@ -233,6 +250,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       if (response.type === "stopped" && !this.replacement) clearTimeout(this.timer);
       if (response.type === "testfileFinished") {
         this.recycle ||=
+          this.node ||
           !!response.error ||
           this.budget.shouldRecycle(this, this.rss, response.usedMemory, this.explicitHeapLimit);
         this.rss = undefined;

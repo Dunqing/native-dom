@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { startVitest } from "vitest/node";
+import { BaseSequencer, createVitest, startVitest, type TestSpecification } from "vitest/node";
 import { realmPool } from "./realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
@@ -11,6 +11,104 @@ const collectFixture = fileURLToPath(new URL("../../test/realm-collect-fixture/"
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 describe("realm mode (Vitest's vm pools)", () => {
+  for (const [first, maxWorkers, method] of [
+    ["node", 1, "run"],
+    ["dom", 1, "run"],
+    ["node", 2, "run"],
+    ["dom", 2, "run"],
+    ["node", 1, "collect"]
+  ] as const) {
+    it(
+      `${method}: isolates Node forks and reuses DOM forks (${first} first, ${maxWorkers} workers)`,
+      { timeout: 60_000 },
+      async () => {
+        const root = mkdtempSync(join(fixture, "..", "mixed-"));
+        const exitCode = process.exitCode;
+        try {
+          for (const name of ["node-a", "node-b"]) {
+            writeFileSync(
+              join(root, `${name}.test.js`),
+              `// @vitest-environment node
+              import { readFileSync } from 'node:fs';
+              import { expect, it } from 'vitest';
+              it(String(process.pid), () => {
+                expect(typeof document).toBe('undefined');
+                const read = () => readFileSync(import.meta.filename + '.missing');
+                try { read(); } catch (error) { expect.soft(error instanceof Error).toBe(true); }
+                expect(read).toThrow(Error);
+                expect(process.execArgv).not.toContain('--experimental-vm-modules');
+                expect(process.execArgv).toContain('--trace-warnings');
+                const { config, ctx } = globalThis.__vitest_worker__;
+                expect(config).toMatchObject({ pool: 'forks', isolate: true });
+                expect(ctx.environment.options ?? {}).not.toHaveProperty('@native-dom/vitest/realmPool');
+              });`
+            );
+          }
+          for (const name of ["dom-a", "dom-b", "dom-c"]) {
+            writeFileSync(
+              join(root, `${name}.test.js`),
+              `import { expect, it } from 'vitest';
+              it(String(process.pid), () => {
+                expect(globalThis).toBe(window);
+                expect(document.body.childElementCount).toBe(0);
+                document.body.append(document.createElement('p'));
+                expect(globalThis.fromOtherFile).toBeUndefined();
+                globalThis.fromOtherFile = true;
+              });`
+            );
+          }
+          class MixedSequencer extends BaseSequencer {
+            override async sort(files: TestSpecification[]) {
+              return files.sort((left, right) =>
+                first === "dom"
+                  ? left.moduleId.localeCompare(right.moduleId)
+                  : right.moduleId.localeCompare(left.moduleId)
+              );
+            }
+          }
+          const run = await createVitest("test", {
+            root,
+            config: false,
+            watch: false,
+            reporters: [],
+            environment: source("../index.ts"),
+            pool: realmPool(),
+            isolate: false,
+            maxWorkers,
+            execArgv: ["--trace-warnings"],
+            sequence: { sequencer: MixedSequencer }
+          });
+          try {
+            if (method === "collect") await run.collect([], { staticParse: false });
+            else await run.start();
+          } finally {
+            await run.close();
+          }
+          expect(run.state.getUnhandledErrors()).toEqual([]);
+          const files = run.state.getFiles();
+          const tasks = files.flatMap((file) => file.tasks);
+          expect([...files, ...tasks].flatMap((task) => task.result?.errors ?? [])).toEqual([]);
+          expect(tasks).toHaveLength(5);
+          if (method === "run")
+            expect(tasks.every((task) => task.result?.state === "pass")).toBe(true);
+          const pids = (prefix: string, pool: string) =>
+            files
+              .filter((file) => file.name.startsWith(prefix) && file.pool === pool)
+              .map((file) => file.tasks[0]!.name);
+          const node = pids("node", "forks");
+          const dom = pids("dom", "vmForks");
+          expect(node).toHaveLength(2);
+          expect(dom).toHaveLength(3);
+          expect(new Set(dom).size).toBeLessThanOrEqual(maxWorkers);
+          expect(new Set([...node, ...dom]).size).toBe(new Set(dom).size + 2);
+        } finally {
+          process.exitCode = exitCode;
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    );
+  }
+
   for (const pool of ["vmThreads", "vmForks", "managed"] as const) {
     it(`gives each file its own realm in one ${pool} worker`, { timeout: 60_000 }, async () => {
       const vitest = await startVitest("test", [], {
