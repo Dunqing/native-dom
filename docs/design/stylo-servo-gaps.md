@@ -643,8 +643,13 @@ The engine moves CSS animations along the timeline and fires their events
   properties that transition with it.
 - `display` in keyframes is ignored, in `@keyframes` and in script animations
   (`stylo/effects.rs`), where Chromium flips it at the keyframe.
-- A registered custom property (`@property` with a typed syntax) doesn't
-  transition; the value changes at once, without events.
+- Servo treats every custom property as discrete before checking the computed
+  values. The local change in `vendor/stylo-0.24.0/servo/animation.rs` lets
+  `interpolable_with` decide for custom properties. A registered number can
+  transition, while universal syntax and incompatible components still fail
+  interpolation. Stylo handles easing, retargeting and reversal. This covers
+  stylesheet registration with `@property`. The script API
+  `CSS.registerProperty` is still missing.
 - A later animation's implicit `from` or `to` keyframe takes the element's base
   style, not the value an earlier animation of the same property gives it
   (`animation: a 10s, b 10s` on `width`: 52px against Chromium's 60px).

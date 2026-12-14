@@ -1394,7 +1394,11 @@ impl ElementAnimationSet {
         let delay = style.transition_delay_mod(index).seconds() as f64;
         let now = context.current_time_for_animations;
         let transitionable = property_declaration_id.is_animatable()
-            && (allow_discrete || !property_declaration_id.is_discrete_animatable())
+            // A custom property has no fixed animation type. Let the computed
+            // pair decide below: universal syntax and token streams fail Animate.
+            && (allow_discrete
+                || matches!(property_declaration_id, PropertyDeclarationId::Custom(_))
+                || !property_declaration_id.is_discrete_animatable())
             && (allow_discrete || from.interpolable_with(&to));
 
         let mut existing_transition = self.transitions.iter_mut().find(|transition| {

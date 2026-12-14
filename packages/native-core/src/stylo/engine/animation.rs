@@ -889,6 +889,53 @@ mod tests {
     }
 
     #[test]
+    fn typed_custom_transition_reverses_from_the_sampled_value() {
+        let mut doc = Doc::new(
+            "<div id=a><span id=b></span></div>",
+            r#"@property --x { syntax: "<number>"; inherits: true; initial-value: 0 }
+               #a { --x: var(--target, 0); --plain: 0; transition: --x 2s linear, --plain 2s linear }
+               #a.go { --target: 100; --plain: 100 }
+               #b { width: calc(var(--x) * 1px) }"#,
+        );
+        doc.set("a", "class", "go");
+        assert_eq!(
+            doc.events(),
+            ["transitionrun:--x:0", "transitionstart:--x:0"]
+        );
+        assert_eq!(doc.value("a", "--plain"), "100");
+        doc.at(0.5);
+        assert_eq!(doc.value("a", "--x"), "25");
+        assert_eq!(doc.value("b", "width"), "25px");
+        doc.set("a", "class", "");
+        assert_eq!(
+            doc.events(),
+            [
+                "transitioncancel:--x:0.5",
+                "transitionrun:--x:0",
+                "transitionstart:--x:0"
+            ]
+        );
+        doc.at(0.75);
+        assert_eq!(doc.value("a", "--x"), "12.5");
+        doc.at(1.0);
+        assert_eq!(doc.value("a", "--x"), "0");
+        assert_eq!(doc.events(), ["transitionend:--x:0.5"]);
+    }
+
+    #[test]
+    fn non_interpolable_registered_values_jump_without_events() {
+        let mut doc = Doc::new(
+            "<div id=a></div>",
+            r#"@property --x { syntax: "<number> | <color>"; inherits: false; initial-value: 0 }
+               #a { transition: --x 1s }
+               #a.go { --x: red }"#,
+        );
+        doc.set("a", "class", "go");
+        assert_eq!(doc.value("a", "--x"), "rgb(255, 0, 0)");
+        assert!(doc.events().is_empty());
+    }
+
+    #[test]
     fn an_ended_animation_keeps_its_fill_across_restyles() {
         let mut doc = Doc::new(
             "<div id=a></div>",
