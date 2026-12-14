@@ -44,6 +44,10 @@ overrides the native-core binary because both addons read that variable.
 Canvas-to-canvas drawing is supported. Use Chromium for
 WebGL, drawing decoded HTML images and exact browser font rendering.
 
+An untouched HTML canvas with `alpha: false` reads as opaque black in Skia.
+Chromium 153 initially reads transparent black. Both return opaque black
+after `clearRect()` or a resize.
+
 ## Main Exports
 
 - `Window`, `Document`, `DOMParser`, `XMLSerializer`, `Selection`, `Range`.

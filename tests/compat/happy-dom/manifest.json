@@ -796,6 +796,11 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+      "test": "HTMLCanvasElement toBlob() Returns an empty Blob (not implemented yet).",
+      "reason": "Chromium and native-dom invoke the callback asynchronously after encoding. The upstream test expects the callback to run before toBlob() returns."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
       "test": "HTMLCanvasElement toDataURL() Returns an empty string (not implemented yet).",
       "reason": "native-dom's toDataURL() returns a PNG data URL; the upstream test asserts happy-dom's unimplemented stub."
     },
@@ -803,6 +808,11 @@
       "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
       "test": "OffscreenCanvas getContext() Returns null (not implemented yet).",
       "reason": "native-dom implements a 2D OffscreenCanvas context; the upstream test asserts happy-dom's unimplemented stub."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
+      "test": "OffscreenCanvas convertToBlob() Returns an empty Blob (not implemented yet).",
+      "reason": "Chromium and native-dom reject convertToBlob() with InvalidStateError when the canvas has no rendering context. The upstream stub resolves with an empty Blob."
     },
     {
       "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
