@@ -9,6 +9,8 @@ import {
   type RealmRuntime
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
+import { trackRealmHostHandles } from "./realm-host-handles.js";
+import { nodeRealmLeakWarning, realmFile, type RealmLeakWarning } from "./realm-leak-warning.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
 import { watchRealmRetention } from "./realm-retention.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
@@ -26,6 +28,7 @@ type Window = WorkerWindow;
 let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
 let realmSetup = false;
 let realmGc: RealmGc | undefined;
+let realmLeaks: RealmLeakWarning | null | undefined;
 
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
@@ -553,16 +556,19 @@ export const environment: Environment = {
           Object.defineProperty(global, key, { ...own, writable: true });
         }
       }
+    const handles = trackRealmHostHandles(global as never);
     const retention = managed && options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {
       getVmContext: () => context,
       async teardown() {
+        const file = realmFile(global);
         try {
           await env.teardown(global);
         } finally {
           try {
             try {
+              handles.release();
               disposeRealm(context);
             } finally {
               await nodeVm.teardown();
@@ -572,6 +578,8 @@ export const environment: Environment = {
             // mark-compact the notification brings starts, and even if the teardown failed.
             report?.();
             finish(global);
+            if (realmLeaks === undefined) realmLeaks = nodeRealmLeakWarning() ?? null;
+            realmLeaks?.released(global, file);
           }
         }
       }

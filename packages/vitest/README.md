@@ -387,6 +387,22 @@ before changing resolution. Don't clear all listeners or undo shared patches
 blindly. The diagnostic never does either. It adds a temporary `newListener`
 observer and captures stacks, so leave it off for normal runs and benchmarks.
 
+### Realm leak warning
+
+In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a worker keeps a weak
+reference to each finished file's realm. If a realm is still in memory three files
+and two major garbage collections after its teardown, the worker prints one Node
+warning with code `NATIVE_DOM_REALM_LEAK` naming that file, and stops after three
+per worker. Each leaked realm costs memory and GC time in every later file, so a
+suite that slows down or runs out of memory in realm mode should start here. Run
+the named file with `NATIVE_DOM_VITEST_RETENTION=1` or take a heap snapshot to find
+what still holds it. Hide the warning with
+`NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
+
+At teardown native-dom closes `BroadcastChannel`s the realm opened and removes
+abort listeners it added to its `AbortController` and `Request` signals. Libraries
+such as msw leave these open, and Node keeps them reachable after the realm ends.
+
 ## Dependency optimizer
 
 In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer, which

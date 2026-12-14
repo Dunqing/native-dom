@@ -75,3 +75,63 @@ it("reports returned promises at their window and collects the disposed realms",
   expect(await collected(first.global)).toBe(true);
   expect(await collected(second.global)).toBe(true);
 });
+
+// A realm whose code makes the host objects that used to keep it alive: a BroadcastChannel
+// with a listener (msw opens one per file and never closes it) and a Request whose signal has
+// a realm listener (undici's FinalizationRegistry then holds the signal until the request is
+// collected, which the listener prevents). Returns a weak reference to its global.
+async function realmWithHostHandles() {
+  const vm = await environment.setupVM({});
+  const context = vm.getVmContext();
+  runInContext(
+    `const channel = new BroadcastChannel("native-dom-collect");
+     channel.addEventListener("message", () => document);
+     const controller = new AbortController();
+     controller.signal.addEventListener("abort", () => document);
+     globalThis.request = new Request("http://localhost/", { signal: controller.signal });
+     request.signal.addEventListener("abort", () => document);`,
+    context
+  );
+  const global = new WeakRef(runInContext("globalThis", context));
+  await vm.teardown();
+  return global;
+}
+
+it("collects a realm that opened a BroadcastChannel and listened to a Request's signal", async () => {
+  expect(await collected(await realmWithHostHandles())).toBe(true);
+});
+
+// A realm that leaves a listener in a host array, which keeps it alive.
+const held = [];
+async function finishedRealm(leak) {
+  const vm = await environment.setupVM({});
+  const context = vm.getVmContext();
+  context.held = held;
+  runInContext(`if (${leak}) held.push(() => document); delete globalThis.held;`, context);
+  await vm.teardown();
+}
+
+it("warns once about a finished realm that stays in memory", async () => {
+  const warnings = [];
+  const onWarning = (warning) => {
+    if (warning.code === "NATIVE_DOM_REALM_LEAK") warnings.push(warning.message);
+  };
+  process.on("warning", onWarning);
+  try {
+    await finishedRealm(true);
+    for (let i = 0; i < 4; i++) {
+      // Major GCs the warning's observer sees before the next teardown checks.
+      globalThis.gc();
+      globalThis.gc();
+      await tick(20);
+      await finishedRealm(false);
+    }
+    await tick(20);
+  } finally {
+    process.off("warning", onWarning);
+  }
+  expect(warnings).toHaveLength(1);
+  // The forks worker's state names the file this fixture runs in.
+  expect(warnings[0]).toMatch(/^collect\.test\.js's realm is still in memory/);
+  held.length = 0;
+});
