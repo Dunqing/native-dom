@@ -41,10 +41,7 @@ type PackageJson = {
 // Vitest's own packages and Vite stay in Node: this package inlines what it needs of them.
 const neverInlined = /\/node_modules\/(vitest|vite|@vitest\/[^/]+)\//;
 
-// The environment loads in Node. The plugin already inlines its browser client explicitly.
-// Walking either entry's dependencies would scan Vitest's peer graph before the first test.
-const environmentEntry =
-  /\/node_modules\/(?:vitest-environment-native-dom|@native-dom\/vitest)\/dist\/index\.js$/;
+// The plugin explicitly inlines its browser client.
 export const browserClient = /\/@native-dom\/vitest\/dist\/browser\//;
 
 function readPackage(dir: string): PackageJson | undefined {
@@ -133,7 +130,7 @@ export class DependencyCopiesPattern extends RegExp {
     if (!differences || !id.includes("/node_modules/") || neverInlined.test(id)) return false;
     if (id.startsWith(differences.cacheDir)) return false;
     const file = id.replace(/[?#].*$/, "");
-    if (environmentEntry.test(file) || browserClient.test(file)) return false;
+    if (browserClient.test(file)) return false;
     // Only ES modules: an inlined CommonJS module still loads its dependencies with Node's
     // require(), so inlining it would load it again for every file and leave the second copy
     // (@vue/test-utils' CommonJS build, which Vitest's conditions pick).
@@ -201,7 +198,12 @@ export class DependencyCopiesPattern extends RegExp {
     for (const name of names) {
       if (this.#resolvesElsewhere(name, root, differences)) return true;
     }
+    // Vitest's own packages stay in Node. Skip their dependency trees when loading the
+    // environment, but follow @native-dom/runtime so aliased or deduped constructors agree.
+    const environment =
+      manifest.name === "@native-dom/vitest" || manifest.name === "vitest-environment-native-dom";
     for (const name of names) {
+      if (environment && (name === "vitest" || name.startsWith("@vitest/"))) continue;
       const dir = this.#locate(name, root);
       if (dir && this.#reachesOtherCopy(dir, differences)) return true;
     }

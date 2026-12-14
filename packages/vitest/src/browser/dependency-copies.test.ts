@@ -111,15 +111,27 @@ describe("DependencyCopiesPattern", () => {
     expect(copies.test("/project/node_modules/@vitest/browser/dist/index.js")).toBe(false);
   });
 
-  it("keeps the environment and browser client out of the dependency check", () => {
-    const copies = pattern({ alias: [{ find: "aliased" }] });
-    for (const name of ["vitest-environment-native-dom", "@native-dom/vitest"]) {
-      // Give the package a peer that would normally make the pattern inline it.
-      cpSync(join(modules, "uses-aliased"), join(modules, name), { recursive: true });
-      expect(copies.test(join(modules, name, "dist/index.js") + "?v=1")).toBe(false);
+  it("follows the environment's runtime dependency but not Vitest's dependencies", () => {
+    const env = join(modules, "vitest-environment-native-dom");
+    const plugin = join(modules, "@native-dom/vitest");
+    cpSync(source("../../../vitest-environment/package.json"), join(env, "package.json"));
+    cpSync(source("../../package.json"), join(plugin, "package.json"));
+    // Vitest depends on an aliased package. The environment has its own runtime copy.
+    cpSync(join(modules, "uses-aliased"), join(modules, "vitest"), { recursive: true });
+    for (const dir of [modules, join(plugin, "node_modules")]) {
+      cpSync(join(modules, "plain"), join(dir, "@native-dom/runtime"), { recursive: true });
     }
-    expect(copies.test(join(modules, "@native-dom/vitest/dist/browser/setup.js"))).toBe(false);
-    expect(copies.test(join(modules, "@native-dom/vitest/dist/reset.js"))).toBe(true);
+    const peer = pattern({ alias: [{ find: "aliased" }] });
+    const alias = pattern({ alias: [{ find: "@native-dom/runtime" }] });
+    const dedupe = pattern({ dedupe: ["@native-dom/runtime"] });
+    for (const dir of [env, plugin]) {
+      const entry = join(dir, "dist/index.js") + "?v=1";
+      expect(peer.test(entry)).toBe(false);
+      expect(alias.test(entry)).toBe(true);
+      expect(dedupe.test(entry)).toBe(true);
+    }
+    expect(alias.test(join(plugin, "dist/browser/setup.js"))).toBe(false);
+    expect(alias.test(join(plugin, "dist/reset.js"))).toBe(true);
   });
 
   it("matches nothing before it is configured", () => {
