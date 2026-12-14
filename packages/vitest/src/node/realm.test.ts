@@ -296,7 +296,7 @@ describe("realm mode (Vitest's vm pools)", () => {
         .filter((task) => task.result?.state !== "pass")
         .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
       expect(failures).toEqual([]);
-      expect(tasks).toHaveLength(6);
+      expect(tasks).toHaveLength(8);
       // The returned promises no handler canceled: one at its window, and the four that
       // rejected after their realm's teardown.
       expect(errors.sort()).toEqual([

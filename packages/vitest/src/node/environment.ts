@@ -517,8 +517,10 @@ export const environment: Environment = {
     const global = contextGlobal(context);
     const workerRuntime = rt;
     let env: { teardown(global: object): unknown };
+    let runtime: RealmRuntime;
     try {
-      rt = await loadRealmRuntime(context);
+      runtime = await loadRealmRuntime(context);
+      rt = runtime;
       realmSetup = true;
       env = environment.setup(global as never, options) as typeof env;
     } catch (error) {
@@ -556,7 +558,7 @@ export const environment: Environment = {
           Object.defineProperty(global, key, { ...own, writable: true });
         }
       }
-    const handles = trackRealmHostHandles(global);
+    const handles = trackRealmHostHandles(global, runtime);
     const retention = managed && options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {

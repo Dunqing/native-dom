@@ -3,6 +3,8 @@
 // whose held value keeps the request's signal (and every realm listener on it) alive until
 // the request is collected, which those listeners prevent. Either one pins the whole realm.
 
+import type { RealmRuntime } from "./realm.js";
+
 type Ctor = abstract new (...args: never[]) => object;
 
 export interface RealmHostHandles {
@@ -52,11 +54,31 @@ function ownsListener(listener: unknown, RealmObject: ObjectConstructor): boolea
   }
 }
 
-export function trackRealmHostHandles(global: typeof globalThis): RealmHostHandles {
+function removeRealmListeners(
+  target: EventTarget,
+  type: string,
+  callbacks: ReturnType<typeof import("node:events").getEventListeners>,
+  RealmObject: ObjectConstructor
+): number {
+  let removed = 0;
+  for (const listener of callbacks) {
+    if (!ownsListener(listener, RealmObject)) continue;
+    target.removeEventListener(type, listener as EventListener);
+    target.removeEventListener(type, listener as EventListener, { capture: true });
+    removed++;
+  }
+  return removed;
+}
+
+export function trackRealmHostHandles(
+  global: typeof globalThis,
+  runtime: RealmRuntime
+): RealmHostHandles {
   const channels = new Set<{ close(): void }>();
+  const ports: WeakRef<MessagePort>[] = [];
   const signals: WeakRef<AbortSignal>[] = [];
   const wrap = (
-    name: "BroadcastChannel" | "AbortController" | "Request",
+    name: "BroadcastChannel" | "MessageChannel" | "AbortController" | "Request",
     made: (value: object) => void
   ) => {
     const Host = global[name] as Ctor | undefined;
@@ -76,6 +98,13 @@ export function trackRealmHostHandles(global: typeof globalThis): RealmHostHandl
     Object.defineProperty(global, name, { value: Tracked, writable: true, configurable: true });
   };
   wrap("BroadcastChannel", (value) => channels.add(value as { close(): void }));
+  const trackPort = (port: MessagePort) => ports.push(new WeakRef(port));
+  runtime.trackTransferredPorts(trackPort);
+  wrap("MessageChannel", (value) => {
+    const { port1, port2 } = value as MessageChannel;
+    trackPort(port1);
+    trackPort(port2);
+  });
   wrap("AbortController", (value) => signals.push(new WeakRef((value as AbortController).signal)));
   wrap("Request", (value) => signals.push(new WeakRef((value as Request).signal)));
   const RealmObject = global.Object;
@@ -96,6 +125,21 @@ export function trackRealmHostHandles(global: typeof globalThis): RealmHostHandl
       }
       channels.clear();
       const events = process.getBuiltinModule("node:events") as typeof import("node:events");
+      for (const ref of ports) {
+        const port = ref.deref();
+        if (!port) continue;
+        try {
+          if (port.onmessage instanceof RealmObject) port.onmessage = null;
+          if (port.onmessageerror instanceof RealmObject) port.onmessageerror = null;
+          for (const type of ["close", "message", "messageerror"]) {
+            removeRealmListeners(port, type, events.getEventListeners(port, type), RealmObject);
+          }
+        } catch {}
+        try {
+          port.close();
+        } catch {}
+      }
+      ports.length = 0;
       let listeners = 0;
       for (const ref of signals) {
         const signal = ref.deref();
@@ -112,13 +156,7 @@ export function trackRealmHostHandles(global: typeof globalThis): RealmHostHandl
         try {
           if (signal.onabort instanceof RealmObject) signal.onabort = null;
           const callbacks = events.getEventListeners(signal, "abort");
-          let removed = 0;
-          for (const listener of callbacks) {
-            if (!ownsListener(listener, RealmObject)) continue;
-            signal.removeEventListener("abort", listener as EventListener);
-            signal.removeEventListener("abort", listener as EventListener, { capture: true });
-            removed++;
-          }
+          const removed = removeRealmListeners(signal, "abort", callbacks, RealmObject);
           listeners += removed;
           if (removed && removed === callbacks.length && !signal.aborted) {
             signal.addEventListener("abort", keepTimeoutAlive, { once: true });

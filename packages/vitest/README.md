@@ -420,15 +420,18 @@ In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a worker keeps a weak
 reference to each finished file's realm. If a realm is still in memory three files
 and two major garbage collections after its teardown, the worker prints one Node
 warning with code `NATIVE_DOM_REALM_LEAK` naming that file, and stops after three
-per worker. Each leaked realm costs memory and GC time in every later file, so a
-suite that slows down or runs out of memory in realm mode should start here. Run
+per worker. A warning means the realm was still alive at that check. A later
+collection may still reclaim it. If memory keeps growing, run
 the named file with `NATIVE_DOM_VITEST_RETENTION=1` or take a heap snapshot to find
 what still holds it. Hide the warning with
 `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
 
-At teardown native-dom closes `BroadcastChannel`s the realm opened and removes
-abort listeners it added to its `AbortController` and `Request` signals. It also
-detaches the realm's listeners from signals it created with `AbortSignal.timeout()`.
+At teardown native-dom closes the realm's `BroadcastChannel`s and both ports of
+its `MessageChannel`s. It also tracks ports transferred with the realm's
+`structuredClone`. A listener on an open port can keep the whole file alive.
+Native-dom removes abort listeners the realm added to its `AbortController` and
+`Request` signals. It also detaches the realm's listeners from signals it created
+with `AbortSignal.timeout()`.
 Node otherwise keeps those callbacks and their realm alive until the timeout fires.
 The timeout itself and listeners from other realms remain active.
 

@@ -218,6 +218,49 @@ it("keeps a host composite alive when its only timeout source is in a finished r
   expect(composite.reason.name).toBe("TimeoutError");
 });
 
+async function realmWithPorts(events, transfer, observe) {
+  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const context = vm.getVmContext();
+  context.events = events;
+  context.transfer = transfer;
+  context.observe = observe;
+  await runInContext(
+    `const channel = new MessageChannel();
+     const { port1, port2 } = transfer
+       ? structuredClone({ port1: channel.port1, port2: channel.port2 },
+           { transfer: [channel.port1, channel.port2] })
+       : channel;
+     observe(port1);
+     port1.on("close", () => events.push("late close"));
+     port1.on("messageerror", () => events.push("late error"));
+     port2.addEventListener("close", () => events.push("late capture"), { capture: true });
+     port2.onmessage = () => events.push("late message");
+     new Promise(resolve => {
+       port1.onmessage = event => { events.push(event.data); resolve(); };
+       port2.postMessage("received");
+     })`,
+    context
+  );
+  const global = new WeakRef(runInContext("globalThis", context));
+  await vm.teardown();
+  return global;
+}
+
+it.each([false, true])(
+  "collects a realm with listening ports and preserves host close listeners (transfer: %s)",
+  async (transfer) => {
+    const events = [];
+    let shared;
+    const global = await realmWithPorts(events, transfer, (port) => {
+      shared = port;
+      port.once("close", () => events.push("host close"));
+    });
+    expect(await collected(global)).toBe(true);
+    expect(shared.onmessage).toBeNull();
+    expect(events).toEqual(["received", "host close"]);
+  }
+);
+
 // A realm that leaves a listener in a host array, which keeps it alive.
 const held = [];
 async function finishedRealm(leak) {

@@ -51,6 +51,15 @@ with Node globals, lazy loading and per-file shadowing as in Vitest's Node envir
 The context is its own global. The same runtime loader, window disposal and worker
 rejection hook apply. The hints below remain confined to the built-in VM pools.
 
+Node can keep a listening `MessagePort` alive even after the `MessageChannel`
+that created it is gone. Track each endpoint weakly so unused ports can still
+be collected during a file. A transfer creates a new endpoint, so the realm's
+`structuredClone` reports ports it encounters while restoring prototypes. This
+doesn't intercept worker channels, imports from `node:worker_threads` or ports
+received over a message. Before closing the tracked ports, remove the disposed
+realm's listeners. Node reports closure asynchronously, after the window is gone,
+and other listeners still need that notification.
+
 The worker reports RSS at native-dom teardown. Vitest reports used heap after
 running the file. Each fork gets a share of 600 MiB RSS and 400 MiB heap. Its
 usage is the larger fraction of the two, so 450 MiB RSS and 200 MiB heap use

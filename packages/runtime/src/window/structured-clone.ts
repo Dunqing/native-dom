@@ -51,6 +51,14 @@ Object.defineProperty(structuredClone, "length", { value: 1 });
 
 export { structuredClone };
 
+let portPrototype: object | undefined;
+let trackPort: ((port: MessagePort) => void) | undefined;
+
+export function trackTransferredPorts(track: (port: MessagePort) => void): void {
+  portPrototype = MessagePort.prototype;
+  trackPort = track;
+}
+
 /**
  * The originals the walk has reached, and the clone of each geometry object among them. The
  * host clone has one copy per original, so an original reached again needs nothing more.
@@ -174,6 +182,7 @@ function rehome(value: object, prototypes: Map<object, object>, seen: Set<object
   }
   const own = prototypes.get(prototype);
   if (own === undefined) {
+    if (prototype === portPrototype) trackPort?.(value as MessagePort);
     return;
   }
   setPrototypeOf(value, own);
