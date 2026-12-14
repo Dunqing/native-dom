@@ -916,13 +916,18 @@ fn matches_simple_selector(
             element.local_name == *tag
                 && has_class_token(element.attributes.get("class"), class_name)
         }
-        SimpleSelector::AttrExists(name) => selector_attribute(store, element, name).is_some(),
+        SimpleSelector::AttrExists(name) => selector_attribute(store, id, element, name).is_some(),
         SimpleSelector::AttrEquals { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Equal)
+            match_attr(store, id, element, name, value, AttrSelectorOperator::Equal)
         }
-        SimpleSelector::AttrIncludes { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Includes)
-        }
+        SimpleSelector::AttrIncludes { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::Includes,
+        ),
         SimpleSelector::Compound(selector) => {
             selector
                 .tag
@@ -942,7 +947,7 @@ fn matches_simple_selector(
                 && selector
                     .attributes
                     .iter()
-                    .all(|selector| matches_attribute_selector(store, element, selector))
+                    .all(|selector| matches_attribute_selector(store, id, element, selector))
                 && selector
                     .pseudos
                     .iter()
@@ -958,15 +963,22 @@ fn matches_simple_selector(
                 })
         }
         SimpleSelector::TagAttrExists { tag, name } => {
-            element.local_name == *tag && selector_attribute(store, element, name).is_some()
+            element.local_name == *tag && selector_attribute(store, id, element, name).is_some()
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
             element.local_name == *tag
-                && match_attr(store, element, name, value, AttrSelectorOperator::Equal)
+                && match_attr(store, id, element, name, value, AttrSelectorOperator::Equal)
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
             element.local_name == *tag
-                && match_attr(store, element, name, value, AttrSelectorOperator::Includes)
+                && match_attr(
+                    store,
+                    id,
+                    element,
+                    name,
+                    value,
+                    AttrSelectorOperator::Includes,
+                )
         }
     }
 }
@@ -1085,9 +1097,13 @@ fn control_disabled(store: &DocumentStore, id: NodeId) -> Option<bool> {
 #[inline]
 fn selector_attribute<'a>(
     store: &DocumentStore,
+    id: NodeId,
     element: &'a ElementData,
     name: &str,
 ) -> Option<&'a str> {
+    if name == "style" {
+        store.observe_style_attribute(id);
+    }
     match element.attributes.get(name) {
         Some(value) => Some(value),
         None if store.is_html_document && element.namespace != ElementNamespace::Html => {
@@ -1108,29 +1124,55 @@ fn attribute_ignoring_case<'a>(element: &'a ElementData, name: &str) -> Option<&
 
 fn matches_attribute_selector(
     store: &DocumentStore,
+    id: NodeId,
     element: &ElementData,
     selector: &AttributeSelector,
 ) -> bool {
     match selector {
-        AttributeSelector::Exists(name) => selector_attribute(store, element, name).is_some(),
+        AttributeSelector::Exists(name) => selector_attribute(store, id, element, name).is_some(),
         AttributeSelector::Equals { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Equal)
+            match_attr(store, id, element, name, value, AttrSelectorOperator::Equal)
         }
-        AttributeSelector::Includes { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Includes)
-        }
-        AttributeSelector::Prefix { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Prefix)
-        }
-        AttributeSelector::Suffix { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Suffix)
-        }
-        AttributeSelector::Substring { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::Substring)
-        }
-        AttributeSelector::DashMatch { name, value } => {
-            match_attr(store, element, name, value, AttrSelectorOperator::DashMatch)
-        }
+        AttributeSelector::Includes { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::Includes,
+        ),
+        AttributeSelector::Prefix { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::Prefix,
+        ),
+        AttributeSelector::Suffix { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::Suffix,
+        ),
+        AttributeSelector::Substring { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::Substring,
+        ),
+        AttributeSelector::DashMatch { name, value } => match_attr(
+            store,
+            id,
+            element,
+            name,
+            value,
+            AttrSelectorOperator::DashMatch,
+        ),
     }
 }
 
@@ -1141,12 +1183,13 @@ fn matches_attribute_selector(
 #[inline(always)]
 fn match_attr(
     store: &DocumentStore,
+    id: NodeId,
     element: &ElementData,
     name: &AttrName,
     expected: &str,
     operator: AttrSelectorOperator,
 ) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
+    selector_attribute(store, id, element, &name.local).is_some_and(|actual| {
         let exact = match operator {
             AttrSelectorOperator::Equal => actual == expected,
             AttrSelectorOperator::Includes => {

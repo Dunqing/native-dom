@@ -439,13 +439,10 @@ export class NamedNodeMap {
       ownerElement?.namespaceURI === HTML_NAMESPACE &&
       ownerElement.ownerDocument?.contentType === "text/html";
     if (live && ownerElement) {
-      const document = documentOf(ownerElement);
-      this.#filledDocumentSerial = document._serial;
-      this.#filledVersion = document._mutationVersion();
-      this.#filledNodesVersion = attributeNodesVersion;
-      this.#filledNamesKey = ownerElement._attributeNamesKey();
+      this.#filledDocumentSerial = documentOf(ownerElement)._serial;
+    } else {
+      this.#fill(attributes);
     }
-    this.#fill(attributes);
     const proxy = new Proxy(this, namedNodeMapHandler);
     namedNodeMapTargets.set(proxy, this);
     return proxy;
@@ -481,8 +478,11 @@ export class NamedNodeMap {
 
   getNamedItem(name: string): Attr | null {
     const self = NamedNodeMap.#target(this);
-    self.#sync();
-    return self.#byName.get(self.#normalizeName(String(name))) ?? null;
+    const normalized = self.#normalizeName(String(name));
+    if (self.#filledDocumentSerial !== -1 && !self.#current()) {
+      return attrForElement(self.#ownerElement!, normalized);
+    }
+    return self.#byName.get(normalized) ?? null;
   }
 
   getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
@@ -547,21 +547,23 @@ export class NamedNodeMap {
     return self.#items.values();
   }
 
+  #current(): boolean {
+    const document = documentOf(this.#ownerElement!);
+    return (
+      document._mutationVersion() === this.#filledVersion &&
+      attributeNodesVersion === this.#filledNodesVersion &&
+      document._serial === this.#filledDocumentSerial
+    );
+  }
+
   /** Refills a live map whose owner's attributes changed since it was last filled. */
   #sync(): void {
     const filledDocument = this.#filledDocumentSerial;
-    if (filledDocument === -1) {
+    if (filledDocument === -1 || this.#current()) {
       return;
     }
     const owner = this.#ownerElement!;
     const document = documentOf(owner);
-    if (
-      document._mutationVersion() === this.#filledVersion &&
-      attributeNodesVersion === this.#filledNodesVersion &&
-      document._serial === filledDocument
-    ) {
-      return;
-    }
     if (attributeNodesVersion === this.#filledNodesVersion && document._serial === filledDocument) {
       // Only the document's version moved: refill only if this element's names changed.
       const namesKey = owner._attributeNamesKey();

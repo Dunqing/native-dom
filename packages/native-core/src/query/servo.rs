@@ -714,7 +714,7 @@ impl<'a> El<'a> {
     }
     /// The attribute an attribute selector names, by Chromium's rule for names.
     fn selector_attr(&self, name: &str) -> Option<&'a str> {
-        super::selector_attribute(self.store, self.data(), name)
+        super::selector_attribute(self.store, self.id, self.data(), name)
     }
     /// `:checked`: the same answer as the stylesheet's element state (`stylo::forms`).
     fn checked(&self, context: &mut MatchingContext<Impl>) -> bool {

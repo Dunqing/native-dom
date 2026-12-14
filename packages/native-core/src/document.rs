@@ -4,7 +4,7 @@ use crate::node::{
 use compact_str::CompactString;
 use html5ever::LocalName;
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 
 /// Element ids per key (an `id`, class name, or lowercase tag name), in insertion order.
@@ -193,7 +193,7 @@ pub struct DocumentStore {
     /// until then an attribute added later goes before it: `"style"` stays last. Cleared when
     /// the attribute is set, removed or read (serialization, `getAttribute("style")`, the
     /// attribute names, cloning), or the element is freed.
-    pub(crate) unsynced_style_attributes: FxHashSet<NodeId>,
+    pub(crate) unsynced_style_attributes: RefCell<FxHashSet<NodeId>>,
     pub(crate) is_html_document: bool,
     /// Whether the document is in quirks mode, as the HTML parser decides from
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
@@ -469,7 +469,7 @@ impl DocumentStore {
             processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
             deferred_style_flags: FxHashMap::default(),
-            unsynced_style_attributes: FxHashSet::default(),
+            unsynced_style_attributes: RefCell::default(),
             is_html_document: true,
             quirks_mode: false,
             scripting: true,

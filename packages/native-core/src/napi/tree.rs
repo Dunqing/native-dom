@@ -475,7 +475,7 @@ impl NativeDocument {
         let id = decode_node_id(node_id)?;
         // Cloning reads the source's attributes in order, as Chromium synchronizes them first.
         if deep {
-            self.store.observe_style_attributes_in(id);
+            self.store.observe_style_attributes_in(id, true);
         } else {
             self.store.observe_style_attribute(id);
         }
@@ -829,14 +829,14 @@ impl NativeDocument {
     #[napi]
     pub fn serialize_node(&mut self, node_id: i64) -> Result<String> {
         let id = decode_node_id(node_id)?;
-        self.store.observe_style_attributes_in(id);
+        self.store.observe_style_attributes_in(id, true);
         serialize_node(&self.store, id).map_err(to_napi_error)
     }
 
     #[napi]
     pub fn serialize_children(&mut self, node_id: i64) -> Result<String> {
         let id = decode_node_id(node_id)?;
-        self.store.observe_style_attributes_in(id);
+        self.store.observe_style_attributes_in(id, false);
         serialize_children(&self.store, id).map_err(to_napi_error)
     }
 

@@ -64,6 +64,51 @@ describe("style attribute created by a CSSStyleDeclaration write", () => {
     }
   });
 
+  it.each(["pending", "connected", "detached tree"])(
+    "observes attribute order only on a relevant read (%s)",
+    (state) => {
+      const { document } = new Window();
+      const make = () => {
+        const box = document.createElement("div");
+        if (state === "connected") document.body.appendChild(box);
+        if (state === "detached tree") document.createElement("div").appendChild(box);
+        box.style.color = "red";
+        return box;
+      };
+      type Box = ReturnType<typeof make>;
+      const reads: Array<[string, (box: Box) => unknown, boolean]> = [
+        ["names", (box) => box.getAttributeNames(), true],
+        ["has any", (box) => box.hasAttributes(), true],
+        ["equal", (box) => box.isEqualNode(document.createElement("div")), true],
+        ["dataset", (box) => Object.keys(box.dataset), true],
+        ["map", (box) => box.attributes, false],
+        ["missing name", (box) => box.attributes.getNamedItem("role"), false],
+        ["own innerHTML", (box) => box.innerHTML, false],
+        ["closest", (box) => box.closest("[style]"), true],
+        ["matches", (box) => box.matches("[style]"), true],
+        ["value miss", (box) => box.matches('[style*="blue"]'), true],
+        ["unrelated selector", (box) => box.matches("[role]"), false]
+      ];
+      for (const [name, read, observed] of reads) {
+        const box = make();
+        read(box);
+        box.id = "after";
+        expect(box.getAttributeNames(), name).toEqual(observed ? ["style", "id"] : ["id", "style"]);
+      }
+    }
+  );
+
+  it("observes only the style attributes reached by a query", () => {
+    const { document } = new Window();
+    const first = document.body.appendChild(document.createElement("div"));
+    const next = document.body.appendChild(document.createElement("div"));
+    first.style.color = next.style.color = "red";
+    expect(document.body.querySelector("[style]")).toBe(first);
+    first.id = next.id = "after";
+    expect(first.getAttributeNames()).toEqual(["style", "id"]);
+    expect(next.getAttributeNames()).toEqual(["id", "style"]);
+  });
+
   it("follows setAttribute and removeAttribute", () => {
     expect(
       connected((element) => {

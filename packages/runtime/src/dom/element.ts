@@ -2085,11 +2085,18 @@ export class Element extends Node {
   hasAttributes(): boolean {
     const pendingInit = this[PENDING_INIT];
     if (pendingInit !== null && pendingInit.attributeNames.length > 0) {
-      return true;
+      if (pendingInit.styleUnsynced || !storeHasStyleAttribute(this)) {
+        pendingInit.styleUnsynced = false;
+        return true;
+      }
+      flushPendingElementInit(this);
     }
     if (!elementAttributeNodes.has(this)) {
       const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
       if (flags !== undefined) {
+        if ((flags & FLAG_HAS_STYLE_ATTR) !== 0) {
+          return this[NODE_DOCUMENT]._native.hasAttribute(this[NODE_ID], "style");
+        }
         return (flags & FLAG_HAS_ATTRIBUTES) !== 0;
       }
     }
@@ -2097,7 +2104,15 @@ export class Element extends Node {
   }
 
   getAttributeNames(): string[] {
-    const pendingInit = this[PENDING_INIT];
+    let pendingInit = this[PENDING_INIT];
+    if (pendingInit !== null) {
+      if (pendingInit.styleUnsynced) {
+        pendingInit.styleUnsynced = false;
+      } else if (storeHasStyleAttribute(this)) {
+        flushPendingElementInit(this);
+        pendingInit = null;
+      }
+    }
     const storedAttributes = elementAttributeNodes.get(this);
     if (pendingInit === null && (!storedAttributes || storedAttributes.size === 0)) {
       const flags = this[NODE_DOCUMENT]._links.flags(this[NODE_ID]);
@@ -2144,7 +2159,7 @@ export class Element extends Node {
   get attributes(): NamedNodeMap {
     // One live map per element, as the DOM Standard requires: el.attributes === el.attributes.
     const rare = (this.#rare ??= createElementRareData());
-    rare.attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
+    rare.attributes ??= new NamedNodeMap(undefined, this, true);
     return rare.attributes;
   }
 
