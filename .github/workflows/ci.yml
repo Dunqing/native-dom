@@ -119,17 +119,6 @@ jobs:
       - name: Consumer Vitest environment smoke
         run: vp run -w test:consumer
 
-      # The default binding has layout, so the steps above skip the tests of a
-      # binding without it. Layout is native code, so one Node version is enough.
-      - name: Build binding without layout
-        if: matrix.node == 24
-        working-directory: packages/native-core
-        run: vp exec napi build --platform --no-default-features --features stylo
-
-      - name: Tests without layout
-        if: matrix.node == 24
-        run: vp run --filter './packages/*' --filter '!@native-dom/native-core' test
-
       # Published packages' tarball contents; paths of packages.yml's former check.
       - name: Package dry runs
         if: matrix.node == 24 && needs.changes.outputs.packages == 'true'
@@ -157,15 +146,9 @@ jobs:
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
-      # native-core-package runs the Rust tests with the default features (layout on).
-      - name: Rust tests without layout
-        run: cargo test -p native_dom_native_core --no-default-features --features stylo
-
+      # native-core-package runs the Rust tests.
       - name: Clippy
         run: cargo clippy -p native_dom_native_core -- -D warnings
-
-      - name: Clippy without layout
-        run: cargo clippy -p native_dom_native_core --no-default-features --features stylo -- -D warnings
 
       - name: Build native binding
         working-directory: packages/native-core
@@ -245,8 +228,8 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # Shared with setup-budget.yml: both build sides with layout,alloc-counter, which
-      # the other jobs don't.
+      # Shared with setup-budget.yml: both build sides with alloc-counter, which the
+      # other jobs don't.
       - name: Cache cargo
         uses: actions/cache@v5
         with:

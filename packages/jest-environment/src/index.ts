@@ -116,10 +116,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
 
   async setup(): Promise<void> {
     await super.setup();
-    const { window, globals } = createWindowGlobals(this.#options, {
-      subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
-      option: "nativeDom.layout"
-    });
+    const { window, globals } = createWindowGlobals(this.#options);
     // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
     // assignments to read-only members"). Before the baseline, which keeps the setters.
     allowTestAssignments(window, globals);

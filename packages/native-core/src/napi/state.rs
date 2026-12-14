@@ -6,7 +6,6 @@ use napi_derive::napi;
 
 use crate::document::{self};
 use crate::napi_helpers::{decode_node_id, encode_node_id, to_napi_error};
-#[cfg(feature = "stylo")]
 use crate::stylo;
 
 use super::document::NativeDocument;
@@ -47,13 +46,7 @@ pub fn set_pattern_evaluator(
         u32,
     >,
 ) -> Result<()> {
-    #[cfg(feature = "stylo")]
-    return stylo::forms::set_pattern_evaluator(env, evaluator);
-    #[cfg(not(feature = "stylo"))]
-    {
-        let _ = (env, evaluator);
-        Ok(())
-    }
+    stylo::forms::set_pattern_evaluator(env, evaluator)
 }
 
 #[napi]
@@ -100,23 +93,15 @@ impl NativeDocument {
     /// applies), and returns whether it changed.
     #[napi]
     pub fn set_page_color_scheme(&mut self, contents: Vec<String>) -> bool {
-        #[cfg(feature = "stylo")]
-        {
-            let dark = stylo::page_color_scheme_is_dark(&contents);
-            if dark == self.store.page_color_scheme_dark {
-                return false;
-            }
-            self.store.page_color_scheme_dark = dark;
-            if let Some(engine) = self.stylo.as_mut() {
-                engine.set_page_color_scheme(&self.store, dark);
-            }
-            true
+        let dark = stylo::page_color_scheme_is_dark(&contents);
+        if dark == self.store.page_color_scheme_dark {
+            return false;
         }
-        #[cfg(not(feature = "stylo"))]
-        {
-            let _ = contents;
-            false
+        self.store.page_color_scheme_dark = dark;
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_page_color_scheme(&self.store, dark);
         }
+        true
     }
 
     #[napi]
@@ -179,15 +164,12 @@ impl NativeDocument {
     pub fn validity_flags(&self, element_id: i64) -> Result<u32> {
         let id = decode_node_id(element_id)?;
         self.store.node(id).map_err(to_napi_error)?;
-        #[cfg(feature = "stylo")]
-        return Ok(stylo::forms::validity(&self.store, id)
+        Ok(stylo::forms::validity(&self.store, id)
             | if stylo::forms::will_validate(&self.store, id) {
                 0
             } else {
                 stylo::forms::BARRED_FROM_VALIDATION
-            });
-        #[cfg(not(feature = "stylo"))]
-        Ok(0)
+            })
     }
 
     /// Records the document fragment `root_id` as the shadow root of `host_id`.
@@ -310,7 +292,6 @@ impl NativeDocument {
             .map(decode_node_id)
             .collect::<Result<Vec<_>>>()?;
         let mut out = Vec::new();
-        #[cfg(feature = "stylo")]
         if let Some(engine) = self.stylo.as_mut() {
             engine.flush(&mut self.store, version);
             let engine = &*engine;

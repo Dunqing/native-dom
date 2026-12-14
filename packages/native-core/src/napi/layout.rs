@@ -3,7 +3,6 @@
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 
-#[cfg(feature = "layout")]
 use crate::layout;
 use crate::napi_helpers::{decode_node_id, encode_node_id};
 

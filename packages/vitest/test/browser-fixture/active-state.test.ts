@@ -3,10 +3,6 @@
 import { expect, test } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-
 const $ = (id: string): any => document.getElementById(id);
 const active = () =>
   [...document.querySelectorAll("*")]
@@ -15,7 +11,7 @@ const active = () =>
 const mouse = (type: string, x: number, y: number) =>
   (cdp() as any).send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
 
-layoutTest("a held mouse button makes the pressed chain :active until release", async () => {
+test("a held mouse button makes the pressed chain :active until release", async () => {
   document.body.innerHTML = `<style>button:active { color: rgb(255, 0, 0) }</style>
     <div id=wrap><button id=b style="width:100px;height:30px">B</button></div>`;
   const log: string[] = [];
@@ -97,7 +93,7 @@ test("hover updates DOM selectors and computed styles before boundary events", a
   expect(color()).toBe(initial);
 });
 
-layoutTest("hover follows pointer capture and returns before lostpointercapture", async () => {
+test("hover follows pointer capture and returns before lostpointercapture", async () => {
   document.body.innerHTML = "<button id=a>A</button><button id=b>B</button>";
   const states: string[] = [];
   $("b").addEventListener("pointerdown", (event: PointerEvent) => {

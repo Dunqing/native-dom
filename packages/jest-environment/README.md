@@ -29,8 +29,7 @@ module.exports = {
 };
 ```
 
-Native layout (real geometry, hit testing and scrolling, with a binding built with the
-`layout` feature) is off by default. Turn it on with:
+Native layout (real geometry, hit testing and scrolling) is off by default. Turn it on with:
 
 ```js
 export default {
@@ -38,9 +37,6 @@ export default {
   testEnvironmentOptions: { nativeDom: { layout: true } }
 };
 ```
-
-Published bindings include layout; with layout on, setup throws on a binding built without
-it (`--no-default-features`).
 
 `testEnvironmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option is

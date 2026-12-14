@@ -1036,7 +1036,6 @@ fn queries_a_small_subtree_among_many_indexed_elements() {
     );
 }
 
-#[cfg(feature = "stylo")]
 #[test]
 fn matches_form_pseudo_classes_as_stylesheets_do() {
     // Expected lists from Chromium.
@@ -1086,7 +1085,6 @@ fn matches_form_pseudo_classes_as_stylesheets_do() {
     ));
 }
 
-#[cfg(feature = "stylo")]
 #[test]
 fn matches_controls_disabled_by_a_fieldset() {
     // Expected lists from Chromium.
@@ -1122,7 +1120,6 @@ fn matches_controls_disabled_by_a_fieldset() {
 /// Options and optgroups of a disabled select are disabled, as in Chromium 158, through
 /// any ancestor optgroup; another select, option, optgroup, datalist or hr in between
 /// cuts the link. Built with DOM calls, since the parser drops some of these nestings.
-#[cfg(feature = "stylo")]
 #[test]
 fn matches_options_of_a_disabled_select() {
     let mut store = parse_html_document("").unwrap();

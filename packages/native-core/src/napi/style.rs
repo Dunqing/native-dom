@@ -4,7 +4,6 @@ use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 
 use crate::napi_helpers::{decode_node_id, encode_node_id, NodeIdBuffer, StrArg};
-#[cfg(feature = "stylo")]
 use crate::stylo;
 use style::selector_parser::PseudoElement;
 

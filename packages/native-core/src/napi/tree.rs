@@ -14,7 +14,6 @@ use crate::parser::{
     replace_with_html_fragment, set_html_fragment, FragmentContext,
 };
 use crate::serializer::{serialize_children, serialize_node, text_content};
-#[cfg(feature = "stylo")]
 use crate::stylo;
 
 use super::document::NativeDocument;

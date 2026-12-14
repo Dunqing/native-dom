@@ -3,11 +3,6 @@
 import { expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-const noLayoutTest = test.skipIf(hasLayout());
-
 const markup = `<style>#a,#b,#c{position:absolute;top:50px;width:100px;height:100px}
 #a{left:50px} #b{left:200px} #c{left:50px;top:200px;touch-action:none}</style>
 <div id=a></div><div id=b></div><div id=c></div>`;
@@ -38,7 +33,7 @@ const send = (method: string, params?: unknown) => (cdp() as any).send(method, p
 const touch = (type: string, touchPoints: { x: number; y: number }[]) =>
   send("Input.dispatchTouchEvent", { type, touchPoints });
 
-layoutTest("a touch tap sends pointer, touch, then the tap's mouse events and click", async () => {
+test("a touch tap sends pointer, touch, then the tap's mouse events and click", async () => {
   document.body.innerHTML = markup;
   const log = record((e) =>
     e.type.startsWith("touch")
@@ -69,65 +64,59 @@ layoutTest("a touch tap sends pointer, touch, then the tap's mouse events and cl
   ]);
 });
 
-layoutTest(
-  "a touch drag the browser pans cancels the pointer after the first touchmove",
-  async () => {
-    document.body.innerHTML = markup;
-    const log = record((e) =>
-      e.type.startsWith("touch") ? `${e.changedTouches[0].clientX} ${e.cancelable}` : `${e.clientX}`
-    );
-    await touch("touchStart", [{ x: 100, y: 100 }]);
-    // Within the touch slop: a pointermove, but no touchmove.
-    await touch("touchMove", [{ x: 105, y: 100 }]);
-    await touch("touchMove", [{ x: 150, y: 100 }]);
-    await touch("touchMove", [{ x: 250, y: 100 }]);
-    await touch("touchEnd", [{ x: 250, y: 100 }]);
-    expect(log.filter((entry) => !/enter|over/.test(entry))).toEqual([
-      "pointerdown@a 100",
-      "touchstart@a 100 true",
-      "gotpointercapture@a 105",
-      "pointermove@a 105",
-      "pointermove@a 150",
-      "touchmove@a 150 true",
-      "pointercancel@a 0",
-      "lostpointercapture@a 0",
-      "pointerout@a 0",
-      "pointerleave@a 0",
-      "touchmove@a 250 false",
-      "touchend@a 250 false"
-    ]);
-  }
-);
+test("a touch drag the browser pans cancels the pointer after the first touchmove", async () => {
+  document.body.innerHTML = markup;
+  const log = record((e) =>
+    e.type.startsWith("touch") ? `${e.changedTouches[0].clientX} ${e.cancelable}` : `${e.clientX}`
+  );
+  await touch("touchStart", [{ x: 100, y: 100 }]);
+  // Within the touch slop: a pointermove, but no touchmove.
+  await touch("touchMove", [{ x: 105, y: 100 }]);
+  await touch("touchMove", [{ x: 150, y: 100 }]);
+  await touch("touchMove", [{ x: 250, y: 100 }]);
+  await touch("touchEnd", [{ x: 250, y: 100 }]);
+  expect(log.filter((entry) => !/enter|over/.test(entry))).toEqual([
+    "pointerdown@a 100",
+    "touchstart@a 100 true",
+    "gotpointercapture@a 105",
+    "pointermove@a 105",
+    "pointermove@a 150",
+    "touchmove@a 150 true",
+    "pointercancel@a 0",
+    "lostpointercapture@a 0",
+    "pointerout@a 0",
+    "pointerleave@a 0",
+    "touchmove@a 250 false",
+    "touchend@a 250 false"
+  ]);
+});
 
-layoutTest(
-  "touch-action: none keeps the pointer; a cancelled touchstart stops the tap",
-  async () => {
-    document.body.innerHTML = markup;
-    const log = record((e) => (e.type.startsWith("touch") ? `${e.cancelable}` : ""));
-    await touch("touchStart", [{ x: 100, y: 250 }]);
-    await touch("touchMove", [{ x: 250, y: 100 }]);
-    await touch("touchEnd", [{ x: 250, y: 100 }]);
-    expect(log.filter((entry) => !/enter|over|capture|out|leave/.test(entry))).toEqual([
-      "pointerdown@c ",
-      "touchstart@c true",
-      "pointermove@c ",
-      "touchmove@c true",
-      "pointerup@c ",
-      "touchend@c false"
-    ]);
+test("touch-action: none keeps the pointer; a cancelled touchstart stops the tap", async () => {
+  document.body.innerHTML = markup;
+  const log = record((e) => (e.type.startsWith("touch") ? `${e.cancelable}` : ""));
+  await touch("touchStart", [{ x: 100, y: 250 }]);
+  await touch("touchMove", [{ x: 250, y: 100 }]);
+  await touch("touchEnd", [{ x: 250, y: 100 }]);
+  expect(log.filter((entry) => !/enter|over|capture|out|leave/.test(entry))).toEqual([
+    "pointerdown@c ",
+    "touchstart@c true",
+    "pointermove@c ",
+    "touchmove@c true",
+    "pointerup@c ",
+    "touchend@c false"
+  ]);
 
-    log.length = 0;
-    document.querySelector("#a")!.addEventListener("touchstart", (e) => e.preventDefault());
-    await touch("touchStart", [{ x: 100, y: 100 }]);
-    await touch("touchEnd", []);
-    expect(log.filter((entry) => /^(touch|mouse|click)/.test(entry))).toEqual([
-      "touchstart@a true",
-      "touchend@a true"
-    ]);
-  }
-);
+  log.length = 0;
+  document.querySelector("#a")!.addEventListener("touchstart", (e) => e.preventDefault());
+  await touch("touchStart", [{ x: 100, y: 100 }]);
+  await touch("touchEnd", []);
+  expect(log.filter((entry) => /^(touch|mouse|click)/.test(entry))).toEqual([
+    "touchstart@a true",
+    "touchend@a true"
+  ]);
+});
 
-layoutTest("CDP mouse input is trusted and clicks the common ancestor", async () => {
+test("CDP mouse input is trusted and clicks the common ancestor", async () => {
   document.body.innerHTML = markup;
   const log = record((e) => `${e.button}/${e.buttons} ${e.detail} ${e.isTrusted}`);
   const clicks: string[] = [];
@@ -194,7 +183,7 @@ test("HeapProfiler.collectGarbage collects, and other methods throw", async () =
   expect(session.off("Page.loadEventFired", listener)).toBe(session);
 });
 
-layoutTest("dragAndDrop presses on the source and releases on the target", async () => {
+test("dragAndDrop presses on the source and releases on the target", async () => {
   document.body.innerHTML = markup;
   const log = record();
   await userEvent.dragAndDrop(
@@ -213,7 +202,7 @@ layoutTest("dragAndDrop presses on the source and releases on the target", async
   ]);
 });
 
-layoutTest("dragAndDrop runs HTML drag and drop from a draggable source", async () => {
+test("dragAndDrop runs HTML drag and drop from a draggable source", async () => {
   document.body.innerHTML = markup;
   const a = document.querySelector<HTMLElement>("#a")!;
   const b = document.querySelector<HTMLElement>("#b")!;
@@ -238,12 +227,4 @@ layoutTest("dragAndDrop runs HTML drag and drop from a draggable source", async 
     "dragend@a 250 copy"
   ]);
   expect(dropped).toBe("hi");
-});
-
-noLayoutTest("without layout, CDP input and dragAndDrop throw", async () => {
-  document.body.innerHTML = markup;
-  await expect(touch("touchStart", [{ x: 100, y: 100 }])).rejects.toThrow(/without layout/);
-  await expect(userEvent.dragAndDrop(page.getByText("x"), page.getByText("y"))).rejects.toThrow(
-    /without layout/
-  );
 });

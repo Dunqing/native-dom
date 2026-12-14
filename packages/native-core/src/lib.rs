@@ -36,7 +36,6 @@ pub(crate) fn release_freed_memory() {
 #[cfg(all(feature = "alloc-counter", not(test)))]
 mod alloc_counter;
 mod document;
-#[cfg(feature = "layout")]
 mod layout;
 mod napi;
 mod napi_helpers;
@@ -46,7 +45,6 @@ mod node;
 mod parser;
 mod query;
 mod serializer;
-#[cfg(feature = "stylo")]
 mod stylo;
 mod v8_hints;
 
@@ -72,7 +70,6 @@ pub use self::napi::{
     set_browser_profile as set_browser_profile_native, set_pattern_evaluator, FormControlNames,
     InsertedFormControlNames, InsertedNodes, NativeDocument, WindowNamedObjects,
 };
-#[cfg(feature = "stylo")]
 pub use self::napi::{
     stylo_media_matches, stylo_media_text, stylo_set_media_settings, stylo_supports,
     StyloDeclarations, StyloStyleSheet,

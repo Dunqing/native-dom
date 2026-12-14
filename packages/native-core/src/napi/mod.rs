@@ -7,13 +7,10 @@
 // rustfmt sorts adjacent `mod` items, so each stands alone.
 mod lifetime;
 
-#[cfg(feature = "layout")]
 mod layout;
 
-#[cfg(feature = "stylo")]
 mod style;
 
-#[cfg(feature = "stylo")]
 mod cssom;
 
 mod document;
@@ -24,7 +21,6 @@ mod tree;
 
 mod query;
 
-#[cfg(feature = "stylo")]
 pub use cssom::{StyloDeclarations, StyloStyleSheet};
 pub use document::{parse_html_document_native, InsertedNodes, NativeDocument, WindowNamedObjects};
 pub use query::{
@@ -32,5 +28,4 @@ pub use query::{
     InsertedFormControlNames,
 };
 pub use state::{set_browser_profile, set_pattern_evaluator};
-#[cfg(feature = "stylo")]
 pub use style::{stylo_media_matches, stylo_media_text, stylo_set_media_settings, stylo_supports};

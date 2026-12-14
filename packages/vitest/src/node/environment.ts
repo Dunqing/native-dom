@@ -397,7 +397,7 @@ const additionalKeys = [
 
 /**
  * `environmentOptions: { nativeDom: { layout: true } }` turns native layout on: real geometry,
- * hit testing and scrolling, with a binding built with the `layout` feature. Off by default,
+ * hit testing and scrolling. Off by default,
  * so tests written against jsdom's zero geometry keep passing.
  */
 function layoutOption(nativeDom: NativeDomOptions | undefined): boolean {
@@ -604,11 +604,6 @@ export const environment: Environment = {
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
     let installed: ReturnType<typeof installWindowGlobals>;
     try {
-      r.checkLayoutBinding(
-        window,
-        "@native-dom/vitest: environmentOptions.nativeDom.layout",
-        "nativeDom.layout"
-      );
       profileRecord(profile, "createWindowMs", createWindowStart);
       // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
       // assignments to read-only members").

@@ -75,9 +75,7 @@ imports, so a setup file and the plugin share one command registry.
   resolved relative to the plugin, not by package name.
 - `nativeDom()` still recognizes the removed `vitest-environment-native-dom/reset`
   specifier in `setupFiles`, so it is deduplicated rather than loaded.
-- `packages/vitest` runs its tests as two Vitest projects: `environment`, and `browser`
-  with `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1`, since the environment's own layout test needs
-  that variable unset.
+- `packages/vitest` runs its tests as two Vitest projects: `environment` and `browser`.
 
 ## Pending
 

@@ -159,7 +159,6 @@ impl FormPseudo {
     fn name(self) -> &'static str {
         Self::ALL.iter().find(|(_, p)| *p == self).unwrap().0
     }
-    #[cfg(feature = "stylo")]
     fn state(self) -> stylo_dom::ElementState {
         use stylo_dom::ElementState as S;
         match self {
@@ -323,10 +322,7 @@ pub(super) struct Impl;
 impl SelectorImpl for Impl {
     /// The form lookups (a select's selected option, radio groups, default buttons) one
     /// synchronous query shares across the elements it matches.
-    #[cfg(feature = "stylo")]
     type ExtraMatchingData<'a> = crate::stylo::forms::FormCache;
-    #[cfg(not(feature = "stylo"))]
-    type ExtraMatchingData<'a> = ();
     type AttrValue = AttrValue;
     type Identifier = Atom;
     type LocalName = Atom;
@@ -721,7 +717,6 @@ impl<'a> El<'a> {
         super::selector_attribute(self.store, self.data(), name)
     }
     /// `:checked`: the same answer as the stylesheet's element state (`stylo::forms`).
-    #[cfg(feature = "stylo")]
     fn checked(&self, context: &mut MatchingContext<Impl>) -> bool {
         let data = self.data();
         // Only inputs and options can be checked: skip the other states' work.
@@ -735,18 +730,6 @@ impl<'a> El<'a> {
                 &context.extra_data,
             )
             .contains(stylo_dom::ElementState::CHECKED)
-    }
-
-    /// Without Stylo there are no form states: only checkedness and explicit selectedness.
-    #[cfg(not(feature = "stylo"))]
-    fn checked(&self, _context: &mut MatchingContext<Impl>) -> bool {
-        (self.is_html("input") || self.is_html("option"))
-            && self
-                .store
-                .selector_form_state(self.id)
-                .checked
-                .or(self.store.selector_form_state(self.id).selected)
-                .unwrap_or(false)
     }
 
     fn is_html(&self, name: &str) -> bool {
@@ -874,7 +857,6 @@ impl<'a> Element for El<'a> {
                 direction.is_some_and(|rtl| self.store.element_is_rtl(self.id) == rtl)
             }
             PseudoClass::State(name) => self.store.has_custom_state(self.id, name),
-            #[cfg(feature = "stylo")]
             PseudoClass::Form(form) => {
                 data.namespace == ElementNamespace::Html && {
                     let state = form.state();
@@ -888,8 +870,6 @@ impl<'a> Element for El<'a> {
                     .contains(state)
                 }
             }
-            #[cfg(not(feature = "stylo"))]
-            PseudoClass::Form(_) => false,
             PseudoClass::UserInvalid
             | PseudoClass::UserValid
             | PseudoClass::Autofill

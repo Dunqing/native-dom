@@ -233,7 +233,7 @@ browser mode to a Chromium project, with a comment that links the issue.
   old behavior.
 - Don't edit native-dom's files in `node_modules` or patch them with `patch-package`.
 - Don't set native-dom's developer-only variables ([`docs/options.md`](options.md#developer-only)),
-  such as `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`.
+  such as `NATIVE_DOM_VITEST_PROFILE`.
 - Don't turn on `isolate: false` while migrating. It is a speed setting that can leak state
   between files; consider it once the suite passes, and keep it only if the suite passes the same tests over six or more runs
   ([Speed settings](migration.md#speed-settings)).

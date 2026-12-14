@@ -3,10 +3,6 @@
 import { expect, test } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-
 const id = (target: EventTarget | null) =>
   target === document ? "document" : (target as Element | null)?.id || (target as any)?.localName;
 
@@ -73,7 +69,7 @@ test("clicking iframe contents blurs the parent and dispatches the click only in
   }
 });
 
-layoutTest("a press or release whose target was removed hit-tests again", async () => {
+test("a press or release whose target was removed hit-tests again", async () => {
   // The pressed element removed by its mousedown handler: the release goes to what's
   // there now, and there's no click.
   document.body.innerHTML = `<div id=wrap><button id=b>B</button></div>`;
@@ -117,7 +113,7 @@ layoutTest("a press or release whose target was removed hit-tests again", async 
   expect(log).toEqual(["pointerdown@b", "mousedown@b", "pointerup@b", "mouseup@wrap"]);
 });
 
-layoutTest("pointer and mouse events carry Chromium's fields", async () => {
+test("pointer and mouse events carry Chromium's fields", async () => {
   document.body.innerHTML = `<style>body{margin:0}</style><button id=b style="width:101px;height:41px">B</button>`;
   const b = document.getElementById("b")!;
   const log: string[] = [];
@@ -172,7 +168,7 @@ layoutTest("pointer and mouse events carry Chromium's fields", async () => {
   ]);
 });
 
-layoutTest("a cancelled pointerdown holds back the mouse events until the release", async () => {
+test("a cancelled pointerdown holds back the mouse events until the release", async () => {
   document.body.innerHTML = `<input id=i><button id=b>B</button>`;
   const b = document.getElementById("b")!;
   const log: string[] = [];
@@ -186,7 +182,7 @@ layoutTest("a cancelled pointerdown holds back the mouse events until the releas
   expect(document.activeElement!.id).toBe("i");
 });
 
-layoutTest("a press on a button, link or select keeps the page's selection", async () => {
+test("a press on a button, link or select keeps the page's selection", async () => {
   for (const [html, kept] of [
     [`<button id=t>B</button>`, true],
     [`<a id=t href="#x">link</a>`, true],
@@ -210,7 +206,7 @@ layoutTest("a press on a button, link or select keeps the page's selection", asy
   expect([getSelection()!.toString(), getSelection()!.anchorNode]).toEqual(["", document.body]);
 });
 
-layoutTest("hovering after the hovered element is removed counts from its parent", async () => {
+test("hovering after the hovered element is removed counts from its parent", async () => {
   document.body.innerHTML = `<div id=box style="width:200px"><button id=a>A</button><button id=b2>B</button></div>`;
   const log: string[] = [];
   for (const el of [document.getElementById("box")!, document.getElementById("b2")!]) {
@@ -243,7 +239,7 @@ layoutTest("hovering after the hovered element is removed counts from its parent
   ]);
 });
 
-layoutTest("a click on a delegatesFocus host's content focuses inside it", async () => {
+test("a click on a delegatesFocus host's content focuses inside it", async () => {
   document.body.innerHTML = `<div id=host></div><input id=other>`;
   const host = document.getElementById("host")!;
   const root = host.attachShadow({ mode: "open", delegatesFocus: true });
@@ -340,7 +336,7 @@ async function captureScenario(scenario: string) {
   return log;
 }
 
-layoutTest("pointer capture sends the pointer's events to its target, as Chromium", async () => {
+test("pointer capture sends the pointer's events to its target, as Chromium", async () => {
   expect(await captureScenario("basic")).toEqual([
     "pointerdown@h b0 p0.5",
     "mousedown@h",
@@ -434,7 +430,7 @@ layoutTest("pointer capture sends the pointer's events to its target, as Chromiu
   ]);
 });
 
-layoutTest("aria-readonly blocks fill only on roles that read it", async () => {
+test("aria-readonly blocks fill only on roles that read it", async () => {
   document.body.innerHTML = `<div id=ce contenteditable aria-readonly="true">a</div><div id=tb role=textbox contenteditable aria-readonly="true">a</div>`;
   await userEvent.fill(document.getElementById("ce")!, "x");
   expect(document.getElementById("ce")!.textContent).toBe("x");
@@ -443,7 +439,7 @@ layoutTest("aria-readonly blocks fill only on roles that read it", async () => {
   ).rejects.toThrow(/element is not editable/);
 });
 
-layoutTest("a click's modifiers are exactly the ones it lists, around the keys held", async () => {
+test("a click's modifiers are exactly the ones it lists, around the keys held", async () => {
   document.body.innerHTML = `<button id=b>B</button>`;
   const log: string[] = [];
   const signal = AbortSignal.timeout(5000);

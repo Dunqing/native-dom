@@ -158,7 +158,6 @@ impl DocumentStore {
         if name == "form" && !self.parser_form_owners.is_empty() {
             self.parser_form_owners.remove(&element_id);
         }
-        #[cfg(feature = "stylo")]
         if !self.may_animate && name == "style" {
             let may_animate = match mirrored_flags {
                 Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
@@ -189,7 +188,6 @@ impl DocumentStore {
         if name == "slot" || name == "name" {
             self.slot_attribute_changes += 1;
         }
-        #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         if let Some(old) = slot_attribute {
             self.note_slot_attribute_changed(element_id, name, old.as_deref(), new);
@@ -280,7 +278,6 @@ impl DocumentStore {
         }
         self.bump_mutation();
         self.note_attribute_changed(element_id, "style");
-        #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(self.may_animate)
     }
@@ -321,7 +318,6 @@ impl DocumentStore {
             self.deferred_style_flags.remove(&element_id);
         }
         let mirrored_flags = self.mirror_node_flags(element_id);
-        #[cfg(feature = "stylo")]
         if !self.may_animate {
             let may_animate = match mirrored_flags {
                 Some(flags) => flags & link_mirror::FLAG_MAY_AFFECT_ANIMATION != 0,
@@ -331,7 +327,6 @@ impl DocumentStore {
                 self.note_may_animate();
             }
         }
-        #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         Ok(())
     }

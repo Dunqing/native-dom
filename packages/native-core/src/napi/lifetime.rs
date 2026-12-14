@@ -28,7 +28,6 @@ impl NativeDocument {
         // long it runs, so the log never overflows and nothing would be freed until a
         // style read. Past the bound the next flush restyles the document instead, which
         // needs no removed entries.
-        #[cfg(feature = "stylo")]
         if self
             .stylo
             .as_ref()
@@ -45,11 +44,9 @@ impl NativeDocument {
             return 0;
         }
         let freed = self.store.take_freed_slots();
-        #[cfg(feature = "stylo")]
         if let Some(engine) = self.stylo.as_mut() {
             engine.forget_slots(&freed);
         }
-        #[cfg(feature = "layout")]
         if let Some(engine) = self.layout.as_mut() {
             engine.forget_slots(&freed);
         }
@@ -71,7 +68,6 @@ impl NativeDocument {
     pub(super) fn report_external_memory(&mut self, env: &Env) {
         #[allow(unused_mut)]
         let mut per_node = NODE_EXTERNAL_BYTES;
-        #[cfg(feature = "stylo")]
         if self.stylo.is_some() {
             per_node += STYLED_NODE_EXTERNAL_BYTES;
         }
@@ -97,12 +93,10 @@ const NODE_EXTERNAL_BYTES: i64 = 280;
 
 /// What style entries add per node once the document has a style engine (measured at
 /// about 190 B per node of a styled component, text nodes included).
-#[cfg(feature = "stylo")]
 const STYLED_NODE_EXTERNAL_BYTES: i64 = 190;
 
 /// Removed subtrees a pending `:has()` invalidation may keep from being freed before the
 /// next style flush has to restyle the whole document instead (`free_detached`).
-#[cfg(feature = "stylo")]
 const MAX_ROOTS_KEPT_FOR_STYLE: usize = 4096;
 
 /// How far the store's estimate must move before it is reported again (256 KB, about
@@ -188,14 +182,8 @@ impl NativeDocument {
     /// starts a new engine.
     #[napi]
     pub fn dispose_rendering(&mut self) {
-        #[cfg(feature = "stylo")]
-        {
-            self.stylo = None;
-            self.stylo_queued_sheets = Vec::new();
-        }
-        #[cfg(feature = "layout")]
-        {
-            self.layout = None;
-        }
+        self.stylo = None;
+        self.stylo_queued_sheets = Vec::new();
+        self.layout = None;
     }
 }

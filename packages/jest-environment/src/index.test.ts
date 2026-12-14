@@ -312,21 +312,11 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
-  it("refuses nativeDom.layout on a binding without layout", async () => {
-    const plain = createEnvironment();
-    await plain.setup();
-    const layoutBinding = run<boolean>(plain, `typeof document._native.layoutBox === "function"`);
-    await plain.teardown();
+  it("lays documents out with nativeDom.layout", async () => {
     const environment = createEnvironment({ nativeDom: { layout: true } });
-    if (layoutBinding) {
-      await environment.setup();
-      expect(run(environment, `document.body.offsetWidth`)).toBe(1024 - 16);
-      await environment.teardown();
-    } else {
-      await expect(environment.setup()).rejects.toThrow(
-        /^@native-dom\/jest-environment: testEnvironmentOptions\.nativeDom\.layout needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features/
-      );
-    }
+    await environment.setup();
+    expect(run(environment, `document.body.offsetWidth`)).toBe(1024 - 16);
+    await environment.teardown();
   });
 
   it("dispatches events added on the global to the window", async () => {

@@ -1016,7 +1016,6 @@ fn is_editable_keyword(value: &str) -> bool {
 
 /// Whether `id` is an editing host: an HTML element whose `contenteditable` makes it
 /// editable while its parent is not.
-#[cfg(feature = "layout")]
 pub(crate) fn is_editing_host(store: &DocumentStore, id: NodeId) -> bool {
     let editable_attr = attr(store, id, "contenteditable").is_some_and(is_editable_keyword);
     // `attr` reads only HTML elements.

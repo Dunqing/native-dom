@@ -1,13 +1,7 @@
-import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import { type CharacterData, type Node, Window } from "../index.js";
 
-// Selection.modify(..., "line") moves by laid-out lines, so these run only when the
-// native binding is built with the `layout` cargo feature.
-const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-core") as {
-  NativeDocument: { prototype: Record<string, unknown> };
-};
-const hasLayout = typeof NativeDocument.prototype.layoutLineMove === "function";
+// Selection.modify(..., "line") moves by laid-out lines.
 
 type Path = number[];
 type Point = [Path, number];
@@ -553,7 +547,7 @@ function run(testCase: Case): [string, Point, Point][] {
   });
 }
 
-describe.skipIf(!hasLayout)("Selection.modify() by line with layout", () => {
+describe("Selection.modify() by line with layout", () => {
   it.each(CASES.map((testCase) => [testCase.name, testCase] as const))(
     "%s matches Chromium",
     (_, testCase) => {

@@ -6,7 +6,7 @@ import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
 import { instanceBrowser, nativeDomBrowser } from "./index.js";
-import { bindingHasLayout, checkBrowserLayout, checkLayoutBinding } from "./layout-check.js";
+import { checkBrowserLayout } from "./layout-check.js";
 import {
   checkVitestVersions,
   fetchEntriesAhead,
@@ -188,47 +188,11 @@ describe("nativeDomBrowser()", () => {
     ]);
   });
 
-  it("refuses a binding without layout", () => {
-    const allowed = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
-    delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
-    try {
-      expect(() => checkLayoutBinding(() => false)).toThrow(
-        /browser mode needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features/
-      );
-      expect(() => checkLayoutBinding(() => true)).not.toThrow();
-      // The binding this workspace built, whichever it is: the check reaches it.
-      if (bindingHasLayout()) expect(() => checkLayoutBinding()).not.toThrow();
-      else expect(() => checkLayoutBinding()).toThrow(/--no-default-features/);
-    } finally {
-      process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
-    }
-  });
-
-  it("loads the binding in the main process only for a thread pool", () => {
-    const allowed = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
-    delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
-    try {
-      const loads: string[] = [];
-      const hasLayout = (pool: string) => () => (loads.push(pool), false);
-      for (const pool of ["threads", "vmThreads"]) {
-        expect(() => checkBrowserLayout(pool, hasLayout(pool))).toThrow(/--no-default-features/);
-      }
-      expect(() => checkBrowserLayout({ name: "threads" }, hasLayout("object"))).toThrow(
-        /--no-default-features/
-      );
-      checkBrowserLayout("forks", hasLayout("forks"));
-      checkBrowserLayout({ name: "custom-forks" }, hasLayout("custom forks"));
-      expect(loads).toEqual(["threads", "vmThreads", "object"]);
-    } finally {
-      process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
-    }
-  });
-
   it("refuses NATIVE_DOM_LAYOUT=0", () => {
     const layout = process.env.NATIVE_DOM_LAYOUT;
     process.env.NATIVE_DOM_LAYOUT = "0";
     try {
-      expect(() => checkBrowserLayout("forks", () => true)).toThrow(/NATIVE_DOM_LAYOUT=0/);
+      expect(() => checkBrowserLayout()).toThrow(/NATIVE_DOM_LAYOUT=0/);
     } finally {
       if (layout === undefined) delete process.env.NATIVE_DOM_LAYOUT;
       else process.env.NATIVE_DOM_LAYOUT = layout;

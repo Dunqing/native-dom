@@ -63,8 +63,7 @@ Hot spots:
   `patch_chromium`, `chromium_transform`, `chromium_rotation`, `chromium_number` and
   `chromium_font_shorthand` sit between generic serialization code in `stylo/mod.rs`.
 - **`lib.rs` is the whole binding.** Every native feature adds its export there, next to
-  unrelated ones, with `#[cfg(feature = "stylo")]` and `#[cfg(feature = "layout")]`
-  repeated per item.
+  unrelated ones.
 - **Tests are grouped by test file, not by feature.** A feature's tests are spread over
   `runtime-elements`, `runtime-platform` and `runtime-events`.
 - **Vitest's command layer.** `browser/commands.ts` (1.1k lines) holds clipboard, drag,
@@ -119,7 +118,7 @@ Rules:
 - A web API's tests go next to it (`html/dialog-popover.test.ts`), replacing the
   per-kind `runtime-*.test.ts` files. Cross-cutting suites (`runtime-node-lifetime`,
   `runtime-threads`, `runtime-compile-cache`) stay in `src/` as today. So do
-  `runtime-layout` (the tests that need the `layout` binding feature, skipped without it)
+  `runtime-layout` (the tests of native layout)
   and `runtime-query` (selector caches and query result storage across element kinds).
   Tests sit at the top level of their file (no wrapping `describe` per file), and a test
   that exercises several modules goes next to the one whose behavior it asserts.

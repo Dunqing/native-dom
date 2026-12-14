@@ -3,10 +3,6 @@
 import { expect, test } from "vitest";
 import { commands, page } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-
 const worker = () => (globalThis as any).__vitest_worker__;
 
 test("tests get browser mode's timeouts", () => {
@@ -15,7 +11,7 @@ test("tests get browser mode's timeouts", () => {
   expect(worker().config.browser.providerOptions.actionTimeout).toBeUndefined();
 });
 
-layoutTest(
+test(
   "an action without a timeout waits for what is left of the test's",
   { timeout: 1_500 },
   async () => {

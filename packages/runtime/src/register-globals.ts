@@ -9,7 +9,6 @@ import {
   Window
 } from "./index.js";
 import { Blob, File } from "./platform/file.js";
-import { checkLayoutBinding } from "./layout/layout.js";
 import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
@@ -438,8 +437,8 @@ export interface RegisterOptions {
    */
   browser?: "chromium" | "firefox";
   /**
-   * Lay documents out with the native layout engine (a binding built with the `layout`
-   * feature): real geometry, hit testing and scrolling. Off by default.
+   * Lay documents out with the native layout engine: real geometry, hit testing and
+   * scrolling. Off by default.
    */
   layout?: boolean;
   /** The document's markup. Defaults to `<!DOCTYPE html>`, a standards-mode document. */
@@ -451,32 +450,14 @@ export interface RegisterOptions {
 /**
  * Creates a window and the globals `register` installs for it, by name, without
  * installing them. Test environments with their own global object (Jest's) install
- * these on it, and name their own layout setting in `layoutSetting`, for the error
- * thrown when layout is on and the binding was built without it.
+ * these on it.
  */
-export function createWindowGlobals(
-  options: RegisterOptions = {},
-  layoutSetting: LayoutSetting = registerLayoutSetting
-): {
+export function createWindowGlobals(options: RegisterOptions = {}): {
   window: Window;
   globals: Map<string, unknown>;
 } {
-  return windowGlobals(
-    options,
-    checkRegisterOptions(options, "createWindowGlobals"),
-    layoutSetting
-  );
+  return windowGlobals(options, checkRegisterOptions(options, "createWindowGlobals"));
 }
-
-interface LayoutSetting {
-  subject: string;
-  option: string;
-}
-
-const registerLayoutSetting: LayoutSetting = {
-  subject: "@native-dom/runtime/register: the layout option",
-  option: "layout"
-};
 
 /** Checks `options` under `method`'s name; returns the browser to emulate. */
 function checkRegisterOptions(options: RegisterOptions, method: string) {
@@ -487,8 +468,7 @@ function checkRegisterOptions(options: RegisterOptions, method: string) {
 
 function windowGlobals(
   options: RegisterOptions,
-  browser: ReturnType<typeof checkBrowserOption>,
-  layoutSetting: LayoutSetting
+  browser: ReturnType<typeof checkBrowserOption>
 ): { window: Window; globals: Map<string, unknown> } {
   // A doctype keeps the test document in standards mode, as app pages are
   // (docs/design/defaults.md).
@@ -500,7 +480,6 @@ function windowGlobals(
     // Uncaught errors fail the test, as under jsdom and happy-dom.
     uncaughtErrors: "host"
   });
-  checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
   noteWindowInstalled(window);
   const globals = new Map<string, unknown>();
   const windowRecord = window as unknown as Record<string, unknown>;
@@ -656,11 +635,7 @@ function registerStateOf(global: object): RegisterState | undefined {
 }
 
 export function register(options: RegisterOptions = {}): Window {
-  const { window, globals } = windowGlobals(
-    options,
-    checkRegisterOptions(options, "register"),
-    registerLayoutSetting
-  );
+  const { window, globals } = windowGlobals(options, checkRegisterOptions(options, "register"));
   let state = registerStateOf(globalThis);
   if (!state) {
     state = { originals: new Map(), windowMemberNames: new Set(), restoreNamedProperties: null };

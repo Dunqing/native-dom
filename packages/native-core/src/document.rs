@@ -282,7 +282,6 @@ pub struct DocumentStore {
     /// `layout_version_read`).
     rendered_style_changes_read: Cell<bool>,
     /// Style-relevant changes since Stylo last flushed.
-    #[cfg(feature = "stylo")]
     pub(crate) style_log: StyleLog,
     /// Freed slots a new node can take, most recently freed last (`lifetime`).
     free_slots: Vec<u32>,
@@ -326,7 +325,6 @@ impl std::ops::Deref for FreeingSwitch {
 /// What changed since the style engine's last flush, recorded as mutations happen so
 /// the engine can re-sync only those nodes. A clone gets a new epoch, so an engine
 /// that sees a different store falls back to a full sync.
-#[cfg(feature = "stylo")]
 #[derive(Debug)]
 pub(crate) struct StyleLog {
     pub(crate) epoch: u64,
@@ -334,7 +332,6 @@ pub(crate) struct StyleLog {
     pub(crate) overflowed: bool,
 }
 
-#[cfg(feature = "stylo")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StyleChange {
     /// An element's attributes or namespace changed.
@@ -354,7 +351,6 @@ pub(crate) enum StyleChange {
     Control(NodeId),
 }
 
-#[cfg(feature = "stylo")]
 impl StyleLog {
     const LIMIT: usize = 16 * 1024;
 
@@ -387,7 +383,6 @@ impl StyleLog {
     }
 }
 
-#[cfg(feature = "stylo")]
 impl Clone for StyleLog {
     fn clone(&self) -> Self {
         Self::new()
@@ -499,7 +494,6 @@ impl DocumentStore {
             layout_version_read: Cell::new(false),
             rendered_style_changes: 0,
             rendered_style_changes_read: Cell::new(false),
-            #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
             free_slots: Vec::new(),
             freed_slots: Vec::new(),
@@ -741,12 +735,10 @@ impl DocumentStore {
         } else {
             self.selector_form_states.insert(id, state);
         }
-        #[cfg(feature = "stylo")]
         self.note_form_style_state(id);
         Ok(true)
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn control_state(&self, id: NodeId) -> Option<&ControlState> {
         self.control_states.get(&id)
     }
@@ -778,7 +770,6 @@ impl DocumentStore {
             self.control_states.insert(id, state);
         }
         self.advance_layout_version();
-        #[cfg(feature = "stylo")]
         self.note_control_style_state(id);
         Ok(true)
     }
@@ -803,7 +794,6 @@ impl DocumentStore {
             }
             _ => return,
         }
-        #[cfg(feature = "stylo")]
         self.note_style_state(id);
     }
 
@@ -834,7 +824,6 @@ impl DocumentStore {
             if inside || (hide_auto_above && auto) {
                 hide_auto_above |= auto;
                 self.top_layer.remove(index);
-                #[cfg(feature = "stylo")]
                 self.note_style_state(entry.id);
             } else {
                 index += 1;
@@ -851,7 +840,6 @@ impl DocumentStore {
     }
 
     pub(crate) fn set_selector_focus(&mut self, focus: Vec<NodeId>) {
-        #[cfg(feature = "stylo")]
         if self.selector_focus != focus {
             // :focus and :focus-within change on the old and new focus chains.
             let old = std::mem::take(&mut self.selector_focus);
@@ -866,21 +854,18 @@ impl DocumentStore {
         self.selector_focus = focus;
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn note_style_state(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::State(id));
     }
 
     /// `note_style_state` for a control's mirrored state (`StyleChange::Control`).
-    #[cfg(feature = "stylo")]
     pub(crate) fn note_control_style_state(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::Control(id));
     }
 
     /// `note_style_state` for a state other elements' form states can read.
-    #[cfg(feature = "stylo")]
     pub(crate) fn note_form_style_state(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::FormState(id));
@@ -911,7 +896,6 @@ impl DocumentStore {
                 self.advance_rendered_style_changes();
             }
         }
-        #[cfg(feature = "stylo")]
         self.note_style_children(parent);
         if self.sheet_owner_elements != 0
             && matches!(
@@ -978,18 +962,15 @@ impl DocumentStore {
         self.children_stamp_counter
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn note_style_children(&mut self, parent: NodeId) {
         self.style_log.push(StyleChange::Children(parent));
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn note_style_attributes(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::Attributes(id));
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn selector_focus_ids(&self) -> Vec<NodeId> {
         self.selector_focus.clone()
     }
@@ -1062,7 +1043,6 @@ impl DocumentStore {
     pub(crate) fn set_custom_element_defined(&mut self, id: NodeId) -> bool {
         self.constructed_custom_elements.insert(id);
         let changed = self.undefined_custom_elements.remove(&id);
-        #[cfg(feature = "stylo")]
         if changed {
             self.note_form_style_state(id);
         }
@@ -1074,7 +1054,6 @@ impl DocumentStore {
     pub(crate) fn set_custom_element_failed(&mut self, id: NodeId) -> bool {
         self.constructed_custom_elements.remove(&id);
         let changed = self.undefined_custom_elements.insert(id);
-        #[cfg(feature = "stylo")]
         if changed {
             self.note_form_style_state(id);
         }
@@ -1128,7 +1107,6 @@ impl DocumentStore {
     }
 
     pub(crate) fn set_selector_target(&mut self, target: Option<NodeId>) {
-        #[cfg(feature = "stylo")]
         for id in [self.selector_target, target].into_iter().flatten() {
             self.note_style_state(id);
         }
@@ -1176,7 +1154,6 @@ impl DocumentStore {
         self.slot_attribute_changes
     }
 
-    #[cfg(feature = "stylo")]
     pub(crate) fn shadow_hosts(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
         self.shadow_roots.iter().map(|(host, root)| (*host, *root))
     }
@@ -1186,7 +1163,6 @@ impl DocumentStore {
     pub(crate) fn set_design_mode(&mut self, on: bool) {
         if self.design_mode != on {
             self.design_mode = on;
-            #[cfg(feature = "stylo")]
             self.style_log.overflow();
         }
     }
@@ -1504,7 +1480,6 @@ impl DocumentStore {
                     self.template_contents.remove(&contents);
                     self.note_detached(contents);
                 }
-                #[cfg(feature = "stylo")]
                 self.note_style_attributes(id);
                 self.mirror_node_flags(id);
                 Ok(())
@@ -1550,7 +1525,6 @@ impl DocumentStore {
                 let mut added_handlers = 0usize;
                 let mut has_disabled = false;
                 let mut has_contenteditable = false;
-                #[cfg(feature = "stylo")]
                 let mut animates = false;
                 for (name, value) in element.attributes.iter() {
                     if is_event_handler_attribute(name) {
@@ -1562,7 +1536,6 @@ impl DocumentStore {
                     } else if name == "checked" {
                         checked = true;
                     } else {
-                        #[cfg(feature = "stylo")]
                         if !self.may_animate
                             && !animates
                             && name == "style"
@@ -1596,7 +1569,6 @@ impl DocumentStore {
                             .write_status(link_mirror::STATUS_MAY_HAVE_CONTENTEDITABLE, 1);
                     }
                 }
-                #[cfg(feature = "stylo")]
                 if animates {
                     self.note_may_animate();
                 }

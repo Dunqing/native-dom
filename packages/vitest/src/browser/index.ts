@@ -218,8 +218,7 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
  * `commands`) resolves to an in-process provider that acts on native-dom's
  * DOM with Chromium's input semantics. The project's own `test.browser.commands`
  * run in Vitest's main process, as in Chromium mode. Add it to the browser project's
- * plugins; it turns `test.browser` off for that project. It throws when the
- * native-dom binding is built without the `layout` feature. It emulates the browser the
+ * plugins; it turns `test.browser` off for that project. It emulates the browser the
  * project's `test.browser.instances` name (`environmentOptions.nativeDom.browser`, which
  * wins when set; docs/design/browser-profiles.md).
  *
@@ -277,7 +276,7 @@ export function nativeDomBrowser(): Plugin {
       };
       // Threads: as fast as forks or faster in browser-mode suites, with less memory.
       test.pool ??= "threads";
-      checkBrowserLayout(test.pool);
+      checkBrowserLayout();
       // A browser loads the CSS a test imports; layout and hit testing need it.
       test.css ??= { include: /.+/ };
       // fetch-ahead first: it starts fetching the other setup files and the test file.

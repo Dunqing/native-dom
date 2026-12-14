@@ -27,14 +27,17 @@ thin-vec = "0.2.21"
 # method-call cost before upgrading.
 napi = { version = "=3.10.5", default-features = false, features = ["napi8"] }
 napi-derive = "=3.5.10"
-stylo = { version = "=0.24.0", optional = true }
-stylo_traits = { version = "=0.24.0", optional = true }
-stylo_dom = { version = "=0.24.0", optional = true }
-stylo_static_prefs = { version = "=0.24.0", optional = true }
-url = { version = "2", optional = true }
-app_units = { version = "0.7", optional = true }
-euclid = { version = "0.22", optional = true }
-taffy = { version = "=0.16.0", optional = true, default-features = false, features = [
+# Styles through Stylo (Servo's style engine): getComputedStyle, CSSOM declarations and
+# stylesheets.
+stylo = "=0.24.0"
+stylo_traits = "=0.24.0"
+stylo_dom = "=0.24.0"
+stylo_static_prefs = "=0.24.0"
+url = "2"
+app_units = "0.7"
+euclid = "0.22"
+# Lazy box layout (Taffy) over Stylo's computed styles, for geometry APIs.
+taffy = { version = "=0.16.0", default-features = false, features = [
   "std",
   "block_layout",
   "flexbox",
@@ -43,7 +46,7 @@ taffy = { version = "=0.16.0", optional = true, default-features = false, featur
   "calc",
   "detailed_layout_info"
 ] }
-stylo_taffy = { version = "=0.3.0-beta.6", optional = true, default-features = false, features = [
+stylo_taffy = { version = "=0.3.0-beta.6", default-features = false, features = [
   "std",
   "block",
   "flexbox",
@@ -72,28 +75,11 @@ mimalloc-safe = { version = "0.1.70", features = [
 ] }
 
 [features]
-# Published bindings and the default build include layout. A binding without it:
-# `--no-default-features --features stylo`.
-default = ["stylo", "layout"]
 # Counts Rust allocator calls for the zero-allocation binding check.
 alloc-counter = []
 # In-process SIGPROF sampling profiler for performance research
 # (src/native_profiler.rs). Never part of a published binding.
 native-profiler = ["dep:pprof"]
-# Computes styles with Stylo (Servo's style engine): getComputedStyle, CSSOM
-# declarations and stylesheets. The runtime requires it.
-stylo = [
-  "dep:stylo",
-  "dep:stylo_traits",
-  "dep:stylo_dom",
-  "dep:stylo_static_prefs",
-  "dep:url",
-  "dep:app_units",
-  "dep:euclid"
-]
-
-# Lazy box layout (Taffy) over Stylo's computed styles, for geometry APIs.
-layout = ["stylo", "dep:taffy", "dep:stylo_taffy"]
 
 [build-dependencies]
 napi-build = "2.7.0"

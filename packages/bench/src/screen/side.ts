@@ -1,6 +1,7 @@
 // Prepares one side of a screen comparison from a commit: a detached worktree with its
-// dependencies installed, a release binding built with `layout,alloc-counter`, and the
-// packages the probes load built. CI runs it for the parent and the head of a push.
+// dependencies installed, a release binding built with `alloc-counter` (and `layout` at a
+// commit from before layout was always built in), and the packages the probes load built.
+// CI runs it for the parent and the head of a push.
 //
 //   pnpm --filter @native-dom/bench screen:side -- --commit=<sha> --dir=<worktree> [--artifacts=<dir>]
 //
@@ -23,7 +24,6 @@ import { splitOption } from "../cli.js";
 
 /** What the probes load: the packages' dist directories and the native-core binding. */
 const sidePackages = ["runtime", "vitest", "jest-environment"];
-const features = "layout,alloc-counter";
 const marker = "screen-side.json";
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -41,7 +41,8 @@ function prepareSide(commit: string, dir: string, artifacts?: string): string {
   }
   run(dir, "pnpm", ["install", "--frozen-lockfile", "--prefer-offline", "--reporter=silent"]);
 
-  const restored = artifacts ? restore(sha, dir, artifacts) : false;
+  const features = bindingFeatures(dir);
+  const restored = artifacts ? restore(sha, dir, artifacts, features) : false;
   if (!restored) {
     run(join(dir, "packages/native-core"), "pnpm", [
       "exec",
@@ -59,9 +60,18 @@ function prepareSide(commit: string, dir: string, artifacts?: string): string {
       ...sidePackages.flatMap((name) => ["--filter", `@native-dom/${name}`]),
       "build"
     ]);
-    if (artifacts) save(sha, dir, artifacts);
+    if (artifacts) save(sha, dir, artifacts, features);
   }
   return bindingOf(dir);
+}
+
+/**
+ * The Cargo features to build the commit's binding with: `alloc-counter`, and `layout` where the
+ * commit's native-core still has it as an optional feature (layout is built in since).
+ */
+function bindingFeatures(dir: string): string {
+  const manifest = readFileSync(join(dir, "packages/native-core/Cargo.toml"), "utf8");
+  return /^layout\s*=/m.test(manifest) ? "layout,alloc-counter" : "alloc-counter";
 }
 
 function builtFiles(dir: string): string[] {
@@ -74,7 +84,7 @@ function builtFiles(dir: string): string[] {
   ];
 }
 
-function save(sha: string, dir: string, artifacts: string): void {
+function save(sha: string, dir: string, artifacts: string, features: string): void {
   rmSync(artifacts, { recursive: true, force: true });
   mkdirSync(artifacts, { recursive: true });
   const files = builtFiles(dir);
@@ -83,7 +93,7 @@ function save(sha: string, dir: string, artifacts: string): void {
   console.error(`screen:side: saved ${sha.slice(0, 10)}'s build to ${artifacts}`);
 }
 
-function restore(sha: string, dir: string, artifacts: string): boolean {
+function restore(sha: string, dir: string, artifacts: string, features: string): boolean {
   const file = join(artifacts, marker);
   if (!existsSync(file)) return false;
   const saved = JSON.parse(readFileSync(file, "utf8")) as {

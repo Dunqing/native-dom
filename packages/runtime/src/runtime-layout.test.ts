@@ -1,12 +1,5 @@
-import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import { HTMLElement, HTMLStyleElement, HTMLTextAreaElement, Window } from "./index.js";
-
-// These run only when the native binding is built with the `layout` cargo feature.
-const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-core") as {
-  NativeDocument: { prototype: Record<string, unknown> };
-};
-const hasLayout = typeof NativeDocument.prototype.layoutBox === "function";
 
 function page(css: string, html: string): Window {
   const window = new Window({ width: 800, height: 600, layout: true });
@@ -15,7 +8,7 @@ function page(css: string, html: string): Window {
   return window;
 }
 
-describe.skipIf(!hasLayout)("the layout option", () => {
+describe("the layout option", () => {
   it("lays out only windows that opt in, and their frames", () => {
     const html = `<div id=box style="height: 10px"></div><iframe></iframe>`;
     const off = new Window({ width: 800, height: 600 });
@@ -50,7 +43,7 @@ describe.skipIf(!hasLayout)("the layout option", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("native layout", () => {
+describe("native layout", () => {
   it("lays out blocks, flex items and absolute boxes", () => {
     const window = page(
       "body { margin: 0 } .cb { position: relative; margin: 20px; width: 300px; height: 100px; border: 2px solid; }",
@@ -195,7 +188,7 @@ describe.skipIf(!hasLayout)("native layout", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("text control content", () => {
+describe("text control content", () => {
   // Values checked against Chromium.
   it("lays a text control's value out as its scrollable content", () => {
     const window = page(
@@ -265,7 +258,7 @@ describe.skipIf(!hasLayout)("text control content", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("scroll offsets", () => {
+describe("scroll offsets", () => {
   // Values checked against Chromium, which keeps whole CSS pixels at any devicePixelRatio.
   it("rounds scroll offsets to whole pixels", () => {
     const window = page(
@@ -287,7 +280,7 @@ describe.skipIf(!hasLayout)("scroll offsets", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("getComputedStyle", () => {
+describe("getComputedStyle", () => {
   // Values checked against Chromium, which truncates them to 1/64 px.
   it("resolves width, height, margins and padding to used values", () => {
     const window = page(
@@ -365,7 +358,7 @@ describe.skipIf(!hasLayout)("getComputedStyle", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("size containment", () => {
+describe("size containment", () => {
   // Values checked against Chromium.
   it("sizes a contained box as if it had no content", () => {
     const window = page(
@@ -390,7 +383,7 @@ describe.skipIf(!hasLayout)("size containment", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("sticky positioning", () => {
+describe("sticky positioning", () => {
   // Values checked against Chromium.
   it("keeps sticky boxes inside their scrollport and containing block", () => {
     const window = page(
@@ -418,7 +411,7 @@ describe.skipIf(!hasLayout)("sticky positioning", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("intersection observers", () => {
+describe("intersection observers", () => {
   // Checked against Chromium: the root element's overflow applies to the viewport.
   it("does not clip to the root element when its overflow scrolls the viewport", async () => {
     const window = page(
@@ -440,7 +433,7 @@ describe.skipIf(!hasLayout)("intersection observers", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("table cells", () => {
+describe("table cells", () => {
   // Values checked against Chromium.
   it("take a cell's height as its border-box height, but no less than its content", () => {
     const window = page(
@@ -455,7 +448,7 @@ describe.skipIf(!hasLayout)("table cells", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("calc() lengths", () => {
+describe("calc() lengths", () => {
   // Values checked against Chromium, which truncates them to 1/64 px.
   it("resolve to layout units, so widths that add up to their line fit on it", () => {
     const window = page(
@@ -471,7 +464,7 @@ describe.skipIf(!hasLayout)("calc() lengths", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("field-sizing: content", () => {
+describe("field-sizing: content", () => {
   // Values checked against Chromium (widths within its glyph rounding).
   it("sizes text controls to their value or placeholder", async () => {
     const window = page(
@@ -509,7 +502,7 @@ describe.skipIf(!hasLayout)("field-sizing: content", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("native hit testing", () => {
+describe("native hit testing", () => {
   it("honours clip-path on the element and its descendants", () => {
     // Base UI's InternalBackdrop: a fixed cover with a polygon cutout around the trigger
     // (nonzero fill), so the trigger stays clickable through it.
@@ -563,7 +556,7 @@ describe.skipIf(!hasLayout)("native hit testing", () => {
 
 // Layout boxes and the document's sheets are cached between reads; each of these changes
 // must reach the next read.
-describe.skipIf(!hasLayout)("cached layout reads", () => {
+describe("cached layout reads", () => {
   function setup(css = "", html = `<div id=box style="height: 5px"></div>`) {
     const window = page(`body { margin: 0 } ${css}`, html);
     const box = window.document.getElementById("box") as HTMLElement;
@@ -689,7 +682,7 @@ describe.skipIf(!hasLayout)("cached layout reads", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("layout-driven observers", () => {
+describe("layout-driven observers", () => {
   it("reports intersections and size changes from layout", async () => {
     const window = page(
       "body { margin: 0 }",
@@ -799,7 +792,7 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
+describe("native layout in shadow trees", () => {
   it("lays out shadow content and retargets hits to the host", () => {
     const window = page("body { margin: 0 }", `<div id=host><span id=light>light</span></div>`);
     const { document } = window;
@@ -828,7 +821,7 @@ describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("native scrolling", () => {
+describe("native scrolling", () => {
   const frame = (window: Window) =>
     new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
   const row = (count: number) =>
@@ -1094,7 +1087,7 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("SVG geometry", () => {
+describe("SVG geometry", () => {
   // Values checked against Chromium.
   const svg = () =>
     page(
@@ -1236,7 +1229,7 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("the viewport", () => {
+describe("the viewport", () => {
   it("is not read from the script-visible innerWidth and innerHeight", () => {
     const window = page("", `<div id=d style="width: 50vw; height: 10px"></div>`);
     const { documentElement } = window.document;
@@ -1268,7 +1261,7 @@ describe.skipIf(!hasLayout)("the viewport", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("computed transform", () => {
+describe("computed transform", () => {
   it("resolves percentages against the layout box, as Chromium", () => {
     const window = page(
       "body { margin: 0 }",
@@ -1290,7 +1283,7 @@ describe.skipIf(!hasLayout)("computed transform", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("layout precision", () => {
+describe("layout precision", () => {
   // Values checked against Chromium 158.
   const insets = (window: Window, id = "t") => {
     const style = window.getComputedStyle(window.document.getElementById(id)!);
@@ -1551,7 +1544,7 @@ describe.skipIf(!hasLayout)("layout precision", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("offsetParent and offsets as in Chromium", () => {
+describe("offsetParent and offsets as in Chromium", () => {
   it("walks the flat tree and stops at containing blocks for absolute boxes", () => {
     const window = page(
       "body { margin: 8px } #tf { transform: translateX(0) } #wc { will-change: transform } #flt { filter: blur(1px) } #cn { contain: paint } #persp { perspective: 100px }",
@@ -1593,7 +1586,7 @@ describe.skipIf(!hasLayout)("offsetParent and offsets as in Chromium", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
+describe("observer entries as in Chromium", () => {
   const settle = (window: Window) =>
     new Promise<void>((resolve) => window.setTimeout(() => resolve(), 30));
 
@@ -1691,7 +1684,7 @@ describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
   });
 });
 
-describe.skipIf(!hasLayout)("scroll offsets and arguments as in Chromium", () => {
+describe("scroll offsets and arguments as in Chromium", () => {
   const settle = (window: Window) =>
     new Promise<void>((resolve) => window.setTimeout(() => resolve(), 30));
   const scroller =
@@ -1766,7 +1759,7 @@ describe.skipIf(!hasLayout)("scroll offsets and arguments as in Chromium", () =>
   });
 });
 
-describe.skipIf(!hasLayout)("animation frames and hit testing as in Chromium", () => {
+describe("animation frames and hit testing as in Chromium", () => {
   it("checks the arguments of frame callbacks and point lookups", () => {
     const window = page("", "<div></div>");
     const { document } = window;
@@ -1806,7 +1799,7 @@ describe.skipIf(!hasLayout)("animation frames and hit testing as in Chromium", (
   });
 });
 
-describe.skipIf(!hasLayout)("CSS animations a layout read starts", () => {
+describe("CSS animations a layout read starts", () => {
   // t232 cause A: a layout read's style flush started animations at the time of the last
   // style read, so one that read lay further back than the animation's duration was listed
   // as finished. Chromium 158 lists each as running from its start (probes AN10-AN13).

@@ -3,7 +3,6 @@
 use napi_derive::napi;
 
 use crate::napi_helpers::{decode_node_id, to_napi_error, StrArg};
-#[cfg(feature = "stylo")]
 use crate::stylo;
 use crate::NativeDocument;
 

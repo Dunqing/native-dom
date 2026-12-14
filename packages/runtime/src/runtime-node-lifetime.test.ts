@@ -1,5 +1,4 @@
 import { getEventListeners } from "node:events";
-import { createRequire } from "node:module";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
@@ -500,10 +499,6 @@ describe("node lifetime", () => {
 // node or a dropped listener alive (t255's leak findings, F07). Objects are made in helper
 // functions, so no test frame keeps the last one.
 describe("what outlives a window or a node", () => {
-  const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-core") as {
-    NativeDocument: { prototype: Record<string, unknown> };
-  };
-  const hasLayout = typeof NativeDocument.prototype.layoutBox === "function";
   const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const collected = (references: WeakRef<object>[]): boolean[] =>
     references.map((reference) => reference.deref() === undefined);
@@ -546,7 +541,7 @@ describe("what outlives a window or a node", () => {
     return collected(references);
   }
 
-  it.skipIf(!hasLayout)("collects closed windows with observers nobody disconnected", async () => {
+  it("collects closed windows with observers nobody disconnected", async () => {
     const all = [true, true, true];
     expect(
       await closedWindowsCollected(true, (window, target) =>

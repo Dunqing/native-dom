@@ -116,7 +116,6 @@ impl DocumentStore {
         if self.custom_states(id) == states.as_slice() {
             return;
         }
-        #[cfg(feature = "stylo")]
         self.note_style_state(id);
         if states.is_empty() {
             self.custom_states.remove(&id);

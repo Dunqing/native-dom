@@ -5,14 +5,12 @@ use napi::Env;
 use napi_derive::napi;
 
 use crate::document::{BoundaryPoint, DocumentStore, IteratorPointer};
-#[cfg(feature = "layout")]
 use crate::layout;
 use crate::napi_helpers::{
     decode_node_id, encode_node_id, to_napi_error, NodeIdBuffer, StrArg, StrRet,
 };
 use crate::node::NodeKind;
 use crate::parser::parse_html_document_cached;
-#[cfg(feature = "stylo")]
 use crate::stylo;
 
 /// What an insertion updates: the non-empty `id` values, the non-empty `name` values the
@@ -58,24 +56,18 @@ pub struct NativeDocument {
     /// The bytes of native memory this document has reported to V8 as external memory
     /// (`report_external_memory`).
     pub(super) external_memory: i64,
-    #[cfg(feature = "stylo")]
     pub(super) stylo: Option<Box<stylo::StyleEngine>>,
     /// CSSOM sheets queued by `stylo_queue_sheet` for the next `stylo_apply_*` call.
-    #[cfg(feature = "stylo")]
     pub(super) stylo_queued_sheets: Vec<stylo::SheetHandle>,
     /// The document timeline's time in seconds (`stylo_set_animation_time`), which a
     /// style engine created later starts from.
-    #[cfg(feature = "stylo")]
     pub(super) stylo_time: f64,
-    #[cfg(feature = "layout")]
     pub(super) layout: Option<Box<layout::LayoutEngine>>,
     /// The values `layout_box_into` writes, shared with the runtime as one `Float64Array`
     /// (`layout_geometry_buffer`), so a geometry read allocates nothing on either side.
-    #[cfg(feature = "layout")]
     pub(super) geometry: std::rc::Rc<super::layout::GeometryBuffer>,
     /// The style version layout last laid out with and the store's
     /// `rendered_style_changes` then (`layout_flush`).
-    #[cfg(feature = "layout")]
     pub(super) layout_style_version: Option<(f64, u64)>,
 }
 
@@ -692,17 +684,11 @@ impl NativeDocument {
         Self {
             store,
             external_memory: 0,
-            #[cfg(feature = "stylo")]
             stylo: None,
-            #[cfg(feature = "stylo")]
             stylo_queued_sheets: Vec::new(),
-            #[cfg(feature = "stylo")]
             stylo_time: 0.0,
-            #[cfg(feature = "layout")]
             layout: None,
-            #[cfg(feature = "layout")]
             geometry: Default::default(),
-            #[cfg(feature = "layout")]
             layout_style_version: None,
         }
     }

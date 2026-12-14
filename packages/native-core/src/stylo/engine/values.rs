@@ -319,7 +319,6 @@ impl StyleEngine {
     /// The children of `id` in the flat tree as of the last flush, as Stylo traverses
     /// it: a shadow host's shadow root children, a slot's assigned nodes (its own
     /// children when none are assigned), else its children. For layout.
-    #[cfg(feature = "layout")]
     pub fn flat_children(&self, store: &DocumentStore, id: NodeId, out: &mut Vec<NodeId>) {
         let first = if let Some(root) = store.shadow_root_of(id) {
             store.node(root).ok().and_then(|n| n.first_child)
@@ -338,7 +337,6 @@ impl StyleEngine {
     }
 
     /// The style of an anonymous block box whose parent box has `parent`'s style.
-    #[cfg(feature = "layout")]
     pub fn anonymous_box_style(&self, parent: &ComputedValues) -> Arc<ComputedValues> {
         let guard = self.shared.lock.read();
         self.stylist.style_for_anonymous::<SN<'_>>(
@@ -350,7 +348,6 @@ impl StyleEngine {
 
     /// The style of a list box optgroup's label row, from the optgroup's `style`: sized as
     /// an option, with the UA sheet's `min-block-size: 1.2em` and 1px bottom padding.
-    #[cfg(feature = "layout")]
     pub fn list_box_label_style(&self, style: &ComputedValues) -> Arc<ComputedValues> {
         use style::values::computed::{Length, LengthPercentage, Size};
         use style::values::generics::NonNegative;
@@ -374,7 +371,6 @@ impl StyleEngine {
     /// hint. Taffy's flex and grid algorithms would otherwise treat a size the ratio
     /// transfers from the specified width as definite; the image's own layout applies the
     /// ratio instead (`layout/replaced.rs`).
-    #[cfg(feature = "layout")]
     pub fn without_aspect_ratio(&self, style: &ComputedValues) -> Arc<ComputedValues> {
         let mut builder = style::properties::StyleBuilder::for_derived_style(
             self.stylist.device(),

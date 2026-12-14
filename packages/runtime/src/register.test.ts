@@ -35,17 +35,7 @@ describe("register", () => {
   });
 
   it("lays documents out only with the layout option", () => {
-    const hasLayoutBinding =
-      typeof (register().document as unknown as { _native: { layoutBox?: unknown } })._native
-        .layoutBox === "function";
-    unregister();
     for (const layout of [false, true]) {
-      if (layout && !hasLayoutBinding) {
-        expect(() => register({ layout })).toThrow(
-          /^@native-dom\/runtime\/register: the layout option needs a @native-dom\/native-core binding built with the `layout` feature.*--no-default-features.*leave layout off/
-        );
-        continue;
-      }
       const window = register({ layout });
       window.document.body.innerHTML = '<div style="height: 10px"></div>';
       const box = window.document.body.firstElementChild as unknown as { offsetWidth: number };

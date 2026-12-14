@@ -76,9 +76,7 @@ export default defineConfig({
 ```
 
 Geometry then follows Chromium: box sizes and client rects, hit testing, and scrolling with
-scroll events, smooth scrolling and scroll snapping. Published bindings and the default
-build from source include layout, and with layout on, the environment throws when the
-binding has none (a build with `--no-default-features`). `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for
+scroll events, smooth scrolling and scroll snapping. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for
 every window, overriding the option.
 
 ## Options
@@ -429,7 +427,7 @@ npm and pnpm also install `playwright`, a peer dependency of `@vitest/browser-pl
 
 `vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
 
-- Layout is always on. Published bindings include it; the plugin throws on a binding built without the `layout` feature (in Vitest's main process with a thread pool, in each worker with `forks`), and on `NATIVE_DOM_LAYOUT=0`.
+- Layout is always on; the plugin throws on `NATIVE_DOM_LAYOUT=0`.
 - Actions wait for Playwright's actionability checks on the located element, up to the action timeout (the `timeout` option, else `providerOptions.actionTimeout`, else what is left of the test's timeout, as in Chromium mode): clicks and hovers until it is visible, enabled (clicks) and is the element hit at the action point, `fill()` and `clear()` until it is visible, enabled and editable, `selectOptions()` until it is visible and enabled. An action that times out fails without acting, as in Chromium; `force: true` skips the checks.
 - Clicks and hovers happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` and the held modifier keys set.
 - Pointer input follows Chromium's order: `pointerout`, `pointerleave` (inner to outer), `pointerover`, `pointerenter` (outer to inner), then the mouse equivalents, then the move events; a press focuses the nearest click-focusable ancestor; `click` is a `PointerEvent` on the nearest common ancestor of the press and the release; `dblClick()` and `tripleClick()` send Chromium's click counts in `detail`; a disabled form control gets the pointer events but no mouse events or clicks.
@@ -441,7 +439,7 @@ npm and pnpm also install `playwright`, a peer dependency of `@vitest/browser-pl
 - `userEvent.dragAndDrop()` presses at the source's action point, moves to the target's and releases there, as Playwright's `dragTo`. A press on a draggable element (`draggable="true"`, an image, a link) starts HTML drag and drop in Chromium's order: `dragstart`, the mouse pointer's `pointercancel`, `drag`, `dragenter` and `dragover`, then `drop` (when a `dragover` was cancelled) and `dragend`.
 - `cdp()` returns a session that runs `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage` in process. Mouse and touch input hit-test the point (the window's client coordinates; there is no tester iframe), dispatch trusted events in Chromium's order, and for touch follow Chromium's gestures: the touch slop, the `pointercancel` when the element's `touch-action` lets the browser pan, and a tap's mouse events and `click`. Touch events are cancelable whether or not the page's listeners are passive. `HeapProfiler.collectGarbage` runs a full garbage collection. Other methods throw `NeedsBrowserError`, and no CDP events are emitted.
 
-Screenshots and `toMatchScreenshot()` need a real browser and throw `NeedsBrowserError`. Without layout (`NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1`), so do `userEvent.dragAndDrop()` and CDP input, which hit-test points.
+Screenshots and `toMatchScreenshot()` need a real browser and throw `NeedsBrowserError`.
 
 ### Usage
 

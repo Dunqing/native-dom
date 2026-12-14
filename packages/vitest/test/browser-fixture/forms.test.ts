@@ -4,10 +4,6 @@
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature: selectOptions waits for a visible select.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-
 const TYPES = ["input", "change", "focus", "click"];
 let log: string[] = [];
 const record = (e: any) => {
@@ -41,7 +37,7 @@ const events = (id: string, value: string) => [
   CHANGE.replace("||", `|${id}|`) + value
 ];
 
-layoutTest("select-by-value, by label, the same option", async () => {
+test("select-by-value, by label, the same option", async () => {
   setUp(
     "<select id=s><option value=a>A</option><option value=b>Bee</option><option label=Lab value=c>Text</option></select>"
   );
@@ -56,7 +52,7 @@ layoutTest("select-by-value, by label, the same option", async () => {
   expect(document.activeElement).toBe(document.body);
 });
 
-layoutTest("select-multiple, empty, element, two values on a single select", async () => {
+test("select-multiple, empty, element, two values on a single select", async () => {
   setUp(
     "<select id=m multiple><option value=a selected>A</option><option value=b>B</option><option value=c>C</option></select>"
   );
@@ -77,7 +73,7 @@ layoutTest("select-multiple, empty, element, two values on a single select", asy
   expect(log).toEqual([...events("s", "b"), ...events("s", "b")]);
 });
 
-layoutTest("select-via-label and in an optgroup", async () => {
+test("select-via-label and in an optgroup", async () => {
   setUp(
     "<label for=s>Pick</label><select id=s><optgroup label=G><option value=a>A</option><option value=b>B</option></optgroup></select>"
   );
@@ -85,7 +81,7 @@ layoutTest("select-via-label and in an optgroup", async () => {
   expect(log).toEqual(events("s", "b"));
 });
 
-layoutTest("select-missing, disabled option, disabled or hidden select: timeout", async () => {
+test("select-missing, disabled option, disabled or hidden select: timeout", async () => {
   for (const html of [
     "<select id=s><option value=a>A</option></select>",
     "<select id=s><option value=a>A</option><option value=zz disabled>B</option></select>",
@@ -102,7 +98,7 @@ layoutTest("select-missing, disabled option, disabled or hidden select: timeout"
   }
 });
 
-layoutTest("select-label-whitespace and an aria-disabled option", async () => {
+test("select-label-whitespace and an aria-disabled option", async () => {
   // Playwright matches labels with white space normalized.
   setUp(
     '<select id=s><option value=a>A</option><option value=b label="Foo  Bar">x</option></select>'
@@ -119,7 +115,7 @@ layoutTest("select-label-whitespace and an aria-disabled option", async () => {
   expect([log, selected("s")]).toEqual([[], "a"]);
 });
 
-layoutTest("select-not-select", async () => {
+test("select-not-select", async () => {
   setUp("<input id=s>");
   await expect(userEvent.selectOptions(page.getByRole("textbox"), "a")).rejects.toThrow(
     "Element is not a <select> element"

@@ -1076,14 +1076,7 @@ fn control_disabled(store: &DocumentStore, id: NodeId) -> Option<bool> {
     if !is_disableable_control(store, id, element) {
         return None;
     }
-    #[cfg(feature = "stylo")]
-    {
-        Some(crate::stylo::forms::is_disabled(store, id))
-    }
-    #[cfg(not(feature = "stylo"))]
-    {
-        Some(element.attributes.contains_key("disabled"))
-    }
+    Some(crate::stylo::forms::is_disabled(store, id))
 }
 
 /// The value of the attribute an attribute selector names. Chromium

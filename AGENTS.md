@@ -24,19 +24,6 @@ pnpm -w pack:js:check
 pnpm -w test:consumer
 ```
 
-The default build includes layout (the `layout` Cargo feature), so the gate runs the
-layout tests. CI also runs the package tests on a binding without layout; for a change to
-that path, run them locally the same way:
-
-```sh
-(cd packages/native-core && pnpm exec napi build --platform --no-default-features --features stylo)
-pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' test
-```
-
-That leaves a debug binding without layout in `packages/native-core`; rebuild with
-`build:native` before WPT or timing. Quote `'./packages/*'` when running it through
-`eval` or a loop, or the shell expands it.
-
 For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` (also in the full gate) are the gate: they check
 Markdown formatting and the docs' relative links and heading anchors without rebuilding the
 native binding.
@@ -47,12 +34,10 @@ The workspace configuration files are `package.json`, `pnpm-lock.yaml`,
 `native-core-release` and `native-core-package` jobs in `ci.yml` run:
 
 ```sh
-cargo test -p native_dom_native_core --no-default-features --features stylo
 cargo clippy -p native_dom_native_core -- -D warnings
-cargo clippy -p native_dom_native_core --no-default-features --features stylo -- -D warnings
 (cd packages/native-core && pnpm exec napi build --platform --release)
 pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
-pnpm --filter @native-dom/native-core test    # cargo test with the default features
+pnpm --filter @native-dom/native-core test    # cargo test
 pnpm --filter @native-dom/native-core build   # the default build, as native-core-package uses
 pnpm --filter @native-dom/native-core typecheck:dts
 pnpm --filter @native-dom/native-core pack --dry-run
@@ -159,8 +144,6 @@ Builds and bindings:
 - `pnpm -w test` builds the runtime and Vitest package before running the workspace tests.
   The Jest tests import the built runtime and the WPT worker imports the built Vitest
   internal entry point.
-- A binding built with `--no-default-features` has no layout, so `runtime-layout.test.ts`
-  then skips its tests silently.
 - `pnpm -w release:packages:pack` leaves a debug `.node` in `packages/native-core`;
   rebuild with `build:native` before WPT or timing.
 - A napi build in progress leaves `.napi-rs-*` temporary files that break `git add -A`;

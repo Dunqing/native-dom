@@ -62,8 +62,6 @@ cargo test -p native_dom_native_core
 pnpm --filter @native-dom/native-core test:binding
 ```
 
-The default build, like the published bindings, includes layout (the `layout` Cargo
-feature). `--no-default-features --features stylo` builds a binding without it.
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace whatever binding is in
 `packages/native-core`, so rebuild the one you need before timing or running WPT.
 

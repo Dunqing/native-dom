@@ -2,10 +2,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-// Needs a binding built with the `layout` feature; without it boxes have no size.
-const hasLayout = () => document.documentElement.getBoundingClientRect().width > 0;
-const layoutTest = test.skipIf(!hasLayout());
-
 const name = (target: EventTarget | null) =>
   target instanceof Element ? target.id || target.localName : String(target);
 
@@ -23,7 +19,7 @@ function record(types: string[], elements: Element[]) {
   return log;
 }
 
-layoutTest("a click after a hover leaves the hovered element first", async () => {
+test("a click after a hover leaves the hovered element first", async () => {
   document.body.innerHTML = `<button id=a>A</button><button id=b>B</button>`;
   const [a, b] = document.querySelectorAll("button");
   await page.getByRole("button", { name: "A" }).hover();
@@ -53,7 +49,7 @@ layoutTest("a click after a hover leaves the hovered element first", async () =>
   ]);
 });
 
-layoutTest("click, dblClick and tripleClick send Chromium's click counts", async () => {
+test("click, dblClick and tripleClick send Chromium's click counts", async () => {
   document.body.innerHTML = `<button>B</button>`;
   const button = document.querySelector("button")!;
   const log: string[] = [];
@@ -96,7 +92,7 @@ layoutTest("click, dblClick and tripleClick send Chromium's click counts", async
   ]);
 });
 
-layoutTest("clicks carry the held modifiers and activate controls", async () => {
+test("clicks carry the held modifiers and activate controls", async () => {
   document.body.innerHTML = `<label for=box>Check</label><input id=box type=checkbox><input id=text value=abc>`;
   const checkbox = document.querySelector<HTMLInputElement>("input[type=checkbox]")!;
   const label = document.querySelector("label")!;
@@ -119,7 +115,7 @@ layoutTest("clicks carry the held modifiers and activate controls", async () => 
   expect([text.selectionStart, text.selectionEnd]).toEqual([3, 3]);
 });
 
-layoutTest("a click on an SVG icon inside a submit button submits its form", async () => {
+test("a click on an SVG icon inside a submit button submits its form", async () => {
   // Chromium 158 hit-tests the icon and activates the button around it.
   document.body.innerHTML = `<form><button id=send><svg id=icon width=24 height=24><rect width=24 height=24></rect></svg></button></form>`;
   const icon = document.getElementById("icon")!;
@@ -135,7 +131,7 @@ layoutTest("a click on an SVG icon inside a submit button submits its form", asy
   expect(submitters).toEqual(["send"]);
 });
 
-layoutTest("a right click sends contextmenu after mousedown and auxclick", async () => {
+test("a right click sends contextmenu after mousedown and auxclick", async () => {
   document.body.innerHTML = `<button>B</button>`;
   const button = document.querySelector("button")!;
   const log: string[] = [];
@@ -146,7 +142,7 @@ layoutTest("a right click sends contextmenu after mousedown and auxclick", async
   expect(log).toEqual(["mousedown2", "contextmenu2", "mouseup2", "auxclick2"]);
 });
 
-layoutTest("actions time out on elements that can't receive them", async () => {
+test("actions time out on elements that can't receive them", async () => {
   document.body.innerHTML = `<button id=none style="display: none">None</button>
     <button id=hidden style="visibility: hidden">Hidden</button>
     <button id=under style="width: 100px; height: 40px">Under</button>
@@ -161,7 +157,7 @@ layoutTest("actions time out on elements that can't receive them", async () => {
   expect(hits).toEqual([]);
 });
 
-layoutTest("inert elements aren't hit, and an empty contenteditable can be filled", async () => {
+test("inert elements aren't hit, and an empty contenteditable can be filled", async () => {
   document.body.innerHTML = `<div inert><button id=inert>Inert</button></div>
     <button id=under style="width: 100px; height: 40px">Under</button>
     <div inert style="position: fixed; inset: 0"></div>
@@ -183,7 +179,7 @@ layoutTest("inert elements aren't hit, and an empty contenteditable can be fille
   expect(ce.textContent).toBe("hi");
 });
 
-layoutTest("actions wait for the located element to become enabled", async () => {
+test("actions wait for the located element to become enabled", async () => {
   document.body.innerHTML = `<button disabled>Later</button><input disabled>
     <button disabled><span>Inner</span></button>`;
   const [later, inner] = [...document.querySelectorAll("button")];
@@ -221,7 +217,7 @@ layoutTest("actions wait for the located element to become enabled", async () =>
   expect(clicks).toEqual(["later"]);
 });
 
-layoutTest("fill and selectOptions wait for the element to be visible", async () => {
+test("fill and selectOptions wait for the element to be visible", async () => {
   document.body.innerHTML = `<input style="display: none"><select style="display: none"><option>a</option><option>b</option></select>`;
   const input = document.querySelector("input")!;
   const select = document.querySelector("select")!;
@@ -237,36 +233,30 @@ layoutTest("fill and selectOptions wait for the element to be visible", async ()
   expect([input.value, select.value]).toEqual(["y", "b"]);
 });
 
-layoutTest(
-  "a click moves the mouse once, and repeated presses select a word, then the line",
-  async () => {
-    document.body.innerHTML = `<button>B</button><input value="12/25/2025">`;
-    const moves: string[] = [];
-    document.addEventListener("mousemove", (event) => moves.push(name(event.target)));
-    await page.getByRole("button").click();
-    await page.getByRole("button").dblClick();
-    expect(moves).toEqual(["button", "button"]);
+test("a click moves the mouse once, and repeated presses select a word, then the line", async () => {
+  document.body.innerHTML = `<button>B</button><input value="12/25/2025">`;
+  const moves: string[] = [];
+  document.addEventListener("mousemove", (event) => moves.push(name(event.target)));
+  await page.getByRole("button").click();
+  await page.getByRole("button").dblClick();
+  expect(moves).toEqual(["button", "button"]);
 
-    const input = document.querySelector("input")!;
-    await page.getByRole("textbox").dblClick();
-    expect([input.selectionStart, input.selectionEnd]).toEqual([6, 10]);
-    await page.getByRole("textbox").tripleClick();
-    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
-  }
-);
+  const input = document.querySelector("input")!;
+  await page.getByRole("textbox").dblClick();
+  expect([input.selectionStart, input.selectionEnd]).toEqual([6, 10]);
+  await page.getByRole("textbox").tripleClick();
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 10]);
+});
 
-layoutTest(
-  "a triple click selects an element's text, a click collapses the selection",
-  async () => {
-    document.body.innerHTML = `<div id=copy>123-456 abc</div>`;
-    await page.getByText("123-456 abc").tripleClick();
-    expect(getSelection()!.toString().trim()).toBe("123-456 abc");
-    await page.getByText("123-456 abc").click();
-    expect(getSelection()!.isCollapsed).toBe(true);
-  }
-);
+test("a triple click selects an element's text, a click collapses the selection", async () => {
+  document.body.innerHTML = `<div id=copy>123-456 abc</div>`;
+  await page.getByText("123-456 abc").tripleClick();
+  expect(getSelection()!.toString().trim()).toBe("123-456 abc");
+  await page.getByText("123-456 abc").click();
+  expect(getSelection()!.isCollapsed).toBe(true);
+});
 
-layoutTest("actions scroll the element into view first", async () => {
+test("actions scroll the element into view first", async () => {
   document.body.innerHTML = `<div style="height: 2000px"></div><button>Below</button><div style="height: 2000px"></div>`;
   const clicks: string[] = [];
   document.querySelector("button")!.addEventListener("click", () => clicks.push("below"));
@@ -277,7 +267,7 @@ layoutTest("actions scroll the element into view first", async () => {
   scrollTo(0, 0);
 });
 
-layoutTest("click at a position, as Playwright's position option", async () => {
+test("click at a position, as Playwright's position option", async () => {
   document.body.innerHTML = `<button style="margin: 20px; width: 100px; height: 40px">B</button>`;
   const button = document.querySelector("button")!;
   const rect = button.getBoundingClientRect();
@@ -291,7 +281,7 @@ layoutTest("click at a position, as Playwright's position option", async () => {
 });
 
 // These go through a locator built on @vitest/browser/locators' public Locator (commands.ts).
-layoutTest("element actions act on the element they are given", async () => {
+test("element actions act on the element they are given", async () => {
   document.body.innerHTML = `<button id=save>Save</button><input id=name><select id=pick><option>a</option><option>b</option></select>`;
   const button = document.querySelector("button")!;
   const input = document.querySelector("input")!;
@@ -348,7 +338,7 @@ test("an element detached before the action is called fails at once, as in Chrom
   expect(() => userEvent.click(button)).toThrow(TypeError);
 });
 
-layoutTest("moves carry movementX/Y from the previous move, in whole pixels", async () => {
+test("moves carry movementX/Y from the previous move, in whole pixels", async () => {
   document.body.innerHTML = `<button id=a style="margin-left:10.6px">A</button><button id=b style="margin:3px 0 0 41px">B</button>`;
   const [a, b] = document.querySelectorAll("button");
   await page.getByRole("button", { name: "A" }).hover();
@@ -378,7 +368,7 @@ layoutTest("moves carry movementX/Y from the previous move, in whole pixels", as
 
 // As in Chromium, actions wait while the pointer is locked: the root element intercepts
 // Playwright's hit check. Forced ones go to the lock element at the position the lock froze.
-layoutTest("while the pointer is locked, only forced input goes, to the lock element", async () => {
+test("while the pointer is locked, only forced input goes, to the lock element", async () => {
   document.body.innerHTML = `<button id=a>A</button><button id=b>B</button><div id=lock></div>`;
   const lock = document.getElementById("lock")!;
   let last: MouseEvent | undefined;
