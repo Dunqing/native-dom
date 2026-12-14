@@ -128,6 +128,13 @@ accounts for `container-type`, keeping an auto height from growing with
 children that use `cqh`. Servo recascades descendants on changes of container
 type, display and writing mode because it lacks Gecko’s container update step.
 
+Initial styles calculated before layout are provisional. When a container
+restyle revisits a new element that specifies transitions, it must not
+transition from the viewport fallback. Subsequent resizes can transition
+from the rendered size. Table boxes are ineligible for size containment.
+Form controls keep their intrinsic dimensions where Chromium sizes them
+independently of content.
+
 ## `pointer-events`
 
 Stylo's Servo build parses only `auto` and `none`. Chromium accepts the SVG

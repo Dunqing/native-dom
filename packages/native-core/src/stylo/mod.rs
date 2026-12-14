@@ -52,6 +52,21 @@ use style::servo_arc::Arc;
 use style::stylesheets::Stylesheet;
 use traversal::RecalcStyle;
 
+/// Tables, internal table boxes and non-atomic inlines cannot provide size
+/// containment, either to layout or to descendants resolving container units.
+pub(crate) fn supports_size_containment(display: &style::values::specified::Display) -> bool {
+    use style::values::specified::box_::DisplayInside;
+    !display.is_inline_flow()
+        && matches!(
+            display.inside(),
+            DisplayInside::Flow
+                | DisplayInside::FlowRoot
+                | DisplayInside::Flex
+                | DisplayInside::Grid
+                | DisplayInside::GridLanes
+        )
+}
+
 struct Synced {
     added: Vec<NodeId>,
     /// An attribute that descendants' styles or states read changed (lang, dir,

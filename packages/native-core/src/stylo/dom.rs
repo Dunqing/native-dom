@@ -215,6 +215,8 @@ pub(crate) struct Shared {
     pub(crate) containers: std::cell::RefCell<
         rustc_hash::FxHashMap<NodeId, euclid::default::Size2D<Option<app_units::Au>>>,
     >,
+    /// Newly styled elements with transitions during this container layout.
+    pub(crate) entering: std::cell::RefCell<rustc_hash::FxHashSet<NodeId>>,
     pub(crate) store: Cell<*const DocumentStore>,
     pub(crate) nodes: Cell<*const Vec<Option<Box<Entry>>>>,
     pub(crate) shadow: Cell<*const ShadowState>,
@@ -325,7 +327,7 @@ impl std::fmt::Debug for SN<'_> {
 }
 
 impl<'a> SN<'a> {
-    fn shared(&self) -> &'a Shared {
+    pub(super) fn shared(&self) -> &'a Shared {
         unsafe { &*self.0.shared }
     }
     pub(crate) fn store(&self) -> &'a DocumentStore {
@@ -1054,19 +1056,7 @@ impl<'a> TElement for SN<'a> {
         &self,
         display: &style::values::specified::Display,
     ) -> euclid::default::Size2D<Option<app_units::Au>> {
-        use style::values::specified::box_::DisplayInside;
-        // Tables, internal table boxes and non-atomic inlines do not provide
-        // size containment. Missing axes keep looking further up the tree.
-        if display.is_inline_flow()
-            || !matches!(
-                display.inside(),
-                DisplayInside::Flow
-                    | DisplayInside::FlowRoot
-                    | DisplayInside::Flex
-                    | DisplayInside::Grid
-                    | DisplayInside::GridLanes
-            )
-        {
+        if !super::supports_size_containment(display) {
             return Default::default();
         }
         // Layout consumes computed styles. Never re-enter it from the cascade.

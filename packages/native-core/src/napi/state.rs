@@ -292,9 +292,8 @@ impl NativeDocument {
             .map(decode_node_id)
             .collect::<Result<Vec<_>>>()?;
         let mut out = Vec::new();
-        if let Some(engine) = self.stylo.as_mut() {
-            engine.flush(&mut self.store, version);
-            let engine = &*engine;
+        self.flush_rendering(version, false);
+        if let Some(engine) = self.stylo.as_ref() {
             self.store
                 .focus_scope_candidates(&roots, |id| engine.scrolls_by_user(id), &mut out);
             return Ok(out.into_iter().map(encode_node_id).collect());

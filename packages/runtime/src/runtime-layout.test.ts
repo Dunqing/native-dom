@@ -82,6 +82,43 @@ describe("native layout", () => {
     expect(lengths()).toEqual([800, 600, 800, 600, 600, 800]);
   });
 
+  it("starts transitions from a rendered container length, never its provisional fallback", () => {
+    const window = page(
+      "#rail { container-type: inline-size; width: 300px } #thumb { margin-left: 10cqw; transition: margin-left 10s linear }",
+      "<div id=rail><div id=thumb></div></div>"
+    );
+    const rail = window.document.getElementById("rail") as HTMLElement;
+    const thumb = window.document.getElementById("thumb") as HTMLElement;
+    const margin = () => window.getComputedStyle(thumb).getPropertyValue("margin-left");
+    expect(margin()).toBe("30px");
+    expect(thumb.getAnimations()).toHaveLength(0);
+    rail.style.width = "500px";
+    expect(margin()).toBe("30px");
+    expect(thumb.getAnimations()).toHaveLength(1);
+    window.close();
+  });
+
+  it("keeps table geometry and intrinsic control sizes under container-type", () => {
+    const window = page(
+      "#table { display: table } #row { display: table-row } #cell { display: table-cell; width: 50px; height: 50px }",
+      "<div id=table><div id=row><div id=cell>Hello</div></div></div><input><textarea></textarea><select><option>test</option></select><input type=range><input type=file>"
+    );
+    const children = Array.from(window.document.body.children) as HTMLElement[];
+    const sizes = (type: string) => {
+      for (const child of children) child.style.setProperty("container-type", type);
+      return children.map((child) => [child.offsetWidth, child.offsetHeight]);
+    };
+    const initial = sizes("normal");
+    expect(initial[0]).toEqual([50, 50]);
+    expect(sizes("inline-size")).toEqual(initial);
+    expect(sizes("size")).toEqual([
+      ...initial.slice(0, 3),
+      [22, initial[3]![1]],
+      [initial[4]![0], 0],
+      [initial[5]![0], 0]
+    ]);
+  });
+
   it("refreshes the block axis through an unchanged inline-size container", () => {
     const window = page(
       `#outer, #middle { container-type: size; height: 600px }

@@ -823,7 +823,16 @@ fn intrinsic_size(
             text_width,
             rows: 0.0,
         } => Size {
-            width: text_width.ceil() + 20.0,
+            // A size-contained menu still has its arrow and inner padding.
+            width: if style
+                .get_box()
+                .container_type
+                .intersects(style::values::specified::box_::ContainerType::SIZE)
+            {
+                20.0
+            } else {
+                text_width.ceil() + 20.0
+            },
             height: font.content_height() + 2.0,
         },
         // Chromium's list box: the widest option with the options' 2px inline padding

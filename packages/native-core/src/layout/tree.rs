@@ -487,17 +487,26 @@ fn size_containment(tree: &LayoutPass<'_>, node: NodeId, mut inputs: LayoutInput
     let mut contain = box_style.contain;
     // Servo does not fold container-type into effective containment. The
     // child dimensions may themselves depend on this box via cq units.
-    if box_style.container_type.intersects(ContainerType::SIZE) {
-        contain.insert(Contain::INLINE_SIZE | Contain::BLOCK_SIZE);
-    } else if box_style
-        .container_type
-        .intersects(ContainerType::INLINE_SIZE)
+    if box_style.container_type.is_size_container_type()
+        && crate::stylo::supports_size_containment(box_style.get_display())
     {
-        contain.insert(if computed.writing_mode.is_horizontal() {
+        use super::Replaced;
+        let mut axes = if box_style.container_type.intersects(ContainerType::SIZE) {
+            Contain::INLINE_SIZE | Contain::BLOCK_SIZE
+        } else if computed.writing_mode.is_horizontal() {
             Contain::INLINE_SIZE
         } else {
             Contain::BLOCK_SIZE
-        });
+        };
+        // Chromium retains intrinsic control dimensions independent of content.
+        match tree.lbox(node).replaced() {
+            Some(
+                Replaced::TextField { .. } | Replaced::TextArea { .. } | Replaced::Select { .. },
+            ) => axes = Contain::empty(),
+            Some(Replaced::Range | Replaced::File { .. }) => axes.remove(Contain::INLINE_SIZE),
+            _ => {}
+        }
+        contain.insert(axes);
     }
     if !contain.intersects(Contain::INLINE_SIZE | Contain::BLOCK_SIZE) {
         return inputs;

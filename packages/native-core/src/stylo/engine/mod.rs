@@ -267,6 +267,7 @@ impl StyleEngine {
         Self {
             shared: Box::new(Shared {
                 containers: Default::default(),
+                entering: Default::default(),
                 store: std::cell::Cell::new(std::ptr::null()),
                 nodes: std::cell::Cell::new(std::ptr::null()),
                 shadow: std::cell::Cell::new(std::ptr::null()),
@@ -546,6 +547,10 @@ impl StyleEngine {
         self.shadow_sheets_changed.push(root);
         self.cascade_dirty = true;
         self.rules_changed = true;
+    }
+
+    pub(crate) fn finish_container_layout(&mut self) {
+        self.shared.entering.get_mut().clear();
     }
 
     pub(crate) fn queried_container_count(&mut self) -> usize {
@@ -877,6 +882,7 @@ impl StyleEngine {
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {
                 let traversal = RecalcStyle {
+                    has_provisional_styles: !self.shared.entering.borrow().is_empty(),
                     starting_style: self.sheet_capabilities
                         & crate::document::link_mirror::SHEET_CAP_STARTING_STYLE
                         != 0,

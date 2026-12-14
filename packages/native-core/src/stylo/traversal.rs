@@ -19,6 +19,7 @@ pub(super) struct RecalcStyle<'a> {
     /// Marks the elements this traversal has visited (`StyNode::traversed`).
     pub(super) stamp: u32,
     pub(super) starting_style: bool,
+    pub(super) has_provisional_styles: bool,
 }
 
 impl RecalcStyle<'_> {
@@ -150,10 +151,25 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
             {
                 self.offer_siblings(context, el);
             }
-            let entering =
-                self.starting_style && (!data.has_styles() || data.styles.is_display_none());
+            // A newly styled element has no rendered before-change style. Its
+            // provisional viewport fallback must not start a transition when
+            // this same layout supplies the actual container size.
+            let entering = !data.has_styles() || data.styles.is_display_none();
+            if self.has_provisional_styles
+                && !entering
+                && !el.may_have_animations()
+                && el.shared().entering.borrow().contains(&el.0.id)
+            {
+                data.styles = Default::default();
+            }
             recalc_style_at(self, context, el, &mut data, note_child);
-            if entering {
+            if entering
+                && !el.shared().containers.borrow().is_empty()
+                && data.styles.primary().get_ui().specifies_transitions()
+            {
+                el.shared().entering.borrow_mut().insert(el.0.id);
+            }
+            if entering && self.starting_style {
                 Self::start_transitions(context, el, &mut data);
             }
             unsafe { el.unset_dirty_descendants() };

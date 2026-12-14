@@ -387,6 +387,9 @@ impl NativeDocument {
                 layout.update(&self.store, styles, version, viewport);
             }
         }
+        if containers != 0 {
+            styles.finish_container_layout();
+        }
         true
     }
 }

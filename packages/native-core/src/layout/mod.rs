@@ -928,14 +928,22 @@ impl LayoutEngine {
         &self,
         id: NodeId,
     ) -> Option<euclid::default::Size2D<Option<app_units::Au>>> {
+        use style::values::specified::box_::ContainerType;
         let b = &self.boxes[self.box_of(id)? as usize];
-        if b.kind == Kind::Span || !b.style.get_box().container_type.is_size_container_type() {
+        let style = b.style.get_box();
+        if b.kind == Kind::Span
+            || !style.container_type.is_size_container_type()
+            || !crate::stylo::supports_size_containment(style.get_display())
+        {
             return None;
         }
+        // A change on an ineligible axis cannot affect the resolved units.
+        let both = style.container_type.intersects(ContainerType::SIZE);
+        let horizontal = b.style.writing_mode.is_horizontal();
         let size = b.layout.content_box_size();
         Some(euclid::default::Size2D::new(
-            Some(app_units::Au::from_f32_px(size.width)),
-            Some(app_units::Au::from_f32_px(size.height)),
+            (both || horizontal).then(|| app_units::Au::from_f32_px(size.width)),
+            (both || !horizontal).then(|| app_units::Au::from_f32_px(size.height)),
         ))
     }
 
