@@ -813,7 +813,7 @@ fn cancel_unrendered(set: &mut ElementAnimationSet, marks: &AnimationMarks, key:
     set.animations.retain(|animation| {
         let mark = marks.get(key, &animation.name);
         let ended = mark.is_some_and(|mark| mark.ended.is_some());
-        !ended && !(animation.is_new && mark.is_none())
+        !(ended || animation.is_new && mark.is_none())
     });
     set.transitions.retain(|transition| !transition.is_new);
     set.cancel_all_animations();

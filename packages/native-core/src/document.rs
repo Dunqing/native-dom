@@ -1543,14 +1543,12 @@ impl DocumentStore {
                         has_contenteditable = true;
                     } else if name == "checked" {
                         checked = true;
-                    } else {
-                        if !self.may_animate
-                            && !animates
-                            && name == "style"
-                            && link_mirror::inline_style_may_animate(value)
-                        {
-                            animates = true;
-                        }
+                    } else if !self.may_animate
+                        && !animates
+                        && name == "style"
+                        && link_mirror::inline_style_may_animate(value)
+                    {
+                        animates = true;
                     }
                 }
                 if added_handlers != 0 {
