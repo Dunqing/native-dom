@@ -110,6 +110,12 @@ Chromium in the runtime), so a Firefox profile can be added later; see
 
 Runtime hot-path code follows the rules in `docs/design/performance.md`.
 
+When changing runtime initialization or Vitest globals, review
+[per-file setup allocations](docs/design/performance.md#per-file-setup-allocations).
+Managed workers repeat this work in every realm. Check for unnecessary descriptor
+lookups, temporary tables and iterator results in large loops. Compare the
+`import-runtime` and `env-setup` counters before changing a loop for performance.
+
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in
 `packages/native-core` (the first two with a debug build, the last with a release build).
 Before timing anything, rebuild the release binding with

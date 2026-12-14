@@ -367,7 +367,8 @@ cache five times, damages and swaps cache files, and starts concurrent writers.
 
 ## Runtime load
 
-Every test file loads the runtime in a fresh worker, so its top level is per-file cost
+Isolated workers load the runtime per file. Managed workers reuse the process but
+evaluate the runtime in a fresh realm per file. In both cases the top level is per-file cost
 (about 13-15 ms of a 30 ms import on 50c5d3e, release binding). Most of it defines
 observable members: classes are exports and window globals, and their prototypes'
 own keys can be read as soon as the class can, so they can't be built on first use.
@@ -406,12 +407,36 @@ keeps out instead:
   and the top level by about 0.6 ms (t545, against 59b7b5d, release binding with
   layout); creating and using one element of each tag afterwards allocates no more.
   Own keys, their order and descriptors are the same either way.
-- **Temporary descriptors during setup.** HTML forwarders go on their prototypes
-  directly. Each SVG constant uses one descriptor for the constructor and prototype.
-  Both targets receive their own properties. Window setup checks the lazy host
-  property table before asking for a descriptor and uses `forEach` on the large
-  global key lists. In fresh realms V8 still allocates iterator results in these loops.
-  The getters and setters themselves remain local to the realm.
+
+### Per-file setup allocations
+
+Look for work repeated across hundreds of keys during startup, before V8 has
+optimized the loop. Commit `0232f4362` illustrates three ways to reduce that work.
+
+- **Filter before inspecting descriptors.** In `isUntouchedHostGlobal`, check
+  the lazy host property table first. Only matching names need a descriptor
+  lookup to verify the getter. Reading the property itself can load a module.
+- **Avoid temporary tables.** Install HTML forwarders directly. For each SVG
+  constant, pass one descriptor to both `defineProperty` calls. Preserve key order,
+  descriptor flags and aliases. Keep prototypes and accessor functions local to
+  each realm so a test can patch them without affecting another file.
+- **Measure the specific loop.** In `populateWindowGlobals`, profiling showed
+  that `for...of` allocated iterator results when walking large arrays and sets.
+  These loops visit every key, so `forEach` worked here. Keep early exits and
+  custom iterator behavior when other loops depend on them.
+
+Run the [measurement screen](#measurement-screen) against two built checkouts.
+For a quick check, set `BASE` to the parent checkout and run this command from the candidate.
+
+```sh
+pnpm --filter @native-dom/bench screen -- --sides="base=$BASE,head=$PWD" --probes=import-runtime,env-setup --runs=3
+```
+
+On Linux x64 with Node 26.15.0, the combined changes against `cb172b848`
+reduced `import-runtime/jsAllocatedBytes` by 2.9% and `env-setup/jsBytesPerFile`
+by 16.0%. Check retained bytes separately. The setup retention change was
+within measurement spread, and Preact and Base UI Solid utilities runs did
+not establish a consistent reduction in peak process memory.
 
 ## Garbage collection
 
