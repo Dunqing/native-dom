@@ -54,6 +54,9 @@
   "dependencies": {
     "@native-dom/native-core": "workspace:^"
   },
+  "optionalDependencies": {
+    "@napi-rs/canvas": "catalog:"
+  },
   "devDependencies": {
     "vitest": "catalog:"
   }

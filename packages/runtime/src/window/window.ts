@@ -372,6 +372,7 @@ import {
   MediaStream,
   MediaStreamTrack,
   OffscreenCanvas,
+  Path2D,
   SVGAElement,
   SVGAnimateElement,
   SVGAnimateMotionElement,
@@ -948,6 +949,7 @@ export class Window extends EventTarget {
   readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
   readonly ImageBitmap = ImageBitmap;
   readonly OffscreenCanvas = OffscreenCanvas;
+  readonly Path2D = Path2D;
   readonly RemotePlayback = RemotePlayback;
   readonly TimeRanges = TimeRanges;
   readonly TextTrack = TextTrack;

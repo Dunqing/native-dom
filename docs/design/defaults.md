@@ -598,6 +598,32 @@ contexts from `getContext` are instances of it and subclasses work; calling it w
 read its recorded draw calls (`__getDrawCalls`) stay known failures, as in Chromium. Windows
 the runtime makes for frames keep the runtime's class.
 
+## Canvas bitmaps
+
+A 2D context keeps its native-dom identity and owns a private Skia drawing surface.
+The runtime loads the optional `@napi-rs/canvas` package through Node on first use.
+Creating a window, a canvas element or a 2D context alone leaves the addon unloaded.
+The package manager still downloads a platform binary on supported hosts. The
+first drawing operation can be expensive even for simple shapes. Loading the
+package initializes system fonts. A worker shares the addon and its font cache
+across realms. Each realm owns its DOM prototypes
+and wraps paths, paints, image data, matrices and text metrics locally.
+
+Setting a canvas dimension, even to the same value, discards the bitmap, drawing
+state and saved states. The attribute change step covers both reflected properties
+and direct attribute changes. The next operation creates a surface of the new size.
+The context keeps the same element. Nothing registers the canvas in a worker-wide
+list. Discarded surfaces become collectible when their last reference goes away.
+This does not guarantee that the allocator returns memory to the OS immediately.
+
+The adapter bounds each native surface and pixel read to 65,535 per side and
+67,108,864 pixels (256 MiB for RGBA8). This is a runtime resource limit.
+An oversized surface has no backing pixels. An oversized read throws a RangeError.
+On platforms without the optional binding the runtime preserves the previous
+non-painting behavior. Pixel tests require a supported platform and optional
+dependencies. The benchmark installer includes those dependencies and supplies
+the checkout's own native-core binary separately.
+
 ## The global of shared interfaces
 
 Every window shares the runtime's interface objects, where a browser makes them per

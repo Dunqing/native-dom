@@ -2749,7 +2749,7 @@ const lowercaseAttributeNames = new Set<string>();
 // Packed metadata in `validLowercaseAttributeNames` (always fits 31-bit V8 SMI):
 // bits 16..23: 8-bit attribute-name Bloom bit (shifted left by 8 to align with FLAGS_SLOT bits 24..31)
 // bit 1: ATTR_META_SPECIAL_SET (id, name, sandbox, style, xml*)
-// bit 2: ATTR_META_HAS_CHANGE_STEP (src, srcset, sizes, crossorigin, referrerpolicy, loading, style, hidden, open, class, id, selected)
+// bit 2: ATTR_META_HAS_CHANGE_STEP (src, srcset, sizes, crossorigin, referrerpolicy, loading, style, hidden, open, class, id, selected, width, height)
 // bit 3: ATTR_META_IS_ARIA (aria-*)
 // bit 4: ATTR_META_DATA_OR_ARIA (data-*, aria-*, role, tabindex: never in alwaysStyleRelevantAttributes)
 const ATTR_BLOOM_SHIFTED_MASK = 0x00ff0000;
@@ -2794,7 +2794,9 @@ function computeAttrNameMeta(name: string): number {
     name === "open" ||
     name === "class" ||
     name === "id" ||
-    name === "selected"
+    name === "selected" ||
+    name === "width" ||
+    name === "height"
   ) {
     meta |= ATTR_META_HAS_CHANGE_STEP;
   } else if (len > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {

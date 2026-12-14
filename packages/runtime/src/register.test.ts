@@ -98,6 +98,7 @@ describe("register", () => {
     expect(globalThis.CanvasPattern).toBe(window.CanvasPattern);
     expect(globalThis.CanvasRenderingContext2D).toBe(window.CanvasRenderingContext2D);
     expect(globalThis.ImageData).toBe(window.ImageData);
+    expect(globalThis.Path2D).toBe(window.Path2D);
     expect(globalThis.TextMetrics).toBe(window.TextMetrics);
     expect(globalThis.FileList).toBe(window.FileList);
     expect(globalThis.UIEvent).toBe(window.UIEvent);

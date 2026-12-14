@@ -57,3 +57,10 @@ export function removeAttributeOf(element: object, name: string): void {
 export function setAttributeOf(element: object, name: string, value: string): void {
   setAttribute.call(element, name, value);
 }
+
+// The DOM core loads before its HTML subclasses. Capture the canvas's private
+// reset step here so attribute changes need no public or overridable hook.
+export let resetCanvasBitmap: (element: object) => void;
+export function captureCanvasReset(reset: typeof resetCanvasBitmap): void {
+  resetCanvasBitmap = reset;
+}

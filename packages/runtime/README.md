@@ -31,6 +31,15 @@ window.close();
 [`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md#native-domruntime-new-windowoptions).
 `close()` stops the window's timers and frees its native style and layout state.
 
+## Canvas 2D
+
+`HTMLCanvasElement` and `OffscreenCanvas` support 2D drawing, `Path2D`, pixel
+readback and image encoding through the optional `@napi-rs/canvas` package.
+The runtime loads it on first use. A standard install includes the platform
+binary where available. Without it, drawing has no effect and pixels read as
+transparent black. Canvas-to-canvas drawing is supported. Use Chromium for
+WebGL, drawing decoded HTML images and exact browser font rendering.
+
 ## Main Exports
 
 - `Window`, `Document`, `DOMParser`, `XMLSerializer`, `Selection`, `Range`.

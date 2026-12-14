@@ -559,12 +559,21 @@ only at another size (a breakpoint, or an element placed below the fold) fails a
 in Chromium. Set `browser.viewport`
 to the size the tests expect; `page.viewport()` still resizes the window within a file.
 
+### Canvas 2D
+
+The runtime uses the optional `@napi-rs/canvas` package for 2D drawing, SVG paths,
+pixel readback and encoding. With a normal install on a supported platform no
+test setup is needed. If you omit optional dependencies, canvas methods still
+exist but drawing has no effect. Verify the resulting pixels when testing colors.
+Keep tests that depend on browser-specific text rasterization or image decoding
+in Chromium.
+
 ### Fix: needs a real browser
 
 These throw `NeedsBrowserError` or can't match Chromium, and stay on a real browser:
 
-- Pixels: `page.screenshot()`, `toMatchScreenshot()`, canvas and WebGL output.
-- Exact font metrics: native-dom measures text with built-in tables (Chromium's
+- Pixels: `page.screenshot()`, `toMatchScreenshot()`, WebGL output and pixel-exact browser rendering.
+- Exact font metrics: DOM layout measures text with built-in tables (Chromium's
   advance widths for the Liberation fonts), not the system's fonts, so text widths are
   close to Chromium's but not exact.
 - Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages,
