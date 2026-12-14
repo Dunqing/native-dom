@@ -31,15 +31,11 @@ export interface ElementCreationOptions {
 }
 
 /** Resolve an explicit registry before allocating an element or attaching a root. */
-export function validateRegistry(
-  document: Document,
-  registry: CustomElementRegistry | null,
-  is?: string
-): void {
+export function validateRegistry(document: Document, registry: CustomElementRegistry | null): void {
   if (registry !== null && !(registry instanceof CustomElementRegistry)) {
     throw new TypeError("Expected a CustomElementRegistry or null.");
   }
-  if (is !== undefined || (registry?._document() && registry !== document.customElementRegistry)) {
+  if (registry?._document() && registry !== document.customElementRegistry) {
     throw new DOMException("Incompatible custom element registry.", "NotSupportedError");
   }
 }

@@ -181,3 +181,76 @@ it("keeps a scoped registry associated when a shadow tree moves to another docum
   registry.define("x-moved", Moved);
   expect(root.firstElementChild).toBeInstanceOf(Moved);
 });
+
+it("reads creation options once in Web IDL order even on a cached name", () => {
+  const window = new Window();
+  const { document } = window;
+  const registry = new window.CustomElementRegistry();
+  const calls: string[] = [];
+  const options = {
+    get customElementRegistry() {
+      calls.push("registry");
+      return registry;
+    },
+    get is() {
+      calls.push("is");
+      return undefined;
+    }
+  };
+  document.createElement("div");
+  for (const create of [
+    () => document.createElement("div", options),
+    () => document.createElementNS(html, "div", options),
+    () => document.createElementNS(html, "p:div", options),
+    () => document.createElementNS("http://www.w3.org/2000/svg", "svg", options)
+  ]) {
+    calls.length = 0;
+    expect(create().customElementRegistry).toBe(registry);
+    expect(calls).toEqual(["registry", "is"]);
+  }
+  calls.length = 0;
+  expect(() =>
+    document.createElementNS(html, "div", {
+      get customElementRegistry() {
+        calls.push("registry");
+        return {} as typeof registry;
+      },
+      get is() {
+        calls.push("is");
+        return undefined;
+      }
+    })
+  ).toThrow(TypeError);
+  expect(calls).toEqual(["registry"]);
+});
+
+it("resolves each parent's current registry for repeated HTML names", () => {
+  const window = new Window();
+  const { document } = window;
+  const registry = new window.CustomElementRegistry();
+  class Item extends window.HTMLElement {}
+  registry.define("x-shared", Item);
+  const parent = document.createElement("div", { customElementRegistry: null });
+  const before = document.createElementNS(html, "x-shared", parent);
+  registry.initialize(parent);
+  const after = document.createElementNS(html, "x-shared", parent);
+  expect(before.customElementRegistry).toBeNull();
+  expect(after).toBeInstanceOf(Item);
+  expect(document.createElementNS(html, "x-shared", document.body)).not.toBeInstanceOf(Item);
+});
+
+it("keeps prefixes, reserved names and invalid names out of the shared HTML name cache", () => {
+  const { document } = new Window();
+  document.createElement("p:div");
+  document.createElement("xmlns");
+  const prefixed = document.createElementNS(html, "p:div");
+  expect([prefixed.prefix, prefixed.localName]).toEqual(["p", "div"]);
+  expect(() => document.createElementNS(html, "xmlns")).toThrow(
+    expect.objectContaining({ name: "NamespaceError" })
+  );
+  document._createElementNSUnchecked(html, null, "1bad");
+  expect(() => document.createElementNS(html, "1bad")).toThrow(
+    expect.objectContaining({ name: "InvalidCharacterError" })
+  );
+  expect(document.createElementNS(html, "DIV").localName).toBe("DIV");
+});

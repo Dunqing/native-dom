@@ -30,8 +30,9 @@ export const { parseHtmlDocumentNative } = nativeCore;
 let otherElementNamePattern: RegExp | null = null;
 
 /**
- * Node names of valid, lowercase HTML tag names `createElement` has seen, so a repeated
- * tag skips validation and allocates no uppercase copy. Bounded, as names come from callers.
+ * Uppercase forms of validated lowercase ASCII HTML names shared by createElement and
+ * createElementNS. Exclude colons and xmlns because namespaced creation treats them
+ * specially. Bounded, as names come from callers.
  */
 export const htmlNodeNames = new Map<string, string>();
 

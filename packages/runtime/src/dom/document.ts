@@ -1337,7 +1337,13 @@ export class Document extends Node {
     // Only an ASCII name is its node name in lowercase, which lets the element keep its
     // names on the wrapper (see #createHTMLElement); the cache holds only those.
     const ascii = isAsciiString(normalizedName);
-    if (normalizedName === localName && ascii && htmlNodeNames.size < 512) {
+    if (
+      normalizedName === localName &&
+      ascii &&
+      htmlNodeNames.size < 512 &&
+      normalizedName !== "xmlns" &&
+      !normalizedName.includes(":")
+    ) {
       htmlNodeNames.set(normalizedName, nodeName);
     }
     return this.#createHTMLElement(normalizedName, nodeName, options, ascii);
@@ -1354,9 +1360,15 @@ export class Document extends Node {
     options: ElementCreationOptions | undefined,
     namesOnWrapper: boolean
   ): HTMLElement {
-    const registry = this.#creationRegistry(options);
+    const requested = options?.customElementRegistry;
+    const registry = this.#creationRegistry(requested);
+    const is = creationIsValue(options, requested);
     const id = this._native.createElement(normalizedName);
-    const definition = this.#customElementDefinitionForCreation(normalizedName, options, registry);
+    const hyphenated = normalizedName.includes("-");
+    const definition =
+      hyphenated || is !== undefined
+        ? this.#customElementDefinitionForCreation(normalizedName, is, registry)
+        : undefined;
     if (definition || !namesOnWrapper) {
       // A custom element's constructor can read its names before it has a wrapper.
       this.#namespaces.set(id, HTML_NAMESPACE);
@@ -1365,7 +1377,7 @@ export class Document extends Node {
     if (definition) {
       const element = storeElementIsValue(
         this.#constructCreatedCustomElement(id, nodeName, definition),
-        options?.is
+        is
       ) as HTMLElement;
       markCustomElementCandidateSubtree(element);
       return element;
@@ -1375,11 +1387,11 @@ export class Document extends Node {
     if (namesOnWrapper && this.contentType === "text/html") {
       wrapper._initHtmlNames(normalizedName, nodeName, this._serial);
     }
-    const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
+    const element = storeElementIsValue(wrapper, is) as HTMLElement;
     if (registry !== undefined) {
       setRegistryOverride(element, registry);
     }
-    if (normalizedName.includes("-") || options?.is?.includes("-")) {
+    if (hyphenated || is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
     return element;
@@ -1388,9 +1400,18 @@ export class Document extends Node {
   createElementNS(
     namespaceURI: string | null,
     qualifiedName: string,
-    options: ElementCreationOptions = {}
+    options?: ElementCreationOptions
   ): Element {
     const name = String(qualifiedName);
+    // Cached names are valid in HTML with or without namespace processing.
+    // Still read the creation options on every call, including a parent's registry.
+    if (namespaceURI === HTML_NAMESPACE && this.#contentType === "text/html") {
+      const nodeName = htmlNodeNames.get(name);
+      if (nodeName !== undefined) {
+        if (runtimeStats.enabled) recordOperation("createElementNS");
+        return this.#createHTMLElement(name, nodeName, options, true);
+      }
+    }
     const validated = validateAndExtractElementName(
       namespaceURI === null || namespaceURI === undefined ? null : String(namespaceURI),
       name,
@@ -1413,7 +1434,7 @@ export class Document extends Node {
     namespaceURI: string | null,
     elementPrefix: string | null,
     elementLocalName: string,
-    options: ElementCreationOptions = {}
+    options?: ElementCreationOptions
   ): Element {
     if (runtimeStats.enabled) {
       recordOperation("createElementNS");
@@ -1426,11 +1447,16 @@ export class Document extends Node {
       this.#contentType === "text/html" &&
       LOWERCASE_ASCII_NAME.test(elementLocalName)
     ) {
-      // The element createElement makes for this name (Preact creates every element this
-      // way), with its names on the wrapper rather than in this document's maps.
+      // Unchecked callers can supply parser-created names. Only cache names
+      // that the public namespace and local-name checks would also accept.
+      if (htmlNodeNames.size < 512 && name !== "xmlns" && isValidElementLocalName(name)) {
+        htmlNodeNames.set(name, nodeName);
+      }
       return this.#createHTMLElement(elementLocalName, nodeName, options, true);
     }
-    const registry = this.#creationRegistry(options);
+    const requested = options?.customElementRegistry;
+    const registry = this.#creationRegistry(requested);
+    const is = creationIsValue(options, requested);
     const id = this._native.createElementNS(name, namespaceURI || null);
     // The qualified name keeps the prefix; the local name is the part after it.
     const prefix = elementPrefix;
@@ -1449,7 +1475,7 @@ export class Document extends Node {
       if (runtimeStats.enabled) {
         recordWrapperCreated(nodeName);
       }
-      if (name.includes("-") || options.is?.includes("-")) {
+      if (name.includes("-") || is?.includes("-")) {
         markCustomElementCandidateSubtree(element);
       }
       return element;
@@ -1460,11 +1486,11 @@ export class Document extends Node {
       this.#prefixes.set(id, prefix);
     }
     if (namespaceURI === HTML_NAMESPACE) {
-      const definition = this.#customElementDefinitionForCreation(localName, options, registry);
+      const definition = this.#customElementDefinitionForCreation(localName, is, registry);
       if (definition) {
         const element = storeElementIsValue(
           this.#constructCreatedCustomElement(id, nodeName, definition),
-          options.is
+          is
         ) as HTMLElement;
         markCustomElementCandidateSubtree(element);
         return element;
@@ -1476,8 +1502,8 @@ export class Document extends Node {
           recordWrapperCreated(nodeName);
         }
         if (registry !== undefined) setRegistryOverride(element, registry);
-        storeElementIsValue(element, options.is);
-        if (name.includes("-") || options.is?.includes("-")) {
+        storeElementIsValue(element, is);
+        if (name.includes("-") || is?.includes("-")) {
           markCustomElementCandidateSubtree(element);
         }
         return element;
@@ -1490,9 +1516,9 @@ export class Document extends Node {
     ) as Element;
     if (registry !== undefined) setRegistryOverride(element, registry);
     if (namespaceURI === HTML_NAMESPACE) {
-      storeElementIsValue(element, options.is);
+      storeElementIsValue(element, is);
     }
-    if (name.includes("-") || options.is?.includes("-")) {
+    if (name.includes("-") || is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }
     return element;
@@ -3230,17 +3256,20 @@ export class Document extends Node {
     return this._withoutBrowsingContext ? registryOf(this) : this._associatedWindow.customElements;
   }
 
-  #creationRegistry(options?: ElementCreationOptions): CustomElementRegistry | null | undefined {
-    const registry = options?.customElementRegistry;
+  #creationRegistry(
+    registry: CustomElementRegistry | null | undefined
+  ): CustomElementRegistry | null | undefined {
     if (registry === undefined)
       return this._withoutBrowsingContext ? (this.customElementRegistry ?? undefined) : undefined;
-    validateRegistry(this, registry, options?.is);
-    return registry && registry._document() ? undefined : registry;
+    if (!this._withoutBrowsingContext && registry === this._associatedWindow.customElements)
+      return undefined;
+    validateRegistry(this, registry);
+    return registry;
   }
 
   #customElementDefinitionForCreation(
     localName: string,
-    options: ElementCreationOptions | undefined,
+    is: string | undefined,
     override: CustomElementRegistry | null | undefined
   ): CustomElementDefinition | undefined {
     if (
@@ -3256,8 +3285,8 @@ export class Document extends Node {
       const autonomous = registry._definitionFor(localName);
       if (autonomous && autonomous.extends === undefined) return autonomous;
     }
-    if (options?.is === undefined) return undefined;
-    const definition = registry._definitionFor(options.is);
+    if (is === undefined) return undefined;
+    const definition = registry._definitionFor(is);
     return definition?.extends === localName ? definition : undefined;
   }
 
@@ -4389,3 +4418,18 @@ defineEventHandlerAttributes(Document.prototype, [
 ]);
 
 installNodeMixins(Document.prototype, parentNodeMembers);
+
+// Web IDL reads the dictionary members once in order. The dictionary may
+// itself be a DOM node, and either member may be an observable getter.
+function creationIsValue(
+  options: ElementCreationOptions | undefined,
+  requested: CustomElementRegistry | null | undefined
+): string | undefined {
+  const is = options?.is;
+  if (is === undefined) return undefined;
+  if (requested !== undefined) {
+    throw new DOMException("Incompatible custom element registry.", "NotSupportedError");
+  }
+  if (typeof is === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
+  return String(is);
+}
