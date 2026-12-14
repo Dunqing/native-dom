@@ -10,6 +10,21 @@ use style::selector_parser::PseudoElement;
 use super::cssom::StyloStyleSheet;
 use super::document::NativeDocument;
 
+/// How many of the latest timeline times `stylo_ms` reads back exactly.
+const STYLO_TIMES_KEPT: usize = 16;
+
+/// A timeline time in seconds, as native-core keeps it, in milliseconds: the runtime's
+/// own milliseconds when `stylo_set_animation_time` set it lately, since `ms / 1000 *
+/// 1000` isn't always `ms` (an animation created at `ms` would read a hold time of
+/// 2e-13 ms, not 0), else the product.
+fn stylo_ms(times: &std::collections::VecDeque<(f64, f64)>, seconds: f64) -> f64 {
+    times
+        .iter()
+        .rev()
+        .find(|(kept, _)| *kept == seconds)
+        .map_or(seconds * 1000.0, |(_, ms)| *ms)
+}
+
 /// `CSS.supports(conditionText)` and `CSS.supports(property, value)`, as Stylo's
 /// `@supports` evaluates them.
 #[napi]
@@ -90,7 +105,14 @@ impl NativeDocument {
     /// transitions run on. The next computed-style read or animation tick applies it.
     #[napi]
     pub fn stylo_set_animation_time(&mut self, time: f64) {
-        self.stylo_time = self.stylo_time.max(time / 1000.0);
+        let seconds = time / 1000.0;
+        if seconds > self.stylo_time || self.stylo_times_ms.is_empty() {
+            if self.stylo_times_ms.len() == STYLO_TIMES_KEPT {
+                self.stylo_times_ms.pop_front();
+            }
+            self.stylo_times_ms.push_back((seconds, time));
+        }
+        self.stylo_time = self.stylo_time.max(seconds);
         if let Some(engine) = self.stylo.as_mut() {
             engine.set_time(self.stylo_time);
         }
@@ -246,6 +268,7 @@ impl NativeDocument {
     /// events wait for the next `styloTickAnimations()`.
     #[napi]
     pub fn stylo_css_animations(&mut self) -> Vec<String> {
+        let times = self.stylo_times_ms.clone();
         let Some((engine, store)) = self.flushed_stylo(0.0) else {
             return Vec::new();
         };
@@ -271,7 +294,7 @@ impl NativeDocument {
                     .unwrap_or_default(),
             );
             out.push(item.name);
-            out.push((item.created * 1000.0).to_string());
+            out.push(stylo_ms(&times, item.created).to_string());
             // Stylo keeps delays and durations as f32: go through the f32's shortest
             // form, so 0.1 s reads 100 ms.
             for time in [item.delay, item.duration] {

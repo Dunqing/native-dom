@@ -944,6 +944,24 @@ it("keeps the timeline's time through a frame's callbacks, as Chromium 158", asy
   window.close();
 });
 
+it("starts a CSS animation pending at 0 whatever the timeline's time", () => {
+  // 1001 ms is 1.001 s, which reads back as 1000.9999999999999 ms: the creation time
+  // native-core reports is the timeline's own, or the animation would hold at 1e-13.
+  const window = new Window();
+  const { document } = window;
+  Object.defineProperty(window, "performance", { value: { now: () => 1001 } });
+  document.head.innerHTML =
+    "<style>@keyframes g { to { opacity: 0 } } .on { animation: g 1s }</style>";
+  document.body.innerHTML = "<div class=on></div>";
+  const [animation] = document.body.firstElementChild!.getAnimations();
+  expect([document.timeline.currentTime, animation.pending, animation.currentTime]).toEqual([
+    1001,
+    true,
+    0
+  ]);
+  window.close();
+});
+
 // Web Animations (expected values recorded from Chromium 158).
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
