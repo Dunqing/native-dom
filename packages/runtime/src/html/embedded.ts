@@ -11,8 +11,13 @@ import { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
-import { defineEventHandlerAttributes, Event, trustedEvent } from "../events/event.js";
-import { frameOwners, unfocusedDocuments } from "../html-interaction.js";
+import {
+  defineEventHandlerAttributes,
+  Event,
+  trustedEvent,
+  windowEventTargets
+} from "../events/event.js";
+import { connectFocusedFrame, frameOwners, unfocusedDocuments } from "../html-interaction.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API, NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
@@ -88,6 +93,45 @@ for (const name of [
     name,
     Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, name)!
   );
+}
+
+// The Vitest browser plugin already owns the tester's window. Adopt it on
+// the initial insertion only, so subsequent frame navigations work normally.
+const testerWindows = new WeakMap<HTMLIFrameElement, Window>();
+
+export function prepareTesterFrame(window: Window) {
+  const document = window.document;
+  const view = document.defaultView;
+  if (view !== window) windowEventTargets.set(view, window);
+  unfocusedDocuments.add(document);
+  let frame: HTMLIFrameElement | undefined;
+  let parent: Window | undefined;
+  return {
+    get frame(): HTMLIFrameElement {
+      if (!frame) {
+        parent = new Window({ url: window.location.href });
+        frame = parent.document.createElement("iframe") as HTMLIFrameElement;
+        frame.style.cssText = "position:fixed;inset:0;border:0";
+        testerWindows.set(frame, view);
+        parent.document.body.appendChild(frame);
+      }
+      return frame;
+    },
+    reset() {
+      if (frame) {
+        frameOwners.delete(document);
+        frame = undefined;
+        parent?.close();
+        parent = undefined;
+      }
+      unfocusedDocuments.add(document);
+    },
+    close() {
+      windowEventTargets.delete(view);
+      frameOwners.delete(document);
+      parent?.close();
+    }
+  };
 }
 
 export class HTMLIFrameElement extends HTMLElement {
@@ -216,6 +260,11 @@ export class HTMLIFrameElement extends HTMLElement {
     return frame;
   }
 
+  // Reading contentDocument can create a window or force layout during blur.
+  _focusedDocument(): Document | null {
+    return this.#windowFocused ? (this.#contentWindow?.document ?? null) : null;
+  }
+
   // Chromium moves window focus while the iframe is still the active element, before
   // its own focus or blur. A listener may move focus again, even back into this method.
   _setWindowFocus(focused: boolean, removing = false): void {
@@ -278,6 +327,15 @@ export class HTMLIFrameElement extends HTMLElement {
   _insertionSteps(moved: boolean): void {
     // Only a document with a browsing context gives the frame one (see contentWindow).
     if (moved || this[NODE_DOCUMENT].defaultView === null) {
+      return;
+    }
+    const tester = testerWindows.get(this);
+    if (tester) {
+      testerWindows.delete(this);
+      this.#contentWindow = tester;
+      frameOwners.set(tester.document, this);
+      this.#windowFocused = !unfocusedDocuments.has(tester.document);
+      if (this.#windowFocused) connectFocusedFrame(this);
       return;
     }
     this.#contentWindow = null;

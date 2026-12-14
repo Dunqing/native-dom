@@ -158,6 +158,7 @@ import { DOMMatrix, DOMMatrixReadOnly } from "../layout/dom-matrix.js";
 import { Blob, File } from "../platform/file.js";
 import { History } from "../history.js";
 import {
+  focusWindow,
   notePointerPress,
   noteUserKeyboardInput,
   sequentialFocusNavigation
@@ -1839,7 +1840,9 @@ export class Window extends EventTarget {
     return this.#selection;
   }
 
-  focus(): void {}
+  focus(): void {
+    if (!this.#closed) focusWindow(this.document);
+  }
 
   blur(): void {}
 

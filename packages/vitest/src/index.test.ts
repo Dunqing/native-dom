@@ -557,6 +557,60 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("keeps the plain environment top-level", async () => {
+    const { global, teardown } = await setupEnvironment();
+    try {
+      expect(global.parent).toBe(global);
+      expect(global.top).toBe(global);
+      expect(global.document.hasFocus()).toBe(true);
+    } finally {
+      await teardown();
+    }
+  });
+
+  it("reflects existing tester focus on first parent access and releases parent windows", async () => {
+    const { global, teardown } = await setupEnvironment({
+      "@native-dom/vitest/browser": { testerFrame: true }
+    });
+    let last: WindowProxy | undefined;
+    try {
+      const log: string[] = [];
+      global.addEventListener("focus", () => log.push("focus"));
+      expect(global.document.hasFocus()).toBe(false);
+      global.focus();
+      expect(global.document.hasFocus()).toBe(true);
+      const parent = global.parent;
+      expect(parent.document.activeElement).toBe(global.frameElement);
+      expect(log).toEqual(["focus"]);
+      (global as unknown as Record<symbol, FileReset>)[fileResetKey].end("a.test.ts");
+      expect(parent.closed).toBe(true);
+      expect(global.document.hasFocus()).toBe(false);
+      last = global.parent;
+      expect(last).not.toBe(parent);
+      expect(last.document.activeElement).toBe(last.document.body);
+    } finally {
+      await teardown();
+    }
+    expect(last?.closed).toBe(true);
+    expect(Object.hasOwn(global, "frameElement")).toBe(false);
+  });
+
+  it("enters the tester when an inner frame is focused before the parent is read", async () => {
+    const { global, teardown } = await setupEnvironment({
+      "@native-dom/vitest/browser": { testerFrame: true }
+    });
+    try {
+      const inner = global.document.createElement("iframe");
+      global.document.body.append(inner);
+      inner.contentWindow!.focus();
+      expect(global.document.hasFocus()).toBe(true);
+      expect(global.document.activeElement).toBe(inner);
+      expect(global.parent.document.activeElement).toBe(global.frameElement);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("starts with a standards-mode document", async () => {
     const { global, teardown } = await setupEnvironment();
     try {

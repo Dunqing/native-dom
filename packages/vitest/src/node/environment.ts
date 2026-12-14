@@ -425,7 +425,7 @@ function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
  */
 function browserModeFlag(
   options: unknown,
-  name: "integerTimerIds" | "images" | "inlineScripts"
+  name: "integerTimerIds" | "images" | "inlineScripts" | "testerFrame"
 ): boolean {
   const browser = (options as Record<string, Record<string, unknown> | undefined> | undefined)?.[
     "@native-dom/vitest/browser"
@@ -619,6 +619,8 @@ export const environment: Environment = {
     // The descriptors of the globals setup replaces, which teardown restores.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
     let installed: ReturnType<typeof installWindowGlobals>;
+    const testerFrame = browserModeFlag(options, "testerFrame");
+    let tester: TesterFrame | undefined;
     try {
       profileRecord(profile, "createWindowMs", createWindowStart);
       // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
@@ -631,16 +633,22 @@ export const environment: Environment = {
       installed = installWindowGlobals(global, window, {
         profile,
         originals: globalDescriptors,
-        keysLeftOff: environmentKeysLeftOff
+        keysLeftOff: environmentKeysLeftOff,
+        testerFrame
       });
+      if (testerFrame) {
+        tester = r.prepareTesterFrame(window);
+        installTesterGlobals(global, tester, installed.keys, globalDescriptors);
+      }
       // For `@native-dom/vitest/reset`, which setup files load in every test file.
       captureOriginal(global, fileResetKey, globalDescriptors);
       defineProperty(global, fileResetKey, {
         configurable: true,
-        value: createFileReset(window, document.html, r)
+        value: createFileReset(window, document.html, r, tester)
       });
       installed.keys.add(fileResetKey);
     } catch (error) {
+      tester?.close();
       // Vitest doesn't tear down a setup that threw. A realm's window goes with its file;
       // the worker's stays until the worker exits, as after a teardown.
       if (realm) {
@@ -677,10 +685,14 @@ export const environment: Environment = {
             r.setRuntimeStatsEnabled(false);
           }
         } finally {
-          // The globals go back even when closing the window throws.
-          restoreGlobals(global, keys, globalDescriptors);
-          r.releaseUnforgeableLocation(global);
-          restoreNamedProperties();
+          try {
+            tester?.close();
+          } finally {
+            // The globals go back even when closing either window throws.
+            restoreGlobals(global, keys, globalDescriptors);
+            r.releaseUnforgeableLocation(global);
+            restoreNamedProperties();
+          }
         }
         profileRecord(teardownProfile, "totalMs", teardownStart);
         emitProfile("teardown", teardownProfile, {
@@ -692,6 +704,40 @@ export const environment: Environment = {
 };
 
 export default environment;
+
+type TesterFrame = ReturnType<RealmRuntime["prepareTesterFrame"]>;
+
+function installTesterGlobals(
+  global: object,
+  tester: TesterFrame,
+  keys: Set<string | symbol>,
+  originals: Map<string | symbol, PropertyDescriptor | undefined>
+): void {
+  // populateWindowGlobals already saved top and parent. Like Chromium's
+  // Vitest runner, the tester has a same-origin parent, created on demand.
+  const parent = () => tester.frame.ownerDocument!.defaultView;
+  defineProperty(global, "parent", {
+    configurable: true,
+    enumerable: true,
+    get: parent,
+    set(value: unknown) {
+      defineProperty(global, "parent", {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value
+      });
+    }
+  });
+  defineProperty(global, "top", { configurable: true, enumerable: true, get: parent });
+  captureOriginal(global, "frameElement", originals);
+  keys.add("frameElement");
+  defineProperty(global, "frameElement", {
+    configurable: true,
+    enumerable: true,
+    get: () => tester.frame
+  });
+}
 
 // The restored keys include `Reflect`, so teardown must not look up these
 // builtins on the global object while it deletes and redefines its properties.
@@ -712,13 +758,19 @@ function restoreGlobals(
   }
 }
 
-function createFileReset(window: Window, html: string, r: RealmRuntime): FileReset {
+function createFileReset(
+  window: Window,
+  html: string,
+  r: RealmRuntime,
+  tester?: TesterFrame
+): FileReset {
   // `resetWindow` leaves a bare document; the next file starts with the `html` option's markup,
   // as a fresh window's first file does. The default markup is only the doctype, which it keeps.
   let initial: NativeDocument | undefined;
   return {
     end(file, leftovers = {}) {
       const pending = r.resetWindow(window);
+      tester?.reset();
       // A file's mocks of read-only members (`document.fonts = …`) don't reach the next.
       r.clearTestAssignments(window.document);
       if (html !== DEFAULT_HTML) {
@@ -799,6 +851,7 @@ export function installWindowGlobals(
     originals?: Map<string | symbol, PropertyDescriptor | undefined>;
     /** Window members to leave off the global. */
     keysLeftOff?: ReadonlySet<string>;
+    testerFrame?: boolean;
   } = {}
 ): {
   keys: Set<string | symbol>;
@@ -885,7 +938,8 @@ export function installWindowGlobals(
   for (const key of installGlobalEventTarget(
     global as Record<string, unknown>,
     window,
-    originals
+    originals,
+    options.testerFrame
   )) {
     keys.add(key);
   }
@@ -941,7 +995,8 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
 function installGlobalEventTarget(
   global: Record<string, unknown>,
   window: Window,
-  originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
+  originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined,
+  testerFrame = false
 ): readonly string[] {
   const target = window as unknown as Record<string, unknown>;
   const keys = ["addEventListener", "removeEventListener", "dispatchEvent", "_invoke"];
@@ -949,10 +1004,14 @@ function installGlobalEventTarget(
   for (const key of keys) {
     captureOriginal(global, key, originals);
     const value = target[key];
+    // Expose the tester global as target, currentTarget and listener this.
+    // Registration still uses the Window's shared listener lists.
+    const receiver =
+      testerFrame && (key === "dispatchEvent" || key === "_invoke") ? global : window;
     Object.defineProperty(global, key, {
       configurable: true,
       writable: true,
-      value: typeof value === "function" ? value.bind(window) : value
+      value: typeof value === "function" ? value.bind(receiver) : value
     });
   }
 

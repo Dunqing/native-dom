@@ -6,6 +6,7 @@ import "./index.js";
 export { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue } from "./input-values.js";
+export { prepareTesterFrame } from "./html/embedded.js";
 export { enableDynamicScripts } from "./html/script-running.js";
 export { releaseCompiledSelectors } from "./query-results.js";
 export {

@@ -229,6 +229,27 @@ Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Nod
 which would stop undici's shared timer tick for every later window in the worker, and
 happy-dom's `whenAsyncComplete()` would wait for undici's keep-alive timers.
 
+## Focus in the Vitest browser plugin
+
+Vitest runs a browser file in an iframe. In Chromium 158 the tester document
+starts without focus. Hovering a control leaves it unfocused. Calling
+`window.focus()` blurs a focused parent input and moves window focus into the
+tester. The parent's active element becomes the iframe without firing a focus
+event on that element. The pointer stays over the control throughout.
+
+The browser plugin gives the test global a same-origin parent. The first read
+of `parent`, `top` or `frameElement` creates the parent window and attaches
+the existing tester to an iframe. If the tester already gained focus, the
+parent reflects that state without replaying events. This keeps the extra
+window and document out of files that never observe the parent. File reset
+and teardown close the parent and its timers. The parent provides a focus
+context, without the runner UI, cross-origin isolation or viewport scaling.
+
+The runtime uses the same focus steps for ordinary frames and the tester.
+The tester's global and the backing window share listener lists, so a window
+focus listener can compare its event target with the public `window`. Plain
+DOM environments continue to start in a focused top-level window.
+
 ## Dynamically inserted scripts
 
 The Vitest browser plugin enables inline classic scripts created through

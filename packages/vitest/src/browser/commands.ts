@@ -50,14 +50,24 @@ export function resetUser(): void {
   resetPointer();
 }
 
+// Vitest 5's Playwright provider focuses the tester before click and
+// keyboard commands when no control owns focus. Hover leaves focus alone.
+function focusTester(): void {
+  const active = document.activeElement;
+  if (!active || active.ownerDocument !== document || active === document.body) window.focus();
+}
+
 const builtins: Record<string, Handler> = {
   async __vitest_click(selector: any, options?: any) {
+    focusTester();
     await clickAction("click", selector, options, options?.clickCount ?? 1);
   },
   async __vitest_dblClick(selector: any, options?: any) {
+    focusTester();
     await clickAction("dblclick", selector, options, 2);
   },
   async __vitest_tripleClick(selector: any, options?: any) {
+    focusTester();
     await clickAction("click", selector, options, 3);
   },
   async __vitest_fill(selector: any, text: string, options?: any) {
@@ -205,6 +215,7 @@ const builtins: Record<string, Handler> = {
   // The keys held across calls are the client's (state.unreleased, which type() with
   // skipAutoClose also holds), as Vitest's Playwright provider keeps them.
   async __vitest_keyboard(text: string, state?: { unreleased?: string[] }) {
+    focusTester();
     const { keyboard, runKeyboard, selectActive } = await keyboardSession();
     const pressed = new Set<string>(state?.unreleased ?? []);
     await runKeyboard(keyboard, pressed, text, selectActive, true);

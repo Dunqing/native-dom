@@ -24,6 +24,8 @@ test("clicking iframe contents blurs the parent and dispatches the click only in
   const frame = document.createElement("iframe");
   shadow.append(frame);
   const child = frame.contentWindow!;
+  window.parent.focus();
+  expect(document.hasFocus()).toBe(false);
   const events: string[] = [];
   const controller = new AbortController();
   try {
@@ -53,6 +55,7 @@ test("clicking iframe contents blurs the parent and dispatches the click only in
     button.focus();
     button.remove();
     expect(events).toEqual([
+      "parent focus",
       "child pointerdown",
       "child mousedown",
       "parent blur",

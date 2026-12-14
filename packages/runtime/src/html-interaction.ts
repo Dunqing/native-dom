@@ -161,6 +161,24 @@ export const frameOwners = new WeakMap<Document, HTMLIFrameElement>();
 // activeElement, only the first fires focus/blur events on the iframe element itself.
 const pointerFocusedFrames = new WeakSet<HTMLIFrameElement>();
 
+// Window.focus() enters the browsing context without focusing the iframe
+// element. Repeated calls leave a focused control in that window alone.
+export function focusWindow(document: Document): void {
+  const active = document._activeElementRaw();
+  if (active instanceof HTMLIFrameElement) {
+    blurFocusedElement(active, null);
+  } else if (unfocusedDocuments.has(document)) {
+    focusDocument(document);
+  }
+}
+
+// The tester may already have taken focus by the time its parent is first
+// observed. Reflect that state without replaying any window or frame events.
+export function connectFocusedFrame(frame: HTMLIFrameElement): void {
+  frame.ownerDocument!._setActiveElement(frame);
+  pointerFocusedFrames.add(frame);
+}
+
 /** Focuses `target`, as script does or, with `byPointer`, as the user's pointer press does. */
 export function focusElement(target: Element, focusVisible?: boolean, byPointer = false): void {
   const document = target.ownerDocument;
@@ -202,17 +220,9 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   }
 
   if (unfocusedDocuments.has(document)) {
-    // A document that lost focus keeps its focused element, so only a window focus
-    // handler that moved focus to another element cancels this change.
+    // A window focus handler may move focus or disable the requested target.
     const before = document._activeElementRaw();
-    const entered = enterFrame(document);
-    if (entered === "cancelled") {
-      return;
-    }
-    if (entered === "none") {
-      unfocusedDocuments.delete(document);
-      document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
-    }
+    if (!focusDocument(document)) return;
     const after = document._activeElementRaw();
     if (
       (after !== null && after !== before) ||
@@ -293,29 +303,30 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
  * parent's focused element, with no relatedTarget, then moves window focus to the frame, and
  * the parent's activeElement becomes the iframe (FocusedFrameOwnerElement) with no focus event
  * on it, as when a pointer press enters the frame. A frame inside a frame enters the outer one
- * first. "none" when `document` is no frame's document or its parent has no focus to give;
- * "cancelled" when a handler moved focus elsewhere on the way.
+ * first. A redirect or a stale frame document cancels the change.
  */
-function enterFrame(document: Document): "entered" | "cancelled" | "none" {
+function focusDocument(document: Document): boolean {
   const owner = frameOwners.get(document);
-  const parent = owner?.ownerDocument;
-  if (!owner || !parent || !owner.isConnected || !owner._showsFrameDocument(document)) {
-    return "none";
+  if (!owner) {
+    // Also covers the tester before its parent is first observed.
+    unfocusedDocuments.delete(document);
+    document.defaultView.dispatchEvent(trustedEvent(new Event("focus")));
+    return !unfocusedDocuments.has(document);
   }
-  if (unfocusedDocuments.has(parent)) {
-    const outer = enterFrame(parent);
-    if (outer !== "entered") {
-      return outer;
-    }
-  }
+  const parent = owner.ownerDocument;
+  if (!parent || !owner.isConnected || !owner._showsFrameDocument(document)) return false;
+  if (unfocusedDocuments.has(parent) && !focusDocument(parent)) return false;
   const previous = parent._activeElementRaw();
   if (previous !== owner) {
     if (previous && isConnectedForFocus(previous)) {
       blurFocusedElement(previous, null);
       // A blur or focusout handler that moved focus cancels this change, as in focusElement.
-      if (parent._activeElementRaw() !== null) {
-        return "cancelled";
-      }
+      if (
+        parent._activeElementRaw() !== null ||
+        !owner.isConnected ||
+        !owner._showsFrameDocument(document)
+      )
+        return false;
     }
     parent._setActiveElement(owner);
     clearSequentialFocusStartingPoint(parent);
@@ -323,7 +334,7 @@ function enterFrame(document: Document): "entered" | "cancelled" | "none" {
   }
   owner._setWindowFocus(true);
   updateStyleAfterFocus(parent);
-  return unfocusedDocuments.has(document) ? "cancelled" : "entered";
+  return !unfocusedDocuments.has(document);
 }
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
@@ -613,6 +624,17 @@ function blurFocusedElement(
   const moving = relatedTarget !== null;
   // A text control the user edited fires change as it loses focus, before blur.
   commitPendingChange(element);
+  if (element instanceof HTMLIFrameElement && !removing) {
+    // When leaving a frame Chromium blurs its focused control first, while
+    // both documents still have focus. A blur handler can redirect focus.
+    const child = element._focusedDocument();
+    const active = child?._activeElementRaw();
+    if (active && child) {
+      blurFocusedElement(active, null);
+      if (element.ownerDocument?._activeElementRaw() !== element || child._activeElementRaw())
+        return;
+    }
+  }
   if (element instanceof HTMLIFrameElement && pointerFocusedFrames.delete(element)) {
     element.ownerDocument?._setActiveElement(null);
     if (removing && element.ownerDocument) unfocusedDocuments.add(element.ownerDocument);

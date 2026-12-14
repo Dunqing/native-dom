@@ -158,7 +158,15 @@ it("moves the parent's focus to the iframe when script focuses an element inside
 
   log.length = 0;
   button.focus();
-  expect(log).toEqual(["child blur", "parent focus", "button focus", "button focusin"]);
+  expect(log).toEqual([
+    "input blur",
+    "input focusout",
+    "child blur",
+    "parent focus",
+    "button focus",
+    "button focusin"
+  ]);
+  expect(child.activeElement).toBe(child.body);
   expect(document.activeElement).toBe(button);
   expect(child.hasFocus()).toBe(false);
 });
@@ -281,4 +289,75 @@ it("defines Image and Audio as legacy factory functions", () => {
   expect(() => (window.Audio as unknown as () => unknown)()).toThrow(TypeError);
   expect(new window.Audio().outerHTML).toBe('<audio preload="auto"></audio>');
   expect(new window.Audio("a.mp3").outerHTML).toBe('<audio preload="auto" src="a.mp3"></audio>');
+});
+
+it("focuses a frame window without focusing the owner element, and blurs its control first", () => {
+  const parent = new Window("<button></button><iframe></iframe>");
+  const frame = parent.document.querySelector("iframe") as HTMLIFrameElement;
+  const button = parent.document.querySelector("button") as HTMLElement;
+  const child = frame.contentWindow!;
+  const input = child.document.createElement("input") as HTMLElement;
+  child.document.body.append(input);
+  const events: string[] = [];
+  for (const [name, target] of [
+    ["frame", frame],
+    ["parent", parent],
+    ["child", child],
+    ["button", button],
+    ["input", input]
+  ] as const) {
+    for (const type of ["blur", "focus", "focusin", "focusout"]) {
+      target.addEventListener(type, (event) => {
+        if (event.target === target) events.push(name + " " + type);
+      });
+    }
+  }
+  button.focus();
+  events.length = 0;
+  child.focus();
+  child.focus();
+  expect(parent.document.activeElement).toBe(frame);
+  expect(child.document.activeElement).toBe(child.document.body);
+  expect(child.document.hasFocus()).toBe(true);
+  expect(events).toEqual(["button blur", "button focusout", "parent blur", "child focus"]);
+
+  input.focus();
+  events.length = 0;
+  child.focus();
+  expect(child.document.activeElement).toBe(input);
+  button.focus();
+  expect(events).toEqual([
+    "input blur",
+    "input focusout",
+    "child blur",
+    "parent focus",
+    "button focus",
+    "button focusin"
+  ]);
+  expect(child.document.hasFocus()).toBe(false);
+  expect(child.document.activeElement).toBe(child.document.body);
+
+  child.focus();
+  events.length = 0;
+  parent.focus();
+  expect(events).toEqual(["child blur", "parent focus"]);
+  expect(parent.document.activeElement).toBe(parent.document.body);
+  frame.remove();
+  child.focus();
+  expect(child.document.hasFocus()).toBe(false);
+});
+
+it("cancels window focus if a parent blur handler removes or redirects the target", () => {
+  for (const remove of [true, false]) {
+    const parent = new Window("<input><button></button><iframe></iframe>");
+    const frame = parent.document.querySelector("iframe") as HTMLIFrameElement;
+    const input = parent.document.querySelector("input") as HTMLElement;
+    const button = parent.document.querySelector("button") as HTMLElement;
+    const child = frame.contentWindow!;
+    input.focus();
+    input.addEventListener("blur", () => (remove ? frame.remove() : button.focus()));
+    child.focus();
+    expect(child.document.hasFocus()).toBe(false);
+    expect(parent.document.activeElement).toBe(remove ? parent.document.body : button);
+  }
 });

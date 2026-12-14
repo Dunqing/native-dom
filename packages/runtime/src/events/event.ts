@@ -763,6 +763,11 @@ export let eventListenersFor: (target: EventTarget) => ListenerTable | undefined
 // Stores `type`'s first listener list on `target`.
 let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[]) => void;
 
+// A browser harness exposes a global as the document's defaultView. Events
+// dispatched on that global must use the backing Window's listener lists,
+// including handlers registered through window.onfocus and friends.
+export const windowEventTargets = new WeakMap<EventTarget, EventTarget>();
+
 // Listener maps of objects that borrow EventTarget's methods without being constructed as one,
 // such as a global object the methods were copied onto, or a Proxy of a target, which defines
 // the property on the target it wraps. Targets look there only once some map was stored so.
@@ -1106,7 +1111,8 @@ export class EventTarget {
   static {
     eventListenersFor = (target) => {
       if (!(#listeners in target)) {
-        return foreignEventListenersFor(target, false);
+        const window = windowEventTargets.get(target);
+        return window ? eventListenersFor(window) : foreignEventListenersFor(target, false);
       }
       let listeners = target.#listeners;
       if (hasForeignEventListeners) {
@@ -1117,7 +1123,9 @@ export class EventTarget {
     };
     addListenerList = (target, type, list) => {
       if (!(#listeners in target)) {
-        foreignEventListenersFor(target, true)!.set(type, list);
+        const window = windowEventTargets.get(target);
+        if (window) addListenerList(window, type, list);
+        else foreignEventListenersFor(target, true)!.set(type, list);
         return;
       }
       target.#listeners = typeTableWith(eventListenersFor(target), type, list);

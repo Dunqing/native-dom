@@ -270,7 +270,12 @@ export function nativeDomBrowser(): Plugin {
         },
         // Browser-mode defaults for tests written against a browser (docs/design/defaults.md
         // and docs/design/image-loading.md). Internal, not user options.
-        "@native-dom/vitest/browser": { integerTimerIds: true, images: true, inlineScripts: true }
+        "@native-dom/vitest/browser": {
+          integerTimerIds: true,
+          images: true,
+          inlineScripts: true,
+          testerFrame: true
+        }
       };
       // A realm per file, as Chromium gives each file an iframe (user decision 2026-12-14).
       test.pool ??= realmPool();
