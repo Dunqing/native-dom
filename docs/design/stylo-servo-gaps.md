@@ -348,7 +348,12 @@ it against that URL, keeping no copy of the text.
   starting rules, including nested declarations. If both styles are rendered,
   the traversal passes the starting values to Stylo's ordinary transition
   machinery before styling children. A stylesheet flag keeps this work off
-  pages without starting rules. Pseudo-elements still lack entry transitions.
+  pages without starting rules. For HTML legends the comparison accounts for
+  display blockification, which Servo omits. This leaves the ordinary computed
+  display of an inline legend unchanged. Pseudo-elements still lack entry
+  transitions. A starting style that inherits from a transitioning ancestor
+  can use its current value instead of its destination value. Revisit the
+  traversal workaround when [Servo supports starting styles](https://github.com/servo/servo/issues/41358).
 - `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
   Chromium. `CSS.registerProperty()` isn't implemented.
 

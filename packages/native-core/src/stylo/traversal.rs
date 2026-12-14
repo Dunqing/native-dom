@@ -1,11 +1,13 @@
 //! `RecalcStyle`, the sequential Stylo traversal a flush runs.
 
 use crate::stylo::dom::SN;
+use html5ever::local_name;
 use std::sync::atomic::Ordering;
 use style::context::{SharedStyleContext, StyleContext};
 use style::data::{ElementData, RestyleKind};
 use style::dom::{TElement, TNode};
 use style::matching::MatchMethods;
+use style::servo_arc::Arc;
 use style::style_resolver::{
     PrimaryStyle, PseudoElementResolution, ResolvedStyle, StyleResolverForElement,
 };
@@ -38,11 +40,29 @@ impl RecalcStyle<'_> {
             RuleInclusion::All,
             PseudoElementResolution::IfApplicable,
         );
-        let Some(start) = resolver.resolve_starting_style(data.styles.primary()) else {
+        let Some(mut start) = resolver.resolve_starting_style(data.styles.primary()) else {
             return;
         };
         if start.style().get_box().get_display().is_none() {
             return;
+        }
+        // HTML blockifies legends. Servo omits that adjustment, so compare the
+        // blockified displays here. Use the actual target value when equivalent
+        // to avoid creating a discrete transition between e.g. inline and block.
+        if el.local_name() == &local_name!("legend") && el.is_html_element() {
+            let from = start.style().get_box().display;
+            let to = data.styles.primary().get_box().display;
+            let block = from.equivalent_block_display(false);
+            let adjusted = if block == to.equivalent_block_display(false) {
+                to
+            } else {
+                block
+            };
+            if from != adjusted {
+                Arc::make_mut(&mut start.0)
+                    .mutate_box()
+                    .set_adjusted_display(adjusted, false);
+            }
         }
         // Reuse the just-matched rules and pseudo styles. Children of an entering
         // element already need styling and will see its initial animated values.

@@ -995,6 +995,34 @@ mod tests {
     }
 
     #[test]
+    fn starting_style_compares_blockified_legend_displays() {
+        let mut doc = Doc::new(
+            "<legend id=a></legend><legend id=b></legend><legend id=c></legend><div id=d></div>",
+            r#"legend, div { transition: display 1s step-end allow-discrete, opacity 1s linear }
+               #b { display: inline-flex }
+               @starting-style {
+                   #a { display: inline; opacity: 0 }
+                   #b { display: flex }
+                   #c { display: inline-grid }
+                   #d { display: inline }
+               }"#,
+        );
+        assert_eq!(doc.value("a", "display"), "block");
+        assert_eq!(doc.value("a", "opacity"), "0");
+        assert_eq!(doc.value("c", "display"), "grid");
+        assert_eq!(doc.value("d", "display"), "inline");
+        assert_eq!(
+            doc.events()
+                .iter()
+                .filter(|e| e.starts_with("transitionrun:display:"))
+                .count(),
+            2
+        );
+        doc.at(0.5);
+        assert_eq!(doc.value("a", "opacity"), "0.5");
+    }
+
+    #[test]
     fn starting_style_cascades_on_each_reveal_and_propagates_to_children() {
         let mut doc = Doc::new(
             "<section id=p class=hide><div id=a><span id=b></span></div></section>",
