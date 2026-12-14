@@ -211,8 +211,20 @@ differ. Compare pass counts with the default pool before switching.
 
 ### Managed forks (experimental)
 
-For a browser project, use `realmPool()` to run each file in a fresh realm and
-recycle worker processes when memory grows.
+Use `realmPool()` to run each file in a fresh realm and recycle worker processes
+when memory grows. It works for any project with the native-dom environment:
+
+```ts
+import { nativeDom, realmPool } from "@native-dom/vitest/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDom()],
+  test: { environment: "native-dom", pool: realmPool() }
+});
+```
+
+A browser project imports it from `@native-dom/vitest/browser` instead:
 
 ```ts
 import { nativeDomBrowser, realmPool } from "@native-dom/vitest/browser";
@@ -231,12 +243,17 @@ Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
 For example, `vmMemoryLimit: "768MiB"` still restarts a fork at 600 MiB RSS.
 These are not hard limits: a file can exceed them before it ends. Allow room
 for the coordinator and reduce `maxWorkers` on memory-constrained machines.
-The plugin keeps explicit worker counts and isolation settings. With Vitest 5.1 in a
+Either plugin keeps explicit worker counts and isolation settings. With Vitest 5.1 in a
 single project it uses at most four workers by default. An explicit `isolate: true`
-starts a new process per file. When using this pool with the native-dom environment
-without the browser plugin, set `isolate: false` for worker reuse. Each file still
-gets its own VM context. As with Vitest's `vmForks`, worker-scoped fixtures
-run and tear down once per file, not once per process.
+starts a new process per file. Without either plugin, set `isolate: false` for worker
+reuse. Each file still gets its own VM context. As with Vitest's `vmForks`, worker-scoped
+fixtures run and tear down once per file, not once per process.
+
+Files in one fork are isolated as in Vitest's `vmForks`: each has its own globals,
+module graph and window, but they share the worker's `process` (`process.env`, its
+listeners, `cwd()`), Node's built-in modules and native addons. A file that changes
+those and doesn't undo it affects the next file in that fork. Keep such suites on the
+default pool, or set `isolate: true` for them.
 
 #### Trying fewer native threads in CI
 

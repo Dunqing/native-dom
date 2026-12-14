@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
 import { nativeDomBrowser, realmPool } from "./index.js";
-import { heapLimit, RealmBudget } from "./realm-pool.js";
+import { heapLimit, RealmBudget } from "../node/realm-pool.js";
 
 const testDir = fileURLToPath(new URL("../../test/", import.meta.url));
 const MiB = 1024 ** 2;

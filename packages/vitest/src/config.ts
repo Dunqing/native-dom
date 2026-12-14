@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import type { Plugin } from "vitest/config";
 import { missingYoungGenerationFlags, youngGenerationFlags } from "./node/young-generation.js";
+import { configureRealmPool, realmPoolName } from "./node/realm-pool.js";
+
+export { realmPool } from "./node/realm-pool.js";
 
 export interface NativeDomPluginOptions {
   /**
@@ -98,9 +101,11 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
     // thread pool keeps them in `execArgv`, which Node refuses for worker threads: they move to
     // the main process, whose flags threads start with. (Vitest applies the flag to inline
     // projects after their config is resolved.)
+    // realmPool()'s worker defaults also wait for Vitest to resolve CLI overrides.
     configureVitest({ project }) {
       const test = project.config as unknown as { execArgv: string[]; pool: string };
       if (youngGeneration && isThreadPool(test.pool)) moveFlagsToProcess(test);
+      if (test.pool === realmPoolName) configureRealmPool(project);
     },
     config(config) {
       // Edited in place: Vitest resolves projects from this object.

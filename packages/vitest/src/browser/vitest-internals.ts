@@ -24,7 +24,8 @@
 //   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
 //   the map), which it reads (readCachedModule()).
 // - Resolved config's providedOptions: which worker settings the user
-//   specified, before Vitest merged in defaults (configureRealmPool).
+//   specified, before Vitest merged in defaults (configureRealmPool, in
+//   ../node/realm-pool.ts, shared with nativeDom()).
 // - A test specification's `_docblock`, where Vitest's main process keeps the
 //   environment and tags it reads from a file's docblock (getSpecificationDocblock),
 //   overridden by keepProjectEnvironment().
@@ -303,20 +304,6 @@ const refreshedRpcs = new WeakSet<object>();
 // Vite's unwrapId: drops the "/@id/" prefix and turns "__x00__" back into a NUL.
 const unwrapId = (id: string) =>
   id.startsWith("/@id/") ? id.slice("/@id/".length).replace("__x00__", "\0") : id;
-
-/** Keep Vitest's defaults for explicitly configured pools, workers and isolation. */
-export function configureRealmPool(project: TestProject): void {
-  const { config } = project;
-  const { providedOptions } = config as typeof config & {
-    providedOptions: { isolate: boolean; maxWorkers?: boolean };
-  };
-  if (!providedOptions.isolate) config.isolate = false;
-  // Vitest requires projects in a sequence group to agree on maxWorkers.
-  // Vitest 5.0 doesn't distinguish an explicit worker count here, so leave it.
-  if (providedOptions.maxWorkers === false && !project.vitest.config.projects) {
-    config.maxWorkers = Math.min(config.maxWorkers, 4);
-  }
-}
 
 // What Vitest's getSpecificationDocblock() caches on a specification.
 interface SpecificationDocblock {

@@ -1,12 +1,13 @@
 import { EventEmitter } from "node:events";
 import { totalmem } from "node:os";
-import {
+import type {
   VmForksPoolWorker,
-  type PoolOptions,
-  type PoolRunnerInitializer,
-  type PoolWorker,
-  type WorkerRequest,
-  type WorkerResponse
+  PoolOptions,
+  PoolRunnerInitializer,
+  PoolWorker,
+  TestProject,
+  WorkerRequest,
+  WorkerResponse
 } from "vitest/node";
 
 const MiB = 1024 * 1024;
@@ -64,8 +65,9 @@ export function heapLimit(value: string | number | undefined, watch: boolean): n
 }
 
 /**
- * Use as test.pool with nativeDomBrowser(). Each file runs in a fresh realm.
- * Vitest owns scheduling, cancellation, error reporting and process teardown.
+ * Use as test.pool with nativeDom() or nativeDomBrowser(). Each file runs in a
+ * fresh realm. Vitest owns scheduling, cancellation, error reporting and
+ * process teardown.
  */
 export function realmPool(): PoolRunnerInitializer {
   // Vitest starts a replacement before awaiting the old worker's stop(). Hold
@@ -76,6 +78,27 @@ export function realmPool(): PoolRunnerInitializer {
     name: realmPoolName,
     createPoolWorker: (options) => new RealmWorker(options, retiring, budget)
   };
+}
+
+/**
+ * Reuse workers unless the project sets isolate, and for a single project
+ * whose worker count Vitest chose, run at most four. Called by both plugins
+ * from configureVitest, after Vitest resolves CLI overrides. Reads the
+ * resolved config's providedOptions, which isn't public: without it, Vitest's
+ * values stay.
+ */
+export function configureRealmPool(project: TestProject): void {
+  const { config } = project;
+  const { providedOptions } = config as typeof config & {
+    providedOptions?: { isolate?: boolean; maxWorkers?: boolean };
+  };
+  if (!providedOptions) return;
+  if (!providedOptions.isolate) config.isolate = false;
+  // Vitest requires projects in a sequence group to agree on maxWorkers.
+  // Vitest 5.0 doesn't distinguish an explicit worker count here, so leave it.
+  if (providedOptions.maxWorkers === false && !project.vitest.config.projects) {
+    config.maxWorkers = Math.min(config.maxWorkers, 4);
+  }
 }
 
 type Job = Extract<WorkerRequest, { type: "run" | "collect" }>;
@@ -126,7 +149,10 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   async start() {
     if (this.retiring.size) await Promise.all(this.retiring);
     if (this.cancelled) return;
-    this.child = new VmForksPoolWorker(this.options);
+    // Loaded here so importing nativeDom()'s entry doesn't load vitest/node.
+    const { VmForksPoolWorker: Worker } = await import("vitest/node");
+    if (this.cancelled) return;
+    this.child = new Worker(this.options);
     this.stopping = undefined;
     await this.child.start();
     this.child.on("message", this.onMessage);

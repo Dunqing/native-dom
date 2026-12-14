@@ -12,10 +12,14 @@ than switching users' pools). Code: `packages/vitest/src/node/environment.ts` (`
 
 ## Managed forks
 
-The experimental `realmPool()` export of `@native-dom/vitest/browser` is a Vitest 5
-pool initializer. Set `test.pool` to `realmPool()` alongside `nativeDomBrowser()`.
-This keeps the choice on Vitest's pool setting. A CLI pool override takes precedence.
-The plugin enables worker reuse for this pool only, after Vitest resolves overrides.
+The experimental `realmPool()`, exported by `@native-dom/vitest/config` and
+`@native-dom/vitest/browser`, is a Vitest 5 pool initializer. Set `test.pool` to
+`realmPool()` alongside `nativeDom()` or `nativeDomBrowser()`. It started with browser
+mode, where a realm per file matches Chromium's iframe per file; regular projects get
+the same isolation as Vitest's `vmForks` (user decision 2026-12-14: offer it to all
+projects). This keeps the choice on Vitest's pool setting. A CLI pool override takes
+precedence. Either plugin enables worker reuse for this pool only, after Vitest resolves
+overrides.
 An explicit `isolate: true` still gives each file a new worker. For a single project,
 when Vitest reports that the worker count was implicit, the plugin limits it to four.
 Vitest 5.0 can't identify explicit worker counts, and projects in one sequence group

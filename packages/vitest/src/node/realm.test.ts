@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { startVitest } from "vitest/node";
-import { realmPool } from "../browser/realm-pool.js";
+import { realmPool } from "./realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
 const collectFixture = fileURLToPath(new URL("../../test/realm-collect-fixture/", import.meta.url));

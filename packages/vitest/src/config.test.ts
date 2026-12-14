@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { nativeDom } from "./config.js";
+import { createVitest } from "vitest/node";
+import { nativeDom, realmPool } from "./config.js";
 import { missingYoungGenerationFlags, youngGenerationFlags } from "./node/young-generation.js";
 
 type Test = {
@@ -106,6 +107,34 @@ describe("nativeDom plugin", () => {
     expect(resolved.server.fs.allow[1]).toBe(
       fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, "")
     );
+  });
+
+  test("gives realmPool() kept workers, keeping explicit and CLI choices", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const cases = [
+      [{}, { pool: realmPool().name, isolate: false }],
+      [
+        { isolate: true, maxWorkers: 7 },
+        { pool: realmPool().name, isolate: true, maxWorkers: 7 }
+      ],
+      [{ pool: "threads" }, { pool: "threads", isolate: true }]
+    ] as const;
+    for (const [overrides, expected] of cases) {
+      const run = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [], ...overrides },
+        { plugins: [nativeDom()], test: { pool: realmPool() } }
+      );
+      try {
+        const { config } = run.projects[0]!;
+        expect(config).toMatchObject(expected);
+        if (!("maxWorkers" in overrides) && expected.pool !== "threads") {
+          expect(config.maxWorkers).toBeLessThanOrEqual(4);
+        }
+      } finally {
+        await run.close();
+      }
+    }
   });
 
   test("missingYoungGenerationFlags ignores unrelated flags", () => {
