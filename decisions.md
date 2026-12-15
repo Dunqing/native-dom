@@ -840,3 +840,6 @@ The coordinator asked: "Should I queue the image-events task and the `background
 
 ## 2026-12-15 (coordinator, r17): start t657 and t658 now, not after t656
 The coordinator decided to start t657 (img load/error events) and t658 (background 'transparent' serialization) in parallel with t656, with depends_on set to []. Reason: t656 profiles real suites before it changes anything, so it may run for hours, and its eventual edits are hot paths unlikely to be the image-loading or CSS-shorthand code; the overlap is directory-level. Each brief now says: "Started in parallel with t656 (profiling packages/runtime/src hot paths) and t652 (realmPool worker-count rule in packages/vitest). Rebase on main before landing and resolve conflicts on your side."
+
+## 2026-12-15 ~14:40 UTC (the user): queue the Vitest require bug and the remaining realm failures
+The coordinator asked: "Do you want either of these queued?" offering (a) a separate session in the user's Vitest fork for the module.prototype.require bug, like t654 and t655, and (b) a native-dom task for the typed-array, toBe and EditorCanvas failures. The user answered: "go ahead". Added t659 (a) and t660 (b), both depends_on [] (t660 touches realm*.ts other than realm-pool.ts; docs/design/realm-mode.md overlaps t652, so it rebases).
