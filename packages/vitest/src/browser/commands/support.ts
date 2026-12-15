@@ -8,11 +8,103 @@ export const sleep = (ms: number) => new Promise<void>((done) => realSetTimeout(
  * Chromium's microtask checkpoint does once an input event's listeners return, before
  * its default action. Not a task: no timer or other task runs first.
  */
-export async function microtaskCheckpoint(): Promise<void> {
-  for (let level = 0; level < 8; level++) await undefined;
+export async function microtaskCheckpoint(levels = 8): Promise<void> {
+  for (let level = 0; level < levels; level++) await undefined;
 }
 /** Resolves in a real task of its own, after the tasks queued before it. */
 export const nextTask = () => new Promise<void>((done) => realSetImmediate(done));
+
+/**
+ * Resolves after the page's timers that are already due have run. An action reaches
+ * Chromium as an RPC, so the page's event loop runs them while the call is in flight.
+ * One immediate can still run before the event loop's next timers phase. A second one,
+ * queued from the first, runs only after it.
+ */
+export async function afterDueTimers(): Promise<void> {
+  await nextTask();
+  await nextTask();
+}
+
+/**
+ * An input action's place in the input queue (inputAction, inputTurn). Chromium
+ * dispatches input from one queue, and Playwright sends an action's move, press and
+ * release together, so the events of actions sent at once (under Promise.all) never
+ * interleave, and of two that can act at once, the one sent first acts first (checked
+ * in Chromium 158 with Playwright 1.66).
+ */
+export interface InputTicket {
+  /** Marks the action as looking for its target, or as ready for its input. */
+  start(): void;
+  /** Resolves on start(), or when the action ends without starting. */
+  readonly started: Promise<void>;
+  /** Resolves when the action ends. */
+  readonly settled: Promise<void>;
+}
+// The tickets of the actions that haven't ended, in the order they were sent.
+const openTickets = new Set<InputTicket>();
+let inputBusy: Promise<void> | null = null;
+
+/**
+ * Runs `action` with a ticket taken now, so call it before the action's first await.
+ * The action starts once the page's timers already due have run: an action reaches
+ * Chromium as an RPC, and the page's event loop runs them while the call is in
+ * flight, before the action looks for its target.
+ */
+export async function inputAction<T>(action: (ticket: InputTicket) => Promise<T>): Promise<T> {
+  let start!: () => void;
+  let settle!: () => void;
+  const ticket: InputTicket = {
+    started: new Promise<void>((done) => (start = done)),
+    settled: new Promise<void>((done) => (settle = done)),
+    start: () => start()
+  };
+  openTickets.add(ticket);
+  try {
+    await afterDueTimers();
+    return await action(ticket);
+  } finally {
+    openTickets.delete(ticket);
+    start();
+    settle();
+  }
+}
+
+/**
+ * Runs `events`, an action's input events, once no other action's events are running.
+ * Once per action, not per event, as Playwright's actions reach the page: a task per
+ * key event kept Vuetify's browser suite about 130 MB higher at its peak. An action
+ * sent earlier goes first once it can act: this one waits until it is looking for its
+ * target, then gives it a task to find it. One that waits longer lets later ones act,
+ * as Playwright's would. In Chromium the order holds for actions that take the same
+ * round trips (a forced click skips Playwright's stability checks and can overtake
+ * one sent before it).
+ */
+export async function inputTurn<T>(ticket: InputTicket, events: () => Promise<T>): Promise<T> {
+  ticket.start();
+  for (const open of openTickets) {
+    if (open === ticket) break;
+    await Promise.race([open.settled, open.started]);
+    await Promise.race([open.settled, nextTask()]);
+  }
+  while (inputBusy) await inputBusy;
+  let release!: () => void;
+  inputBusy = new Promise<void>((done) => (release = done));
+  try {
+    return await events();
+  } finally {
+    inputBusy = null;
+    release();
+  }
+}
+
+// Vitest 5's Playwright provider focuses the tester before click and keyboard
+// commands when no control owns focus. Hover leaves focus alone.
+export function focusTester(): void {
+  const doc = (globalThis as any).document;
+  const active = doc.activeElement;
+  if (!active || active.ownerDocument !== doc || active === doc.body)
+    (globalThis as any).window.focus();
+}
 
 /**
  * Waits before retry `attempt` + 1 of an action, as Playwright's retries do (0, 20, 100,

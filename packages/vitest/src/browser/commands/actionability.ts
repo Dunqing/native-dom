@@ -6,7 +6,7 @@ import {
   waitForSelector
 } from "./locate.js";
 import { deepElementFromPoint, hasLayout } from "../input/pointer.js";
-import { realNow, retryWait } from "./support.js";
+import { type InputTicket, inputTurn, realNow, retryWait } from "./support.js";
 
 export { deepElementFromPoint, hasLayout };
 
@@ -169,7 +169,7 @@ function hitTargetOf(el: Element): Element {
 }
 
 /** Why the action can't happen at `point`, or null when the element receives it there. */
-function missedHit(el: Element, point: ActionPoint | null, force: boolean | undefined) {
+export function missedHit(el: Element, point: ActionPoint | null, force: boolean | undefined) {
   if (!point) return "element is outside of the viewport";
   // Chromium: while the page holds the pointer lock, Playwright's hit check sees the root
   // element receive its probe, so only forced actions go through (to the lock element).
@@ -192,10 +192,10 @@ export async function actionable(
   selector: SelectorArg,
   states: ActionState[],
   options: ActionOptions | undefined,
-  hit = false
+  hit = false,
+  deadline = realNow() + actionTimeout(options)
 ): Promise<{ element: Element; point: ActionPoint | null }> {
   const timeout = actionTimeout(options);
-  const deadline = realNow() + timeout;
   // Pointer-action retries (a point outside the viewport or an intercepted hit), which
   // pick the scroll alignment as Playwright's do; waiting for a state doesn't count.
   let pointerRetry = 0;
@@ -241,6 +241,46 @@ export async function actionable(
     if (!reason) return { element, point };
     if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, reason);
     await retryWait(attempt, deadline);
+  }
+}
+
+/**
+ * Waits until `selector`'s element can take a pointer action (actionable()), then runs
+ * `act` in the action's input turn (inputTurn()) at the action point taken there.
+ * Input that ran while the action waited for its turn may have moved, covered or
+ * replaced the element. When the check fails then, the action gives up the turn and
+ * waits again, within the same timeout, as Playwright's hit check retries it.
+ */
+export async function actInTurn<T>(
+  ticket: InputTicket,
+  action: string,
+  selector: SelectorArg,
+  states: ActionState[],
+  options: ActionOptions | undefined,
+  act: (element: Element, point: ActionPoint | null) => Promise<T>
+): Promise<T> {
+  const timeout = actionTimeout(options);
+  const deadline = realNow() + timeout;
+  for (let missed = 0; ; missed++) {
+    ticket.start();
+    const found = await actionable(action, selector, states, options, true, deadline);
+    const done = await inputTurn<{ acted: true; result: T } | { acted: false; reason: string }>(
+      ticket,
+      async () => {
+        const { element } = found;
+        if (!found.point) return { acted: true, result: await act(element, null) };
+        const point = pointAt(element, options?.position);
+        const reason = element.isConnected
+          ? missedHit(element, point, options?.force)
+          : "element is not attached to the DOM";
+        return reason
+          ? { acted: false, reason }
+          : { acted: true, result: await act(element, point) };
+      }
+    );
+    if (done.acted) return done.result;
+    if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, done.reason);
+    await retryWait(missed, deadline);
   }
 }
 

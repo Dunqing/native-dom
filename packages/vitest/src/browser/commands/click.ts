@@ -1,8 +1,14 @@
 // Playwright's click and dblclick, and clicks at a point, through input/pointer.ts.
 import { controlOrMeta, moveToAsync, press, release, setModifiers } from "../input/pointer.js";
-import { actionable, deepElementFromPoint } from "./actionability.js";
+import { actInTurn, deepElementFromPoint } from "./actionability.js";
 import { keyboardSession, loadedKeyboard } from "./keys.js";
-import { NeedsBrowserError, nextTask } from "./support.js";
+import {
+  focusTester,
+  inputAction,
+  inputTurn,
+  microtaskCheckpoint,
+  NeedsBrowserError
+} from "./support.js";
 
 // Playwright's keyboard.ensureModifiers around an action with `modifiers`: holds exactly
 // those modifier keys down (keydown for each not held, keyup for each held but not
@@ -29,17 +35,25 @@ async function withModifiers(modifiers: string[] | undefined, action: () => Prom
 }
 
 /** A mouse click at client coordinates on the element hit there, as Playwright's page.mouse.click does. */
-export async function clickAtPoint(x: number, y: number): Promise<void> {
-  const doc = (globalThis as any).document;
-  const target = deepElementFromPoint(doc, x, y);
-  if (!target) throw new NeedsBrowserError("click at coordinates outside the viewport");
-  await clickTarget(target, { x, y }, 0, 1);
+export function clickAtPoint(x: number, y: number): Promise<void> {
+  return inputAction((ticket) =>
+    inputTurn(ticket, () => {
+      const target = deepElementFromPoint((globalThis as any).document, x, y);
+      if (!target) throw new NeedsBrowserError("click at coordinates outside the viewport");
+      return clickTarget(target, { x, y }, 0, 1);
+    })
+  );
 }
 
-// Playwright's click sends the move, the press and the release as separate
-// input events, so the page runs a task's worth of work (Vue's watchers, for
-// one) between them. The modifiers are the keys the keyboard holds (with the action's
-// `modifiers` held around it, withModifiers()).
+// Between a click's press and release, as many microtask levels as a task would let
+// run in practice (nextTask() ran here before), without running one.
+const PRESS_CHECKPOINT_LEVELS = 64;
+
+// Playwright's click sends the move, the press and the release together, and Chromium
+// dispatches each from an empty stack without running a task in between: a timer, a
+// message or an animation frame that pointerdown queues runs after the click (checked
+// in Chromium 158 with Playwright 1.66). The modifiers are the keys the keyboard holds
+// (with the action's `modifiers` held around it, withModifiers()).
 async function clickTarget(
   target: Element,
   point: { x: number; y: number },
@@ -58,9 +72,9 @@ async function clickTarget(
     await moveToAsync(target, point);
     for (let count = 1; count <= clicks; count++) {
       press(target, point, button, count);
-      await nextTask();
+      await microtaskCheckpoint(PRESS_CHECKPOINT_LEVELS);
       release(target, point, button, count);
-      if (count < clicks) await nextTask();
+      if (count < clicks) await microtaskCheckpoint(PRESS_CHECKPOINT_LEVELS);
     }
   } finally {
     setModifiers({});
@@ -72,17 +86,15 @@ const modifierKey = (m: string) => (m === "ControlOrMeta" ? controlOrMeta() : m)
 // Playwright's click, dblclick and click({ clickCount }): wait until the element
 // is visible, enabled and receives events at the action point, then press and
 // release there `clicks` times.
-export async function clickAction(action: string, selector: any, options: any, clicks: number) {
-  const { element, point } = await actionable(
-    action,
-    selector,
-    ["visible", "enabled"],
-    options,
-    true
-  );
+export function clickAction(action: string, selector: any, options: any, clicks: number) {
   const button = options?.button === "right" ? 2 : options?.button === "middle" ? 1 : 0;
-  const target = point ? point.target : element;
-  const at = point ? { x: point.coords.clientX, y: point.coords.clientY } : { x: 0, y: 0 };
-  // Playwright holds the modifiers down (keydown, keyup) around the click.
-  await withModifiers(options?.modifiers, () => clickTarget(target, at, button, clicks));
+  return inputAction((ticket) =>
+    actInTurn(ticket, action, selector, ["visible", "enabled"], options, (element, point) => {
+      const target = point ? point.target : element;
+      const at = point ? { x: point.coords.clientX, y: point.coords.clientY } : { x: 0, y: 0 };
+      focusTester();
+      // Playwright holds the modifiers down (keydown, keyup) around the click.
+      return withModifiers(options?.modifiers, () => clickTarget(target, at, button, clicks));
+    })
+  );
 }

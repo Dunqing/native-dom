@@ -2,7 +2,7 @@ import { caretControl, moveCaret, resetCaret } from "../input/caret.js";
 import { Keyboard } from "../input/keyboard.js";
 import { userInputHook } from "../input/pointer.js";
 
-export { nextInputTask, releaseKeys, runKeyboard } from "../input/keyboard.js";
+export { releaseKeys, runKeyboard } from "../input/keyboard.js";
 
 // Keyboard input goes through input/keyboard.ts, as Playwright sends it to Chromium. Keys
 // held by one keyboard() or type() call stay down for the next, as in Vitest's provider

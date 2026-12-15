@@ -10,7 +10,7 @@ import { basename, resolve } from "node:path";
 import { inject } from "vitest";
 import { resetCaret } from "./input/caret.js";
 import { dispatchInput, moveToAsync, resetPointer } from "./input/pointer.js";
-import { actionable, pointAt, retarget } from "./commands/actionability.js";
+import { actInTurn, actionable, pointAt, retarget } from "./commands/actionability.js";
 import { clickAction } from "./commands/click.js";
 import { fill } from "./commands/fill.js";
 import { keyboardSession, resetKeyboard } from "./commands/keys.js";
@@ -24,7 +24,15 @@ import {
 } from "./commands/locate.js";
 import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./commands/main.js";
 import { optionsToSelect, selectOptions } from "./commands/select.js";
-import { NeedsBrowserError, providerLatency, realNow, retryWait } from "./commands/support.js";
+import {
+  focusTester,
+  inputAction,
+  inputTurn,
+  NeedsBrowserError,
+  providerLatency,
+  realNow,
+  retryWait
+} from "./commands/support.js";
 import { mimeTypeOf, setInputFiles } from "./commands/upload.js";
 import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
@@ -50,24 +58,14 @@ export function resetUser(): void {
   resetPointer();
 }
 
-// Vitest 5's Playwright provider focuses the tester before click and
-// keyboard commands when no control owns focus. Hover leaves focus alone.
-function focusTester(): void {
-  const active = document.activeElement;
-  if (!active || active.ownerDocument !== document || active === document.body) window.focus();
-}
-
 const builtins: Record<string, Handler> = {
   async __vitest_click(selector: any, options?: any) {
-    focusTester();
     await clickAction("click", selector, options, options?.clickCount ?? 1);
   },
   async __vitest_dblClick(selector: any, options?: any) {
-    focusTester();
     await clickAction("dblclick", selector, options, 2);
   },
   async __vitest_tripleClick(selector: any, options?: any) {
-    focusTester();
     await clickAction("click", selector, options, 3);
   },
   async __vitest_fill(selector: any, text: string, options?: any) {
@@ -77,20 +75,26 @@ const builtins: Record<string, Handler> = {
     await fillAction("clear", selector, "", options);
   },
   async __vitest_hover(selector: any, options?: any) {
-    const timeout = actionTimeout(options);
-    const found = await waitForSelector(selector, timeout, { action: "hover", timeout });
-    // unhover is hover("html > body"); its center can lie over the element being
-    // left, so leave by moving to the body itself.
-    if (/^(BODY|HTML)$/.test(found.tagName)) {
-      const r = found.getBoundingClientRect();
-      await moveToAsync(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
-      await providerLatency();
-      return;
-    }
-    const { element, point } = await actionable("hover", selector, ["visible"], options, true);
-    if (point)
-      await moveToAsync(point.target, { x: point.coords.clientX, y: point.coords.clientY });
-    else await moveToAsync(element, { x: 0, y: 0 });
+    await inputAction(async (ticket) => {
+      ticket.start();
+      const timeout = actionTimeout(options);
+      const found = await waitForSelector(selector, timeout, { action: "hover", timeout });
+      // unhover is hover("html > body"); its center can lie over the element being
+      // left, so leave by moving to the body itself.
+      if (/^(BODY|HTML)$/.test(found.tagName)) {
+        await inputTurn(ticket, () => {
+          const r = found.getBoundingClientRect();
+          return moveToAsync(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        });
+        return;
+      }
+      await actInTurn(ticket, "hover", selector, ["visible"], options, (element, point) =>
+        point
+          ? moveToAsync(point.target, { x: point.coords.clientX, y: point.coords.clientY })
+          : moveToAsync(element, { x: 0, y: 0 })
+      );
+    });
+    // After the action ends, so an action queued behind it doesn't wait for this.
     await providerLatency();
   },
   async __vitest_selectOptions(selector: any, values: any[], options?: any) {
@@ -189,39 +193,51 @@ const builtins: Record<string, Handler> = {
       );
     }
   },
-  async __vitest_type(selector: any, text: string, options?: any) {
+  __vitest_type(selector: any, text: string, options?: any) {
     // Vitest's Playwright type: focus (no click, so the caret stays where the
     // test put it), then play the keystrokes; {selectall} selects the element's text.
-    const el: any = await waitForSelector(selector);
-    if (!options?.skipClick && (globalThis as any).document.activeElement !== el) el.focus();
-    const unreleased = new Set<string>(options?.unreleased ?? []);
-    const selectText = () => {
-      if (typeof el.select === "function") el.select();
-      else el.ownerDocument.defaultView?.getSelection()?.selectAllChildren(el);
-    };
-    const { keyboard, runKeyboard } = await keyboardSession();
-    await runKeyboard(keyboard, unreleased, text, selectText, Boolean(options?.skipAutoClose));
-    return { unreleased: [...unreleased] };
+    return inputAction(async (ticket) => {
+      ticket.start();
+      const el: any = await waitForSelector(selector);
+      const unreleased = new Set<string>(options?.unreleased ?? []);
+      const selectText = () => {
+        if (typeof el.select === "function") el.select();
+        else el.ownerDocument.defaultView?.getSelection()?.selectAllChildren(el);
+      };
+      const { keyboard, runKeyboard } = await keyboardSession();
+      await inputTurn(ticket, () => {
+        if (!options?.skipClick && (globalThis as any).document.activeElement !== el) el.focus();
+        return runKeyboard(keyboard, unreleased, text, selectText, Boolean(options?.skipAutoClose));
+      });
+      return { unreleased: [...unreleased] };
+    });
   },
-  async __vitest_tab(options?: any) {
+  __vitest_tab(options?: any) {
     // Playwright's press("Tab") or press("Shift+Tab").
-    const { keyboard, nextInputTask } = await keyboardSession();
-    await nextInputTask();
-    if (options?.shift) await keyboard.down("Shift");
-    try {
-      await keyboard.press("Tab");
-    } finally {
-      if (options?.shift) await keyboard.up("Shift");
-    }
+    return inputAction(async (ticket) => {
+      const { keyboard } = await keyboardSession();
+      await inputTurn(ticket, async () => {
+        if (options?.shift) await keyboard.down("Shift");
+        try {
+          await keyboard.press("Tab");
+        } finally {
+          if (options?.shift) await keyboard.up("Shift");
+        }
+      });
+    });
   },
   // The keys held across calls are the client's (state.unreleased, which type() with
   // skipAutoClose also holds), as Vitest's Playwright provider keeps them.
-  async __vitest_keyboard(text: string, state?: { unreleased?: string[] }) {
-    focusTester();
-    const { keyboard, runKeyboard, selectActive } = await keyboardSession();
-    const pressed = new Set<string>(state?.unreleased ?? []);
-    await runKeyboard(keyboard, pressed, text, selectActive, true);
-    return { unreleased: [...pressed] };
+  __vitest_keyboard(text: string, state?: { unreleased?: string[] }) {
+    return inputAction(async (ticket) => {
+      const { keyboard, runKeyboard, selectActive } = await keyboardSession();
+      const pressed = new Set<string>(state?.unreleased ?? []);
+      await inputTurn(ticket, () => {
+        focusTester();
+        return runKeyboard(keyboard, pressed, text, selectActive, true);
+      });
+      return { unreleased: [...pressed] };
+    });
   },
   // userEvent.cleanup(): releases the keys the client holds.
   async __vitest_cleanup(state?: { unreleased?: string[] }) {

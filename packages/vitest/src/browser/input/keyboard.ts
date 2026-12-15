@@ -5,19 +5,9 @@
 // sequential navigation) or here (activation, implicit submission). Probed against
 // Chromium 158; see docs/design/editing.md.
 
-import { microtaskCheckpoint, nextTask } from "../commands/support.js";
+import { microtaskCheckpoint } from "../commands/support.js";
 import { controlKeyDefault, escapeDefault, keyboardScroll } from "./key-defaults.js";
 import { controlOrMeta, dispatchInput, userClick, userInputHook } from "./pointer.js";
-
-// nextTask uses Node's own setImmediate, taken when the eagerly loaded support.ts loads, before a
-// test's fake timers can replace it: this module loads on a file's first keyboard action.
-/**
- * A keyboard action reaches the page as input after the page's pending microtasks and
- * the tasks queued before it, as Playwright's does (a component that selects its first
- * item after mounting has done so by the first key). Once per action, not per key: a
- * task per key event kept Vuetify's browser suite about 130 MB higher at its peak.
- */
-export const nextInputTask = nextTask;
 
 type LayoutEntry = [
   keyCode: number,
@@ -635,7 +625,6 @@ export async function runKeyboard(
   selectAll: () => void,
   skipRelease: boolean
 ): Promise<void> {
-  await nextInputTask();
   for (const { releasePrevious, releaseSelf, repeat, key } of parseKeyDef(text)) {
     if (pressed.has(key)) {
       if (isLayoutKey(key)) await keyboard.up(key);
