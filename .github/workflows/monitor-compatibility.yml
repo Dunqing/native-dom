@@ -1,0 +1,35 @@
+name: Monitor compatibility
+
+# Asks monitor-native-dom to run its Compatibility workflow on each push to main: every
+# real-world suite and browser-mode project once on native-dom, reporting pass counts.
+# CONTRIBUTING.md, "Compatibility on every push".
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask monitor-native-dom to run Compatibility
+        env:
+          # A fine-grained token with Dunqing/monitor-native-dom as its only repository and
+          # Contents: Read and write, which a repository dispatch needs.
+          GH_TOKEN: ${{ secrets.MONITOR_DISPATCH_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::MONITOR_DISPATCH_TOKEN is not set, so monitor-native-dom was not asked to run Compatibility on $SHA."
+            exit 0
+          fi
+          jq -n --arg sha "$SHA" '{event_type: "native-dom-push", client_payload: {sha: $sha}}' |
+            gh api repos/Dunqing/monitor-native-dom/dispatches --input -
+          echo "Asked monitor-native-dom to run [Compatibility](https://github.com/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml) on \`$SHA\`." >> "$GITHUB_STEP_SUMMARY"
