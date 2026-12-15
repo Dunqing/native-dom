@@ -1,0 +1,18 @@
+{
+  "id": "t645",
+  "title": "Fix main's pnpm -w check (.cargo/config.toml format)",
+  "depends_on": [],
+  "files": [
+    ".cargo/config.toml"
+  ],
+  "brief": "From the user's \"Go agead\" (decisions.md 2026-12-15 ~13:00 UTC) to the coordinator's \"Should I queue the fix?\". On latest main (git fetch; install deps per AGENTS.md first: vp install), run `pnpm -w check` and confirm the failure is .cargo/config.toml's formatting from b8ec2d6f (trailing comma in the rustflags array, line ~17, that `vp fmt` rejects). Fix it with the repo's formatter (`pnpm -w fmt:fix` or `vp fmt` on that file only) without changing the config's meaning: the diff must be formatting only; verify the TOML parses the same before and after (a quick parse, e.g. python3 tomllib, compare dicts). Also fix any other `pnpm -w check` failure only if it is pure formatting/lint from the same batch of commits; report anything else instead of fixing. Gate: cargo fmt --all -- --check, pnpm -w check, pnpm -w docs:links (a config-format change; no rebuild needed beyond what check does). Skip /code-review (formatting only). Commit as Dunqing: in the same command as the commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; no attribution lines; rebase on main, check %an/%cn, push to main. Report \"t645 landed <sha>\" in the result. Files: .cargo/config.toml only. Do NOT dispatch monitor-native-dom workflows.",
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
