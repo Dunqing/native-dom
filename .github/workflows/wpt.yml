@@ -6,7 +6,7 @@ name: WPT
 # tests/compat/wpt/README.md#in-github-actions.
 #
 # Manual only, like the rest of this repository's CI for now: this is a private
-# repository, so its runner minutes are billed: a full run takes about 60.
+# repository, so its runner minutes are billed: a full run takes about 75.
 #
 #   gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> [-f folders=dom/nodes,dom/events]
 
@@ -198,13 +198,14 @@ jobs:
           path: tmp
 
       # Exits non-zero when this shard has unexpected failures; the merge job
-      # gives the verdict for the whole run either way. Files mostly wait on
-      # timers and timeouts, so 4 jobs on the 2-core runner (a private
-      # repository's) keep it busy without slowing the files down.
+      # gives the verdict for the whole run either way. It runs one job per
+      # core, the runner's default: a few CPU-bound files, such as
+      # dom/nodes/NodeList-static-length-getter-tampered-*.html, finish just
+      # inside the timeout and time out when processes share a core.
       - name: WPT
         working-directory: packages/bench
         run: >
-          vp exec tsx src/wpt/run.ts --folders="$FOLDERS" --shard="$SHARD" --jobs=4
+          vp exec tsx src/wpt/run.ts --folders="$FOLDERS" --shard="$SHARD"
           --timings=../../tmp/wpt-timings.json --report="../../tmp/shards/wpt-shard-$INDEX.json"
 
       - name: Upload the shard's report

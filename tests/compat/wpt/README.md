@@ -43,7 +43,7 @@ gh run watch <run id> -R Dunqing/native-dom --exit-status
 
 The run doesn't write `pass-counts.json`. To record subtests a run gained, download its raw report and run `--reclassify=<raw report> --update-pass-counts` locally with the same checkout.
 
-The files mostly wait on timers and timeouts (about 90 s of CPU for 850 s of file time, measured on four folders), so a shard runs 4 jobs on its 2-core runner. Estimated from the local full run, about 27 minutes with 4 jobs on 4 cores: 8 shards take about 4 minutes of tests each, and a run 10 to 15 minutes end to end depending on whether the cargo build is cached, or about 60 runner minutes, which this private repository is billed for. Replace the estimate with measured times after the first runs.
+A shard runs one job per core, the runner's default, on a 2-core runner. Most files wait on timers and timeouts rather than the CPU, but a few CPU-bound ones finish just inside the timeout: at `a194e34`, `dom/nodes/NodeList-static-length-getter-tampered-{1,2,3}.html` took 12 s with 4 jobs on 4 cores, and timed out, losing their recorded subtest, with 8. So don't raise `--jobs` above the core count, locally or here. Estimated from the local full run, about 27 minutes with 4 jobs on 4 cores: 8 shards take about 7 minutes of tests each, and a run 15 to 20 minutes end to end depending on whether the cargo build is cached, or about 75 runner minutes, which this private repository is billed for. Replace the estimate with measured times after the first runs.
 
 ## Classification
 
