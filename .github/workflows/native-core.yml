@@ -124,6 +124,13 @@ jobs:
             vp env exec --node "$version" node --run test:binding
           done
 
+      # The smoke tests run on current runners, so they can't see a binding that needs a
+      # newer glibc, macOS or Windows runtime than users have. Read the binary's headers.
+      - name: Check the binding's platform floor
+        working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
+        shell: bash
+        run: node scripts/check-binding-compat.mjs ${{ env.NATIVE_CORE_BINARY }}.*.node
+
       - name: Upload binding artifact
         uses: actions/upload-artifact@v7
         with:
