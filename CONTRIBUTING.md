@@ -93,7 +93,7 @@ napi-rs is pinned at 3.10.5: versions 3.11 and 3.12.1 made native calls about 4x
 
 These are not part of the gate. Run one when a change can affect it, before the change lands. WPT and the real-world suites run in GitHub Actions by default: the work is spread over parallel jobs and the run's link is a result others can open. Push your branch first.
 
-- Web platform tests, for changes meant to change spec-defined DOM or CSS behavior. The WPT workflow builds the branch once and runs the selection as parallel shards, then merges them and checks the whole run:
+- Web platform tests, for changes meant to change spec-defined DOM or CSS behavior. The WPT workflow builds the branch once and runs the selection as parallel shards, then merges them and checks the whole run. Every push to `main` runs every folder; before landing, dispatch it on your branch:
 
   ```sh
   gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>                                 # every folder
@@ -140,7 +140,7 @@ Regressions are caught in three tiers, split by what each signal needs: exact co
 
 No change lands with a performance regression. A slowdown or memory increase outside the A/A spread on the suites a change reaches blocks it until it is fixed. New features put memory first. They create their state lazily, only when a test uses it, and peak memory on the suites they reach stays within the A/A spread.
 
-Tier 1 runs in the CI workflows (`ci.yml` and `codspeed.yml`). When `ci.yml` is switched off (as before a release), the setup budget's scheduled runs skip themselves, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. `wpt.yml` runs by hand only (`workflow_dispatch`).
+Tier 1 runs in the CI workflows (`ci.yml` and `codspeed.yml`). When `ci.yml` is switched off (as before a release), the setup budget's scheduled runs skip themselves, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. `wpt.yml` runs every folder on each push to `main`, and by hand (`workflow_dispatch`) on any branch.
 
 | Tier | When                       | Where                                   | Blocks                               |
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
@@ -265,10 +265,12 @@ Once they work, set each package to require 2FA and disallow tokens.
 | `CodSpeed`              | pull requests, `main`, manual | The CodSpeed benchmark suite.                                                                                                                                                |
 | `Setup budget`          | nightly, manual               | The setup budget. Scheduled runs skip themselves while `CI` is off.                                                                                                          |
 | `Monitor compatibility` | pull requests, manual         | Asks monitor-native-dom to run its Compatibility workflow on the commit. Skipped while `MONITOR_DISPATCH_TOKEN` is unset.                                                    |
-| `WPT`                   | manual                        | The WPT selection as parallel shards, merged and checked against `tests/compat/wpt`'s classifications and recorded subtests.                                                 |
+| `WPT`                   | `main`, manual                | The WPT selection as parallel shards, merged and checked against `tests/compat/wpt`'s classifications and recorded subtests. Pushes to `main` run every folder.              |
 | `Native Core`           | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                               |
 | `JS Packages`           | Dispatch on `packages-v*`     | Publishes the JS packages on a `packages-v*` tag.                                                                                                                            |
 | `Published Smoke`       | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                            |
+
+A newer run of `CI`, `CodSpeed`, `WPT` or `Monitor compatibility` on the same branch or pull request cancels the older one (for `WPT`, the same folder selection). A run of `Native Core` or `JS Packages` on a release tag, which publishes, is never cancelled, and `Published Smoke` and `Setup budget` aren't either. A cancelled `Monitor compatibility` run doesn't stop a Compatibility run it already started in monitor-native-dom.
 
 ## Design decisions
 

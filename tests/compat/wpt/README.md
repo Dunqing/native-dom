@@ -29,7 +29,7 @@ With 4 jobs on 4 cores, the full selection takes about 27 minutes for native-dom
 
 ## In GitHub Actions
 
-[`wpt.yml`](../../../.github/workflows/wpt.yml) runs the selection as parallel jobs. It runs by hand only, on any branch that has the workflow:
+[`wpt.yml`](../../../.github/workflows/wpt.yml) runs the selection as parallel jobs. It runs every folder on each push to `main`, cancelling the previous push's run if it is still going, and by hand on any branch that has the workflow:
 
 ```sh
 gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>                                  # every folder

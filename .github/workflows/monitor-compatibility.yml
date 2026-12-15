@@ -8,6 +8,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push cancels the older dispatch job. A Compatibility run it already
+# started in monitor-native-dom keeps running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
