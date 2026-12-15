@@ -565,10 +565,10 @@ fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
         if hangs(slice, placed, k, has_content) {
             continue;
         }
-        if counts_as_content(atom, &measured[line.start + k]) {
+        if counts_as_content(atom, &placed[k]) {
             has_content = true;
         }
-        pen.advance(atom, measured[line.start + k].advance);
+        pen.advance(atom, placed[k].advance);
     }
     pen.position()
 }

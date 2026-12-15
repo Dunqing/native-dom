@@ -987,9 +987,11 @@ impl DocumentStore {
         if self.selector_focus_visible != visible {
             // :focus-visible changes on the focused element without a focus move (a key
             // pressed after a pointer press focused it).
-            for id in self.selector_focus.clone() {
+            let focus = std::mem::take(&mut self.selector_focus);
+            for &id in &focus {
                 self.note_style_state(id);
             }
+            self.selector_focus = focus;
         }
         self.selector_focus_visible = visible;
     }
