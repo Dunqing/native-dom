@@ -16,7 +16,7 @@ rule under Gotchas.
 ## First pass
 
 Set board.json coordinator/dispatcher/report_session to your id. Delete r18's pending check
-trig_01U5Py6S7Bd7jbFN4ugPnhMo (due 18:19 UTC) if it hasn't fired and set your own send_later (~50 min).
+trig_018QoQT5cyWtUd3VEPUyuDJE (due 19:10 UTC) if it hasn't fired and set your own send_later (~50 min).
 send_message each running or blocked worker below your id, restating its item. Archive r18 once idle 30
 min. Tell the user in one line you took over (Singapore time, UTC+8).
 
@@ -53,6 +53,10 @@ min. Tell the user in one line you took over (Singapore time, UTC+8).
   results/t673-list.md (item 1 already fixed on main; item 2 MUI layout partly covered by t173/t181;
   item 3 mattermost flakes unclassified, t485). Open for the user: whether to queue MUI layout gaps and
   the mattermost triage.
+
+- Later: t664 landed 19d4b60 (childNodes copy, mantine -4.8%); t672 943376a (SVG name fix, 2 form items
+  were Chromium matches); t675 91a0136 + t676 c379cb50 (CI on, WPT on every push, cancel superseded);
+  t677 session_018ogydaDz1wJrv2KL6p9MVE running (keep element name case outside HTML; user "Yes then").
 
 ## Landed this rotation (all on main, Dunqing/Dunqing, CI workflows off)
 
