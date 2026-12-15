@@ -1,0 +1,175 @@
+{
+  "nativeBinding": {
+    "path": "/home/user/inst-head/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047168,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "1211a967cc49968bd05bbf050bff82abdc80969c",
+    "dirty": false,
+    "source": "/home/user/pack-head"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 4,
+      "nativeDom": 187,
+      "byDom": {
+        "happy-dom": 257
+      },
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 970589.192653,
+      "peakPssMB": 5485.7,
+      "peakProcessPssMB": 2260.7,
+      "anonHugePagesAtPeakPssMB": 268,
+      "pssSamples": 1935,
+      "tests": {
+        "passed": 27387,
+        "failed": 1,
+        "skipped": 437,
+        "todo": 0,
+        "total": 27843
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 969030,
+      "transformMs": 146944.68738600035,
+      "setupMs": 297945.1161839998,
+      "importMs": 1310729.624414997,
+      "testsMs": 798120.7900870001,
+      "environmentMs": 64283.08047799999,
+      "nativeDomSetupCount": 1651,
+      "nativeDomSetupMs": 8546.47371899999,
+      "nativeDomPopulateGlobalMs": 2221.139567000006,
+      "nativeDomCreateWindowMs": 4756.935864000006,
+      "nativeDomHostCompatMs": 259.01073300000473,
+      "outputTail": " 1: 0x578312c node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/opt/node22/bin/node]\n 2: 0x59af9e8 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [/opt/node22/bin/node]\n 3: 0x5b313e5  [/opt/node22/bin/node]\n 4: 0x4630cd8  [/opt/node22/bin/node]\n 5: 0x4630775  [/opt/node22/bin/node]\n 6: 0x40ee577  [/opt/node22/bin/node]\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C\nAssertionError: expected null to be 'B' // Object.is equality\n\n\u001b[32m- Expected:\u001b[39m\n\"B\"\n\n\u001b[31m+ Received:\u001b[39m\nnull\n\n ❯ src/features/agents/__tests__/useAgentChatStream.test.ts:5424:40\n    5422|   await stop;\n    5423|   await flushPromises();\n    5424|   expect(hook.activeExecutionId.value).toBe('B');\n       |                                        ^\n    5425|   expect(hook.isStreaming.value).toBe(true);\n    5426|   expect(hook.messages.value.map(({ content }) => content)).toEqual(['…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯\n\nVitest caught 4 unhandled errors during the test run.\nThis might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:7:9\n\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:7:9\n\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:7:9\n\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n\n⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯\nError: [vitest-pool]: Worker native-dom-vm-forks emitted error.\n ❯ EventEmitter.onTaskError ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:11460:21\n ❯ EventEmitter.emit node:events:519:28\n ❯ RealmWorker.emitUnexpectedExit ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:10937:22\n ❯ RealmWorker.emit node:events:519:28\n ❯ ChildProcess.onExit ../../../../../../home/user/inst-head/suites/realm-n8n/node_modules/@native-dom/vitest/dist/config.js:257:15\n ❯ ChildProcess.emit node:events:519:28\n ❯ ChildProcess._handle.onexit node:internal/child_process:293:12\n\nCaused by: Error: Worker exited unexpectedly with signal SIGABRT during started state while running test file /tmp/native-dom-realworld/n8n/packages/frontend/editor-ui/src/features/workflows/components/WorkflowSettings/WorkflowSettings.test.ts\n ❯ RealmWorker.emitUnexpectedExit ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:10935:33\n ❯ RealmWorker.emit node:events:519:28\n ❯ ChildProcess.onExit ../../../../../../home/user/inst-head/suites/realm-n8n/node_modules/@native-dom/vitest/dist/config.js:257:15\n ❯ ChildProcess.emit node:events:519:28\n ❯ ChildProcess._handle.onexit node:internal/child_process:293:12\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n",
+      "unhandledErrors": true,
+      "failedTests": [
+        "src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "n8n\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 970589.192653,
+        "p95": 970589.192653,
+        "min": 970589.192653,
+        "max": 970589.192653
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 5485.7,
+        "p95": 5485.7,
+        "min": 5485.7,
+        "max": 5485.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2260.7,
+        "p95": 2260.7,
+        "min": 2260.7,
+        "max": 2260.7
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 969030,
+        "p95": 969030,
+        "min": 969030,
+        "max": 969030
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 64283.08047799999,
+        "p95": 64283.08047799999,
+        "min": 64283.08047799999,
+        "max": 64283.08047799999
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 146944.68738600035,
+        "p95": 146944.68738600035,
+        "min": 146944.68738600035,
+        "max": 146944.68738600035
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 297945.1161839998,
+        "p95": 297945.1161839998,
+        "min": 297945.1161839998,
+        "max": 297945.1161839998
+      },
+      "importMs": {
+        "count": 1,
+        "median": 1310729.624414997,
+        "p95": 1310729.624414997,
+        "min": 1310729.624414997,
+        "max": 1310729.624414997
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 798120.7900870001,
+        "p95": 798120.7900870001,
+        "min": 798120.7900870001,
+        "max": 798120.7900870001
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 1651,
+        "p95": 1651,
+        "min": 1651,
+        "max": 1651
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 8546.47371899999,
+        "p95": 8546.47371899999,
+        "min": 8546.47371899999,
+        "max": 8546.47371899999
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 2221.139567000006,
+        "p95": 2221.139567000006,
+        "min": 2221.139567000006,
+        "max": 2221.139567000006
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 4756.935864000006,
+        "p95": 4756.935864000006,
+        "min": 4756.935864000006,
+        "max": 4756.935864000006
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 259.01073300000473,
+        "p95": 259.01073300000473,
+        "min": 259.01073300000473,
+        "max": 259.01073300000473
+      }
+    }
+  }
+}
