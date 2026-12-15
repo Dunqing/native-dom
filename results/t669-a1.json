@@ -1,0 +1,12 @@
+{
+  "task": "t669",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "finding": "review",
+  "gate": "skipped (review only)",
+  "summary": "/code-review medium on main f66428b7..cd8b2b4c (89 commits): 2 important, 0 pre-existing, 2 nits; 1 refuted; 0 skipped as known gaps. Top: (1) 198161f css_animations.rs:128 two same-property transitions listed in one call share a transition_id, so they merge into one CSSTransition; (2) 198161f css_animations.rs:128 a replacing transition reuses the old id (and CSSTransition object) when listed before TransitionRun's forget; (3) 4234c4d history.ts:104 a queued traversal resets history.length below a later pushState, so go() bounds reject an existing entry (nit, documented as Chromium behavior). Full report: results/t669-findings.md",
+  "gaps": "Refuted finding on a3a93b0 (Request descriptor) was checked only on Node 22; not on Node 24/26.",
+  "gotchas": ["code-review returned the history finding with a wrong line (617; the file has 128 lines): the real line is history.ts:104.", "The worker prompt said dotfiles was already set up, but it wasn't: the commit hook blocked until add_repo + install-agents.sh ran."],
+  "wip_branch": null
+}
