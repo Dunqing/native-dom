@@ -57,3 +57,17 @@ main process was not profiled. Competing load from another session's benchmarks 
 present during many runs; `foreign.sh` and the `*.foreign` files record it, and
 rounds were interleaved so arms saw similar load. Instruction counts and footprint
 are load-independent; wall time and CPU seconds are not.
+
+Section 5 (module text shared across realms):
+
+- `readprobe.cjs`: preload for forks, selected with mode `reads`. Counts the
+  text read with `fs.readFileSync` per test file, split into Vitest's fs module
+  cache and other files, and how much the fork had read before.
+  `reads-summary.py <prefix>.reads` prints the totals.
+- `strdup.mjs <snapshot>` and `fetchres.mjs <snapshot>`: string copies, holders
+  of the large strings and module text held by fetch results in a heap snapshot.
+- `patch-vitest.py <suite>...`: applies the lab prototype to the suite's
+  installed Vitest 5.1.2 (`prototypes/vitest-shared-module-text.patch` is the
+  same change as a diff without context lines). It only
+  takes effect with `RW_TEXT_CACHE=1`, which `drive.py` sets from a seventh
+  `KEY=VALUE` field of a case.

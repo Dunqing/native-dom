@@ -170,6 +170,10 @@ spare cores they buy little memory for a wall or CPU cost. It also found worker 
 34–41% of a worker at its peak and the coordinator is 9–30% of the tree peak
 (Preact coordinator 389 MiB peak, 36–61 MiB live after major GCs).
 
+A follow-up found one cost that Vitest can remove (section 5): every realm reads
+the transformed text of all its modules again. Sharing it per worker cuts
+Element Web's instructions 7–10% but its peak footprint only 1–2%.
+
 Other options ruled out or upstream-only: cross-worker V8 compile cache
 (Vitest already caches within a worker; sharing across workers needs upstream
 Vitest/Node; Node's `NODE_COMPILE_CACHE` was already rejected as a default in
@@ -266,7 +270,7 @@ count." with:
 > V8's `Isolate::SetMemorySaverMode` cuts peak footprint by 42–50% but doubles
 > Element Web's wall time, so it is not used.
 
-No upstream issue text is drafted here beyond this note: Vitest 5.0's
+One upstream draft is in section 5 (Vitest, not filed). Otherwise: Vitest 5.0's
 `captureProvidedOptions` does not record `maxWorkers`, so plugins cannot tell an
 implicit count from an explicit one and must not cap 5.0 projects; Vitest 5.1
 records it. A cross-worker V8 compile cache would need Vitest/Node support (a
@@ -305,3 +309,96 @@ Limitations:
   Element Web's main-process profile is missing because cpu-prof at 15 workers
   hangs at exit; heap snapshot retained-size per realm could not be isolated
   with dominators because synthetic roots hold the context.
+
+## 5. Follow-up: every realm re-reads its modules' text (Vitest)
+
+**Sharing the transformed module text across a worker's realms is worth
+proposing to Vitest for CPU. It does not lower peak memory.** Measured on
+native-dom main `537cb8824` (release binding), Vitest 5.1.2, default worker
+counts, same machine and Node as above, no foreign load (`foreign_max` 0 in
+every run), rounds in opposite order (`data/runs-shared-text.csv`):
+
+| Element Web, 15 workers | Control round 1 / 2 / 3 | Shared text round 1 / 2 / 3 | Change per round       |
+| ----------------------- | ----------------------- | --------------------------- | ---------------------- |
+| Instructions, G         | 3280 / 3354 / 3359      | 3060 / 3131 / 3033          | −6.7% / −6.6% / −9.7%  |
+| Cycles, G               | 1468 / 1487 / 1475      | 1337 / 1349 / 1304          | −9.0% / −9.3% / −11.6% |
+| System time, s          | 57.7 / 62.6 / 66.1      | 43.1 / 43.0 / 46.7          | −25% / −31% / −29%     |
+| User + system, s        | 449.5 / 480.8 / 499.1   | 423.4 / 423.4 / 482.1       | −5.8% / −11.9% / −3.4% |
+| Wall, s                 | 32.54 / 36.00 / 37.06   | 31.81 / 31.07 / 35.73       | −2.2% / −13.7% / −3.6% |
+| Peak footprint, MiB     | 9307 / 9315 / 9337      | 9137 / 9193 / 9168          | −1.8% / −1.3% / −1.8%  |
+| Processes over the run  | 80 / 93 / 99            | 75 / 84 / 69                |                        |
+| Realm-leak warnings     | 129 / 101 / 106         | 82 / 88 / 96                |                        |
+
+All six runs passed 8,308 tests, failed the same 16 and skipped 151. Wall is the
+noisy row: the three controls alone span 32.5–37.1 s and the core frequency fell
+from round to round (3.46 → 3.06 G cycles per CPU second on control), so read the
+instruction and cycle rows first. Directus at its default worker count, two rounds: wall 19.53 /
+19.50 → 18.35 / 18.76 s (−6.0% / −3.8%), instructions 1071 / 1052 → 1010 / 1032 G
+(−5.6% / −1.9%), 118,865 tests passed in all four; its peak footprint moved more
+between the two controls (4539 / 3819 MiB) than between arms (3856 / 5089 MiB).
+
+What the realms repeat:
+
+- Externalized files already share one source string per worker. In the Element
+  Web file-10 snapshot (`data/heap-snapshot-module-text.txt`), one 0.60 MiB
+  Vitest chunk is held by `FileMap`, by its `CodeCache` entry and by both live
+  realms' scripts.
+- Inlined modules share their compiled script (`vmInlineScriptCache`, keyed by
+  environment and module id), but `fetchModule` in `startVitestModuleRunner`
+  still runs `splitSourceMap(readFileSync(tmp, 'utf-8'))` for every module of
+  every context, and the module node keeps that text while the realm lives. The
+  same snapshot holds a 4.37 MiB module text twice, once per live realm.
+- Size, from a preload that counts `fs.readFileSync` in the forks
+  (`scripts/readprobe.cjs`, `data/module-text-reads.txt`): an Element Web test
+  file reads a median 963 cache files and 24.2 MiB of text (p90 24.5, max 36.5),
+  while a fork sees only 1,008 distinct files and 25.0 MiB over its whole life.
+  83% of the reads and 84% of the bytes had already been read by the same fork:
+  315,037 reads, 8.5 GiB and 13.3 s on the forks' main threads in one run.
+  Directus reads a median 2.7 MiB per file (p90 23.5), 58% of it repeated
+  (151 MiB, 0.24 s). Preact's forks read no cache files (Vitest 5.0.0).
+
+Prototype (`prototypes/vitest-shared-module-text.patch`, applied to the
+installed Vitest by `scripts/patch-vitest.py` and switched on with
+`RW_TEXT_CACHE=1` so both arms run the same files): a worker-wide map from the
+cache path to `{ code, sourceMap }`, used only in vm pools. Element Web's cache
+reads fell from 380,548 (10.1 GiB) to 42,282 (1.0 GiB) with no repeats left, and
+the forks started fell from 65 to 40 in that diagnostic pair.
+
+Why the peak stays: a worker grows to the pool's recycling share whatever it
+allocates (section 1), so 9 GiB less allocation shows up as fewer fork restarts
+and less system time, not as a lower ceiling. The worker-count rule in
+section 3 is unchanged by this.
+
+Limits: three rounds on Element Web and two on Directus. Vuetify was not
+patched. Preact and n8n run Vitest 5.0.x, where forks do not read the cache.
+Watch mode was not run: the map relies on the assumption Vitest already states
+next to that code, that a worker is recreated when a module is invalidated. Each
+worker keeps one copy of the text it has read, 25.9 MiB on Element Web. Upstream
+`main` still reads per context (checked 2026-12-15, latest release v5.1.2).
+
+### Draft for vitest-dev/vitest (not filed)
+
+**Title** vm pools read every cached module's text again for each test file
+
+With `fsModuleCache`, a worker gets `{ cached: true, tmp }` for an inlined
+module and `startVitestModuleRunner` reads it with
+`splitSourceMap(readFileSync(tmp, 'utf-8'))`. In vm pools every test file runs
+in a new context with a new module graph, so the worker reads the same files
+again for each test file, although the compiled script is already shared through
+`vmInlineScriptCache`.
+
+On Element Web (697 test files, Vitest 5.1.2, Node 26.15, 16-core M4 Max, 15
+workers, native-dom's pool, which runs Vitest's vm forks worker with one context
+per test file) a test file reads a median 963 cache
+files and 24.2 MiB, while a fork sees 1,008 distinct files over its life. 84% of
+the bytes read, 8.5 GiB in one run, had already been read by the same fork.
+
+Keeping the split result per worker, keyed by `tmp` and only when a vm context
+is in use, changed three interleaved runs from 3280 / 3354 / 3359 to 3060 /
+3131 / 3033 G instructions (−6.6% to −9.7%), system time from 57.7–66.1 s to
+43.0–46.7 s and wall time from 32.5–37.1 s to 31.1–35.7 s, with the same test
+results. Peak memory changed by less than 2%. The worker keeps one copy of the
+text it has read (26 MiB here). The existing comment "if module is invalidated,
+the worker will be recreated" is what makes a per-worker key safe; reading the
+text lazily when the script cache already has the module would save more, and I
+have not tried it. I have not measured the built-in `vmForks` pool with jsdom.

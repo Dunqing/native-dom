@@ -3,7 +3,7 @@
 // command directly (same Node on every suite) under the tree sampler and
 // /usr/bin/time -l. Only realm (realmPool()) runs are wrapped.
 //   RW_OUT   output prefix          RW_MAX   --maxWorkers value (unset: suite default)
-//   RW_MODE  time | probe | prof    RW_EXTRA extra Vitest flags, space separated
+//   RW_MODE  time | probe | prof | reads    RW_EXTRA extra Vitest flags, space separated
 import cp from "node:child_process";
 import { syncBuiltinESMExports, createRequire } from "node:module";
 import { join } from "node:path";
@@ -28,6 +28,11 @@ cp.spawnSync = function (command, args, options) {
   if (process.env.RW_SNAPSHOT_AT) env.RW_SNAPSHOT_AT = process.env.RW_SNAPSHOT_AT;
   if (process.env.RW_SNAPSHOT_START) env.RW_SNAPSHOT_START = process.env.RW_SNAPSHOT_START;
   if (mode === "probe") rmSync(out + ".probe", { recursive: true, force: true });
+  if (process.env.RW_TEXT_CACHE) env.RW_TEXT_CACHE = process.env.RW_TEXT_CACHE;
+  if (mode === "reads") {
+    rmSync(out + ".reads", { recursive: true, force: true });
+    env.NODE_OPTIONS = "--require=" + join(here, "readprobe.cjs");
+  }
   if (mode === "probe" || mode === "prof") {
     if (mode === "probe") env.NODE_OPTIONS = "--require=" + join(here, "probe.cjs");
     if (mode === "prof")

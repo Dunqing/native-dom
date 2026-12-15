@@ -1,0 +1,172 @@
+# scripts/fetchres.mjs: fetch results (objects with tmp and code) left in forced-GC snapshots
+raw/ew.diag.snap-87111-10.heapsnapshot
+fetch results 21, distinct cache files 17
+copies per cache file: 1x: 13, 2x: 4
+module text held by fetch results 10.62 MiB of 57.19 MiB strings
+one copy per cache file 5.40 MiB; extra copies 5.22 MiB
+
+raw/ew8.diag.snap-95820-10.heapsnapshot
+fetch results 17, distinct cache files 17
+copies per cache file: 1x: 17
+module text held by fetch results 5.40 MiB of 58.90 MiB strings
+one copy per cache file 5.40 MiB; extra copies 0.00 MiB
+
+raw/ew.proto-a.probe.snap-91242-10.heapsnapshot
+fetch results 17, distinct cache files 17
+copies per cache file: 1x: 17
+module text held by fetch results 5.40 MiB of 54.30 MiB strings
+one copy per cache file 5.40 MiB; extra copies 0.00 MiB
+
+raw/pa.diag.snap-95366-7.heapsnapshot
+fetch results 1, distinct cache files 1
+copies per cache file: 1x: 1
+module text held by fetch results 0.29 MiB of 15.06 MiB strings
+one copy per cache file 0.29 MiB; extra copies 0.00 MiB
+
+
+# scripts/strdup.mjs on the Element Web file-10 snapshot
+raw/ew.diag.snap-87111-10.heapsnapshot
+nodes=1311839 {
+  'system / NativeContext': 3,
+  ModuleWrap: 2734,
+  SourceTextModule: 2581,
+  Window: 13
+}
+strings total 57.19 MiB
+  < 1 KiB       10.87 MiB  227916  copies:    4.03 MiB 104168
+  1-32 KiB      13.74 MiB    2477  copies:    0.16 MiB 35
+  >= 32 KiB      9.90 MiB     153  copies:    0.39 MiB 5
+  >= 256 KiB    22.67 MiB      24  copies:    5.12 MiB 2
+script-named code nodes 4342, distinct names 3190, max copies 3
+
+big strings (>= 32768 bytes): 177, 32.57 MiB; immediate retainers:
+    24.17 MiB    20  sliced string <string> --internal:parent-->
+    17.16 MiB   122  code <script> --internal:source-->
+     6.98 MiB    43  object Object --property:source-->
+     4.37 MiB     1  synthetic (External strings) --internal:223-->
+     4.37 MiB     1  synthetic (External strings) --internal:224-->
+     1.67 MiB     1  synthetic (External strings) --internal:164-->
+     1.13 MiB     1  synthetic (External strings) --internal:222-->
+     1.13 MiB     1  array  --internal:6000-->
+     1.04 MiB     1  array  --internal:4821-->
+     1.01 MiB     2  concatenated string <string> --internal:first-->
+     0.81 MiB     1  synthetic (External strings) --internal:173-->
+     0.81 MiB     1  code node:internal/deps/undici/undici --internal:source-->
+     0.78 MiB    10  code (constant pool) --hidden:[hidden]-->
+     0.60 MiB     1  array  --internal:2070-->
+     0.37 MiB     1  array  --internal:7275-->
+     0.36 MiB     1  array  --internal:7092-->
+     0.34 MiB     1  synthetic (Internalized strings) --internal:36629-->
+     0.34 MiB     1  object system / Context --context:wasmBinaryFile-->
+     0.32 MiB     1  array  --internal:4341-->
+     0.30 MiB     1  array  --internal:4836-->
+     0.28 MiB     1  array  --internal:7725-->
+     0.26 MiB     1  array  --internal:7818-->
+     0.25 MiB     1  array  --internal:6114-->
+     0.20 MiB     1  array  --internal:7785-->
+     0.19 MiB     1  array  --internal:6162-->
+retainers per big string: 1: 76 (7.47 MiB), 2: 66 (10.03 MiB), 3: 17 (12.03 MiB), 4: 17 (2.79 MiB), 6: 1 (0.25 MiB)
+
+largest 12 strings, shortest path from the roots:
+- 4.37 MiB x2 string "__vite_ssr_exportName__(\"ActionBarAction\", () => { try { ret"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (External strings) .223
+    direct: synthetic (External strings) .223 | sliced string "(sliced string)" .parent | sliced string "(sliced string)" .parent
+- 4.37 MiB x2 string "__vite_ssr_exportName__(\"ActionBarAction\", () => { try { ret"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (External strings) .224
+    direct: synthetic (External strings) .224 | sliced string "(sliced string)" .parent | sliced string "(sliced string)" .parent
+- 1.67 MiB x1 string "(function (createRequire, __nd_import_url) {\"use strict\";\n//"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (External strings) .164
+    direct: synthetic (External strings) .164 | code ...m-element-web/node_modules/@native-dom/runtime/dist/index.script.js .source
+- 1.60 MiB x1 string "'use strict';async (__vite_ssr_exports__,__vite_ssr_import_m"
+    object ExternalModulesExecutor .options
+    object Object .viteClientModule
+    object Object .createHotContext
+    closure createHotContext .context
+    hidden system / NativeContext .initial_string_prototype
+    object String .linkify
+    closure value .shared
+    code value .script
+    code ...eb/packages/shared-components/dist/element-web-shared-components.js .source
+    direct: code ...eb/packages/shared-components/dist/element-web-shared-components.js .source | sliced string "(sliced string)" .parent | sliced string "(sliced string)" .parent
+- 1.13 MiB x1 string "(function (exports, require, module, __filename, __dirname) "
+    synthetic (GC roots) .[element]
+    synthetic (Stack roots) .60
+    object system / Context .runTests
+    closure runVmTests .context
+    object system / Context .codeCache
+    object CodeCache .entries
+    object Map .table
+    array  .5988
+    object Object .source
+    direct: object Object .source | code ...t@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js .source
+- 1.13 MiB x1 string "/**\n * @license React\n * react-dom-client.development.js\n *\n"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (External strings) .222
+    direct: synthetic (External strings) .222 | array  .6000
+- 1.04 MiB x1 string "[{\"hexcode\":\"1F1E6\",\"label\":\"regional indicator A\",\"unicode\""
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (Stack roots) .60
+    object system / Context .runTests
+    closure runVmTests .context
+    object system / Context .fileMap
+    object FileMap .fsCache
+    object Map .table
+    array  .4821
+    direct: array  .4821
+- 0.81 MiB x1 string "\"use strict\";\nvar __defProp = Object.defineProperty;\nvar __g"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (External strings) .173
+    direct: synthetic (External strings) .173 | code node:internal/deps/undici/undici .source
+- 0.75 MiB x2 string "__vite_ssr_exportName__(\"PendingEventOrdering\", () => { try "
+    object system / Context .[hidden]
+    object Module .get UNSTABLE_MSC4354_STICKY_EVENTS
+    closure  .context
+    object system / Context .previous
+    object system / Context .__vite_ssr_dynamic_import__
+    closure dynamicRequest .context
+    object system / Context .fetchResult
+    object Object .code
+    sliced string "(sliced string)" .parent
+    direct: sliced string "(sliced string)" .parent | sliced string "(sliced string)" .parent
+- 0.75 MiB x2 string "__vite_ssr_exportName__(\"PendingEventOrdering\", () => { try "
+    object system / Context .[hidden]
+    object Module .get UNSTABLE_MSC4354_STICKY_EVENTS
+    closure  .context
+    object system / Context .previous
+    object system / Context .__vite_ssr_dynamic_import__
+    closure dynamicRequest .context
+    object system / Context .fetchResult
+    object Object .code
+    sliced string "(sliced string)" .parent
+    direct: sliced string "(sliced string)" .parent | sliced string "(sliced string)" .parent
+- 0.60 MiB x1 string "import { b as printDiffOrStringify, d as diff, a as processE"
+    synthetic  .[element]
+    synthetic (GC roots) .[element]
+    synthetic (Stack roots) .60
+    object system / Context .runTests
+    closure runVmTests .context
+    object system / Context .fileMap
+    object FileMap .fsCache
+    object Map .table
+    array  .2070
+    direct: code ...fa056c94714307cb3/node_modules/vitest/dist/chunks/index.D5jWOaqm.js .source | object Object .source | array  .2070 | code ...fa056c94714307cb3/node_modules/vitest/dist/chunks/index
+- 0.52 MiB x1 string "'use strict';async (__vite_ssr_exports__,__vite_ssr_import_m"
+    hidden system / SourceTextModule .[hidden]
+    object Generator .context
+    object system / Context .vmInlineScriptCache
+    object Map .table
+    array  .1088
+    native Node / ContextifyScript .[element]
+    code (shared function info) .script
+    code ...kers.bQ4RBv/suites/element-web/apps/web/src/i18n/strings/de_DE.json .source
+    concatenated string "(concatenated string)" .first
+    direct: concatenated string "(concatenated string)" .first

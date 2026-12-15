@@ -34,3 +34,12 @@ Not included: heap snapshots (~60-150 MB each), `--cpu-prof` profiles, and the
 raw `rwobs` CSVs from the lab machine (`/private/tmp/nd-realm-workers.bQ4RBv`).
 The snapshot category sums and profile phase tables above are reproducible from
 the scripts.
+
+- `runs-shared-text.csv`: section 5, native-dom 537cb8824 (control-main
+  install), Element Web (three rounds) and Directus (two) at default workers.
+  `cache` rows ran with `RW_TEXT_CACHE=1` on the patched Vitest 5.1.2.
+- `module-text-reads.txt`: `scripts/reads-summary.py` over the read-counting
+  preload for Preact, Element Web (control and patched) and Directus.
+- `heap-snapshot-module-text.txt`: `scripts/fetchres.mjs` and
+  `scripts/strdup.mjs` on the existing forced-GC snapshots: module text still
+  held by fetch results, copies of the same string and who holds the large ones.

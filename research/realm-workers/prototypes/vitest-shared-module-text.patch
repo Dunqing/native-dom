@@ -1,0 +1,19 @@
+--- a/vitest/dist/chunks/index.C7Nn66Gy.js
++++ b/vitest/dist/chunks/index.C7Nn66Gy.js
+@@ -530,0 +531,10 @@
++}
++
++// [lab prototype] Module text read from the fs module cache, shared by the vm
++// contexts of one worker instead of being read again for every test file.
++const __rwTextCache = process.env.RW_TEXT_CACHE === "1" ? /* @__PURE__ */ new Map() : void 0;
++function __rwReadCachedModule(tmp, shared) {
++	if (!__rwTextCache || !shared) return splitSourceMap(readFileSync(tmp, "utf-8"));
++	let entry = __rwTextCache.get(tmp);
++	if (!entry) __rwTextCache.set(tmp, entry = splitSourceMap(readFileSync(tmp, "utf-8")));
++	return entry;
+@@ -906 +916 @@
+-								const { code, sourceMap } = splitSourceMap(readFileSync(warmResult.tmp, "utf-8"));
++								const { code, sourceMap } = __rwReadCachedModule(warmResult.tmp, vm);
+@@ -919 +929 @@
+-						const { code, sourceMap } = splitSourceMap(readFileSync(result.tmp, "utf-8"));
++						const { code, sourceMap } = __rwReadCachedModule(result.tmp, vm);

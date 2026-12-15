@@ -1,0 +1,22 @@
+# scripts/reads-summary.py over scripts/readprobe.cjs output; native-dom 537cb8824, default workers.
+# reads/element-web.reads-cache ran with RW_TEXT_CACHE=1 (prototypes/vitest-shared-module-text.patch).
+reads/preact.reads.reads: forks 9, files 105
+  cache reads 0 (0 MiB, 0.00 s); repeats 0 (-, 0 MiB -, 0.00 s)
+        per test file: median 0.0 MiB / 0 reads, p90 0.0 MiB, max 0.0 MiB; per fork: 0 distinct files, 0.0 MiB distinct
+  other reads 2710 (185 MiB, 0.15 s); repeats 1763 (65%, 129 MiB 70%, 0.09 s)
+        per test file: median 2.6 MiB / 40 reads, p90 5.6 MiB, max 6.5 MiB; per fork: 105 distinct files, 6.3 MiB distinct
+reads/element-web.reads.reads: forks 65, files 697
+  cache reads 380548 (10316 MiB, 16.25 s); repeats 315037 (83%, 8689 MiB 84%, 13.28 s)
+        per test file: median 24.2 MiB / 963 reads, p90 24.5 MiB, max 36.5 MiB; per fork: 1008 distinct files, 25.0 MiB distinct
+  other reads 140938 (965 MiB, 6.77 s); repeats 261 (0%, 3 MiB 0%, 0.01 s)
+        per test file: median 0.0 MiB / 0 reads, p90 14.4 MiB, max 16.2 MiB; per fork: 2164 distinct files, 14.8 MiB distinct
+reads/directus.reads.reads: forks 6, files 405
+  cache reads 17863 (251 MiB, 0.43 s); repeats 10390 (58%, 151 MiB 60%, 0.24 s)
+        per test file: median 2.7 MiB / 165 reads, p90 23.5 MiB, max 24.6 MiB; per fork: 1246 distinct files, 16.6 MiB distinct
+  other reads 15824 (136 MiB, 0.56 s); repeats 70 (0%, 1 MiB 1%, 0.00 s)
+        per test file: median 0.0 MiB / 1 reads, p90 9.8 MiB, max 34.7 MiB; per fork: 2626 distinct files, 22.5 MiB distinct
+reads/element-web.reads-cache.reads: forks 40, files 697
+  cache reads 42282 (1037 MiB, 2.02 s); repeats 0 (0%, 0 MiB 0%, 0.00 s)
+        per test file: median 0.0 MiB / 2 reads, p90 14.0 MiB, max 36.5 MiB; per fork: 1057 distinct files, 25.9 MiB distinct
+  other reads 89449 (617 MiB, 3.28 s); repeats 161 (0%, 2 MiB 0%, 0.01 s)
+        per test file: median 0.0 MiB / 0 reads, p90 8.9 MiB, max 16.2 MiB; per fork: 2232 distinct files, 15.4 MiB distinct

@@ -1,5 +1,5 @@
 """Run a list of cases sequentially. Usage: drive.py <outdir> <case>...
-case = suite:label:workers:mode:install   (workers 'default' or number, install 'control'|'proto-a'|'-')"""
+case = suite:label:workers:mode:install[:shard[:KEY=VALUE,...]]   (workers 'default' or number, install 'control'|'proto-a'|'-')"""
 import subprocess, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 lab = os.path.dirname(here)
@@ -10,5 +10,6 @@ for spec in sys.argv[2:]:
     parts = spec.split(":")
     suite, label, workers, mode, install = parts[:5]
     shard = parts[5] if len(parts) > 5 else ""
-    r = subprocess.run(["bash", os.path.join(here, "case.sh"), suite, out, label, workers, mode, installs[install], shard])
+    env = dict(os.environ, **dict(pair.split("=", 1) for pair in parts[6].split(",") if pair)) if len(parts) > 6 else None
+    r = subprocess.run(["bash", os.path.join(here, "case.sh"), suite, out, label, workers, mode, installs[install], shard], env=env)
     print("done", spec, r.returncode, flush=True)
