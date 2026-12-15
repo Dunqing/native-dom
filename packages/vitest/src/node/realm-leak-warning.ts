@@ -61,8 +61,7 @@ export class RealmLeakWarning {
         kept.push(realm);
         continue;
       }
-      // Checked once: a realm collected later still leaked until then, and a reference
-      // held past this check would only keep the reported realm alive longer.
+      // Check once. A later collection may still reclaim the realm.
       if (realm.global.deref() !== undefined) this.#report(realm.file);
     }
     this.#finished = kept;
@@ -76,12 +75,13 @@ export class RealmLeakWarning {
     this.#warned++;
     const name = file ? `${file}'s realm` : "A finished test file's realm";
     const more =
-      this.#warned === leakWarnings ? " Further realms this worker leaks aren't reported." : "";
+      this.#warned === leakWarnings
+        ? " Further retained realms in this worker aren't reported."
+        : "";
     this.#host.warn(
       `${name} is still in memory ${leakFiles}+ files and ${leakMajorGcs}+ major GCs after ` +
-        "its teardown, so every later GC in this worker marks it again. Something outside " +
-        "the realm still references it: run with NATIVE_DOM_VITEST_RETENTION=1 or take a " +
-        "heap snapshot to find what." +
+        "teardown. A later GC may reclaim it. If memory keeps growing, run with " +
+        "NATIVE_DOM_VITEST_RETENTION=1 or take a heap snapshot to investigate." +
         more
     );
   }
