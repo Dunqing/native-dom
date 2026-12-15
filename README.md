@@ -101,11 +101,11 @@ Both Vitest plugins default to [`realmPool()`](docs/getting-started.md#realm-mod
 
 ## Results
 
-In the [Node 26 benchmarks](docs/benchmarks.md#node-mode-real-world-suites) at `eba6ce61c`, happy-dom took 1.15-1.54× as long as native-dom and jsdom took 1.11-2.39× as long with the same worker settings. Only 21 of 42 comparisons had complete, passing runs on matching workloads.
+In the [daily benchmark run](docs/benchmarks.md#node-mode-real-world-suites) on 2026-12-15 (Node 26, native-dom `a3a93b0`), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long with the same worker settings, across 12 valid comparisons each.
 
 The [benchmark dashboard](https://monitor-native-dom.void.app/) shows every run of [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), which times native-dom's `main` against happy-dom, jsdom and Chromium every day.
 
-Switching native-dom to `realmPool()` reduced median wall time in 10 of 11 Vitest suites and raised peak memory in 10.
+In the same run, switching native-dom to `realmPool()` reduced median wall time and raised peak memory in all 10 Vitest suites with valid runs on both pools.
 
 [Preact's browser tests](docs/benchmarks.md#browser-mode-vs-chromium) show the trade-off. At `198161fc4`, the same 1,486 tests took 9.84 s in Chromium, 14.08 s on native-dom with isolated threads and 7.78 s with managed forks. Peak memory was 1,067 MB, 658 MB and 1,198 MB respectively.
 

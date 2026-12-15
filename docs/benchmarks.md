@@ -1,12 +1,12 @@
 # Benchmarks
 
-- [Node mode](#node-mode-real-world-suites). With each project's worker settings, happy-dom took 1.15-1.54× as long as native-dom across 10 valid comparisons. jsdom took 1.11-2.39× as long across 11. The other 21 comparisons failed the workload or run checks.
-- [Worker reuse](#realm-mode). Of 11 Vitest suites with results for both native-dom pools, 10 finished sooner with `realmPool()`. Peak memory increased in 10. Svelte took slightly longer and TanStack Lit Query used about the same memory.
+- [Node mode](#node-mode-real-world-suites). In the daily run on 2026-12-15, with each project's worker settings, happy-dom took a median 1.25× as long as native-dom across 12 valid comparisons and jsdom 1.59× across 12. The [dashboard](https://monitor-native-dom.void.app/) has current numbers for each project.
+- [Worker reuse](#realm-mode). In the same run, all 10 Vitest suites with valid results for both native-dom pools finished sooner with `realmPool()`, and all used more peak memory.
 - [Browser mode](#browser-mode-vs-chromium). The choice of pool reversed the Preact result. Isolated threads used less memory than Chromium but took longer. Managed forks, which turn off per-file isolation, finished sooner on all four projects, with more memory than Chromium on Preact and Umbraco.UI and less on Bootstrap and VueUse.
 
 ## How we measure
 
-The [full run](https://github.com/Dunqing/monitor-native-dom/actions/runs/49318076056) used native-dom `eba6ce61c`. A [targeted rerun](https://github.com/Dunqing/monitor-native-dom/actions/runs/49333323119) used `198161fc4` after fixes to the benchmark harness. Both used release builds on Linux GitHub Actions runners with Node 26.13.1. Compare columns within a row. Each project ran on its own runner.
+The Node mode summary comes from the daily run on 2026-12-15. The other tables come from an earlier [full run](https://github.com/Dunqing/monitor-native-dom/actions/runs/49318076056), which used native-dom `eba6ce61c`. A [targeted rerun](https://github.com/Dunqing/monitor-native-dom/actions/runs/49333323119) used `198161fc4` after fixes to the benchmark harness. Both used release builds on Linux GitHub Actions runners with Node 26.13.1. Compare columns within a row. Each project ran on its own runner.
 
 The [archived results](https://github.com/Dunqing/monitor-native-dom/blob/fe59da95abd9a90ad481909bcdc170c98e9e4272/results.json) include failed comparisons and the reasons for excluding them. Of 93 comparisons across 30 entries in the full run, 43 qualified (21 on the original Node worker settings, 20 with managed forks and two against Chromium). A pair needs complete, passing runs on the same workload. Vitest checks test identities and outcomes. Jest checks counts. One reference can fail while another qualifies. A dash means no valid comparison was available. The comparisons left out include some where native-dom was slower: in the full run happy-dom finished Ariakit, Lexical and Svelte sooner or in about the same time, and the daily run on `main` on Dec 15 shows the same for those three. See the [dashboard](https://monitor-native-dom.void.app/) for other runs, including the daily run on `main`, and monitor-native-dom's [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) for local measurements.
 
@@ -14,30 +14,15 @@ The Node 26 tables show **median wall time / median peak memory** for each confi
 
 ## Node mode: real-world suites
 
-In the full run (`eba6ce61c`), the project pool column uses the same worker settings as happy-dom and jsdom. Only the `realmPool()` column changes how native-dom runs the files. The references keep their original pool.
+The [benchmark dashboard](https://monitor-native-dom.void.app/) has the per-project numbers. monitor-native-dom runs the real-world suites on native-dom's `main` every day, so check it for current results.
 
-| Suite                | Pool      | Passed | Rounds | native-dom, project pool | native-dom, `realmPool()` |         happy-dom |              jsdom |
-| -------------------- | --------- | -----: | -----: | -----------------------: | ------------------------: | ----------------: | -----------------: |
-| Element Plus         | `forks`   |   2406 |      2 |        53.12 s / 1201 MB |         31.89 s / 2019 MB | 79.67 s / 1700 MB |  88.16 s / 1462 MB |
-| GitButler            | `forks`   |    454 |      5 |         10.00 s / 621 MB |          5.09 s / 1333 MB |  13.96 s / 623 MB |   15.40 s / 683 MB |
-| Mantine              | Jest      |  15084 |      2 |        93.92 s / 2075 MB |                         – |                 – | 104.25 s / 2085 MB |
-| Radix UI             | `forks`   |   1162 |      5 |         12.95 s / 533 MB |          9.45 s / 1234 MB |  16.99 s / 605 MB |   26.97 s / 780 MB |
-| Svelte               | `forks`   |   8457 |      2 |        31.98 s / 1306 MB |         33.08 s / 1407 MB |                 – |  38.10 s / 1300 MB |
-| TanStack Lit Query   | `forks`   |    307 |      5 |          4.23 s / 644 MB |           3.69 s / 639 MB |   4.99 s / 668 MB |                  – |
-| TanStack React Query | `forks`   |    447 |      5 |          7.43 s / 653 MB |          4.17 s / 1243 MB |   9.28 s / 690 MB |   11.61 s / 791 MB |
-| TanStack Solid Query | `forks`   |    259 |      5 |          3.71 s / 510 MB |           2.87 s / 732 MB |   5.13 s / 464 MB |    7.22 s / 714 MB |
-| Tiptap               | `forks`   |   2562 |      2 |         28.03 s / 642 MB |         14.73 s / 1342 MB |  41.43 s / 624 MB |   59.06 s / 669 MB |
-| tldraw editor        | `threads` |   1185 |      5 |         11.20 s / 636 MB |          5.75 s / 1296 MB |  17.24 s / 585 MB |   26.82 s / 781 MB |
-| tldraw UI            | `threads` |    314 |      2 |        33.55 s / 1272 MB |         27.78 s / 2087 MB | 38.63 s / 1931 MB |  45.13 s / 1495 MB |
-| VueUse               | `forks`   |    900 |      5 |         18.37 s / 526 MB |          6.74 s / 1645 MB |  24.04 s / 525 MB |   35.19 s / 735 MB |
+The [daily run on 2026-12-15](https://github.com/Dunqing/monitor-native-dom/actions/runs/49435621420) used native-dom `a3a93b0` and Node 26.13.1. With each project's own worker settings:
 
-On VueUse, reusing workers cut the median from 18.37 s to 6.74 s and raised peak PSS from 526 MB to 1,645 MB. On Svelte the two medians differed by about 3%, within the variation seen between installs. [Compare both pools on your suite](agents.md#compare-vitest-worker-pools) before choosing one.
+- happy-dom took a median 1.25× as long as native-dom (1.01-1.62×) across 12 valid comparisons.
+- jsdom took a median 1.59× as long (1.05-2.19×) across 12.
+- Of the 10 Vitest suites with valid runs on both native-dom pools, all finished sooner with `realmPool()` and all used more peak memory. VueUse went from 21.58 s to 7.61 s, and its peak PSS rose from 518 MB to 1,545 MB.
 
-In the **targeted rerun** (`198161fc4`), React Hook Form passed on all three DOMs. The gap between native-dom and happy-dom was smaller than the variation between the two native-dom installs. Nuxt UI still failed the workload check.
-
-| Suite           | Pool | Passed | Rounds | native-dom, project pool | native-dom, `realmPool()` |        happy-dom |            jsdom |
-| --------------- | ---- | -----: | -----: | -----------------------: | ------------------------: | ---------------: | ---------------: |
-| React Hook Form | Jest |   1985 |      5 |         8.92 s / 1233 MB |                         – | 9.05 s / 1358 MB | 9.40 s / 1321 MB |
+Comparisons that failed the workload or run checks are left out of these figures. They include Ariakit, Lexical and Svelte, where happy-dom finished sooner or in about the same time. [Compare both pools on your suite](agents.md#compare-vitest-worker-pools) before choosing one.
 
 ## Earlier case studies
 
@@ -105,7 +90,7 @@ The memory gap is three tests that build an array of 30 million objects, 1,373 M
 
 ## Realm mode
 
-[Realm mode](getting-started.md#realm-mode) lets a worker reuse compiled code across native-dom files. The [Node](#node-mode-real-world-suites) and [browser](#browser-mode-vs-chromium) tables above compare managed forks with other pools on Node 26. The earlier studies below predate the plugins' switch to `realmPool()` (001f02f) and, except where noted, the release of realm host handles at teardown (bda5712). Results for Vitest's `vmThreads` and `vmForks` describe those pools specifically.
+[Realm mode](getting-started.md#realm-mode) lets a worker reuse compiled code across native-dom files. The [Node summary](#node-mode-real-world-suites) and [browser table](#browser-mode-vs-chromium) above compare managed forks with other pools on Node 26. The earlier studies below predate the plugins' switch to `realmPool()` (001f02f) and, except where noted, the release of realm host handles at teardown (bda5712). Results for Vitest's `vmThreads` and `vmForks` describe those pools specifically.
 
 ### Managed forks vs happy-dom
 
