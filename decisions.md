@@ -864,3 +864,6 @@ The user said: "Don't queue workaround now". Context: the realmPool isolate work
 
 ## 2026-12-15 (UTC, the user): keep the separate isolate session running
 Asked whether to also stop the user's separate isolate-workaround session session_018ogydcMdwo4yMhEwJhH1LK, the user said: "Ok leave it". It keeps running outside the board and lands on main; the board does not touch it.
+
+## 2026-12-15 (UTC, the user): remove the n8n workarounds
+Answering t641's proposal (results/t641-a1.json, progress.md), the user said: "Remove the n8n workarounds". Reading: remove both workarounds in Dunqing/monitor-native-dom benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts, (1) dropSetupListener + onUnhandledError and (2) the bundled sanitize-html for the vm pools, without t641's "keep sanitize-html for Node < 24.9" condition. Added t663 (first in queue_order).
