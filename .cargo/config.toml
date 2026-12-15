@@ -1,0 +1,18 @@
+# Windows bindings link the C runtime statically except the Universal CRT, as oxc's and
+# rolldown's do. A dynamic C runtime needs VCRUNTIME140.dll, which comes only with the
+# Visual C++ Redistributable: Windows doesn't ship it and Node links its own copy
+# statically, so 0.0.11's Windows bindings failed to load on machines without it. The
+# Universal CRT (api-ms-win-crt-*.dll) is part of Windows 10 and later.
+# `napi build` sets RUSTFLAGS for musl targets, which replaces these tables there; it
+# leaves RUSTFLAGS unset for Windows, so they apply.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = [
+  "-C",
+  "target-feature=+crt-static",
+  # Link the Universal CRT dynamically: drop the static libucrt.lib that crt-static selects
+  # and link the import library ucrt.lib in its place.
+  "-C",
+  "link-args=/NODEFAULTLIB:libucrt.lib",
+  "-C",
+  "link-args=/DEFAULTLIB:ucrt.lib",
+]
