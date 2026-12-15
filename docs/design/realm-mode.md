@@ -134,9 +134,25 @@ event listeners for script dispatch. A synthetic `abort` fires those listeners
 without aborting requests or removing DOM listeners registered with the signal.
 Node's own subscriptions stay on the underlying signal.
 
+Node marks protected abort listeners with a private option. We obtain its
+symbol once from Node's `addAbortListener` and recognize it through wrappers.
+For ordinary one-shot listeners we check the direct caller with
+`util.getCallSites`. Undici 6 and 7 also need a check for their forwarded
+`abort` callback. Registration leaves the page's Error hooks alone.
+
+For a synthetic Node event we use Node's internal `kHybridDispatch` entry
+point with a separate listener name. This lets Node set the original event's
+target and passive state without reaching any cancellation listeners. Node
+clears currentTarget between callbacks, so each callback has its own dispatch.
+
 The window registers its abort event as the last step of Node's source signal
 dispatch. At that point the dependent signals are already aborted and their
 listeners have yet to run.
+
+The window's Request exposes a dependent signal via `AbortSignal.any()`.
+Undici keeps its own controller for fetch. Its event fires synchronously
+during abort of the source, too early for the browser's listener order.
+Copies and clones keep their own dependent signals.
 
 Undici can retain the signal in a finalization cell. Its prototype stays with
 Node. The DOM listener table lives in a weak map and VM teardown removes the

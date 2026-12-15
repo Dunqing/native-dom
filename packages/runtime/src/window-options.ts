@@ -286,13 +286,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// Undici aborts its internal request controller synchronously from a
+// listener on the source. A browser Request instead has a dependent signal:
+// its state changes before source listeners run and its event comes after.
+// Keep Undici's private signal for network cancellation.
+const requestSignals = new WeakMap<Request, AbortSignal>();
+const HostSignal = globalThis.AbortSignal;
+
 export function createRequestConstructor(location: { href: string }): typeof globalThis.Request {
   const NativeDOMRequest = class extends globalThis.Request {
     constructor(
       input: ConstructorParameters<typeof globalThis.Request>[0],
       init?: ConstructorParameters<typeof globalThis.Request>[1]
     ) {
-      super(resolveRequestInput(input, location.href), init);
+      let source = requestSignals.get(input as Request);
+      // Observe the signal during Web IDL conversion without evaluating a
+      // getter twice, changing its receiver or changing dictionary read order.
+      const options =
+        init && typeof init === "object"
+          ? new Proxy(init, {
+              get(target, key) {
+                const value = Reflect.get(target, key, target);
+                if (key === "signal" && value !== undefined) source = value;
+                return value;
+              }
+            })
+          : init;
+      super(resolveRequestInput(input, location.href), options);
+      if (source instanceof HostSignal) requestSignals.set(this, HostSignal.any([source]));
+    }
+
+    override get signal(): AbortSignal {
+      return requestSignals.get(this) ?? super.signal;
+    }
+
+    override clone(): Request {
+      const source = requestSignals.get(this);
+      if (!source) return super.clone();
+      // Undici 6/7 use this.signal to link the clone's internal controller.
+      // Keep that link on the private signal as for new Request(request).
+      requestSignals.delete(this);
+      try {
+        const copy = super.clone();
+        Object.setPrototypeOf(copy, NativeDOMRequest.prototype);
+        requestSignals.set(copy, HostSignal.any([source]));
+        return copy;
+      } finally {
+        requestSignals.set(this, source);
+      }
     }
   };
 

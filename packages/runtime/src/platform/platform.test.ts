@@ -331,3 +331,37 @@ it("reuses host URL outside realm mode and updates cached Location parts across 
   }
   window.close();
 });
+
+it("marks Request signals aborted before the source event and fires them afterwards", () => {
+  const window = new Window();
+  for (const composite of [false, true]) {
+    const controller = new window.AbortController();
+    const { signal } = controller;
+    const source = composite ? window.AbortSignal.any([signal]) : signal;
+    const log: string[] = [];
+    const init = Object.freeze({
+      get signal() {
+        log.push(this === init ? "read" : "wrong receiver");
+        return source;
+      }
+    });
+    const request = new window.Request("/path", init);
+    const copy = new window.Request(request);
+    const clone = request.clone();
+    const independent = new window.Request(request, { signal: null });
+    const signals = [request.signal, copy.signal, clone.signal];
+    expect(new Set(signals).size).toBe(3);
+    for (const dependent of signals) {
+      dependent.addEventListener("abort", () => log.push("dependent"));
+    }
+    signal.addEventListener("abort", () => {
+      log.push(`source: ${signals.every((s) => s.aborted && s.reason === "why")}`);
+    });
+    controller.abort("why");
+    expect(log).toEqual(["read", "source: true", "dependent", "dependent", "dependent"]);
+    expect(independent.signal.aborted).toBe(false);
+    expect(request.signal).toBe(signals[0]);
+    expect(request.clone().signal.reason).toBe("why");
+  }
+  window.close();
+});
