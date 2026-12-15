@@ -231,8 +231,9 @@ const realmSharedData = Object.freeze({
 // keeping every finished file's realm alive. A realm registers its promises through a port of
 // its own, whose `report` disposal drops: a promise can be the host's (fetch, timers/promises)
 // and outlive the realm. A promise that rejects after its realm's disposal goes to Node's
-// listeners, with no code of the finished realm run. A wrapper a library adds over this one
-// later (signal-exit) stays in place: this one is never removed.
+// listeners, with no code of the finished realm run. Every realm's setup installs it, before the
+// undo's snapshot (realm-undo.ts), so it stays under a wrapper a library adds (signal-exit) and
+// the undo, which puts back what process.emit was at the snapshot, never drops it.
 type RejectionReport = (promise: Promise<unknown>, reason: unknown) => boolean;
 type RejectionPort = { report: RejectionReport | undefined };
 const realmRejectionsKey = Symbol.for("native-dom.realm-rejections");
@@ -240,7 +241,9 @@ const rejectionPortKey = Symbol("native-dom.realmRejectionPort");
 const trackedRejections = new WeakMap<object, RejectionPort>();
 let rejectionHookInstalled = false;
 
-function installRejectionHook(): void {
+/** Wraps the worker's `process.emit` once; call before a realm's code runs. */
+export function installRejectionHook(): void {
+  if (rejectionHookInstalled) return;
   rejectionHookInstalled = true;
   type Emit = (this: unknown, name: string | symbol, ...args: unknown[]) => boolean;
   const hostProcess = process as unknown as { emit?: Emit };
@@ -281,7 +284,7 @@ function realmRejections(context: Context): {
       if (disposed) return;
       port.report = report;
       trackedRejections.set(promise, port);
-      if (!rejectionHookInstalled) installRejectionHook();
+      installRejectionHook();
     }
   });
 }

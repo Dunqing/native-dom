@@ -133,7 +133,7 @@ export default defineConfig({
 
 Outside browser mode, files using Vitest's built-in `node` environment, including files marked `// @vitest-environment node`, run in a fresh regular fork per file even with `isolate: false`. This keeps errors from Node built-ins such as `node:fs` in the same realm as the test, so they pass `instanceof Error`.
 
-**File isolation.** Files in one fork share `process.env`, process listeners (except a finished file's `uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection` and `rejectionHandled` listeners, which its teardown removes), the working directory, Node built-ins and native addons. Worker-scoped fixtures run and tear down once per file.
+**File isolation.** Files in one fork share `process.env`, the working directory, Node built-ins and native addons. A finished file's teardown removes the process listeners its code added, `exit` included, and puts back what it replaced on `process`, `fs` and the worker's global (see [Realm leak warning](#realm-leak-warning)). Worker-scoped fixtures run and tear down once per file.
 
 - If a file changes shared state, restore it after the test or set `isolate: true` to start a new process per file.
 - If an error from `node:fs` fails `instanceof Error`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different `Error` constructors in VM pools.
@@ -214,19 +214,21 @@ When migrating to `realmPool()`, run a small selection with this flag in the she
 NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
 ```
 
-Each `[native-dom:realm-retention]` JSON line on stderr names a test `file` whose realm the worker still referenced at teardown:
+Each `[native-dom:realm-retention]` JSON line on stderr names a test `file` whose realm the worker referenced at teardown, before native-dom undid the file's changes to shared objects (see [Realm leak warning](#realm-leak-warning)):
 
-- `listeners` groups surviving process listeners by registration site (`project`, `dependency` with its `packages` nearest first, or `unknown`), with a count per event in `events`. `projectFrame` is the first project caller, not necessarily the code responsible. Positions are before source mapping.
+- `listeners` groups the process listeners the file left by registration site (`project`, `dependency` with its `packages` nearest first, or `unknown`), with a count per event in `events`. `projectFrame` is the first project caller, not necessarily the code responsible. Positions are before source mapping.
 - `properties` lists functions or accessors left on shared `process` and `fs` objects. These have no assignment stack, so don't attribute them to a listener's package.
 - `truncated` means coverage was incomplete, even if both lists are empty.
 
-A line means a reference existed **then**, not that a realm leaked for good, and silence doesn't rule out other references. Remove listeners your code owns with the same callback in fixture cleanup or `afterAll`. For a dependency, check its disposal API and whether the test loaded a Node entry or executed a worker asset that the app loads by URL. Don't clear all listeners or undo shared patches blindly. The diagnostic captures stacks, so leave it off for normal runs and benchmarks.
+A line means a reference existed **then**, not that a realm leaked for good, and silence doesn't rule out other references. The teardown removes these, so a line names a dependency that hooks into the process rather than a leak. Remove listeners your code owns with the same callback in fixture cleanup or `afterAll`. For a dependency, check its disposal API and whether the test loaded a Node entry or executed a worker asset that the app loads by URL. The diagnostic captures stacks, so leave it off for normal runs and benchmarks.
 
 ### Realm leak warning
 
 In realm mode (`vmThreads`, `vmForks` or `realmPool()`), if a finished file's realm is still in memory three files and two major garbage collections after its teardown, the worker prints a Node warning with code `NATIVE_DOM_REALM_LEAK` naming that file, at most three per worker. A later collection can still reclaim the realm, for example after [V8 releases retained maps](#trying-managed-forks-without-v8-map-retention). If memory keeps growing, run the named file under `realmPool()` with [the retention diagnostic](#finding-references-to-finished-realms) or take a heap snapshot. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
 
 At teardown native-dom closes the realm's `BroadcastChannel`s and both ports of its `MessageChannel`s, including ports transferred with the realm's `structuredClone`. It removes the realm's listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals. The timeout and other realms' listeners stay active.
+
+After Vitest's VM teardown it also removes the realm's listeners from `process` for every event, and from emitters stored on `process` (signal-exit 3 keeps one), and it puts back what the realm defined or replaced on `process`, `fs` and the worker's global, unless another file has replaced it since. That covers graceful-fs's `fs.close` and queue, signal-exit's `process.emit` and `reallyExit`, and Emscripten's error handlers. A dependency's `exit` or `beforeExit` listener from a finished file no longer runs when the worker exits, so cleanup it does there (temporary files, for example) doesn't happen.
 
 ## Profiling
 
