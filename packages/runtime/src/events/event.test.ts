@@ -1,4 +1,5 @@
-import { getEventListeners } from "node:events";
+import { addAbortListener, getEventListeners } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vite-plus/test";
 import { HTMLElement, HTMLSlotElement, Event as NativeEvent, Window } from "../index.js";
 import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
@@ -1674,5 +1675,130 @@ it("keeps a wrapped signal's request active across synthetic window and Node eve
   controller.abort("done");
   expect(request.signal.reason).toBe("done");
   expect(calls).toEqual(["listener", "handler"]);
+  window.close();
+});
+
+it("isolates forwarded Node cancellation listeners from script observers", async () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const { signal } = controller;
+  const target = new globalThis.EventTarget();
+  const calls: string[] = [];
+  const add = signal.addEventListener.bind(signal);
+  const observe = () => calls.push("observer");
+  signal.addEventListener = (...args: Parameters<typeof add>) => {
+    add("abort", observe, { once: true });
+    add(...args);
+  };
+  const request = new globalThis.Request("https://example.org", { signal });
+  const timer = delay(1, "live", { signal });
+  target.addEventListener("ping", () => calls.push("ping"), { signal });
+  addAbortListener(signal, () => calls.push("canceled"));
+  signal.dispatchEvent(new window.Event("abort"));
+  target.dispatchEvent(new globalThis.Event("ping"));
+  expect(await timer).toBe("live");
+  expect(request.signal.aborted).toBe(false);
+  expect(calls).toEqual(["observer", "ping"]);
+  const pending = delay(1000, null, { signal });
+  controller.abort("done");
+  await expect(pending).rejects.toMatchObject({ name: "AbortError", cause: "done" });
+  target.dispatchEvent(new globalThis.Event("ping"));
+  expect(request.signal.reason).toBe("done");
+  expect(calls).toEqual(["observer", "ping", "canceled", "observer"]);
+  window.close();
+});
+
+it("dispatches original host events without consuming Node abort subscriptions", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const { signal } = controller;
+  const request = new globalThis.Request("https://example.org", { signal });
+  const detail = { value: 42 };
+  const event = Object.preventExtensions(
+    new globalThis.CustomEvent("abort", { detail, cancelable: true })
+  );
+  const seen: unknown[] = [];
+  signal.addEventListener(
+    "abort",
+    (e) => {
+      seen.push(e, (e as CustomEvent).detail, e.target, e.currentTarget);
+      e.preventDefault();
+    },
+    { once: true }
+  );
+  signal.onabort = (e) => seen.push(e, e.currentTarget, e.defaultPrevented);
+  expect(signal.dispatchEvent(event)).toBe(false);
+  expect(seen).toEqual([event, detail, signal, signal, event, signal, true]);
+  expect(seen[0]).toBe(event);
+  expect(seen[4]).toBe(event);
+  expect(event.target).toBe(signal);
+  expect(event.currentTarget).toBeNull();
+  expect(request.signal.aborted).toBe(false);
+  controller.abort("done");
+  expect(request.signal.reason).toBe("done");
+  expect(seen).toHaveLength(10);
+  window.close();
+});
+
+it("honors listener order, removal and nested dispatch with host signal events", () => {
+  const window = new Window();
+  const { signal } = new window.AbortController();
+  const log: unknown[] = [];
+  const outer = new globalThis.Event("progress");
+  const inner = new globalThis.Event("progress");
+  const removed = () => log.push("removed");
+  signal.addEventListener("progress", removed);
+  signal.addEventListener(
+    "progress",
+    {
+      handleEvent(e) {
+        log.push(e, e.currentTarget);
+        signal.removeEventListener("progress", removed);
+        try {
+          signal.dispatchEvent(outer);
+        } catch (error) {
+          log.push((error as Error).name);
+        }
+        signal.dispatchEvent(inner);
+        e.stopImmediatePropagation();
+      }
+    },
+    { capture: true, once: true }
+  );
+  signal.addEventListener("progress", (e) => log.push(e, e.currentTarget));
+  signal.dispatchEvent(outer);
+  expect(log).toEqual([outer, signal, "InvalidStateError", inner, signal]);
+  const empty = new globalThis.Event("empty");
+  signal.dispatchEvent(empty);
+  expect(empty.target).toBe(signal);
+  window.close();
+});
+
+it("registers once listeners without touching Error hooks or reading options twice", () => {
+  const window = new Window();
+  const { signal } = new window.AbortController();
+  const previous = Object.getOwnPropertyDescriptor(Error, "stackTraceLimit")!;
+  const calls: string[] = [];
+  try {
+    Object.defineProperty(Error, "stackTraceLimit", { writable: false });
+    signal.addEventListener(
+      "abort",
+      function abort() {
+        calls.push("listener");
+      },
+      {
+        get once() {
+          calls.push("once");
+          return true;
+        }
+      }
+    );
+    signal.addEventListener("abort", () => calls.push("second"), { once: true });
+  } finally {
+    Object.defineProperty(Error, "stackTraceLimit", previous);
+  }
+  signal.dispatchEvent(new window.Event("abort"));
+  signal.dispatchEvent(new window.Event("abort"));
+  expect(calls).toEqual(["once", "listener", "second"]);
   window.close();
 });

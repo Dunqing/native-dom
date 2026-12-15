@@ -96,23 +96,15 @@ const hostEventTarget = globalThis.EventTarget as unknown as { prototype: object
 const hostEventCallerPrefix = "node:internal/deps/undici/";
 const hostEventStackHolder: { stack?: unknown } = {};
 
-export function calledFromNode(method: Function, prefix: string, forwarded = false): boolean {
+function calledFromNode(method: Function, prefix: string): boolean {
   const errorConstructor = Error as ErrorConstructor & {
     prepareStackTrace?: (error: Error, frames: NodeJS.CallSite[]) => unknown;
   };
   const prepare = errorConstructor.prepareStackTrace;
   const limit = Error.stackTraceLimit;
-  // A spy or instrumentation may forward addEventListener. Only look past
-  // that frame for Node's abort subscription, never for arbitrary Node frames
-  // further down the stack (timers and test runners).
-  Error.stackTraceLimit = forwarded ? Infinity : 1;
+  Error.stackTraceLimit = 1;
   errorConstructor.prepareStackTrace = (_, frames) =>
-    frames[0]?.getFileName()?.startsWith(prefix) === true ||
-    (forwarded &&
-      frames.some(
-        (frame) =>
-          frame.getFunctionName() === "addAbortListener" && frame.getFileName()?.startsWith(prefix)
-      ));
+    frames[0]?.getFileName()?.startsWith(prefix) === true;
   try {
     Error.captureStackTrace(hostEventStackHolder, method);
     return hostEventStackHolder.stack === true;
