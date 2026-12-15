@@ -1,0 +1,25 @@
+{
+  "id": "t653",
+  "title": "browser mode: a task between keydown and keyup (bits-ui pin-input)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/browser/commands.ts",
+    "packages/vitest/src/browser/commands/actionability.ts",
+    "packages/vitest/src/browser/commands/click.ts",
+    "packages/vitest/src/browser/commands/keyboard-session.ts",
+    "packages/vitest/src/browser/commands/support.ts",
+    "packages/vitest/src/browser/input/keyboard.ts",
+    "packages/vitest/test/browser-fixture/input-order.test.ts",
+    "docs/design/vitest-integration.md"
+  ],
+  "brief": "From the user's decision (2026-12-15 13:48 UTC, quoted): \"B\", answering the coordinator's question about t642's pin-input finding: \"Should I queue (b) on those conditions, falling back to (c) if it costs too much?\" where (b) = \"Provider: let a task of at least 1 ms run between a key's keydown and keyup, as Playwright's separate RPCs do\" (closer to Chromium; ~1 ms per key; a task per key event raised Vuetify's peak ~130 MB before); conditions: screen its cost with `pnpm --filter @native-dom/bench screen` and `bench:load`, rerun bits-ui x3 plus Vuetify and Preact, land only if no material memory or time regression; (c) = record both pin-input ArrowLeft tests as flaky known failures in monitor. (a) (runtime-wide setImmediate selectionchange) is ruled out. See decisions.md.\n\nContext (results/t642-a1.json, pin_input_analysis): native's selectionchange arrives 1-3.5 ms after keydown, after keyup, because the runtime queues it with hostSetTimeout(0) (html-interaction.ts noteSelectionChange, a 1 ms-clamped Node timer). bits-ui's 0/10/50 ms selection-sync timers race it. In Chromium selectionchange is a plain task that runs before keyup (a separate RPC). t642 (8e1a1f3) changed the provider input queue; reuse that queue. Failures: bits-ui pin-input ArrowLeft x2, flaky ~1 in 7 full rounds, ~5/10 file-alone.\n\nDo: implement (b). In the provider, run at least one task of >=1 ms between a key's keydown and keyup (as Playwright's separate RPCs do); first check in Chromium 158 / Playwright 1.66 (as t642 did; note the container's Playwright browsers mismatch 1243 vs 1248, see t642 gotchas) what runs between them. Fixture test in test/browser-fixture/input-order.test.ts that selectionchange (and a due timer) runs before keyup, failing before the change. Keep the cost low: no per-event allocation growth; reuse t642's queue. Do not touch the runtime's selectionchange scheduling.\n\nVerify: bits-ui browser mode x3 via monitor-native-dom's harness (attach Dunqing/monitor-native-dom with push yourself; docs/harness.md; never dispatch monitor workflows); pin-input must pass every round, and run the pin-input file alone 10x (target 10/10). Vuetify and Preact browser mode: no new failures. Then rebuild the release binding (`pnpm --filter @native-dom/native-core build:native`, not while another build runs in the container) and run `pnpm --filter @native-dom/bench screen` and `bench:load`; state counters and timings with the commit measured.\n\nLand on main only if pin-input is fixed and there is no material memory or time regression (Vuetify peak memory in particular). Gate: AGENTS.md gate (add release:packages:pack: packages/vitest is published), /code-review medium per the worker brief. Otherwise do not land: write status landed with \"finding\": \"negative\", the research SHA on wip/perf-2-t653, and in the summary the exact known-failure entries for monitor's bits-ui known-failures file (full test names of both pin-input ArrowLeft tests, reason \"flaky on native-dom: bits-ui selection-sync timers race selectionchange (t642)\"); the coordinator relays them to monitor.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Attach Dunqing/dotfiles first (add_repo owner Dunqing, repo dotfiles, access push), run bash <checkout>/bare-script/install-agents.sh claude, register_repo_root.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
