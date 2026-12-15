@@ -1,0 +1,14 @@
+{
+  "status": "landed",
+  "finding": "negative",
+  "sha": "a8341a69ac83210498e2ebe328a8a57bc45cfbce",
+  "research_sha": "b64e2f6",
+  "wip_branch": "wip/perf-2-t648",
+  "gate": "docs-only change on main (a8341a6): pnpm -w fmt and pnpm -w docs:links passed. No code landed, so the full gate, /code-review and happy-dom upstream compat were not run.",
+  "summary": "Measured before converting ~240 methods. Release binding of main 946a5b0 with research free functions (External handle), Node 22.23.5, 4-core container: saving 12-18 ns a call (no-op 40.7->22.7 ns, getAttribute 91.9->79.9, contains 50.9->37.7), less than the audit's 35-48 ns. Native call counts via a preload (monitor harness, one run): ariakit 6.08M, react-hook-form 366k, radix-ui 134k. Own cost (one profiled run): react-hook-form domCpu 2.72 s, radix-ui 4.35 s. Upper bound of the gain: 0.2% (rhf) and 0.05% (radix) of DOM own CPU at 15 ns, 0.6%/0.15% even at the audit's 48 ns; ariakit ~91 ms over 1,405 s of summed test time. Far inside noise, so not converted. docs/design/performance.md bullet updated on main a8341a6; data and scripts in research/napi-free-functions/ on wip/perf-2-t648 b64e2f6.",
+  "gotchas": [
+    "The dotfiles profile was not installed in this worker despite the brief; a commit hook blocked commits until it was attached and install-agents.sh ran.",
+    "vp is not on PATH after setup-repo; use node_modules/.bin (pnpm scripts work).",
+    "ariakit fails 3 timing-sensitive tests in this 4-core container (press/form tests, ~508 s wall), so single-environment own-cost runs stop there; own cost came from react-hook-form and radix-ui only."
+  ]
+}
