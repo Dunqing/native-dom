@@ -1,0 +1,169 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "tldraw-ui": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tldraw-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 1,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-ui",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 40551.659906,
+      "peakPssMB": 1410.6,
+      "peakProcessPssMB": 1269.8,
+      "anonHugePagesAtPeakPssMB": 136,
+      "pssSamples": 81,
+      "tests": {
+        "passed": 395,
+        "failed": 0,
+        "skipped": 1,
+        "todo": 0,
+        "total": 396
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 39850,
+      "transformMs": 16920.64993099979,
+      "setupMs": 2372.846163000022,
+      "importMs": 25245.518768000205,
+      "testsMs": 67445.93991199999,
+      "environmentMs": 1581.6871529999896,
+      "nativeDomSetupCount": 30,
+      "nativeDomSetupMs": 221.88916500000437,
+      "nativeDomPopulateGlobalMs": 63.86080800001184,
+      "nativeDomCreateWindowMs": 112.39185699999723,
+      "nativeDomHostCompatMs": 5.553496999999254,
+      "outputTail": "act(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":3.471799999999348,\"captureHostCompatMs\":0.1343669999987469,\"installHostCompatMs\":0.03781699999672128,\"populateGlobalMs\":1.9824330000046757,\"installEventTargetMs\":1.072997999996005,\"totalMs\":7.6124889999991865,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":7.181134999998903,\"captureHostCompatMs\":0.22383399999671383,\"installHostCompatMs\":0.03556100000423612,\"populateGlobalMs\":1.8346349999992526,\"installEventTargetMs\":0.2676229999997304,\"totalMs\":10.960376000002725,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/test/ui/menuSubmenus.test.tsx > context menu submenus > stay hidden with nothing selected when an action is replaced without isEnabled\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":2.7546970000039437,\"captureHostCompatMs\":0.12626300000556512,\"installHostCompatMs\":0.028462000002036802,\"populateGlobalMs\":1.8084990000061225,\"installEventTargetMs\":0.29464500000176486,\"totalMs\":5.980286999998498,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":3.39989699999569,\"captureHostCompatMs\":0.13242699999682372,\"installHostCompatMs\":0.03126600000541657,\"populateGlobalMs\":1.789186999994854,\"installEventTargetMs\":0.25115999999979977,\"totalMs\":6.467682000002242,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":3.4420179999942775,\"captureHostCompatMs\":0.20095900000160327,\"installHostCompatMs\":0.03277199999865843,\"populateGlobalMs\":1.9217889999999898,\"installEventTargetMs\":0.29656400000385474,\"totalMs\":6.800441999999748,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":3.541561999998521,\"captureHostCompatMs\":0.1240650000036112,\"installHostCompatMs\":0.029386000001977663,\"populateGlobalMs\":1.763214999999036,\"installEventTargetMs\":0.29018899999937275,\"totalMs\":6.716058999998495,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":2.68014299999777,\"captureHostCompatMs\":0.1283370000019204,\"installHostCompatMs\":0.026215999998385087,\"populateGlobalMs\":1.7534519999971963,\"installEventTargetMs\":0.3047999999980675,\"totalMs\":5.690273000000161,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":3.0473039999997127,\"captureHostCompatMs\":0.12021199999435339,\"installHostCompatMs\":0.02618600000278093,\"populateGlobalMs\":1.8731079999997746,\"installEventTargetMs\":0.28515900000638794,\"totalMs\":6.286252999998396,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":5.788238000001002,\"captureHostCompatMs\":0.1419709999972838,\"installHostCompatMs\":0.021777000001748092,\"populateGlobalMs\":5.5224100000050385,\"installEventTargetMs\":0.26514899999892805,\"totalMs\":12.473723000002792,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":9901,\"createWindowMs\":2.741054999998596,\"captureHostCompatMs\":0.10257199999614386,\"installHostCompatMs\":0.024486999995133374,\"populateGlobalMs\":1.4671669999952428,\"installEventTargetMs\":0.26063300000532763,\"totalMs\":5.2779520000040065,\"hostCompatKeys\":25,\"globalKeys\":624}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tldraw-ui\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 40551.659906,
+        "p95": 40551.659906,
+        "min": 40551.659906,
+        "max": 40551.659906
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1410.6,
+        "p95": 1410.6,
+        "min": 1410.6,
+        "max": 1410.6
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1269.8,
+        "p95": 1269.8,
+        "min": 1269.8,
+        "max": 1269.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 39850,
+        "p95": 39850,
+        "min": 39850,
+        "max": 39850
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 1581.6871529999896,
+        "p95": 1581.6871529999896,
+        "min": 1581.6871529999896,
+        "max": 1581.6871529999896
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 16920.64993099979,
+        "p95": 16920.64993099979,
+        "min": 16920.64993099979,
+        "max": 16920.64993099979
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 2372.846163000022,
+        "p95": 2372.846163000022,
+        "min": 2372.846163000022,
+        "max": 2372.846163000022
+      },
+      "importMs": {
+        "count": 1,
+        "median": 25245.518768000205,
+        "p95": 25245.518768000205,
+        "min": 25245.518768000205,
+        "max": 25245.518768000205
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 67445.93991199999,
+        "p95": 67445.93991199999,
+        "min": 67445.93991199999,
+        "max": 67445.93991199999
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 30,
+        "p95": 30,
+        "min": 30,
+        "max": 30
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 221.88916500000437,
+        "p95": 221.88916500000437,
+        "min": 221.88916500000437,
+        "max": 221.88916500000437
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 63.86080800001184,
+        "p95": 63.86080800001184,
+        "min": 63.86080800001184,
+        "max": 63.86080800001184
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 112.39185699999723,
+        "p95": 112.39185699999723,
+        "min": 112.39185699999723,
+        "max": 112.39185699999723
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 5.553496999999254,
+        "p95": 5.553496999999254,
+        "min": 5.553496999999254,
+        "max": 5.553496999999254
+      }
+    }
+  }
+}

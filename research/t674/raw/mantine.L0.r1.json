@@ -1,0 +1,81 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "mantine": {
+      "dir": "mantine",
+      "commit": "49e2bcbfe10f2b231370cd7761d7e777dcca5f16",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "mantine": {
+      "excludedFiles": 2,
+      "nativeDom": 20,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "mantine",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 103118.896309,
+      "peakPssMB": 2113.2,
+      "peakProcessPssMB": 737.3,
+      "anonHugePagesAtPeakPssMB": 62,
+      "pssSamples": 206,
+      "tests": {
+        "passed": 14839,
+        "failed": 0,
+        "skipped": 2436,
+        "todo": 0,
+        "total": 17275
+      },
+      "domVersion": "0.0.11",
+      "outputTail": "\n\nTest Suites: 1 skipped, 792 passed, 792 of 793 total\nTests:       2436 skipped, 14839 passed, 17275 total\nSnapshots:   1 passed, 1 total\nTime:        102.569 s, estimated 118 s\nRan all test suites with tests matching \"^(?!(?:.* supports system properties (?:supports style: array of objects|supports m, mx, my, mt, mb, mr and ml props|supports ff, fz, lts, ta, lh, fs, tt and td props|supports w, miw, maw, h, mih and mah props|supports bd, bgsz, bgp, bgr and bga props|supports pos, top, left, bottom, right, inset and display props|supports styles api: styles \\(inline function\\)|supports styles api: styles \\(MantineProvider function\\))|.* supports system properties (?:supports c, bg and opacity props|supports style: array of theme functions)|@mantine/code-highlight/Diff supports line styles api: styles \\(MantineProvider function\\)|@mantine/code-highlight/Diff supports line styles api: styles \\(inline function\\)|@mantine/core/BackgroundImage supports system properties supports style: array of theme functions|@mantine/core/Collapse applies style when transitionDuration is 0|@mantine/core/Flex supports columnGap style prop|@mantine/core/Flex supports gap style prop|@mantine/core/Flex supports rowGap style prop|@mantine/core/Marquee supports gap prop|@mantine/core/Splitter renders fixed rem pane with rem flex-basis|@mantine/schedule/ResourcesMonthView scrollAreaProps forwarded|@mantine/core/SemiCircleProgress clamps value between 0 and 100|@mantine/schedule/DayView eventOverlapMode splits the available width between overlapping events by default|@mantine/schedule/ResourcesMonthView keeps a multi-day event visible across all its days regardless of declaration order|@mantine/schedule/WeekView eventOverlapMode splits the available width between overlapping events by default|@mantine/core/SegmentedControl moves the indicator with the selected item when data order changes|@mantine/dates/DatePicker handles month arrow keyboard events correctly \\(numberOfColumns=2\\)|@mantine/core/FloatingWindow keeps dragging when onPositionChange triggers a state update|useSplitter does not change sizes when the container has zero measured size)$)\".\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "mantine\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 103118.896309,
+        "p95": 103118.896309,
+        "min": 103118.896309,
+        "max": 103118.896309
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2113.2,
+        "p95": 2113.2,
+        "min": 2113.2,
+        "max": 2113.2
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 737.3,
+        "p95": 737.3,
+        "min": 737.3,
+        "max": 737.3
+      }
+    }
+  }
+}

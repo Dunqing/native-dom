@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=mui-material", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/mui-material.L0.r2.json"], "exit": 0, "wallS": 62.95, "userS": 173.61, "sysS": 23.13, "cpuS": 196.74, "maxRssKB": 467208}

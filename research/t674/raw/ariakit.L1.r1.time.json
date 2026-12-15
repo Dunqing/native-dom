@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=ariakit", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/ariakit.L1.r1.json"], "exit": 1, "wallS": 541.65, "userS": 685.11, "sysS": 87.26, "cpuS": 772.37, "maxRssKB": 985832}

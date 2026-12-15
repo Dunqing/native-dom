@@ -1,0 +1,193 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "ariakit": {
+      "dir": "ariakit",
+      "commit": "5ad09adbacaeedf770ff40c395d2e7285b28db7c",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "ariakit": {
+      "excludedFiles": 0,
+      "nativeDom": 81,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 17
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "ariakit",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 557166.418203,
+      "peakPssMB": 2189.9,
+      "peakProcessPssMB": 869.6,
+      "anonHugePagesAtPeakPssMB": 150,
+      "pssSamples": 1113,
+      "tests": {
+        "passed": 2157,
+        "failed": 20,
+        "skipped": 84,
+        "todo": 0,
+        "total": 2261
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 554560,
+      "transformMs": 3232.504060000001,
+      "setupMs": 49680.24984500003,
+      "importMs": 10600.421940999993,
+      "testsMs": 1526120.6431310002,
+      "environmentMs": 22378.33284500001,
+      "nativeDomSetupCount": 405,
+      "nativeDomSetupMs": 3475.1938880000007,
+      "nativeDomPopulateGlobalMs": 1291.7164059999993,
+      "nativeDomCreateWindowMs": 1614.2301279999992,
+      "nativeDomHostCompatMs": 68.30130700000016,
+      "outputTail": "        \u001b[36m>\u001b[39m\n          \u001b[36m<optgroup\u001b[39m\n            \u001b[33mlabel\u001b[39m=\u001b[32m\"Devices\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<option\u001b[39m\n              \u001b[33mvalue\u001b[39m=\u001b[32m\"keyboard\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[0mKeyboard\u001b[0m\n            \u001b[36m</option>\u001b[39m\n          \u001b[36m</optgroup>\u001b[39m\n        \u001b[36m</select>\u001b[39m\n      \u001b[36m</fieldset>\u001b[39m\n      \u001b[36m<p>\u001b[39m\n        \u001b[0mNative refs: \u001b[0m\n        \u001b[36m<output\u001b[39m\n          \u001b[33maria-label\u001b[39m=\u001b[32m\"Element refs\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[0mNot inspected\u001b[0m\n        \u001b[36m</output>\u001b[39m\n      \u001b[36m</p>\u001b[39m\n      \u001b[36m<div\u001b[39m\n        \u001b[33maria-label\u001b[39m=\u001b[32m\"Shortcut\"\u001b[39m\n        \u001b[33mrole\u001b[39m=\u001b[32m\"group\"\u001b[39m\n      \u001b[36m>\u001b[39m\n        \u001b[36m<span\u001b[39m\n          \u001b[33mtitle\u001b[39m=\u001b[32m\"Control K\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[0mCtrl K\u001b[0m\n        \u001b[36m</span>\u001b[39m\n      \u001b[36m</div>\u001b[39m\n      \u001b[36m<p>\u001b[39m\n        \u001b[0mComposed ref: \u001b[0m\n        \u001b[36m<output\u001b[39m\n          \u001b[33maria-label\u001b[39m=\u001b[32m\"Composed ref\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[0mNot inspected\u001b[0m\n        \u001b[36m</output>\u001b[39m\n      \u001b[36m</p>\u001b[39m\n      \u001b[36m<button\u001b[39m\n        \u001b[33mtype\u001b[39m=\u001b[32m\"button\"\u001b[39m\n      \u001b[36m>\u001b[39m\n        \u001b[0mInspect elements\u001b[0m\n      \u001b[36m</button>\u001b[39m\n    \u001b[36m</article>\u001b[39m\n  \u001b[36m</div>\u001b[39m\n\u001b[36m</body>\u001b[39m\n ❯ Object.getElementError node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/config.js:37:19\n ❯ getElementError node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:20:35\n ❯ getMultipleElementsFoundError node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:23:10\n ❯ node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:55:13\n ❯ node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/query-helpers.js:95:19\n ❯ Object.queries.<computed> [as text] packages/ariakit-test/src/query.ts:114:33\n    112|   return Object.entries(baseQueries).reduce((queries, [key, query]) =>…\n    113|     // @ts-expect-error\n    114|     queries[key] = (...args) => query(container || document.body, ...a…\n       |                                 ^\n    115|     return queries;\n    116|   }, {} as ElementQueries);\n ❯ app/src/sandbox/role-7455/test.ts:21:12\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯\n\n FAIL  |dom| packages/ariakit-test/src/press.test.ts > press ArrowLeft extends a selection without a direction\n FAIL  |dom| packages/ariakit-test/src/press.test.ts > press ArrowLeft after a no-op ArrowRight extends a selection without a direction\nAssertionError: expected 'aXe' to be 'X' // Object.is equality\n\nExpected: \"X\"\nReceived: \"aXe\"\n\n ❯ packages/ariakit-test/src/press.test.ts:477:25\n    475|     await type(\"X\", input);\n    476|\n    477|     expect(input.value).toBe(value);\n       |                         ^\n    478|   },\n    479| );\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "app/src/sandbox/combobox-group-basic/test.ts > extends the inline completion with Shift+ArrowLeft before replacement",
+        "packages/ariakit-test/src/press.test.ts > press ArrowLeft extends a selection without a direction",
+        "packages/ariakit-test/src/press.test.ts > press ArrowLeft after a no-op ArrowRight extends a selection without a direction"
+      ],
+      "acceptedFailures": [
+        "app/src/sandbox/form/test.ts > show error on blur",
+        "app/src/sandbox/form/test.ts > show error on submit",
+        "app/src/sandbox/form/test.ts > fix error on change",
+        "app/src/sandbox/form-callback-queue/test.ts > validation on sync input",
+        "app/src/sandbox/form-callback-queue/test.ts > validation on async input",
+        "app/src/sandbox/form-select/test.ts > show error on tabbing through select button",
+        "app/src/sandbox/form-select/test.ts > show error only on blur both the select button and the popover",
+        "app/src/sandbox/form-select/test.ts > submit failed",
+        "app/src/sandbox/create-ref-6349/test.ts > resets a function-typed ref to its initial value",
+        "app/src/sandbox/focus-trap-elements/test.ts > focus trap elements participate in tab order",
+        "app/src/sandbox/group-6327/test.ts > uses aria-label instead of GroupLabel for the group name",
+        "app/src/sandbox/role-7455/test.ts > renders native Role helpers and forwards refs and props",
+        "app/src/sandbox/visually-hidden-focus-trap-role-6304/test.ts > documented zero-argument Solid hooks return usable props",
+        "app/src/docs/components/separator/test.ts > render horizontal separator",
+        "app/src/sandbox/focus-trap-elements/test.ts > focus trap elements can redirect focus",
+        "app/src/sandbox/group-6327/test.ts > preserves explicit aria-labelledby when aria-label is passed",
+        "app/src/sandbox/role-7455/test.ts > preserves render replacement and framework wrapping"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/ariakit-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "ariakit\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 557166.418203,
+        "p95": 557166.418203,
+        "min": 557166.418203,
+        "max": 557166.418203
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2189.9,
+        "p95": 2189.9,
+        "min": 2189.9,
+        "max": 2189.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 869.6,
+        "p95": 869.6,
+        "min": 869.6,
+        "max": 869.6
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 554560,
+        "p95": 554560,
+        "min": 554560,
+        "max": 554560
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 22378.33284500001,
+        "p95": 22378.33284500001,
+        "min": 22378.33284500001,
+        "max": 22378.33284500001
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 3232.504060000001,
+        "p95": 3232.504060000001,
+        "min": 3232.504060000001,
+        "max": 3232.504060000001
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 49680.24984500003,
+        "p95": 49680.24984500003,
+        "min": 49680.24984500003,
+        "max": 49680.24984500003
+      },
+      "importMs": {
+        "count": 1,
+        "median": 10600.421940999993,
+        "p95": 10600.421940999993,
+        "min": 10600.421940999993,
+        "max": 10600.421940999993
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 1526120.6431310002,
+        "p95": 1526120.6431310002,
+        "min": 1526120.6431310002,
+        "max": 1526120.6431310002
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 405,
+        "p95": 405,
+        "min": 405,
+        "max": 405
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 3475.1938880000007,
+        "p95": 3475.1938880000007,
+        "min": 3475.1938880000007,
+        "max": 3475.1938880000007
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 1291.7164059999993,
+        "p95": 1291.7164059999993,
+        "min": 1291.7164059999993,
+        "max": 1291.7164059999993
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 1614.2301279999992,
+        "p95": 1614.2301279999992,
+        "min": 1614.2301279999992,
+        "max": 1614.2301279999992
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 68.30130700000016,
+        "p95": 68.30130700000016,
+        "min": 68.30130700000016,
+        "max": 68.30130700000016
+      }
+    }
+  }
+}

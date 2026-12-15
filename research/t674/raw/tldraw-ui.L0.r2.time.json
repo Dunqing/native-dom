@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=tldraw-ui", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/tldraw-ui.L0.r2.json"], "exit": 0, "wallS": 38.53, "userS": 111.92, "sysS": 10.08, "cpuS": 122.0, "maxRssKB": 1333540}

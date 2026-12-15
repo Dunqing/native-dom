@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=mantine", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/mantine.L0.r2.json"], "exit": 0, "wallS": 102.21, "userS": 303.13, "sysS": 23.07, "cpuS": 326.2, "maxRssKB": 801644}

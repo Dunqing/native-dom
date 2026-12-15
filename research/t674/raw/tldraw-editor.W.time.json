@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=tldraw-editor", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/tldraw-editor.W.json"], "exit": 0, "wallS": 13.42, "userS": 31.1, "sysS": 4.82, "cpuS": 35.92, "maxRssKB": 726312}

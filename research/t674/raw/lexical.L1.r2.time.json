@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=lexical", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/lexical.L1.r2.json"], "exit": 1, "wallS": 131.72, "userS": 371.58, "sysS": 50.46, "cpuS": 422.04, "maxRssKB": 1455040}

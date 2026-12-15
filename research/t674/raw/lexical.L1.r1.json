@@ -1,0 +1,198 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "lexical": {
+      "dir": "lexical",
+      "commit": "b753a6ad65674e06784459fb7e63bdd2b1850788",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "lexical": {
+      "excludedFiles": 0,
+      "nativeDom": 237,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "lexical",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 132016.07055799998,
+      "peakPssMB": 2253.1,
+      "peakProcessPssMB": 1157.5,
+      "anonHugePagesAtPeakPssMB": 226,
+      "pssSamples": 264,
+      "tests": {
+        "passed": 11521,
+        "failed": 26,
+        "skipped": 271,
+        "todo": 0,
+        "total": 11833
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 130639.99999999999,
+      "transformMs": 19104.816594999993,
+      "setupMs": 9417.652617999991,
+      "importMs": 125028.66511700004,
+      "testsMs": 167926.68256400005,
+      "environmentMs": 13674.038038,
+      "nativeDomSetupCount": 316,
+      "nativeDomSetupMs": 2809.0356150000016,
+      "nativeDomPopulateGlobalMs": 960.3130189999996,
+      "nativeDomCreateWindowMs": 943.9265620000002,
+      "nativeDomHostCompatMs": 51.59143100000013,
+      "outputTail": " ❯ packages/lexical-list/src/__tests__/unit/checkList.test.tsx:118:36\n    116|     );\n    117|\n    118|     expect(readChecked(editor, 0)).toBe(true);\n       |                                    ^\n    119|   });\n    120|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/26]⎯\n\n FAIL  |unit| packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > pointerup followed by a synthesized click does not double-toggle\nAssertionError: expected false to be true // Object.is equality\n\n- Expected\n+ Received\n\n- true\n+ false\n\n ❯ packages/lexical-list/src/__tests__/unit/checkList.test.tsx:192:36\n    190|     Object.defineProperty(pointerUp, 'timeStamp', {value: baseTimeStam…\n    191|     li.dispatchEvent(pointerUp);\n    192|     expect(readChecked(editor, 0)).toBe(true);\n       |                                    ^\n    193|\n    194|     // Browsers where touchstart preventDefault did not suppress click\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/26]⎯\n\n FAIL  |unit| packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid taps on two different items toggle both within the dedup window\nAssertionError: expected false to be true // Object.is equality\n\n- Expected\n+ Received\n\n- true\n+ false\n\n ❯ packages/lexical-list/src/__tests__/unit/checkList.test.tsx:232:36\n    230|     tap(getCheckListItem(1), 100);\n    231|\n    232|     expect(readChecked(editor, 0)).toBe(true);\n       |                                    ^\n    233|     expect(readChecked(editor, 1)).toBe(true);\n    234|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/26]⎯\n\n FAIL  |unit| packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)\nAssertionError: expected false to be true // Object.is equality\n\n- Expected\n+ Received\n\n- true\n+ false\n\n ❯ packages/lexical-list/src/__tests__/unit/checkList.test.tsx:284:36\n    282|     tap(100);\n    283|\n    284|     expect(readChecked(editor, 0)).toBe(true);\n       |                                    ^\n    285|   });\n    286| });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/26]⎯\n\n FAIL  |unit| packages/lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx > LexicalTypeaheadMenuPlugin > onClose > calls onClose when the menu hides because its trigger scrolled out of view\nAssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times\n ❯ packages/lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx:661:23\n    659|       });\n    660|\n    661|       expect(onClose).toHaveBeenCalledTimes(1);\n       |                       ^\n    662|       expect(\n    663|         document.querySelector('[data-testid=\"custom-typeahead\"]'),\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/26]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "packages/lexical/src/__tests__/unit/LexicalSelectionResolveLeafPosition.test.ts > Selection resolution for leaf nodes (resolveLeafPosition) > wrap pattern via DOMRenderExtension override > a caret just before the wrapped line break is scrolled into view by the inner <br>, not the wrapper",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded respects scroll-padding on document element",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the top",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the bottom",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > ignores scroll-padding on an element that does not scroll",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls to reveal a caret past the right edge",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > keeps the caret out of the scroll-padding when it does not fit at scrollLeft 0",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls right to left containers with negative scrollLeft",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > rounds the scroll position toward the caret",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals the inline start of a rect wider than the view",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals a caret above or below a scroller sideways too",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals a caret below and right of a root that scrolls both ways",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls nested scroll containers from the caret outward",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals the caret in a zoomed or scaled scroll container",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > does not scroll the ancestors of the root sideways",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls the editor root itself sideways",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > ignores a rect above the editor and an empty rect",
+        "packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > still scrolls the window vertically, and only vertically",
+        "packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item",
+        "packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item",
+        "packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > a click on a check list item still goes through toggleChecked()",
+        "packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > touch pointerup over the marker area toggles the item",
+        "packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > pointerup followed by a synthesized click does not double-toggle",
+        "packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid taps on two different items toggle both within the dedup window",
+        "packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)",
+        "packages/lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx > LexicalTypeaheadMenuPlugin > onClose > calls onClose when the menu hides because its trigger scrolled out of view"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/lexical-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "lexical\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 132016.07055799998,
+        "p95": 132016.07055799998,
+        "min": 132016.07055799998,
+        "max": 132016.07055799998
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2253.1,
+        "p95": 2253.1,
+        "min": 2253.1,
+        "max": 2253.1
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1157.5,
+        "p95": 1157.5,
+        "min": 1157.5,
+        "max": 1157.5
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 130639.99999999999,
+        "p95": 130639.99999999999,
+        "min": 130639.99999999999,
+        "max": 130639.99999999999
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 13674.038038,
+        "p95": 13674.038038,
+        "min": 13674.038038,
+        "max": 13674.038038
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 19104.816594999993,
+        "p95": 19104.816594999993,
+        "min": 19104.816594999993,
+        "max": 19104.816594999993
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 9417.652617999991,
+        "p95": 9417.652617999991,
+        "min": 9417.652617999991,
+        "max": 9417.652617999991
+      },
+      "importMs": {
+        "count": 1,
+        "median": 125028.66511700004,
+        "p95": 125028.66511700004,
+        "min": 125028.66511700004,
+        "max": 125028.66511700004
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 167926.68256400005,
+        "p95": 167926.68256400005,
+        "min": 167926.68256400005,
+        "max": 167926.68256400005
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 316,
+        "p95": 316,
+        "min": 316,
+        "max": 316
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 2809.0356150000016,
+        "p95": 2809.0356150000016,
+        "min": 2809.0356150000016,
+        "max": 2809.0356150000016
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 960.3130189999996,
+        "p95": 960.3130189999996,
+        "min": 960.3130189999996,
+        "max": 960.3130189999996
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 943.9265620000002,
+        "p95": 943.9265620000002,
+        "min": 943.9265620000002,
+        "max": 943.9265620000002
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 51.59143100000013,
+        "p95": 51.59143100000013,
+        "min": 51.59143100000013,
+        "max": 51.59143100000013
+      }
+    }
+  }
+}
