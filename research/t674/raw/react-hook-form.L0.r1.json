@@ -1,0 +1,83 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "react-hook-form": {
+      "dir": "react-hook-form",
+      "commit": "6d23cafa55850c5f7f3aef8c3fa780dedb5dac3f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "react-hook-form": {
+      "excludedFiles": 0,
+      "nativeDom": 6,
+      "byDom": {
+        "native-dom": 1
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "react-hook-form",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 11374.612242,
+      "peakPssMB": 1223.8,
+      "peakProcessPssMB": 471.7,
+      "anonHugePagesAtPeakPssMB": 58,
+      "pssSamples": 23,
+      "tests": {
+        "passed": 2005,
+        "failed": 0,
+        "skipped": 7,
+        "todo": 0,
+        "total": 2012
+      },
+      "domVersion": "0.0.11",
+      "outputTail": "\n\nTest Suites: 134 passed, 134 total\nTests:       7 skipped, 2005 passed, 2012 total\nSnapshots:   26 passed, 26 total\nTime:        10.686 s\nRan all test suites with tests matching \"^(?!(?:Controller call trigger method when re-validate mode is onBlur with blur event|useWatch update partial re-render|useWatch update partial re-render with array name and exact option|useWatch update not re-render useWatch when submit does not change watched values|Watch partial re-render with array name and exact option|not corrupt parent state when remove is called with values prop|DevTool should reset drag state on pointer cancel)$)\".\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "react-hook-form\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 11374.612242,
+        "p95": 11374.612242,
+        "min": 11374.612242,
+        "max": 11374.612242
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1223.8,
+        "p95": 1223.8,
+        "min": 1223.8,
+        "max": 1223.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 471.7,
+        "p95": 471.7,
+        "min": 471.7,
+        "max": 471.7
+      }
+    }
+  }
+}

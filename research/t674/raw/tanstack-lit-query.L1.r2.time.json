@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=tanstack-lit-query", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/tanstack-lit-query.L1.r2.json"], "exit": 0, "wallS": 5.36, "userS": 9.62, "sysS": 1.57, "cpuS": 11.19, "maxRssKB": 348428}

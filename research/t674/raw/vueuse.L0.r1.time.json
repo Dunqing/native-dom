@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=vueuse", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/vueuse.L0.r1.json"], "exit": 0, "wallS": 22.43, "userS": 53.02, "sysS": 9.72, "cpuS": 62.74, "maxRssKB": 214208}

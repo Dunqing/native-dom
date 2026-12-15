@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=react-hook-form", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/react-hook-form.L1.r1.json"], "exit": 0, "wallS": 10.83, "userS": 25.38, "sysS": 2.13, "cpuS": 27.5, "maxRssKB": 487656}

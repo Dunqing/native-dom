@@ -1,0 +1,161 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "tanstack-lit-query": {
+      "dir": "tanstack-query",
+      "commit": "635aad6a95b08dffc91ba1973c043b219f085cd6",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tanstack-lit-query": {
+      "excludedFiles": 0,
+      "nativeDom": 1,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tanstack-lit-query",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 11515.833847,
+      "peakPssMB": 920.7,
+      "peakProcessPssMB": 482.8,
+      "anonHugePagesAtPeakPssMB": 178,
+      "pssSamples": 23,
+      "tests": {
+        "passed": 307,
+        "failed": 0,
+        "skipped": 1,
+        "todo": 0,
+        "total": 308
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 8900,
+      "transformMs": 1975.5017730000004,
+      "setupMs": 973.839612,
+      "importMs": 999.7602689999993,
+      "testsMs": 939.8355429999999,
+      "nativeDomSetupCount": 12,
+      "nativeDomSetupMs": 125.51307800000005,
+      "nativeDomPopulateGlobalMs": 46.42766500000002,
+      "nativeDomCreateWindowMs": 45.14139400000002,
+      "nativeDomHostCompatMs": 1.8087859999998983,
+      "outputTail": "\n RUN  v5.0.5 /tmp/native-dom-realworld/tanstack-query/packages/lit-query\n\n···························································································-························································································································································································································\n\n Test Files  21 passed (21)\n      Tests  307 passed | 1 skipped (308)\nType Errors  no errors\n   Start at  17:40:47\n   Duration  8.90s (typecheck 53%, transform 17%, import 8%, setup 8%, tests 8%, environment 6%)\n\n    Isolate  14 workers spawned · ~152ms startup each (spawn + environment, per file)\n             at least ~558ms faster with isolate: false — reuses workers across files instead of one per file\n\n\n[native-dom:vitest-phases] {\"files\":21,\"transformMs\":1975.5017730000004,\"setupMs\":973.839612,\"importMs\":999.7602689999993,\"testsMs\":939.8355429999999}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - JSON import \"./package.json\" without import attributes (vite.config.ts:2:25). Add `with { type: 'json' }`\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\nTesting types with tsc and vue-tsc is an experimental feature.\nBreaking changes might not follow SemVer, please pin Vitest's version when using it.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19356,\"createWindowMs\":6.182721000000015,\"captureHostCompatMs\":0.13530499999998824,\"installHostCompatMs\":0.03604400000000396,\"populateGlobalMs\":2.0500260000000026,\"installEventTargetMs\":3.776147999999978,\"totalMs\":13.751406000000003,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19357,\"createWindowMs\":5.202754999999996,\"captureHostCompatMs\":0.16385800000000472,\"installHostCompatMs\":0.03899199999997904,\"populateGlobalMs\":6.409599999999983,\"installEventTargetMs\":0.32025399999997717,\"totalMs\":13.546557000000007,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19359,\"createWindowMs\":4.380283999999989,\"captureHostCompatMs\":0.12819700000000012,\"installHostCompatMs\":0.03540599999999472,\"populateGlobalMs\":5.389578,\"installEventTargetMs\":0.29607099999998354,\"totalMs\":11.591876999999982,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/createMutationController.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/createQueryController.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/createQueriesController.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/createQueriesController.test.ts > createQueriesController > should return stable per-index results for duplicate query keys\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n\nstderr | src/__tests__/createQueriesController.test.ts > createQueriesController > should return stable per-index results for duplicate query keys\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19377,\"createWindowMs\":2.2626009999999894,\"captureHostCompatMs\":0.09477400000000102,\"installHostCompatMs\":0.025642000000004828,\"populateGlobalMs\":2.3388590000000136,\"installEventTargetMs\":0.9999959999999817,\"totalMs\":7.009484000000015,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19379,\"createWindowMs\":3.632419999999996,\"captureHostCompatMs\":0.11032699999998385,\"installHostCompatMs\":0.03443300000000704,\"populateGlobalMs\":6.776837999999998,\"installEventTargetMs\":0.24142900000001077,\"totalMs\":11.416297000000014,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19391,\"createWindowMs\":2.4734320000000025,\"captureHostCompatMs\":0.1031899999999979,\"installHostCompatMs\":0.027354000000002543,\"populateGlobalMs\":3.997372999999982,\"installEventTargetMs\":0.3027659999999912,\"totalMs\":7.549906000000007,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/createInfiniteQueryController.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/useMutationState.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/useIsFetching.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19398,\"createWindowMs\":3.722678000000002,\"captureHostCompatMs\":0.10597199999997997,\"installHostCompatMs\":0.030079000000000633,\"populateGlobalMs\":4.364805000000018,\"installEventTargetMs\":0.262629000000004,\"totalMs\":9.151371000000012,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19399,\"createWindowMs\":2.611446000000001,\"captureHostCompatMs\":0.08942899999999554,\"installHostCompatMs\":0.025692999999989752,\"populateGlobalMs\":4.301836000000009,\"installEventTargetMs\":0.3451909999999998,\"totalMs\":8.076650999999998,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19412,\"createWindowMs\":3.2918140000000164,\"captureHostCompatMs\":0.14801099999999678,\"installHostCompatMs\":0.03823800000000688,\"populateGlobalMs\":2.1648969999999963,\"installEventTargetMs\":4.42753399999998,\"totalMs\":10.966768000000002,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/mutationOptions.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/useIsMutating.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\nstderr | src/__tests__/QueryClientProvider.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19421,\"createWindowMs\":5.6161710000000085,\"captureHostCompatMs\":0.12176200000001813,\"installHostCompatMs\":0.07415699999998537,\"populateGlobalMs\":2.0909730000000195,\"installEventTargetMs\":0.3621180000000095,\"totalMs\":12.282015999999999,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/ssr.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19433,\"createWindowMs\":2.5073440000000176,\"captureHostCompatMs\":0.08898899999999799,\"installHostCompatMs\":0.03552700000000186,\"populateGlobalMs\":1.8656569999999988,\"installEventTargetMs\":5.934240999999986,\"totalMs\":11.111104000000012,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/BaseController.test.ts\nLit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19440,\"createWindowMs\":3.257727999999986,\"captureHostCompatMs\":0.08853699999997389,\"installHostCompatMs\":0.02886999999998352,\"populateGlobalMs\":4.677222999999998,\"installEventTargetMs\":0.2855130000000088,\"totalMs\":9.059641,\"hostCompatKeys\":25,\"globalKeys\":624}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tanstack-lit-query\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 11515.833847,
+        "p95": 11515.833847,
+        "min": 11515.833847,
+        "max": 11515.833847
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 920.7,
+        "p95": 920.7,
+        "min": 920.7,
+        "max": 920.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 482.8,
+        "p95": 482.8,
+        "min": 482.8,
+        "max": 482.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 8900,
+        "p95": 8900,
+        "min": 8900,
+        "max": 8900
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 1975.5017730000004,
+        "p95": 1975.5017730000004,
+        "min": 1975.5017730000004,
+        "max": 1975.5017730000004
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 973.839612,
+        "p95": 973.839612,
+        "min": 973.839612,
+        "max": 973.839612
+      },
+      "importMs": {
+        "count": 1,
+        "median": 999.7602689999993,
+        "p95": 999.7602689999993,
+        "min": 999.7602689999993,
+        "max": 999.7602689999993
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 939.8355429999999,
+        "p95": 939.8355429999999,
+        "min": 939.8355429999999,
+        "max": 939.8355429999999
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 12,
+        "p95": 12,
+        "min": 12,
+        "max": 12
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 125.51307800000005,
+        "p95": 125.51307800000005,
+        "min": 125.51307800000005,
+        "max": 125.51307800000005
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 46.42766500000002,
+        "p95": 46.42766500000002,
+        "min": 46.42766500000002,
+        "max": 46.42766500000002
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 45.14139400000002,
+        "p95": 45.14139400000002,
+        "min": 45.14139400000002,
+        "max": 45.14139400000002
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 1.8087859999998983,
+        "p95": 1.8087859999998983,
+        "min": 1.8087859999998983,
+        "max": 1.8087859999998983
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=svelte", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/svelte.L1.r2.json"], "exit": 0, "wallS": 39.85, "userS": 81.36, "sysS": 14.72, "cpuS": 96.08, "maxRssKB": 500356}

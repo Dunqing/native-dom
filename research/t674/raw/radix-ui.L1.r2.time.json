@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=radix-ui", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/radix-ui.L1.r2.json"], "exit": 0, "wallS": 15.94, "userS": 38.55, "sysS": 5.54, "cpuS": 44.09, "maxRssKB": 165360}
