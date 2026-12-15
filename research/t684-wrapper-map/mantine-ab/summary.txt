@@ -1,0 +1,14 @@
+r1 base wall=104.11s domSelfCpu=28.70s
+r1 head wall=97.06s domSelfCpu=28.54s
+r2 head wall=95.08s domSelfCpu=27.74s
+r2 base wall=96.27s domSelfCpu=26.38s
+r3 base wall=104.68s domSelfCpu=28.47s
+r3 head wall=103.45s domSelfCpu=30.46s
+r4 head wall=98.54s domSelfCpu=29.86s
+r4 base wall=96.40s domSelfCpu=28.95s
+r5 base wall=94.82s domSelfCpu=29.15s
+r5 head wall=95.20s domSelfCpu=28.31s
+r6 head wall=94.93s domSelfCpu=26.82s
+r6 base wall=90.68s domSelfCpu=27.01s
+
+[exited with code 0]

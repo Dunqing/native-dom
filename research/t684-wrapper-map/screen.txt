@@ -1,0 +1,65 @@
+
+> @native-dom/bench@0.0.0 screen /home/user/native-dom/packages/bench
+> tsx src/screen/run.ts -- --sides=base=/tmp/claude-0/s/882833431377/scratchpad/side-base@/tmp/claude-0/s/882833431377/scratchpad/side-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node,head=/tmp/claude-0/s/882833431377/scratchpad/side-head@/tmp/claude-0/s/882833431377/scratchpad/side-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node --runs=3 --json=/tmp/claude-0/s/882833431377/scratchpad/screen.json
+
+probe            counter                       kind   base    head    spread  delta   verdict      
+dist             browser:commands.js           count  83.7k   83.7k   0.0%    +0.0%   within spread
+dist             browser:setup.js              count  88.0k   88.0k   0.0%    +0.0%   within spread
+dist             browser:context.js            count  86.5k   86.5k   0.0%    +0.0%   within spread
+dist             browser:locators.js           count  145     145     0.0%    +0.0%   within spread
+dist             browser:entries-closure       count  88.5k   88.5k   0.0%    +0.0%   within spread
+dist             browser:entries-closure-maps  count  0       0       0.0%    +0.0%   within spread
+dist             runtime:index-closure         count  15.3k   15.3k   0.0%    +0.0%   within spread
+dist             runtime:dist-js               count  1.80M   1.79M   0.0%    -0.1%   within spread
+import-runtime   jsAllocatedBytes              count  6.63M   6.63M   0.5%    -0.1%   within spread
+import-runtime   retainedBytes                 count  4.45M   4.45M   0.0%    +0.0%   within spread
+import-runtime   externalBytes                 count  2.00M   2.00M   0.0%    -0.1%   within spread
+import-runtime   nativeContexts                count  1       1       0.0%    +0.0%   within spread
+import-runtime   detachedContexts              count  0       0       0.0%    +0.0%   within spread
+import-runtime   scavenges                     count  3       3       0.0%    +0.0%   within spread
+import-runtime   majorGcs                      time   0       0       0.0%    +0.0%   within spread
+import-runtime   gcMs                          time   2.09    2.22    47.7%   +6.3%   within spread
+import-runtime   cpuMs                         time   61.83   64.25   34.0%   +3.9%   within spread
+import-runtime   wallMs                        time   55.09   62.79   32.0%   +14.0%  within spread
+import-runtime   rustAllocatorCalls            count  0       0       0.0%    +0.0%   within spread
+env-setup        firstCpuMs                    time   9.08    8.28    139.1%  -8.8%   within spread
+env-setup        firstJsBytes                  count  1.33M   1.33M   7.7%    +0.0%   within spread
+env-setup        firstRustCalls                count  48      48      0.0%    +0.0%   within spread
+env-setup        cpuMsPerFile                  time   3.14    3.08    16.1%   -2.1%   within spread
+env-setup        jsBytesPerFile                count  592.3k  591.2k  0.2%    -0.2%   within spread
+env-setup        rustCallsPerFile              count  20.30   20.30   0.0%    +0.0%   within spread
+env-setup        retainedBytesPerFile          count  32.8k   32.8k   4.2%    +0.0%   within spread
+env-setup        gcMsPerFile                   time   0.09    0.08    39.7%   -11.8%  within spread
+jest-file-cycle  retainedBytesPerFile          count  -53.2k  -52.9k  1.6%    +0.6%   within spread
+jest-file-cycle  externalBytesPerFile          count  -1.38M  -1.38M  0.0%    +0.0%   within spread
+jest-file-cycle  detachedContexts              count  0       0       0.0%    +0.0%   within spread
+jest-file-cycle  nativeContexts                count  1       1       0.0%    +0.0%   within spread
+jest-file-cycle  cpuMsPerFile                  time   14.12   14.70   50.5%   +4.1%   within spread
+jest-file-cycle  jsBytesPerFile                count  4.34M   4.34M   0.2%    -0.1%   within spread
+create-element   nsPerOp                       time   4277    4066    15.1%   -4.9%   within spread
+create-element   nsPerOpMedian                 time   4745    4549    7.2%    -4.1%   within spread
+create-element   jsBytesPerOp                  count  718     718     0.0%    +0.0%   within spread
+create-element   rustCallsPerOp                count  7.01    7.01    0.0%    +0.0%   within spread
+create-element   gcMsPerKop                    time   0.27    0.23    15.4%   -15.4%  within spread
+parse            nsPerOp                       time   722.0k  766.6k  12.7%   +6.2%   within spread
+parse            nsPerOpMedian                 time   810.5k  803.6k  3.4%    -0.9%   within spread
+parse            jsBytesPerOp                  count  7745    7688    0.7%    -0.7%   within spread
+parse            rustCallsPerOp                count  1838    1838    0.0%    +0.0%   within spread
+parse            gcMsPerKop                    time   12.80   13.96   32.1%   +9.0%   within spread
+style            nsPerOp                       time   7350    8482    31.5%   +15.4%  within spread
+style            nsPerOpMedian                 time   8839    8958    28.8%   +1.3%   within spread
+style            jsBytesPerOp                  count  606     606     0.0%    +0.0%   within spread
+style            rustCallsPerOp                count  29      29      0.0%    +0.0%   within spread
+style            gcMsPerKop                    time   0.04    0.04    35.8%   +2.5%   within spread
+layout           nsPerOp                       time   70.7k   58.4k   25.2%   -17.4%  within spread
+layout           nsPerOpMedian                 time   76.8k   71.6k   20.5%   -6.7%   within spread
+layout           jsBytesPerOp                  count  718     717     1.6%    -0.2%   within spread
+layout           rustCallsPerOp                count  753     753     0.0%    +0.0%   within spread
+layout           gcMsPerKop                    time   0.07    0.07    26.0%   -0.3%   within spread
+events           nsPerOp                       time   1722    2008    46.1%   +16.6%  within spread
+events           nsPerOpMedian                 time   1747    2617    30.4%   +49.8%  within spread
+events           jsBytesPerOp                  count  388     387     0.7%    -0.3%   within spread
+events           rustCallsPerOp                count  0.00    0.00    0.0%    +0.0%   within spread
+events           gcMsPerKop                    time   0.02    0.03    59.6%   +21.9%  within spread
+events           listenerCalls                 count  1       1       0.0%    +0.0%   within spread
+screen took 30 s
