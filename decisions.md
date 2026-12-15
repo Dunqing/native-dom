@@ -905,3 +905,6 @@ The user said: "go ahead." It answers the coordinator's question "Should I queue
 
 ## 2026-12-15 ~17:35 UTC (user): turn all CI on
 The user said: "we can turn all ci now". The coordinator enabled both disabled workflows via the REST API at ~17:35 UTC: CI (.github/workflows/ci.yml, id 274704375) and CodSpeed (codspeed.yml, id 274704376) are now active; the others were already active. Queued as t675 (docs that say CI is off, and a green first run).
+
+## 2026-12-15 ~17:45 UTC (user): WPT on every push, cancel old runs
+The user said: "on every push to main. and automaticall cancel the old run if new comes in (apply for all test check actions)". It answers the coordinator's question "Should WPT run nightly or on every push to main?" (wpt.yml is workflow_dispatch only). Coordinator's reading: wpt.yml also runs the full manifest on every push to main (keep workflow_dispatch); every test/check workflow gets a per-workflow-and-ref `concurrency` group with `cancel-in-progress: true` (ci, codspeed, wpt, native-core, monitor-compatibility, setup-budget if it runs on push); NOT release/publish workflows (packages.yml publishing, published-smoke.yml, anything that publishes or tags); mixed workflows cancel only where publishing can't be interrupted. Queued as t676 after t675.
