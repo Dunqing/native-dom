@@ -297,6 +297,21 @@ function noteInlineAnimationProperty(document: Document, property: string, text:
 
 // Merges with the AriaReflectedProperties interface below.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+// Element's hot attribute steps, set in its static block. They were private methods; these
+// functions keep them private to this module and can still read Element's private members.
+//
+// Reason (t678 finding 1, t683 step b): every call of an instance private method first loads
+// the class's brand from the receiver (BytecodeGenerator::BuildPrivateBrandCheck,
+// src/interpreter/bytecode-generator.cc:5845 in V8 12.4, :6315 in 13.6, :6583 in 14.6). Each
+// HTML interface is its own class, so that load sees more than 4 maps and goes megamorphic
+// (V8 flag max_valid_polymorphic_map_count = 4, src/ic/ic.cc:688 in 12.4), a
+// KeyedLoadIC_Megamorphic call in TurboFan (src/compiler/js-generic-lowering.cc:293 in 12.4).
+// setAttribute paid one for #setAttribute and one for #normalizeAttributeName, and read
+// `#rare` up to three times. Measurement: docs/design/performance.md, "Call hot node steps
+// without brand checks".
+let setAttributeSteps: (element: Element, name: string, value: string) => void;
+let normalizeAttributeName: (element: Element, name: string) => string;
+
 export class Element extends Node {
   #rare: ElementRareData | null = null;
   #localName: string | null = null;
@@ -1203,7 +1218,7 @@ export class Element extends Node {
       this instanceof HTMLInputElement
     ) {
       const previousType = canonicalInputType(this);
-      this.#setAttribute(name, value);
+      setAttributeSteps(this, name, value);
       applyInputTypeChange(this, previousType);
       return;
     }
@@ -1212,11 +1227,11 @@ export class Element extends Node {
       this instanceof HTMLElement
     ) {
       const oldValue = getAttributeOf(this, "popover");
-      this.#setAttribute(name, value);
+      setAttributeSteps(this, name, value);
       popoverAttributeChanged(this, oldValue);
       return;
     }
-    this.#setAttribute(name, value);
+    setAttributeSteps(this, name, value);
     if (
       (name === "disabled" || (name?.length === 8 && asciiLowercase(name) === "disabled")) &&
       this instanceof HTMLFieldSetElement
@@ -1226,164 +1241,6 @@ export class Element extends Node {
       const len = typeof name === "string" ? name.length : -1;
       if (len === 6 || len === 8 || len === 15 || len === -1) {
         blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
-      }
-    }
-  }
-
-  #setAttribute(name: string, value: string): void {
-    if (runtimeStats.enabled) {
-      recordOperation("setAttribute");
-    }
-    let normalizedName: string;
-    let knownLowercase = false;
-    let meta =
-      typeof name === "string" && !exactAttributeName
-        ? (validLowercaseAttributeNames.get(name) ?? 0)
-        : 0;
-    if (meta !== 0) {
-      normalizedName = name;
-      knownLowercase = true;
-    } else {
-      validateAttributeName(name, "setAttribute", "Element");
-      normalizedName = this.#normalizeAttributeName(name);
-      if (
-        typeof name === "string" &&
-        normalizedName === name &&
-        lowercaseAttributeNames.has(name) &&
-        !nonAsciiPattern.test(name)
-      ) {
-        meta = cacheValidLowercaseAttributeName(name);
-        knownLowercase = true;
-      }
-    }
-    const specialSet = meta === 0 || (meta & ATTR_META_SPECIAL_SET) !== 0;
-    const shouldSyncFormNames =
-      specialSet &&
-      (normalizedName === "id" || normalizedName === "name") &&
-      isFormAssociatedElement(this);
-    const stringValue = toDOMString(value);
-    if (
-      specialSet &&
-      normalizedName === "sandbox" &&
-      this instanceof HTMLElement &&
-      this.localName === "iframe"
-    ) {
-      reportInvalidIframeSandboxFlags(this, stringValue);
-    }
-    const windowNameFromAttribute =
-      specialSet && normalizedName === "name" && exposesWindowName(this);
-    const shouldSyncWindowName =
-      specialSet && (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
-    const document = this[NODE_DOCUMENT];
-    const hasObservers = hasAttributeMutationObservers(document);
-    const hasCustomElements = document._hasCustomElementDefinitions();
-    // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
-    // which needs the old value; the definition is on the element, so no lookup by name.
-    const customElementReacts =
-      hasCustomElements && customElementReactsToAttribute(this, normalizedName);
-    if (
-      (hasAnyStoredAttributeNodes || (specialSet && normalizedName.charCodeAt(0) === 120)) &&
-      !suppressedAttributeNodeSync.has(this)
-    ) {
-      const inferredNamespace = inferredAttributeNamespace(normalizedName);
-      if (inferredNamespace !== null || elementAttributeNodes.has(this)) {
-        setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
-      }
-    }
-    const needsChangeStep =
-      meta === 0 ||
-      (meta & ATTR_META_HAS_CHANGE_STEP) !== 0 ||
-      ((meta & ATTR_META_IS_ARIA) !== 0 && hasAnyAriaReferenceStates);
-    // An element without a parent, children or shadow root defers its init, as no selector
-    // run from another node reaches it; one with a pending init has none of them. The reads
-    // come from the tree-link mirror, without a napi call when it answers. Observers of
-    // other nodes can't see a parentless element, so it defers with them too.
-    const id = this[NODE_ID];
-    const hasPending = this[PENDING_INIT] !== null;
-    const isIsolated =
-      hasPending ||
-      ((this.#rare === null || this.#rare.shadowRoot === null) &&
-        (document._links.isIsolated(id) ?? nodeIsIsolated.call(this)));
-    const deferred =
-      !hasCustomElements && isIsolated && !(hasObservers && mayObserveParentlessNode(this));
-    if (!deferred && (hasObservers || customElementReacts)) {
-      this.#setAttributeObserved(
-        document,
-        id,
-        normalizedName,
-        stringValue,
-        knownLowercase,
-        specialSet,
-        needsChangeStep,
-        shouldSyncWindowName,
-        windowNameFromAttribute,
-        shouldSyncFormNames,
-        hasPending,
-        hasObservers,
-        customElementReacts
-      );
-      return;
-    }
-    if (deferred) {
-      if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
-        this.#rare.dirtyStyle = false;
-        document._unnoteDirtyStyleElement(this, this.#rare.dirtyStyleSlot);
-      }
-      setPendingElementAttribute(this, normalizedName, stringValue);
-      if (specialSet && normalizedName === "style") {
-        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-      }
-      // A deferred element has no parent, so it is not rendered and asking costs a napi call.
-      document._bumpMutationVersion(false, false);
-      if (needsChangeStep) {
-        runAttributeChangeSteps(this, normalizedName);
-      }
-      return;
-    }
-    if (hasPending) {
-      flushPendingElementInit(this);
-    }
-    if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
-      this._flushDirtyStyle();
-    }
-    const changed = document._native.setAttribute(id, normalizedName, stringValue);
-    if (changed !== false) {
-      if (specialSet && normalizedName === "style") {
-        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-      }
-      const styleRelevant =
-        (meta & ATTR_META_DATA_OR_ARIA) !== 0
-          ? hasSelectorAttributeName(normalizedName)
-          : styleRelevantAttribute(normalizedName, this, knownLowercase);
-      const connected = styleRelevant || shouldSyncWindowName ? this.isConnected : false;
-      // An element without a parent (one with children, which doesn't defer) isn't rendered;
-      // the mirror says so without the napi call behind getRootNode().
-      document._bumpMutationVersion(
-        styleRelevant &&
-          (connected || (this._parentId() !== null && document._isRenderedForStyle(this))),
-        false
-      );
-      if (needsChangeStep) {
-        runAttributeChangeSteps(this, normalizedName);
-      }
-      if (shouldSyncWindowName && connected) {
-        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-      }
-      if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
-      }
-    } else {
-      // An unchanged write still clears explicit ARIA element references, restarts img
-      // loading, and restores window/form named properties if a shadowing expando was deleted.
-      if (needsChangeStep) {
-        runAttributeChangeSteps(this, normalizedName);
-      }
-      if (shouldSyncWindowName && this.isConnected) {
-        document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
-      }
-      if (shouldSyncFormNames) {
-        document._bumpMutationVersion(false, false);
-        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
       }
     }
   }
@@ -1481,7 +1338,7 @@ export class Element extends Node {
         return document._native.getAttribute(id, name);
       }
     }
-    const normalizedName = this.#normalizeAttributeName(name);
+    const normalizedName = normalizeAttributeName(this, name);
     if (this[PENDING_INIT] !== null) {
       const pendingValue = pendingElementAttribute(this, normalizedName);
       if (pendingValue !== undefined) {
@@ -2002,7 +1859,7 @@ export class Element extends Node {
   }
 
   getAttributeNode(name: string): Attr | null {
-    const normalizedName = this.#normalizeAttributeName(name);
+    const normalizedName = normalizeAttributeName(this, name);
     return attrForElement(this, normalizedName);
   }
 
@@ -2072,10 +1929,10 @@ export class Element extends Node {
         normalizedName = name;
         meta = cachedMeta;
       } else {
-        normalizedName = this.#normalizeAttributeName(name);
+        normalizedName = normalizeAttributeName(this, name);
       }
     } else {
-      normalizedName = this.#normalizeAttributeName(name);
+      normalizedName = normalizeAttributeName(this, name);
     }
     if (this[PENDING_INIT] !== null) {
       const pendingValue = pendingElementAttribute(this, normalizedName);
@@ -2313,10 +2170,10 @@ export class Element extends Node {
         knownLowercase = true;
         meta = cachedMeta;
       } else {
-        normalizedName = this.#normalizeAttributeName(name);
+        normalizedName = normalizeAttributeName(this, name);
       }
     } else {
-      normalizedName = this.#normalizeAttributeName(name);
+      normalizedName = normalizeAttributeName(this, name);
     }
     const document = this[NODE_DOCUMENT];
     const id = this[NODE_ID];
@@ -2717,44 +2574,209 @@ export class Element extends Node {
     }
   }
 
-  #normalizeAttributeName(name: string): string {
-    const value = typeof name === "string" ? name : String(name);
-    if (exactAttributeName) {
-      exactAttributeName = false;
-      return value;
-    }
-    // Most names have no uppercase, so lowercasing would not change them.
-    if (lowercaseAttributeNames.has(value)) {
-      return value;
-    }
-    const document = this[NODE_DOCUMENT];
-    const serial = document._serial;
-    let lowercase: boolean;
-    if (this.#lowercaseDocSerial === serial) {
-      lowercase = true;
-    } else if (this.#lowercaseDocSerial === -serial - 2) {
-      lowercase = false;
-    } else {
-      lowercase = document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
-      // An element's namespace is fixed when it is created (the native store records it).
-      if (!Object.hasOwn(this, elementNamespaceURISymbol)) {
-        this.#lowercaseDocSerial = lowercase ? serial : -serial - 2;
+  // The hot attribute steps, as functions rather than private methods: no brand check per
+  // call (see setAttributeSteps above the class).
+  static {
+    setAttributeSteps = function (element: Element, name: string, value: string): void {
+      if (runtimeStats.enabled) {
+        recordOperation("setAttribute");
       }
-    }
-    if (!lowercase) {
-      return value;
-    }
-    // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
-    const lower = value.toLowerCase();
-    if (lower === value) {
-      // toLowerCase() maps A-Z too, so the name has no ASCII uppercase.
-      if (lowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
-        lowercaseAttributeNames.clear();
+      let normalizedName: string;
+      let knownLowercase = false;
+      let meta =
+        typeof name === "string" && !exactAttributeName
+          ? (validLowercaseAttributeNames.get(name) ?? 0)
+          : 0;
+      if (meta !== 0) {
+        normalizedName = name;
+        knownLowercase = true;
+      } else {
+        validateAttributeName(name, "setAttribute", "Element");
+        normalizedName = normalizeAttributeName(element, name);
+        if (
+          typeof name === "string" &&
+          normalizedName === name &&
+          lowercaseAttributeNames.has(name) &&
+          !nonAsciiPattern.test(name)
+        ) {
+          meta = cacheValidLowercaseAttributeName(name);
+          knownLowercase = true;
+        }
       }
-      lowercaseAttributeNames.add(value);
-      return value;
-    }
-    return !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
+      const specialSet = meta === 0 || (meta & ATTR_META_SPECIAL_SET) !== 0;
+      const shouldSyncFormNames =
+        specialSet &&
+        (normalizedName === "id" || normalizedName === "name") &&
+        isFormAssociatedElement(element);
+      const stringValue = toDOMString(value);
+      if (
+        specialSet &&
+        normalizedName === "sandbox" &&
+        element instanceof HTMLElement &&
+        element.localName === "iframe"
+      ) {
+        reportInvalidIframeSandboxFlags(element, stringValue);
+      }
+      const windowNameFromAttribute =
+        specialSet && normalizedName === "name" && exposesWindowName(element);
+      const shouldSyncWindowName =
+        specialSet && (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
+      const document = element[NODE_DOCUMENT];
+      const hasObservers = hasAttributeMutationObservers(document);
+      const hasCustomElements = document._hasCustomElementDefinitions();
+      // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
+      // which needs the old value; the definition is on the element, so no lookup by name.
+      const customElementReacts =
+        hasCustomElements && customElementReactsToAttribute(element, normalizedName);
+      if (
+        (hasAnyStoredAttributeNodes || (specialSet && normalizedName.charCodeAt(0) === 120)) &&
+        !suppressedAttributeNodeSync.has(element)
+      ) {
+        const inferredNamespace = inferredAttributeNamespace(normalizedName);
+        if (inferredNamespace !== null || elementAttributeNodes.has(element)) {
+          setStoredAttributeNode(element, normalizedName, inferredNamespace, stringValue);
+        }
+      }
+      const needsChangeStep =
+        meta === 0 ||
+        (meta & ATTR_META_HAS_CHANGE_STEP) !== 0 ||
+        ((meta & ATTR_META_IS_ARIA) !== 0 && hasAnyAriaReferenceStates);
+      // An element without a parent, children or shadow root defers its init, as no selector
+      // run from another node reaches it; one with a pending init has none of them. The reads
+      // come from the tree-link mirror, without a napi call when it answers. Observers of
+      // other nodes can't see a parentless element, so it defers with them too.
+      const id = element[NODE_ID];
+      const hasPending = element[PENDING_INIT] !== null;
+      let rare: ElementRareData | null;
+      const isIsolated =
+        hasPending ||
+        // One load of the rare data, where `#rare` was read twice.
+        (((rare = element.#rare) === null || rare.shadowRoot === null) &&
+          (document._links.isIsolated(id) ?? nodeIsIsolated.call(element)));
+      const deferred =
+        !hasCustomElements && isIsolated && !(hasObservers && mayObserveParentlessNode(element));
+      if (!deferred && (hasObservers || customElementReacts)) {
+        element.#setAttributeObserved(
+          document,
+          id,
+          normalizedName,
+          stringValue,
+          knownLowercase,
+          specialSet,
+          needsChangeStep,
+          shouldSyncWindowName,
+          windowNameFromAttribute,
+          shouldSyncFormNames,
+          hasPending,
+          hasObservers,
+          customElementReacts
+        );
+        return;
+      }
+      if (deferred) {
+        if (specialSet && normalizedName === "style" && (rare = element.#rare)?.dirtyStyle) {
+          // One load of `#rare` for the check and both uses.
+          rare.dirtyStyle = false;
+          document._unnoteDirtyStyleElement(element, rare.dirtyStyleSlot);
+        }
+        setPendingElementAttribute(element, normalizedName, stringValue);
+        if (specialSet && normalizedName === "style") {
+          element.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        }
+        // A deferred element has no parent, so it is not rendered and asking costs a napi call.
+        document._bumpMutationVersion(false, false);
+        if (needsChangeStep) {
+          runAttributeChangeSteps(element, normalizedName);
+        }
+        return;
+      }
+      if (hasPending) {
+        flushPendingElementInit(element);
+      }
+      if (specialSet && normalizedName === "style" && element.#rare?.dirtyStyle) {
+        element._flushDirtyStyle();
+      }
+      const changed = document._native.setAttribute(id, normalizedName, stringValue);
+      if (changed !== false) {
+        if (specialSet && normalizedName === "style") {
+          element.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        }
+        const styleRelevant =
+          (meta & ATTR_META_DATA_OR_ARIA) !== 0
+            ? hasSelectorAttributeName(normalizedName)
+            : styleRelevantAttribute(normalizedName, element, knownLowercase);
+        const connected = styleRelevant || shouldSyncWindowName ? element.isConnected : false;
+        // An element without a parent (one with children, which doesn't defer) isn't rendered;
+        // the mirror says so without the napi call behind getRootNode().
+        document._bumpMutationVersion(
+          styleRelevant &&
+            (connected || (element._parentId() !== null && document._isRenderedForStyle(element))),
+          false
+        );
+        if (needsChangeStep) {
+          runAttributeChangeSteps(element, normalizedName);
+        }
+        if (shouldSyncWindowName && connected) {
+          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        }
+        if (shouldSyncFormNames) {
+          syncAssociatedFormNamedProperties(element as unknown as HTMLElement);
+        }
+      } else {
+        // An unchanged write still clears explicit ARIA element references, restarts img
+        // loading, and restores window/form named properties if a shadowing expando was deleted.
+        if (needsChangeStep) {
+          runAttributeChangeSteps(element, normalizedName);
+        }
+        if (shouldSyncWindowName && element.isConnected) {
+          document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        }
+        if (shouldSyncFormNames) {
+          document._bumpMutationVersion(false, false);
+          syncAssociatedFormNamedProperties(element as unknown as HTMLElement);
+        }
+      }
+    };
+
+    normalizeAttributeName = function (element: Element, name: string): string {
+      const value = typeof name === "string" ? name : String(name);
+      if (exactAttributeName) {
+        exactAttributeName = false;
+        return value;
+      }
+      // Most names have no uppercase, so lowercasing would not change them.
+      if (lowercaseAttributeNames.has(value)) {
+        return value;
+      }
+      const document = element[NODE_DOCUMENT];
+      const serial = document._serial;
+      let lowercase: boolean;
+      if (element.#lowercaseDocSerial === serial) {
+        lowercase = true;
+      } else if (element.#lowercaseDocSerial === -serial - 2) {
+        lowercase = false;
+      } else {
+        lowercase = document.contentType === "text/html" && element.namespaceURI === HTML_NAMESPACE;
+        // An element's namespace is fixed when it is created (the native store records it).
+        if (!Object.hasOwn(element, elementNamespaceURISymbol)) {
+          element.#lowercaseDocSerial = lowercase ? serial : -serial - 2;
+        }
+      }
+      if (!lowercase) {
+        return value;
+      }
+      // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
+      const lower = value.toLowerCase();
+      if (lower === value) {
+        // toLowerCase() maps A-Z too, so the name has no ASCII uppercase.
+        if (lowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
+          lowercaseAttributeNames.clear();
+        }
+        lowercaseAttributeNames.add(value);
+        return value;
+      }
+      return !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
+    };
   }
 }
 

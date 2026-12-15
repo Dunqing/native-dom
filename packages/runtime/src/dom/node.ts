@@ -142,6 +142,38 @@ function nodeTypeFromHashName(name: string): number {
   }
 }
 
+// Node's hot insertion steps, set in its static block. They were private methods; these
+// functions keep them private to this module and can still read Node's private members.
+//
+// Reason (t678 finding 1, t683 step b): every call of an instance private method first loads
+// the class's brand from the receiver (BytecodeGenerator::BuildPrivateBrandCheck,
+// src/interpreter/bytecode-generator.cc:5845 in V8 12.4, :6315 in 13.6, :6583 in 14.6), a
+// keyed load with its own feedback slot. Each HTML interface is its own class, so on
+// insertion paths that load sees more than 4 maps and goes megamorphic (V8 flag
+// max_valid_polymorphic_map_count = 4, src/ic/ic.cc:688 in 12.4), which TurboFan lowers to a
+// KeyedLoadIC_Megamorphic call (src/compiler/js-generic-lowering.cc:293 in 12.4). appendChild
+// made five such checks, and read the parent's `NODE_DOCUMENT` up to six times, each also a
+// megamorphic load; the functions below read it once and pass it on. Measurement:
+// docs/design/performance.md, "Call hot node steps without brand checks".
+let appendChildSteps: <T extends Node>(parent: Node, child: T, suppressObservers: boolean) => T;
+let assertInsertable: (
+  parent: Node,
+  node: NodeInput,
+  method: string,
+  child?: Node | null,
+  replaced?: Node | null
+) => void;
+let adoptForMutation: <T extends Node>(parent: Node, node: T) => T;
+let finishInsertion: (
+  parent: Node,
+  child: Node,
+  uncheckedRadios: NodeId[] | null,
+  appendedPendingInit: boolean
+) => Element[] | null;
+let runInsertionSteps: (parent: Node, node: Node | null, steps: Element[] | null) => void;
+let noteInsertedNode: (parent: Node, document: Document, node: Node) => Element[] | null;
+let addInsertedFormNamedProperties: (parent: Node, document: Document, inserted: Node) => void;
+
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
@@ -572,144 +604,12 @@ export class Node extends EventTarget {
     if (this[NODE_DOCUMENT]._textareaSelectionSet) {
       const changes = textareaChildrenChanges(this, child, null, false);
       if (changes !== null) {
-        const appended = this.#appendChild(child, suppressObservers);
+        const appended = appendChildSteps(this, child, suppressObservers);
         textareasChildrenChanged(changes);
         return appended;
       }
     }
-    return this.#appendChild(child, suppressObservers);
-  }
-
-  #appendChild<T extends Node>(child: T, suppressObservers: boolean): T {
-    this.#assertInsertable(child, "appendChild");
-    if (blurMovedFocus(child)) {
-      this.#assertInsertable(child, "appendChild");
-    }
-    flushPendingElementInit(this);
-    child = this.#adoptForMutation(child);
-    const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
-    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
-    const hasCustomElements =
-      this[NODE_DOCUMENT]._mayRunCustomElementReactions() ||
-      child[NODE_DOCUMENT]._mayRunCustomElementReactions();
-    if (child instanceof DocumentFragment) {
-      if (!hasObservers && !hasCustomElements) {
-        const connected = this.isConnected;
-        // Read the fragment's controls and children before the insertion empties it.
-        const formInsertion = this[NODE_DOCUMENT]._formNamedPropertiesForInsertion(this[NODE_ID], [
-          child._nativeId
-        ]);
-        const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
-        const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
-        // False when nothing moved, else true or the radios the insertion unchecks.
-        let moved: boolean | NodeId[] = false;
-        try {
-          moved = this[NODE_DOCUMENT]._native.appendDocumentFragment(
-            this[NODE_ID],
-            child._nativeId
-          );
-        } catch (error) {
-          this.#rethrowAppendMutationError(child, error);
-        }
-        if (moved !== false) {
-          this[NODE_DOCUMENT]._bumpMutationVersion();
-          const steps =
-            firstId === null
-              ? null
-              : this[NODE_DOCUMENT]._noteInsertedNodes(this[NODE_ID], firstId, lastId);
-          if (formInsertion) {
-            addFormNamedProperties(formInsertion);
-          }
-          if (moved !== true) {
-            this[NODE_DOCUMENT]._uncheckRadios(moved);
-          }
-          if (childMayHaveCustomElementCandidates) {
-            markCustomElementCandidateSubtree(this);
-            queueCustomElementUpgradesInSubtree(this);
-          }
-          this.#runInsertionSteps(null, steps);
-        }
-        return child;
-      }
-      if (hasObservers) {
-        const previousSibling = this.lastChild;
-        const nodes = this.#insertFragmentChildren(child, null);
-        if (!suppressObservers && nodes.length > 0) {
-          notifyMutation(childListRecord(this, nodes, [], previousSibling, null));
-        }
-        return child;
-      }
-      for (
-        let next = fragmentChildToInsert(child, this, this[NODE_DOCUMENT]);
-        next !== null;
-        next = fragmentChildToInsert(child, this, this[NODE_DOCUMENT])
-      ) {
-        this._appendChild(next);
-      }
-      return child;
-    }
-    if (!hasObservers && !hasCustomElements) {
-      let appendedPendingInit = false;
-      let uncheckedRadios: NodeId[] | null = null;
-      try {
-        appendedPendingInit = appendPendingElementInit(this, child);
-        if (!appendedPendingInit) {
-          flushPendingElementInit(child);
-          uncheckedRadios = this[NODE_DOCUMENT]._native.appendChild(this[NODE_ID], child._nativeId);
-        }
-      } catch (error) {
-        this.#rethrowAppendMutationError(child, error);
-      }
-      const steps = this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
-      if (childMayHaveCustomElementCandidates) {
-        markCustomElementCandidateSubtree(this);
-      }
-      if (
-        childMayHaveCustomElementCandidates ||
-        (!appendedPendingInit && (!(child instanceof HTMLElement) || child.localName.includes("-")))
-      ) {
-        queueCustomElementUpgradesInSubtree(child);
-      }
-      this.#runInsertionSteps(child, steps);
-      return child;
-    }
-    // A child that deferred its init while observers were active (it had no parent, so
-    // none could see it) still takes it in the append's native call.
-    const withPendingInit = !hasCustomElements && child[PENDING_INIT] !== null;
-    if (!withPendingInit) {
-      flushPendingElementInit(child);
-    }
-    const oldParent = hasCustomElements ? child.parentNode : null;
-    const wasConnected = hasCustomElements && child.isConnected;
-    const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
-    let uncheckedRadios: NodeId[] | null = null;
-    let appendedPendingInit = false;
-    try {
-      if (withPendingInit && appendPendingElementInit(this, child)) {
-        appendedPendingInit = true;
-      } else {
-        flushPendingElementInit(child);
-        uncheckedRadios = this[NODE_DOCUMENT]._native.appendChild(this[NODE_ID], child._nativeId);
-      }
-    } catch (error) {
-      this.#rethrowAppendMutationError(child, error);
-    }
-    const steps = this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
-    if (hasCustomElements) {
-      notifyCustomElementReparented(child, oldParent, wasConnected);
-    }
-    if (childMayHaveCustomElementCandidates) {
-      markCustomElementCandidateSubtree(this);
-    }
-    if (hasObservers && !suppressObservers) {
-      if (removal) {
-        notifyMutation(removal);
-      }
-      notifyMutation(childListRecord(this, [child], [], child.previousSibling, null));
-    }
-    queueCustomElementUpgradesInSubtree(child);
-    this.#runInsertionSteps(child, steps);
-    return child;
+    return appendChildSteps(this, child, suppressObservers);
   }
 
   append(...nodes: NodeInput[]): void {
@@ -954,15 +854,15 @@ export class Node extends EventTarget {
     referenceNode: Node | null,
     suppressObservers: boolean
   ): T {
-    this.#assertInsertable(child, "insertBefore", referenceNode);
+    assertInsertable(this, child, "insertBefore", referenceNode);
     if (blurMovedFocus(child)) {
-      this.#assertInsertable(child, "insertBefore", referenceNode);
+      assertInsertable(this, child, "insertBefore", referenceNode);
     }
     flushPendingElementInit(this);
     const document = this[NODE_DOCUMENT];
     const adopted = child[NODE_DOCUMENT] !== document;
     if (adopted) {
-      child = this.#adoptForMutation(child);
+      child = adoptForMutation(this, child);
     }
     if (referenceNode && adopted) {
       this.#assertSameDocument(referenceNode);
@@ -1010,7 +910,7 @@ export class Node extends EventTarget {
           if (moved !== true) {
             this[NODE_DOCUMENT]._uncheckRadios(moved);
           }
-          this.#runInsertionSteps(null, steps);
+          runInsertionSteps(this, null, steps);
         }
         return child;
       }
@@ -1042,9 +942,10 @@ export class Node extends EventTarget {
           referenceNode ? (referenceNode as unknown as { [NODE_ID]: NodeId })[NODE_ID] : null
         );
       }
-      this.#runInsertionSteps(
+      runInsertionSteps(
+        this,
         child,
-        this.#finishInsertion(child, uncheckedRadios, insertedPendingInit)
+        finishInsertion(this, child, uncheckedRadios, insertedPendingInit)
       );
       return child;
     }
@@ -1057,7 +958,7 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
-    const steps = this.#finishInsertion(child, uncheckedRadios, false);
+    const steps = finishInsertion(this, child, uncheckedRadios, false);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -1076,7 +977,7 @@ export class Node extends EventTarget {
         )
       );
     }
-    this.#runInsertionSteps(child, steps);
+    runInsertionSteps(this, child, steps);
     return child;
   }
 
@@ -1187,17 +1088,17 @@ export class Node extends EventTarget {
   }
 
   #replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
-    this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+    assertInsertable(this, newChild, "replaceChild", oldChild, oldChild);
     // The focused element loses focus when it, or an ancestor, is replaced or moved here.
     if (newChild !== oldChild) {
       if (oldChild instanceof Node) removeActive(oldChild);
       if (blurMovedFocus(newChild) || (oldChild instanceof Node && blurRemovedFocus(oldChild))) {
-        this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+        assertInsertable(this, newChild, "replaceChild", oldChild, oldChild);
       }
     }
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
-    newChild = this.#adoptForMutation(newChild);
+    newChild = adoptForMutation(this, newChild);
     this.#assertSameDocument(oldChild);
     if (newChild === oldChild) {
       // The DOM Standard (and Chromium) still remove and reinsert the node, so live
@@ -1238,14 +1139,14 @@ export class Node extends EventTarget {
       newChild._nativeId,
       oldChild._nativeId
     );
-    const steps = this.#finishInsertion(newChild, uncheckedRadios, false);
+    const steps = finishInsertion(this, newChild, uncheckedRadios, false);
     if (oldWasConnected) {
       notifyCustomElementDisconnected(oldChild);
     }
     if (hasCustomElements) {
       notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
     }
-    this.#runInsertionSteps(newChild, steps);
+    runInsertionSteps(this, newChild, steps);
     return oldChild;
   }
 
@@ -1279,7 +1180,7 @@ export class Node extends EventTarget {
    */
   #replaceAllObserved(node: Node | null): void {
     if (node) {
-      node = this.#adoptForMutation(node);
+      node = adoptForMutation(this, node);
     }
     const removedNodes = this._childArray();
     for (const child of removedNodes) {
@@ -1772,7 +1673,7 @@ export class Node extends EventTarget {
         previousId = document._native.previousSibling(this[NODE_ID]);
       }
       if (previousId !== only._nativeId) {
-        parent.#assertInsertable(only, "before");
+        assertInsertable(parent, only, "before");
         parent._insertBefore(only, this);
         return;
       }
@@ -2034,36 +1935,13 @@ export class Node extends EventTarget {
     }
   }
 
-  /**
-   * Rejects a document as a node to insert under this node, as pre-insertion validity requires.
-   * Callers check before adopting the node or moving any node, so a rejected call changes nothing.
-   */
-  #assertInsertable(
-    node: NodeInput,
-    method: string,
-    child: Node | null = null,
-    replaced: Node | null = null
-  ): void {
-    ensurePreInsertionValidity(this, node, child, method, replaced);
-    // An inserted node's tree and the parent's become one, with one state (wrapper-groups.ts).
-    if (
-      this[LIFETIME_GROUP] !== null ||
-      (typeof node !== "string" && (node as Node)[LIFETIME_GROUP] !== null)
-    ) {
-      this[NODE_DOCUMENT]._keepTreesForInsertion(
-        this,
-        typeof node === "string" ? null : (node as Node)
-      );
-    }
-  }
-
   #assertAllInsertable(
     nodes: readonly NodeInput[],
     method: string,
     replaced: Node | null = null
   ): void {
     if (nodes.length === 1) {
-      this.#assertInsertable(nodes[0], method, replaced, replaced);
+      assertInsertable(this, nodes[0], method, replaced, replaced);
       return;
     }
     try {
@@ -2091,7 +1969,7 @@ export class Node extends EventTarget {
     // Several nodes are inserted as one fragment, which a document accepts
     // only with at most one element and no text.
     for (const node of nodes) {
-      this.#assertInsertable(node, method, replaced, replaced);
+      assertInsertable(this, node, method, replaced, replaced);
     }
     if (this instanceof Document) {
       const elements = nodes.filter((node) => node instanceof Element).length;
@@ -2109,13 +1987,6 @@ export class Node extends EventTarget {
     }
   }
 
-  /** Installs named properties on the wrapped forms above this node for inserted controls. */
-  #addInsertedFormNamedProperties(inserted: Node): void {
-    if (inserted instanceof Element && this[NODE_DOCUMENT]._hasFormWrappers()) {
-      this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(this[NODE_ID], [inserted._nativeId]);
-    }
-  }
-
   #addInsertedFormNamedPropertiesForAll(inserted: readonly Node[]): void {
     if (this[NODE_DOCUMENT]._hasFormWrappers()) {
       this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(
@@ -2126,28 +1997,6 @@ export class Node extends EventTarget {
   }
 
   /**
-   * The steps after a native call inserted `child` here: named properties, and the radios
-   * a checked radio in it unchecks, which the call returned or, when `appendedPendingInit`,
-   * the child's applied init holds. Returns the elements whose own insertion steps the
-   * caller runs with `#runInsertionSteps` once its bookkeeping is done.
-   */
-  #finishInsertion(
-    child: Node,
-    uncheckedRadios: NodeId[] | null,
-    appendedPendingInit: boolean
-  ): Element[] | null {
-    this[NODE_DOCUMENT]._bumpMutationVersion();
-    const steps = this.#noteInsertedNode(child);
-    this.#addInsertedFormNamedProperties(child);
-    if (appendedPendingInit) {
-      this.#uncheckRadiosForInitAppend(child);
-    } else if (uncheckedRadios !== null) {
-      this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
-    }
-    return steps;
-  }
-
-  /**
    * The steps after a native call moved `children` here, which returned false when nothing
    * moved, else true or the radios the insertion unchecks.
    */
@@ -2155,19 +2004,20 @@ export class Node extends EventTarget {
     if (moved === false) {
       return;
     }
-    this[NODE_DOCUMENT]._bumpMutationVersion();
+    const document = this[NODE_DOCUMENT];
+    document._bumpMutationVersion();
     let steps: Element[] | null = null;
     for (const child of children) {
-      const childSteps = this.#noteInsertedNode(child);
+      const childSteps = noteInsertedNode(this, document, child);
       if (childSteps !== null) {
         steps = steps === null ? childSteps : steps.concat(childSteps);
       }
     }
     this.#addInsertedFormNamedPropertiesForAll(children);
     if (moved !== true) {
-      this[NODE_DOCUMENT]._uncheckRadios(moved);
+      document._uncheckRadios(moved);
     }
-    this.#runInsertionSteps(null, steps);
+    runInsertionSteps(this, null, steps);
   }
 
   /**
@@ -2212,14 +2062,6 @@ export class Node extends EventTarget {
     );
   }
 
-  #adoptForMutation<T extends Node>(node: T): T {
-    const targetDocument = this[NODE_DOCUMENT];
-    if (!targetDocument || node[NODE_DOCUMENT] === targetDocument) {
-      return node;
-    }
-    return adoptNodeIntoDocument(targetDocument, node);
-  }
-
   #toNode(node: NodeInput): Node {
     if (typeof node !== "string") {
       return node;
@@ -2235,7 +2077,7 @@ export class Node extends EventTarget {
   #toMutationNodes(nodes: NodeInput[]): Node[] | null {
     const children: Node[] = [];
     for (const node of nodes) {
-      const child = this.#adoptForMutation(this.#toNode(node));
+      const child = adoptForMutation(this, this.#toNode(node));
       if (child instanceof DocumentFragment) {
         return null;
       }
@@ -2258,42 +2100,251 @@ export class Node extends EventTarget {
     throw error;
   }
 
-  /**
-   * The first insertion steps for `node`, just inserted here, over its subtree: the window's
-   * named properties (Document's `_noteInsertedNodes`), and the load a style element fires
-   * for new text. Returns the elements whose own steps `#runInsertionSteps` runs.
-   */
-  #noteInsertedNode(node: Node): Element[] | null {
-    if (!(node instanceof Element)) {
-      // Text inserted into a style element updates its sheet, which fires load.
-      if (this instanceof HTMLStyleElement) {
-        this._queueLoadEvent((node as CharacterData).data ?? "");
+  // The hot insertion steps, as functions rather than private methods: no brand check per
+  // call (see appendChildSteps above the class).
+  static {
+    appendChildSteps = function <T extends Node>(
+      parent: Node,
+      child: T,
+      suppressObservers: boolean
+    ): T {
+      assertInsertable(parent, child, "appendChild");
+      if (blurMovedFocus(child)) {
+        assertInsertable(parent, child, "appendChild");
       }
-      return null;
-    }
-    if (node instanceof HTMLSourceElement && this instanceof HTMLMediaElement) {
-      this._mediaSourceChanged(node);
-    }
-    const document = this[NODE_DOCUMENT];
-    // Frameworks build detached subtrees bottom-up before inserting the root, so the link
-    // mirror answers most insertions without a native call. Otherwise one native call, which
-    // also asks whether this node is connected and returns null, allocating nothing, for the
-    // many insertions with no ids, forms or elements with insertion steps.
-    if (document._links.isConnected(this[NODE_ID]) === false) {
-      return null;
-    }
-    return document._noteInsertedNodes(this[NODE_ID], node._nativeId, node._nativeId);
-  }
+      flushPendingElementInit(parent);
+      child = adoptForMutation(parent, child);
+      // One load of the parent's document for the whole call: these loads are megamorphic
+      // across element classes and TurboFan can't merge repeated ones (Node static block).
+      const document = parent[NODE_DOCUMENT];
+      const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
+      const hasObservers = hasMutationObservers(document);
+      const hasCustomElements =
+        document._mayRunCustomElementReactions() ||
+        child[NODE_DOCUMENT]._mayRunCustomElementReactions();
+      if (child instanceof DocumentFragment) {
+        if (!hasObservers && !hasCustomElements) {
+          const connected = parent.isConnected;
+          // Read the fragment's controls and children before the insertion empties it.
+          const formInsertion = document._formNamedPropertiesForInsertion(parent[NODE_ID], [
+            child._nativeId
+          ]);
+          const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
+          const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
+          // False when nothing moved, else true or the radios the insertion unchecks.
+          let moved: boolean | NodeId[] = false;
+          try {
+            moved = document._native.appendDocumentFragment(parent[NODE_ID], child._nativeId);
+          } catch (error) {
+            parent.#rethrowAppendMutationError(child, error);
+          }
+          if (moved !== false) {
+            document._bumpMutationVersion();
+            const steps =
+              firstId === null
+                ? null
+                : document._noteInsertedNodes(parent[NODE_ID], firstId, lastId);
+            if (formInsertion) {
+              addFormNamedProperties(formInsertion);
+            }
+            if (moved !== true) {
+              document._uncheckRadios(moved);
+            }
+            if (childMayHaveCustomElementCandidates) {
+              markCustomElementCandidateSubtree(parent);
+              queueCustomElementUpgradesInSubtree(parent);
+            }
+            runInsertionSteps(parent, null, steps);
+          }
+          return child;
+        }
+        if (hasObservers) {
+          const previousSibling = parent.lastChild;
+          const nodes = parent.#insertFragmentChildren(child, null);
+          if (!suppressObservers && nodes.length > 0) {
+            notifyMutation(childListRecord(parent, nodes, [], previousSibling, null));
+          }
+          return child;
+        }
+        for (
+          let next = fragmentChildToInsert(child, parent, document);
+          next !== null;
+          next = fragmentChildToInsert(child, parent, document)
+        ) {
+          parent._appendChild(next);
+        }
+        return child;
+      }
+      if (!hasObservers && !hasCustomElements) {
+        let appendedPendingInit = false;
+        let uncheckedRadios: NodeId[] | null = null;
+        try {
+          appendedPendingInit = appendPendingElementInit(parent, child, document);
+          if (!appendedPendingInit) {
+            flushPendingElementInit(child);
+            uncheckedRadios = document._native.appendChild(parent[NODE_ID], child._nativeId);
+          }
+        } catch (error) {
+          parent.#rethrowAppendMutationError(child, error);
+        }
+        const steps = finishInsertion(parent, child, uncheckedRadios, appendedPendingInit);
+        if (childMayHaveCustomElementCandidates) {
+          markCustomElementCandidateSubtree(parent);
+        }
+        if (
+          childMayHaveCustomElementCandidates ||
+          (!appendedPendingInit &&
+            (!(child instanceof HTMLElement) || child.localName.includes("-")))
+        ) {
+          queueCustomElementUpgradesInSubtree(child);
+        }
+        runInsertionSteps(parent, child, steps);
+        return child;
+      }
+      // A child that deferred its init while observers were active (it had no parent, so
+      // none could see it) still takes it in the append's native call.
+      const withPendingInit = !hasCustomElements && child[PENDING_INIT] !== null;
+      if (!withPendingInit) {
+        flushPendingElementInit(child);
+      }
+      const oldParent = hasCustomElements ? child.parentNode : null;
+      const wasConnected = hasCustomElements && child.isConnected;
+      const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
+      let uncheckedRadios: NodeId[] | null = null;
+      let appendedPendingInit = false;
+      try {
+        if (withPendingInit && appendPendingElementInit(parent, child, document)) {
+          appendedPendingInit = true;
+        } else {
+          flushPendingElementInit(child);
+          uncheckedRadios = document._native.appendChild(parent[NODE_ID], child._nativeId);
+        }
+      } catch (error) {
+        parent.#rethrowAppendMutationError(child, error);
+      }
+      const steps = finishInsertion(parent, child, uncheckedRadios, appendedPendingInit);
+      if (hasCustomElements) {
+        notifyCustomElementReparented(child, oldParent, wasConnected);
+      }
+      if (childMayHaveCustomElementCandidates) {
+        markCustomElementCandidateSubtree(parent);
+      }
+      if (hasObservers && !suppressObservers) {
+        if (removal) {
+          notifyMutation(removal);
+        }
+        notifyMutation(childListRecord(parent, [child], [], child.previousSibling, null));
+      }
+      queueCustomElementUpgradesInSubtree(child);
+      runInsertionSteps(parent, child, steps);
+      return child;
+    };
 
-  /** No insertion work, including script evaluation, without elements with steps.
-   * A batch has no single moved node. */
-  #runInsertionSteps(node: Node | null, steps: Element[] | null): void {
-    if (steps === null) {
-      return;
-    }
-    const document = this[NODE_DOCUMENT];
-    document._runInsertionSteps(steps, node !== null && node === nodeMovingWithFocus);
-    runOptInScripts(this, document, steps);
+    /**
+     * Rejects a document as a node to insert under this node, as pre-insertion validity requires.
+     * Callers check before adopting the node or moving any node, so a rejected call changes nothing.
+     */
+    assertInsertable = function (
+      parent: Node,
+      node: NodeInput,
+      method: string,
+      child: Node | null = null,
+      replaced: Node | null = null
+    ): void {
+      ensurePreInsertionValidity(parent, node, child, method, replaced);
+      // An inserted node's tree and the parent's become one, with one state (wrapper-groups.ts).
+      if (
+        parent[LIFETIME_GROUP] !== null ||
+        (typeof node !== "string" && (node as Node)[LIFETIME_GROUP] !== null)
+      ) {
+        parent[NODE_DOCUMENT]._keepTreesForInsertion(
+          parent,
+          typeof node === "string" ? null : (node as Node)
+        );
+      }
+    };
+
+    adoptForMutation = function <T extends Node>(parent: Node, node: T): T {
+      const targetDocument = parent[NODE_DOCUMENT];
+      if (!targetDocument || node[NODE_DOCUMENT] === targetDocument) {
+        return node;
+      }
+      return adoptNodeIntoDocument(targetDocument, node);
+    };
+
+    /**
+     * The steps after a native call inserted `child` here: named properties, and the radios
+     * a checked radio in it unchecks, which the call returned or, when `appendedPendingInit`,
+     * the child's applied init holds. Returns the elements whose own insertion steps the
+     * caller runs with `runInsertionSteps` once its bookkeeping is done.
+     */
+    finishInsertion = function (
+      parent: Node,
+      child: Node,
+      uncheckedRadios: NodeId[] | null,
+      appendedPendingInit: boolean
+    ): Element[] | null {
+      // One load of the parent's document, passed on to the helpers (Node static block).
+      const document = parent[NODE_DOCUMENT];
+      document._bumpMutationVersion();
+      const steps = noteInsertedNode(parent, document, child);
+      addInsertedFormNamedProperties(parent, document, child);
+      if (appendedPendingInit) {
+        parent.#uncheckRadiosForInitAppend(child);
+      } else if (uncheckedRadios !== null) {
+        document._uncheckRadios(uncheckedRadios);
+      }
+      return steps;
+    };
+
+    /** No insertion work, including script evaluation, without elements with steps.
+     * A batch has no single moved node. */
+    runInsertionSteps = function (parent: Node, node: Node | null, steps: Element[] | null): void {
+      if (steps === null) {
+        return;
+      }
+      const document = parent[NODE_DOCUMENT];
+      document._runInsertionSteps(steps, node !== null && node === nodeMovingWithFocus);
+      runOptInScripts(parent, document, steps);
+    };
+
+    /**
+     * The first insertion steps for `node`, just inserted here, over its subtree: the window's
+     * named properties (Document's `_noteInsertedNodes`), and the load a style element fires
+     * for new text. Returns the elements whose own steps `runInsertionSteps` runs.
+     */
+    noteInsertedNode = function (parent: Node, document: Document, node: Node): Element[] | null {
+      if (!(node instanceof Element)) {
+        // Text inserted into a style element updates its sheet, which fires load.
+        if (parent instanceof HTMLStyleElement) {
+          parent._queueLoadEvent((node as CharacterData).data ?? "");
+        }
+        return null;
+      }
+      if (node instanceof HTMLSourceElement && parent instanceof HTMLMediaElement) {
+        parent._mediaSourceChanged(node);
+      }
+      // Frameworks build detached subtrees bottom-up before inserting the root, so the link
+      // mirror answers most insertions without a native call. Otherwise one native call, which
+      // also asks whether the parent is connected and returns null, allocating nothing, for the
+      // many insertions with no ids, forms or elements with insertion steps.
+      const parentId = parent[NODE_ID];
+      if (document._links.isConnected(parentId) === false) {
+        return null;
+      }
+      return document._noteInsertedNodes(parentId, node._nativeId, node._nativeId);
+    };
+
+    /** Installs named properties on the wrapped forms above this node for inserted controls. */
+    addInsertedFormNamedProperties = function (
+      parent: Node,
+      document: Document,
+      inserted: Node
+    ): void {
+      if (inserted instanceof Element && document._hasFormWrappers()) {
+        document._addFormNamedPropertiesForInsertion(parent[NODE_ID], [inserted._nativeId]);
+      }
+    };
   }
 }
 

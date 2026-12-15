@@ -208,7 +208,14 @@ export function pendingElementAttribute(element: Element, name: string): string 
   return index === -1 ? undefined : init.attributeValues[index];
 }
 
-export function appendPendingElementInit(parent: Node, child: Node): boolean {
+export function appendPendingElementInit(
+  parent: Node,
+  child: Node,
+  // The parent's document when the caller has read it: appendChild passes it, so the parent's
+  // NODE_DOCUMENT, a megamorphic load across element classes, is read once per append (t683
+  // step b; the reason is at appendChildSteps in dom/node.ts).
+  parentDocument?: Document
+): boolean {
   const init = child[PENDING_INIT];
   if (init === null) {
     return false;
@@ -218,7 +225,8 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   }
 
   const textContent = init.hasTextContent ? init.textContent : undefined;
-  const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
+  const document =
+    parentDocument ?? (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
     return false;
   }
