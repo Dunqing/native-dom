@@ -4,7 +4,7 @@ Verdict: **not ready yet** (three blockers below, all small). Audited `179e5f4e.
 
 ## Blockers
 
-1. **Stale published doc.** `packages/vitest/README.md:143` (shipped in the npm tarball, still stale on `92a04782`) says the plugins "cap Vitest's automatic choice at four" in a single project and leave multi-project counts alone. `1c9d82a` replaced that with min(CPUs-1, performance cores, quarter of memory / 600 MiB), applied to sequence groups of implicit-count realmPool() projects. Outside t679's files; needs a one-paragraph fix task.
+1. ~~**Stale published doc.**~~ Resolved by t681 `cde837f4` on main (README now states the machine-based limit). Original finding: `packages/vitest/README.md:143` (shipped in the npm tarball, still stale on `92a04782`) says the plugins "cap Vitest's automatic choice at four" in a single project and leave multi-project counts alone. `1c9d82a` replaced that with min(CPUs-1, performance cores, quarter of memory / 600 MiB), applied to sequence groups of implicit-count realmPool() projects. Outside t679's files; needs a one-paragraph fix task.
 2. **No green CI on a commit with every change.** Last completed green `CI`: `c379cb50` (49608270187). `CI` on `943376a` and `19d4b60` were cancelled by newer pushes; `CI` 49618077675 and `WPT` 49618077579 on `92a04782` were queued at audit time. CONTRIBUTING: release workflows don't run the gate, so the tagged commit needs a green `CI` (or the full gate run on it).
 3. **t677 running** ("keep element name case outside HTML", runtime behavior change). Release after it lands, or explicitly without it. t674 (measurement) and t678 (V8 audit, no product files) don't block. t190 ("Release re-prep 0.0.11-next.1") is stale-blocked and can be cancelled.
 
