@@ -2071,9 +2071,25 @@ export class Document extends Node {
   // since the last pointer press.
   #focusedByPointer = false;
   #keyboardSincePress = false;
+  #focusVisibleRequested = false;
+  #focusVisibleShown = true;
 
   _noteUserInput(input: UserFocusInput): void {
     if (input === "keyboard") {
+      // Chromium decides focus appearance as it styles (Element::ShouldHaveFocusAppearance):
+      // after a key press, the element a pointer press focused shows a focus ring too.
+      // focus({ focusVisible: false }) keeps it hidden.
+      if (
+        !this.#keyboardSincePress &&
+        this.#focusedByPointer &&
+        !this.#focusVisibleRequested &&
+        !this.#focusVisibleShown &&
+        this.#activeElement !== null
+      ) {
+        this._setFocusVisible(true);
+        // As a focus change: styles change (:focus-visible), the tree doesn't.
+        this._bumpMutationVersion(true, false);
+      }
       this.#keyboardSincePress = true;
     } else if (input === "pointerPress") {
       this.#keyboardSincePress = false;
@@ -2087,7 +2103,10 @@ export class Document extends Node {
     return !this.#focusedByPointer || this.#keyboardSincePress;
   }
 
-  _setFocusVisible(visible: boolean): void {
+  /** `requested`: focus({ focusVisible }) decided it, which a later key press doesn't change. */
+  _setFocusVisible(visible: boolean, requested = false): void {
+    this.#focusVisibleRequested = requested;
+    this.#focusVisibleShown = visible;
     this._native.setSelectorFocusVisible?.(visible);
   }
 

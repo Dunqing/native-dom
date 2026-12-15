@@ -815,6 +815,42 @@ describe(":focus-visible", () => {
     expect(results).toEqual([true, false, false, false, true, true, true, false, true]);
   });
 
+  // Checked against Chromium 158 with Playwright's mouse and keyboard.
+  it("shows the ring of pointer-focused element once a key is pressed, as Chromium", () => {
+    const { get, visible, press, key } = setup();
+    press("a");
+    const results = [visible("a")];
+    key("Control", { ctrlKey: true });
+    results.push(visible("a"));
+    key("x");
+    results.push(visible("a"));
+    press("c");
+    results.push(visible("c"));
+    key("ArrowRight");
+    results.push(visible("c"));
+    press("b");
+    get("a").focus();
+    results.push(visible("a"));
+    key("Shift");
+    results.push(visible("a"));
+    press("b");
+    get("a").focus({ focusVisible: false } as FocusOptions);
+    key("x");
+    results.push(visible("a"));
+    expect(results).toEqual([false, false, true, false, true, false, true, false]);
+    // Computed style follows: a :focus-visible rule applies once the key is pressed.
+    const { window, get: getIn, press: pressIn, key: keyIn } = setup();
+    const style = window.document.createElement("style");
+    style.textContent = "button:focus-visible { outline: 3px solid red }";
+    window.document.head.append(style);
+    pressIn("a");
+    const outline = () => window.getComputedStyle(getIn("a")).outlineStyle;
+    const styles = [outline()];
+    keyIn("x");
+    styles.push(outline());
+    expect(styles).toEqual(["none", "solid"]);
+  });
+
   it("counts a key press since the last pointer focus, as Chromium", () => {
     const { get, visible, press, key, tab } = setup();
     const after = (input: () => void) => {

@@ -271,7 +271,10 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   if (byPointer) {
     document._noteUserInput("pointerFocus");
   }
-  document._setFocusVisible(focusVisibleFor(element, focusVisible, byPointer));
+  document._setFocusVisible(
+    focusVisibleFor(element, focusVisible, byPointer),
+    focusVisible !== undefined
+  );
   document._setActiveElement(element);
   clearSequentialFocusStartingPoint(document);
   if (element instanceof HTMLIFrameElement) {

@@ -984,6 +984,13 @@ impl DocumentStore {
     }
 
     pub(crate) fn set_selector_focus_visible(&mut self, visible: bool) {
+        if self.selector_focus_visible != visible {
+            // :focus-visible changes on the focused element without a focus move (a key
+            // pressed after a pointer press focused it).
+            for id in self.selector_focus.clone() {
+                self.note_style_state(id);
+            }
+        }
         self.selector_focus_visible = visible;
     }
 
