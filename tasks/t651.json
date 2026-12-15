@@ -16,5 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": true
+  "archived": true,
+  "followup": "2026-12-15: oxc-project/oxc#31424 (t651's cross-realm RegExp fix in oxc_napi) merged at 15:02 UTC, a squash of 24328e91 plus a comment-only commit, re-verified before merge; reported by the Oxc coordinator via r17, not checked (gh api refused: no GitHub access to oxc-project/oxc in this session). It reaches native-dom realm users once an Oxc release containing it lands in Rolldown. Status unchanged."
 }
