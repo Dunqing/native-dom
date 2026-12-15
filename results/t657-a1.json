@@ -1,0 +1,29 @@
+{
+  "task": "t657",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b72e402",
+  "wip_branch": "wip/perf-2-t657",
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on c05f969 (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer). After rebasing onto main 18eb7a8 (two commits, none touching these files), the lighter recheck passed: cargo fmt, pnpm -w check, typecheck, @native-dom/runtime test. native-core unchanged.",
+  "summary": "In the Node environments (@native-dom/vitest, jest-environment, plain Window), an img with a data: or blob: src now fires load or error in a task, with complete, naturalWidth/Height and decode() as Chromium 158 reports them. Probed in Chromium 158 via Playwright: valid PNG/GIF/SVG data: load with natural size, invalid data: errors, File object URLs load, revoked URLs error, decode() rejects EncodingError. All match except the pre-existing gaps listed below. Decision recorded in docs/design/image-loading.md 'Where': http(s), file:, relative URLs, an empty or missing src, and any srcset stay inert (no event, complete false, decode resolves), as in happy-dom 21 and jsdom 31. Reason: Node tests have no server behind most URLs, so they would get an error event they didn't ask for (the Mantine Avatar act() warning). A blob: URL unknown to the host registry (a mocked URL.createObjectURL, or a revoked one) also stays inert outside browser mode. blob: objects are resolved from the host registry when src is set and read in process (browser mode too), instead of through fetch. The isolate:false reset now also ends data: loads and queued events (DocumentImages.generation). Regression tests in image-loading.test.ts fail before the change. Screen (pnpm --filter @native-dom/bench screen, main 64e996e vs e79747c, runs=3): all 59 rows within spread, none CHANGED.",
+  "verification": {
+    "chromium_probe": "Chromium 158.0.8127.88, Playwright; same case script run in native-dom browser mode and plain mode before and after the change",
+    "wpt": "https://github.com/Dunqing/native-dom/actions/runs/49576034641 on c05f969 (dom/nodes, html/syntax, domparsing): 3 unexpected, all dom/nodes/NodeList-static-length-getter-tampered-{1,2,3}.html losing their '(harness)' subtest. The manifest already records these as harness TIMEOUTs (heavy NodeList loops, no images), so this is timing flake, not this change. 4 subtests gained in moveBefore-custom-element-registry.html (from main, not recorded). The folder the brief named, html/semantics/embedded-content/the-img-element, is not in tests/compat/wpt/manifest.json, so wpt.yml refuses it (run 49568412766 failed at Plan).",
+    "happy_dom_upstream": "pnpm -w compat:happy-dom:upstream at 14001ff: 4 unexpected failures, all in HTMLInputElement.test.ts 'set value() Sets selection range.' (selectionDirection 'forward' vs 'none'). Unrelated to images; it comes from main. Report file not committed.",
+    "real_world": "monitor-native-dom harness, locally, c05f969 release build installed from packed tarballs, --extended --dom=native-dom --runs=1: mantine exit=0 passed 5353/6264, mui-material exit=0 passed 14839/17275. No failures outside the known lists."
+  },
+  "review": "/code-review medium ran 4 rounds (full diff, then each fix diff). Fixed: mocked createObjectURL blob: URLs now stay inert; the reset ends data: loads; unknown blob: images are inert for every getter; a revoked preview survives crossOrigin and loading changes; the blob is resolved at src-set time (revoking at once still loads, as in Chromium); deferred lazy images survive a reset; blob reads abort. Round-2 reset machinery (restart on read, rejecting waiters) was taken out again because it caused unhandled rejections and a fetch after close.",
+  "known_gaps": [
+    "A load the isolate:false reset aborted stays unfinished: complete false, and waiting decode() calls never settle. Main already did this for fetch loads; data: loads now do it too. Documented under 'Not done'.",
+    "A blob: srcset candidate is resolved when it is fetched, not when set (documented).",
+    "Pre-existing in browser mode and now in Node mode for data:: Chromium reports complete=true in the microtask after setting a data: src, native-dom only after the load task. Event vs decode() settle order differs slightly for cached data: images.",
+    "Chromium's error for an empty src is not fired outside browser mode (kept inert, documented).",
+    "Images moved out of template contents or cloned start only when read (pre-existing, documented)."
+  ],
+  "gotchas": [
+    "html/semantics/embedded-content/the-img-element is not in the WPT manifest: wpt.yml fails at Plan for it.",
+    "compat:happy-dom:upstream on main shows 4 unexpected HTMLInputElement selectionDirection failures ('forward' vs 'none'), likely from main's recent input-action work: needs its own fix task.",
+    "monitor-native-dom is public: add_repo read access plus a plain clone was enough to run the harness locally (scripts/build-native-dom.sh, then bench:real:install --tarballs)."
+  ],
+  "finding": "positive"
+}
