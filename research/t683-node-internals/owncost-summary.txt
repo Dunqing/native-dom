@@ -1,0 +1,6 @@
+mantine domSelfCpuMs: base 32.65 a 31.25 a+c 32.74 s | head/base 0.957 (lower 5/5) | c/head 1.038 (lower 2/5) | c/base 1.010 (lower 2/5)
+mantine domCpuMs: base 41.46 a 38.08 a+c 40.53 s | head/base 0.927 (lower 5/5) | c/head 1.064 (lower 1/5) | c/base 1.023 (lower 2/5)
+mantine environmentMs: base 9.97 a 9.63 a+c 9.74 s | head/base 0.986 (lower 4/5) | c/head 1.018 (lower 2/5) | c/base 0.976 (lower 3/5)
+mui-material domSelfCpuMs: base 18.18 a 17.91 a+c 17.54 s | head/base 0.986 (lower 3/5) | c/head 0.975 (lower 3/5) | c/base 0.980 (lower 4/5)
+mui-material domCpuMs: base 23.34 a 22.98 a+c 22.46 s | head/base 0.982 (lower 3/5) | c/head 0.978 (lower 4/5) | c/base 0.987 (lower 4/5)
+mui-material environmentMs: base 11.76 a 11.60 a+c 11.56 s | head/base 0.991 (lower 4/5) | c/head 1.000 (lower 3/5) | c/base 1.007 (lower 2/5)
