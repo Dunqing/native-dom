@@ -1,0 +1,13 @@
+{
+  "task": "t665",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "2fcde51",
+  "gate": "pnpm -w fmt pass, pnpm -w check pass (0 errors), pnpm -w compat:happy-dom:upstream on release binding: 5463 tests, 5065 pass, 398 expected-fail, 0 unexpected (was 4 unexpected on b72e402). Manifest/report-only change, no code review per brief.",
+  "summary": "The 4 unexpected failures are one upstream test, HTMLInputElement 'set value() Sets selection range.', generated per type (password, search, tel, text). Each passes selectionStart/End and fails only on `expected 'forward' to be 'none'`, the getter behavior 58eec0ae added (Chromium off macOS, docs/design/editing.md). Attributed from the assertion diff, not by building 58eec0ae^. Added one deliberateDifferences entry covering all four runs and regenerated upstream-report.json; landed on main as 2fcde51 (rebased on b72e402, main unchanged since the gate).",
+  "gotchas": [
+    "The upstream test's name repeats inside a per-type loop, so one manifest entry (file + test name) classifies all four runs.",
+    "Dotfiles weren't actually present in this worker session despite the prompt saying so; attached and installed them."
+  ],
+  "wip_branch": null
+}
