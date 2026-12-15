@@ -68,6 +68,7 @@ A mention of Chromium in the code isn't always a divergence: many say "as the DO
   - Firefox truncates computed font sizes to 1/64 px (`small` is 13.3281px, an `h3` 18.7188px); Stylo's Servo build keeps them (13.3333px, 18.7167px). Em-based lengths follow.
   - Firefox 157 keeps a family name as written, quoted or not. Stylo 0.25 rewrites it to its canonical form (csswg-drafts#5846), so `"Times New Roman"` reads unquoted.
   - Shared with the Chromium profile: `display: ruby`, `-webkit-text-stroke`, `accent-color`, `column-rule-color`, `marker-start` and resolved `transform-origin` and `text-decoration`.
+  - `:-webkit-autofill` serializes as written in both profiles. The [local Stylo patch](../../vendor/stylo-0.25.0/servo/selector_parser.rs) that parses it (cfd2130) adds it as its own pseudo-class, as Chromium 158 keeps it (`input:-webkit-autofill`). Firefox parses it as another name for `:autofill` and serializes `input:autofill` (Playwright's Firefox 162.0, `firefox-1586`; Gecko's `selector_parser.rs` does the same). The Firefox profile needs the parser to map it to `Autofill` when the profile is Firefox; both answer true to `CSS.supports("selector(:-webkit-autofill)")` and match nothing.
   - Not changed here: layout's textarea overflow adjustment (`layout/replaced.rs`, phase 4), the runtime's colon-less `pseudoElt` (phase 3), `align=middle` image hints (Gecko's `-moz-middle-with-baseline`, which the Servo build doesn't parse).
 
 ### Phase 3 decisions: navigator
