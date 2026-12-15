@@ -1,0 +1,16 @@
+{
+  "task": "t660",
+  "status": "landed",
+  "sha": "80c65d2",
+  "wip_branch": "wip/perf-2-t660",
+  "gate": "Docs-only change (docs/design/realm-mode.md): pnpm -w fmt and pnpm -w docs:links pass (AGENTS.md docs-only gate). /code-review medium twice (diff, then fix diff): only wording nits, fixed. main had not moved since 64e996e, so no rebase was needed.",
+  "summary": "No native-dom fix needed: all 4 remaining realm-only LobeHub failures (3 files) come from LobeHub's per-file `@vitest-environment happy-dom` docblocks, which realmPool() runs in a VM realm (every non-node environment goes to VmForksPoolWorker). Files: docxSafety.test.ts (2), src/store/home/slices/agentList/action.test.ts (1, 'keeps bucket references'), src/routes/(main)/agent/profile/features/EditorCanvas/index.test.tsx (1, 'ignores the editor delayed callback'). Causes: in a happy-dom realm, Blob#arrayBuffer() returns an ArrayBuffer that fails the realm's instanceof, so jszip rejects it; happy-dom's structuredClone copies with the worker's Object/Array/Date, so fast-deep-equal's constructor check reports a change (agentList and EditorCanvas both clone, then compare with isEqual). Evidence (LobeHub 31d9df05, native-dom 64e996e release binding via tarballs, Node 22.23.5, Vitest 5.1.2): with the docblocks, 26/30 pass on vmThreads, vmForks and realmPool and 30/30 on threads, so plain Vitest vm pools without native-dom fail the same way; with the docblock removed (native-dom env), 30/30 on threads, vmThreads, vmForks and realmPool. native-dom's realm already uses the worker's ArrayBuffer/Uint8Array (realm-context.ts) and rehomes structuredClone copies (runtime structured-clone.ts). Landed a short paragraph under realm-mode.md 'Pool compatibility' recording this. LobeHub has 476 happy-dom docblock files under src; only these 3 hit the caveat.",
+  "gotchas": "Check a file's @vitest-environment docblock before attributing a realm failure to native-dom: LobeHub's base environment is happy-dom, and 476 files select it explicitly, so overriding the config's environment leaves them on happy-dom. String(structuredClone) shows which implementation is live (native-dom's window op prints as 'bound structuredClone'). Installing local tarballs into LobeHub: add pnpm overrides for @native-dom/native-core, runtime and vitest (file:...tgz) in pnpm-workspace.yaml, `pnpm add -w -D --ignore-scripts`, then copy the .node binary into the installed native-core (the tarball lacks it).",
+  "question": "Should realmPool() keep running other DOM environments (happy-dom, jsdom) in a VM realm, or send them to a non-VM worker as it does for node, which matches threads at the cost of realm speed for those files? That is realm-pool.ts (t652's area), so not changed here.",
+  "plan": null,
+  "finding": "Not native-dom's realm code: Vitest VM-pool caveat for happy-dom files, which realmPool() routes to VM realms.",
+  "known_gaps": [
+    "native-dom's structuredClone leaves a value under an array's non-index property with the host's prototype (documented in structured-clone.ts); not hit by LobeHub.",
+    "jsdom docblock files were not measured (LobeHub has none)."
+  ]
+}
