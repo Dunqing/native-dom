@@ -4,7 +4,8 @@
   "depends_on": [
     "t627",
     "t628",
-    "t630"
+    "t630",
+    "t632"
   ],
   "files": [
     "git history of main (no file changes)"
