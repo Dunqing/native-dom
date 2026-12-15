@@ -1,21 +1,21 @@
 {
-  "id": "t633",
-  "title": "Document the per-push Compatibility run and gh api forms in AGENTS.md",
-  "depends_on": [],
-  "files": [
-    "AGENTS.md",
-    "CONTRIBUTING.md"
-  ],
-  "brief": "Goal: docs-only change to native-dom AGENTS.md (and CONTRIBUTING.md only if needed for consistency) documenting how to read monitor-native-dom's per-push Compatibility run. User request (decisions.md 2026-12-15 ~07:55 UTC): the user answered \"1\" (yes) to \"Should I queue that AGENTS.md update?\".\nWhy: AGENTS.md:46 documents only a manual `gh workflow run compatibility.yml -R Dunqing/monitor-native-dom ...`, not the per-push Compatibility run (only CONTRIBUTING.md \"Compatibility on every push\" has it); cloud sessions refuse gh porcelain (only `gh api` works); sessions must add_repo monitor-native-dom to read its runs.\nWrite, short, AGENTS.md style (facts, not process essays):\n(a) After a push to main, find monitor-native-dom's Compatibility run for that commit (dispatched by .github/workflows/monitor-compatibility.yml, event repository_dispatch native-dom-push), read its summary's pass counts, and record each new failure as a Chromium match or fix it. A burst of pushes runs only the first and last.\n(b) Cloud sessions: attach Dunqing/monitor-native-dom with add_repo (read is enough to read runs; push if dispatching), and use `gh api` forms. Verify each against the GitHub REST docs and monitor-native-dom's README (\"Checking a native-dom change\") and its compatibility.yml inputs before writing it: dispatch `gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml/dispatches -f ref=main -f 'inputs[ref]=<branch>' -f 'inputs[suites]=<...>'`; list runs `gh api 'repos/Dunqing/monitor-native-dom/actions/runs?event=repository_dispatch&per_page=10'` (and say how to match the commit, e.g. the run's title/inputs/payload as the workflow exposes it); read jobs/logs `gh api repos/Dunqing/monitor-native-dom/actions/runs/<id>/jobs` and `gh api repos/Dunqing/monitor-native-dom/actions/jobs/<id>/logs`. Fix any form that proves wrong.\nGate: `pnpm -w fmt` and `pnpm -w docs:links` (run `vp install` first per AGENTS.md if deps are missing). No /code-review. Land on main: rebase on latest origin/main, push, report \"t633 landed <sha>\" (result file and send_message to the coordinator).\nFiles: AGENTS.md, CONTRIBUTING.md. t631 (history re-author) waits for this task. Rebase on origin/main before landing.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Attach Dunqing/dotfiles first (add_repo owner Dunqing, repo dotfiles, access push; run install-agents.sh claude; register_repo_root). Report to r16 session_018ogydcjysB5cFihG6mB2WG.",
-  "model": "sonnet",
-  "effort": "low",
-  "status": "landed",
-  "session": "session_018ogydaHMAtebDPpSxy2rtk",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false,
-  "landed_sha": "c03644fe",
-  "sha_note": "re-authored by t631 (old->new map in results/t631-a1.json)"
+ "id": "t633",
+ "title": "Document the per-push Compatibility run and gh api forms in AGENTS.md",
+ "depends_on": [],
+ "files": [
+  "AGENTS.md",
+  "CONTRIBUTING.md"
+ ],
+ "brief": "Goal: docs-only change to native-dom AGENTS.md (and CONTRIBUTING.md only if needed for consistency) documenting how to read monitor-native-dom's per-push Compatibility run. User request (decisions.md 2026-12-15 ~07:55 UTC): the user answered \"1\" (yes) to \"Should I queue that AGENTS.md update?\".\nWhy: AGENTS.md:46 documents only a manual `gh workflow run compatibility.yml -R Dunqing/monitor-native-dom ...`, not the per-push Compatibility run (only CONTRIBUTING.md \"Compatibility on every push\" has it); cloud sessions refuse gh porcelain (only `gh api` works); sessions must add_repo monitor-native-dom to read its runs.\nWrite, short, AGENTS.md style (facts, not process essays):\n(a) After a push to main, find monitor-native-dom's Compatibility run for that commit (dispatched by .github/workflows/monitor-compatibility.yml, event repository_dispatch native-dom-push), read its summary's pass counts, and record each new failure as a Chromium match or fix it. A burst of pushes runs only the first and last.\n(b) Cloud sessions: attach Dunqing/monitor-native-dom with add_repo (read is enough to read runs; push if dispatching), and use `gh api` forms. Verify each against the GitHub REST docs and monitor-native-dom's README (\"Checking a native-dom change\") and its compatibility.yml inputs before writing it: dispatch `gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml/dispatches -f ref=main -f 'inputs[ref]=<branch>' -f 'inputs[suites]=<...>'`; list runs `gh api 'repos/Dunqing/monitor-native-dom/actions/runs?event=repository_dispatch&per_page=10'` (and say how to match the commit, e.g. the run's title/inputs/payload as the workflow exposes it); read jobs/logs `gh api repos/Dunqing/monitor-native-dom/actions/runs/<id>/jobs` and `gh api repos/Dunqing/monitor-native-dom/actions/jobs/<id>/logs`. Fix any form that proves wrong.\nGate: `pnpm -w fmt` and `pnpm -w docs:links` (run `vp install` first per AGENTS.md if deps are missing). No /code-review. Land on main: rebase on latest origin/main, push, report \"t633 landed <sha>\" (result file and send_message to the coordinator).\nFiles: AGENTS.md, CONTRIBUTING.md. t631 (history re-author) waits for this task. Rebase on origin/main before landing.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Attach Dunqing/dotfiles first (add_repo owner Dunqing, repo dotfiles, access push; run install-agents.sh claude; register_repo_root). Report to r16 session_018ogydcjysB5cFihG6mB2WG.",
+ "model": "sonnet",
+ "effort": "low",
+ "status": "landed",
+ "session": "session_018ogydaHMAtebDPpSxy2rtk",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": true,
+ "landed_sha": "c03644fe",
+ "sha_note": "re-authored by t631 (old->new map in results/t631-a1.json)"
 }
