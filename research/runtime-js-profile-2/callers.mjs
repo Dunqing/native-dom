@@ -15,19 +15,31 @@ function files(d) {
 }
 const by = new Map();
 let total = 0;
-const short = (c) => `${c.functionName || "(anon)"}@${c.url.replace(/^.*\//, "")}:${c.lineNumber + 1}`;
+const short = (c) =>
+  `${c.functionName || "(anon)"}@${c.url.replace(/^.*\//, "")}:${c.lineNumber + 1}`;
 for (const f of files(dir)) {
   let prof;
-  try { prof = JSON.parse(readFileSync(f, "utf8")); } catch { continue; }
-  const byId = new Map(), parent = new Map();
-  for (const n of prof.nodes) { byId.set(n.id, n); for (const c of n.children ?? []) parent.set(c, n.id); }
+  try {
+    prof = JSON.parse(readFileSync(f, "utf8"));
+  } catch {
+    continue;
+  }
+  const byId = new Map(),
+    parent = new Map();
+  for (const n of prof.nodes) {
+    byId.set(n.id, n);
+    for (const c of n.children ?? []) parent.set(c, n.id);
+  }
   const cache = new Map();
   const find = (id) => {
     if (cache.has(id)) return cache.get(id);
-    let cur = id, res = null;
+    let cur = id,
+      res = null;
     while (cur !== undefined) {
       const n = byId.get(cur);
-      if (n.callFrame.functionName === fn) { res = n; }
+      if (n.callFrame.functionName === fn) {
+        res = n;
+      }
       cur = parent.get(cur);
     }
     // res is the outermost frame named fn
@@ -35,7 +47,10 @@ for (const f of files(dir)) {
     if (res) {
       const chain = [];
       let p = parent.get(res.id);
-      while (p !== undefined && chain.length < depth) { chain.push(short(byId.get(p).callFrame)); p = parent.get(p); }
+      while (p !== undefined && chain.length < depth) {
+        chain.push(short(byId.get(p).callFrame));
+        p = parent.get(p);
+      }
       key = chain.join(" < ");
     }
     cache.set(id, key);
@@ -51,4 +66,5 @@ for (const f of files(dir)) {
   }
 }
 console.log(`${fn} inclusive ${total.toFixed(0)} ms`);
-for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 15)) console.log(`${v.toFixed(0).padStart(6)} ms  ${k}`);
+for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 15))
+  console.log(`${v.toFixed(0).padStart(6)} ms  ${k}`);

@@ -1,0 +1,16 @@
+mantine base 1 rc=0 domCpu=34.27s domSelfCpu=28.01s
+mantine head 1 rc=0 domCpu=32.13s domSelfCpu=24.80s
+mantine head 2 rc=0 domCpu=34.03s domSelfCpu=28.06s
+mantine base 2 rc=0 domCpu=33.60s domSelfCpu=27.78s
+mantine base 3 rc=0 domCpu=34.80s domSelfCpu=29.09s
+mantine head 3 rc=0 domCpu=32.56s domSelfCpu=26.45s
+mantine head 4 rc=0 domCpu=32.73s domSelfCpu=26.97s
+mantine base 4 rc=0 domCpu=33.47s domSelfCpu=28.01s
+mantine base 5 rc=0 domCpu=34.17s domSelfCpu=27.94s
+mantine head 5 rc=0 domCpu=31.72s domSelfCpu=26.58s
+mantine head 6 rc=0 domCpu=35.63s domSelfCpu=27.41s
+mantine base 6 rc=0 domCpu=36.81s domSelfCpu=30.93s
+mantine base 7 rc=0 domCpu=39.53s domSelfCpu=32.08s
+mantine head 7 rc=0 domCpu=38.42s domSelfCpu=31.10s
+mantine head 8 rc=0 domCpu=40.16s domSelfCpu=32.85s
+mantine base 8 rc=0 domCpu=42.07s domSelfCpu=33.83s
