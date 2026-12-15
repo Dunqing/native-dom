@@ -152,11 +152,16 @@ VueUse browser, but regressed a 78-file Directus subset by +18–20% wall and
 +20–23% CPU with no RSS gain. The cause was hint 4 (early marking): on the
 worker running the large translation file, major GCs went 4 → 7, committed
 heap 1.36 → 2.21 GB and RSS 1.61 → 2.55 GB; across workers majors 23 → 45 and
-major pause 288 → 780 ms. Its arm X (hints without early marking) kept RSS
-savings (−12–21% on the four suites, Directus flat in the quiet 4-worker
-sweep: RSS −0.9%, wall +0.7%, CPU +11.8%) with wall within ~1%, at +2–11% CPU.
-So if hints are ever enabled in managed forks, early marking should be
-dropped or guarded first. It also found worker memory outside the V8 heap is
+major pause 288 → 780 ms. Its 4-worker quiet sweep confirmed arm X (hints
+without early marking): wall +0.2–1.5%, RSS −13.7% to −25.6% on Preact,
+Umbraco.UI, VueUse and React Query and −0.9% on Directus (+0.7% wall), CPU
++2.8% to +11.8%; K's Directus wall regression stayed +16.4%. At 15 workers
+(6 blocks, saturated) X's memory saving nearly vanished as it did in our
+Element Web run: wall −0.7% to +0.9%, CPU +0.3% to +3.8%, RSS only −6.4%
+VueUse, −5.6% Directus, −4.2% Umbraco.UI, −1.1% Preact, +0.1% React Query,
+while K's Directus wall regression was +13.4%. So if hints are ever enabled
+in managed forks, early marking should be dropped or guarded first, and at
+high worker counts they buy little memory for any CPU cost. It also found worker memory outside the V8 heap is
 34–41% of a worker at its peak and the coordinator is 9–30% of the tree peak
 (Preact coordinator 389 MiB peak, 36–61 MiB live after major GCs).
 
