@@ -926,3 +926,6 @@ The user said: "I recall some of js code really hurt performance, please audit o
 
 ## 2026-12-15 ~18:32 UTC (user): audit changes since the last release, prepare the next release
 The user said: "Need to audit changes since last release, prepare for next release". Queued as t679 (started first): audit since 179e5f4e (packages-v0.0.11), draft notes and version bump on wip/perf-2-t679-release only; no tag, publish or merge to main without the user's confirmation of the exact tag, version and dist-tag.
+
+## 2026-12-15 ~18:35 UTC (user): design docs from research and landed optimizations
+The user said: "We also need to turn research and already land optimizations into design docs, polish and unslop them". Queued as t680 (started first): fold missing decisions, reasons and numbers into docs/design/, trim filler, list trims per doc; docs/migration.md excluded (t679).
