@@ -9,11 +9,11 @@
   "brief": "Revise t568's draft Node issue (research/t568/draft-node-issue.md on wip/perf-2-t568 37a75cf) into a ready-to-post proposal for nodejs/node. Decision (decisions.md 2026-12-11 ~00:40): the home is Node's vm module (not N-API/napi-rs). Propose vm.disposeContext(ctx) (explicit, preferred; Node calls Isolate::ContextDisposedNotification for that context and releases its global); mention the automatic-at-teardown alternative and its per-file full-GC risk; an N-API variant only as a brief alternative. Add measured evidence from t571 (wip/perf-2-t571 c49430e, Linux Node 22): with ContextDisposedNotification(kNoDependants) gated on worker heap >= max(256 MB, live+32 MB), full base-ui-solid realm-per-file peak 2918-2985 MB at 132-134 s vs 7.2-7.6 GB without, same pass counts; ungated it caused a full GC per file (~4x in a micro test); public napi_adjust_external_memory cap (t557 48acc9d) 2977-3600 MB at +3% wall. Link related context: nodejs/node#66490 (Jest), the RetainMaps V8 fix 497c2e6a2434 (Node 26.14+, from t566), old closed issues #1631 and #3113. Verify every fact against the t566/t568/t571 result files and research data on their branches; fetch nodejs/node pages with the web-fetch agent (gh REST issue reads are refused; search/issues works with is:issue). Check Node's issue template for feature requests and fill it. Keep it short and reviewer-first (writing-commits-and-prs style). Do NOT post anything. Output: research/t573/node-issue.md pushed to wip/perf-2-t573 (new branch from wip/perf-2-t568; t568's draft lives under research/t568/). The result's \"plan\" holds the exact title and body for the user to approve; status \"blocked\" with that plan is correct since posting needs approval. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines; rebase on reject. When done, report to the coordinator with mcp__claude-code-remote__send_message.",
   "model": "opus",
   "effort": "medium",
-  "status": "blocked",
+  "status": "landed",
   "session": "session_018ogydcj4JnsqjaA8nQidfi",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t573",
   "approval": null,
-  "blocked_by": "the user is steering the draft directly in the worker session",
+  "blocked_by": null,
   "archived": false
 }
