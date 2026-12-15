@@ -1,0 +1,13 @@
+
+=== worker: 98 profiles, sampled wall 539.21s
+  idle                     144.761s  26.8%
+  other                    137.069s  25.4%
+  compile                   67.812s  12.6%
+  vm-executor               49.424s   9.2%
+  gc                        47.497s   8.8%
+  module-resolve-fetch      39.467s   7.3%
+  evaluate                  23.253s   4.3%
+  test-run                  19.125s   3.5%
+  realm-setup                5.454s   1.0%
+  program                    4.098s   0.8%
+  native-load                1.249s   0.2%

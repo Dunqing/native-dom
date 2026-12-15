@@ -1,0 +1,96 @@
+diff --git a/packages/native-core/src/v8_hints.rs b/packages/native-core/src/v8_hints.rs
+index 04b2a66bd..2a525a0c4 100644
+--- a/packages/native-core/src/v8_hints.rs
++++ b/packages/native-core/src/v8_hints.rs
+@@ -37,6 +37,8 @@ struct Api {
+     // void v8::Context::Enter() / Exit().
+     context_enter: Option<unsafe extern "C" fn(*mut c_void)>,
+     context_exit: Option<unsafe extern "C" fn(*mut c_void)>,
++    // bool v8::Isolate::SetMemorySaverMode(bool), Node 26 (V8 14.x) exports it.
++    memory_saver: Option<unsafe extern "C" fn(*mut c_void, bool) -> bool>,
+ }
+
+ // The names are Itanium C++ ABI manglings, which MSVC builds of Node (Windows) don't use, so
+@@ -101,6 +103,10 @@ fn api() -> &'static Api {
+                     *mut c_void,
+                     Option<unsafe extern "C" fn(*mut c_void)>,
+                 >(lookup(b"_ZN2v87Context4ExitEv\0")),
++                memory_saver: std::mem::transmute::<
++                    *mut c_void,
++                    Option<unsafe extern "C" fn(*mut c_void, bool) -> bool>,
++                >(lookup(b"_ZN2v87Isolate18SetMemorySaverModeEb\0")),
+             }
+         }
+     })
+@@ -118,6 +124,25 @@ pub fn v8_start_marking(env: Env, megabytes: u32) -> napi::Result<()> {
+     Ok(())
+ }
+
++/// Tells the calling thread's isolate to optimize for memory use (V8's
++/// `Isolate::SetMemorySaverMode`): its GC uses a conservative heap growing factor and a lower
++/// incremental-marking limit. Returns false where V8's API isn't found.
++#[napi]
++pub fn v8_memory_saver() -> bool {
++    let api = api();
++    let (Some(get_current), Some(memory_saver)) = (api.get_current, api.memory_saver) else {
++        return false;
++    };
++    // SAFETY: called on a JS thread, which has an entered isolate.
++    let isolate = unsafe { get_current() };
++    if isolate.is_null() {
++        return false;
++    }
++    // SAFETY: `isolate` is the calling thread's live isolate; the function matches its C++
++    // signature (see `Api`).
++    unsafe { memory_saver(isolate, true) }
++}
++
+ /// Sends the calling thread's isolate moderate memory pressure: V8 starts an incremental,
+ /// concurrent marking that reduces the footprint, releasing the pages its page pool keeps.
+ /// Returns whether the isolate got it (false where V8's API isn't found).
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index f1a9c2552..6b307a5f3 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -500,14 +500,14 @@ export const environment: Environment = {
+   // the worker's.
+   async setupVM(options) {
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+-    const gc = managed ? undefined : (realmGc ??= nodeRealmGc());
+-    gc?.setup();
++    const gc = realmGc ??= nodeRealmGc();
++    gc.setup();
+     const nodeVm = managed
+       ? createRealmContext()
+       : await builtinEnvironments.node.setupVM!(options);
+     const send = managed ? process.send?.bind(process) : undefined;
+     const finish = (global: typeof globalThis) => {
+-      gc?.teardown(global);
++      gc.teardown(global);
+       // The fork's RSS includes native allocations, which Vitest's heap report
+       // misses. IPC preserves order with the following testfileFinished.
+       if (send && process.connected) {
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 5bdaefbf5..636ba453a 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -31,6 +31,8 @@ export interface RealmGcBinding {
+   v8StartMarking?: (megabytes: number) => void;
+   /** Moderate MemoryPressureNotification; false: V8's API not found. */
+   v8MemoryPressure?: () => boolean;
++  /** Isolate::SetMemorySaverMode(true); false: V8's API not found. */
++  v8MemorySaver?: () => boolean;
+ }
+
+ /** The heap statistics the hints read (a subset of `v8.getHeapStatistics()`). */
+@@ -151,7 +153,9 @@ export class RealmGc {
+   setup(): void {
+     try {
+       if (this.observing) return;
+-      if (!this.binding()?.v8StartMarking) return;
++      const binding = this.binding();
++      if (!binding?.v8StartMarking) return;
++      binding.v8MemorySaver?.();
+       this.observe();
+     } catch {
+       // A hint.

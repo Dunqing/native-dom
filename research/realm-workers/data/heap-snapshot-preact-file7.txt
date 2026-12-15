@@ -1,0 +1,31 @@
+/private/tmp/nd-realm-workers.bQ4RBv/raw/pa.diag.snap-95366-7.heapsnapshot: nodes=267325 self_total=33.4 MiB
+     15.06 MiB    42311  strings
+      3.58 MiB    63558  code: metadata
+      3.12 MiB    47239  shapes & hidden
+      2.09 MiB    37205  closures
+      1.56 MiB     4122  arrays: object properties
+      1.22 MiB     5810  code: bytecode
+      1.00 MiB     3455  arrays: elements/backing
+      0.67 MiB    11723  objects: other
+      0.62 MiB      101  native: ArrayBuffer data
+      0.40 MiB        2  code: other ((script line ends))
+      0.28 MiB       57  code: other ((context local names))
+      0.27 MiB    11746  code: other (system / UncompiledDataWithoutPrepar)
+      0.22 MiB      143  code: other ()
+      0.21 MiB     4552  objects: Object
+      0.13 MiB      197  code: other ((BASELINE instruction stream))
+      0.07 MiB     1059  code: other ((constant elements))
+      0.05 MiB      704  module records
+      0.05 MiB     1510  objects: Array
+      0.02 MiB      888  symbol
+      0.01 MiB      206  native: other
+      0.01 MiB      477  DOM & JS runtime objects
+      0.01 MiB      237  regexp
+      0.01 MiB       88  module: native ModuleWrap
+      0.01 MiB       79  module: native ContextifyScript
+      0.00 MiB      334  number
+      0.00 MiB       34  synthetic
+      0.00 MiB       32  arrays: other
+      0.00 MiB       35  bigint
+  DOM names (top 15): [('SVGElement', 76, 0.0), ('HTMLElement', 70, 0.0), ('EventTarget', 40, 0.0), ('SVGGraphicsElement', 22, 0.0), ('SVGGeometryElement', 14, 0.0), ('Event', 13, 0.0), ('HTMLStyleElement', 2, 0.0), ('CSSRule', 12, 0.0), ('Node', 12, 0.0), ('HTMLHeadElement', 2, 0.0), ('PerformanceObserver', 3, 0.0), ('Navigator', 3, 0.0), ('Storage', 3, 0.0), ('SVGAnimationElement', 8, 0.0), ('Screen', 3, 0.0)]
+  module record names: [('BuiltinModule', 449, 0.03), ('ModuleWrap', 89, 0.01), ('ModuleJobSync', 47, 0.01), ('Module', 71, 0.0), ('SourceTextModule', 29, 0.0), ('Module$1', 6, 0.0), ('SyntheticModule', 12, 0.0), ('ContextifyScript', 1, 0.0)]

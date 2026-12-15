@@ -1,0 +1,22 @@
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index f1a9c2552..6b307a5f3 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -500,14 +500,14 @@ export const environment: Environment = {
+   // the worker's.
+   async setupVM(options) {
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+-    const gc = managed ? undefined : (realmGc ??= nodeRealmGc());
+-    gc?.setup();
++    const gc = realmGc ??= nodeRealmGc();
++    gc.setup();
+     const nodeVm = managed
+       ? createRealmContext()
+       : await builtinEnvironments.node.setupVM!(options);
+     const send = managed ? process.send?.bind(process) : undefined;
+     const finish = (global: typeof globalThis) => {
+-      gc?.teardown(global);
++      gc.teardown(global);
+       // The fork's RSS includes native allocations, which Vitest's heap report
+       // misses. IPC preserves order with the following testfileFinished.
+       if (send && process.connected) {

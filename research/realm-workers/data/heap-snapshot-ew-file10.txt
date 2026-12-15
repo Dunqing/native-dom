@@ -1,0 +1,44 @@
+/private/tmp/nd-realm-workers.bQ4RBv/raw/ew.diag.snap-87111-10.heapsnapshot: nodes=1311839 self_total=167.9 MiB
+     57.19 MiB   230570  strings
+     22.22 MiB     2246  native: ArrayBuffer data
+     14.79 MiB    42858  arrays: object properties
+     14.37 MiB   249609  code: metadata
+     13.19 MiB   197266  shapes & hidden
+      8.92 MiB   155773  closures
+      7.25 MiB    55528  arrays: elements/backing
+      3.96 MiB    19813  code: bytecode
+      3.69 MiB    61807  objects: other
+      3.30 MiB    75880  objects: Object
+      1.81 MiB     1327  code: other ()
+      1.52 MiB    49955  objects: Array
+      0.88 MiB       38  code: other ((script line ends))
+      0.78 MiB    34274  code: other (system / UncompiledDataWithoutPrepar)
+      0.77 MiB     9744  module records
+      0.65 MiB     1115  code: other ((BASELINE instruction stream))
+      0.48 MiB       75  code: other ((context local names))
+      0.41 MiB     1207  code: other (system / ProtectedFixedArray)
+      0.38 MiB     2615  code: other (file:///private/tmp/nd-realm-workers)
+      0.38 MiB    10596  code: other ((constant elements))
+      0.37 MiB     4350  code: other ((host-defined options))
+      0.31 MiB     3505  DOM & JS runtime objects
+      0.31 MiB     2730  module: native ModuleWrap
+      0.27 MiB     4436  code: other (system / ClosureFeedbackCellArray)
+      0.25 MiB     1727  code: other (/private/tmp/nd-realm-workers.bQ4RBv)
+      0.22 MiB     1729  module: native ContextifyScript
+      0.19 MiB     6131  code: other (system / LoadHandler)
+      0.12 MiB     1325  code: other ((code))
+      0.11 MiB     9318  code: other (system / CodeWrapper)
+      0.10 MiB     1115  code: other ((BASELINE code))
+      0.10 MiB     4227  symbol
+      0.08 MiB     1859  code: other (system / AllocationSite)
+      0.08 MiB     2114  arrays: other
+      0.07 MiB     1342  regexp
+      0.07 MiB     1207  code: other (system / TrustedWeakFixedArray)
+      0.06 MiB     1887  code: other ((object elements))
+      0.06 MiB     3870  number
+      0.05 MiB       17  code: other ((instruction stream for render))
+      0.01 MiB      206  native: other
+      0.00 MiB       34  synthetic
+      0.00 MiB       53  bigint
+  DOM names (top 15): [('NodeList', 662, 0.12), ('Attr', 729, 0.06), ('HTMLDivElement', 462, 0.03), ('NamedNodeMap', 192, 0.02), ('Text', 159, 0.02), ('StyloComputedStyle', 78, 0.01), ('CSSStyleDeclaration', 59, 0.01), ('HTMLSpanElement', 77, 0.0), ('SVGPathElement', 68, 0.0), ('SVGSVGElement', 68, 0.0), ('HTMLInputElement', 43, 0.0), ('SVGElement', 114, 0.0), ('HTMLFormElement', 36, 0.0), ('HTMLLIElement', 33, 0.0), ('HTMLElement', 73, 0.0)]
+  module record names: [('ModuleWrap', 2731, 0.23), ('Module', 2560, 0.21), ('SourceTextModule', 2576, 0.18), ('Module$1', 1273, 0.12), ('BuiltinModule', 449, 0.03), ('ModuleJobSync', 51, 0.01), ('SyntheticModule', 103, 0.0), ('ContextifyScript', 1, 0.0)]

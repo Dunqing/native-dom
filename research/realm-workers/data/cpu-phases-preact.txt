@@ -1,0 +1,29 @@
+== Preact default (15 workers) role worker
+
+=== worker: 15 profiles, sampled wall 21.04s
+  idle                      12.869s  61.2%
+  other                      2.580s  12.3%
+  compile                    1.997s   9.5%
+  native-load                1.228s   5.8%
+  realm-setup                0.637s   3.0%
+  gc                         0.609s   2.9%
+  test-run                   0.425s   2.0%
+  module-resolve-fetch       0.267s   1.3%
+  evaluate                   0.229s   1.1%
+  vm-executor                0.135s   0.6%
+  program                    0.062s   0.3%
+
+== Preact 8 workers
+
+=== worker: 8 profiles, sampled wall 10.21s
+  idle                       5.011s  49.1%
+  other                      1.669s  16.3%
+  compile                    1.031s  10.1%
+  native-load                0.693s   6.8%
+  realm-setup                0.556s   5.4%
+  test-run                   0.361s   3.5%
+  gc                         0.352s   3.4%
+  module-resolve-fetch       0.251s   2.5%
+  evaluate                   0.158s   1.5%
+  vm-executor                0.089s   0.9%
+  program                    0.043s   0.4%

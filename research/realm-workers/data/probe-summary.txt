@@ -1,0 +1,32 @@
+== ew.diag.probe
+/private/tmp/nd-realm-workers.bQ4RBv/raw/ew.diag.probe: 83 forks, 697 files/realm runs
+ files/fork median 8.0 range 1-18
+ last file-end RSS MiB median 671 max 1248; used median 385 max 1031; native contexts median 8 max 23
+ max file-end RSS MiB median 675 max 1248; max used median 418; max ctx median 8 max 23
+ last code 8.6 MiB + bytecode 9.3 MiB; malloced 2.0 MiB
+ GC major count 379 (per fork median 4, total 8.8 s); minor 5195 (per fork median 55, total 34.1 s)
+ fork CPU sum 419.3 s, median 4.37 s
+== ew8.diag.probe
+/private/tmp/nd-realm-workers.bQ4RBv/raw/ew8.diag.probe: 87 forks, 697 files/realm runs
+ files/fork median 8.0 range 1-18
+ last file-end RSS MiB median 645 max 1556; used median 390 max 1047; native contexts median 8 max 422
+ max file-end RSS MiB median 645 max 1556; max used median 399; max ctx median 9 max 422
+ last code 8.2 MiB + bytecode 9.6 MiB; malloced 2.0 MiB
+ GC major count 378 (per fork median 4, total 5.3 s); minor 5168 (per fork median 53, total 15.0 s)
+ fork CPU sum 500.7 s, median 5.16 s
+== ew.proto-a.probe.probe
+/private/tmp/nd-realm-workers.bQ4RBv/raw/ew.proto-a.probe.probe: 20 forks, 697 files/realm runs
+ files/fork median 44.0 range 3-54
+ last file-end RSS MiB median 500 max 1158; used median 164 max 391; native contexts median 3 max 8
+ max file-end RSS MiB median 617 max 1158; max used median 337; max ctx median 7 max 140
+ last code 7.0 MiB + bytecode 5.0 MiB; malloced 2.0 MiB
+ GC major count 869 (per fork median 50, total 30.7 s); minor 4499 (per fork median 231, total 47.1 s)
+ fork CPU sum 416.9 s, median 21.39 s
+== pa.diag.probe
+/private/tmp/nd-realm-workers.bQ4RBv/raw/pa.diag.probe: 15 forks, 105 files/realm runs
+ files/fork median 7.0 range 5-8
+ last file-end RSS MiB median 218 max 229; used median 83 max 101; native contexts median 8 max 9
+ max file-end RSS MiB median 218 max 229; max used median 83; max ctx median 8 max 9
+ last code 2.5 MiB + bytecode 2.9 MiB; malloced 0.5 MiB
+ GC major count 30 (per fork median 2, total 0.1 s); minor 178 (per fork median 12, total 0.5 s)
+ fork CPU sum 12.2 s, median 0.78 s
