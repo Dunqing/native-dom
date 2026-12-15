@@ -1,0 +1,20 @@
+{
+  "task": "t668",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "0c07e94",
+  "gate": "AGENTS.md gate passed on 0c07e94 (after rebase onto bbeedad); /code-review medium on the change and on the fix diff, findings fixed (option validation, usage line, timing commit)",
+  "summary": "WPT runner: new --long-timeout (default 30 s, never less than --timeout) for files with <meta name=timeout content=long>; ordinary files keep 10 s. Same defaults locally and in Actions (wpt.yml passes no flag; comment updated). --timeout/--long-timeout now reject non-integer, non-positive or over-setTimeout-range values. READMEs updated. WPT dom/nodes run https://github.com/Dunqing/native-dom/actions/runs/49591516126 on c60e70a (same runner logic as 0c07e94): success, 0 unexpected failures, tampered-1/2/3 pass (9.9 s, 27.0 s, 24.7 s), tampered-indexOf-2/3 newly pass (26.5 s, 26.1 s; pass-counts not updated, a workflow run doesn't write them), tampered-indexOf-1 still TIMEOUT (37 s, expected). Wall time 3 m 36 s (16:36:57-16:40:33) vs 7 m 32 s for 49584056805 (its jobs queued); shard durations 40-69 s (max shard 6) vs 43-48 s.",
+  "known_gaps": [
+    "Margin is thin: tampered-2 took 27.0 s against the 30 s budget on a runner, so it can still flake under load; options are --long-timeout=60000 in wpt.yml (32 long timing-out files then add ~30 s more each) or dropping those pass records.",
+    "README run-time estimates (27 min local, 7 min/shard) predate the change; the README says so. The 32 long files that time out can add ~20 s each.",
+    "First runs plan shards from timings recorded at 10 s for long files; self-corrects after a run refreshes timings.",
+    "--jobs is still unvalidated (pre-existing)."
+  ],
+  "gotchas": [
+    "Dotfiles/global guide were not installed despite the worker prompt; attached and installed them.",
+    "Local main ref was stale, so '/code-review main...HEAD' reviewed 60 unrelated commits; pass explicit SHAs.",
+    "git reset --soft + commit without -a dropped unstaged edits; killed napi builds leave .napi-rs-* temp files to remove."
+  ],
+  "wip_branch": "wip/perf-2-t668 (same as main 0c07e94; safe to delete)"
+}
