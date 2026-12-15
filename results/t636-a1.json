@@ -1,0 +1,53 @@
+{
+ "task": "t636",
+ "status": "landed",
+ "sha": "b48036e",
+ "commits": [
+  "18d7f52",
+  "58eec0a",
+  "d8b9b3b",
+  "b48036e"
+ ],
+ "wip_branch": "wip/perf-2-t636",
+ "gate": "Full AGENTS.md gate plus the native-core and release:packages:pack steps on f9999af (before the last rebase): pass apart from runtime animations.test.ts 'preserves sibling transition identity when one property is held at zero' (99.99999999999955 vs 100), which fails only under full-suite load and passes 5/5 alone; nothing in this diff touches animations. After rebasing onto 5b659c5 (no overlapping files): cargo fmt, pnpm -w check, runtime build+test (1239 pass), vitest build+test (132 pass). WPT run locally (the user cancelled both dispatched wpt.yml runs, 49509445574 and 49512083294, so I didn't dispatch again): html/semantics/forms, selection, css/cssom, intersection-observer, resize-observer on f9999af: 39638/41730 subtests, 0 unexpected failures (one unrelated gain, css/cssom/StyleSheet-properties.html, not recorded). Two /code-review rounds at medium: fixed the text-field, body overflow, select/selectionchange-key, last-mousemove, format, docs, file/color and frameset findings; rejected 'follow the UA OS' (Chromium follows the real platform).",
+ "summary": "bits-ui browser mode on f9999af (release build, this container, native-dom only, 3 rounds): 1616, 1616, 1617 of 1620 (main 179e5f4: 1612 in round 1, 6 failed). Chromium 158 on the same checkout: 1616/1620, failing two other tests (link-preview interactOutsideBehavior, tooltip singleton imperative tether). Four fixes landed: (1) layout: a collapsible space followed only by an out-of-flow box now hangs at the line end, so shrink-to-fit widths match Chromium (popover content was 4px wider, and the click at its centre hit the close button: 'should not close when clicking within bounds'); (2) runtime: a text control's directionless selectionDirection reads 'forward' off macOS, as in Chromium, with no select/selectionchange between none and forward; (3) provider keyboard scrolling (arrows, PageUp/Down, Home/End) from the focused element or the last press node, Chromium's LogicalScroll steps (scroll-area 'show scrollbars on scroll'); (4) provider moves run a microtask checkpoint after each boundary/move event, as Chromium dispatches each from an empty stack (tooltip skipDelayDuration=0). text-selection-layer prevented-pointerup passed in every round after (1)-(3). Remaining native-only: opening-outside-click (stable) and pin-input ArrowLeft x2 (flaky), see remaining. Local checks of the other browser projects on f9999af, 3 rounds: vuetify 1456/1491 (same as t626/t628), preact 1486/1497 with 0 failed, base-ui-solid 10169/10644 with 0 failed. At the user's request ('can we stop real world and ship after self review'), react-hook-form and reka-ui weren't run. Per main's new AGENTS.md (sessions no longer dispatch monitor workflows), I didn't dispatch Compatibility: monitor's scheduled run on main (every 6 h) will verify.",
+ "remaining_native_only": {
+  "opening-outside-click 'DropdownMenu dismisses a native outside click sent right after the opening click'": "Provider concurrency, not a DOM difference. Two clicks under Promise.all: in Chromium, Playwright's separate move/down/up round trips interleave as move1, down1@trigger, [move2], up1+click at the outside point (HTML), down2/up2/click@HTML, so the menu opens and then dismisses. The in-process provider starts whichever click resolves its locator first (the outside one) and does move+press synchronously, so the outside click lands before the menu opens. Fix proposal: emulate Playwright's per-step interleaving (a task between move and press, issue-order start of actions, press at the current mouse position as mouse.down does). That's a wider provider change.",
+  "pin-input 'should handle ArrowLeft navigation correctly' and 'should correctly replace characters when navigating back with ArrowLeft and typing'": "Flaky (6/10 runs failed alone before the fixes, 1-2 per 3 full rounds after). A race in bits-ui, not a DOM difference: after a value change it runs syncTimeouts (0/10/50 ms timers) that overwrite its remembered selection. The in-process provider reaches the second ArrowLeft about 30 ms after typing, so a timer can fire between the caret move and the queued selectionchange, and bits-ui computes 'forward' and stays on the cell. In Chromium each action is an RPC (the second ArrowLeft comes about 300 ms in), so the timers have fired. Proposed known-failure (flaky) entry below."
+ },
+ "proposed_known_failure_format": {
+  "file": "benchmarks/browser-mode-known-failures/<project>.json in monitor-native-dom (none exists yet)",
+  "example": {
+   "bits-ui": [
+    {
+     "reason": "Provider runs two Promise.all clicks one after the other; Playwright interleaves their steps (t636)",
+     "tests": [
+      "dismissible layer - opening outside click > DropdownMenu dismisses a native outside click sent right after the opening click"
+     ]
+    },
+    {
+     "reason": "Flaky: bits-ui's 0/10/50 ms selection-sync timers race the fast in-process provider (t636)",
+     "flaky": true,
+     "tests": [
+      "should handle ArrowLeft navigation correctly",
+      "should correctly replace characters when navigating back with ArrowLeft and typing"
+     ]
+    }
+   ]
+  },
+  "note": "Same shape as realworld known failures (reason + full names) plus 'flaky': true to accept either outcome. Not committed to monitor."
+ },
+ "known_gaps": [
+  "Keyboard scrolling is instant; Chromium animates it. Space/Shift+Space don't scroll yet.",
+  "Microtask checkpoints run between a move's events only; a press's and a release's events still dispatch together.",
+  "The 8-level microtaskCheckpoint (t626) is reused for these checkpoints."
+ ],
+ "gotchas": [
+  "The user cancels wpt.yml dispatches from sessions (two of mine and t638's, within ~20 s): run WPT folders locally with pnpm --filter @native-dom/bench wpt -- --folders=... instead.",
+  "main's AGENTS.md (005b021, 65ffc62) now says sessions don't dispatch monitor workflows; t636's 'verify with a Compatibility run via gh api' no longer applies.",
+  "pnpm -w typecheck and check rebuild a debug binding: rebuild build:native before bench:real:install, or the harness refuses it.",
+  "bench:real:install deletes .native-dom-install/suites/; run bench:browser once before running single files with ND_BROWSER_PACKAGE.",
+  "Chromium-side console output is hidden in bits-ui's project: make a debug test fail with the values (expect(info).toBe(1)) to read them.",
+  "runtime animations.test.ts 'held at zero' is flaky under full-suite load (float 99.99999999999955)."
+ ]
+}
