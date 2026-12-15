@@ -46,9 +46,12 @@ jobs:
           - host: windows-latest
             target: aarch64-pc-windows-msvc
             args: --target aarch64-pc-windows-msvc
+          # Both glibc targets link against napi's cross toolchain (glibc 2.17). Built
+          # natively, the binding takes the runner's glibc symbol versions and won't load
+          # on older distributions (0.0.11's x64 binding needed glibc 2.43).
           - host: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            args: --target x86_64-unknown-linux-gnu
+            args: --target x86_64-unknown-linux-gnu --use-napi-cross
             smoke: true
           - host: ubuntu-latest
             target: aarch64-unknown-linux-gnu
