@@ -1,0 +1,14 @@
+{
+  "task": "t661",
+  "status": "landed",
+  "sha": "3cded53",
+  "wip_branch": "wip/perf-2-t661",
+  "gate": "Full gate on f2453ea: cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, release:packages:pack passed; test:consumer failed on npm ETARGET (@babel/helpers@^7.29.20 not published while @babel/core@7.29.20 is; same as t656, fails on any commit). Review fixes rechecked (fmt, check, docs:links, typecheck, @native-dom/vitest test). Rebase onto main brought a5447b3 (runtime selector cache, none of my files): lighter recheck (fmt, check, typecheck, @native-dom/vitest test) passed. /code-review medium on the diff: 3 nits (wording, config-selected environments, clear at run start), fixed; review of the fix diff: one formatting error (fixed, check rerun) and doc nits (fixed).",
+  "summary": "realmPool() still runs happy-dom/jsdom files in a VM realm, and now prints one Node warning, code NATIVE_DOM_REALM_ENVIRONMENT, at the end of each run. The warning names those files (the first ten, then a count) and gives two fixes: native-dom's environment (remove the @vitest-environment comment or change the project's environment), or a non-realm pool such as forks. RealmWorker.sendNext records the file for run jobs only, from the environment Vitest resolved, so native-dom files cost only an undefined check. A reporter appended once per Vitest reporter list warns at onTestRunEnd and clears at onTestRunStart. Docs: realm-mode.md 'Other DOM environments' (the decision and its reason), getting-started.md Realm mode (user-facing text, how to hide the warning with NODE_OPTIONS=--disable-warning=...), options.md pool paragraph. realm.test.ts: an end-to-end test (two runs, two warnings, native and node files not listed) and a test of the ten-file cap. A mutation check confirmed the end-to-end test fails without the recording line.",
+  "gotchas": "Dotfiles was not cloned in this session despite the brief, so I attached it and ran install-agents.sh. Vitest's reporters list isn't public API: configureVitest runs before reporters are created, so the reporter is appended lazily when the first happy-dom/jsdom worker is created. Without the list, nothing warns. happy-dom and jsdom aren't installed in packages/vitest, so the test's files fail to load their environment, but the warning still names them. test:consumer fails on npm ETARGET for every commit today.",
+  "known_gaps": [
+    "docs/diagnostics.md not changed: it is a performance/memory guide with no section on realm environments; the user-facing text went to getting-started.md 'Realm mode' and options.md.",
+    "No test that onTestRunStart drops files from a run that never ended, or that files selected by the project's environment (not a docblock) are listed (review nit).",
+    "When a project's own environment is happy-dom/jsdom, every file is listed on every run; only NODE_OPTIONS hides it."
+  ]
+}
