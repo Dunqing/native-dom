@@ -284,7 +284,7 @@ function implicitSubmission(input: Element): void {
       (isHtml(control, "input") && ["submit", "image"].includes((control as any).type))
   );
   if (submitter) {
-    if (!(submitter as any).disabled) userClick(submitter);
+    if (!(submitter as any).disabled) userClick(submitter as HTMLElement);
     return;
   }
   const blocking = controls.filter(
@@ -407,7 +407,7 @@ export class Keyboard {
     if (!dispatchInput(target, keyup)) return;
     // The keyup's default action ends :active before the click (a cancelled keyup keeps it).
     if (description.key === " ") userInputHook()?.({ type: "keyActive", target, active: false });
-    if (armed === target) userClick(target);
+    if (armed === target) userClick(target as HTMLElement);
   }
 
   /** Playwright's keyboard.insertText: an insertText edit with no key events. */
@@ -472,7 +472,7 @@ export class Keyboard {
       (isHtml(target, "a") || isHtml(target, "area")) &&
       target.hasAttribute("href")
     ) {
-      userClick(target);
+      userClick(target as HTMLElement);
       return true;
     }
     return false;
@@ -486,7 +486,7 @@ export class Keyboard {
         if (isButtonLike(target)) {
           // Enter on a checkbox or radio submits its form, as from a text field.
           if (["checkbox", "radio"].includes((target as any).type)) implicitSubmission(target);
-          else userClick(target);
+          else userClick(target as HTMLElement);
           return;
         }
         // An input's Enter fires beforeinput (insertLineBreak), then submits the form.
@@ -496,7 +496,7 @@ export class Keyboard {
         return;
       }
       if (isHtml(target, "button") || isHtml(target, "summary")) {
-        userClick(target);
+        userClick(target as HTMLElement);
         return;
       }
       if (isEditable(target)) {

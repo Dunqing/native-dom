@@ -216,15 +216,13 @@ export function dispatchInput(target: EventTarget, event: Event): boolean {
 
 /**
  * The click a key's default action fires (Enter or Space on a button, an arrow key's
- * radio): trusted, as Chromium's simulated click from the user's key is, and, like
- * click(), not fired at a disabled form control.
+ * radio): click()'s steps, but trusted, as Chromium's simulated click from the user's key is.
+ * Without native-dom's hook it falls back to an untrusted click().
  */
-export function userClick(target: Element): void {
-  if (target.matches(":disabled")) return;
-  dispatchInput(
-    target,
-    new w.PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
-  );
+export function userClick(target: HTMLElement): void {
+  if (!userInputHook(target.ownerDocument)?.({ type: "click", target })) {
+    (target as HTMLElement).click();
+  }
 }
 
 function fire(
