@@ -890,3 +890,6 @@ The user said: "need to start a session to run /code-review skill for today's co
 The user said: "fix in that session it self". Reading (coordinator): fix findings 1, 2 (198161f css_animations.rs transition_id) and 4 (4d9d2cc summary.ts dropped subtests) in the t669 session, as t670 (same session, session_018ogydYkp7awvdvAShHfH3X, so t669 is not archived); finding 3 (history.length, history.ts:104) stays until checked in Chromium.
 
 - 2026-12-15 (fact, not a user decision): the coordinator checked Chromium 158.0.8127.88 via Playwright for t669's finding 3 (history.length after back() plus an immediate pushState): Chromium also drops length, and go(2) cannot reach d, so finding 3 matches Chromium. A follow-up compares native-dom's go(1)/go(-1) length detail (Chromium reports L0+1 after them). Script: /tmp/claude-0/s/190903158956/scratchpad/hist.js (not on the board).
+
+## 2026-12-15 (UTC, user): timeout=long files get 60 s
+The user said: "Raise to 60 s", after t668 landed 0c07e94 with timeout=long files at 30 s and tampered-2 taking 27.0 s of 30 s. Supersedes the earlier "Set to 30s" for long files; ordinary files keep 10 s. Task t671, in t668's session (session_018ogydaTikzzKvW6373XC5r, so t668 is not archived).
