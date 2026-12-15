@@ -650,7 +650,7 @@ export class Element extends Node {
     const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
     const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
     const connected = this.isConnected;
-    const removedNodes = hasObservers ? [...this.childNodes] : null;
+    const removedNodes = hasObservers ? this._childArray() : null;
     // The custom elements that leave, read from the store before the children go.
     const disconnected = hasCustomElements && connected ? customElementsBelow(this) : null;
     this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
@@ -671,7 +671,7 @@ export class Element extends Node {
     if (hasObservers) {
       const addedNodes = hasCustomElements
         ? this.#childrenWithoutConstruction()
-        : [...this.childNodes];
+        : this._childArray();
       notifyMutation({
         type: "childList",
         target: this,
@@ -688,7 +688,7 @@ export class Element extends Node {
   #childrenWithoutConstruction(): Node[] {
     this[NODE_DOCUMENT]._customElementConstructionSuppressed++;
     try {
-      return [...this.childNodes];
+      return this._childArray();
     } finally {
       this[NODE_DOCUMENT]._customElementConstructionSuppressed--;
     }
