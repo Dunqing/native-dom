@@ -1,0 +1,37 @@
+{
+  "task": "t640",
+  "attempt": "a1",
+  "status": "landed",
+  "sha": "7625976",
+  "commits": {
+    "44c1d2a": "Keep the Vitest environment working after a page replaces process (part 9)",
+    "7625976": "Reject a realm's fetch with the realm's TypeError (part 10, partial)"
+  },
+  "gate": "Full AGENTS.md gate incl. release:packages:pack passed on the pre-rebase commits (pnpm -w test needed one rerun: the known realm.test.ts flake 'lets a disposed realm be collected once its rejection hook ran', 2 leak warnings instead of 1, as t634 saw; 3/3 full vitest-package runs passed with and without this change, 6/6 isolated). Rebased twice onto main commits touching none of these files (05802a6, then 4202adc); lighter recheck (cargo fmt --check, pnpm -w check, typecheck, runtime and vitest package tests) passed on the landed head. Before 4202adc, pnpm -w check failed only on main's own unformatted .cargo/config.toml (b8ec2d6). /code-review medium: round 1 had 1 must-fix (a replaced fetch returning a non-promise would throw on .catch), fixed; nits fixed (cause only when present, enumerable own props copied, test asserts the window Request); pre-existing lazy process reads in environment.ts fixed too. Round 2 on the fix diff: no must-fix.",
+  "summary": {
+    "part9": "Cause: n8n's typescript.worker.ts:32 sets `self.process = { env: {} }`. native-dom's Vitest global is the window, so that replaces Node's process for the rest of the file (in Chromium, happy-dom and jsdom it only sets a window property). The lazy AbortController getter from a3a93b0 ('Use the window Request for abort ordering in Vitest', 2026-12-15, in v0.0.11) then called process.getBuiltinModule on that object when Vitest made the next test's timeout controller: 'TypeError: process.getBuiltinModule is not a function', so typescript.worker.test.ts (3 tests) failed. Introducing commit a3a93b0, confirmed: v0.0.11 179e5f4e fails identically. Fix 44c1d2a: environment.ts takes Node's process and util.getCallSites at module load (also used for the leftovers report and profiling flags). Regression check in index.test.ts fails before and passes after. Local rerun on the landed code: part 9 forks exit 0, 1839/1844 passed (5 skipped).",
+    "part10": "Not a regression: v0.0.11 179e5f4e has the same 5 unhandled rejections, so neither 1211a96 nor 8df1a4a3 caused it. Runs #12-#16 had no n8n jobs, so run #18 was the first n8n part 10 on realmPool. Two sources, both async work that outlives its file on a vm pool (on forks the worker exits first): (a) assistant.store.test.ts (3): a vi.spyOn on chatWithAssistant without a mock makes a real fetch to localhost:3000. In realm mode the window's fetch is Node's, whose host TypeError failed n8n's `assert(e instanceof Error)` ('Assertion failed'). That part is a Chromium mismatch, fixed in 7625976 (fetch rethrows its host TypeError as the realm's), with a realm-fixture regression test for vmThreads, vmForks and realmPool that fails before and passes after. When the refusal lands after the file ends, the error handler then hits Vitest's stripDisposedContext, which deleted the `define` globals ('__INTLIFY_DROP_MESSAGE_COMPILER__ is not defined'). This is timing-dependent: 3 errors in one run, 0 in the final run. (b) CredentialIcon.test.ts (2, every run): Icon.vue's unawaited `import('./node-icons')` settles after Vitest's moduleRunner.close() ('Vite module runner has been closed'). Same class as directus login.test.ts, which monitor excludes. Final local run on the landed code: realm exits 1, 2308/2331 passed, with only the 2 CredentialIcon errors. OPEN: part 10 on realmPool still exits 1. It needs either a monitor-side change (the n8n vm-pool config's onUnhandledError filter dropping 'Vite module runner has been closed' and post-teardown rejections from these files, or excludedFiles for CredentialIcon.test.ts and assistant.store.test.ts on every side), or a native-dom design decision for the user: drop or warn-only rejections that settle after their realm's disposal (as forks drop them by exiting, and as a closed Chromium document never reports them) instead of routing them to Node's listeners (realm.ts installRejectionHook). Not attempted: outside this task's files, and the second option is a design choice. happy-dom/jsdom on vmThreads could not confirm the quirk on other DOMs: both ran out of memory (about 13 GB) on part 10 in this 15 GB container."
+  },
+  "introducing_commits": {
+    "part9": "a3a93b0",
+    "part10": "none (present at v0.0.11; vm-pool teardown semantics plus realm fetch's host TypeError)"
+  },
+  "fix_shas": {
+    "part9": "44c1d2a",
+    "part10": "7625976 (the assert/instanceof part only)"
+  },
+  "known_gaps": [
+    "platform.test.ts's new case doesn't exercise cross-realm conversion (the realm fixture covers instanceof and cause, not own-property copying or the absent-cause path)",
+    "inRealm reads a thenable's then twice and returns a new promise for a thenable mock (non-thenables pass through)",
+    "pre-existing: other host-realm errors in realm mode still fail instanceof (Request constructor, Response.json SyntaxError, synchronous throws from resolveRequestInput)",
+    "pre-existing: runtime/html/canvas-backend.ts reads process.env lazily, so it would throw if a page set self.process without env"
+  ],
+  "not_run": "WPT and compat:happy-dom:upstream: the fetch change only affects realm mode (identical classes elsewhere), and the process capture keeps behavior; no timing (per brief).",
+  "gotchas": [
+    "monitor's realm side is `--env=ND_COMPARE_POOL=realm`, not --pool",
+    "bench:real writes tmp/realworld/<suite>-<dom>-<run>.log only for failing runs; after a passing run the file is a stale earlier log",
+    "n8n part 10 with happy-dom or jsdom on --pool=vmThreads runs out of memory (about 13 GB PSS) in a 15 GB cloud container",
+    "realm.test.ts 'lets a disposed realm be collected once its rejection hook ran' still flakes in full-package runs (2 of about 8 here, on both sides)"
+  ],
+  "wip_branch": "wip/perf-2-t640 (= main 7625976; can be deleted)"
+}
