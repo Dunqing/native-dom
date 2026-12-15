@@ -920,3 +920,6 @@ The user said: "ignore it now." It answers whether to fix test:consumer's transi
 
 ## 2026-12-15 ~18:13 UTC (user): queue the element-name-case fix
 The user said: "Yes then". It answers "Should I queue it?" about t672's gap: native-dom loses the case of element names in non-HTML contexts (a created mixed-case non-HTML name serializes lowercase; a parsed lowercase `clippath` in an XML document reads back `clipPath`). It is queued as t677, started first (queue_order), to keep the qualified name exactly for createElementNS and XML parsing, as the DOM spec says.
+
+## 2026-12-15 ~18:25 UTC (user): audit the bundled output for V8 hazards; no timing for element.style
+The user said: "I recall some of js code really hurt performance, please audit our bundled output and check deeply in v8 source code to confirm". Queued as t678 (audit only, started first). The user also said: "no need to time it" about the element.style private-field idea; docs/design/performance.md:114 stays as is.
