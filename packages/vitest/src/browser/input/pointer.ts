@@ -23,6 +23,8 @@
 // - Pointer events carry fractional coordinates, pressure 0.5 while a button is down and
 //   button -1 unless a button changed; mouse events, click and contextmenu carry whole
 //   pixels.
+import { microtaskCheckpoint } from "../commands/support.js";
+
 const w = globalThis as any;
 
 const MOUSE_POINTER_ID = 1;
@@ -291,15 +293,24 @@ function captureChange(release = false): CaptureChange | null {
 // Before a pointer event at `point` over `target`: processes the pending capture
 // (lostpointercapture), then sends the boundary events of a hover change to the capture
 // target or `target`, pointer events, gotpointercapture, then mouse events, as Chromium
-// does. Returns the element the pointer event goes to.
-function enter(target: Element, point: Point, mouseOnly = false, button = -1): Element {
+// does. Returns the element the pointer event goes to. Yields after each event, where
+// Chromium runs a microtask checkpoint (its listeners return to an empty stack).
+function* enterEvents(
+  target: Element,
+  point: Point,
+  mouseOnly = false,
+  button = -1
+): Generator<void, Element> {
   const capture = mouseOnly ? null : captureChange();
   if (!mouseOnly) captureTarget = capture?.target ?? null;
   const next = capture?.target ?? target;
   // Chromium updates :hover before even the old target's pointerout. A node
   // removed and reinserted since the last move may have lost its :hover.
   setHover(next);
-  if (capture?.lost) fireCapture(capture.lost, point, "lostpointercapture");
+  if (capture?.lost) {
+    fireCapture(capture.lost, point, "lostpointercapture");
+    yield;
+  }
   // Once the hovered element is removed, its nearest connected ancestor counts from: the
   // relatedTarget, with no out event of its own (Chromium).
   const removed = hovered !== null && !hovered.isConnected;
@@ -307,13 +318,16 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
   const changed = previous !== next;
   const left = changed ? ancestors(previous) : [];
   const entered = changed ? ancestors(next) : [];
-  const boundary = (pointer: boolean) => {
+  function* boundary(pointer: boolean) {
     const prefix = pointer ? "pointer" : "mouse";
     const make = pointer
       ? (extra: Record<string, unknown>) => pointerInit(point, { button, ...extra })
       : (extra: Record<string, unknown>) => init(point, extra);
     if (previous) {
-      if (!removed) fire(previous, `${prefix}out`, make({ relatedTarget: next }), pointer);
+      if (!removed) {
+        fire(previous, `${prefix}out`, make({ relatedTarget: next }), pointer);
+        yield;
+      }
       for (const e of left) {
         if (entered.includes(e)) continue;
         fire(
@@ -322,9 +336,11 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
           make({ relatedTarget: next, bubbles: false, cancelable: false }),
           pointer
         );
+        yield;
       }
     }
     fire(next, `${prefix}over`, make({ relatedTarget: previous }), pointer);
+    yield;
     for (let i = entered.length - 1; i >= 0; i--) {
       const e = entered[i]!;
       if (left.includes(e)) continue;
@@ -334,16 +350,32 @@ function enter(target: Element, point: Point, mouseOnly = false, button = -1): E
         make({ relatedTarget: previous, bubbles: false, cancelable: false }),
         pointer
       );
+      yield;
     }
-  };
-  if (changed && !mouseOnly) boundary(true);
-  if (capture?.got) fireCapture(capture.got, point, "gotpointercapture");
-  if (changed) boundary(false);
+  }
+  if (changed && !mouseOnly) yield* boundary(true);
+  if (capture?.got) {
+    fireCapture(capture.got, point, "gotpointercapture");
+    yield;
+  }
+  if (changed) yield* boundary(false);
   if (changed || removed) {
     hovered = next;
     hoveredChain = changed ? entered : ancestors(next);
   }
   return next;
+}
+
+// Runs `events` to its end with no checkpoints, returning its result.
+function drain<T>(events: Generator<void, T>): T {
+  for (;;) {
+    const step = events.next();
+    if (step.done) return step.value;
+  }
+}
+
+function enter(target: Element, point: Point, mouseOnly = false, button = -1): Element {
+  return drain(enterEvents(target, point, mouseOnly, button));
 }
 
 // A hit inside an iframe goes to its document. Its parent sees the frame take
@@ -370,28 +402,49 @@ function frameHit(at: Element, point: Point) {
 /**
  * Moves the mouse to `point` over `target`, firing boundary events when it changes.
  * `mouseOnly` leaves out the pointer events, for the mouse events Chromium sends after
- * a touch tap.
+ * a touch tap. Runs every event at once; moveToAsync() runs microtasks between them.
  */
 export function moveTo(target: Element, point: Point, mouseOnly = false) {
+  drain(moveEvents(target, point, mouseOnly));
+}
+
+/**
+ * moveTo() for a Playwright mouse move: each event is dispatched from an empty stack in
+ * Chromium, so a microtask checkpoint follows it. A pointerleave handler's state update
+ * (Svelte's, bits-ui's tooltip) then lands before the next element's pointerover.
+ */
+export async function moveToAsync(target: Element, point: Point): Promise<void> {
+  for (const _ of moveEvents(target, point, false)) await microtaskCheckpoint();
+}
+
+function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generator<void, void> {
   const locked = lockedTarget();
   if (locked) {
     // Chromium: no boundary events, and the position stays where the lock froze it.
     const movement = movementTo(point);
     const at = position ?? { x: 0, y: 0 };
     fire(locked, "pointermove", pointerInit(at, movement), true);
+    yield;
     fire(locked, "mousemove", init(at, movement), false);
+    yield;
     return;
   }
-  let at = enter(target, point, mouseOnly);
+  let at = yield* enterEvents(target, point, mouseOnly);
   position = point;
   const movement = movementTo(point);
   const hit = frameHit(at, point);
   if (hit) ({ target: at, point } = hit);
   const chain = ancestors(at);
-  if (!mouseOnly) fire(at, "pointermove", pointerInit(point, movement), true);
+  if (!mouseOnly) {
+    fire(at, "pointermove", pointerInit(point, movement), true);
+    yield;
+  }
   if (mouseHeldBack) return;
   const mouseTarget = firstConnected(chain);
-  if (mouseTarget) fire(mouseTarget, "mousemove", init(point, movement), false);
+  if (mouseTarget) {
+    fire(mouseTarget, "mousemove", init(point, movement), false);
+    yield;
+  }
 }
 
 // Where a press or release at `point` goes (hitAgain()), after a move there when the

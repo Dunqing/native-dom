@@ -482,3 +482,41 @@ test("a click's modifiers are exactly the ones it lists, around the keys held", 
     mac ? "click:+meta" : "click:+ctrl"
   ]);
 });
+
+// Chromium 158, Playwright's hover from #a to #b: each listener returns to an empty stack,
+// so the microtask it queues runs before the next boundary event (bits-ui's tooltip closes
+// on pointerleave in a microtask and reopens on the next trigger's pointerover).
+test("a hover runs microtasks between its boundary and move events", async () => {
+  document.body.innerHTML = "<button id=a>aaaa</button> <button id=b>bbbb</button>";
+  const log: string[] = [];
+  for (const el of ["a", "b"].map((name) => document.getElementById(name)!)) {
+    for (const type of ["pointerout", "pointerleave", "pointerover", "pointerenter"]) {
+      el.addEventListener(type, () => {
+        log.push(`${el.id}:${type}`);
+        queueMicrotask(() => log.push(`micro ${el.id}:${type}`));
+      });
+    }
+    for (const type of ["mouseout", "mouseleave", "mouseover", "mouseenter"]) {
+      el.addEventListener(type, () => {
+        log.push(`${el.id}:${type}`);
+        queueMicrotask(() => log.push(`micro ${el.id}:${type}`));
+      });
+    }
+  }
+  await userEvent.hover(document.getElementById("a")!);
+  log.length = 0;
+  await userEvent.hover(document.getElementById("b")!);
+  const pairs = (events: string[]) => events.flatMap((e) => [e, `micro ${e}`]);
+  expect(log).toEqual(
+    pairs([
+      "a:pointerout",
+      "a:pointerleave",
+      "b:pointerover",
+      "b:pointerenter",
+      "a:mouseout",
+      "a:mouseleave",
+      "b:mouseover",
+      "b:mouseenter"
+    ])
+  );
+});

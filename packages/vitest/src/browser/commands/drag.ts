@@ -3,7 +3,7 @@
 // action point and release, once the target passes them, with HTML drag and drop where
 // the press starts a drag (input/drag.ts).
 import { dragMove, dragRelease, notePress } from "../input/drag.js";
-import { moveTo, press, release } from "../input/pointer.js";
+import { moveToAsync, press, release } from "../input/pointer.js";
 import { actionable, hasLayout } from "./actionability.js";
 import type { SelectorArg } from "./locate.js";
 import { NeedsBrowserError, providerLatency } from "./support.js";
@@ -23,7 +23,7 @@ export async function dragAndDrop(source: SelectorArg, target: SelectorArg, opti
     true
   );
   const start = { x: from.point!.coords.clientX, y: from.point!.coords.clientY };
-  moveTo(from.point!.target, start);
+  await moveToAsync(from.point!.target, start);
   notePress(from.point!.target, start, press(from.point!.target, start));
   await providerLatency();
   const to = await actionable(
@@ -34,7 +34,7 @@ export async function dragAndDrop(source: SelectorArg, target: SelectorArg, opti
     true
   );
   const end = { x: to.point!.coords.clientX, y: to.point!.coords.clientY };
-  moveTo(to.point!.target, end);
+  await moveToAsync(to.point!.target, end);
   const dragging = dragMove(to.point!.target, end);
   await providerLatency();
   if (dragging) dragRelease(end);

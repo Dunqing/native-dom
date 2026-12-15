@@ -1,5 +1,5 @@
 // Playwright's click and dblclick, and clicks at a point, through input/pointer.ts.
-import { controlOrMeta, moveTo, press, release, setModifiers } from "../input/pointer.js";
+import { controlOrMeta, moveToAsync, press, release, setModifiers } from "../input/pointer.js";
 import { actionable, deepElementFromPoint } from "./actionability.js";
 import { keyboardSession, loadedKeyboard } from "./keys.js";
 import { NeedsBrowserError, nextTask } from "./support.js";
@@ -55,7 +55,7 @@ async function clickTarget(
   });
   try {
     // Playwright moves the mouse to the point once, then presses and releases there.
-    moveTo(target, point);
+    await moveToAsync(target, point);
     for (let count = 1; count <= clicks; count++) {
       press(target, point, button, count);
       await nextTask();

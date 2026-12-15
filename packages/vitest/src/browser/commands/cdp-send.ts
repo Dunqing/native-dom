@@ -1,7 +1,7 @@
 // The CDP methods cdp() runs (commands/cdp.ts), loaded on the first send.
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { moveTo, press, release, setModifiers } from "../input/pointer.js";
+import { moveToAsync, press, release, setModifiers } from "../input/pointer.js";
 import { dispatchTouch, type TouchPointInput } from "../input/touch.js";
 import { deepElementFromPoint, hasLayout } from "./actionability.js";
 import { NeedsBrowserError, nextTask, providerLatency } from "./support.js";
@@ -46,7 +46,7 @@ const mouseButtons: Record<string, number> = {
   forward: 4
 };
 
-function dispatchMouseEvent(params: any) {
+async function dispatchMouseEvent(params: any): Promise<void> {
   const method = "Input.dispatchMouseEvent";
   if (!params || !isNumber(params.x) || !isNumber(params.y) || typeof params.type !== "string") {
     throw protocolError(method, "Invalid parameters");
@@ -74,7 +74,7 @@ function dispatchMouseEvent(params: any) {
   setModifiers(modifiersOf(params.modifiers));
   try {
     if (type === "mouseMoved") {
-      moveTo(target, point);
+      await moveToAsync(target, point);
       return;
     }
     const button = mouseButtons[params.button as string];
@@ -128,7 +128,7 @@ function collectGarbage() {
 export async function send(method: string, params?: unknown): Promise<unknown> {
   switch (method) {
     case "Input.dispatchMouseEvent":
-      dispatchMouseEvent(params);
+      await dispatchMouseEvent(params);
       break;
     case "Input.dispatchTouchEvent":
       dispatchTouchEvent(params);

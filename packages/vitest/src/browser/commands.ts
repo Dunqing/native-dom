@@ -9,7 +9,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { inject } from "vitest";
 import { resetCaret } from "./input/caret.js";
-import { dispatchInput, moveTo, resetPointer } from "./input/pointer.js";
+import { dispatchInput, moveToAsync, resetPointer } from "./input/pointer.js";
 import { actionable, pointAt, retarget } from "./commands/actionability.js";
 import { clickAction } from "./commands/click.js";
 import { fill } from "./commands/fill.js";
@@ -83,13 +83,14 @@ const builtins: Record<string, Handler> = {
     // left, so leave by moving to the body itself.
     if (/^(BODY|HTML)$/.test(found.tagName)) {
       const r = found.getBoundingClientRect();
-      moveTo(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      await moveToAsync(found, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
       await providerLatency();
       return;
     }
     const { element, point } = await actionable("hover", selector, ["visible"], options, true);
-    if (point) moveTo(point.target, { x: point.coords.clientX, y: point.coords.clientY });
-    else moveTo(element, { x: 0, y: 0 });
+    if (point)
+      await moveToAsync(point.target, { x: point.coords.clientX, y: point.coords.clientY });
+    else await moveToAsync(element, { x: 0, y: 0 });
     await providerLatency();
   },
   async __vitest_selectOptions(selector: any, values: any[], options?: any) {
@@ -165,7 +166,7 @@ const builtins: Record<string, Handler> = {
     const userWheel = ndWindow?.[Symbol.for("nativeDom.userWheel")];
     if (point && typeof userWheel === "function") {
       const at = { x: point.coords.clientX, y: point.coords.clientY };
-      moveTo(point.target, at);
+      await moveToAsync(point.target, at);
       for (let i = 0; i < times; i++) {
         userWheel.call(ndWindow, point.target, {
           ...point.coords,
