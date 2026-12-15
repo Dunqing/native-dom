@@ -1,0 +1,136 @@
+From e9b45d7988e48875343227cb27b3fa23c698ae3c Mon Sep 17 00:00:00 2001
+From: Dunqing <dengqing0821@gmail.com>
+Date: Tue, 15 Dec 2026 13:48:00 +0000
+Subject: [PATCH] fix(napi): accept a RegExp from another realm
+
+`JsRegExp` checked `instanceof` against the binding's global `RegExp`,
+so a `RegExp` created in a `node:vm` context (Vitest's `vmThreads` and
+`vmForks` pools) was rejected. Rolldown then fails on its own default
+`sourcemapIgnoreList` (`/node_modules/`) with "Value is none of these
+types".
+
+When `instanceof` fails, brand-check the value with the
+`RegExp.prototype.source` getter, which throws for objects without a
+regular expression's internal slots in any realm.
+---
+ crates/oxc_napi/src/js_reg_exp.rs | 57 +++++++++++++++++++++++++++++--
+ napi/minify/test/minify.test.ts   | 23 +++++++++++++
+ 2 files changed, 78 insertions(+), 2 deletions(-)
+
+diff --git a/crates/oxc_napi/src/js_reg_exp.rs b/crates/oxc_napi/src/js_reg_exp.rs
+index bd1eb9a8..d05e4693 100644
+--- a/crates/oxc_napi/src/js_reg_exp.rs
++++ b/crates/oxc_napi/src/js_reg_exp.rs
+@@ -1,5 +1,7 @@
++use std::ptr;
++
+ use napi::{
+-    Env, Error, Status, Unknown,
++    Env, Error, JsGlobal, Status, Unknown,
+     bindgen_prelude::{
+         FnArgs, FromNapiValue, Function, JsObjectValue, JsValue, Object, ToNapiValue, TypeName,
+         ValidateNapiValue,
+@@ -44,7 +46,11 @@ impl FromNapiValue for JsRegExp {
+         let global = env.get_global()?;
+         let constructor = global.get_named_property::<Function<Unknown, ()>>("RegExp")?;
+ 
+-        if !object.instanceof(constructor)? {
++        // `instanceof` only recognizes this realm's `RegExp`. One created in a `node:vm`
++        // context (Vitest's `vmThreads` and `vmForks` pools) has another `RegExp.prototype`.
++        if !object.instanceof(constructor)?
++            && !is_reg_exp_of_any_realm(env, &global, &constructor, &object)?
++        {
+             return Err(Error::new(Status::ObjectExpected, "Expected a RegExp object"));
+         }
+ 
+@@ -56,6 +62,53 @@ impl FromNapiValue for JsRegExp {
+     }
+ }
+ 
++/// Brand-checks `value` as the spec does: the `RegExp.prototype.source` getter throws for an
++/// object without a regular expression's internal slots, whichever realm created it.
++fn is_reg_exp_of_any_realm(
++    env: Env,
++    global: &JsGlobal,
++    constructor: &Function<Unknown, ()>,
++    object: &Object,
++) -> napi::Result<bool> {
++    let raw_env = env.raw();
++    let value = object.raw();
++    let prototype = constructor.get_named_property::<Object>("prototype")?;
++    // The getter returns "(?:)" for `RegExp.prototype`, which isn't a regular expression.
++    let mut is_prototype = false;
++    // SAFETY: both values belong to `raw_env`, which is the current environment.
++    let status =
++        unsafe { sys::napi_strict_equals(raw_env, value, prototype.raw(), &raw mut is_prototype) };
++    if status != sys::Status::napi_ok {
++        return Err(Error::new(Status::from(status), "Failed to compare with RegExp.prototype"));
++    }
++    if is_prototype {
++        return Ok(false);
++    }
++    let object_constructor = global.get_named_property::<Function<Unknown, ()>>("Object")?;
++    let get_own_property_descriptor = object_constructor
++        .get_named_property::<Function<FnArgs<(Object, &str)>, Object>>(
++            "getOwnPropertyDescriptor",
++        )?;
++    let descriptor = get_own_property_descriptor.call(FnArgs::from((prototype, "source")))?;
++    let getter = descriptor.get_named_property::<Unknown>("get")?;
++    let mut result = ptr::null_mut();
++    // SAFETY: the getter and receiver belong to `raw_env`; the call passes no arguments.
++    let status = unsafe {
++        sys::napi_call_function(raw_env, value, getter.raw(), 0, ptr::null(), &raw mut result)
++    };
++    match status {
++        sys::Status::napi_ok => Ok(true),
++        sys::Status::napi_pending_exception => {
++            // Not a regular expression: drop the getter's TypeError.
++            let mut exception = ptr::null_mut();
++            // SAFETY: `raw_env` has a pending exception, which this clears.
++            unsafe { sys::napi_get_and_clear_last_exception(raw_env, &raw mut exception) };
++            Ok(false)
++        }
++        _ => Err(Error::new(Status::from(status), "Failed to read RegExp.prototype.source")),
++    }
++}
++
+ impl ToNapiValue for JsRegExp {
+     unsafe fn to_napi_value(env: sys::napi_env, value: Self) -> napi::Result<sys::napi_value> {
+         let global = Env::from(env).get_global()?;
+diff --git a/napi/minify/test/minify.test.ts b/napi/minify/test/minify.test.ts
+index e8714737..d8121130 100644
+--- a/napi/minify/test/minify.test.ts
++++ b/napi/minify/test/minify.test.ts
+@@ -374,6 +374,29 @@ describe("property mangling", () => {
+     ]);
+   });
+ 
++  it("accepts a RegExp from another realm", () => {
++    const include = runInNewContext("/^_field$/i");
++    expect(include).not.toBeInstanceOf(RegExp);
++    const ret = minifySync("test.js", "obj._FIELD; obj._other;", {
++      compress: false,
++      mangle: false,
++      mangleProps: { include },
++    });
++    expect(ret.errors).toHaveLength(0);
++    expect(ret.code).toBe("obj.e;obj._other;");
++  });
++
++  it.each([
++    ["a RegExp-like object", { source: "^_", flags: "" }],
++    ["RegExp.prototype", RegExp.prototype],
++    ["another realm's RegExp.prototype", runInNewContext("RegExp.prototype")],
++    ["an object inheriting from RegExp.prototype", Object.create(RegExp.prototype)],
++  ])("rejects %s as a filter", (_, include) => {
++    expect(() =>
++      minifySync("test.js", "obj._field;", { mangleProps: { include: include as any } }),
++    ).toThrow(/RegExp/);
++  });
++
+   it("requires RegExp filters", () => {
+     expect(() =>
+       minifySync("test.js", "obj._field;", {
+-- 
+2.43.0
+
