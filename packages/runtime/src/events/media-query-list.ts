@@ -6,7 +6,7 @@ import {
   EventTarget,
   eventListenersFor,
   ErrorEvent,
-  listenerListEmptied,
+  setChangeListenersEmptiedHook,
   LISTENER_OWNER
 } from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
@@ -119,12 +119,15 @@ export class MediaQueryList extends EventTarget {
     }
   }
 
-  [listenerListEmptied](type: string): void {
-    // `this` may be a Proxy of the list, which reads LISTENER_OWNER through to the list.
-    const list = this[LISTENER_OWNER];
-    if (type === "change" && #window in list) {
-      list.#watchResize();
-    }
+  static {
+    // Called for any target whose last `change` listener left, which may be an element or a
+    // Proxy of a list; a Proxy reads LISTENER_OWNER through to the list.
+    setChangeListenersEmptiedHook((target) => {
+      const list = (target as { [LISTENER_OWNER]?: MediaQueryList })[LISTENER_OWNER];
+      if (list !== undefined && #window in list) {
+        list.#watchResize();
+      }
+    });
   }
 
   addListener(listener: EventListenerCallback | null): void {

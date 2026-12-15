@@ -3,12 +3,7 @@ import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import { happyDOMApiOf, NODE_DOCUMENT } from "../internal-symbols.js";
 import type { Window } from "../index.js";
-import {
-  type TypeTable,
-  typeTableDelete,
-  typeTableGet,
-  typeTableWith
-} from "../type-table.js";
+import { type TypeTable, typeTableDelete, typeTableGet, typeTableWith } from "../type-table.js";
 import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
 import type { AddEventListenerOptions, ErrorEventInit, EventInit } from "./event-init.js";
 
@@ -770,7 +765,24 @@ const eventHandlerSlotCallback: EventListenerCallback = () => {};
 // A target's listener lists by event type.
 type ListenerTable = TypeTable<ListenerRecord[]>;
 
-export const listenerListEmptied = Symbol("listenerListEmptied");
+/**
+ * Runs when a target's last `change` listener leaves (set by MediaQueryList, which stops
+ * watching resize then). It is the only class that reacts to an emptied list, and only for
+ * `change`, so deleteEmptyListenerList calls it for that type alone.
+ *
+ * Reason (t683 step c, t678 finding 1): looking up an optional `[listenerListEmptied]` method
+ * on every target whose list emptied was a load of a usually absent property at a site that
+ * sees every element class, so megamorphic (V8 flag max_valid_polymorphic_map_count = 4,
+ * src/ic/ic.cc:688 in V8 12.4); a missing property makes the megamorphic load search the
+ * receiver's descriptors and prototype chain (src/ic/accessor-assembler.cc:2840-2870 in
+ * 12.4). Measurement: docs/design/performance.md, "Read a target's listeners with one load".
+ */
+let changeListenersEmptied: ((target: EventTarget) => void) | null = null;
+
+/** Sets the hook that runs when a target's last `change` listener leaves. */
+export function setChangeListenersEmptiedHook(hook: (target: EventTarget) => void): void {
+  changeListenersEmptied = hook;
+}
 
 /**
  * EventTarget's listener table, keyed by a symbol rather than a private field.
@@ -788,7 +800,7 @@ export const listenerListEmptied = Symbol("listenerListEmptied");
  */
 export const EVENT_LISTENERS: unique symbol = Symbol("nativeDom.eventListeners");
 /**
- * A target whose listenerListEmptied hook needs itself, not a Proxy of it (MediaQueryList),
+ * A target whose emptied-list hook needs itself, not a Proxy of it (MediaQueryList),
  * keeps itself here. A Proxy of the target reads through to it, as it does to
  * EVENT_LISTENERS, so a list emptied through the Proxy, or by a signal after the Proxy was
  * collected, still reaches the target.
@@ -2400,9 +2412,11 @@ function deleteEmptyListenerList(
     table ??= target === undefined ? undefined : eventListenersFor(target);
     if (table && typeTableGet(table, type) === list) {
       typeTableDelete(table, type);
-      (target as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
-        listenerListEmptied
-      ]?.(type);
+      // Only `change` has a hook, so other types make no lookup on the target
+      // (changeListenersEmptied).
+      if (type === "change" && target !== undefined) {
+        changeListenersEmptied?.(target);
+      }
     }
   }
 }
