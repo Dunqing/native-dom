@@ -917,3 +917,6 @@ The user said: "no". It answers whether the worker brief gets a step to wait for
 
 ## 2026-12-15 ~17:58 UTC (user): ignore the transient test:consumer ETARGET
 The user said: "ignore it now." It answers whether to fix test:consumer's transient npm ETARGET (registry lag after @babel/helpers 7.29.20 was published at 15:27 UTC). The proposed fix, passing `--before=<24 h ago>` to the fixture's npm install in packages/bench/src/vitest-environment-consumer-smoke.ts, is not queued. If it recurs, rerun the job.
+
+## 2026-12-15 ~18:13 UTC (user): queue the element-name-case fix
+The user said: "Yes then". It answers "Should I queue it?" about t672's gap: native-dom loses the case of element names in non-HTML contexts (a created mixed-case non-HTML name serializes lowercase; a parsed lowercase `clippath` in an XML document reads back `clipPath`). It is queued as t677, started first (queue_order), to keep the qualified name exactly for createElementNS and XML parsing, as the DOM spec says.
