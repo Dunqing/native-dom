@@ -802,3 +802,7 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 ## 2026-12-15 ~13:40 UTC (r17, the coordinator's decision, not the user's)
 
 Reason: the realm gaps (t650, t651) are worth about 40% realmPool speed on LobeHub, so they go before t641/t644 instead of after the whole chain. t650 depends_on ["t647"] only (shares realm-*.ts with t647); t641 and t644 gain "t650" in depends_on (they overlap t650's packages/vitest realm files); queue_order puts t650 before t641 and t644. t651 depends_on [] and starts now: its first part is investigation (where the Rolldown rejection happens; the cause may be in Rolldown). Its brief says it runs in parallel with t647 and before t650 and must rebase and resolve conflicts on its side.
+
+## 2026-12-15 13:42 UTC (the user, relayed by r17)
+
+The coordinator asked: "Should I tell the monitor dashboard session to commit as you from now on, and should it also force-push a rewritten monitor main with the existing commits re-authored as you?" (59 of the last 60 monitor-native-dom main commits, including 0c99fb8, which landed the n8n known failures, are Claude/Claude.) The user answered: "Yes". The coordinator relayed it to the monitor dashboard session (session_018ogydZJuf3yLkN118byiQF), asking for a backup branch first and a reply with the old and new head SHAs. 0c99fb8 will change after the rewrite.
