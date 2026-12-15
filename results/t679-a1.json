@@ -1,0 +1,16 @@
+{
+  "task": "t679",
+  "status": "landed",
+  "finding": "audit",
+  "sha": null,
+  "measured_on": "19d4b60",
+  "wip_branch": "wip/perf-2-t679-release",
+  "draft_sha": "88120827",
+  "gate": "passed on 19d4b60: cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:unified:check, release:packages:check, release:packages:pack; release binding rebuilt",
+  "summary": "Not ready: (1) packages/vitest/README.md:143 still describes the old four-worker cap replaced by 1c9d82a (published doc, outside t679 files); (2) no completed green CI on a commit containing all changes (943376a/19d4b60 cancelled, 92a04782 queued); (3) t677 runtime change still running. No breaking changes since 0.0.11 (youngGeneration removal shipped in 0.0.11 with its migration note). Draft notes and 0.0.12 bump on wip/perf-2-t679-release. Details and the confirmation plan in results/t679-release.md.",
+  "gotchas": [
+    "d2bc6d24 (youngGeneration removal) is in 0.0.11, not after it.",
+    "The repo has no CHANGELOG; past GitHub releases list packages only.",
+    "pnpm release pushes main and both tags itself, so the wip bump is a preview."
+  ]
+}
