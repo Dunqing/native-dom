@@ -294,6 +294,7 @@ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime> 
   const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } =
     loaded ?? (await load());
   installRealmDOMException(context);
+  installRealmErrors(context);
   installRealmFinalization(context);
   installRealmDisposeSymbols(context);
   const global = contextGlobal(context);
@@ -601,6 +602,52 @@ function installRealmDOMException(context: Context): void {
     filename: "native-dom:realm-domexception"
   });
   (domExceptionScript.runInContext(context) as (host: unknown) => void)(globalThis.DOMException);
+}
+
+// The worker's errors pass the realm's `instanceof Error` (and TypeError, RangeError, ...), as
+// they do on threads, where there is one realm: Node built-ins, Vitest's module loader and
+// Node's DOMException throw the worker's errors, which `expect.any(Error)`, `toThrow(Error)`
+// and page code's `error instanceof Error` checks reject otherwise. One function on the realm's
+// Error, which its subclasses inherit; a class of the file's own that extends Error keeps
+// ordinary `instanceof`, since only the built-in constructors have a host counterpart.
+const errorNames = [
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "AggregateError",
+  "SuppressedError"
+] as const;
+const errorsSource = `(function (hosts) {
+  const ordinary = Function.prototype[Symbol.hasInstance];
+  const hostOf = new Map();
+  for (const name in hosts) {
+    const own = globalThis[name];
+    if (typeof own === "function" && typeof hosts[name] === "function" && own !== hosts[name])
+      hostOf.set(own, hosts[name]);
+  }
+  if (hostOf.size === 0) return;
+  const hasInstance = {
+    [Symbol.hasInstance](value) {
+      if (ordinary.call(this, value)) return true;
+      const host = hostOf.get(this);
+      return host !== undefined && ordinary.call(host, value);
+    }
+  }[Symbol.hasInstance];
+  Object.defineProperty(Error, Symbol.hasInstance, { configurable: true, value: hasInstance });
+})`;
+let errorsScript: Script | undefined;
+let hostErrors: Record<string, unknown> | undefined;
+
+function installRealmErrors(context: Context): void {
+  errorsScript ??= new Script(errorsSource, { filename: "native-dom:realm-errors" });
+  hostErrors ??= Object.fromEntries(
+    errorNames.map((name) => [name, (globalThis as Record<string, unknown>)[name]])
+  );
+  (errorsScript.runInContext(context) as (hosts: unknown) => void)(hostErrors);
 }
 
 export const contextGlobal = (context: Context) =>

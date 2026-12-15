@@ -106,7 +106,7 @@ A realm is a fresh JavaScript context with its own globals, modules and window. 
 Reusing workers can help when small files spend most of their time loading modules. It can also increase [peak memory](benchmarks.md#realm-mode). Two isolation differences matter when migrating a suite.
 
 - **Shared process state.** A change to `process.env`, a process listener or a Node built-in can reach another file in the same worker. Set `isolate: true` for a fresh process per file.
-- **Different constructors.** A `node:fs` error can fail `instanceof Error` inside a VM, even with `isolate: true`. Set `pool: "forks"` for ordinary Node constructors and leave isolation on for a fresh process per file.
+- **Different constructors.** Node's errors pass `instanceof Error` inside a VM, but an array or promise from a Node API, such as `fs.readdirSync()` or `fs.promises`, can fail `instanceof Array` or `expect.any(Promise)`, even with `isolate: true`. Set `pool: "forks"` for ordinary Node constructors and leave isolation on for a fresh process per file.
 
 If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning) identifies a file whose realm was still in memory at the check. A later collection may free it. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
 

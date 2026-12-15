@@ -39,7 +39,7 @@ it("rejects fetch with its own realm's TypeError, as Chromium does", async () =>
     () => undefined,
     (caught) => caught
   );
-  expect(error).toBeInstanceOf(TypeError);
+  expect(Object.getPrototypeOf(error)).toBe(TypeError.prototype);
   expect(error).toBeInstanceOf(Error);
   expect(error.cause).toBeDefined();
 });

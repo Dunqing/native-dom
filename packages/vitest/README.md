@@ -136,7 +136,7 @@ Outside browser mode, files using Vitest's built-in `node` environment, includin
 **File isolation.** Files in one fork share `process.env`, process listeners (except a finished file's `uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection` and `rejectionHandled` listeners, which its teardown removes), the working directory, Node built-ins and native addons. Worker-scoped fixtures run and tear down once per file.
 
 - If a file changes shared state, restore it after the test or set `isolate: true` to start a new process per file.
-- If an error from `node:fs` fails `instanceof Error`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different `Error` constructors in VM pools.
+- If an array or promise from a Node API fails `instanceof`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different constructors in VM pools. Node's errors pass the test's `instanceof Error` there.
 
 Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, run the file alone. Await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the affected test. An unresolved top-level await can keep that wait pending until the test times out.
 

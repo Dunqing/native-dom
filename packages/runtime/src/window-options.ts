@@ -331,9 +331,10 @@ export function createRequestConstructor(location: { href: string }): typeof glo
       return requestSignals.get(this) ?? super.signal;
     }
 
+    // Undici's clone() makes a plain Undici Request; Chromium's is the window's Request.
     override clone(): Request {
       const source = requestSignals.get(this);
-      if (!source) return super.clone();
+      if (!source) return Object.setPrototypeOf(super.clone(), NativeDOMRequest.prototype);
       // Undici 6/7 use this.signal to link the clone's internal controller.
       // Keep that link on the private signal as for new Request(request).
       requestSignals.delete(this);
@@ -388,10 +389,12 @@ function inRealm(result: Promise<Response>): Promise<Response> {
 // fails in page code (n8n's streamRequest asserts it). Chromium rejects with the page's
 // TypeError, so fetch's own errors are rethrown as this realm's, keeping message, cause, stack
 // and enumerable own properties (a `code`). Other values, such as an abort signal's reason,
-// keep their identity.
+// keep their identity. The ordinary check, since a realm's Error also counts the worker's
+// errors as instances (packages/vitest's realm.ts).
+const ordinaryInstanceOf = Function.prototype[Symbol.hasInstance];
 function rethrowInRealm(error: unknown): never {
   if (
-    !(error instanceof Error) &&
+    !ordinaryInstanceOf.call(Error, error) &&
     typeof error === "object" &&
     error !== null &&
     Object.prototype.toString.call(error) === "[object Error]" &&
