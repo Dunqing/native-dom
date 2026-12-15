@@ -15,6 +15,6 @@
   "wip_branch": "wip/perf-2-t638",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "sha": "5b659c59"
 }

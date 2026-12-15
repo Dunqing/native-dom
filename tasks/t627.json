@@ -17,7 +17,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "landed_sha": "8df1a4a3 (00717fa7 before t631 re-author)",
   "sha": "8df1a4a3"
 }
