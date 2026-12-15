@@ -1,0 +1,13 @@
+{
+  "task": "t647",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "49f91e9",
+  "gate": "pass: cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, on 49f91e9 after rebase onto 537cb88 (no native-core/config paths touched)",
+  "summary": "Reverted t634's undo sweep (1211a96): realm-undo.ts removed, environment.ts/realm-host-handles.ts back to t627's process error-listener cleanup (8df1a4a kept), README/diagnostics/realm-mode text on the sweep and the exit/beforeExit note removed; Request AbortSignal.any note from 179e5f4 kept. Kept the eager installRejectionHook() at realm setup (review finding: lazy install lets signal-exit's restore drop native-dom's process.emit wrapper). Leak corpus kept, now asserting the exact retained set without the sweep: graceful-fs round 0, signal-exit-3/4 and process-events both rounds, worker-global round 1 stay until worker retirement; none, emscripten, message-port, abort-timeout, host-subclasses are collected. Decision and reasons (t639 no gain, flake, user-side leaks not absorbed, detector reports them) recorded in docs/design/realm-mode.md. Flake check: realm*.test.ts (vp test run src/node/realm) 0/40 at 4 concurrent, on the final code.",
+  "gotchas": [
+    "Without the sweep, a retained realm's process listener that reads the window (e.g. process.on('message', () => document)) throws after teardown and kills the fork (exit 1); corpus patterns that stay retained use no-op hooks for that reason. Relevant to t644's detector.",
+    "Known gaps (review nits): no test that a returned promise's rejection still reaches the window after a dependency wraps and restores process.emit; track() still calls installRejectionHook() as a no-op fallback; releaseProcessListeners (t627) calls removeListener while a finished realm's own 'removeListener' listeners are attached, so their code runs (pre-existing); t627's error-listener test doesn't assert install() added listeners."
+  ],
+  "wip_branch": "wip/perf-2-t647"
+}
