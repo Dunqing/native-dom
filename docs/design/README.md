@@ -11,12 +11,12 @@
 ## Test runners
 
 - [Vitest integration](vitest-integration.md): what native-dom sets, recommends and leaves to Vitest or Node, browser mode, and running files in one worker.
-- [Realm mode](realm-mode.md) covers file isolation, worker reuse, memory limits and V8 hints.
+- [Realm mode](realm-mode.md): file isolation, worker reuse, memory limits and V8 hints.
 - [Browser profiles](browser-profiles.md): the `browser` option, its phases, and keeping Chromium-specific behavior labeled.
 
 ## Runtime
 
-- [Writing fast runtime code](performance.md): hot-path rules, per-window setup, code caching, garbage collection and how to measure.
+- [Writing fast runtime code](performance.md): hot-path rules, per-window setup, code caching, runtime load, garbage collection, the native binding and what was measured and not done.
 - [Node storage and lifetime](memory.md): the native node record, the link mirror, when removed nodes are freed, pins, and native memory reported to V8.
 - [Internal state](internal-state.md): the runtime reads internal state, not properties pages can shadow or replace.
 - [Custom elements](custom-elements.md): reactions per operation, the definition kept on the element, candidate walks and template contents.

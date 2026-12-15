@@ -22,7 +22,7 @@ The runtime implements every interface in TypeScript: wrappers, attributes as ID
 
 The runtime sends whole operations to Rust. One native call handles an `innerHTML` assignment, a `querySelectorAll()` search, an `outerHTML` read or a computed style lookup.
 
-A napi call costs about 50 ns before it does any work. The runtime reads tree links and held-node marks directly from shared typed arrays, receives fixed-size results in a shared buffer and batches related reads. See [Writing fast runtime code](performance.md).
+A napi call costs about 50 ns before it does any work. The runtime reads tree links, per-node flags, held-node marks and document-wide status words directly from shared typed arrays, receives fixed-size results in a shared buffer and batches related reads. See [Writing fast runtime code](performance.md).
 
 On Nuxt UI and Ariakit (70eefa3), Rust accounted for 1.1% and 3.2% of worker CPU. Most of native-dom's cost came from the runtime's JavaScript and V8 compilation in each worker.
 
@@ -32,7 +32,7 @@ The DOM Standard and Chromium 158 decide behavior. Where browsers differ, native
 
 ### Node store and link mirror
 
-Each document has its own `DocumentStore`: an arena of 80-byte node records, with names as atoms, short strings inline, and id, class and tag indexes. The tree links are stored again in a link mirror, chunks of `u32` links the runtime reads as `Uint32Array`s, so `parentNode` and its siblings cost a typed-array read. The store frees removed subtrees once no wrapper, pin, range or iterator reaches them, and reports its native memory to V8 so collections come as it grows. Layout, lifetime and the reasoning: [Node storage and lifetime](memory.md).
+Each document has its own `DocumentStore`: an arena of 80-byte node records, with names as atoms, short strings inline, and id, class and tag indexes. The tree links are stored again in a link mirror, chunks of `u32` links, child counts and node flags the runtime reads as `Uint32Array`s, so `parentNode` and its siblings cost a typed-array read. The store frees removed subtrees once no wrapper, pin, range or iterator reaches them, and reports its native memory to V8 so collections come as it grows. Layout, lifetime and the reasoning: [Node storage and lifetime](memory.md).
 
 ### Style
 
