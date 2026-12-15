@@ -232,6 +232,27 @@ describe("single-node selector caches", () => {
       }
     }
   });
+
+  it("keep matches() results apart between documents", () => {
+    const window = new Window('<div class="a"></div>');
+    const parser = new window.DOMParser();
+    const first = parser.parseFromString('<div class="b"></div>', "text/html");
+    const second = parser.parseFromString('<div class="a"></div>', "text/html");
+    const own = window.document.querySelector("div")!;
+    const firstDiv = first.querySelector("div")!;
+    const secondDiv = second.querySelector("div")!;
+    // The documents share one table, and their divs can have the same node id.
+    expect(own.matches(".a")).toBe(true);
+    expect(firstDiv.matches(".a")).toBe(false);
+    expect(secondDiv.matches(".a")).toBe(true);
+    expect(own.matches(".a")).toBe(true);
+    firstDiv.className = "a";
+    expect(firstDiv.matches(".a")).toBe(true);
+    secondDiv.className = "b";
+    expect(secondDiv.matches(".a")).toBe(false);
+    expect(firstDiv.matches(".a")).toBe(true);
+    expect(own.matches(".a")).toBe(true);
+  });
 });
 
 describe("element name case", () => {

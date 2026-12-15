@@ -44,58 +44,72 @@ export class SelectorResultCache<T> {
 
 const MATCH_SLOTS = 2048;
 
+// One table for every document's cache, allocated on the first `matches()`. A table per
+// document cost about 70 µs to allocate and 43 KB to keep, which documents that parsers make
+// for a few `matches()` calls paid each time (ProseMirror parses content through DOMParser).
+let matchStamps: Uint32Array | null = null;
+let matchIds: Float64Array | null = null;
+let matchSelectors: string[] = [];
+let matchResults: Uint8Array | null = null;
+// Every cache's version gets a generation of its own, so slots of other documents and of older
+// versions never match. When the counter wraps, the stamps are cleared and every cache takes
+// a new generation at its next store.
+let lastMatchGeneration = 0;
+let matchGenerationEpoch = 0;
+
 /**
  * Results of `matches()`, valid for one mutation version, in a fixed table indexed by the
  * compiled selector's handle and the node id. A lookup or store allocates nothing, and a new
- * version invalidates every slot by bumping a generation instead of rebuilding maps:
- * testing-library's role queries match each element against about a hundred selectors, so
- * most results are stored once and never read, and the per-selector maps of
- * `SelectorResultCache` cost as much as the native match. A collision overwrites the older
- * result. Each slot keeps its selector, since an evicted selector's handle can be reused.
+ * version invalidates the document's slots by taking a new generation instead of rebuilding
+ * maps: testing-library's role queries match each element against about a hundred selectors,
+ * so most results are stored once and never read, and the per-selector maps of
+ * `SelectorResultCache` cost as much as the native match. Documents share the table. A
+ * collision overwrites the older result. Each slot keeps its selector, since an evicted
+ * selector's handle can be reused.
  */
 export class SelectorMatchCache {
   #version = -1;
   #generation = 0;
-  #stamps: Uint32Array | null = null;
-  #ids: Float64Array | null = null;
-  #selectors: string[] = [];
-  #results: Uint8Array | null = null;
+  #epoch = -1;
 
   /** The result stored for `selector` (compiled to `handle`) and `id` at `version`, or undefined. */
   get(version: number, handle: number, selector: string, id: NodeId): boolean | undefined {
-    const stamps = this.#stamps;
-    if (version !== this.#version || stamps === null) {
+    const stamps = matchStamps;
+    if (version !== this.#version || this.#epoch !== matchGenerationEpoch || stamps === null) {
       return undefined;
     }
     const slot = matchSlot(handle, id);
     return stamps[slot] === this.#generation &&
-      this.#ids![slot] === id &&
-      this.#selectors[slot] === selector
-      ? this.#results![slot] === 1
+      matchIds![slot] === id &&
+      matchSelectors[slot] === selector
+      ? matchResults![slot] === 1
       : undefined;
   }
 
   set(version: number, handle: number, selector: string, id: NodeId, result: boolean): void {
-    let stamps = this.#stamps;
+    let stamps = matchStamps;
     if (stamps === null) {
-      // Allocated on first use: most documents never call matches().
-      stamps = this.#stamps = new Uint32Array(MATCH_SLOTS);
-      this.#ids = new Float64Array(MATCH_SLOTS);
-      this.#selectors = Array.from({ length: MATCH_SLOTS }, () => "");
-      this.#results = new Uint8Array(MATCH_SLOTS);
+      // Allocated on first use: most processes that never call matches() skip it.
+      stamps = matchStamps = new Uint32Array(MATCH_SLOTS);
+      matchIds = new Float64Array(MATCH_SLOTS);
+      matchSelectors = new Array<string>(MATCH_SLOTS).fill("");
+      matchResults = new Uint8Array(MATCH_SLOTS);
     }
-    if (version !== this.#version) {
-      this.#version = version;
-      if (++this.#generation === 0xffffffff) {
+    if (version !== this.#version || this.#epoch !== matchGenerationEpoch) {
+      if (++lastMatchGeneration === 0xffffffff) {
         stamps.fill(0);
-        this.#generation = 1;
+        lastMatchGeneration = 1;
+        matchGenerationEpoch++;
       }
+      this.#version = version;
+      this.#generation = lastMatchGeneration;
+      this.#epoch = matchGenerationEpoch;
     }
     const slot = matchSlot(handle, id);
     stamps[slot] = this.#generation;
-    this.#ids![slot] = id;
-    this.#selectors[slot] = selector;
-    this.#results![slot] = result ? 1 : 0;
+    matchIds![slot] = id;
+    matchSelectors[slot] = selector;
+    matchResults![slot] = result ? 1 : 0;
   }
 
   clear(): void {
