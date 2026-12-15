@@ -1,0 +1,11 @@
+{
+  "status": "landed",
+  "sha": "cde837f40da84a7fa8cf2fe4eda2c1daf49a6840",
+  "gate": "pnpm -w fmt and pnpm -w docs:links pass; pnpm -w compat:happy-dom:upstream after pnpm -w build: files 211, tests 5463, pass 5066, expected-fail 397, 0 unexpected (cde837f).",
+  "summary": "(a) packages/vitest/README.md worker sentence now states t652's implicit limit and links realm-mode.md#worker-count; no other README/doc still claims the old cap (benchmarks.md and realm-mode.md mention it as history). (b) Of the two connectNode knownGaps entries, 'Copies all properties from the unknown element to the new instance.' passes on main and was removed; 'Waits for a custom element to be defined...' still fails for its stated reason (PropertySymbol.callbacks undefined) and stays. (c) performance.md gains numbers from the commit messages/board results: ab19dc4 (computed reads 135-139 -> 64-68 ms, inline edits ~-6%), fd5a32e (style/layout probes 1318->1270, 2200->1878 JS B/op), e38369e (VS Code native memory 94.7 -> 91.0 MiB), 781907a (32,000 appends 9.6 s -> 85 ms, ~110 B extra per rule). t679 session notified.",
+  "gotchas": "compat:happy-dom:upstream fails every file (0 pass) until pnpm -w build has run in a fresh container.",
+  "wip_branch": "wip/perf-2-t681",
+  "question": null,
+  "plan": null,
+  "finding": null
+}
