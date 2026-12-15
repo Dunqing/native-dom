@@ -1,20 +1,20 @@
 {
- "id": "t635",
- "title": "Triage 11 new directus/n8n failures before 0.0.11",
- "depends_on": [],
- "files": [
-  "packages/runtime/",
-  "packages/native-core/",
-  "packages/vitest/"
- ],
- "brief": "Source: monitor-native-dom Compatibility run https://github.com/Dunqing/monitor-native-dom/actions/runs/49491355551 on native-dom 131a8ea0 (same tree as c03644fe after the re-author; main is now 8df1a4a3 or later). Output was redacted (BENCHMARK_REDACT_OUTPUT=1), so only names exist. Failing on native-dom, not in monitor's known failures:\ndirectus: src/components/v-progress-circular.test.ts > Mount component; src/components/v-workspace-tile.test.ts > Mount component; src/components/v-select/v-select.test.ts > should hide items not matching search value > object items, and > string items; src/interfaces/input-rich-text-html/inline-styles.test.ts > keepInlineStyles on: style attribute > link survives round-trip unchanged; src/interfaces/input-rich-text-html/round-trip.test.ts > round-trip: div with inline content becomes a paragraph > keeps dir and alignment; and > legacy attributes > works together with inline styles.\nn8n: src/features/ndv/parameters/components/MultipleParameter.test.ts > should render correctly; .../canvas/components/elements/background/CanvasBackground.test.ts > should render the background with the correct gap; .../nodes/render-types/CanvasNodeStickyNote.test.ts > should render node correctly; .../handles/render-types/parts/CanvasHandlePlus.test.ts > should render with default props.\nStep 1: get the real error messages fast: run just these files locally with monitor-native-dom's harness (its docs/harness.md; attach Dunqing/monitor-native-dom with add_repo push), or dispatch Compatibility with only suite:directus,suite:n8n and redaction off if the workflow allows (gh api only; see AGENTS.md). Never time anything.\nStep 2: for each, find whether it is a regression and from which commit: compare native-dom at run #11's a3a93b09 (check whether these tests failed in run #11, monitor run 49435621420) and today's commits: ed97fed8, 4014143d, a0aad38d (t626), 13f89741/008d0224/3349a41b (t628 trusted events, :-webkit-autofill), d2bc6d24 (t630), 4d9d2cce/34675852 (outside WPT commits), and everything between a3a93b09 and c03644fe. Bisect the files locally.\nStep 3: fix each native-dom regression (regression test, AGENTS.md gate, /code-review, WPT folders it touches) and land on main; for each that matches Chromium (check in Playwright Chromium), do not change native-dom: write the exact known-failure entries (reason text) in the result for the monitor dashboard session to add; for test-environment quirks, explain.\nReport: per test: cause, commit that introduced it, fixed SHA or Chromium-match evidence. 0.0.11 is held on this. Report \"t635 landed <sha>\" (or blocked with the plan) to the coordinator.\nFiles: whatever the cause needs in packages/runtime / packages/native-core / packages/vitest; t627 (measuring only), t629 (research) and t634 (packages/vitest realm teardown files) are running: rebase before landing.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `%ae` (never type the email), stage paths explicitly, check %an/%cn before pushing, no attribution lines.",
- "model": "opus",
- "effort": null,
- "status": "landed",
- "session": "session_018ogydYpY6S2t1qmRB8nYbQ",
- "attempts": 1,
- "wip_branch": null,
- "approval": null,
- "blocked_by": null,
- "archived": false
+  "id": "t635",
+  "title": "Triage 11 new directus/n8n failures before 0.0.11",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/",
+    "packages/native-core/",
+    "packages/vitest/"
+  ],
+  "brief": "Source: monitor-native-dom Compatibility run https://github.com/Dunqing/monitor-native-dom/actions/runs/49491355551 on native-dom 131a8ea0 (same tree as c03644fe after the re-author; main is now 8df1a4a3 or later). Output was redacted (BENCHMARK_REDACT_OUTPUT=1), so only names exist. Failing on native-dom, not in monitor's known failures:\ndirectus: src/components/v-progress-circular.test.ts > Mount component; src/components/v-workspace-tile.test.ts > Mount component; src/components/v-select/v-select.test.ts > should hide items not matching search value > object items, and > string items; src/interfaces/input-rich-text-html/inline-styles.test.ts > keepInlineStyles on: style attribute > link survives round-trip unchanged; src/interfaces/input-rich-text-html/round-trip.test.ts > round-trip: div with inline content becomes a paragraph > keeps dir and alignment; and > legacy attributes > works together with inline styles.\nn8n: src/features/ndv/parameters/components/MultipleParameter.test.ts > should render correctly; .../canvas/components/elements/background/CanvasBackground.test.ts > should render the background with the correct gap; .../nodes/render-types/CanvasNodeStickyNote.test.ts > should render node correctly; .../handles/render-types/parts/CanvasHandlePlus.test.ts > should render with default props.\nStep 1: get the real error messages fast: run just these files locally with monitor-native-dom's harness (its docs/harness.md; attach Dunqing/monitor-native-dom with add_repo push), or dispatch Compatibility with only suite:directus,suite:n8n and redaction off if the workflow allows (gh api only; see AGENTS.md). Never time anything.\nStep 2: for each, find whether it is a regression and from which commit: compare native-dom at run #11's a3a93b09 (check whether these tests failed in run #11, monitor run 49435621420) and today's commits: ed97fed8, 4014143d, a0aad38d (t626), 13f89741/008d0224/3349a41b (t628 trusted events, :-webkit-autofill), d2bc6d24 (t630), 4d9d2cce/34675852 (outside WPT commits), and everything between a3a93b09 and c03644fe. Bisect the files locally.\nStep 3: fix each native-dom regression (regression test, AGENTS.md gate, /code-review, WPT folders it touches) and land on main; for each that matches Chromium (check in Playwright Chromium), do not change native-dom: write the exact known-failure entries (reason text) in the result for the monitor dashboard session to add; for test-environment quirks, explain.\nReport: per test: cause, commit that introduced it, fixed SHA or Chromium-match evidence. 0.0.11 is held on this. Report \"t635 landed <sha>\" (or blocked with the plan) to the coordinator.\nFiles: whatever the cause needs in packages/runtime / packages/native-core / packages/vitest; t627 (measuring only), t629 (research) and t634 (packages/vitest realm teardown files) are running: rebase before landing.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `%ae` (never type the email), stage paths explicitly, check %an/%cn before pushing, no attribution lines.",
+  "model": "opus",
+  "effort": null,
+  "status": "landed",
+  "session": "session_018ogydYpY6S2t1qmRB8nYbQ",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": true
 }
