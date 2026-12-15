@@ -849,3 +849,6 @@ Question (t658, results/t658-a1.json): keep the Chromium 160 form of the specifi
 
 ## 2026-12-15 ~14:56 UTC (the user): hold open issues
 Question: the coordinator asked whether t655 should open a Vitest issue (A) or a PR (B). The user answered: "hold open issues". Read as: open no Vitest issues for now; t655's Vitest issue stays unopened until the user lifts the hold.
+
+## 2026-12-15 (UTC, the user): make users aware of the happy-dom/jsdom docblock limit
+Question (t660, progress.md ~15:00 UTC): realm-only LobeHub failures come from per-file `@vitest-environment happy-dom` docblocks running in a VM realm; should realmPool send them to a non-VM worker like node? The user answered: "can we let user aware of this?" Read as: realmPool keeps running happy-dom/jsdom docblock files in the realm (no rerouting) and makes the user aware: a clear one-time warning naming the files, plus docs. Added t661 (depends_on t652, which owns realm-pool.ts).
