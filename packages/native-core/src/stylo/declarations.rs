@@ -332,17 +332,6 @@ fn rewrite_declarations(
     }
 }
 
-/// Chromium 160 omits the keyword transparent from the last background layer.
-/// An empty layer still needs an image token.
-fn chromium_background(value: &str) -> Option<String> {
-    let rest = value.strip_suffix("transparent")?;
-    if rest.is_empty() || rest.ends_with(", ") {
-        Some(format!("{rest}none"))
-    } else {
-        rest.strip_suffix(' ').map(str::to_owned)
-    }
-}
-
 /// The start and end side shorthands of `border-block` or `border-inline`.
 fn border_sides(shorthand: ShorthandId) -> [ShorthandId; 2] {
     if shorthand == ShorthandId::BorderBlock {
@@ -803,7 +792,7 @@ impl Declarations {
                 }
                 Some(format!(
                     "background: {}{priority}",
-                    chromium_background(value)?
+                    self.chromium_background(value)?
                 ))
             });
         }
@@ -927,6 +916,24 @@ impl Declarations {
             .strip_suffix(" currentcolor")
             .filter(|style| !style.is_empty())
             .map(str::to_owned)
+    }
+
+    /// Chromium 160 omits the keyword transparent from the last background layer.
+    /// A pending substitution must keep its original tokens until the cascade
+    /// resolves it. Dropping a color can make an invalid substitution valid.
+    fn chromium_background(&self, value: &str) -> Option<String> {
+        let rest = value.strip_suffix("transparent")?;
+        let (PropertyDeclaration::BackgroundColor(_), _) = self
+            .block()
+            .get(PropertyDeclarationId::Longhand(LonghandId::BackgroundColor))?
+        else {
+            return None;
+        };
+        if rest.is_empty() || rest.ends_with(", ") {
+            Some(format!("{rest}none"))
+        } else {
+            rest.strip_suffix(' ').map(str::to_owned)
+        }
     }
 
     /// The `outline` shorthand as Chromium serializes it: the components the source gave
@@ -1118,7 +1125,7 @@ impl Declarations {
         }
         match non_custom.as_shorthand() {
             Some(ShorthandId::Background) if super::profile::is_chromium() => {
-                chromium_background(&value).unwrap_or(value)
+                self.chromium_background(&value).unwrap_or(value)
             }
             Some(ShorthandId::Animation) => self.chromium_animation().unwrap_or(value),
             Some(ShorthandId::Outline) => self.chromium_outline().unwrap_or(value),

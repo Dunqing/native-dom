@@ -33,6 +33,20 @@ it("serializes specified and computed backgrounds like Chromium 160", () => {
   window.close();
 });
 
+it("keeps pending background substitutions intact until var() resolves", () => {
+  const window = new Window();
+  const element = window.document.body.appendChild(window.document.createElement("div"));
+  const { style } = element;
+  style.cssText = "--bg: red; background: var(--bg) transparent !important";
+  expect(style.background).toBe("var(--bg) transparent");
+  expect(style.cssText).toBe("--bg: red; background: var(--bg) transparent !important;");
+  // Two colors after substitution invalidate the entire declaration.
+  expect(window.getComputedStyle(element).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  style.setProperty("--bg", "no-repeat");
+  expect(window.getComputedStyle(element).getPropertyValue("background-repeat")).toBe("no-repeat");
+  window.close();
+});
+
 it("supports inline style and getComputedStyle basics", () => {
   const window = new Window();
   const element = window.document.createElement("button");
