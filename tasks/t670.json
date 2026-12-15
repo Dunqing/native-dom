@@ -1,0 +1,20 @@
+{
+  "id": "t670",
+  "title": "fix t669's transition_id findings 1-2 and WPT summary finding 4",
+  "depends_on": [],
+  "files": [
+    "packages/native-core/src/stylo/css_animations.rs",
+    "packages/runtime/src/animations.ts (and other transition-related runtime files) and their tests",
+    "packages/bench/src/wpt/summary.ts and its test"
+  ],
+  "brief": "From the user's request (2026-12-15 UTC) after t669's review: \"fix in that session it self\". Reading (coordinator): fix t669's findings 1, 2 and 4 in the t669 session (results/t669-findings.md); finding 3 (history.length, history.ts:104) stays until checked in Chromium.\n\nFindings 1-2 (198161f, packages/native-core/src/stylo/css_animations.rs:128): two same-property transitions listed in one call share a transition_id and merge into one CSSTransition; a replacing transition reuses the old id (and CSSTransition object) when listed before TransitionRun's forget. Give each transition its own id and fix the runtime side (animations.ts) accordingly; add regression tests. Finding 4 (4d9d2cc, packages/bench/src/wpt/summary.ts): dropped subtests; fix with a test.\n\nNote: t668 (WPT long timeout) owns packages/bench/src/wpt/ run.ts and worker.ts; summary.ts is separate. Both sessions rebase on the latest main before landing.\n\nGate: AGENTS.md gate + native-core checks (touches packages/native-core) + /code-review medium on the diff + WPT css/css-transitions via wpt.yml (gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> -f folders=css/css-transitions); report the run link and commit. Land on main.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": "session_018ogydYkp7awvdvAShHfH3X",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

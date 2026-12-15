@@ -885,3 +885,6 @@ After t667's negative finding (7006750: the NodeList Proxy cost has no safe fix;
 
 ## 2026-12-15 (UTC, user): code review of today's commits
 The user said: "need to start a session to run /code-review skill for today's commits so far". Reading (coordinator): "today" is the user's Singapore day (UTC+8), so the range is native-dom main f66428b7..cd8b2b4c (89 commits since 2026-12-14T16:00Z, 329 files, +13301/-27555; head pinned because workers keep landing). Queued as t669 (review only, medium effort, no fixes, no posting).
+
+## 2026-12-15 (UTC, user): fix t669's findings in its own session
+The user said: "fix in that session it self". Reading (coordinator): fix findings 1, 2 (198161f css_animations.rs transition_id) and 4 (4d9d2cc summary.ts dropped subtests) in the t669 session, as t670 (same session, session_018ogydYkp7awvdvAShHfH3X, so t669 is not archived); finding 3 (history.length, history.ts:104) stays until checked in Chromium.
