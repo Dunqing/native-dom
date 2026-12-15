@@ -1,0 +1,14 @@
+{
+  "task": "t658",
+  "status": "blocked",
+  "sha": null,
+  "gate": "not run (no code change)",
+  "summary": "Not a native-dom bug against current Chromium: d4d8f1d75 ('Serialize background layers like Chromium 160') deliberately follows Chromium's new serializer. Chromium main's StylePropertySerializer::GetLayeredShorthandValue (style_property_serializer.cc, fetched 2026-12-15) now omits every background component equal to its longhand's initial value and emits 'none' for an all-initial layer, so `background: transparent` reads 'none' there, as in native-dom. Chromium 158 (Playwright 158.0.8127.88, the only one here, and LobeHub's) keeps the specified components: 'transparent', 'none transparent' for 'transparent none', 'none red' for 'red none', 'repeat transparent', '0px 0px transparent', 'none, transparent', 'url(\"a.png\"), transparent'. native-dom (main 64e996e, release binding) gives 'none', 'none', 'red', 'none', 'repeat'->'none', '0px 0px', 'none, none', 'url(\"a.png\"), none' respectively: consistently the 160 rule. Explicit rgba(0, 0, 0, 0), 'initial', var() cases and 'transparent, transparent' (invalid, '') agree with 158. getComputedStyle(el).background matches Chromium 158 in all 21 probed cases, so t623's Mantine result is unaffected either way.",
+  "question": "native-dom's docs (docs/design/architecture.md) name Chromium 158 as the reference, but d4d8f1d75 serializes the specified background shorthand like Chromium 160 (initial components omitted). Keep the Chromium 160 form (recommended: it is where Chromium is going and nothing in LobeHub fails; no code change, record it as a Chromium 160 match in docs/design and note the 158 difference in the migration notes), or switch the specified shorthand back to Chromium 158's form (keep the components the source gave; a Stylo-side change in declarations.rs chromium_background plus the implicit-longhand tracking, with d4d8f1d's test updated)?",
+  "finding": "negative",
+  "gotchas": [
+    "Only Chromium 158 is installed in the container; Chromium 160 behavior was confirmed from Chromium's source (style_property_serializer.cc on main, the 'Every component was omitted for holding its initial value' branch), not run.",
+    "Chromium 158 also keeps non-color initial components ('repeat transparent', 'none red'), so a 158 match is broader than the transparent keyword."
+  ],
+  "wip_branch": null
+}
