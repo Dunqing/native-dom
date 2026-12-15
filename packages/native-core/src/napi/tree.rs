@@ -6,7 +6,7 @@ use napi_derive::napi;
 
 use crate::document::{DocumentStore, StoreError};
 use crate::napi_helpers::{
-    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, StrArg,
+    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, JsStr, JsString, StrArg,
 };
 use crate::node::{ElementNamespace, NodeId, NodeKind};
 use crate::parser::{
@@ -719,17 +719,21 @@ impl NativeDocument {
         self.store.may_have_event_handler_attributes()
     }
 
-    #[napi]
+    #[napi(ts_return_type = "string | null")]
     pub fn get_attribute(
         &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] name: StrArg,
-    ) -> Result<Option<&str>> {
+    ) -> Result<Option<JsStr<'_>>> {
         let id = decode_node_id(element_id)?;
         if &*name == "style" {
             self.store.observe_style_attribute(id);
         }
-        self.store.attribute(id, &name).map_err(to_napi_error)
+        Ok(self
+            .store
+            .attribute(id, &name)
+            .map_err(to_napi_error)?
+            .map(JsStr))
     }
 
     /// Whether the element has the attribute, without making its value a string.
@@ -765,8 +769,8 @@ impl NativeDocument {
     /// `attributeNames` returns costs a JavaScript string and slot per name. A live
     /// NamedNodeMap compares it with the names it was filled from to tell whether a
     /// mutation elsewhere in the document left this element's attributes alone.
-    #[napi]
-    pub fn attribute_names_key(&mut self, element_id: i64) -> Result<String> {
+    #[napi(ts_return_type = "string")]
+    pub fn attribute_names_key(&mut self, element_id: i64) -> Result<JsString> {
         let id = decode_node_id(element_id)?;
         self.store.observe_style_attribute(id);
         let mut key = String::new();
@@ -781,7 +785,7 @@ impl NativeDocument {
             }
             key.push_str(name);
         }
-        Ok(key)
+        Ok(JsString(key))
     }
 
     #[napi]
@@ -826,18 +830,22 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    #[napi]
-    pub fn serialize_node(&mut self, node_id: i64) -> Result<String> {
+    #[napi(ts_return_type = "string")]
+    pub fn serialize_node(&mut self, node_id: i64) -> Result<JsString> {
         let id = decode_node_id(node_id)?;
         self.store.observe_style_attributes_in(id, true);
-        serialize_node(&self.store, id).map_err(to_napi_error)
+        serialize_node(&self.store, id)
+            .map(JsString)
+            .map_err(to_napi_error)
     }
 
-    #[napi]
-    pub fn serialize_children(&mut self, node_id: i64) -> Result<String> {
+    #[napi(ts_return_type = "string")]
+    pub fn serialize_children(&mut self, node_id: i64) -> Result<JsString> {
         let id = decode_node_id(node_id)?;
         self.store.observe_style_attributes_in(id, false);
-        serialize_children(&self.store, id).map_err(to_napi_error)
+        serialize_children(&self.store, id)
+            .map(JsString)
+            .map_err(to_napi_error)
     }
 
     /// Records that an inline style write created `element_id`'s `"style"` attribute
@@ -858,9 +866,11 @@ impl NativeDocument {
         Ok(self.store.children_stamp(id) as f64)
     }
 
-    #[napi]
-    pub fn text_content(&self, node_id: i64) -> Result<String> {
-        text_content(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    #[napi(ts_return_type = "string")]
+    pub fn text_content(&self, node_id: i64) -> Result<JsString> {
+        text_content(&self.store, decode_node_id(node_id)?)
+            .map(JsString)
+            .map_err(to_napi_error)
     }
 }
 

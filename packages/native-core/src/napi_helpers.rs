@@ -3,7 +3,7 @@ use napi::bindgen_prelude::{
     Error as NapiError, FromNapiValue, Result, Status, ToNapiValue, TypeName, ValidateNapiValue,
 };
 use napi::{sys, ValueType};
-use std::{marker::PhantomData, ptr};
+use std::{marker::PhantomData, mem::MaybeUninit, ptr};
 
 /// A JavaScript `Float64Array` that receives node ids during one synchronous call.
 ///
@@ -132,8 +132,11 @@ const STR_ARG_INLINE: usize = 256;
 /// form is longer than the buffer. `String` arguments always allocate (and read the string
 /// twice: once for its length); this reads a short string with one N-API call and no
 /// allocation. Lone surrogates become U+FFFD, as with `String`.
+///
+/// The buffer is left uninitialized: zeroing its 256 bytes on every argument cost 5-20 ns
+/// per string argument (about 5% of a one-string call), and N-API writes the bytes read.
 pub struct StrArg {
-    inline: [u8; STR_ARG_INLINE],
+    inline: MaybeUninit<[u8; STR_ARG_INLINE]>,
     len: usize,
     heap: Option<String>,
 }
@@ -142,8 +145,13 @@ impl StrArg {
     pub(crate) fn as_str(&self) -> &str {
         match &self.heap {
             Some(heap) => heap,
-            // SAFETY: N-API wrote `len` bytes of UTF-8 into `inline`.
-            None => unsafe { std::str::from_utf8_unchecked(&self.inline[..self.len]) },
+            // SAFETY: N-API wrote `len` bytes of UTF-8 into the start of `inline`.
+            None => unsafe {
+                std::str::from_utf8_unchecked(std::slice::from_raw_parts(
+                    self.inline.as_ptr().cast::<u8>(),
+                    self.len,
+                ))
+            },
         }
     }
 }
@@ -165,7 +173,7 @@ impl AsRef<str> for StrArg {
 impl FromNapiValue for StrArg {
     unsafe fn from_napi_value(env: sys::napi_env, value: sys::napi_value) -> Result<Self> {
         let mut arg = Self {
-            inline: [0; STR_ARG_INLINE],
+            inline: MaybeUninit::uninit(),
             len: 0,
             heap: None,
         };
@@ -295,12 +303,92 @@ impl StrRet {
 
 impl ToNapiValue for StrRet {
     unsafe fn to_napi_value(env: sys::napi_env, value: Self) -> Result<sys::napi_value> {
-        // SAFETY: forwards to the `&str` conversion during the same call.
-        unsafe { <&str as ToNapiValue>::to_napi_value(env, value.as_str()) }
+        // SAFETY: `env` is the current call's.
+        unsafe { create_js_string(env, value.as_str()) }
     }
 }
 
 impl TypeName for StrRet {
+    fn type_name() -> &'static str {
+        "String"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::String
+    }
+}
+
+/// Makes a JavaScript string from `value`: with `napi_create_string_latin1` when it is ASCII,
+/// which copies the bytes, and otherwise with `napi_create_string_utf8`, which decodes
+/// them. ASCII text (names, most attribute values and serialized markup) then skips V8's
+/// UTF-8 decoder, 9-19 ns less per string on Node 22, 24 and 26.
+///
+/// # Safety
+///
+/// `env` must be the environment of the current N-API call.
+pub(crate) unsafe fn create_js_string(env: sys::napi_env, value: &str) -> Result<sys::napi_value> {
+    let mut result = ptr::null_mut();
+    // SAFETY: `value` is valid for `value.len()` bytes; an ASCII string is Latin-1 text
+    // with the same characters.
+    let status = unsafe {
+        if value.is_ascii() {
+            sys::napi_create_string_latin1(
+                env,
+                value.as_ptr().cast(),
+                value.len() as isize,
+                &mut result,
+            )
+        } else {
+            sys::napi_create_string_utf8(
+                env,
+                value.as_ptr().cast(),
+                value.len() as isize,
+                &mut result,
+            )
+        }
+    };
+    if status != sys::Status::napi_ok {
+        return Err(NapiError::new(
+            Status::from(status),
+            "failed to create a string",
+        ));
+    }
+    Ok(result)
+}
+
+/// A borrowed string result made with [`create_js_string`]. Declare the method's
+/// `ts_return_type`, which napi-rs can't derive from this type.
+pub struct JsStr<'a>(pub &'a str);
+
+impl ToNapiValue for JsStr<'_> {
+    unsafe fn to_napi_value(env: sys::napi_env, value: Self) -> Result<sys::napi_value> {
+        // SAFETY: `env` is the current call's.
+        unsafe { create_js_string(env, value.0) }
+    }
+}
+
+impl TypeName for JsStr<'_> {
+    fn type_name() -> &'static str {
+        "String"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::String
+    }
+}
+
+/// An owned string result made with [`create_js_string`]. Declare the method's
+/// `ts_return_type`, which napi-rs can't derive from this type.
+pub struct JsString(pub String);
+
+impl ToNapiValue for JsString {
+    unsafe fn to_napi_value(env: sys::napi_env, value: Self) -> Result<sys::napi_value> {
+        // SAFETY: `env` is the current call's.
+        unsafe { create_js_string(env, &value.0) }
+    }
+}
+
+impl TypeName for JsString {
     fn type_name() -> &'static str {
         "String"
     }

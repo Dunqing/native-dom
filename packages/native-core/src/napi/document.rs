@@ -7,7 +7,7 @@ use napi_derive::napi;
 use crate::document::{BoundaryPoint, DocumentStore, IteratorPointer};
 use crate::layout;
 use crate::napi_helpers::{
-    decode_node_id, encode_node_id, to_napi_error, NodeIdBuffer, StrArg, StrRet,
+    decode_node_id, encode_node_id, to_napi_error, JsString, NodeIdBuffer, StrArg, StrRet,
 };
 use crate::node::NodeKind;
 use crate::parser::parse_html_document_cached;
@@ -153,11 +153,13 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    #[napi]
-    pub fn node_value(&self, node_id: i64) -> Result<Option<String>> {
-        self.store
+    #[napi(ts_return_type = "string | null")]
+    pub fn node_value(&self, node_id: i64) -> Result<Option<JsString>> {
+        Ok(self
+            .store
             .node_value(decode_node_id(node_id)?)
-            .map_err(to_napi_error)
+            .map_err(to_napi_error)?
+            .map(JsString))
     }
 
     #[napi]

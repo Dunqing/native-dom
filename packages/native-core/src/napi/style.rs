@@ -3,7 +3,7 @@
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 
-use crate::napi_helpers::{decode_node_id, encode_node_id, NodeIdBuffer, StrArg};
+use crate::napi_helpers::{decode_node_id, encode_node_id, JsString, NodeIdBuffer, StrArg};
 use crate::stylo;
 use style::selector_parser::PseudoElement;
 
@@ -477,14 +477,14 @@ impl NativeDocument {
     /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
     /// syncing with the store unless `version` was synced already. `null` means the
     /// element is not in the styled document tree, so the runtime falls back.
-    #[napi]
+    #[napi(ts_return_type = "string | null")]
     pub fn stylo_computed_value(
         &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] property: StrArg,
         version: f64,
         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<JsString>> {
         let id = decode_node_id(element_id)?;
         let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
@@ -492,7 +492,8 @@ impl NativeDocument {
         Ok(match pseudo.as_deref() {
             Some(pseudo) => engine.pseudo_value(store, id, pseudo, &property),
             None => engine.value(store, id, &property),
-        })
+        }
+        .map(JsString))
     }
 
     /// getComputedStyle's `transform` with percentages resolved against a `width` by
@@ -537,14 +538,14 @@ impl NativeDocument {
     /// is their names separated by spaces, and the values come back in that order,
     /// separated by NUL (which CSS input never keeps: parsing replaces it with U+FFFD).
     /// One string costs less to return than an array of them.
-    #[napi]
+    #[napi(ts_return_type = "string | null")]
     pub fn stylo_computed_values(
         &mut self,
         element_id: i64,
         #[napi(ts_arg_type = "string")] properties: StrArg,
         version: f64,
         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<JsString>> {
         let id = decode_node_id(element_id)?;
         let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
@@ -563,7 +564,7 @@ impl NativeDocument {
             }
             values.push_str(&value);
         }
-        Ok(Some(values))
+        Ok(Some(JsString(values)))
     }
 
     /// checkVisibility()'s style checks, walking the flat tree natively (see

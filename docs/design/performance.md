@@ -95,6 +95,16 @@ In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time gro
 
 `@native-dom/vitest/dist/browser/` runs through Vite, and each test file fetches every module its setup imports from the main process, whose peak memory grows with those bytes (19 KB more in the eager commands chunk cost about 30 MB on Preact's browser suite). So code only some tests reach loads on first use: `commands/keys.ts` loads the keyboard modules on the first keyboard action. Capture timers that lazy modules need in an eager module (`commands/support.ts`), before a test's fake timers replace them.
 
+## The native binding
+
+How native-core is built and called. Measured on Linux x64 (4 cores) with Node 22, 24 and 26, against workloads run through the runtime in alternating processes and loops of single binding calls.
+
+- **Published builds use `dist`.** Fat LTO, one codegen unit, stripped symbols and `panic = "abort"`, as oxc builds. napi 3.10.5 catches no panics, so a panic in a call already aborted the process at the `extern "C"` boundary; aborting at the panic drops the unwind tables, 10.5 to 9.5 MB, with the workloads at the same speed (8 process pairs of 20 rounds, every ratio inside the noise). `dist` and `release` run the workloads at the same speed, and a `dist` binding takes about 0.35 ms longer to load.
+- **mimalloc stays on v2.** v3, which rolldown uses, was no faster (ratios 0.94-1.10, create-and-append 10% slower).
+- **Unwrapping the receiver is most of a method call's fixed cost.** A `NativeDocument` method that does nothing costs 80-100 ns a call, and Node's `napi_unwrap` of `this` is 35-48 ns of it, more on Node 26. A free function taking the document as an `External` costs 48-53 ns. Moving the hot methods off the class would save that on every call; not done.
+- **String arguments use an uninitialized stack buffer.** `StrArg` zeroed its 256 bytes on every argument, 5-20 ns.
+- **ASCII strings are returned as Latin-1.** V8 decodes UTF-8 even when every byte is ASCII, and copies Latin-1. `create_js_string` (`napi_helpers.rs`) checks for ASCII first: 15 ns less for an 8-byte string, 73 ns less for 1,000 bytes. A method that returns a string returns `JsStr` or `JsString` with `ts_return_type`, so `index.d.ts` doesn't change. On Node 22, `getAttribute` went from 188 to 171 ns, `textContent` from 158 to 149 and `nodeName` from 139 to 131.
+
 ## Measuring
 
 How to measure a change, from the allocation counters of the measurement screen to suite timings, CPU profiles and native profiling, is in [Diagnosing performance and memory regressions](../diagnostics.md).
