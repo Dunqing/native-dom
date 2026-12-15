@@ -4,7 +4,7 @@ What each published package exports, and why the surface is this small. Applied 
 
 ## Decisions
 
-- **One package per test runner.** `@native-dom/vitest` (environment, plugin, reset, browser mode) and `@native-dom/jest-environment`. Browser mode is a subpath of the Vitest package, not a package of its own, and the global installer is a subpath of the runtime (`@native-dom/runtime/register`). `@native-dom/register` gets no further releases.
+- **One package per test runner.** `@native-dom/vitest` (environment, plugin, reset, browser mode) and `@native-dom/jest-environment`. Browser mode is a subpath of the Vitest package, not a package of its own, and the global installer is a subpath of the runtime (`@native-dom/runtime/register`). All versions of `@native-dom/register` are deprecated on npm.
 - **The runtime exports the DOM, nothing else.** Every export is an API to keep stable, so helpers that exist only for sibling packages and this repository's tooling (window reset, layout checks, runtime stats, input-value helpers) live under `./internal` entry points with no compatibility guarantee. Users get runtime stats through `NATIVE_DOM_RUNTIME_STATS=1`.
 - **`vitest-environment-native-dom` stays.** Vitest resolves `environment: "native-dom"` and a `@vitest-environment native-dom` docblock as that package name, in three places in Vitest 5.1.1. One of them (`loadNativeEnvironment`, through `import.meta.resolve`) is out of reach of any Vite plugin. Without the alias, users would set `environment` to a file path. It is one line: `export { default } from "@native-dom/vitest";`.
 - **Browser mode's peers are optional.** `@vitest/browser` and `@vitest/browser-playwright` are optional peers of `@native-dom/vitest`. Only `./browser` loads them, and `nativeDomBrowser()` throws an error naming the missing one. `.` and `./config` must not import them, which `test:consumer` checks by loading both without them installed. Browser mode needs neither `@testing-library/user-event` nor `@testing-library/dom` (see [editing.md](editing.md)).
@@ -38,7 +38,3 @@ What each published package exports, and why the surface is this small. Applied 
 - Browser mode builds with a second `vp pack` into `dist/browser` (`--root src/browser`), so its shared chunks stay under `dist/browser/`, which `nativeDomBrowser()` inlines through Vite. The test environment it sets is the package's own `dist/index.js`, resolved relative to the plugin, not by package name.
 - `nativeDom()` still recognizes the removed `vitest-environment-native-dom/reset` specifier in `setupFiles`, so it is deduplicated rather than loaded.
 - `packages/vitest` runs its tests as two Vitest projects: `environment` and `browser`.
-
-## Pending
-
-- After the 0.0.11 release: `npm deprecate @native-dom/register "moved to @native-dom/runtime/register"`.
