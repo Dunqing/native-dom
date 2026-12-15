@@ -1,0 +1,19 @@
+{
+  "task": "t674",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5a6c33d135d2d6144e615486861d971985ee4f1e",
+  "wip_branch": "wip/perf-2-t674",
+  "gate": "n/a (measurement)",
+  "finding": "measurement",
+  "summary": "All 20 monitor real-world suites on native-dom main 7fd298f, release stylo+layout binding, NATIVE_DOM_LAYOUT=0 vs 1 interleaved (warmup + 2 rounds; n8n/mattermost 1 round). 335 tests newly fail with layout on in 9 suites (mantine 269, lexical 26, n8n 11, element-web 10, chatwoot 9, mattermost 5, reka-ui-core 2, directus 2, tldraw-ui 1): 322 (a) suite assumes zero geometry and native-dom follows Chromium (mantine's 242 percentage-padding toHaveStyle checked in Chromium 158; reka's option checkVisibility checked), 0 (b), 13 (c) unclear (element-web SpaceHierarchy x4 renders nothing, mattermost AIActionsMenu fallback invisible, mantine Notifications x2/Collapse, n8n x2, EmojiPicker, lexical typeahead, tldraw-ui actionGate). Layout on also passes mui-material's 722 off-only known failures and n8n's 7 AG Grid ones. Time: within +-3% on most suites; reka-ui-core +9% wall/+14% CPU, mantine +5%, element-plus +4%, svelte +7%, lit-query +15-19% (small). Side item: the n8n usePrefetchModals entry is NOT stale (still fails: vi.stubGlobal sets Node's global, native-dom's Vitest window is a separate object); n8n.json not changed. Also: ariakit fails 3 selection-direction tests with layout off on main (unexpected); n8n fails InstanceAiEmptyView pasted-attachment with layout off. Table: results/t674-layout.md.",
+  "gotchas": [
+    "First run of each suite in a fresh real-world root is 30-60% slower (cold Vite transform cache): add a discarded warmup before interleaved sides.",
+    "A background command is capped at 2 h: run one suite per background command for long sets (n8n ~29 min/run, ariakit ~9, element-web ~8, mattermost ~8).",
+    "Chaining a new suite after a run that's still going contaminates its timing: wait for the job's completion notice.",
+    "element-web setup leaves an nx daemon running; stop it before timing.",
+    "Failure details of a run are only in tmp/realworld/<suite>-native-dom-1.log, which the next run overwrites; copy it per run.",
+    "n8n.json usePrefetchModals entry reason is outdated (cause is vi.stubGlobal vs separate window on Vitest), the test still fails."
+  ],
+  "monitor_commit": "a570e9c (harness used; monitor main has since moved to 5ffccd1)"
+}
