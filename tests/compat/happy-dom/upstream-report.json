@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-14T05:10:20.590Z",
+  "generatedAt": "2026-12-15T16:13:23.347Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5069,
-    "expectedFail": 394,
+    "pass": 5065,
+    "expectedFail": 398,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3821,
-        "expectedFail": 199,
+        "pass": 3817,
+        "expectedFail": 203,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 159
+        "count": 165
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -339,7 +339,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 31
+        "count": 29
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -473,7 +473,7 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 21
+        "count": 26
       },
       {
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
@@ -488,16 +488,16 @@
         "count": 15
       },
       {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 12
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 11
+        "count": 12
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
@@ -686,12 +686,6 @@
         "count": 2
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 2
-      },
-      {
         "file": "packages/happy-dom/test/nodes/html-link-element/HTMLLinkElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -722,12 +716,6 @@
         "count": 2
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 2
-      },
-      {
         "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -750,6 +738,18 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 1
+      },
+      {
+        "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
       }
     ]
   },
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 512.765 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 306.645 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -2289,13 +2289,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 325,
-        "expectedFail": 23,
+        "pass": 321,
+        "expectedFail": 27,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 23,
+      "failureCount": 27,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
@@ -5907,7 +5907,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 512.765 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 306.645 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6640,6 +6640,38 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets selection range.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets selection range.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets selection range.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets selection range.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement set value() Sets the value to \"#000000\" if the value is not a valid hex code and type is \"color\".",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -6706,8 +6738,8 @@
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement select() Selects all text.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of null (reading 'type')"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -7218,8 +7250,8 @@
       "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
       "test": "HTMLTextAreaElement select() Selects all text.",
       "status": "expected-fail",
-      "category": "missing-api",
-      "message": "TypeError: Cannot read properties of null (reading 'type')"
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'forward' to be 'none' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

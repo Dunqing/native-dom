@@ -976,6 +976,11 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets selection range.",
+      "reason": "A text control's directionless selection reads selectionDirection \"forward\", as in Chromium off macOS (docs/design/editing.md); happy-dom reads \"none\". The test runs once per type (password, search, tel, text)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
       "reason": "A text control's selection starts at offset 0 until script sets its value, as in Chromium; happy-dom puts it at the end of the value attribute."
     },
