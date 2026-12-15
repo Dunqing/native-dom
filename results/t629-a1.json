@@ -1,0 +1,22 @@
+{
+  "status": "blocked",
+  "finding": "negative",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t629",
+  "wip_sha": "3e471ec",
+  "gate": "not run: no native-dom code change",
+  "summary": [
+    "On native-dom 9e78c72 in a 4-CPU Linux container, RAYON_NUM_THREADS/TOKIO_WORKER_THREADS=1 (and 2/2) change neither wall, CPU nor peak PSS beyond the A/A spread on directus (realmPool and forks), element-web (threads pool), Vuetify and Preact browser mode, nor with happy-dom. 2 interleaved rounds each; tables in research/t629/FINDINGS.md.",
+    "Rolldown's tokio and Rayon pools live only in Vitest's main process (forked workers never load Rolldown) and used about 2 of 1500 CPU-s. The other pool is napi-rs's default tokio runtime, started by @napi-rs/canvas in every worker env (restarted per worker thread). It used 0 CPU, and its idle threads add about 0 MB; the ~30 MB load cost is Skia.",
+    "Simulating a 16-core box (16-thread pools on 4 CPUs) adds about 130 MB to element-web's main process in both rounds, with no time change. The user's 16-core Mac gain needs real cores, P/E scheduling and macOS memory accounting; FINDINGS.md gives the exact runs to make on the Mac to attribute it.",
+    "Ranked fixes: (1) Rolldown creates its tokio and Rayon pools lazily, so transform-only processes carry none; (2) napi-rs starts its default runtime lazily and keeps it across worker envs; (3) native-dom setting TOKIO_WORKER_THREADS in its workers reaches only canvas's idle runtime, so nothing to land."
+  ],
+  "question": "Can you run the four element-web commands in research/t629/FINDINGS.md 'How to confirm on the Mac' (default, 1/1, ROLLDOWN_WORKER_THREADS=1, RAYON_NUM_THREADS=1) on your 16-core Mac? The results decide which upstream issue to file.",
+  "plan": "After the Mac numbers, file the Rolldown issue and/or the napi-rs issue whose titles and bodies are in FINDINGS.md 'Upstream plan', with the Mac numbers filled in. Each needs your confirmation of the final text; nothing is filed.",
+  "gotchas": [
+    "Directus's tree peak PSS is bimodal (about 2.2 or 3.2 GB) in every config, the A/A pair included; compare main-process PSS or use more rounds.",
+    "element-web's own config sets pool: 'threads', so realmPool doesn't apply and test workers share Rolldown's process.",
+    "Container speed drifted about 40% between batches (directus D 172-186 s vs 249-265 s); compare only within one interleaved batch.",
+    "bench:real:raw has no --memory flag (memory is sampled by default); Preact and Vuetify are bench:browser projects."
+  ]
+}
