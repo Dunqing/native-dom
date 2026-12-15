@@ -1,0 +1,20 @@
+{
+  "id": "t625",
+  "title": "element-web timer timeout and realmPool warmup failures (element-web, directus)",
+  "depends_on": [],
+  "files": [
+    "packages/runtime window.ts timers",
+    "packages/vitest realm pool / warmup",
+    "packages/bench harness"
+  ],
+  "brief": "Goal: fix two problems. (1) One native-dom element-web test times out (TestTimeoutError after 5000 ms) in packages/runtime window.ts #runTimerHandler, in both runs; find which test, why the timer handler path hangs or never fires, and fix it (it matches a Chromium run, or it is a native-dom bug). (2) The realmPool warmup exits 1 within ~0.8 s before any test runs on element-web; and on directus the realmPool warmup throws unhandled `TypeError: Cannot read properties of undefined (reading 'config')` (all timed directus runs pass). Find and fix both. Files: runtime timers (window.ts), the realm pool / warmup code in packages/vitest and the bench harness. Timer changes need the element-plus suite run once before landing (AGENTS.md). Note: t627 (realm retainer fix) depends on this task because it touches the realm pool. Context: from the monitor-native-dom dashboard session (session_018ogydZJuf3yLkN118byiQF): benchmark run #11 (Actions run 49435621420, native-dom a3a93b09) compared with full run #5 (run 49318076056, native-dom eba6ce61). You cannot read Dunqing/monitor-native-dom logs (repo scope), so this brief carries the details; reproduce locally with the bench:real suites (see packages/bench/README.md; `bench:real:setup` first, then run the affected suite; remember AGENTS.md gotchas for suites, e.g. don't run a full suite while the gate runs). Chromium is the reference where browsers and other DOMs disagree. Done condition: the fix has landed on main through the AGENTS.md gate plus the expensive suites AGENTS.md calls for (WPT folders the change can reach, happy-dom upstream compat for runtime DOM API changes, element-plus suite for timer/rAF/observer changes), plus a rerun of the affected real-world suite showing the failures gone, compared with happy-dom and jsdom on the same suite. Add a regression test. After the gate, run /code-review at medium effort on your diff against main (worker brief step 3), fix must-fix findings, review once on the fix diff only. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, and call register_repo_root. Report to r16 session_018ogydcjysB5cFihG6mB2WG (the coordinator named in board.json).",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
