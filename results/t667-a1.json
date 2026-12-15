@@ -1,0 +1,15 @@
+{
+  "task": "t667",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "sha": "7006750",
+  "gate": "docs-only: pnpm -w fmt and pnpm -w docs:links passed on 7006750 (no code change, so no review, WPT run or full gate)",
+  "summary": "No safe fix. The cost is V8's Proxy machinery, not the overridden length or a fallback. On 2fcde51 with the release binding (19.1 MB), one indexOfNodeList call over a 100-node querySelectorAll list takes about 290 ms (tampered length: 260 ms), against 50-60 ms in Chromium (Playwright) and 2-4 ms over a plain array. A CPU profile puts ~55% in the Proxy builtins inlined into the test's loop, 21% in the get trap and 8% in _wrap. Floors: a trivial get trap over an array is 214 ms and a Proxy with no traps 125 ms, so trimming the trap gains at most ~25% (tampered-1 goes from ~8.5 s to ~6.3 s locally), which isn't well within the timeout on CI. An ordinary object with own index properties defined at creation is the only fast option, but it wraps every node and costs 30 us instead of 1.5 us for a 100-node querySelectorAll + length (400 us instead of 2 us for 1,000), and it breaks WebIDL's legacy platform object steps (configurable but undeletable indices, preventExtensions refused). Recorded under 'Measured and not done' in docs/design/performance.md (7006750).",
+  "options_for_ci": "Outside this task's files, for the coordinator/user: (a) drop tampered-1/2/3's pass counts in tests/compat/wpt/pass-counts.json so a CI timeout there isn't unexpected (they pass locally at ~8.5 s); (b) give files with a long timeout meta --timeout=60000 in wpt.yml (README: ~390 s more per full run); (c) run those files alone on a core. None was done.",
+  "gotchas": [
+    "Global guide (~/.agents) wasn't installed in this session despite the worker prompt; attached Dunqing/dotfiles and ran install-agents.sh.",
+    "The WPT runner's --timings takes a file path; '--timings' alone fails with EISDIR before running."
+  ],
+  "wip_branch": "wip/perf-2-t667 (same as main 7006750; safe to delete)"
+}
