@@ -1,0 +1,20 @@
+{
+  "id": "t679",
+  "title": "release readiness audit for the next native-dom release",
+  "depends_on": [],
+  "files": [
+    "package.json",
+    "CHANGELOG.md",
+    "docs/migration.md"
+  ],
+  "brief": "From the user's request (decisions.md 2026-12-15 ~18:32 UTC): \"Need to audit changes since last release, prepare for next release\". Release readiness audit for the next native-dom release. Last release commit 179e5f4e \"release: native-dom v0.0.11\" (tags packages-v0.0.11 on 179e5f4e, native-core-v0.0.11). Known user-facing changes since: d2bc6d24 \"feat(vitest)!: remove nativeDom()'s youngGeneration option\" (breaking), glibc 2.17 Linux x64 binding (54d80d6f/6294897f), Windows static CRT, realmPool worker count and isolate (1c9d82a, cd8b2b4), new warnings NATIVE_DOM_REALM_ENVIRONMENT and NATIVE_DOM_REALM_LEFTOVER, img load/error, background shorthand, WPT/CI changes. CI is on again (91a0136).\n\nStep 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.\n\nDo:\n1. List every commit on main since 179e5f4e, grouped by published package (@native-dom/runtime, native-core and its platform packages, vitest, vitest-environment, jest-environment) and by kind (breaking, feature, fix, perf, internal/docs/CI). Flag breaking changes and check each has a migration note in docs/migration.md.\n2. Check docs match behavior for new options and warnings (docs/options.md, diagnostics.md, getting-started.md).\n3. Follow CONTRIBUTING.md's release section (~lines 240-270: prerelease on the `next` dist-tag, \"release workflows don't run the gate\", the workflow table) and list every step it requires (version bumps, changelog/release notes location, prerelease vs latest, the full gate on the tagged commit, `pnpm -w release:packages:check` and `release:packages:pack`, publish smoke).\n4. Run the full AGENTS.md gate and `pnpm -w release:packages:check` on current main; report results. Read CI, CodSpeed and WPT conclusions on main's head (gh api). Rebuild the release binding afterwards if you ran release:packages:pack.\n5. List open risks: board tasks still running (t674, t677, t678) and anything blocked (read the board's tasks/ and progress.md).\n6. Draft release notes in the repo's existing format if one exists, otherwise a CHANGELOG-style section, and the version bump, on branch wip/perf-2-t679-release (commits as the user: check %an/%cn are Dunqing). Do NOT tag, publish, merge to main, or push to main.\n7. Write results/t679-release.md on the board branch: the audit, step checklist with status, gate results, draft notes path, and the exact actions that need the user's confirmation (tag name, version, dist-tag).\nResult status: \"blocked\" with that plan if the release is ready, so the user approves in this session; \"landed\" with \"finding\": \"audit\" if not ready, listing what blocks it.\nGate: the release checks above; no code review for notes/version-only changes.\nFiles (wip branch only): package.json versions, CHANGELOG/release notes files, docs/migration.md.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
