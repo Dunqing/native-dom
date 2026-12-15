@@ -935,3 +935,6 @@ The user said: "Yes". It answers "Should I queue a small task to fix these gaps 
 
 ## 2026-12-15 ~18:50 UTC (user): independent review of t680 docs and landed code
 The user said: "Yes". It answers "Should I start that review?": an independent review of t680's docs and of all code landed since t669's range end. Queued as t682 (started first, review only: no fixes, no posting): code cd8b2b4c^..92a04782 via /code-review medium, plus a docs check of t680's 23ae62ab..92a04782.
+
+## 2026-12-15 ~18:55 UTC (user, in t678's session): comment with reason on every optimization
+The user said: "For all optimizations changes need a comment with reason". Standing: every optimization change carries a code comment stating its reason (mechanism, V8 source reference, and the measurement or commit it rests on) at each optimized site; every optimization fix brief must require it (board.json `brief_rules`).

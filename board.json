@@ -476,6 +476,15 @@
       "date": "2026-12-15 ~17:16 UTC",
       "user_request": "Workers you start don't get Dunqing/dotfiles, so their global guide (~/.agents/AGENTS.md) is missing. t666 (session_018ogydYUXLQpn15c9ZVuPqd) found it absent before committing, then cloned dotfiles and ran install-agents.sh itself. Please attach Dunqing/dotfiles to every worker you start from now on, and record this in board.json and your handoff notes so r19 and later coordinators keep doing it.",
       "rule": "see worker_setup"
+    },
+    {
+      "date": "2026-12-15 ~18:55 UTC",
+      "user_request": "For all optimizations changes need a comment with reason",
+      "source": "said in t678's session (session_018ogydZjuKorNN9WRXw2GBJ); coordinator verified it among that session's user events",
+      "rule": "see brief_rules"
     }
+  ],
+  "brief_rules": [
+    "Every optimization fix brief must require a code comment at each optimized site stating the reason: the mechanism (e.g. V8 source reference) and the measurement or commit it rests on. Source: decisions.md 2026-12-15 ~18:55 UTC."
   ]
 }
