@@ -140,7 +140,7 @@ Regressions are caught in three tiers, split by what each signal needs: exact co
 
 No change lands with a performance regression. A slowdown or memory increase outside the A/A spread on the suites a change reaches blocks it until it is fixed. New features put memory first. They create their state lazily, only when a test uses it, and peak memory on the suites they reach stays within the A/A spread.
 
-The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally, except WPT: `wpt.yml` runs by hand only (`workflow_dispatch`), so it stays on while the others are off.
+Tier 1 runs in the CI workflows (`ci.yml` and `codspeed.yml`). When `ci.yml` is switched off (as before a release), the setup budget's scheduled runs skip themselves, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. `wpt.yml` runs by hand only (`workflow_dispatch`).
 
 | Tier | When                       | Where                                   | Blocks                               |
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
@@ -242,7 +242,7 @@ The release gate checks that `packages/native-core/THIRD-PARTY-NOTICES.txt`, the
 
 For a native-only release, a missing JS tag skips the dispatch. If the JS tag arrived late or you used `release:packages` for recovery, check that the tag points to the intended commit and native-core is on npm, then run `gh workflow run packages.yml --ref packages-v<version>`. If only the dispatch failed, rerun the failed job in Native Core.
 
-Prerelease versions (such as `0.0.12-next.0`) publish on the `next` dist-tag. The release workflows don't run the gate, and `CI` is switched off, so run the full gate on the commit you tag.
+Prerelease versions (such as `0.0.12-next.0`) publish on the `next` dist-tag. The release workflows don't run the gate, so check that `CI` passed on the commit you tag, or run the full gate on it.
 
 Publishing uses npm trusted publishing with GitHub Actions OIDC (Node 24, npm `^11.5.1`, no npm token). Each published package needs a trusted publisher on npm whose `--repo` matches its `repository.url`:
 
@@ -259,16 +259,16 @@ Once they work, set each package to require 2FA and disallow tokens.
 
 ## CI
 
-| Workflow                | Runs on                       | What it does                                                                                                                                                                                       |
-| ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CI`                    | pull requests, `main`, manual | Switched off for now. The gate on Node 22, 24 and 26; native-core clippy and tests, the release binding's package tests and pack checks when their paths change; the measurement screen on pushes. |
-| `CodSpeed`              | pull requests, `main`, manual | Switched off for now. The CodSpeed benchmark suite.                                                                                                                                                |
-| `Setup budget`          | nightly, manual               | The setup budget. Scheduled runs skip themselves while `CI` is off.                                                                                                                                |
-| `Monitor compatibility` | pull requests, manual         | Asks monitor-native-dom to run its Compatibility workflow on the commit. Skipped while `MONITOR_DISPATCH_TOKEN` is unset.                                                                          |
-| `WPT`                   | manual                        | The WPT selection as parallel shards, merged and checked against `tests/compat/wpt`'s classifications and recorded subtests.                                                                       |
-| `Native Core`           | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                                                     |
-| `JS Packages`           | Dispatch on `packages-v*`     | Publishes the JS packages on a `packages-v*` tag.                                                                                                                                                  |
-| `Published Smoke`       | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                                                  |
+| Workflow                | Runs on                       | What it does                                                                                                                                                                 |
+| ----------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CI`                    | pull requests, `main`, manual | The gate on Node 22, 24 and 26; native-core clippy and tests, the release binding's package tests and pack checks when their paths change; the measurement screen on pushes. |
+| `CodSpeed`              | pull requests, `main`, manual | The CodSpeed benchmark suite.                                                                                                                                                |
+| `Setup budget`          | nightly, manual               | The setup budget. Scheduled runs skip themselves while `CI` is off.                                                                                                          |
+| `Monitor compatibility` | pull requests, manual         | Asks monitor-native-dom to run its Compatibility workflow on the commit. Skipped while `MONITOR_DISPATCH_TOKEN` is unset.                                                    |
+| `WPT`                   | manual                        | The WPT selection as parallel shards, merged and checked against `tests/compat/wpt`'s classifications and recorded subtests.                                                 |
+| `Native Core`           | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                               |
+| `JS Packages`           | Dispatch on `packages-v*`     | Publishes the JS packages on a `packages-v*` tag.                                                                                                                            |
+| `Published Smoke`       | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                            |
 
 ## Design decisions
 

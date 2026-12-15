@@ -8,7 +8,7 @@ The repository doesn't use pull requests yet. Once a change passes the gate belo
 
 ## Gate
 
-Run before every push. It mirrors the `workspace` job in `.github/workflows/ci.yml`, and since CI is switched off for now, nothing else runs it:
+Run before every push. It mirrors the `workspace` job in `.github/workflows/ci.yml`, which runs it again after the push:
 
 ```sh
 cargo fmt --all -- --check   # pnpm -w check doesn't cover Rust formatting
@@ -63,7 +63,7 @@ When changing runtime initialization or Vitest globals, review [per-file setup a
 
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in `packages/native-core` (the first two with a debug build, the last with a release build). Before timing anything, rebuild the release binding with `pnpm --filter @native-dom/native-core build:native` and confirm it. Size is a weak check (about 19 MB release, 25 MB debug). monitor-native-dom's harness refuses a debug build.
 
-Screen a change before timing it: `pnpm --filter @native-dom/bench screen` compares allocation and retention counters across two checkouts in under a minute (see "Measurement screen" in `docs/design/performance.md`). Time a change only when the screen can't see it, which means changes under about 20% with no allocation change. Once CI is switched on again, the screen runs on every push to `main` and fails on a counter CHANGED by more than 2%. A change that moves one on purpose says so in its commit message. For per-file environment cost (a worker's import and `setup()`), `pnpm --filter @native-dom/bench bench:load` times sides with the code cache warm. The nightly setup budget runs it against the baseline in `benchmarks/setup-budget.json` (see [Regression checks](CONTRIBUTING.md#regression-checks)).
+Screen a change before timing it: `pnpm --filter @native-dom/bench screen` compares allocation and retention counters across two checkouts in under a minute (see "Measurement screen" in `docs/design/performance.md`). Time a change only when the screen can't see it, which means changes under about 20% with no allocation change. The screen also runs in CI on every push to `main` and fails on a counter CHANGED by more than 2%. A change that moves one on purpose says so in its commit message. For per-file environment cost (a worker's import and `setup()`), `pnpm --filter @native-dom/bench bench:load` times sides with the code cache warm. The nightly setup budget runs it against the baseline in `benchmarks/setup-budget.json` (see [Regression checks](CONTRIBUTING.md#regression-checks)).
 
 Reuse one Cargo target dir within a container. A release rebuild after a one-commit native change takes about 29 s, against about 140 s cold (`c22bae0`). sccache isn't worth it here: about 10% faster, with the cache local to the container.
 

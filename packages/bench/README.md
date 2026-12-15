@@ -28,7 +28,7 @@ pnpm --filter @native-dom/bench bench:codspeed:release
 
 ## CodSpeed
 
-`src/native-dom.codspeed.bench.ts` holds native-dom-only Vitest benchmarks of DOM hot paths that are stable in CI, from parsing and selectors to `insertAdjacentHTML` and delegated events. Run it locally with `bench:codspeed`. The `codspeed.yml` workflow, switched off for now, builds the native core and runs this suite through `CodSpeedHQ/action`.
+`src/native-dom.codspeed.bench.ts` holds native-dom-only Vitest benchmarks of DOM hot paths that are stable in CI, from parsing and selectors to `insertAdjacentHTML` and delegated events. Run it locally with `bench:codspeed`. The `codspeed.yml` workflow builds the native core and runs this suite through `CodSpeedHQ/action`.
 
 ## Real-world suites and browser-mode projects
 
