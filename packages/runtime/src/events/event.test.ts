@@ -1226,6 +1226,35 @@ it("tags a subclass of EventTarget with the interface it extends", () => {
   window.close();
 });
 
+it("runs no on* field of a page's own EventTarget subclass, as Chromium", () => {
+  // bits-ui's avatar test stubs Image this way; calling onload twice set two timers.
+  const window = new Window();
+  const calls: string[] = [];
+  class FakeImage extends window.EventTarget {
+    onload: ((event: Event) => void) | null = () => calls.push("onload");
+    constructor() {
+      super();
+      this.addEventListener("load", (event) => this.onload?.(event as unknown as Event));
+    }
+  }
+  class SubImage extends FakeImage {}
+  new FakeImage().dispatchEvent(new window.Event("load"));
+  new SubImage().dispatchEvent(new window.Event("load"));
+  expect(calls).toEqual(["onload", "onload"]);
+  // A runtime interface's on* property is still its handler.
+  const query = window.matchMedia("(min-width: 1px)");
+  query.onchange = () => calls.push("onchange");
+  query.dispatchEvent(new window.Event("change"));
+  const fonts = window.document.fonts as unknown as {
+    dispatchEvent(event: unknown): boolean;
+    onloadingdone: (() => void) | null;
+  };
+  fonts.onloadingdone = () => calls.push("onloadingdone");
+  fonts.dispatchEvent(new window.Event("loadingdone"));
+  expect(calls).toEqual(["onload", "onload", "onchange", "onloadingdone"]);
+  window.close();
+});
+
 it("activates a link, label or button for a click at any node inside it, as Chromium", () => {
   const window = new Window(
     "<form id=f><button id=sb><svg id=icon><path id=p></path></svg><span id=sp>go</span></button></form>" +

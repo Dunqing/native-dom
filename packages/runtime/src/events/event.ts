@@ -1706,7 +1706,49 @@ function handlerOutsideSlot(target: EventTarget, type: string): unknown {
       ? eventHandlerOf(target, type)
       : null;
   }
-  return (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)];
+  return hasInterfaceEventHandlers(target)
+    ? (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)]
+    : null;
+}
+
+// Per prototype: whether its chain has a runtime interface below EventTarget. Filled once a
+// window lists the interfaces.
+const interfaceEventHandlerPrototypes = new WeakMap<object, boolean>();
+
+/**
+ * Whether `target`'s `on*` properties can be event handlers: those of an interface such as
+ * XMLHttpRequest or MediaQueryList. A page's own class that extends EventTarget has none,
+ * so Chromium never runs an `onload` field it declares, even one its own listener calls.
+ * Like Symbol.toStringTag, interfaces are matched by name.
+ */
+function hasInterfaceEventHandlers(target: EventTarget): boolean {
+  const prototype = Object.getPrototypeOf(target) as object | null;
+  if (prototype === null || exposedInterfaces === null) {
+    return true;
+  }
+  let result = interfaceEventHandlerPrototypes.get(prototype);
+  if (result === undefined) {
+    result = false;
+    for (
+      let object: object | null = prototype;
+      object !== null && object !== EventTarget.prototype;
+      object = Object.getPrototypeOf(object)
+    ) {
+      if (Object.hasOwn(object, "constructor")) {
+        const { constructor } = object as { constructor: unknown };
+        if (
+          typeof constructor === "function" &&
+          constructor.name !== "EventTarget" &&
+          exposedInterfaces.has(constructor.name)
+        ) {
+          result = true;
+          break;
+        }
+      }
+    }
+    interfaceEventHandlerPrototypes.set(prototype, result);
+  }
+  return result;
 }
 
 function runEventHandler(target: EventTarget, event: Event, name: string): void {
