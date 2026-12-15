@@ -867,3 +867,6 @@ Asked whether to also stop the user's separate isolate-workaround session sessio
 
 ## 2026-12-15 (UTC, the user): remove the n8n workarounds
 Answering t641's proposal (results/t641-a1.json, progress.md), the user said: "Remove the n8n workarounds". Reading: remove both workarounds in Dunqing/monitor-native-dom benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts, (1) dropSetupListener + onUnhandledError and (2) the bundled sanitize-html for the vm pools, without t641's "keep sanitize-html for Node < 24.9" condition. Added t663 (first in queue_order).
+
+## 2026-12-15 (UTC, the user): another profiling round
+The user said: "queue another profiling round on more suites". Added t664 (round 2 of t656): suites t656 did not cover (mui-material, lexical, element-plus, vueuse, tldraw-editor, mantine; the worker may adjust). No depends_on: t657 lists packages/runtime/src too, but its image-element code is not a hot path a profile names, so the overlap is directory-level only; t664's brief carries a rebase note.
