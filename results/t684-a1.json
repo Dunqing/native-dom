@@ -1,0 +1,26 @@
+{
+ "task": "t684",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "d79bb92",
+ "gate": "full AGENTS.md gate passed on 24470af (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack); after the comment-only review fix and rebase onto 1f9b70c (touches none of the changed files) the lighter recheck passed: cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime build + test (89 files, 1247 tests).",
+ "review": "/code-review medium on the diff: no must-fix; fixed the comment's baseline (38d3d32 -> cde837f) and trimmed it. Second review on the fix diff: wording nits only, three folded in.",
+ "summary": "createBuiltinHTMLElementWrapper now looks up the interface in a Map built lazily once per realm (as createSVGElementWrapper does) instead of an 81-case string switch; same fallback for unknown/custom names; existing tests cover known, unknown and custom names, none added. Code comment and docs/design/performance.md rule 'Look up element interfaces in a Map' carry the V8 mechanism (IsSwitchOptimizable, bytecode-generator.cc) and the numbers.",
+ "measurements": {
+  "microbenchmark": "lookup + construction, 81 real cases, non-internalized names, 4-core container, min of 2 process medians, ns/call switch -> map. Node 22.23.5: DIV 16.2->18.5, SPAN 15.1->17.9, BUTTON 30.3->17.2, INPUT 51.4->18.9, LI 65.4->17.5, TD 68.0->15.6, UL 92.6->17.2, Mantine-like 32-tag mix 100.8->65.2. Node 24.22.3: DIV 12.2->15.1, LI 75.2->18.5, UL 108.0->16.7, mix 117.9->67.9. Node 26.15.0: DIV 17.3->22.0, LI 74.4->15.6, UL 107.1->15.9, mix 97.9->59.8.",
+  "screen": "base cde837f vs head 38d3d32 (same code as landed), 3 runs: no CHANGED row; import-runtime jsAllocatedBytes 6.63M/6.63M, retained 4.45M/4.45M; env-setup jsBytesPerFile 592.3k/591.2k, firstJsBytes 1.33M/1.33M; create-element jsBytesPerOp 718/718.",
+  "mantine": "6 interleaved rounds (alternating order), bench:real:raw --own-cost, monitor-native-dom e3303a4, Node 22.23.5, base cde837f vs head 38d3d32 runtime JS, one release binding (md5 12f3b92d) on both sides. Medians: wall 96.34 vs 96.13 s (0.998), domSelfCpu 28.59 vs 28.43 s (0.994); head lower in 3/6 rounds on both; per-round domSelfCpu ratios 0.97-1.07. No difference within noise (the old frame was <1% of runtime self time). All 24 runs passed 14839/17275.",
+  "decision": "landed although Mantine shows no gain: the screen shows no setup or allocation cost and the microbenchmark gains 35-50 ns per element on a mixed workload (only DIV, case 1, is 2-5 ns slower)."
+ },
+ "wip_branch": "wip/perf-2-t684 (51e2b46: research/t684-wrapper-map/ scripts and data, cited by performance.md); wip/perf-2-t684-land (24470af, pre-rebase landing commit). Both can be deleted except that performance.md cites 51e2b46.",
+ "known_gaps": [
+  "DIV (case 1) is 2-5 ns slower per wrapper; a DIV fast path before the Map was not added (not measurable end to end).",
+  "performance.md cites data on a wip branch (51e2b46), as other entries do; deleting wip/perf-2-t684 loses it.",
+  "The code comment repeats the doc's numbers, as the user's comment rule requires; a reviewer flagged that against AGENTS.md 'point to it instead of restating it'."
+ ],
+ "gotchas": [
+  "pnpm -w typecheck rebuilds the debug binding (build:native:debug), replacing a release .node; rebuild release before timing.",
+  "Mantine own-cost run: ~4 min per side (2 min timed + 2 min profiled) on 4 cores; domSelfCpu noise ~+/-5% between runs, so Mantine cannot resolve changes under ~1%.",
+  "The stop hook asks for a remote branch per local branch: name local branches after their wip remote."
+ ]
+}
