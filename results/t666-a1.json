@@ -1,0 +1,18 @@
+{
+  "task": "t666",
+  "attempt": "a1",
+  "status": "landed",
+  "finding": "negative",
+  "sha": "2fcde51",
+  "research_sha": "f6c2ce0",
+  "gate": "none (no code change)",
+  "summary": "Not a native-dom bug: user-side late async work. Measured on native-dom 2fcde51 (release binding, 19 MB, installed with bench:real:install) with monitor main 6445e72 (n8n config same as run #19's 48d598f; t663's workaround removal had NOT landed in it). n8n 0aa1436b, 4 CPUs, 15 GB, with the benchmark's own side args (known failures for all DOMs, skip-tests, per-side fsModuleCachePath, --no-cache), so part 2 = 138 files, 2064/2081 as in run #19.\nThe 34 errors are all 'Vite module runner has been closed' at @n8n/design-system N8nIcon/node-icons.ts: Icon.vue runs an unawaited `await import('./node-icons')` in an immediate watch for every node: icon. Under load on a cold cache the import outlasts the file and rejects once per waiting Icon (34). This is the same Icon.vue path as CredentialIcon.test.ts (t640/t649).\nNatural part 2 (errors/runs): realmPool cold 1/4 (34), realm warm 0/2, native-dom vmThreads cold 0/2, native-dom default 0/2, happy-dom vmThreads 0/2, jsdom vmThreads OOM (exit 137) 2/2, file alone on realm cold 0/3. The race is rare on every side.\nWith node-icons.ts delayed 3 s (local monitor config plugin, env-gated, not committed), file alone: native-dom / happy-dom / jsdom vmThreads 34 errors in 2/2 each; native-dom realmPool, native-dom vmForks, default pool on all DOMs 0/2 (the worker exits before the import settles). Part 2 with the delay: native-dom realmPool 34, happy-dom vmThreads 34, jsdom OOM. Stacks are identical on every DOM.\nVerdict: exclude WorkflowPreviewsAboveAssistant.test.ts in monitor's n8n excludedFiles on every side, like CredentialIcon.test.ts. realmPool reports it only because its worker keeps running later files.",
+  "gotchas": [
+    "Use benchmark.ts's side args (run.sh in the wip branch). Without --known-failures-for=native-dom,happy-dom,jsdom, the happy-dom-only exclusions are dropped, which moves files between shards (2096 tests in part 2 instead of 2081).",
+    "`vitest list --shard` ignores --shard. Compute membership with Vitest's sha1('/'+relpath) sort.",
+    "jsdom vmThreads on n8n part 2 runs out of memory in a 15 GB container (exit 137).",
+    "The race shows up only with a cold module cache under part-2 load (about 1 in 4 realm runs). Delaying node-icons.ts in a load hook makes it deterministic.",
+    "The task said dotfiles were already cloned. They weren't, so I attached them per the global CLAUDE.md before committing."
+  ],
+  "wip_branch": "wip/perf-2-t666 (f6c2ce0: research/t666 README with tables, run.sh, tally.txt, stacks/, monitor-local-delay-plugin.diff; data only, can be deleted)"
+}
