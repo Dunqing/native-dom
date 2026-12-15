@@ -1,0 +1,53 @@
+{
+ "task": "t635",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "gate": "not run: no code change (all 11 failures match Chromium 158; nothing to land)",
+ "summary": "No native-dom change. All 11 directus/n8n failures have one cause: native-dom 430af58 'fix(runtime): keep an unread inline style attribute last, as Chromium does' (2026-12-14 03:35 UTC, refined by 1c62b23). Every failure differs only in attribute order: a style attribute written through CSSOM (style.cssText / style.* / setProperty) before other setAttribute calls, with no attribute read in between, now serializes last, as Chromium does; the expectations/snapshots were recorded with jsdom/happy-dom's eager order. Not a regression in the a3a93b09..c03644fe range: 430af58 is in both, and the 11 tests fail identically at a3a93b09 and at main 83096b1 (local monitor-native-dom harness 76241cf, release bindings, directus d1ce52c6 / n8n pins). They were not seen before because no directus/n8n run happened between 430af58 and Compatibility run 49491355551 (its first full run); monitor's directus.json/n8n.json known failures are identical to native-dom a3a93b09's packages/bench copies. Bisect evidence: at 70ba928 (430af58^) all pass: directus filtered run exit=0 1254/1267 (13 skipped known), n8n filtered run exit=0 15/15; at a3a93b09 and 83096b1 directus fails exactly the 7, n8n exactly the 4. Chromium evidence: Playwright Chromium 158.0.8127.88 vs native-dom 83096b1 on the exact op sequences, logged by instrumenting directus's tests: a.style.cssText='text-decoration: none;'; a.setAttribute('href',...) -> both '<a href=\"https://directus.io\" style=\"text-decoration: none;\">'; p.style.cssText='text-align: center'; p.setAttribute('dir','rtl') -> both '<p dir=\"rtl\" style=\"text-align: center;\">'; iframe.style.cssText='border: 0px;'; setAttribute frameborder, src -> both '<iframe frameborder=\"0\" src=\"about:blank\" style=\"border: 0px;\">'; Vue-shaped sequences (svg class + style.height/width + data-test-id; button style.width + type + class; div data-v + class + style.setProperty('--pos-x') + data-move) give identical output in both, style last; 70ba928 gave style first (jsdom order). Per test (cause = 430af58 lazy inline-style attribute sync, Chromium match, no fix): directus v-progress-circular 'Mount component' (path style stroke-dasharray after d/transform); v-workspace-tile 'Mount component' (style after data-move); v-select 'should hide items not matching search value > object items' and '> string items' (stub style after active/clickable/value); inline-styles 'keepInlineStyles on: style attribute > link survives round-trip unchanged' (a style after href); round-trip 'round-trip: div with inline content becomes a paragraph > keeps dir and alignment' (p style after dir); round-trip 'legacy attributes > works together with inline styles' (iframe style after frameborder/src). n8n MultipleParameter 'should render correctly' (button style after type/class/aria-live); CanvasBackground 'should render the background with the correct gap' (svg style after data-test-id); CanvasNodeStickyNote 'should render node correctly' (div style after data-test-id); CanvasHandlePlus 'should render with default props' (svg style after viewBox).",
+ "known_failure_entries": {
+  "note": "For the monitor dashboard session to add. directus's two 'Mount component' tests must be excludedFiles (src/realworld-suites.ts directus entry; the name is shared by 46 files, as the existing entries say); globs are from the repository root, like the existing ones.",
+  "directus": {
+   "excludedFiles": [
+    {
+     "glob": "app/src/components/v-progress-circular.test.ts",
+     "reason": "snapshot expects the style attribute Vue writes through CSSOM before d and transform; it serializes after them as in Chromium 158 (lazy inline-style attribute sync, native-dom 430af58)"
+    },
+    {
+     "glob": "app/src/components/v-workspace-tile.test.ts",
+     "reason": "snapshot expects the style attribute Vue writes through CSSOM before data-move; it serializes after it as in Chromium 158 (lazy inline-style attribute sync, native-dom 430af58)"
+    }
+   ],
+   "knownFailuresGroup": {
+    "reason": "Chromium-correct: an inline style attribute created by a CSSOM write (el.style.*, style.cssText; Vue's patchStyle, ProseMirror/TipTap renderHTML here) serializes after the attributes set before its first read, as in Chromium 158 (Element::SynchronizeAttribute; native-dom 430af58); the snapshots/expectations assert jsdom's eager attribute order. Triaged on native-dom 83096b1 (t635)",
+    "tests": [
+     "should hide items not matching search value > object items",
+     "should hide items not matching search value > string items",
+     "keepInlineStyles on: style attribute > link survives round-trip unchanged",
+     "round-trip: div with inline content becomes a paragraph > keeps dir and alignment",
+     "legacy attributes > works together with inline styles"
+    ]
+   }
+  },
+  "n8n": {
+   "knownFailuresGroup": {
+    "reason": "Chromium-correct: an inline style attribute created by a CSSOM write (el.style.*, style.cssText; Vue's patchStyle, ProseMirror/TipTap renderHTML here) serializes after the attributes set before its first read, as in Chromium 158 (Element::SynchronizeAttribute; native-dom 430af58); the snapshots/expectations assert jsdom's eager attribute order. Triaged on native-dom 83096b1 (t635)",
+    "tests": [
+     "MultipleParameter > should render correctly",
+     "CanvasBackground > should render the background with the correct gap",
+     "CanvasNodeStickyNote > should render node correctly",
+     "CanvasHandlePlus > should render with default props"
+    ]
+   }
+  }
+ },
+ "gotchas": [
+  "Local directus + n8n setup through monitor-native-dom's bench:real:setup took ~10 min in this container (no codeload 403s); a filtered run takes ~1 min: pnpm -s bench:real --suite=<s> --runs=1 --warmup=0 --runner-arg=<test file> (the flag is --warmup, not --warmups).",
+  "bench:real:install --tarballs=<pack dir> switches the installed native-dom between sides quickly; build each side with scripts/build-native-dom.sh <checkout> <pack> and its own CARGO_TARGET_DIR.",
+  "native-dom's Element.attributes / HTMLElement.style accessors are not own properties of Element.prototype/HTMLElement.prototype; instrumentation must walk the prototype chain.",
+  "The dispatched Compatibility run 49499619246 (suite:directus,suite:n8n, upload-logs) was cancelled while still queued after the local runs answered the question.",
+  "The dotfiles profile was not installed in this worker session despite the prompt; the commit hook required attaching it (add_repo + install-agents.sh) before the board commit."
+ ],
+ "wip_branch": null,
+ "finding": "negative"
+}
