@@ -11,8 +11,20 @@ import {
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
-import { nodeRealmLeakWarning, realmFile, type RealmLeakWarning } from "./realm-leak-warning.js";
+import {
+  nodeRealmLeakWarning,
+  realmFile,
+  realmFilePath,
+  type RealmLeakWarning
+} from "./realm-leak-warning.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
+import {
+  leftoverCode,
+  leftoverLine,
+  leftoverWarning,
+  RealmLeftovers,
+  reportRoot
+} from "./realm-leftovers.js";
 import { watchRealmRetention } from "./realm-retention.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
@@ -30,6 +42,11 @@ let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
 let realmSetup = false;
 let realmGc: RealmGc | undefined;
 let realmLeaks: RealmLeakWarning | null | undefined;
+let realmLeftovers: RealmLeftovers | undefined;
+// Leftover sources this worker already warned about, outside realmPool().
+const leftoversWarned = new Set<string>();
+// Module level: a closure made in setupVM would keep the first file's realm.
+const realmRetainer = (global: object) => realmLeftovers?.retainer(global);
 
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
@@ -38,6 +55,7 @@ const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
 // (n8n's TypeScript worker sets `{ env: {} }`) replaces Node's process for the rest of its file.
 const hostProcess = process;
 const { getCallSites } = hostProcess.getBuiltinModule("node:util") as typeof import("node:util");
+const { relative } = hostProcess.getBuiltinModule("node:path") as typeof import("node:path");
 
 const hostCompatKeys = [
   "AbortController",
@@ -519,6 +537,24 @@ export const environment: Environment = {
         send({ nativeDomRealmRss: process.memoryUsage.rss() });
       }
     };
+    // realmPool() collects the files' leftovers in its main process and warns once at the end
+    // of the run; under vmThreads and vmForks each worker warns once per source.
+    const reportLeftovers = (file: string, found: ReturnType<RealmLeftovers["finish"]>) => {
+      if (managed) {
+        if (send && process.connected)
+          send({ nativeDomRealmLeftovers: { file, leftovers: found } });
+        return;
+      }
+      const fresh = found.filter((leftover) => !leftoversWarned.has(leftover.key));
+      if (!fresh.length) return;
+      for (const leftover of fresh) leftoversWarned.add(leftover.key);
+      const lines = fresh.map((leftover) => ({
+        line: leftoverLine(leftover),
+        files: 1,
+        example: relative(reportRoot, file)
+      }));
+      process.emitWarning(leftoverWarning(lines), { code: leftoverCode });
+    };
     const context = nodeVm.getVmContext();
     installRealmNamespaces(
       process.getBuiltinModule("node:vm") as typeof import("node:vm"),
@@ -571,6 +607,9 @@ export const environment: Environment = {
           Object.defineProperty(global, key, { ...own, writable: true });
         }
       }
+    // After native-dom's own setup: only what the file's code adds counts.
+    const detector = (realmLeftovers ??= new RealmLeftovers());
+    detector.start(global);
     const handles = trackRealmHostHandles(global, runtime);
     const retention = managed && options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
@@ -578,6 +617,7 @@ export const environment: Environment = {
       getVmContext: () => context,
       async teardown() {
         const file = realmFile(global);
+        const path = realmFilePath(global);
         try {
           await env.teardown(global);
         } finally {
@@ -592,7 +632,12 @@ export const environment: Environment = {
               await nodeVm.teardown();
             }
           } finally {
-            // After Vitest's VM teardown, which may still report errors through the realm.
+            // After Vitest's VM teardown, which may still report errors through the realm, and
+            // before the error listeners go, so the leftovers include them.
+            try {
+              const found = detector.finish(global);
+              if (found.length && path) reportLeftovers(path, found);
+            } catch {}
             try {
               handles.releaseProcessListeners();
             } catch {}
@@ -600,7 +645,9 @@ export const environment: Environment = {
             // mark-compact the notification brings starts, and even if the teardown failed.
             report?.();
             finish(global);
-            if (realmLeaks === undefined) realmLeaks = nodeRealmLeakWarning() ?? null;
+            if (realmLeaks === undefined) {
+              realmLeaks = nodeRealmLeakWarning(realmRetainer) ?? null;
+            }
             realmLeaks?.released(global, file);
           }
         }

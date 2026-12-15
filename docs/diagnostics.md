@@ -102,9 +102,10 @@ Peak memory is noisier than time, so read it over several rounds against the A/A
 
 In realm mode a worker runs many files, and a finished file's realm is freed only when nothing outside it still refers to it. A dependency that keeps a host object open for each file keeps every finished realm, and the worker grows by the realm's size each file. On Supabase Studio (0f0b83f, `vmForks`) a worker grew about 42 MB per file until the kernel killed it, because msw opens a `BroadcastChannel` at import that Node keeps alive until it is closed, and undici's `Request` keeps its parent signal's listeners, which reach the realm. native-dom now closes those channels and removes those listeners at teardown (bda5712).
 
-Two detectors cover what's left:
+Three detectors cover what's left:
 
-- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. If a finished file's realm is still in memory three files and two major garbage collections later, the worker prints a Node warning with code `NATIVE_DOM_REALM_LEAK` naming that file, at most three per worker. A later collection may reclaim the realm. [V8 map retention](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) can delay collection even after teardown. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
+- **The leftover warning** is always on in realm mode and names what files leave on the worker's shared `process` and `fs`, with the change to make ([below](#listeners-and-patches-left-on-shared-objects)).
+- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. If a finished file's realm is still in memory three files and two major garbage collections later, the worker prints a Node warning with code `NATIVE_DOM_REALM_LEAK` naming that file, at most three per worker. When the leftover detector knows what holds the realm, the warning names it, such as `a process "SIGHUP" listener added by signal-exit`, or a function the file left on the worker's global. A later collection may reclaim the realm. [V8 map retention](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) can delay collection even after teardown. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
 - **The retention diagnostic** is off by default, works with `realmPool()` only, and finds what holds a realm. Turn it on once the warning or a growing worker points at a file, and run a small selection that includes it:
 
 ```sh
@@ -114,6 +115,34 @@ NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
 Each `[native-dom:realm-retention]` line on stderr names a test file whose realm the worker still referenced at teardown, with the process listeners grouped by where they were registered and the functions left on shared `process` and `fs` objects. The [`@native-dom/vitest` README](../packages/vitest/README.md#finding-references-to-finished-realms) explains each field. Leave it off for normal runs and benchmarks: it captures a stack for every listener added.
 
 A setup file that adds a process listener or patches a shared object in every file is a common cause in the project itself; [Setup files that add process listeners](migration.md#setup-files-that-add-process-listeners) shows how to register it once instead.
+
+### Listeners and patches left on shared objects
+
+A realm-mode worker shares `process` and `fs` across the files it runs. A process listener a file adds and doesn't remove runs for later files' events and keeps its file's realm in memory, and so does a `process` or `fs` method it replaces. On forks each file's process exits and takes them along, so a suite that moves to realm mode first finds them there. native-dom doesn't undo them: it removes only a finished file's `uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection` and `rejectionHandled` listeners ([why](design/realm-mode.md#leftover-detector)). With `realmPool()`, the run ends with one Node warning, code `NATIVE_DOM_REALM_LEFTOVER`, a line per source:
+
+```text
+(node:12345) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. ...:
+  opus-recorder adds process "uncaughtException" and "unhandledRejection" listeners when imported; native-dom removed them at teardown. Mock opus-recorder (vi.mock) in tests that don't use it, or run the tests that import it in a project with pool "forks". (524 files, such as src/viewmodels/room-list/RoomListViewModel.test.ts)
+```
+
+That is Element Web's `apps/web` (`2673d3f7`). On n8n's editor (`0aa1436b`), whose shared setup file adds a filter per file:
+
+```text
+  ../../@n8n/vitest-config/dist/setup/frontend.js:260:9 adds a process "unhandledRejection" listener; native-dom removed it at teardown. Add it once for the run, or remove it in afterAll. (90 files, such as src/app/components/MainSidebarAccountMenu.test.ts)
+```
+
+What each line asks you to change:
+
+- **A project file** (the file and line that called `process.on`, relative to the working directory, so a monorepo package's setup file starts with `../`): register the listener once for the run, or remove it in the setup file's `afterAll` ([Setup files that add process listeners](migration.md#setup-files-that-add-process-listeners)).
+- **A dependency** (a package name): it registers the listener when a file imports it, and in realm mode every file imports it again. Mock it with `vi.mock` in the tests that don't need it, or run the tests that import it in a project with `pool: "forks"`.
+- **A file replaces** `process.cwd`, `process.chdir`, `process.emit`, `process.reallyExit`, `fs.close` or `fs.closeSync`: restore the original in `afterAll`, or replace it once for the run. graceful-fs and signal-exit do this on import; the line doesn't name the package, since replacing a property leaves no trace of who did it.
+- **A file adds**, with no package or project file: the detector traces 64 listeners per file. Run the [retention diagnostic](#realms-that-stay-alive) to find where.
+
+Under `vmThreads` and `vmForks`, each worker prints the warning once per source as it finds it. The warning lists up to ten sources. A function left on the worker's global (through `vm.runInThisContext("globalThis")`, say) isn't in it; the leak warning names that one. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEFTOVER`.
+
+### Test files that fail to load in realm mode
+
+On Node before 24.9, `realmPool()` can't load a CommonJS package that `require()`s an ES module ([CommonJS packages that `require()` an ES module](migration.md#commonjs-packages-that-require-an-es-module)). When a test file fails to load with a `SyntaxError` on ES module syntax there, the run ends with a Node warning, code `NATIVE_DOM_REALM_REQUIRE_ESM`, listing those files and the two ways out: Node 24.9 or later, or a project with `pool: "forks"`.
 
 native-dom already works around one cause: V8 keeps vm module namespace maps alive, which V8 fixed in `497c2e6a2434` (Node 26.14 and later).
 

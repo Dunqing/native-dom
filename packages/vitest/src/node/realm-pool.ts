@@ -14,6 +14,8 @@ import type {
   WorkerRequest,
   WorkerResponse
 } from "vitest/node";
+import { realmHints, type RealmHints } from "./realm-hints.js";
+import type { Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
 const rssLimit = 600 * MiB;
@@ -351,6 +353,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   readonly cacheFs = true;
   private readonly node: boolean;
   private readonly otherDom?: Set<string>;
+  private readonly hints?: RealmHints;
   private readonly explicitHeapLimit?: number;
   private rss?: number;
   private child!: ForksPoolWorker;
@@ -374,6 +377,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     this.node = options.environment.name === "node";
     const { config, vitest } = options.project;
     if (otherDomEnvironments.has(options.environment.name)) this.otherDom = otherDomFiles(vitest);
+    if (!this.node) this.hints = realmHints(vitest);
     // Vitest cancels running tasks by RPC. Finish the current file, but
     // don't dispatch any remaining files from its batch.
     this.offCancel = vitest.onCancel(() => {
@@ -464,6 +468,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const file = files[this.next++]!;
     if (this.node) return this.child.send({ ...job, context: { ...job.context, files: [file] } });
     if (this.otherDom && job.type === "run") this.otherDom.add(file.filepath);
+    if (job.type === "run") this.hints?.ran(file.filepath);
     const options: Record<string, unknown> = {
       ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
       "@native-dom/vitest/realmPool": true
@@ -487,6 +492,14 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private onMessage = (data: unknown) => {
     if (typeof data === "object" && data && "nativeDomRealmRss" in data) {
       if (typeof data.nativeDomRealmRss === "number") this.rss = data.nativeDomRealmRss;
+      return;
+    }
+    if (typeof data === "object" && data && "nativeDomRealmLeftovers" in data) {
+      const { file, leftovers } = data.nativeDomRealmLeftovers as {
+        file: string;
+        leftovers: Leftover[];
+      };
+      this.hints?.leftovers(file, leftovers);
       return;
     }
     const response = data as WorkerResponse;

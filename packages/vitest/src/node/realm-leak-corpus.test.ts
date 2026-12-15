@@ -2,13 +2,15 @@
 // with forced GCs which of those realms were collected. native-dom releases what its own
 // window and teardown hold (channels, abort signals, host subclasses) and a finished file's
 // process error listeners. It doesn't undo what a dependency leaves on the worker's process,
-// fs or global: that realm stays until the worker retires, and the NATIVE_DOM_REALM_LEAK
-// warning names its file (docs/design/realm-mode.md).
+// fs or global: that realm stays until the worker retires, the NATIVE_DOM_REALM_LEAK warning
+// names its file, and the pool's NATIVE_DOM_REALM_LEFTOVER warning names what was left and
+// what to change (docs/design/realm-mode.md).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { BaseSequencer, startVitest, type TestSpecification } from "vitest/node";
+import { leftoverCode } from "./realm-leftovers.js";
 import { realmPool } from "./realm-pool.js";
 
 const fixtures = fileURLToPath(new URL("../../test/", import.meta.url));
@@ -93,6 +95,31 @@ const retained: Record<string, number[]> = {
   "worker-global": [1]
 };
 
+// The leftover warning's lines, by what each pattern leaves on process and fs. The worker-global
+// hook isn't listed: only the leak warning finds it. Sorted.
+const dependency = "leak-patterns";
+const expectedLeftovers = [
+  `  ${dependency} adds a process "SIGHUP" listener when imported; it stays until the worker ` +
+    `retires. Mock ${dependency} (vi.mock) in tests that don't use it, or run the tests that ` +
+    'import it in a project with pool "forks". (4 files, such as a-signal-exit-3-0.test.js)',
+  `  ${dependency} adds process "exit", "beforeExit", "warning", "message", ` +
+    '"removeListener", "nd-custom", Symbol(nd-custom), "rejectionHandled" and ' +
+    '"uncaughtExceptionMonitor" listeners when imported; native-dom removed the "rejectionHandled", ' +
+    `"uncaughtExceptionMonitor" ones, the rest stay. Mock ${dependency} (vi.mock) in tests ` +
+    'that don\'t use it, or run the tests that import it in a project with pool "forks". ' +
+    "(2 files, such as a-process-events-0.test.js)",
+  `  ${dependency} adds process "uncaughtException" and "unhandledRejection" listeners when ` +
+    `imported; native-dom removed them at teardown. Mock ${dependency} (vi.mock) in tests ` +
+    'that don\'t use it, or run the tests that import it in a project with pool "forks". ' +
+    "(2 files, such as a-emscripten-0.test.js)",
+  "  a file replaces process.cwd, process.chdir, fs.close, fs.closeSync with its own " +
+    "functions, which stay until the worker retires. Restore the originals in afterAll, or " +
+    "replace them once for the run. (a-graceful-fs-0.test.js)",
+  "  a file replaces process.emit, process.reallyExit with its own functions, which stay " +
+    "until the worker retires. Restore the originals in afterAll, or replace them once for " +
+    "the run. (2 files, such as a-signal-exit-3-0.test.js)"
+].sort();
+
 // Registers the realm's global with a registry of the worker's realm. A WeakRef would keep it
 // until V8 clears the objects kept during the job, which needn't happen between files.
 const register = `
@@ -112,6 +139,9 @@ describe("realm leak corpus", () => {
     async () => {
       const root = mkdtempSync(join(fixtures, "leak-corpus-"));
       const exitCode = process.exitCode;
+      const warnings: { code?: string; message: string }[] = [];
+      const onWarning = (warning: Error) => warnings.push(warning);
+      process.on("warning", onWarning);
       // Each pattern in two files, so its second file runs over what the first one left.
       const rounds = 2;
       const names = Object.keys(patterns);
@@ -192,7 +222,16 @@ describe("realm leak corpus", () => {
           .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
         expect(failures).toEqual([]);
         expect(tasks).toHaveLength(names.length * rounds + 1);
+        // The pool's end-of-run warning names what each pattern left and what to change.
+        await new Promise((resolve) => setImmediate(resolve));
+        const leftovers = warnings.filter((warning) => warning.code === leftoverCode);
+        expect(leftovers).toHaveLength(1);
+        // Example files are relative to the working directory.
+        const dir = `${relative(process.cwd(), root)}/`;
+        const lines = leftovers[0]!.message.split("\n").slice(1);
+        expect(lines.map((line) => line.replaceAll(dir, "")).sort()).toEqual(expectedLeftovers);
       } finally {
+        process.off("warning", onWarning);
         process.exitCode = exitCode;
         rmSync(root, { recursive: true, force: true });
       }

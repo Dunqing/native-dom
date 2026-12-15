@@ -4,14 +4,17 @@ import { isAbsolute, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getCallSites, types } from "node:util";
 
-interface Registration {
+export interface Registration {
   source: "project" | "dependency" | "unknown";
   site?: string;
   packages?: string[];
   projectFrame?: string;
 }
 
-function registration(root: string): Registration {
+/** Where a listener being added was registered. With `outside`, a file outside `root` that
+ * isn't in node_modules, such as a monorepo package's setup file, counts as the project's,
+ * relative to `root`. */
+export function registration(root: string, outside = false): Registration {
   const frames = getCallSites(100, { sourceMap: false });
   let index = frames.findIndex(
     (frame) => frame.scriptName === "node:events" && frame.functionName !== "emit"
@@ -38,7 +41,13 @@ function registration(root: string): Registration {
       }
     } else if (isAbsolute(path)) {
       const local = relative(root, path);
-      if (!isAbsolute(local) && !local.startsWith("..") && local.length <= 512) {
+      // Vite's virtual ids (/@id/..., \0) aren't files.
+      const file = !path.startsWith("/@") && !path.includes("\0");
+      if (
+        !isAbsolute(local) &&
+        (!local.startsWith("..") || (outside && file)) &&
+        local.length <= 512
+      ) {
         if (result.site) result.projectFrame = local + location;
         else {
           result.source = "project";
