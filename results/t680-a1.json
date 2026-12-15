@@ -1,0 +1,44 @@
+{
+ "task": "t680",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": "92a04782",
+ "commits": [
+  "23ae62ab perf/memory/architecture/README",
+  "307ffc44 realm-mode/vitest-integration/environments",
+  "3791d55d incremental-restyle/layout/precision/selector-engine/browser-profiles/stylo-servo-gaps",
+  "1c9f3cfe html-parser/custom-elements/editing/image-loading/shadow-dom/canvas/dialog-popover",
+  "92a04782 benchmarks/compatibility/options/getting-started/diagnostics"
+ ],
+ "gate": "docs-only: pnpm -w fmt passed (519 files); pnpm -w docs:links 560 links, none broken. Rebased on origin/main (no new commits) and pushed.",
+ "summary": "Folded landed optimizations since 75111f1 and perf-2 research (t586, t615, t617, t619, t622, t629, mac-threads, realm-workers, t664, t74, t475) into docs/design with commits and numbers; fixed stale claims. Most docs were already plain, so Part B trims were small.",
+ "trims": {
+  "performance.md": "none; one claim changed: 'members can't wait for first use' -> deferring them saved ~3 ms/file with no end-to-end change (t617)",
+  "memory.md": "'wrapper table is an array by slot index' and the old mirror layout replaced by current facts (8 u32 per node; 256-slot chunks)",
+  "architecture.md, README.md": "wording only (README realm-mode entry reformatted, performance entry broadened)",
+  "realm-mode.md": "leftover-detector intro lost its restated undo-sweep reasons and t634/t647 ids (now points to Managed forks); 'accessors can't be made lazy' became 'Rejected: deferring the accessors' with t617 data; rest wording only",
+  "vitest-integration.md": "stale 'plugins cap a single project at four workers' replaced by the 1c9d82a limit",
+  "environments.md": "none",
+  "incremental-restyle.md": "stale claim that owner signatures include ancestors' child-list stamps replaced (d785ada); 'before this change' -> 'before the move fixes'; wording only otherwise",
+  "incremental-layout.md, layout-precision.md, selector-engine.md": "none",
+  "browser-profiles.md": "background bullet lost 'with no recorded reason' and 'The user chose 158 on 2026-12-15 (t658)' (now: 315bf91 went back to 158); :-webkit-autofill ref cfd2130 (wip-only) -> 3349a41",
+  "stylo-servo-gaps.md": "intro wording; style-sharing animation bullet now points to incremental-restyle.md#decisions",
+  "html-parser.md": "stale 'setHTMLUnsafe()/parseHTMLUnsafe() not implemented' replaced (ed9cfe8); wording only",
+  "custom-elements.md, canvas.md, image-loading.md": "wording only (image-loading's blob: sentence split)",
+  "editing.md": "'still need separate coverage' -> 'have no tests yet'; wording only",
+  "shadow-dom.md": "'shadow-dom/ isn't in the manifest' now notes shadow-dom/declarative is",
+  "dialog-popover.md": "removed stale Not-done item 'Tab navigation skipping inert elements in the browser-mode shim' (runtime sequentialFocusNavigation already skips inert)",
+  "public-api.md, internal-state.md, resources.md, why-native-dom.md, agents.md": "unchanged",
+  "diagnostics.md": "measurement-screen closing paragraph folded into the CI paragraph (link now CONTRIBUTING.md#regression-checks); duplicate 'time a change that claims...' merged; dropped 'now'/'automatically'",
+  "compatibility.md": "happy-dom figures at 05898d8 (5,069 pass, 388+6) replaced by 943376a (5,066/5,463, 395 deliberate + 2 gaps)",
+  "benchmarks.md": "two Node-mode intro sentences merged",
+  "options.md, getting-started.md": "none (additions only)"
+ },
+ "gotchas": [
+  "packages/vitest/README.md:143 still says the plugins cap a single Vitest 5.1 project at four workers; stale since 1c9d82a (outside this task's files).",
+  "tests/compat/happy-dom/manifest.json knownGaps has an HTMLElement connectNode entry that no longer fails in upstream-report.json; possibly stale.",
+  "performance.md still lacks numbers for ab19dc4, fd5a32e, e38369e, 781907a (getComputedStyle per-call and rule-declaration/sheet-cache memory work).",
+  "docs/migration.md untouched (t679)."
+ ],
+ "wip_branch": "wip/perf-2-t680 (snapshot only; safe to delete)"
+}
