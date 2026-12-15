@@ -2,7 +2,7 @@
 > monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
 > tsx src/realworld.ts --suite=directus --dom=native-dom --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/directus-ndforks-1.json
 
-native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, f33fde1367)
+native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, 00717fa783)
 
 directus [native-dom]
   excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
@@ -11,7 +11,7 @@ directus [native-dom]
   excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
   excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
   115 known failure entries skipped in every environment
-[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=158.54s peakPss=2138MB peakProcPss=1242MB anonHugeAtPeak=50MB duration=156.48s env=32.73s transform=14.59s setup=0ms import=329.07s tests=46.07s ndSetups=396 ndSetup=5.17s ndPopulate=1.91s rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=156.95s peakPss=3145MB peakProcPss=2171MB anonHugeAtPeak=42MB duration=154.91s env=21.69s transform=15.19s setup=0ms import=330.07s tests=50.39s ndSetups=396 ndSetup=3.13s ndPopulate=1.51s rtProfiles=- rtWrappers=-
         <!--v-if-->
         <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 8</span></div>
       </div>

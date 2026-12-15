@@ -1,0 +1,100 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=directus --dom=happy-dom --pool=vmThreads --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/directus-happyvm-2.json
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, c22d906e72)
+
+directus [happy-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
+  excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
+  115 known failure entries skipped in every environment
+[happy-dom] run 1: exit=1 passed=118741/118902 failed=1 wall=59.08s peakPss=10007MB peakProcPss=9891MB anonHugeAtPeak=12MB duration=55.93s env=3.57s transform=8.59s setup=0ms import=87.39s tests=52.17s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+
+stderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field
+[Vue warn]: Failed to resolve directive: md 
+  at <Form modelValue= {
+  admin: {
+    email: 'alice@example.com',
+    password: 'secret',
+    first_name: 'Bob',
+    last_name: 'Smith'
+  },
+  password_confirm: 'secret',
+  license: true,
+  license_key: null,
+  owner: {
+    project_owner: null,
+    project_usage: null,
+    org_name: null,
+    product_updates: false
+  }
+} onUpdate:modelValue=fn<onUpdate:modelValue> ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update
+[Vue warn]: Failed to resolve directive: md 
+  at <Form modelValue= {
+  admin: {
+    email: 'alice@example.com',
+    password: 'secret',
+    first_name: 'Alice',
+    last_name: 'Smith'
+  },
+  password_confirm: 'secret',
+  license: false,
+  license_key: null,
+  owner: {
+    project_owner: null,
+    project_usage: null,
+    org_name: null,
+    product_updates: true
+  }
+} onUpdate:modelValue=fn<onUpdate:modelValue> ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update
+[Vue warn]: Failed to resolve directive: md 
+  at <Form modelValue= {
+  admin: {
+    email: 'alice@example.com',
+    password: 'secret',
+    first_name: 'Alice',
+    last_name: 'Smith'
+  },
+  password_confirm: 'secret',
+  license: false,
+  license_key: null,
+  owner: {
+    project_owner: null,
+    project_usage: null,
+    org_name: null,
+    product_updates: true
+  }
+} onUpdate:modelValue=fn<onUpdate:modelValue> ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once
+AssertionError: expected "bound open" to be called 1 times, but got 2 times
+ ❯ src/interfaces/input-rich-text-html/image-link-click.test.ts:70:16
+     68|
+     69|   expect(event.defaultPrevented).toBe(true);
+     70|   expect(open).toHaveBeenCalledTimes(1);
+       |                ^
+     71|   expect(open).toHaveBeenCalledWith('https://directus.io/', '_blank', …
+     72|  });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+
+1 unexpected failing tests:
+  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once
+full output: /home/user/monitor-native-dom/tmp/realworld/directus-happy-dom-1.log
+JSON report written to /tmp/claude-0/s/606575017539/scratchpad/runs/directus-happyvm-2.json
+ ELIFECYCLE  Command failed with exit code 1.

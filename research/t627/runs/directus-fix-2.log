@@ -2,7 +2,7 @@
 > monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
 > tsx src/realworld.ts --suite=directus --dom=native-dom --env=ND_COMPARE_POOL=realm --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/directus-fix-2.json
 
-native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, f33fde1367)
+native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, 00717fa783)
 
 directus [native-dom]
   excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
@@ -11,7 +11,7 @@ directus [native-dom]
   excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
   excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
   115 known failure entries skipped in every environment
-[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=60.13s peakPss=4153MB peakProcPss=2521MB anonHugeAtPeak=60MB duration=58.40s env=11.03s transform=7.55s setup=0ms import=89.59s tests=47.00s ndSetups=396 ndSetup=1.60s ndPopulate=383ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=57.81s peakPss=3568MB peakProcPss=2064MB anonHugeAtPeak=46MB duration=56.22s env=11.24s transform=6.94s setup=0ms import=85.33s tests=44.45s ndSetups=396 ndSetup=1.68s ndPopulate=461ms rtProfiles=- rtWrappers=-
 [2m        <!--v-if-->[22m
 [2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 8</span></div>[22m
 [2m      </div>[22m

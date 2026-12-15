@@ -11,7 +11,7 @@ directus [native-dom]
   excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
   excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
   115 known failure entries skipped in every environment
-[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=63.82s peakPss=3429MB peakProcPss=1888MB anonHugeAtPeak=44MB duration=62.05s env=12.22s transform=8.60s setup=0ms import=95.77s tests=47.68s ndSetups=396 ndSetup=1.82s ndPopulate=470ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=59.85s peakPss=3636MB peakProcPss=2027MB anonHugeAtPeak=40MB duration=58.13s env=11.40s transform=7.95s setup=0ms import=88.55s tests=45.57s ndSetups=396 ndSetup=1.61s ndPopulate=367ms rtProfiles=- rtWrappers=-
 [2m        <!--v-if-->[22m
 [2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 8</span></div>[22m
 [2m      </div>[22m

@@ -11,26 +11,7 @@ directus [happy-dom]
   excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
   excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
   115 known failure entries skipped in every environment
-[happy-dom] run 1: exit=1 passed=118741/118902 failed=1 wall=59.08s peakPss=10007MB peakProcPss=9891MB anonHugeAtPeak=12MB duration=55.93s env=3.57s transform=8.59s setup=0ms import=87.39s tests=52.17s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
-
-stderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field
-[Vue warn]: Failed to resolve directive: md 
-  at <Form modelValue= {
-  admin: {
-    email: 'alice@example.com',
-    password: 'secret',
-    first_name: 'Bob',
-    last_name: 'Smith'
-  },
-  password_confirm: 'secret',
-  license: true,
-  license_key: null,
-  owner: {
-    project_owner: null,
-    project_usage: null,
-    org_name: null,
-    product_updates: false
-  }
+[happy-dom] run 1: exit=1 passed=118741/118902 failed=1 wall=55.27s peakPss=9952MB peakProcPss=9867MB anonHugeAtPeak=26MB duration=52.10s env=3.32s transform=8.41s setup=0ms import=79.45s tests=51.21s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
 } onUpdate:modelValue=fn<onUpdate:modelValue> ref="VTU_COMPONENT" > 
   at <VTUROOT>
 
@@ -76,6 +57,25 @@ stderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VF
 } onUpdate:modelValue=fn<onUpdate:modelValue> ref="VTU_COMPONENT" > 
   at <VTUROOT>
 
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGABRT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGALRM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGHUP listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGVTALRM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGXCPU listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGXFSZ listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGUSR2 listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTRAP listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGSYS listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGQUIT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGIOT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGIO listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGPOLL listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGPWR listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGSTKFLT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6988) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGUNUSED listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 

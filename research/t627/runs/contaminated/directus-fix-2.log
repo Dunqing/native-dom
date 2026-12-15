@@ -1,0 +1,104 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=directus --dom=native-dom --env=ND_COMPARE_POOL=realm --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/directus-fix-2.json
+
+native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, f33fde1367)
+
+directus [native-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
+  excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
+  115 known failure entries skipped in every environment
+[native-dom] run 1: exit=1 passed=118737/118902 failed=5 wall=60.13s peakPss=4153MB peakProcPss=2521MB anonHugeAtPeak=60MB duration=58.40s env=11.03s transform=7.55s setup=0ms import=89.59s tests=47.00s ndSetups=396 ndSetup=1.60s ndPopulate=383ms rtProfiles=- rtWrappers=-
+[2m        <!--v-if-->[22m
+[2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 8</span></div>[22m
+[2m      </div>[22m
+[32m-     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub" style="--select-list-item-font-family: var(--v-select-font-family); display: none;"[7m active="false" clickable="true" value="Item 9"[27m>[39m
+[31m+     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub"[7m active="false" clickable="true" value="Item 9"[27m style="--select-list-item-font-family: var(--v-select-font-family); display: none;">[39m
+[2m        <!--v-if-->[22m
+[2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 9</span></div>[22m
+[2m      </div>[22m
+[32m-     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub" style="--select-list-item-font-family: var(--v-select-font-family);"[7m active="false" clickable="true" value="Item 10"[27m>[39m
+[31m+     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub"[7m active="false" clickable="true" value="Item 10"[27m style="--select-list-item-font-family: var(--v-select-font-family);">[39m
+[2m        <!--v-if-->[22m
+[2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 10</span></div>[22m
+[2m      </div>[22m
+[32m-     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub" style="--select-list-item-font-family: var(--v-select-font-family);"[7m active="false" clickable="true" value="Item 11"[27m>[39m
+[31m+     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub"[7m active="false" clickable="true" value="Item 11"[27m style="--select-list-item-font-family: var(--v-select-font-family);">[39m
+[2m        <!--v-if-->[22m
+[2m        <div data-v-e8b3360c="" id="v-list-item-content-stub"><span data-v-e8b3360c="" class="item-text">Item 11</span></div>[22m
+[2m      </div>[22m
+[2m      <!--v-if-->[22m
+[2m      <!--v-if-->[22m
+
+ ❯ src/components/v-select/v-select.test.ts:283:26
+    281|   await nextTick();
+    282|
+    283|   expect(wrapper.html()).toMatchSnapshot();
+       |                          ^
+    284|  });
+    285| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/interfaces/input-rich-text-html/inline-styles.test.ts > keepInlineStyles on: style attribute > link survives round-trip unchanged
+AssertionError: expected '<p><a href="https://directus.io" styl…' to be '<p><a style="text-decoration: none;" …' // Object.is equality
+
+Expected: [32m"<p><a style="text-decoration: none;"[7m href="https://directus.io"[27m>a</a></p>"[39m
+Received: [31m"<p><a[7m href="https://directus.io"[27m style="text-decoration: none;">a</a></p>"[39m
+
+ ❯ src/interfaces/input-rich-text-html/inline-styles.test.ts:47:27
+     45|   ['semicolon inside url()', '<p style="background-image: url(&quot;da…
+     46|  ])('%s survives round-trip unchanged', (_name, html) => {
+     47|   expect(roundTrip(html)).toBe(html);
+       |                           ^
+     48|  });
+     49|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/interfaces/input-rich-text-html/round-trip.test.ts > round-trip: div with inline content becomes a paragraph > keeps dir and alignment
+AssertionError: expected '<p dir="rtl" style="text-align: cente…' to be '<p style="text-align: center;" dir="r…' // Object.is equality
+
+Expected: [32m"<p style="text-align: center;"[7m dir="rtl"[27m>نص</p>"[39m
+Received: [31m"<p[7m dir="rtl"[27m style="text-align: center;">نص</p>"[39m
+
+ ❯ src/interfaces/input-rich-text-html/round-trip.test.ts:284:27
+    282|   ['alignment alone', '<div style="text-align: right;">text</div>', '<…
+    283|  ])('keeps %s', (_name, html, expected) => {
+    284|   expect(roundTrip(html)).toBe(expected);
+       |                           ^
+    285|  });
+    286|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/interfaces/input-rich-text-html/round-trip.test.ts > legacy attributes > works together with inline styles
+AssertionError: expected '<iframe frameborder="0" src="about:bl…' to be '<iframe style="border: 0px;" framebor…' // Object.is equality
+
+Expected: [32m"<iframe[7m style="border: 0px;"[27m frameborder="0" src="about:blank"></iframe>"[39m
+Received: [31m"<iframe frameborder="0" src="about:blank"[7m style="border: 0px;"[27m></iframe>"[39m
+
+ ❯ src/interfaces/input-rich-text-html/round-trip.test.ts:941:41
+    939|   const html = '<iframe style="border: 0px;" frameborder="0" src="abou…
+    940|
+    941|   expect(legacyRoundTrip(html, schema)).toBe(html);
+       |                                         ^
+    942|   expect(computeValueNormalizationDiff(html, schema.extensions, schema…
+    943|  });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+
+5 unexpected failing tests:
+  src/components/v-select/v-select.test.ts > should hide items not matching search value > object items
+  src/components/v-select/v-select.test.ts > should hide items not matching search value > string items
+  src/interfaces/input-rich-text-html/inline-styles.test.ts > keepInlineStyles on: style attribute > link survives round-trip unchanged
+  src/interfaces/input-rich-text-html/round-trip.test.ts > round-trip: div with inline content becomes a paragraph > keeps dir and alignment
+  src/interfaces/input-rich-text-html/round-trip.test.ts > legacy attributes > works together with inline styles
+full output: /home/user/monitor-native-dom/tmp/realworld/directus-native-dom-1.log
+JSON report written to /tmp/claude-0/s/606575017539/scratchpad/runs/directus-fix-2.json
+ ELIFECYCLE  Command failed with exit code 1.

@@ -39,11 +39,11 @@
       "dom": "happy-dom",
       "index": 1,
       "exitCode": 1,
-      "wallMs": 61622.166979,
-      "peakPssMB": 10154.9,
-      "peakProcessPssMB": 9990.5,
-      "anonHugePagesAtPeakPssMB": 78,
-      "pssSamples": 122,
+      "wallMs": 54489.336211,
+      "peakPssMB": 9377.2,
+      "peakProcessPssMB": 9291.8,
+      "anonHugePagesAtPeakPssMB": 28,
+      "pssSamples": 109,
       "runnerArgs": [
         "--pool=vmThreads"
       ],
@@ -55,13 +55,13 @@
         "total": 118902
       },
       "domVersion": "21.0.4",
-      "durationMs": 58410,
-      "transformMs": 25718.253340999123,
+      "durationMs": 51450,
+      "transformMs": 7064.410315999662,
       "setupMs": 0,
-      "importMs": 79561.49991800071,
-      "testsMs": 47789.09314500006,
-      "environmentMs": 5863.011051999953,
-      "outputTail": "\nstderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Bob',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: true,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: false\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once\nAssertionError: expected \"bound open\" to be called 1 times, but got 2 times\n ❯ src/interfaces/input-rich-text-html/image-link-click.test.ts:70:16\n     68|\n     69|   expect(event.defaultPrevented).toBe(true);\n     70|   expect(open).toHaveBeenCalledTimes(1);\n       |                ^\n     71|   expect(open).toHaveBeenCalledWith('https://directus.io/', '_blank', …\n     72|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "importMs": 80895.27169700032,
+      "testsMs": 48618.718235000066,
+      "environmentMs": 3415.3725750000267,
+      "outputTail": "} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGABRT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGALRM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGHUP listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGINT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTERM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGVTALRM listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGXCPU listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGXFSZ listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGUSR2 listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGTRAP listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGSYS listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGQUIT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGIOT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGIO listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGPOLL listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGPWR listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGSTKFLT listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n(node:2782) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 SIGUNUSED listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once\nAssertionError: expected \"bound open\" to be called 1 times, but got 2 times\n ❯ src/interfaces/input-rich-text-html/image-link-click.test.ts:70:16\n     68|\n     69|   expect(event.defaultPrevented).toBe(true);\n     70|   expect(open).toHaveBeenCalledTimes(1);\n       |                ^\n     71|   expect(open).toHaveBeenCalledWith('https://directus.io/', '_blank', …\n     72|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
       "unhandledErrors": false,
       "failedTests": [
         "src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once"
@@ -75,45 +75,45 @@
       "failing": true,
       "wallMs": {
         "count": 1,
-        "median": 61622.166979,
-        "p95": 61622.166979,
-        "min": 61622.166979,
-        "max": 61622.166979
+        "median": 54489.336211,
+        "p95": 54489.336211,
+        "min": 54489.336211,
+        "max": 54489.336211
       },
       "peakPssMB": {
         "count": 1,
-        "median": 10154.9,
-        "p95": 10154.9,
-        "min": 10154.9,
-        "max": 10154.9
+        "median": 9377.2,
+        "p95": 9377.2,
+        "min": 9377.2,
+        "max": 9377.2
       },
       "peakProcessPssMB": {
         "count": 1,
-        "median": 9990.5,
-        "p95": 9990.5,
-        "min": 9990.5,
-        "max": 9990.5
+        "median": 9291.8,
+        "p95": 9291.8,
+        "min": 9291.8,
+        "max": 9291.8
       },
       "durationMs": {
         "count": 1,
-        "median": 58410,
-        "p95": 58410,
-        "min": 58410,
-        "max": 58410
+        "median": 51450,
+        "p95": 51450,
+        "min": 51450,
+        "max": 51450
       },
       "environmentMs": {
         "count": 1,
-        "median": 5863.011051999953,
-        "p95": 5863.011051999953,
-        "min": 5863.011051999953,
-        "max": 5863.011051999953
+        "median": 3415.3725750000267,
+        "p95": 3415.3725750000267,
+        "min": 3415.3725750000267,
+        "max": 3415.3725750000267
       },
       "transformMs": {
         "count": 1,
-        "median": 25718.253340999123,
-        "p95": 25718.253340999123,
-        "min": 25718.253340999123,
-        "max": 25718.253340999123
+        "median": 7064.410315999662,
+        "p95": 7064.410315999662,
+        "min": 7064.410315999662,
+        "max": 7064.410315999662
       },
       "setupMs": {
         "count": 1,
@@ -124,17 +124,17 @@
       },
       "importMs": {
         "count": 1,
-        "median": 79561.49991800071,
-        "p95": 79561.49991800071,
-        "min": 79561.49991800071,
-        "max": 79561.49991800071
+        "median": 80895.27169700032,
+        "p95": 80895.27169700032,
+        "min": 80895.27169700032,
+        "max": 80895.27169700032
       },
       "testsMs": {
         "count": 1,
-        "median": 47789.09314500006,
-        "p95": 47789.09314500006,
-        "min": 47789.09314500006,
-        "max": 47789.09314500006
+        "median": 48618.718235000066,
+        "p95": 48618.718235000066,
+        "min": 48618.718235000066,
+        "max": 48618.718235000066
       }
     }
   }

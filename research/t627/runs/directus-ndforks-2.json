@@ -1,13 +1,13 @@
 {
   "nativeBinding": {
     "path": "/tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
-    "bytes": 19048776,
+    "bytes": 19047960,
     "profile": "release",
     "features": [
       "stylo",
       "layout"
     ],
-    "commit": "f33fde1367fbe9254babc1bdf37c877457e46cf3",
+    "commit": "00717fa783dbfd040f371d5b2cf98c657ceb7e20",
     "dirty": false,
     "source": "/home/user/nd-fix"
   },
@@ -36,11 +36,11 @@
       "dom": "native-dom",
       "index": 1,
       "exitCode": 1,
-      "wallMs": 161810.16741,
-      "peakPssMB": 2170.7,
-      "peakProcessPssMB": 1250,
-      "anonHugePagesAtPeakPssMB": 40,
-      "pssSamples": 323,
+      "wallMs": 154678.165472,
+      "peakPssMB": 2200.9,
+      "peakProcessPssMB": 1273,
+      "anonHugePagesAtPeakPssMB": 54,
+      "pssSamples": 309,
       "tests": {
         "passed": 118737,
         "failed": 5,
@@ -49,17 +49,17 @@
         "total": 118902
       },
       "domVersion": "0.0.11-next.1",
-      "durationMs": 159970,
-      "transformMs": 14455.433217999915,
+      "durationMs": 152970,
+      "transformMs": 14593.18796599995,
       "setupMs": 0,
-      "importMs": 348063.8452289999,
-      "testsMs": 45716.51497500004,
-      "environmentMs": 22655.607455999994,
+      "importMs": 318869.51023700007,
+      "testsMs": 47409.01961299998,
+      "environmentMs": 31693.703871000005,
       "nativeDomSetupCount": 396,
-      "nativeDomSetupMs": 3259.1220209999988,
-      "nativeDomPopulateGlobalMs": 1537.0132950000007,
-      "nativeDomCreateWindowMs": 1243.0650699999999,
-      "nativeDomHostCompatMs": 51.44664400000026,
+      "nativeDomSetupMs": 5084.317054,
+      "nativeDomPopulateGlobalMs": 1741.2549969999998,
+      "nativeDomCreateWindowMs": 2269.3277749999984,
+      "nativeDomHostCompatMs": 217.69611099999977,
       "outputTail": "        <!--v-if-->\n        <div data-v-e8b3360c=\"\" id=\"v-list-item-content-stub\"><span data-v-e8b3360c=\"\" class=\"item-text\">Item 8</span></div>\n      </div>\n-     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" style=\"--select-list-item-font-family: var(--v-select-font-family); display: none;\" active=\"false\" clickable=\"true\" value=\"Item 9\">\n+     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" active=\"false\" clickable=\"true\" value=\"Item 9\" style=\"--select-list-item-font-family: var(--v-select-font-family); display: none;\">\n        <!--v-if-->\n        <div data-v-e8b3360c=\"\" id=\"v-list-item-content-stub\"><span data-v-e8b3360c=\"\" class=\"item-text\">Item 9</span></div>\n      </div>\n-     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" style=\"--select-list-item-font-family: var(--v-select-font-family);\" active=\"false\" clickable=\"true\" value=\"Item 10\">\n+     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" active=\"false\" clickable=\"true\" value=\"Item 10\" style=\"--select-list-item-font-family: var(--v-select-font-family);\">\n        <!--v-if-->\n        <div data-v-e8b3360c=\"\" id=\"v-list-item-content-stub\"><span data-v-e8b3360c=\"\" class=\"item-text\">Item 10</span></div>\n      </div>\n-     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" style=\"--select-list-item-font-family: var(--v-select-font-family);\" active=\"false\" clickable=\"true\" value=\"Item 11\">\n+     <div data-v-e8b3360c=\"\" data-v-cdcb6889=\"\" data-v-ff20e609-s=\"\" id=\"v-list-item-stub\" active=\"false\" clickable=\"true\" value=\"Item 11\" style=\"--select-list-item-font-family: var(--v-select-font-family);\">\n        <!--v-if-->\n        <div data-v-e8b3360c=\"\" id=\"v-list-item-content-stub\"><span data-v-e8b3360c=\"\" class=\"item-text\">Item 11</span></div>\n      </div>\n      <!--v-if-->\n      <!--v-if-->\n\n ❯ src/components/v-select/v-select.test.ts:283:26\n    281|   await nextTick();\n    282|\n    283|   expect(wrapper.html()).toMatchSnapshot();\n       |                          ^\n    284|  });\n    285| });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯\n\n FAIL  src/interfaces/input-rich-text-html/inline-styles.test.ts > keepInlineStyles on: style attribute > link survives round-trip unchanged\nAssertionError: expected '<p><a href=\"https://directus.io\" styl…' to be '<p><a style=\"text-decoration: none;\" …' // Object.is equality\n\nExpected: \"<p><a style=\"text-decoration: none;\" href=\"https://directus.io\">a</a></p>\"\nReceived: \"<p><a href=\"https://directus.io\" style=\"text-decoration: none;\">a</a></p>\"\n\n ❯ src/interfaces/input-rich-text-html/inline-styles.test.ts:47:27\n     45|   ['semicolon inside url()', '<p style=\"background-image: url(&quot;da…\n     46|  ])('%s survives round-trip unchanged', (_name, html) => {\n     47|   expect(roundTrip(html)).toBe(html);\n       |                           ^\n     48|  });\n     49|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯\n\n FAIL  src/interfaces/input-rich-text-html/round-trip.test.ts > round-trip: div with inline content becomes a paragraph > keeps dir and alignment\nAssertionError: expected '<p dir=\"rtl\" style=\"text-align: cente…' to be '<p style=\"text-align: center;\" dir=\"r…' // Object.is equality\n\nExpected: \"<p style=\"text-align: center;\" dir=\"rtl\">نص</p>\"\nReceived: \"<p dir=\"rtl\" style=\"text-align: center;\">نص</p>\"\n\n ❯ src/interfaces/input-rich-text-html/round-trip.test.ts:284:27\n    282|   ['alignment alone', '<div style=\"text-align: right;\">text</div>', '<…\n    283|  ])('keeps %s', (_name, html, expected) => {\n    284|   expect(roundTrip(html)).toBe(expected);\n       |                           ^\n    285|  });\n    286|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯\n\n FAIL  src/interfaces/input-rich-text-html/round-trip.test.ts > legacy attributes > works together with inline styles\nAssertionError: expected '<iframe frameborder=\"0\" src=\"about:bl…' to be '<iframe style=\"border: 0px;\" framebor…' // Object.is equality\n\nExpected: \"<iframe style=\"border: 0px;\" frameborder=\"0\" src=\"about:blank\"></iframe>\"\nReceived: \"<iframe frameborder=\"0\" src=\"about:blank\" style=\"border: 0px;\"></iframe>\"\n\n ❯ src/interfaces/input-rich-text-html/round-trip.test.ts:941:41\n    939|   const html = '<iframe style=\"border: 0px;\" frameborder=\"0\" src=\"abou…\n    940|\n    941|   expect(legacyRoundTrip(html, schema)).toBe(html);\n       |                                         ^\n    942|   expect(computeValueNormalizationDiff(html, schema.extensions, schema…\n    943|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯\n\n",
       "unhandledErrors": false,
       "failedTests": [
@@ -78,45 +78,45 @@
       "failing": true,
       "wallMs": {
         "count": 1,
-        "median": 161810.16741,
-        "p95": 161810.16741,
-        "min": 161810.16741,
-        "max": 161810.16741
+        "median": 154678.165472,
+        "p95": 154678.165472,
+        "min": 154678.165472,
+        "max": 154678.165472
       },
       "peakPssMB": {
         "count": 1,
-        "median": 2170.7,
-        "p95": 2170.7,
-        "min": 2170.7,
-        "max": 2170.7
+        "median": 2200.9,
+        "p95": 2200.9,
+        "min": 2200.9,
+        "max": 2200.9
       },
       "peakProcessPssMB": {
         "count": 1,
-        "median": 1250,
-        "p95": 1250,
-        "min": 1250,
-        "max": 1250
+        "median": 1273,
+        "p95": 1273,
+        "min": 1273,
+        "max": 1273
       },
       "durationMs": {
         "count": 1,
-        "median": 159970,
-        "p95": 159970,
-        "min": 159970,
-        "max": 159970
+        "median": 152970,
+        "p95": 152970,
+        "min": 152970,
+        "max": 152970
       },
       "environmentMs": {
         "count": 1,
-        "median": 22655.607455999994,
-        "p95": 22655.607455999994,
-        "min": 22655.607455999994,
-        "max": 22655.607455999994
+        "median": 31693.703871000005,
+        "p95": 31693.703871000005,
+        "min": 31693.703871000005,
+        "max": 31693.703871000005
       },
       "transformMs": {
         "count": 1,
-        "median": 14455.433217999915,
-        "p95": 14455.433217999915,
-        "min": 14455.433217999915,
-        "max": 14455.433217999915
+        "median": 14593.18796599995,
+        "p95": 14593.18796599995,
+        "min": 14593.18796599995,
+        "max": 14593.18796599995
       },
       "setupMs": {
         "count": 1,
@@ -127,17 +127,17 @@
       },
       "importMs": {
         "count": 1,
-        "median": 348063.8452289999,
-        "p95": 348063.8452289999,
-        "min": 348063.8452289999,
-        "max": 348063.8452289999
+        "median": 318869.51023700007,
+        "p95": 318869.51023700007,
+        "min": 318869.51023700007,
+        "max": 318869.51023700007
       },
       "testsMs": {
         "count": 1,
-        "median": 45716.51497500004,
-        "p95": 45716.51497500004,
-        "min": 45716.51497500004,
-        "max": 45716.51497500004
+        "median": 47409.01961299998,
+        "p95": 47409.01961299998,
+        "min": 47409.01961299998,
+        "max": 47409.01961299998
       },
       "nativeDomSetupCount": {
         "count": 1,
@@ -148,31 +148,31 @@
       },
       "nativeDomSetupMs": {
         "count": 1,
-        "median": 3259.1220209999988,
-        "p95": 3259.1220209999988,
-        "min": 3259.1220209999988,
-        "max": 3259.1220209999988
+        "median": 5084.317054,
+        "p95": 5084.317054,
+        "min": 5084.317054,
+        "max": 5084.317054
       },
       "nativeDomPopulateGlobalMs": {
         "count": 1,
-        "median": 1537.0132950000007,
-        "p95": 1537.0132950000007,
-        "min": 1537.0132950000007,
-        "max": 1537.0132950000007
+        "median": 1741.2549969999998,
+        "p95": 1741.2549969999998,
+        "min": 1741.2549969999998,
+        "max": 1741.2549969999998
       },
       "nativeDomCreateWindowMs": {
         "count": 1,
-        "median": 1243.0650699999999,
-        "p95": 1243.0650699999999,
-        "min": 1243.0650699999999,
-        "max": 1243.0650699999999
+        "median": 2269.3277749999984,
+        "p95": 2269.3277749999984,
+        "min": 2269.3277749999984,
+        "max": 2269.3277749999984
       },
       "nativeDomHostCompatMs": {
         "count": 1,
-        "median": 51.44664400000026,
-        "p95": 51.44664400000026,
-        "min": 51.44664400000026,
-        "max": 51.44664400000026
+        "median": 217.69611099999977,
+        "p95": 217.69611099999977,
+        "min": 217.69611099999977,
+        "max": 217.69611099999977
       }
     }
   }
