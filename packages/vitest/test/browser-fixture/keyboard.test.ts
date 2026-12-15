@@ -1,8 +1,6 @@
-// Keyboard input and editing against Chromium 158: each case's event log was recorded
-// with Playwright's keyboard in Chromium 158.0.8127.36 (keydown, keypress, beforeinput,
-// input, keyup, change, focus and blur, with key, keyCode, which, repeat, inputType,
-// data, the target and its value and selection), and Vitest's userEvent here sends the
-// same keys. See docs/design/editing.md.
+// These event logs were recorded with Playwright's keyboard in Chromium 158.0.8127.36,
+// except for Command+Z and Command+Shift+Z on macOS (Chromium 159.0.8154.6).
+// Vitest's userEvent sends the same keys. See docs/design/editing.md.
 import { afterEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 

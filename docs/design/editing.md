@@ -1,6 +1,6 @@
 # Editing, keyboard input and sequential focus navigation
 
-Measured against Chromium 158.0.8127.36 with Playwright's keyboard, `selectOption()` and `setInputFiles()`. The probe cases and their Chromium event logs are the regression fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`, `keyboard-defaults.test.ts`, `fill.test.ts`, `clipboard.test.ts` and `forms.test.ts`. The `document.execCommand()` cases are in the runtime's `html-interaction.test.ts`.
+Measured against Chromium 158.0.8127.36 with Playwright's keyboard, `selectOption()` and `setInputFiles()`. The macOS Command+Z and Command+Shift+Z probes used Chromium 159.0.8154.6. The probe cases and their Chromium event logs are the regression fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`, `keyboard-defaults.test.ts`, `fill.test.ts`, `clipboard.test.ts` and `forms.test.ts`. The `document.execCommand()` cases are in the runtime's `html-interaction.test.ts`.
 
 ## Where it lives
 
