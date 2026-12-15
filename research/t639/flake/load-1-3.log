@@ -1,0 +1,12 @@
+note: You are running `vp test` as a Vite+ built-in command. If you meant to run the test npm script, use `vpr test` instead.
+
+ RUN  v5.1.2 /home/user/nd-head/packages/vitest
+
+(node:27995) [NATIVE_DOM_REALM_LEAK] Warning: collect.test.js's realm is still in memory 3+ files and 2+ major GCs after teardown. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 or take a heap snapshot to investigate.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  5 passed (5)
+      Tests  34 passed (34)
+   Start at  09:46:29
+   Duration  15.07s (tests 93%, import 6%, transform 1%)
+

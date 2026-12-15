@@ -1,0 +1,9 @@
+native-dom binding: /home/user/inst-aa/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, 1211a967cc)
+
+element-web [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/element-web
+  448 known failure entries skipped in every environment
+  1 known failure entries run in place
+  1 accepted known failures: src/vector/platform/WebPlatform.test.ts > WebPlatform > should re-render favicon when setting error status
+[native-dom] run 1: exit=0 passed=7988/8475 accepted=1 wall=242.27s peakPss=2320MB peakProcPss=1059MB anonHugeAtPeak=30MB duration=240.08s env=18.33s transform=33.38s setup=167.97s import=236.39s tests=205.07s ndSetups=697 ndSetup=3.95s ndPopulate=1.05s rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/359555282992/scratchpad/runs/element-web-aa-r1.json

@@ -1,0 +1,96 @@
+native-dom binding: /home/user/inst-aa/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, 1211a967cc)
+
+n8n [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/n8n
+  excluded in every environment: src/features/workflows/canvas/components/Canvas.test.ts (pins jsdom in a docblock, which overrides --environment)
+  excluded in every environment: src/features/shared/editors/components/SqlEditor/SQLEditor.test.ts (CodeMirror's mousedown throws without client rects once an undefined var() zeroes the content padding (unhandled error))
+  excluded in every environment: src/features/shared/editors/components/InlineExpressionEditor/ExpressionOutput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  excluded in every environment: src/features/ndv/parameters/components/ParameterInput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  444 known failure entries skipped in every environment
+  8 known failure entries run in place
+[native-dom] run 1: exit=1 passed=27387/27843 failed=1 wall=1000.87s peakPss=5970MB peakProcPss=2230MB anonHugeAtPeak=278MB duration=998.05s env=66.87s transform=157.37s setup=318.45s import=1379.86s tests=861.51s ndSetups=1651 ndSetup=9.00s ndPopulate=2.31s rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"setup","pid":18049,"createWindowMs":2.6070840000000146,"captureHostCompatMs":0.09409899999999993,"installHostCompatMs":0.029901999999992768,"populateGlobalMs":1.6301630000000102,"installEventTargetMs":0.23371900000000778,"totalMs":5.323166000000015,"hostCompatKeys":25,"globalKeys":624}
+[native-dom:vitest-profile] {"phase":"teardown","pid":18033,"totalMs":0.2446620000000621,"globalKeys":624}
+[native-dom:vitest-profile] {"phase":"setup","pid":18033,"createWindowMs":2.3501139999998486,"captureHostCompatMs":0.04338000000007014,"installHostCompatMs":0.03445099999999002,"populateGlobalMs":0.7903909999999996,"installEventTargetMs":0.09475100000008752,"totalMs":3.6871289999999135,"hostCompatKeys":25,"globalKeys":624}
+[native-dom:vitest-profile] {"phase":"teardown","pid":18033,"totalMs":0.21113199999990684,"globalKeys":624}
+[native-dom:vitest-profile] {"phase":"teardown","pid":18041,"totalMs":0.215404000000035,"globalKeys":624}
+[native-dom:vitest-profile] {"phase":"teardown","pid":18049,"totalMs":0.38400499999988824,"globalKeys":624}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C
+AssertionError: expected null to be 'B' // Object.is equality
+
+[32m- Expected:[39m
+"B"
+
+[31m+ Received:[39m
+null
+
+ ❯ src/features/agents/__tests__/useAgentChatStream.test.ts:5424:40
+    5422|   await stop;
+    5423|   await flushPromises();
+    5424|   expect(hook.activeExecutionId.value).toBe('B');
+       |                                        ^
+    5425|   expect(hook.isStreaming.value).toBe(true);
+    5426|   expect(hook.messages.value.map(({ content }) => content)).toEqual(['…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 4 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:7:9
+
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:7:9
+
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:7:9
+
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:321:35
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Worker native-dom-vm-forks emitted error.
+ ❯ EventEmitter.onTaskError ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:11460:21
+ ❯ EventEmitter.emit node:events:519:28
+ ❯ RealmWorker.emitUnexpectedExit ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:10937:22
+ ❯ RealmWorker.emit node:events:519:28
+ ❯ ChildProcess.onExit ../../../../../../home/user/inst-aa/suites/realm-n8n/node_modules/@native-dom/vitest/dist/config.js:257:15
+ ❯ ChildProcess.emit node:events:519:28
+ ❯ ChildProcess._handle.onexit node:internal/child_process:293:12
+
+Caused by: Error: Worker exited unexpectedly with signal SIGABRT during started state while running test file /tmp/native-dom-realworld/n8n/packages/frontend/editor-ui/src/features/workflows/components/WorkflowSettings/WorkflowSettings.test.ts
+ ❯ RealmWorker.emitUnexpectedExit ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/chunks/index.DzobfTyw.js:10935:33
+ ❯ RealmWorker.emit node:events:519:28
+ ❯ ChildProcess.onExit ../../../../../../home/user/inst-aa/suites/realm-n8n/node_modules/@native-dom/vitest/dist/config.js:257:15
+ ❯ ChildProcess.emit node:events:519:28
+ ❯ ChildProcess._handle.onexit node:internal/child_process:293:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+
+1 unexpected failing tests:
+  src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C
+full output: /home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log
+JSON report written to /tmp/claude-0/s/359555282992/scratchpad/runs/n8n-aa-warm.json

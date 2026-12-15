@@ -1,0 +1,32 @@
+note: You are running `vp test` as a Vite+ built-in command. If you meant to run the test npm script, use `vpr test` instead.
+
+ RUN  v5.1.2 /home/user/nd-head/packages/vitest
+
+(node:3878) [NATIVE_DOM_REALM_LEAK] Warning: collect.test.js's realm is still in memory 3+ files and 2+ major GCs after teardown. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 or take a heap snapshot to investigate.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3878) [NATIVE_DOM_REALM_LEAK] Warning: collect.test.js's realm is still in memory 3+ files and 2+ major GCs after teardown. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 or take a heap snapshot to investigate.
+ ❯ |environment| src/node/realm.test.ts (13 tests | 1 failed) 12609ms
+   ❯ realm mode (Vitest's vm pools) (13)
+     × lets a disposed realm be collected once its rejection hook ran 1469ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |environment| src/node/realm.test.ts > realm mode (Vitest's vm pools) > lets a disposed realm be collected once its rejection hook ran
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "warns once about a finished realm that stays in memory: expected [ …(2) ] to have a length of 1 but got 2",
++ ]
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 33 passed (34)
+   Start at  09:47:44
+   Duration  13.33s (tests 93%, import 6%)
+
