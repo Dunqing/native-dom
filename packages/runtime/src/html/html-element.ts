@@ -95,7 +95,8 @@ import {
   setSelectionToEnd,
   textareaChildrenChanged,
   syncSelectionForCurrentValue,
-  updateSelectionAtomically
+  updateSelectionAtomically,
+  exposedSelectionDirection
 } from "../html-interaction.js";
 import { noteSelectionMoved, noteWholeTextSelected } from "../editing/editing.js";
 import {
@@ -1082,9 +1083,10 @@ export class HTMLElement extends Element {
   }
 
   get selectionDirection(): SelectionDirection | null {
-    return isTextSelectionElement(this)
-      ? (htmlElementState.get(this)?.selectionDirection ?? "none")
-      : null;
+    if (!isTextSelectionElement(this)) return null;
+    return exposedSelectionDirection(
+      htmlElementState.get(this)?.selectionDirection
+    ) as SelectionDirection;
   }
 
   set selectionDirection(value: SelectionDirection | null) {

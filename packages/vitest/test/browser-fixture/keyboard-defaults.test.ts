@@ -130,12 +130,14 @@ test("Control+Arrow, Control+Home and PageDown move the caret in text controls",
     await press(key);
     return [$(id).selectionStart, $(id).selectionEnd, $(id).selectionDirection];
   };
+  // A collapsed caret's direction reads "forward" in Chromium off macOS.
+  const NONE = navigator.platform.startsWith("Mac") ? "none" : "forward";
   // On Linux Control+Right stops at the end of a word, Control+Left at its start.
-  expect(await caret("i", 1, "Control+ArrowRight")).toEqual([3, 3, "none"]);
-  expect(await caret("i", 3, "Control+ArrowRight")).toEqual([7, 7, "none"]);
-  expect(await caret("i", 9, "Control+ArrowLeft")).toEqual([8, 8, "none"]);
+  expect(await caret("i", 1, "Control+ArrowRight")).toEqual([3, 3, NONE]);
+  expect(await caret("i", 3, "Control+ArrowRight")).toEqual([7, 7, NONE]);
+  expect(await caret("i", 9, "Control+ArrowLeft")).toEqual([8, 8, NONE]);
   expect(await caret("i", 11, "Control+Shift+ArrowLeft")).toEqual([8, 11, "backward"]);
-  expect(await caret("t", 1, "Control+End")).toEqual([8, 8, "none"]);
+  expect(await caret("t", 1, "Control+End")).toEqual([8, 8, NONE]);
   expect(await caret("t", 4, "Control+Shift+Home")).toEqual([0, 4, "backward"]);
   // A page is the rows less one: three lines down.
   expect((await caret("p", 0, "PageDown"))[0]).toBe(6);
@@ -213,3 +215,4 @@ test("Space clicks a button or checkbox with a modifier held", async () => {
   await press("Shift+Space");
   expect([log, $("c").checked]).toEqual([["b:click", "b:click", "b:click", "b:click"], true]);
 });
+

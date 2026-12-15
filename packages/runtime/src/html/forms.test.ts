@@ -21,6 +21,9 @@ import {
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
 
+// A directionless text-control selection reads "forward" in Chromium off macOS.
+const NONE = process.platform === "darwin" ? "none" : "forward";
+
 it("does not dispatch form activation for same-named elements outside HTML", () => {
   const window = new Window();
   const { document } = window;
@@ -637,7 +640,7 @@ it("supports form control selection and sanitized values", () => {
   input.value = "\nNew\rValue\n";
   expect(input.value).toBe("NewValue");
   expect(input.selectionStart).toBe(8);
-  expect(input.selectionDirection).toBe("none");
+  expect(input.selectionDirection).toBe(NONE);
   input.type = "invalid";
   expect(input.type).toBe("text");
   expect(input.getAttribute("type")).toBe("invalid");
@@ -797,19 +800,19 @@ it("keeps a textarea's selection when its children change, as Chromium does", ()
   // collapses it at 0, unless a lone Text child already holds the text.
   let element = textarea(false);
   text(element).data = "abcdefgh";
-  expect(selection(element)).toEqual(["abcdefgh", 2, 3, "none"]);
+  expect(selection(element)).toEqual(["abcdefgh", 2, 3, NONE]);
   text(element).data = "a";
-  expect(selection(element)).toEqual(["a", 1, 1, "none"]);
+  expect(selection(element)).toEqual(["a", 1, 1, NONE]);
   text(element).data = "abcdef";
-  expect(selection(element)).toEqual(["abcdef", 1, 1, "none"]);
+  expect(selection(element)).toEqual(["abcdef", 1, 1, NONE]);
   element = textarea(false, 6, 6);
   element.append("gh");
-  expect(selection(element)).toEqual(["abcdefgh", 6, 6, "none"]);
+  expect(selection(element)).toEqual(["abcdefgh", 6, 6, NONE]);
   element = textarea(false);
   element.defaultValue = "abcdef";
   expect(selection(element)).toEqual(["abcdef", 2, 3, "backward"]);
   element.textContent = "abcdefgh";
-  expect(selection(element)).toEqual(["abcdefgh", 0, 0, "none"]);
+  expect(selection(element)).toEqual(["abcdefgh", 0, 0, NONE]);
   element.textContent = null as unknown as string;
   expect(element.value).toBe("");
   // A form reset clamps the selection to the default value.
@@ -819,14 +822,13 @@ it("keeps a textarea's selection when its children change, as Chromium does", ()
   form.append(element);
   element.defaultValue = "ab";
   form.reset();
-  expect(selection(element)).toEqual(["ab", 2, 2, "none"]);
+  expect(selection(element)).toEqual(["ab", 2, 2, NONE]);
   text(element).appendData("cdef");
-  expect(selection(element)).toEqual(["abcdef", 2, 2, "none"]);
+  expect(selection(element)).toEqual(["abcdef", 2, 2, NONE]);
 });
 
 it("runs a clean textarea's children changed steps for every child mutation, as Chromium does", async () => {
-  // Expected values from Chromium 158.0.8127.88, which reports "forward" where native-dom
-  // reports "none". Each step that changes the value clamps the selection to it and resets
+  // Expected values from Chromium 158.0.8127.88 (NONE: "forward" off macOS). Each step that changes the value clamps the selection to it and resets
   // the direction; a replacement clamps to the value between its removal and insertion.
   type Case = [string, string[], number, number, (textarea: HTMLTextAreaElement) => void];
   const cases = (document: Window["document"]): [...Case, [number, number, string, string]][] => [
@@ -836,7 +838,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       6,
       (t) => t.appendChild(document.createTextNode("XY")),
-      [3, 6, "none", "hello worldXY"]
+      [3, 6, NONE, "hello worldXY"]
     ],
     [
       "empty Text",
@@ -860,16 +862,16 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       4,
       9,
       (t) => t.removeChild(t.lastChild!),
-      [4, 5, "none", "hello"]
+      [4, 5, NONE, "hello"]
     ],
-    ["remove only", ["hello world"], 3, 6, (t) => t.firstChild!.remove(), [0, 0, "none", ""]],
+    ["remove only", ["hello world"], 3, 6, (t) => t.firstChild!.remove(), [0, 0, NONE, ""]],
     [
       "moved out",
       ["hello", " world"],
       4,
       9,
       (t) => document.body.appendChild(t.lastChild!),
-      [4, 5, "none", "hello"]
+      [4, 5, NONE, "hello"]
     ],
     [
       "moveBefore out",
@@ -877,7 +879,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       4,
       (t) => document.body.moveBefore(t.lastChild!, null),
-      [2, 2, "none", "ab"]
+      [2, 2, NONE, "ab"]
     ],
     [
       "append() out",
@@ -885,7 +887,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       4,
       (t) => document.body.append(t.lastChild!, "x"),
-      [2, 2, "none", "ab"]
+      [2, 2, NONE, "ab"]
     ],
     [
       "reordered",
@@ -893,7 +895,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       4,
       (t) => t.insertBefore(t.lastChild!, t.firstChild),
-      [2, 2, "none", "cdab"]
+      [2, 2, NONE, "cdab"]
     ],
     [
       "replaceChildren",
@@ -901,7 +903,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       6,
       (t) => t.replaceChildren("hello world!!"),
-      [0, 0, "none", "hello world!!"]
+      [0, 0, NONE, "hello world!!"]
     ],
     [
       "replaceChildren own",
@@ -909,7 +911,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       1,
       2,
       (t) => t.replaceChildren(t.lastChild!),
-      [0, 0, "none", "cd"]
+      [0, 0, NONE, "cd"]
     ],
     [
       "innerHTML same",
@@ -917,7 +919,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       6,
       (t) => (t.innerHTML = "hello world"),
-      [0, 0, "none", "hello world"]
+      [0, 0, NONE, "hello world"]
     ],
     [
       "innerHTML",
@@ -925,7 +927,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       6,
       (t) => (t.innerHTML = "hello world!!"),
-      [0, 0, "none", "hello world!!"]
+      [0, 0, NONE, "hello world!!"]
     ],
     [
       "replaceChild",
@@ -933,7 +935,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       8,
       10,
       (t) => t.replaceChild(document.createTextNode("xy"), t.firstChild!),
-      [6, 6, "none", "xy world"]
+      [6, 6, NONE, "xy world"]
     ],
     [
       "replaceWith",
@@ -941,7 +943,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       9,
       (t) => t.firstChild!.replaceWith("hey"),
-      [0, 0, "none", "hey"]
+      [0, 0, NONE, "hey"]
     ],
     [
       "nodeValue",
@@ -949,7 +951,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       9,
       (t) => (t.firstChild!.nodeValue = "hey"),
-      [3, 3, "none", "hey"]
+      [3, 3, NONE, "hey"]
     ],
     [
       "nodeValue same length",
@@ -957,7 +959,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       9,
       (t) => (t.firstChild!.nodeValue = "HELLO WORLD"),
-      [3, 9, "none", "HELLO WORLD"]
+      [3, 9, NONE, "HELLO WORLD"]
     ],
     [
       "data unchanged",
@@ -973,16 +975,16 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       9,
       (t) => (t.firstChild!.textContent = "hey"),
-      [3, 3, "none", "hey"]
+      [3, 3, NONE, "hey"]
     ],
-    ["normalize", ["hello", " world"], 3, 9, (t) => t.normalize(), [3, 9, "none", "hello world"]],
+    ["normalize", ["hello", " world"], 3, 9, (t) => t.normalize(), [3, 9, NONE, "hello world"]],
     [
       "ancestor normalize",
       ["hello", " world"],
       3,
       9,
       () => document.body.normalize(),
-      [3, 9, "none", "hello world"]
+      [3, 9, NONE, "hello world"]
     ],
     [
       "replaceChild self",
@@ -990,7 +992,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       1,
       5,
       (t) => t.replaceChild(t.lastChild!, t.lastChild!),
-      [1, 3, "none", "abcde"]
+      [1, 3, NONE, "abcde"]
     ],
     [
       "splitText",
@@ -998,7 +1000,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       9,
       (t) => (t.firstChild as Text).splitText(5),
-      [3, 5, "none", "hello world"]
+      [3, 5, NONE, "hello world"]
     ],
     [
       "insertAdjacentHTML",
@@ -1006,7 +1008,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
       3,
       6,
       (t) => t.insertAdjacentHTML("beforeend", "zz"),
-      [3, 6, "none", "hello worldzz"]
+      [3, 6, NONE, "hello worldzz"]
     ],
     [
       "outerHTML",
@@ -1018,7 +1020,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
         t.appendChild(span);
         span.outerHTML = "zz";
       },
-      [3, 6, "none", "hello worldzz"]
+      [3, 6, NONE, "hello worldzz"]
     ],
     [
       "Range.insertNode",
@@ -1030,7 +1032,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
         range.setStart(t.firstChild!, 2);
         range.insertNode(document.createTextNode("QQ"));
       },
-      [2, 2, "none", "heQQllo world"]
+      [2, 2, NONE, "heQQllo world"]
     ],
     [
       "Range.deleteContents",
@@ -1043,7 +1045,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
         range.setEnd(t.firstChild!, 8);
         range.deleteContents();
       },
-      [3, 4, "none", "hrld"]
+      [3, 4, NONE, "hrld"]
     ]
   ];
   for (const observed of [false, true]) {
@@ -1077,7 +1079,7 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
     textarea.setSelectionRange(2, 3, "backward");
     textarea.textContent = "abcdef";
     expect([textarea.selectionStart, textarea.selectionEnd, textarea.selectionDirection]).toEqual(
-      observed ? [0, 0, "none"] : [2, 3, "backward"]
+      observed ? [0, 0, NONE] : [2, 3, "backward"]
     );
     // Chromium fires selectionchange when a step moved the selection or its direction.
     let events = 0;
@@ -1093,6 +1095,27 @@ it("runs a clean textarea's children changed steps for every child mutation, as 
     expect(events).toBe(1);
     window.close();
   }
+});
+
+it("fires no select or selectionchange between a directionless and a forward selection off macOS", async () => {
+  // Chromium 158 on Linux: setSelectionRange(0, 2) then (0, 2, "forward") fires nothing.
+  const window = new Window();
+  const document = window.document;
+  const input = document.createElement("input") as HTMLInputElement;
+  input.value = "abcd";
+  document.body.append(input);
+  let events = 0;
+  input.addEventListener("select", () => events++);
+  input.addEventListener("selectionchange", () => events++);
+  input.setSelectionRange(0, 2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  events = 0;
+  input.setSelectionRange(0, 2, "forward");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(input.selectionDirection).toBe(NONE);
+  // On macOS "none" and "forward" differ, so the change is a real one there.
+  if (NONE === "forward") expect(events).toBe(0);
+  window.close();
 });
 
 it("keeps a range input valid: its value is clamped and step-snapped, as in Chromium", () => {

@@ -34,6 +34,7 @@ import {
   scrollIntoViewIfNeeded
 } from "./layout/scrolling.js";
 import { hostSetTimeout } from "./window/host-timers.js";
+import { hostOS } from "./profile/navigator.js";
 
 /**
  * What the :focus-visible heuristics track of the user's input: a key press, a pointer
@@ -946,13 +947,30 @@ export function setSelectionToEnd(element: HTMLElement, previousValue?: string):
   noteSelectionChange(element, before);
 }
 
-/** The selection of `state`, for telling whether an update changed it. */
+const hostIsMac = hostOS() === "darwin";
+
+/**
+ * A text control's selection direction as script reads it. Chromium off macOS has no
+ * directionless selection, so "none" reads "forward" there (its editing behavior, which
+ * follows the real platform, not the user agent; the HTML Standard allows it). The stored
+ * "none" still marks a caret the value setter put at the end (syncSelectionForCurrentValue).
+ */
+export function exposedSelectionDirection(direction: string | undefined): string {
+  const value = direction ?? "none";
+  return value === "none" && !hostIsMac ? "forward" : value;
+}
+
+/**
+ * The selection of `state` as script sees it, for telling whether an update changed it:
+ * "none" and "forward" off macOS are the same selection, with no select or
+ * selectionchange between them.
+ */
 export function selectionKey(state: {
   selectionStart?: number;
   selectionEnd?: number;
   selectionDirection?: string;
 }): string {
-  return `${state.selectionStart},${state.selectionEnd},${state.selectionDirection ?? "none"}`;
+  return `${state.selectionStart},${state.selectionEnd},${exposedSelectionDirection(state.selectionDirection)}`;
 }
 
 const pendingSelectionChanges = new WeakSet<HTMLElement>();
