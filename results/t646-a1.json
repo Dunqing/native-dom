@@ -1,0 +1,28 @@
+{
+  "status": "landed",
+  "sha": "537cb88",
+  "commits": [
+    "b7238fc Share the fake-clock check between location tasks and rendering",
+    "5f82eae Link a Request's dependent signal in one helper",
+    "d12cc84 Drop leftovers from removed code in vitest config and the WPT runner",
+    "537cb88 Skip a focus list copy when :focus-visible toggles"
+  ],
+  "gate": "pass: full AGENTS.md gate incl. native-core steps and release:packages:pack, on the rebased 537cb88 (window-options.ts also changed on main, so full rerun)",
+  "screen": "pnpm --filter @native-dom/bench screen --runs=3, 4202adc vs the pre-rebase head (same 4 commits): no CHANGED rows, all counters within spread",
+  "review": "/code-review medium on 4202adc..HEAD: one nit (run.ts formatting), fixed and squashed; no must-fix",
+  "summary": "t646 landed 537cb88. /simplify over c22d906e..main (code only), 4 reviewers (reuse/simplification/efficiency/altitude). Applied: (1) isFakeTimer in window/host-timers.ts shared by platform.ts queueLocationTask (one timer host, one check) and rendering.ts fakeGlobalTimers; (2) window-options.ts linkDependentSignal replaces dependentSignal + two set sites; (3) vitest config.ts inlineProjects generator inlined into addDefaultPool (leftover from youngGeneration removal, keeps test ??= {} for every object project); (4) bench wpt run.ts queue holds paths, not {file} records; (5) native-core document.rs set_selector_focus_visible uses mem::take instead of Vec clone; inline.rs line_width uses its placed slice. No behavior change.",
+  "deferred_findings": [
+    "event.ts dispatchFromTask duplicates _invoke's handler-outside-slot tail and once removal; they already differ (finish wraps the on* getter in try/catch, sets window.event, checks _propagationStopped; no legacy-type fallback). Extracting shared helpers isn't strictly behavior-preserving; aligning stop checks would be a behavior change.",
+    "event.ts hasInterfaceEventHandlers repeats Symbol.toStringTag's nearest-exposed-interface walk; they differ (stops at EventTarget.prototype, skips constructors named EventTarget), so a shared helper isn't exactly equivalent. Efficiency reviewer suggests a one-entry identity cache before the WeakMap (window bubbling path); needs a screen.",
+    "document.ts _setFocusVisible could skip the setSelectorFocusVisible napi call when unchanged (#focusVisibleShown); needs a check that _native is never reset for a live document.",
+    "dispatchFromTask allocates 3 closures per dispatch plus a nextTick wrapper per listener (popstate/hashchange only; low).",
+    "bench wpt summary.ts duplicates run.ts percent() and report types; a side-effect-free wpt/report.ts module would share them. shard.ts repeats the ms>0 check.",
+    "excluded area (t640): realm-undo.ts undo() returns counts nobody reads; parallel objects/snapshots arrays; owns()/realm-retention belongs()/realm-host-handles ownsListener are three realm-ownership checks (depths 8/4); snapshot() allocates descriptor + Held + WeakRef per key (performance.md per-file setup rules) and undo() calls owns() up to 3x per key.",
+    "excluded area (t642): browser support.ts microtaskCheckpoint() is 8 awaits, not a real checkpoint (behavior change to fix); key-defaults.ts keyboardScroll re-implements the runtime's scroll chain (behavior differs) and has nested ternaries/duplicate scrollTo; pointer.ts:235 redundant HTMLElement cast; sync moveTo goes through generators."
+  ],
+  "gotchas": [
+    "main's pnpm -w check failed on .cargo/config.toml until t645 (4202adc); rebased onto it.",
+    "git reset --hard was refused by the auto-mode classifier; use git switch -c from origin/main instead."
+  ],
+  "wip_branch": "wip/perf-2-t646 (same as main 537cb88; can be deleted)"
+}
