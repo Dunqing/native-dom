@@ -74,7 +74,8 @@ import {
   afterMicrotaskCheckpoint,
   hostQueueMicrotask,
   hostSetImmediate,
-  hostSetTimeout
+  hostSetTimeout,
+  isFakeTimer
 } from "../window/host-timers.js";
 import {
   cssFrameSettledFinished,
@@ -2160,10 +2161,9 @@ setAnimationListenerHook((target) => {
   }
 });
 
-// Whether the global setTimeout is a fake clock's: @sinonjs/fake-timers, which Vitest and
-// Jest's default fake timers use, marks the functions it installs with their clock.
+// Whether the global setTimeout is a fake clock's.
 function fakeGlobalTimers(): boolean {
-  return (globalThis.setTimeout as { clock?: unknown }).clock !== undefined;
+  return isFakeTimer(globalThis.setTimeout);
 }
 
 // Documents whose frame is on the host's timer (scheduleAnimationTick).

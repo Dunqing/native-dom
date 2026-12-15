@@ -4,6 +4,11 @@ export const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 export const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 export const hostSetInterval = globalThis.setInterval.bind(globalThis);
 export const hostClearInterval = globalThis.clearInterval.bind(globalThis);
+// Whether a setTimeout is a fake clock's: @sinonjs/fake-timers, which Vitest's and Jest's
+// default fake timers use, marks the functions it installs with their clock.
+export function isFakeTimer(setTimeout: unknown): boolean {
+  return (setTimeout as { clock?: unknown }).clock !== undefined;
+}
 /** A host timer's integer id: Node's Timeout converts to it, browsers return it. */
 export function timerId(handle: unknown): number {
   return typeof handle === "number" ? handle : Number(handle);

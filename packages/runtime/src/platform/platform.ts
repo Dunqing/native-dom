@@ -11,6 +11,7 @@ import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { chromiumNavigator } from "../profile/chromium.js";
+import { isFakeTimer } from "../window/host-timers.js";
 import type { NavigatorProfile } from "../profile/navigator.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
@@ -26,13 +27,10 @@ export function queueLocationTask(
   target: LocationEventTarget | null,
   task: (onFakeClock: boolean) => void
 ): void {
-  if (typeof target?.setTimeout === "function") {
-    const onFakeClock = (target.setTimeout as { clock?: unknown }).clock !== undefined;
-    target.setTimeout(() => task(onFakeClock), 0);
-  } else {
-    const onFakeClock = (globalThis.setTimeout as { clock?: unknown }).clock !== undefined;
-    globalThis.setTimeout(() => task(onFakeClock), 0);
-  }
+  const timers: Pick<LocationEventTarget, "setTimeout"> =
+    typeof target?.setTimeout === "function" ? target : globalThis;
+  const onFakeClock = isFakeTimer(timers.setTimeout);
+  timers.setTimeout!(() => task(onFakeClock), 0);
 }
 
 /**
