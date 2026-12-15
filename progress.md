@@ -1259,3 +1259,4 @@
 - 2026-12-15 ~13:50 UTC (r17): started t653 as session_018ogydYhtW7n8TSojkW3LnH. Running: t648, t649, t650, t651, t653.
 - 2026-12-15 ~13:52 UTC pass (r17): recorded the user's vitest-session request (decisions.md). Added t654 (opus, repo Dunqing/vitest, no native-dom files, depends_on none; queue_order first) and claimed it. No results yet for t648-t651, t653. No archives due (t640, t646, r16 idle since 13:27, due 13:57; t647 due 14:13; t642 due 14:16). Check trig_01FGzQxY66C3Ay9GBPMukQsC kept.
 - 2026-12-15 ~13:53 UTC (r17): started t654 as session_018ogydbBkbkczSMLvYBsPR8 (Dunqing/vitest). Running: t648, t649, t650, t651, t653, t654.
+- 2026-12-15 ~13:57 UTC pass (r17): recorded the user's performance-cores request (decisions.md). Added t655 (opus, repo Dunqing/vitest, no native-dom files, depends_on none; queue_order first) and claimed it.
