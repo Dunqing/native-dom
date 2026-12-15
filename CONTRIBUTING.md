@@ -237,10 +237,10 @@ The release gate checks that `packages/native-core/THIRD-PARTY-NOTICES.txt`, the
 
 `pnpm release` runs `scripts/release-unified.mjs`. It uses `bumpp` to update the package manifests and `packages/native-core/Cargo.toml`, syncs the platform package versions (`napi version --npm-dir npm`), runs the release gate, commits, and pushes two tags on that commit: `native-core-v<version>` and `packages-v<version>`. `release:native-core` and `release:packages` exist for recovery only.
 
-The tags start the release workflows:
+1. Pushing `native-core-v<version>` starts Native Core. It builds and smoke-tests the bindings and publishes `@native-dom/native-core` and its platform packages.
+2. After publication, Native Core starts JS Packages on `packages-v<version>` if both tags point to the same commit. Pushing the JS tag alone starts no jobs. JS Packages builds and packs the runtime, the Vitest package, the alias and the Jest environment. It checks that npm can resolve the native version before publishing, then smoke-tests the published packages.
 
-- `Native Core` (`native-core.yml`, on `native-core-v*`): builds the binding for every target, smoke-tests it on representative platforms and Node versions, and publishes `@native-dom/native-core` and its platform packages.
-- `JS Packages` (`packages.yml`, on `packages-v*`): waits until that native-core version is on npm, then publishes the runtime, the Vitest package, the alias and the Jest environment, and runs the published-package smoke test.
+For a native-only release, a missing JS tag skips the dispatch. If the JS tag arrived late or you used `release:packages` for recovery, check that the tag points to the intended commit and native-core is on npm, then run `gh workflow run packages.yml --ref packages-v<version>`. If only the dispatch failed, rerun the failed job in Native Core.
 
 Prerelease versions (such as `0.0.12-next.0`) publish on the `next` dist-tag. The release workflows don't run the gate, and `CI` is switched off, so run the full gate on the commit you tag.
 
@@ -267,7 +267,7 @@ Once they work, set each package to require 2FA and disallow tokens.
 | `Monitor compatibility` | pull requests, manual         | Asks monitor-native-dom to run its Compatibility workflow on the commit. Skipped while `MONITOR_DISPATCH_TOKEN` is unset.                                                                          |
 | `WPT`                   | manual                        | The WPT selection as parallel shards, merged and checked against `tests/compat/wpt`'s classifications and recorded subtests.                                                                       |
 | `Native Core`           | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                                                     |
-| `JS Packages`           | `packages-v*` tags, manual    | Publish of the JS packages.                                                                                                                                                                        |
+| `JS Packages`           | Dispatch on `packages-v*`     | Publishes the JS packages on a `packages-v*` tag.                                                                                                                                                  |
 | `Published Smoke`       | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                                                  |
 
 ## Design decisions

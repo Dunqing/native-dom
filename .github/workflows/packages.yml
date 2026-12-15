@@ -3,9 +3,7 @@ name: JS Packages
 # Release workflow: publishes the JS packages. Their checks run in ci.yml
 # (the workspace job, including its package dry runs).
 on:
-  push:
-    tags:
-      - packages-v*
+  # Native Core dispatches this workflow on packages-v* after publishing.
   workflow_dispatch:
 
 concurrency:
@@ -71,20 +69,6 @@ jobs:
           }
           NODE
 
-      - name: Wait for native-core npm release
-        run: |
-          version="${GITHUB_REF_NAME#packages-v}"
-          for attempt in {1..120}; do
-            if npm view "@native-dom/native-core@${version}" version >/dev/null 2>&1; then
-              echo "@native-dom/native-core@${version} is available on npm"
-              exit 0
-            fi
-            echo "Waiting for @native-dom/native-core@${version} on npm (${attempt}/120)..."
-            sleep 30
-          done
-          echo "@native-dom/native-core@${version} was not visible on npm in time" >&2
-          exit 1
-
       - name: Build packages
         run: |
           vp run --filter @native-dom/runtime build
@@ -104,6 +88,14 @@ jobs:
           vp pm pack --filter vitest-environment-native-dom --pack-destination "${pack_dir}"
           vp pm pack --filter @native-dom/jest-environment --pack-destination "${pack_dir}"
           find "${pack_dir}" -maxdepth 1 -type f -name '*.tgz' | sort
+
+      - name: Check native-core npm propagation
+        timeout-minutes: 10
+        run: |
+          version="${GITHUB_REF_NAME#packages-v}"
+          until npm view "@native-dom/native-core@${version}" version --fetch-retries=0; do
+            sleep 10
+          done
 
       - name: Publish
         run: |

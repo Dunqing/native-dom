@@ -247,3 +247,29 @@ jobs:
               --title "@native-dom/native-core ${version}" \
               --notes "${notes}"
           fi
+
+  dispatch-packages:
+    name: Start JS Packages
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch on the matching JS release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="packages-v${GITHUB_REF_NAME#native-core-v}"
+          repo="repos/$GITHUB_REPOSITORY"
+          refs=$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if ! grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::warning::No $tag tag. For a JS release, dispatch packages.yml on that tag once it exists."
+            exit 0
+          fi
+          sha=$(gh api "$repo/commits/tags/$tag" --jq .sha)
+          if [[ "$sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::$tag points to $sha, expected $GITHUB_SHA"
+            exit 1
+          fi
+          gh workflow run packages.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
