@@ -1,14 +1,24 @@
 {
   "task": "t658",
-  "status": "blocked",
-  "sha": null,
-  "gate": "not run (no code change)",
-  "summary": "Not a native-dom bug against current Chromium: d4d8f1d75 ('Serialize background layers like Chromium 160') deliberately follows Chromium's new serializer. Chromium main's StylePropertySerializer::GetLayeredShorthandValue (style_property_serializer.cc, fetched 2026-12-15) now omits every background component equal to its longhand's initial value and emits 'none' for an all-initial layer, so `background: transparent` reads 'none' there, as in native-dom. Chromium 158 (Playwright 158.0.8127.88, the only one here, and LobeHub's) keeps the specified components: 'transparent', 'none transparent' for 'transparent none', 'none red' for 'red none', 'repeat transparent', '0px 0px transparent', 'none, transparent', 'url(\"a.png\"), transparent'. native-dom (main 64e996e, release binding) gives 'none', 'none', 'red', 'none', 'repeat'->'none', '0px 0px', 'none, none', 'url(\"a.png\"), none' respectively: consistently the 160 rule. Explicit rgba(0, 0, 0, 0), 'initial', var() cases and 'transparent, transparent' (invalid, '') agree with 158. getComputedStyle(el).background matches Chromium 158 in all 21 probed cases, so t623's Mantine result is unaffected either way.",
-  "question": "native-dom's docs (docs/design/architecture.md) name Chromium 158 as the reference, but d4d8f1d75 serializes the specified background shorthand like Chromium 160 (initial components omitted). Keep the Chromium 160 form (recommended: it is where Chromium is going and nothing in LobeHub fails; no code change, record it as a Chromium 160 match in docs/design and note the 158 difference in the migration notes), or switch the specified shorthand back to Chromium 158's form (keep the components the source gave; a Stylo-side change in declarations.rs chromium_background plus the implicit-longhand tracking, with d4d8f1d's test updated)?",
-  "finding": "negative",
-  "gotchas": [
-    "Only Chromium 158 is installed in the container; Chromium 160 behavior was confirmed from Chromium's source (style_property_serializer.cc on main, the 'Every component was omitted for holding its initial value' branch), not run.",
-    "Chromium 158 also keeps non-color initial components ('repeat transparent', 'none red'), so a 158 match is broader than the transparent keyword."
+  "status": "landed",
+  "sha": "315bf913c",
+  "gate": "full AGENTS.md gate plus the native-core jobs passed on 9ebbb9f (test:consumer failed twice on an npm registry ETARGET for @babel/helpers@^7.29.20, published mid-run at 15:11 UTC, and passed once the registry had it). After rebasing onto 27d9d67 (5 commits, none touching these files): the lighter recheck passed (cargo fmt, pnpm -w check, pnpm -w typecheck, runtime build+test, native-core cargo test 423 passed).",
+  "summary": "Per the user's answer (\"back to chromium 158 now.\"), the specified background shorthand now serializes like Chromium 158 (Playwright 158.0.8127.88), not Chromium 160: `background: transparent` reads \"transparent\", `red none` reads \"none red\", `repeat transparent`, `0px 0px transparent`, `none, transparent`, `url(\"a.png\"), transparent`, `content-box content-box`. native-core's Declarations records per layer which longhands the source gave (background_layers), and chromium_background writes those components in Chromium's longhand order, color in the last layer, `none` for an empty layer. List longhands read `initial` for an implicit layer (`none, initial`); background-position reads \"\" when a layer's position is implicit; longhands set one by one are explicit in every layer. Computed values are unchanged (t623/Mantine unaffected). Probes vs Chromium 158: 35/35 single-value cases match (shorthand, cssText, all 9 longhands; main matched 25); 14/17 sequences (main 6); stylesheet rules 6/8 (main 4). style-probes: 14307/15414, the same as main. Decision recorded in docs/design/browser-profiles.md.",
+  "verification": {
+    "regression_tests": "packages/runtime/src/css/style-declaration.test.ts: d4d8f1d75's test updated to 158 outputs, plus a probe-table test with expectations checked in Playwright Chromium 158; they fail on main (which reads `none`). The deleted pending-substitution test is restored.",
+    "wpt": "Actions run https://github.com/Dunqing/native-dom/actions/runs/49574814311 (folders=css/cssom, commit 9ebbb9f, the same tree as 315bf91 before rebase) was still queued at landing: no WPT runs were in progress for any branch. Local run on 9ebbb9f with a release binding: css/cssom 1806/2133 subtests, 0 unexpected failures (1 unrelated gain in StyleSheet-properties.html, not recorded). css/css-backgrounds is not in tests/compat/wpt/manifest.json.",
+    "real_world": "monitor-native-dom harness (48d598f), native-dom only, --known-failures-for=native-dom,happy-dom,jsdom, installed release build of 9ebbb9f: mantine 14563/17275, mui-material 5226/6264, lexical 11246/11833, all exit 0 (no new failures). The same results on dda86af. Mantine has the toHaveStyle background tests; MUI and Lexical set backgrounds inline.",
+    "review": "/code-review medium on the diff: 5 important findings + 1 nit. Fixed: Chromium source forms (transform, unitless SVG lengths) shadowed by the background longhand arm; layer masks recorded on shared stylesheet wrappers; longhand lists set one by one gave one layer; a normal declaration after an important one replaced the layers; deleted test restored. Not changed: a lone position-y or clip writes `url(\"a\") 10px`, which is what Chromium 158 writes (verified). Second review on the fix diff: 1 important finding (a color set before a multi-item longhand was dropped) fixed and checked in Chromium 158; its nit (no allocation for background-color) applied."
+  },
+  "known_gaps": [
+    "Background longhand lists of different lengths: Chromium 158 writes a shorthand (`none no-repeat, transparent`), Stylo and native-dom give \"\" (as on main).",
+    "A stylesheet rule's block records no source, so `red none` reads `red` and `repeat` reads `none` there (Chromium 158: `none red`, `repeat`). It was 4 cases on main, 2 now.",
+    "Background longhands set one by one also count the layers of each set by serializing it once (only background list longhands; no bench screen run)."
   ],
-  "wip_branch": null
+  "gotchas": [
+    "decisions.md's lighter recheck names `cargo test -p native_dom_native_core --features layout`; that feature no longer exists. Use `pnpm --filter @native-dom/native-core test`.",
+    "style-probes need CHROMIUM_PATH=/opt/pw-browsers/chromium in this image (the pinned Playwright's headless shell is missing).",
+    "The WPT Actions queue sat with nothing in progress for over 45 minutes; a local `pnpm --filter @native-dom/bench wpt -- --folders=...` with a release binding gives the same check in about 40 s."
+  ],
+  "wip_branch": "wip/perf-2-t658"
 }
