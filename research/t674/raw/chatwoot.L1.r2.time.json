@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=chatwoot", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/chatwoot.L1.r2.json"], "exit": 1, "wallS": 108.69, "userS": 314.5, "sysS": 44.75, "cpuS": 359.25, "maxRssKB": 1002632}

@@ -1,0 +1,184 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "chatwoot": {
+      "dir": "chatwoot",
+      "commit": "829c3ab282079c11c92f4d2da75c750f42e3d855",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "chatwoot": {
+      "excludedFiles": 1,
+      "nativeDom": 90,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 4
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "chatwoot",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 109835.583543,
+      "peakPssMB": 1042.8,
+      "peakProcessPssMB": 931.9,
+      "anonHugePagesAtPeakPssMB": 6,
+      "pssSamples": 219,
+      "tests": {
+        "passed": 5559,
+        "failed": 11,
+        "skipped": 90,
+        "todo": 0,
+        "total": 5660
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 108800,
+      "transformMs": 24940.490550003567,
+      "setupMs": 82424.26089799847,
+      "importMs": 94300.25731199802,
+      "testsMs": 25472.880378000053,
+      "environmentMs": 26884.84884299986,
+      "nativeDomSetupCount": 601,
+      "nativeDomSetupMs": 4087.4857540000135,
+      "nativeDomPopulateGlobalMs": 1215.8886199999108,
+      "nativeDomCreateWindowMs": 2092.4038270001133,
+      "nativeDomHostCompatMs": 126.20292000013046,
+      "outputTail": "\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯\n\n FAIL  app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > compensates only for content inserted above the visible message\nAssertionError: expected +0 to be 280 // Object.is equality\n\n- Expected\n+ Received\n\n- 280\n+ 0\n\n ❯ app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js:51:29\n     49|     messageTop += 80;\n     50|     restore();\n     51|     expect(panel.scrollTop).toBe(280);\n       |                             ^\n     52|   });\n     53|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯\n\n FAIL  app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > preserves the deep-linked message when entries are inserted on both sides\nAssertionError: expected +0 to be 230 // Object.is equality\n\n- Expected\n+ Received\n\n- 230\n+ 0\n\n ❯ app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js:63:29\n     61|     messageTop += 30;\n     62|     restore();\n     63|     expect(panel.scrollTop).toBe(230);\n       |                             ^\n     64|   });\n     65|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯\n\n FAIL  app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not double-adjust when browser scroll anchoring already preserved the position\nAssertionError: expected +0 to be 280 // Object.is equality\n\n- Expected\n+ Received\n\n- 280\n+ 0\n\n ❯ app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js:70:29\n     68|     panel.scrollTop += 80;\n     69|     restore();\n     70|     expect(panel.scrollTop).toBe(280);\n       |                             ^\n     71|   });\n     72|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯\n\n FAIL  app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not adjust after the anchor is removed\nAssertionError: expected +0 to be 200 // Object.is equality\n\n- Expected\n+ Received\n\n- 200\n+ 0\n\n ❯ app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js:77:29\n     75|     message.remove();\n     76|     restore();\n     77|     expect(panel.scrollTop).toBe(200);\n       |                             ^\n     78|   });\n     79|   it('selects the final timeline entry rather than an earlier campaign…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > slash menu > opens when a slash starts a block",
+        "app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > slash menu > anchors to the right edge in a right-to-left article",
+        "app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > editor events > flags a text range and positions the floating menubar",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not move the viewport when entries are inserted below it",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > anchors unread scrolling independently of campaign heights below it",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > compensates only for content inserted above the visible message",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > preserves the deep-linked message when entries are inserted on both sides",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not double-adjust when browser scroll anchoring already preserved the position",
+        "app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not adjust after the anchor is removed"
+      ],
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/chatwoot-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "chatwoot\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 109835.583543,
+        "p95": 109835.583543,
+        "min": 109835.583543,
+        "max": 109835.583543
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1042.8,
+        "p95": 1042.8,
+        "min": 1042.8,
+        "max": 1042.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 931.9,
+        "p95": 931.9,
+        "min": 931.9,
+        "max": 931.9
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 108800,
+        "p95": 108800,
+        "min": 108800,
+        "max": 108800
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 26884.84884299986,
+        "p95": 26884.84884299986,
+        "min": 26884.84884299986,
+        "max": 26884.84884299986
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 24940.490550003567,
+        "p95": 24940.490550003567,
+        "min": 24940.490550003567,
+        "max": 24940.490550003567
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 82424.26089799847,
+        "p95": 82424.26089799847,
+        "min": 82424.26089799847,
+        "max": 82424.26089799847
+      },
+      "importMs": {
+        "count": 1,
+        "median": 94300.25731199802,
+        "p95": 94300.25731199802,
+        "min": 94300.25731199802,
+        "max": 94300.25731199802
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 25472.880378000053,
+        "p95": 25472.880378000053,
+        "min": 25472.880378000053,
+        "max": 25472.880378000053
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 601,
+        "p95": 601,
+        "min": 601,
+        "max": 601
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 4087.4857540000135,
+        "p95": 4087.4857540000135,
+        "min": 4087.4857540000135,
+        "max": 4087.4857540000135
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 1215.8886199999108,
+        "p95": 1215.8886199999108,
+        "min": 1215.8886199999108,
+        "max": 1215.8886199999108
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 2092.4038270001133,
+        "p95": 2092.4038270001133,
+        "min": 2092.4038270001133,
+        "max": 2092.4038270001133
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 126.20292000013046,
+        "p95": 126.20292000013046,
+        "min": 126.20292000013046,
+        "max": 126.20292000013046
+      }
+    }
+  }
+}
