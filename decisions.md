@@ -826,3 +826,8 @@ The user (2026-12-15 14:02:43 UTC, in t648's session; verified by the coordinato
 - t652 depends_on changed from ["t650", "t651"] to ["t650"]: coordinator decision. t651 changed no native-dom code, so t652 doesn't need its outcome; it was only a file-overlap dependency.
 - t653 negative: the 1 ms keydown/keyup gap does not fix pin-input. Fallback (c) applies under the user's "B" (13:48 UTC) to "Should I queue (b) on those conditions, falling back to (c) if it costs too much?": the coordinator sent the two pin-input tests to the monitor dashboard session session_018ogydZJuf3yLkN118byiQF as flaky known failures at ~14:10 UTC.
 - t649 negative: n8n part-10 late errors are user-side (every DOM reports them on vm pools); monitor's excludedFiles is the right handling.
+
+2026-12-15 ~14:15 UTC (the user, quoted): "ok, don't land it". Context: the user asked "But still worth keep since it follow chromium? Not sure" about t653's 1 ms keydown/keyup gap (research branch wip/perf-2-t653 a82c34d). The coordinator advised against: Chromium 158 runs selectionchange/timers before keyup in only 13-17 of 30 presses (no fixed order); the gap costs a real 1 ms per key for every browser-mode user (unscreened; an earlier per-key task raised Vuetify peak ~130 MB); it fixes no test. Not landed; wip/perf-2-t653 stays as a reference branch.
+- monitor landed the two pin-input tests as browser-mode known failures in b63f2b1 (Dunqing/Dunqing).
+- oxc-project/oxc PR #31424 (t651's fix) is open, owned by the Oxc coordinator (session_018ogydb5SbhqV9oPMSyiNh4).
+- LobeHub (the user, quoted): "Doesn't matter, lobehub test only". No LobeHub workaround follow-up.
