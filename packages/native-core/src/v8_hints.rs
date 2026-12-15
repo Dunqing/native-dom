@@ -106,16 +106,30 @@ fn api() -> &'static Api {
     })
 }
 
+fn report_external_memory(env: &Env, megabytes: u32) -> napi::Result<()> {
+    let bytes = i64::from(megabytes) << 20;
+    env.adjust_external_memory(bytes)?;
+    env.adjust_external_memory(-bytes)?;
+    Ok(())
+}
+
 /// Starts V8's regular incremental (concurrent) marking now, through the public N-API: an
 /// external allocation large enough to pass V8's external-memory soft limit, reported and
 /// taken back at once. Past that limit V8 starts incremental marking, without the
 /// footprint-reducing compaction the memory-pressure hint asks for.
 #[napi]
 pub fn v8_start_marking(env: Env, megabytes: u32) -> napi::Result<()> {
-    let bytes = i64::from(megabytes) << 20;
-    env.adjust_external_memory(bytes)?;
-    env.adjust_external_memory(-bytes)?;
-    Ok(())
+    report_external_memory(&env, megabytes)
+}
+
+/// Runs a synchronous, footprint-reducing full GC now, through the public N-API: an external
+/// allocation past V8's external-memory hard limit (the external memory low since the last GC
+/// plus half the old generation's limit), reported and taken back at once. V8 then collects
+/// all garbage, finished vm contexts included, before the call returns. The caller passes a
+/// report over half the heap limit.
+#[napi]
+pub fn v8_collect_garbage(env: Env, megabytes: u32) -> napi::Result<()> {
+    report_external_memory(&env, megabytes)
 }
 
 /// Sends the calling thread's isolate moderate memory pressure: V8 starts an incremental,
