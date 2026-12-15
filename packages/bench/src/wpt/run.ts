@@ -30,7 +30,7 @@ import {
   type SubtestRecords,
   unnamedSubtest
 } from "./subtest-records.js";
-import { projectRoot } from "../realworld-native-dom.js";
+import { projectRoot } from "../workspace-root.js";
 import { splitOption } from "../cli.js";
 import type { FileResult, WorkerBudget, WorkerInput } from "./worker.ts";
 

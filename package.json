@@ -6,7 +6,6 @@
   "scripts": {
     "build": "vp run --filter './packages/*' build",
     "build:cached": "vp run --cache --filter './packages/*' build",
-    "bench:real:guard": "node scripts/check-realworld-baseline.mjs",
     "check": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-error-on-unmatched-pattern",
     "check:fix": "vp run --filter @native-dom/native-core build:native:debug && vp check --fix --no-error-on-unmatched-pattern",
     "compat:happy-dom:upstream": "node scripts/happy-dom-upstream-compat.mjs",

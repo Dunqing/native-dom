@@ -19,7 +19,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { projectRoot as workspaceRoot } from "../realworld-native-dom.js";
+import { projectRoot as workspaceRoot } from "../workspace-root.js";
 import { splitOption } from "../cli.js";
 
 /** What the probes load: the packages' dist directories and the native-core binding. */

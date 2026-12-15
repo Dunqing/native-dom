@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { basename, join } from "node:path";
-import { projectRoot } from "./realworld-native-dom.js";
+import { projectRoot } from "./workspace-root.js";
 
 const tempRoot = join(projectRoot, "tmp");
 const consumerViteVersion = "8.4.3";

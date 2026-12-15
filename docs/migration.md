@@ -404,7 +404,7 @@ Jest reads `/** @jest-environment jsdom */` the same way.
 
 ## Notes per library
 
-See `benchmarks/realworld-known-failures/` for the cases the harness tracks.
+See [monitor-native-dom's known failures](https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures) for the cases the harness tracks.
 
 ### Lexical and Directus
 

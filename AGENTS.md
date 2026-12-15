@@ -43,13 +43,7 @@ Not part of the gate. Run one only when the change can affect it, once per batch
 
 - WPT: `pnpm --filter @native-dom/bench wpt`, for changes meant to change spec-defined DOM or CSS behavior. A change that keeps behavior (an optimization, a refactor, a different internal storage) doesn't need it: the gate's tests cover it. Run every folder the change can reach, and the full manifest only when a behavior change reaches most folders, as a runtime change to elements, events or custom elements does. `report.json` mixes folders from different runs, so a file can stay green in it long after it broke.
 - happy-dom upstream compatibility: `pnpm -w compat:happy-dom:upstream`, for changes to runtime DOM APIs.
-- Frame and event-loop timing: changes to `requestAnimationFrame`, microtask checkpoints, timers, or observer and scroll steps also run `pnpm --filter @native-dom/bench bench:real -- --suite=element-plus` (about a minute a run after a one-time `bench:real:setup`). It is an extended suite, so a default `bench:real` skips it, and the gate runs no real-world suite. Record each new failure as a Chromium match or fix it.
-- Real-world harness: `pnpm --filter @native-dom/bench bench:real` (see `packages/bench/README.md`), for behavior that real test suites can observe. For performance, rebuild the release binding and run `bench:real:install`, then check the timings against `benchmarks/realworld-baselines.json`:
-
-  ```sh
-  pnpm --filter @native-dom/bench bench:real:raw -- --suite=<suites> --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
-  pnpm bench:real:guard -- --report /tmp/realworld.json
-  ```
+- Real-world suites and browser-mode projects: in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), for behavior that real test suites can observe and for performance. Its Benchmark workflow runs them against a native-dom ref, and with `baseline` set it times two refs against each other. Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers local runs. Changes to `requestAnimationFrame`, microtask checkpoints, timers, or observer and scroll steps also run `suite:element-plus` there, an extended suite that a default run skips. Record each new failure as a Chromium match or fix it.
 
 Report pass counts and timings with the commit they were measured on.
 
@@ -67,7 +61,7 @@ Runtime hot-path code follows the rules in `docs/design/performance.md`.
 
 When changing runtime initialization or Vitest globals, review [per-file setup allocations](docs/design/performance.md#per-file-setup-allocations). Managed workers repeat this work in every realm. Check for unnecessary descriptor lookups, temporary tables and iterator results in large loops. Compare the `import-runtime` and `env-setup` counters before changing a loop for performance.
 
-`pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in `packages/native-core` (the first two with a debug build, the last with a release build). Before timing anything, rebuild the release binding with `pnpm --filter @native-dom/native-core build:native` and confirm it. Size is a weak check (about 19 MB release, 25 MB debug). The bench harness checks the build profile itself (see `packages/bench/README.md`).
+`pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in `packages/native-core` (the first two with a debug build, the last with a release build). Before timing anything, rebuild the release binding with `pnpm --filter @native-dom/native-core build:native` and confirm it. Size is a weak check (about 19 MB release, 25 MB debug). monitor-native-dom's harness refuses a debug build.
 
 Screen a change before timing it: `pnpm --filter @native-dom/bench screen` compares allocation and retention counters across two checkouts in under a minute (see "Measurement screen" in `docs/design/performance.md`). Time a change only when the screen can't see it, which means changes under about 20% with no allocation change. Once CI is switched on again, the screen runs on every push to `main` and fails on a counter CHANGED by more than 2%. A change that moves one on purpose says so in its commit message. For per-file environment cost (a worker's import and `setup()`), `pnpm --filter @native-dom/bench bench:load` times sides with the code cache warm. The nightly setup budget runs it against the baseline in `benchmarks/setup-budget.json` (see [Regression checks](CONTRIBUTING.md#regression-checks)).
 
@@ -85,7 +79,6 @@ Builds and bindings:
 - `pnpm -w release:packages:pack` leaves a debug `.node` in `packages/native-core`. Rebuild with `build:native` before WPT or timing.
 - A napi build in progress leaves `.napi-rs-*` temporary files that break `git add -A`, so stage paths explicitly.
 - Two worktrees sharing one `CARGO_TARGET_DIR` can get a stale binding. When a worktree's files are older than the last build, cargo treats the crate as fresh ("Finished in 0.10s") and copies the other side's binary. Use a target dir per side, or touch the sources, and check each side's binding by md5 and a symbol the change adds. Release builds of one commit aren't byte-identical across target dirs, so compare two commits by commit and profile, not by md5.
-- A fresh worktree needs `index.js`/`index.d.ts` from a napi build in `packages/native-core` before `bench:real:install`.
 - Rebasing a worktree while a run uses it kills the run (`uv_cwd` ENOENT).
 
-Pitfalls of the WPT runner and the real-world harness are in [`packages/bench/README.md`](packages/bench/README.md#pitfalls), and those of running Vitest and Jest in this repository in [CONTRIBUTING.md](CONTRIBUTING.md#vitest-and-jest-pitfalls).
+Pitfalls of the WPT runner are in [`packages/bench/README.md`](packages/bench/README.md#pitfalls), and those of running Vitest and Jest in this repository in [CONTRIBUTING.md](CONTRIBUTING.md#vitest-and-jest-pitfalls).

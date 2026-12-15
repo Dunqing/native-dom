@@ -92,7 +92,7 @@ The full register, with what each gap breaks and what it would take: [Stylo's Se
 
 ## Real-world suites
 
-The harness in `packages/bench` runs each suite's own tests at a pinned commit and fails on any failure that its known-failure list doesn't name, so the lists are the whole set of expected native-dom failures at each pin. Counts are the native-dom entries in the catalog at `e7c98a6`, with layout off (the default) and on (`--layout`). Entries scoped to happy-dom or jsdom only are left out. Mantine's one shared pattern covers several tests.
+The harness in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) runs each suite's own tests at a pinned commit and fails on any failure that its known-failure list doesn't name, so the lists are the whole set of expected native-dom failures at each pin. Counts are the native-dom entries in the catalog at `e7c98a6`, with layout off (the default) and on (`--layout`). Entries scoped to happy-dom or jsdom only are left out. Mantine's one shared pattern covers several tests.
 
 | Suite                |  Off |   On | Main causes                                                    |
 | -------------------- | ---: | ---: | -------------------------------------------------------------- |
@@ -120,7 +120,7 @@ The harness in `packages/bench` runs each suite's own tests at a pinned commit a
 | mui-material         |  741 |   22 | layout off: MUI treats any non-jsdom agent as laid out         |
 | nuxt-ui              | 1005 | 1006 | snapshots recorded with happy-dom's serialization              |
 
-Most entries are Chromium-correct: the test relies on a jsdom or happy-dom behavior that Chromium 158 doesn't have, and the entry's reason says what Chromium does. The largest kinds are `location` replacement, CSSOM and computed-value serialization (nuxt-ui's snapshots alone are about 1,000), accessible names that join inline children, `inert`, and geometry: tests that need layout, or that assume jsdom's zero geometry and fail once layout is on. The rest are test or environment issues (date-dependent tests, mocks Vitest 5 rejects) and a few timing cases. A suite's `.json` file in `benchmarks/realworld-known-failures` gives each group's reason.
+Most entries are Chromium-correct: the test relies on a jsdom or happy-dom behavior that Chromium 158 doesn't have, and the entry's reason says what Chromium does. The largest kinds are `location` replacement, CSSOM and computed-value serialization (nuxt-ui's snapshots alone are about 1,000), accessible names that join inline children, `inert`, and geometry: tests that need layout, or that assume jsdom's zero geometry and fail once layout is on. The rest are test or environment issues (date-dependent tests, mocks Vitest 5 rejects) and a few timing cases. A suite's `.json` file in [monitor-native-dom's known failures](https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures) gives each group's reason.
 
 ### Browser mode
 

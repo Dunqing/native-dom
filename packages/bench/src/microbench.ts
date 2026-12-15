@@ -15,7 +15,7 @@ import {
 } from "@native-dom/runtime/internal";
 import { bench, type BenchResult } from "./index.js";
 import { shortCommit, splitOption } from "./cli.js";
-import { projectRoot } from "./realworld-native-dom.js";
+import { projectRoot } from "./workspace-root.js";
 
 const rows = Array.from(
   { length: 250 },

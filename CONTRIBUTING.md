@@ -111,7 +111,7 @@ These are not part of the gate. Run one when a change can affect it, before the 
 
   See [`tests/compat/happy-dom/README.md`](tests/compat/happy-dom/README.md).
 
-- Real-world suites, for behavior that real test suites can observe: `pnpm --filter @native-dom/bench bench:real` after a one-time `bench:real:setup` (see [Benchmarks](#benchmarks)).
+- Real-world suites and browser-mode projects, for behavior that real test suites can observe: in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) (see [Benchmarks](#benchmarks)).
 
 ## Benchmarks
 
@@ -121,17 +121,9 @@ The bench package's [README](packages/bench/README.md) documents every command a
 pnpm --filter @native-dom/bench bench                     # microbenchmarks vs happy-dom and jsdom
 pnpm --filter @native-dom/bench bench:history             # append a run to benchmarks/history/microbench.jsonl
 pnpm --filter @native-dom/bench bench:codspeed:release    # the CodSpeed suite
-pnpm --filter @native-dom/bench bench:real:setup          # clone and set up the real-world suites
-pnpm --filter @native-dom/bench bench:real:list           # list them
-pnpm --filter @native-dom/bench bench:browser -- --project=preact --mode=native-dom,chromium
 ```
 
-Microbenchmarks are directional, and the real-world harness decides. To time a change, rebuild the release binding, run `bench:real:install`, then time it warmed and check the report against the budgets in [`benchmarks/realworld-baselines.json`](benchmarks/realworld-baselines.json):
-
-```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
-pnpm bench:real:guard -- --report /tmp/realworld.json
-```
+Microbenchmarks are directional, and the real-world suites decide. They live in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), whose Benchmark workflow builds a native-dom ref and compares it with happy-dom, jsdom and Chromium, with an A/A control. With `baseline` set, it times two native-dom refs against each other on one runner. Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers running the suites locally against a checkout.
 
 Report pass counts and timings with the commit they were measured on. Runtime hot-path code follows [`docs/design/performance.md`](docs/design/performance.md), and the published numbers are in [`docs/benchmarks.md`](docs/benchmarks.md). How to find what moved a suite's time or memory is in [`docs/diagnostics.md`](docs/diagnostics.md).
 
@@ -141,7 +133,7 @@ Regressions are caught in three tiers, split by what each signal needs: exact co
 
 No change lands with a performance regression. A slowdown or memory increase outside the A/A spread on the suites a change reaches blocks it until it is fixed. New features put memory first. They create their state lazily, only when a test uses it, and peak memory on the suites they reach stays within the A/A spread.
 
-The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world harness runs no GitHub Actions in this repository while native-dom is private. Its workflow can't check out a private repository without a token, and public runs would publish builds and logs before the release. The real-world suites move to the public monitor-native-dom repository, which runs them on public runners, and its nightly jobs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks, and keeps its copy of the harness until the cut-over. Until the workflows are on, run the same commands locally.
+The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which reads this private repository with a token and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally.
 
 | Tier | When                       | Where                                   | Blocks                               |
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
@@ -178,27 +170,18 @@ pnpm --filter @native-dom/bench bench:load   # per-file environment load alone
 
 To move the baseline, change `benchmarks/setup-budget.json` in a commit of its own whose message gives the reason and the load bench numbers of the old and new baselines.
 
-### Tier 2: nightly real-world runs
+### Tier 2: daily real-world runs
 
-A scheduled workflow in monitor-native-dom builds and packs native-dom's `main`, then runs the real-world suites and browser-mode projects in about 28 parallel jobs, sharded with `--shard` and merged with `bench:real:merge`. It checks:
-
-- Pass counts: any unexpected failure or crashed shard alerts.
-- Peak memory against `maxNativePeakPssMB` in `realworld-baselines.json` (`bench:real:guard --memory-only`), with budgets about 15% over the first week's nightly maximum.
-- Paired timing (`bench:real:paired`) of tonight's build against last night's, interleaved with an A/A control, for suites of about 8 s or more. A suite alerts when its median slowdown is over **10%**, further from 1 than every round's A/A, and slower in every round.
-
-The large applications run once, for counts and memory only. The same checks run locally with `bench:real:raw`, `bench:real:paired` and `bench:real:guard` (see the [bench README](packages/bench/README.md)).
-
-Until the harness moves, run [`scripts/sync-from-native-dom.sh`](https://github.com/Dunqing/monitor-native-dom/blob/main/scripts/sync-from-native-dom.sh) in monitor-native-dom to replay harness commits since `NATIVE_DOM_SYNC`. For a conflict, resolve it, run `git cherry-pick --continue` and rerun the script. Commit the updated `NATIVE_DOM_SYNC` after it finishes. If the harnesses have diverged too far to replay, merge the filtered trees file by file in one `Sync` commit and include the native-dom source SHA in `NATIVE_DOM_SYNC`.
+The Benchmark workflow in monitor-native-dom runs every day at 04:00 SGT on native-dom's `main`, and by hand on any ref. It builds and packs native-dom, then runs each real-world suite and browser-mode project in a job of its own, with every DOM it supports and a second install of the same build as the A/A control. With `baseline` set, it times two native-dom refs against each other instead. A failing test, a crashed job, or a comparison outside the A/A spread shows in the run's summary and the monitor's dashboard. See its [README](https://github.com/Dunqing/monitor-native-dom#readme).
 
 ### Tier 3: by hand
 
 Weekly or before a release, on a quiet machine:
 
-1. Rebuild the release binding and install it (`build:native`, `bench:real:install`).
-2. Time every suite with `--compare --runs=3 --warmup=1` and run `bench:real:guard`.
-3. Recalibrate `benchmarks/realworld-baselines.json` from the medians, in its own commit.
-4. Run browser mode against Chromium (`bench:browser --mode=native-dom,chromium`).
-5. Run a screen A/A (both sides built from one commit, 5 runs) and the paired A/A on the fast suites, and revisit the thresholds above if their noise moved.
+1. Run monitor-native-dom's Benchmark workflow on the release candidate, with every suite.
+2. Recalibrate monitor-native-dom's `benchmarks/realworld-baselines.json` from the medians, in its own commit there.
+3. Compare browser mode with Chromium in the same run's summary.
+4. Run a screen A/A (both sides built from one commit, 5 runs), and revisit the thresholds above if their noise moved.
 
 ## Vitest and Jest pitfalls
 
@@ -209,9 +192,9 @@ Weekly or before a release, on a quiet machine:
 - `NODE_OPTIONS=--cpu-prof` doesn't reach forked workers, so pass it with `--execArgv`. In a config with inline projects (base-ui-solid's browser config), the command line's `--execArgv` reaches no worker either: set `execArgv` in each project.
 - To see whether semi-space flags took effect, count scavenges, not new-space size.
 - Vitest's error for V8 flags in a threads pool's `execArgv` says "bug in Vitest". The real cause is under "Caused by".
-- Jest worker profiles over about 100 MB are lost. Rotate them in process, as the harness's `packages/bench/src/realworld-jest-cpu-prof.cjs` does.
+- Jest worker profiles over about 100 MB are lost. Rotate them in process, as monitor-native-dom's `src/realworld-jest-cpu-prof.cjs` does.
 - Heap snapshots over about 512 MB exceed V8's string limit in `JSON.parse`.
-- Vitest 5 prints its Duration phases as percentages. For seconds, use `packages/bench/src/realworld-phase-reporter.ts`.
+- Vitest 5 prints its Duration phases as percentages. For seconds, use monitor-native-dom's `src/realworld-phase-reporter.ts`.
 - `--pool` on the command line overrides the pool that `nativeDom()` and `nativeDomBrowser()` set (`realmPool()` when a project sets none).
 - With `extends: true`, Vitest 5 concatenates array options such as `include`, so a plugin can't narrow a project's file list through an extending project.
 - A Vite plugin's `config()` doesn't see Vitest's `--root`; read the root in `configResolved`. Test fixtures can't import from `dist/` (gitignored).

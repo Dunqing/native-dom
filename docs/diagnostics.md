@@ -1,6 +1,6 @@
 # Diagnosing performance and memory regressions
 
-Compare the same tests before and after the change. See [Performance tuning](#performance-tuning) for Node and V8 flags. The [benchmarks](benchmarks.md) give reference results and the [bench README](../packages/bench/README.md) lists the commands.
+Compare the same tests before and after the change. See [Performance tuning](#performance-tuning) for Node and V8 flags. The [benchmarks](benchmarks.md) give reference results, and monitor-native-dom's [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) lists the commands.
 
 ## Where to start
 
@@ -51,34 +51,15 @@ The checks that run the screen on every push, and the nightly setup budget that 
 
 ## Timing a suite
 
-Rebuild the release binding and install it, then time the suites warmed and check the report against the budgets in [`benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json):
+The real-world suites run in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom). Its Benchmark workflow times a native-dom ref against happy-dom, jsdom and Chromium with an A/A control. With `baseline` set, it times two native-dom refs on one runner: base, head and head again (the A/A control) in a rotating order. A suite is flagged when its median head/base ratio is past the threshold (10% by default), further from 1 than any round's A/A ratio, and on the same side of 1 in every round.
 
-```sh
-pnpm --filter @native-dom/bench bench:real:install
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
-pnpm bench:real:guard -- --report /tmp/realworld.json
-```
-
-To compare two native-dom builds, install each and time them with `bench:real:paired`, which runs base, head and head again (the A/A control) in a rotating order. A suite is flagged when its median head/base ratio is past the threshold (10% by default), further from 1 than any round's A/A ratio, and on the same side of 1 in every round:
-
-```sh
-NATIVE_DOM_REALWORLD_INSTALL=/tmp/base-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<base tarballs>
-NATIVE_DOM_REALWORLD_INSTALL=/tmp/head-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<head tarballs>
-pnpm --filter @native-dom/bench bench:real:paired -- --suite=tanstack-react-query,vueuse --base=/tmp/base-install --head=/tmp/head-install --rounds=5 --json=/tmp/paired.json
-```
-
-The nightly runs use it for suites of about 8 s or more. The bench tool's README describes [paired timing](../packages/bench/README.md#paired-timing) and the [regression guard](../packages/bench/README.md#regression-guard) in full.
+To time locally, build this checkout with a release binding and use the monitor's harness against it. Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) gives the commands for warmed runs, paired timing and the regression guard.
 
 ## Where the time goes
 
 Most of a suite's wall time is Vitest loading modules, which costs about the same under every DOM (62-74% of worker CPU under native-dom, 1eb1fe0). So a wall-time change usually comes from the suite, Vitest or Node. Check native-dom's own share before you look inside it.
 
-- **Own cost.** `--own-cost` adds a profiled run per environment and reports Vitest's environment setup time plus the CPU time the DOM library spends itself, summed over workers ([how it is counted](../packages/bench/README.md#own-cost)). If own cost didn't move, the change is outside native-dom.
-
-  ```sh
-  pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json=/tmp/realworld.json
-  pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
-  ```
+- **Own cost.** `--own-cost` adds a profiled run per environment and reports Vitest's environment setup time plus the CPU time the DOM library spends itself, summed over workers ([how it is counted](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md#own-cost)). If own cost didn't move, the change is outside native-dom.
 
 - **Setup and teardown per file.** `NATIVE_DOM_VITEST_PROFILE=1` prints the environment's setup and teardown timings to stderr, in any project:
 
@@ -86,7 +67,7 @@ Most of a suite's wall time is Vitest loading modules, which costs about the sam
   NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run
   ```
 
-- **Phases.** The harness prints Vitest's absolute per-phase times, which Vitest 5 shows only as percentages ([phase timings](../packages/bench/README.md#phase-timings)).
+- **Phases.** The harness prints Vitest's absolute per-phase times, which Vitest 5 shows only as percentages ([phase timings](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md#phase-timings)).
 - **CPU profiles.** `--keep-profiles` keeps the own-cost run's V8 profiles under `tmp/realworld/cpu-prof/`, one per worker, to open in a profiler.
 
 ### Native profiling
@@ -95,21 +76,18 @@ A binding built with the `native-profiler` cargo feature samples its whole proce
 
 ```sh
 (cd packages/native-core && pnpm exec napi build --platform --release --features native-profiler)
-pnpm --filter @native-dom/bench bench:real:install
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui --dom=native-dom --runs=1 --warmup=0 \
+# then, in monitor-native-dom:
+pnpm bench:real:install --native-dom=/path/to/native-dom
+pnpm bench:real:raw --suite=nuxt-ui --dom=native-dom --runs=1 --warmup=0 \
   --env=NATIVE_DOM_NATIVE_PROF_DIR=/tmp/native-prof \
-  --env=NODE_OPTIONS=--require=$PWD/packages/bench/src/realworld-cpu-prof-exit.cjs
+  --env=NODE_OPTIONS=--require=$PWD/src/realworld-cpu-prof-exit.cjs
 ```
 
 The preload makes Vitest's workers exit on SIGTERM, so they write their files. Don't combine the feature with `--cpu-prof`, since V8's profiler also uses SIGPROF. The kernel delivers at most one SIGPROF per tick, so the sampling rate is `CONFIG_HZ` (250 Hz on the cloud machines) whatever `NATIVE_DOM_NATIVE_PROF_HZ` asks for. JavaScript frames have no unwind info, so a sample taken in JavaScript has no frames, and one taken in Rust stops at the napi entry point. Split the samples into Rust, JS execution, compilers, GC and other V8 work by their leaf frames before ranking the binding's entry points. On Nuxt UI and Ariakit at 70eefa3, Rust was 1.1% and 3.2% of the worker processes' CPU, so own cost there is mostly the runtime's JavaScript and V8's per-worker compile.
 
 ## Peak memory
 
-The harness records `peakPssMB`, the largest sum of PSS (proportional set size) over the runner's process tree, sampled from outside every 500 ms, and `peakProcessPssMB`, the largest PSS of one process. PSS splits shared pages between the processes that map them, so the sum counts each page once. Peaks shorter than the interval can be missed, and the fields exist only on Linux ([peak memory](../packages/bench/README.md#peak-memory)). Check memory alone, as the nightly runs do, with:
-
-```sh
-pnpm bench:real:guard -- --report /tmp/realworld.json --memory-only
-```
+The harness records `peakPssMB`, the largest sum of PSS (proportional set size) over the runner's process tree, sampled from outside every 500 ms, and `peakProcessPssMB`, the largest PSS of one process. PSS splits shared pages between the processes that map them, so the sum counts each page once. Peaks shorter than the interval can be missed, and the fields exist only on Linux ([peak memory](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md#peak-memory)). The monitor's regression guard checks memory alone with `bench:real:guard --memory-only`.
 
 Peak memory is noisier than time, so read it over several rounds against the A/A install.
 
@@ -153,7 +131,7 @@ Start with the symptom you measured. Change one setting at a time and [compare m
 | Finished realms stay alive                                 | [`--retain-maps-for-n-gc=0`](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) in `test.execArgv`                            | With one managed fork, peak RSS fell 10% on Bootstrap and 8% on Radix UI. Directus and Element Web showed no consistent savings (`7857ca9cc`).                                                                   |
 | Managed forks use too much heap                            | [`--heap-growing-percent=60`](../packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor) in `test.execArgv`                                  | Base UI Solid's peak PSS fell about 8% in two pairs, with the same three failures. A repeat narrowed one result to 2% (`83cbb375b`). Median CPU time rose 7.8% on its utilities suite (`f70b1e22b`).             |
 | GC dominates file startup                                  | [`nativeDom({ youngGeneration: true })`](../packages/vitest/README.md#young-generation) sets `--min-semi-space-size=32` and `--max-semi-space-size=64` | In forks, GC time fell 32% on Nuxt UI and 13-18% on Ariakit. Wall time fell about 3% and up to 5% respectively, at a cost of 90-130 MB more peak heap per worker (`f093fc7`).                                    |
-| Browser tests spend time in startup GC                     | Try `--min-semi-space-size=4` or `8` in a fork's `test.execArgv`                                                                                       | Base UI Solid finished about 3.5% sooner (`126f186`). Umbraco.UI finished 1-4% sooner with 8 or 16 MB (`21efe7a`). Peak memory changes were within run-to-run variation.                                              |
+| Browser tests spend time in startup GC                     | Try `--min-semi-space-size=4` or `8` in a fork's `test.execArgv`                                                                                       | Base UI Solid finished about 3.5% sooner (`126f186`). Umbraco.UI finished 1-4% sooner with 8 or 16 MB (`21efe7a`). Peak memory changes were within run-to-run variation.                                         |
 | Workers repeatedly compile the same modules                | Set [`NODE_COMPILE_CACHE`](design/performance.md#code-caching) to a persistent directory before launching Vitest                                       | Wall time fell 3-10% across suites. Vuetify's peak PSS rose 5-7% (`1eb1fe0`). See the Node version caveat below.                                                                                                 |
 | A custom runner keeps one window open for the entire suite | Start that runner with `node --max-old-space-size=1024`                                                                                                | The VS Code subset's peak PSS fell from 1,397-1,571 MB to 910 MB with no clear change in wall time (`3f35001`). Avoid this cap for Vitest and Jest workers. Even a large assertion message can exhaust the heap. |
 

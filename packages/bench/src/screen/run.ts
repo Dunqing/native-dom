@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { projectRoot as workspaceRoot } from "../realworld-native-dom.js";
+import { projectRoot as workspaceRoot } from "../workspace-root.js";
 import { shortCommit, splitOption } from "../cli.js";
 import { probes } from "./probes.mjs";
 

@@ -17,7 +17,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { projectRoot as workspaceRoot } from "../realworld-native-dom.js";
+import { projectRoot as workspaceRoot } from "../workspace-root.js";
 import { splitOption } from "../cli.js";
 import { parseSides, runLoadBench, type LoadMode, type LoadSide } from "./load.js";
 
