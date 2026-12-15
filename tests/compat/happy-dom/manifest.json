@@ -1760,6 +1760,16 @@
       "reason": "Chromium submits a form whose method isn't get, post or dialog as GET (the invalid value default, checked in Chromium 158); happy-dom sends PATCH."
     },
     {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get elements() Returns control elements.",
+      "reason": "RadioNodeList.value reads only radio buttons, so for a list of checkboxes it is \"\" (HTML Standard; checked in Chromium 158); happy-dom returns the checked checkbox's value. With that expectation the rest of the test passes."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
+      "reason": "requestSubmit() with no submitter gives the submit event a null submitter, and requestSubmit(button) adds the button to the form data in tree order (text1=value&button1=&checkbox1=value1&radio1=value2), per the HTML Standard and Chromium 158; happy-dom reports the form as submitter and leaves the button out. With those expectations the rest of the test passes."
+    },
+    {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement set value() Sets the value to \"#000000\" if the value is not a valid hex code and type is \"color\".",
       "reason": "Chromium 158 parses a color input's value as a CSS color, so a 3-digit hex color expands to #rrggbb (#FFF reads #ffffff, checked in Chromium 158); happy-dom takes only #rrggbb."
@@ -2437,16 +2447,6 @@
       "reason": "Tests happy-dom's internal unknown-element upgrade through PropertySymbol.connectNode; not investigated."
     },
     {
-      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
-      "test": "HTMLFormElement get elements() Returns control elements.",
-      "reason": "Control values read back empty in this happy-dom form fixture; not investigated."
-    },
-    {
-      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
-      "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
-      "reason": "Submitted query string orders fields differently from happy-dom; not investigated."
-    },
-    {
       "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
       "test": "GlobalWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
@@ -2455,11 +2455,6 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
-    },
-    {
-      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
-      "test": "Document createElementNS() Returns SVGElement when case doesn't match for an SVG element.",
-      "reason": "The parser does not record adjusted SVG local names (a parsed <clipPath> reports localName \"clippath\"), so createElementNS(svg, \"clippath\") cannot be told from a parsed <clipPath> and gets SVGClipPathElement; Chromium gives it SVGElement."
     }
   ]
 }

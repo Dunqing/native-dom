@@ -2079,6 +2079,32 @@ describe("form controls as in Chromium", () => {
     expect(rect).toBeInstanceOf(window.SVGGeometryElement);
     expect(["x" in rect, "getTotalLength" in rect, "cx" in rect]).toEqual([true, true, false]);
     expect(svg("clipPath")).toBeInstanceOf(window.SVGClipPathElement);
+    // Chromium: a name in another case than the interface's is a plain SVGElement, even one
+    // the parser would camel-case, and clones, imports and adoptions keep its name.
+    const clippath = svg("clippath");
+    expect([clippath.constructor, clippath.localName, clippath.tagName]).toEqual([
+      window.SVGElement,
+      "clippath",
+      "clippath"
+    ]);
+    const other = document.implementation.createHTMLDocument("");
+    const copies = [
+      clippath.cloneNode(),
+      document.importNode(clippath),
+      other.adoptNode(svg("lineargradient"))
+    ] as Element[];
+    expect(copies.map((copy) => [copy.constructor, copy.localName])).toEqual([
+      [window.SVGElement, "clippath"],
+      [window.SVGElement, "clippath"],
+      [window.SVGElement, "lineargradient"]
+    ]);
+    // getElementsByTagName matches a parsed <clipPath> by its camel-cased name only.
+    document.body.innerHTML = "<svg><clipPath></clipPath></svg>";
+    const tagCounts = () =>
+      ["clippath", "clipPath"].map((name) => document.getElementsByTagName(name).length);
+    expect(tagCounts()).toEqual([0, 1]);
+    document.body.querySelector("svg")!.append(clippath);
+    expect(tagCounts()).toEqual([1, 1]);
     // The parser adjusts the case of SVG names such as linearGradient.
     document.body.innerHTML = "<svg><linearGradient></linearGradient></svg>";
     expect(document.body.querySelector("svg")!.firstChild).toBeInstanceOf(

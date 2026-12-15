@@ -1473,10 +1473,13 @@ export class Document extends Node {
     if (
       (namespaceURI === SVG_NAMESPACE || namespaceURI === MATHML_NAMESPACE) &&
       prefix === null &&
-      LOWERCASE_ASCII_NAME.test(localName)
+      LOWERCASE_ASCII_NAME.test(localName) &&
+      !(namespaceURI === SVG_NAMESPACE && SVG_ADJUSTED_TAG_NAMES.has(localName))
     ) {
       // An SVG or MathML element whose local name is its node name in lowercase keeps its
       // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
+      // An SVG name the parser camel-cases (clippath) is recorded below instead: the store
+      // can't tell it from a parsed <clipPath>, and Chromium makes it a plain SVGElement.
       const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
       if (registry !== undefined) setRegistryOverride(element, registry);
       element[RECORDED_NAMESPACE] = namespaceURI;
@@ -3822,6 +3825,11 @@ export class Document extends Node {
           (id) =>
             !this.#prefixes.has(id) && (this.#localNames.get(id) ?? qualifiedName) === qualifiedName
         );
+      }
+      // A parsed SVG element the parser camel-cases (clipPath) is stored as "clippath", which
+      // the name must match exactly, as Chromium has it.
+      if (SVG_ADJUSTED_TAG_NAMES.has(qualifiedName)) {
+        ids = ids.filter((id) => this._localNameFor(id, qualifiedName) === qualifiedName);
       }
       if (this.#tagNameCache.size > 256) {
         this.#tagNameCache.clear();
