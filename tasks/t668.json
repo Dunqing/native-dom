@@ -11,7 +11,7 @@
   "brief": "From the user's decision (2026-12-15 UTC): \"Set to 30s\", answering the coordinator's options after t667's negative finding 7006750 (results/t667-a1.json). Reading: files marked <meta name=timeout content=long> get 30 s; ordinary files keep 10 s.\n\nContext: in Actions the WPT runner gives every file 10 s + 2 s grace; `<meta name=timeout content=long>` is read but capped at the same 10 s (.github/workflows/wpt.yml:208-210 passes no --timeout; packages/bench/src/wpt/run.ts:928 default timeoutMs 10_000; packages/bench/src/wpt/worker.ts:37 budget = min(60 s, timeoutMs) + 2 s; tests/compat/wpt/README.md:24 and :46). NodeList-static-length-getter-tampered-{1,2,3} need ~8.5 s locally, ~12 s on runners, and flake.\n\nDo: add a separate long-timeout setting (30 s in Actions) so timeout=long files get 30 s + grace while ordinary files keep 10 s; keep local defaults consistent and documented; update the README lines that say long files stop at the runner's timeout (tests/compat/wpt/README.md, packages/bench/README.md) and the wpt.yml comment at :203-206.\n\nVerify: bench tests, then dispatch `gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> -f folders=dom/nodes` and confirm the tampered files pass with 0 unexpected failures, and report the run's wall time vs run 49584056805 (shard durations). Gate from AGENTS.md + /code-review medium. Land on main.",
   "model": null,
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaTikzzKvW6373XC5r",
   "attempts": 1,
   "wip_branch": null,
