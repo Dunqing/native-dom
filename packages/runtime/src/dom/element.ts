@@ -65,7 +65,11 @@ import {
   elementTagNameSymbol
 } from "../element-symbols.js";
 import { ariaPropertyNames } from "../element-internals.js";
-import { isFormAssociatedElement, syncAssociatedFormNamedProperties } from "../forms.js";
+import {
+  isFormAssociatedElement,
+  noteFormControlRename,
+  syncAssociatedFormNamedProperties
+} from "../forms.js";
 import { svgClientRect } from "../svg/geometry.js";
 import {
   applyElementScroll,
@@ -1346,6 +1350,9 @@ export class Element extends Node {
     if (specialSet && normalizedName === "style" && this.#rare?.dirtyStyle) {
       this._flushDirtyStyle();
     }
+    if (shouldSyncFormNames) {
+      noteFormControlRename(this as unknown as HTMLElement, normalizedName, document);
+    }
     const changed = document._native.setAttribute(id, normalizedName, stringValue);
     if (changed !== false) {
       if (specialSet && normalizedName === "style") {
@@ -1370,7 +1377,7 @@ export class Element extends Node {
         document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this as unknown as HTMLElement);
+        syncAssociatedFormNamedProperties(this as unknown as HTMLElement, stringValue);
       }
     } else {
       // An unchanged write still clears explicit ARIA element references, restarts img

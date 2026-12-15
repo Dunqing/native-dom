@@ -851,7 +851,46 @@ const formNamedPropertiesSynced = new WeakMap<
   { document: Document; mutationVersion: number }
 >();
 
-export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
+// What `noteFormControlRename` read before a control's name or id changed, for the
+// `syncAssociatedFormNamedProperties` call after it.
+let renamedControl: HTMLElement | null = null;
+let renamedControlForm: unknown = null;
+let renamedOldValue: string | null = null;
+// The mutation version the form's named properties were synced at, or -1 when they weren't
+// synced just before the change.
+let renamedSyncedVersion = -1;
+
+/**
+ * Runs before `element`'s `attributeName` (name or id) is set. A form whose named properties
+ * were synced at the current version then changes by this control's old and new value only, so
+ * `syncAssociatedFormNamedProperties` updates those two names instead of rereading the names of
+ * every control (react-hook-form renames field-array inputs in forms of 20 or more).
+ */
+export function noteFormControlRename(
+  element: HTMLElement,
+  attributeName: string,
+  document: Document
+): void {
+  const form = sharedHTMLElementMember(element, "form");
+  renamedControl = element;
+  renamedControlForm = form;
+  renamedSyncedVersion = -1;
+  if (!(form instanceof HTMLElement) || document._hasCustomElementDefinitions()) {
+    return;
+  }
+  const synced = formNamedPropertiesSynced.get(form);
+  const version = document._mutationVersion();
+  if (synced?.mutationVersion === version && synced.document === document) {
+    renamedOldValue = getAttributeOf(element, attributeName);
+    renamedSyncedVersion = version;
+  }
+}
+
+/**
+ * Runs after a control's name or id change. `newValue` is the value just set after
+ * `noteFormControlRename`, and undefined for a removal or a change it didn't see.
+ */
+export function syncAssociatedFormNamedProperties(element: HTMLElement, newValue?: string): void {
   // Runs after a name or id change: a checked radio that a new name puts in a group with
   // another checked radio unchecks it, as in Chromium.
   if (
@@ -862,10 +901,80 @@ export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
   ) {
     setCheckedness(element, true);
   }
-  const form = sharedHTMLElementMember(element, "form");
+  let form: unknown;
+  const noted = renamedControl === element;
+  if (noted) {
+    form = renamedControlForm;
+    renamedControl = null;
+    renamedControlForm = null;
+  }
+  if (noted && newValue !== undefined) {
+    // An id or name change doesn't move the control to another form.
+    const syncedVersion = renamedSyncedVersion;
+    if (
+      syncedVersion !== -1 &&
+      form instanceof HTMLElement &&
+      renameFormNamedProperty(form, element, renamedOldValue, newValue, syncedVersion)
+    ) {
+      return;
+    }
+  } else {
+    form = sharedHTMLElementMember(element, "form");
+  }
   if (form instanceof HTMLElement) {
     syncFormNamedProperties(form);
   }
+}
+
+/**
+ * Updates `form`'s named properties for `control`'s name or id changing from `oldValue` to
+ * `newValue`, as `syncFormNamedProperties` would, when they were synced at `syncedVersion` and
+ * only this change has happened since. Returns false, changing nothing, otherwise.
+ */
+function renameFormNamedProperty(
+  form: HTMLElement,
+  control: HTMLElement,
+  oldValue: string | null,
+  newValue: string,
+  syncedVersion: number
+): boolean {
+  const document = form.ownerDocument;
+  const synced = formNamedPropertiesSynced.get(form);
+  const names = formNamedProperties.get(form);
+  if (
+    !document ||
+    synced === undefined ||
+    names === undefined ||
+    synced.document !== document ||
+    synced.mutationVersion !== syncedVersion ||
+    document._mutationVersion() !== syncedVersion + 1
+  ) {
+    return false;
+  }
+  if (oldValue && names.has(oldValue)) {
+    // The old name stays while another control, or this one's other attribute, has it.
+    const controlNames = document._formControlNames(form._nativeId as NodeId);
+    if (controlNames === null) {
+      return false;
+    }
+    if (!controlNames.includes(oldValue)) {
+      delete (form as unknown as Record<string, unknown>)[oldValue];
+      names.delete(oldValue);
+    }
+  }
+  if (
+    newValue &&
+    !names.has(newValue) &&
+    !isNodeListIndex(newValue, Number.MAX_SAFE_INTEGER) &&
+    !(newValue in form) &&
+    // An image button isn't one of the form's controls.
+    !(control instanceof HTMLInputElement && control.type === "image")
+  ) {
+    Object.defineProperty(form, newValue, formNamedPropertyDescriptor(newValue));
+    names.add(newValue);
+  }
+  synced.mutationVersion = syncedVersion + 1;
+  return true;
 }
 
 /**

@@ -2977,3 +2977,79 @@ it("recomputes a control's form owner and button type after it moves to another 
   expect(button.form?.ownerDocument).toBe(document);
   expect(button.type).toBe("submit");
 });
+
+it("updates form named properties when a control's name or id changes", () => {
+  const window = new Window(
+    '<form><input name="a"><input name="shared"><input name="shared" id="b"><input></form>'
+  );
+  const { document } = window;
+  const form = document.querySelector("form") as HTMLFormElement;
+  const named = form as unknown as Record<string, unknown>;
+  const [first, second, third, unnamed] = Array.from(form.elements) as HTMLInputElement[];
+  expect(form.elements.length).toBe(4);
+
+  // A control that had no name gains one.
+  unnamed.setAttribute("name", "added");
+  expect("added" in form).toBe(true);
+  expect(named.added).toBe(unnamed);
+
+  // A unique name moves to the new value.
+  first.setAttribute("name", "renamed");
+  expect("a" in form).toBe(false);
+  expect(named.renamed).toBe(first);
+
+  // A name another control still has stays.
+  second.setAttribute("name", "moved");
+  expect("shared" in form).toBe(true);
+  expect(named.shared).toBe(third);
+
+  // As does one the control keeps through its other attribute.
+  third.setAttribute("id", "shared");
+  third.setAttribute("name", "other");
+  expect("shared" in form).toBe(true);
+  expect("b" in form).toBe(false);
+  expect(named.shared).toBe(third);
+
+  // An image button isn't one of the form's controls, so its name names nothing.
+  const image = document.createElement("input");
+  image.type = "image";
+  form.appendChild(image);
+  form.elements;
+  image.setAttribute("name", "image");
+  expect("image" in form).toBe(false);
+
+  // A name the form already has as a member is left alone.
+  unnamed.setAttribute("name", "submit");
+  expect(typeof named.submit).toBe("function");
+  expect("added" in form).toBe(false);
+
+  // Several changes between reads end where a full sync would.
+  first.setAttribute("name", "x");
+  second.setAttribute("id", "y");
+  first.setAttribute("name", "z");
+  expect("renamed" in form).toBe(false);
+  expect("x" in form).toBe(false);
+  expect(named.y).toBe(second);
+  expect(named.z).toBe(first);
+});
+
+it("keeps matches() results apart between documents", () => {
+  const window = new Window('<div class="a"></div>');
+  const parser = new window.DOMParser();
+  const first = parser.parseFromString('<div class="b"></div>', "text/html");
+  const second = parser.parseFromString('<div class="a"></div>', "text/html");
+  const own = window.document.querySelector("div") as Element;
+  const firstDiv = first.querySelector("div") as Element;
+  const secondDiv = second.querySelector("div") as Element;
+  // The documents' first divs can share a node id; results stay with their document.
+  expect(own.matches(".a")).toBe(true);
+  expect(firstDiv.matches(".a")).toBe(false);
+  expect(secondDiv.matches(".a")).toBe(true);
+  expect(own.matches(".a")).toBe(true);
+  firstDiv.className = "a";
+  expect(firstDiv.matches(".a")).toBe(true);
+  expect(secondDiv.matches(".a")).toBe(true);
+  secondDiv.className = "b";
+  expect(secondDiv.matches(".a")).toBe(false);
+  expect(firstDiv.matches(".a")).toBe(true);
+});
