@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { Attr, CSSStyleDeclaration, Element, HTMLElement, Window } from "../index.js";
 
-it("serializes specified and computed backgrounds like Chromium 160", () => {
+it("serializes specified and computed backgrounds like Chromium 158", () => {
   const window = new Window();
   const element = window.document.body.appendChild(window.document.createElement("div"));
   const { style } = element;
@@ -10,18 +10,24 @@ it("serializes specified and computed backgrounds like Chromium 160", () => {
   const transparent = "rgba(0, 0, 0, 0)";
   expect(background()).toBe(`${transparent} none ${defaults}`);
   style.background = "transparent";
-  expect(style.background).toBe("none");
+  expect(style.background).toBe("transparent");
   expect(style.backgroundColor).toBe("transparent");
-  expect(style.cssText).toBe("background: none;");
+  expect(style.cssText).toBe("background: transparent;");
   expect(background()).toBe(`${transparent} none ${defaults}`);
+  // The same longhands from another source update the attribute.
+  style.background = "none";
+  expect(element.getAttribute("style")).toBe("background: none;");
   style.background = "#0000 no-repeat";
   expect(style.background).toBe(`no-repeat ${transparent}`);
   style.cssText = "background: none, center / cover transparent !important";
-  expect(style.cssText).toBe("background: none, center center / cover !important;");
+  expect(style.cssText).toBe("background: none, center center / cover transparent !important;");
   expect(background()).toBe(
     `none ${defaults}, ${transparent} none repeat scroll 50% 50% / cover padding-box border-box`
   );
   style.background = "red url(#i) fixed center / cover no-repeat content-box";
+  expect(style.background).toBe(
+    'url("#i") center center / cover no-repeat fixed content-box content-box red'
+  );
   expect(background()).toBe(
     'rgb(255, 0, 0) url("#i") no-repeat fixed 50% 50% / cover content-box content-box'
   );
@@ -30,6 +36,92 @@ it("serializes specified and computed backgrounds like Chromium 160", () => {
   expect(background()).toBe(
     `none no-repeat scroll 0% 0% / auto padding-box border-box, ${transparent} none repeat-x scroll 0% 0% / auto padding-box border-box`
   );
+  window.close();
+});
+
+it("keeps the background components the source gave, as Chromium 158 does", () => {
+  // [value, style.background, style.getPropertyValue("background-image"), style.getPropertyValue("background-repeat")], measured in
+  // Playwright's Chromium 158.0.8127.88. Chromium 160 leaves out every component with its
+  // initial value (`transparent` reads `none` there).
+  const cases = [
+    ["transparent", "transparent", "initial", "initial"],
+    ["transparent none", "none transparent", "none", "initial"],
+    ["red none", "none red", "none", "initial"],
+    ["repeat transparent", "repeat transparent", "initial", "repeat"],
+    ["0 0 transparent", "0px 0px transparent", "initial", "initial"],
+    ["0 0 / auto", "0px 0px / auto", "initial", "initial"],
+    ["none, transparent", "none, transparent", "none, initial", "initial, initial"],
+    [
+      "url(a.png), transparent",
+      'url("a.png"), transparent',
+      'url("a.png"), initial',
+      "initial, initial"
+    ],
+    ["content-box", "content-box content-box", "initial", "initial"],
+    ["padding-box border-box", "padding-box border-box", "initial", "initial"],
+    ["scroll", "scroll", "initial", "initial"],
+    ["left 10px top 5px", "left 10px top 5px", "initial", "initial"],
+    ["rgba(0,0,0,0)", "rgba(0, 0, 0, 0)", "initial", "initial"],
+    ["initial", "initial", "initial", "initial"],
+    ["var(--x) transparent", "var(--x) transparent", "", ""],
+    [
+      "none repeat scroll 0% 0% / auto padding-box border-box transparent",
+      "none 0% 0% / auto repeat scroll padding-box border-box transparent",
+      "none",
+      "repeat"
+    ]
+  ];
+  const window = new Window();
+  const element = window.document.body.appendChild(window.document.createElement("div"));
+  const { style } = element;
+  for (const [value, shorthand, image, repeat] of cases) {
+    style.cssText = "";
+    style.background = value;
+    expect([
+      value,
+      style.background,
+      style.getPropertyValue("background-image"),
+      style.getPropertyValue("background-repeat")
+    ]).toEqual([value, shorthand, image, repeat]);
+    expect(style.cssText).toBe(`background: ${shorthand};`);
+  }
+
+  // Longhands set one by one are all explicit.
+  style.cssText =
+    "background-image: none; background-position: 0% 0%; background-size: auto; background-repeat: repeat; background-attachment: scroll; background-origin: padding-box; background-clip: border-box; background-color: transparent";
+  expect(style.background).toBe(
+    "none 0% 0% / auto repeat scroll padding-box border-box transparent"
+  );
+  // A longhand set after the shorthand is explicit in every layer.
+  style.background = "transparent";
+  style.backgroundColor = "red";
+  expect(style.background).toBe("red");
+  // background-position can't write an implicit layer.
+  style.background = "url(a.png), url(b.png)";
+  expect(style.getPropertyValue("background-position")).toBe("");
+  expect(style.getPropertyValue("background-position-x")).toBe("initial, initial");
+  style.removeProperty("background-color");
+  expect(style.cssText).toBe(
+    'background-image: url("a.png"), url("b.png"); background-position-x: initial, initial; background-position-y: initial, initial; background-size: initial, initial; background-repeat: initial, initial; background-attachment: initial, initial; background-origin: initial, initial; background-clip: initial, initial;'
+  );
+  // Longhand lists set one by one give one layer per item.
+  style.cssText =
+    "background-image: none, none; background-position: 0% 0%, 0% 0%; background-size: auto, auto; background-repeat: repeat, repeat; background-attachment: scroll, scroll; background-origin: padding-box, padding-box; background-clip: border-box, border-box; background-color: transparent";
+  expect(style.background).toBe(
+    "none 0% 0% / auto repeat scroll padding-box border-box, none 0% 0% / auto repeat scroll padding-box border-box transparent"
+  );
+  style.cssText =
+    "background-color: transparent; background-image: none, none; background-position: 0% 0%, 0% 0%; background-size: auto, auto; background-repeat: repeat, repeat; background-attachment: scroll, scroll; background-origin: padding-box, padding-box; background-clip: border-box, border-box";
+  expect(style.background).toBe(
+    "none 0% 0% / auto repeat scroll padding-box border-box, none 0% 0% / auto repeat scroll padding-box border-box transparent"
+  );
+  // A normal declaration after an important one doesn't change what the block holds.
+  style.cssText = "background: red !important; background: url(a), url(b)";
+  expect(style.backgroundColor).toBe("red");
+  expect(style.cssText).toBe("background: red !important;");
+  // Other longhands keep their Chromium forms.
+  style.cssText = "background: red; stroke-width: 2";
+  expect(style.getPropertyValue("stroke-width")).toBe("2");
   window.close();
 });
 

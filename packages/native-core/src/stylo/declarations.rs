@@ -140,6 +140,25 @@ fn reports_implicit_initial(shorthand: ShorthandId) -> bool {
     )
 }
 
+/// The comma-separated items of a serialized list value, or `None` when it has none.
+fn layer_items(value: &str) -> Option<Vec<&str>> {
+    let mut items = Vec::new();
+    let mut parser = Parser::new(value);
+    loop {
+        let start = parser.position();
+        let item = parser.parse_until_before(cssparser::Delimiter::Comma, |p| {
+            while p.next().is_ok() {}
+            Ok::<(), cssparser::ParseError<()>>(())
+        });
+        item.ok()?;
+        items.push(parser.slice_from(start).trim());
+        if parser.next().is_err() {
+            break;
+        }
+    }
+    (!items.is_empty()).then_some(items)
+}
+
 /// The top-level components of `value`, or `None` when it has `var()` or is a CSS-wide
 /// keyword. A comma is its own component.
 fn components(value: &str) -> Option<Vec<&str>> {
@@ -215,6 +234,29 @@ fn parse_value_into(
     .is_ok()
 }
 
+/// The `background` longhands in Chromium's order, which is the order its shorthand
+/// serializes them in. A layer's bit `i` in `Declarations::background_layers` stands
+/// for `BACKGROUND_LONGHANDS[i]`.
+const BACKGROUND_LONGHANDS: [LonghandId; 9] = [
+    LonghandId::BackgroundImage,
+    LonghandId::BackgroundPositionX,
+    LonghandId::BackgroundPositionY,
+    LonghandId::BackgroundSize,
+    LonghandId::BackgroundRepeat,
+    LonghandId::BackgroundAttachment,
+    LonghandId::BackgroundOrigin,
+    LonghandId::BackgroundClip,
+    LonghandId::BackgroundColor,
+];
+
+/// The bit of `longhand` in a `background` layer's mask (see `BACKGROUND_LONGHANDS`).
+fn background_bit(longhand: LonghandId) -> Option<u16> {
+    BACKGROUND_LONGHANDS
+        .iter()
+        .position(|l| *l == longhand)
+        .map(|i| 1 << i)
+}
+
 /// The longhands of `shorthand` that `value` sets explicitly, matching its components to
 /// longhands greedily as Chromium's parser does, or `None` when that doesn't apply
 /// (`var()`, CSS-wide keywords, several background layers, components that match no
@@ -224,37 +266,68 @@ fn explicit_longhands(
     value: &str,
     url: &UrlExtraData,
 ) -> Option<Vec<LonghandId>> {
-    use LonghandId as L;
     let components = components(value)?;
-    let order: Vec<LonghandId> = match shorthand {
-        ShorthandId::Background => vec![
-            L::BackgroundImage,
-            L::BackgroundPositionX,
-            L::BackgroundPositionY,
-            L::BackgroundSize,
-            L::BackgroundRepeat,
-            L::BackgroundAttachment,
-            L::BackgroundOrigin,
-            L::BackgroundClip,
-            L::BackgroundColor,
-        ],
-        _ => shorthand.longhands().collect(),
+    if components.contains(&",") {
+        return None;
+    }
+    explicit_in_layer(shorthand, &components, url)
+}
+
+/// For each layer of a `background` value, a mask of the longhands it sets explicitly
+/// (see `BACKGROUND_LONGHANDS`), or `None` as for `explicit_longhands`.
+fn explicit_background_layers(value: &str, url: &UrlExtraData) -> Option<Vec<u16>> {
+    components(value)?
+        .split(|component| *component == ",")
+        .map(|layer| {
+            let explicit = explicit_in_layer(ShorthandId::Background, layer, url)?;
+            Some(
+                explicit
+                    .into_iter()
+                    .filter_map(background_bit)
+                    .fold(0, |mask, bit| mask | bit),
+            )
+        })
+        .collect()
+}
+
+/// The longhands of `shorthand` that the components of one layer set explicitly (see
+/// `explicit_longhands`).
+fn explicit_in_layer(
+    shorthand: ShorthandId,
+    components: &[&str],
+    url: &UrlExtraData,
+) -> Option<Vec<LonghandId>> {
+    use LonghandId as L;
+    let background = shorthand == ShorthandId::Background;
+    let order: Vec<LonghandId> = if background {
+        BACKGROUND_LONGHANDS.to_vec()
+    } else {
+        shorthand.longhands().collect()
     };
     let mut assigned: Vec<(LonghandId, String)> = Vec::new();
     // list-style: a `none` goes to list-style-type unless another component is the type,
     // then to list-style-image.
     let mut nones = 0;
-    for component in components {
-        if component == "," {
-            return None;
-        }
-        if shorthand == ShorthandId::Background && component == "/" {
+    for &component in components {
+        if background && component == "/" {
             assigned.push((L::BackgroundSize, String::new()));
             continue;
         }
         if shorthand == ShorthandId::ListStyle && component.eq_ignore_ascii_case("none") {
             nones += 1;
             continue;
+        }
+        // A background component continues the previous longhand's value first: in
+        // `left 10px top 5px`, `10px` is part of the horizontal position, not the
+        // vertical one. Either way the pair below makes both positions explicit.
+        if background {
+            if let Some((last, text)) = assigned.last_mut() {
+                let joined = format!("{text} {component}");
+                if !text.is_empty() && parses_as(*last, joined.trim(), url) {
+                    *text = joined;
+                    continue;
+                }
+            }
         }
         if let Some(longhand) = order
             .iter()
@@ -384,6 +457,10 @@ pub struct Declarations {
     in_style_rule: bool,
     /// Longhands set implicitly by a shorthand that Chromium reports as `initial`.
     implicit: Vec<LonghandId>,
+    /// For each layer the `background` shorthand set, a mask of the longhands the source
+    /// gave in it (see `BACKGROUND_LONGHANDS`), which Chromium 158 serializes and the
+    /// others it leaves out. Empty when no shorthand in this block's source set them.
+    background_layers: Vec<u16>,
     /// The layers of an `animation` shorthand that left out the duration, which
     /// Chromium serializes as `auto`.
     auto_durations: Vec<bool>,
@@ -618,7 +695,7 @@ impl Declarations {
         value: &str,
         source: &mut SourcePropertyDeclaration,
         url: &UrlExtraData,
-    ) {
+    ) -> bool {
         for declaration in source.declarations.iter_mut() {
             normalize_font_families(declaration);
         }
@@ -662,7 +739,24 @@ impl Declarations {
                 _ => Vec::new(),
             };
         }
+        let layers_changed = self.note_background_layers(property, value, source, url);
         let explicit = match property.as_shorthand() {
+            // A longhand the source left out reads `initial`. With several layers, the
+            // list longhands read `initial` per layer (`chromium_background_longhand`).
+            Ok(ShorthandId::Background) if !self.background_layers.is_empty() => {
+                let layers = &self.background_layers;
+                Some(
+                    BACKGROUND_LONGHANDS
+                        .iter()
+                        .copied()
+                        .filter(|l| {
+                            let bit = background_bit(*l).unwrap_or(0);
+                            (layers.len() > 1 && *l != LonghandId::BackgroundColor)
+                                || layers.iter().any(|mask| mask & bit != 0)
+                        })
+                        .collect(),
+                )
+            }
             Ok(shorthand) if reports_implicit_initial(shorthand) => {
                 explicit_longhands(shorthand, value, url)
             }
@@ -704,6 +798,77 @@ impl Declarations {
                 _ => {}
             }
         }
+        layers_changed
+    }
+
+    /// Updates `background_layers` for `source`, parsed from `property: value`, and
+    /// returns whether it changed. The `background` shorthand sets them; a longhand set on
+    /// its own is explicit in every layer, as in Chromium 158.
+    fn note_background_layers(
+        &mut self,
+        property: &PropertyId,
+        value: &str,
+        source: &SourcePropertyDeclaration,
+        url: &UrlExtraData,
+    ) -> bool {
+        // A stylesheet's block is shared by every wrapper that reads it, and this
+        // record would be one wrapper's.
+        if !super::profile::is_chromium() || self.shared.is_some() {
+            return false;
+        }
+        if property.as_shorthand() == Ok(ShorthandId::Background) {
+            let layers = explicit_background_layers(value, url).unwrap_or_default();
+            let changed = layers != self.background_layers;
+            self.background_layers = layers;
+            return changed;
+        }
+        let set = source
+            .declarations
+            .iter()
+            .filter_map(|d| match d.id() {
+                PropertyDeclarationId::Longhand(longhand) => background_bit(longhand),
+                _ => None,
+            })
+            .fold(0, |mask, bit| mask | bit);
+        if set == 0 {
+            return false;
+        }
+        // The layers the longhands' lists hold.
+        let count = source
+            .declarations
+            .iter()
+            .filter(|d| d.id() != PropertyDeclarationId::Longhand(LonghandId::BackgroundColor))
+            .map(|declaration| {
+                let mut css = CssStringWriter::new();
+                let _ = declaration.to_css(&mut css);
+                layer_items(&css).map_or(1, |items| items.len())
+            })
+            .max()
+            .unwrap_or(1);
+        if self.background_layers.is_empty() {
+            // Longhands set one by one are all explicit. A block already holding
+            // background longhands doesn't say which its source gave.
+            let block = self.block();
+            if BACKGROUND_LONGHANDS.iter().any(|l| {
+                background_bit(*l).is_some_and(|bit| set & bit == 0)
+                    && block.contains(PropertyDeclarationId::Longhand(*l))
+            }) {
+                return false;
+            }
+        }
+        let mut changed = false;
+        if self.background_layers.len() < count {
+            // A new layer keeps what the last one gave (`background-color` set before
+            // a longhand with more items moves to the new last layer).
+            let last = self.background_layers.last().copied().unwrap_or(0);
+            self.background_layers.resize(count, last | set);
+            changed = true;
+        }
+        for mask in &mut self.background_layers {
+            changed |= *mask & set != set;
+            *mask |= set;
+        }
+        changed
     }
 
     /// Replaces the declarations with those parsed from `css`, dropping invalid ones.
@@ -713,6 +878,7 @@ impl Declarations {
         self.borrowed = false;
         self.block = PropertyDeclarationBlock::new();
         self.implicit.clear();
+        self.background_layers.clear();
         self.auto_durations.clear();
         self.origin_without_depth = false;
         self.outline_from_source = false;
@@ -785,15 +951,24 @@ impl Declarations {
         if let Some(emphasis) = self.chromium_text_emphasis() {
             css = self.replace_stylo_value(css, ShorthandId::TextEmphasis.into(), &emphasis);
         }
-        if super::profile::is_chromium() && css.contains("transparent") {
-            css = rewrite_declarations(css, |name, value, priority| {
-                if name != "background" {
-                    return None;
-                }
-                Some(format!(
-                    "background: {}{priority}",
-                    self.chromium_background(value)?
-                ))
+        if !self.background_layers.is_empty() && css.contains("background") {
+            css = rewrite_declarations(css, |name, _, priority| {
+                let value = match PropertyId::parse_enabled_for_all_content(name) {
+                    Ok(PropertyId::NonCustom(id)) => match id.as_longhand() {
+                        Some(longhand) => self.chromium_background_longhand(longhand)?,
+                        None if name == "background" => self.chromium_background()?,
+                        None if name == "background-position" => {
+                            let (x, y) = self.chromium_position_layers()?;
+                            return Some(format!(
+                                "background-position-x: {x}{priority}; \
+                                 background-position-y: {y}{priority}"
+                            ));
+                        }
+                        None => return None,
+                    },
+                    _ => return None,
+                };
+                Some(format!("{name}: {value}{priority}"))
             });
         }
         if super::profile::is_chromium() && css.contains("border") {
@@ -918,22 +1093,118 @@ impl Declarations {
             .map(str::to_owned)
     }
 
-    /// Chromium 160 omits the keyword transparent from the last background layer.
-    /// A pending substitution must keep its original tokens until the cascade
-    /// resolves it. Dropping a color can make an invalid substitution valid.
-    fn chromium_background(&self, value: &str) -> Option<String> {
-        let rest = value.strip_suffix("transparent")?;
-        let (PropertyDeclaration::BackgroundColor(_), _) = self
-            .block()
-            .get(PropertyDeclarationId::Longhand(LonghandId::BackgroundColor))?
-        else {
+    /// The `background` shorthand as Chromium 158 serializes it: in each layer the
+    /// components the source gave, even those with their initial value
+    /// (`transparent`, `none`, `repeat`), in Chromium's longhand order, with the color in
+    /// the last layer and `none` for a layer that gave none. Stylo instead leaves out
+    /// every component with its initial value, as Chromium 160 does. `None` when Stylo's
+    /// value is right: no shorthand in the source set the layers, the longhands don't
+    /// make one shorthand, or it is a CSS-wide keyword or a pending substitution.
+    fn chromium_background(&self) -> Option<String> {
+        if self.background_layers.is_empty() || !super::profile::is_chromium() {
             return None;
-        };
-        if rest.is_empty() || rest.ends_with(", ") {
-            Some(format!("{rest}none"))
-        } else {
-            rest.strip_suffix(' ').map(str::to_owned)
         }
+        let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Background.into()));
+        if stylo.is_empty() || super::is_css_wide_keyword(&stylo) {
+            return None;
+        }
+        let mut values = Vec::with_capacity(BACKGROUND_LONGHANDS.len());
+        for longhand in BACKGROUND_LONGHANDS {
+            let (declaration, _) = self
+                .block()
+                .get(PropertyDeclarationId::Longhand(longhand))?;
+            if matches!(declaration, PropertyDeclaration::WithVariables(_)) {
+                return None;
+            }
+            values.push(self.stylo_value(&PropertyId::NonCustom(longhand.into())));
+        }
+        let layers = self.background_layers.len();
+        let items: Vec<Vec<&str>> = values
+            .iter()
+            .zip(BACKGROUND_LONGHANDS)
+            .map(|(value, longhand)| match longhand {
+                LonghandId::BackgroundColor => Some(vec![value.as_str()]),
+                _ => layer_items(value).filter(|items| items.len() == layers),
+            })
+            .collect::<Option<_>>()?;
+        let mut out = String::new();
+        for (layer, mask) in self.background_layers.iter().enumerate() {
+            let last = layer + 1 == layers;
+            let mut parts: Vec<&str> = Vec::new();
+            for (i, longhand) in BACKGROUND_LONGHANDS.iter().enumerate() {
+                if mask & (1 << i) == 0 {
+                    continue;
+                }
+                match longhand {
+                    LonghandId::BackgroundColor if !last => continue,
+                    LonghandId::BackgroundColor => parts.push(items[i][0]),
+                    LonghandId::BackgroundSize => {
+                        // A size needs a position before it.
+                        if mask & 0b110 == 0 {
+                            parts.push("0% 0%");
+                        }
+                        parts.push("/");
+                        parts.push(items[i][layer]);
+                    }
+                    _ => parts.push(items[i][layer]),
+                }
+            }
+            if layer > 0 {
+                out.push_str(", ");
+            }
+            if parts.is_empty() {
+                out.push_str("none");
+            } else {
+                out.push_str(&parts.join(" "));
+            }
+        }
+        Some(out)
+    }
+
+    /// `background-position-x` and `-y` as Chromium 158 reads them when the shorthand
+    /// left the position out of some of several layers, which `background-position`
+    /// can't serialize. `None` otherwise.
+    fn chromium_position_layers(&self) -> Option<(String, String)> {
+        if self.background_layers.len() < 2 {
+            return None;
+        }
+        let x = self.chromium_background_longhand(LonghandId::BackgroundPositionX);
+        let y = self.chromium_background_longhand(LonghandId::BackgroundPositionY);
+        if x.is_none() && y.is_none() {
+            return None;
+        }
+        let read = |value: Option<String>, longhand: LonghandId| {
+            value.unwrap_or_else(|| self.stylo_value(&PropertyId::NonCustom(longhand.into())))
+        };
+        Some((
+            read(x, LonghandId::BackgroundPositionX),
+            read(y, LonghandId::BackgroundPositionY),
+        ))
+    }
+
+    /// A `background` list longhand's value as Chromium 158 reads it when the shorthand
+    /// left it out of some layers: `initial` for each of those layers (`none, initial`).
+    /// `None` when no layer left it out or Stylo's value is right (see
+    /// `chromium_background`).
+    fn chromium_background_longhand(&self, longhand: LonghandId) -> Option<String> {
+        let bit = background_bit(longhand)?;
+        if longhand == LonghandId::BackgroundColor
+            || self.background_layers.iter().all(|mask| mask & bit != 0)
+            || !super::profile::is_chromium()
+        {
+            return None;
+        }
+        let value = self.stylo_value(&PropertyId::NonCustom(longhand.into()));
+        let items = layer_items(&value)?;
+        if items.len() != self.background_layers.len() {
+            return None;
+        }
+        let items: Vec<&str> = items
+            .iter()
+            .zip(&self.background_layers)
+            .map(|(item, mask)| if mask & bit == 0 { "initial" } else { item })
+            .collect();
+        Some(items.join(", "))
     }
 
     /// The `outline` shorthand as Chromium serializes it: the components the source gave
@@ -1120,12 +1391,17 @@ impl Declarations {
                 LonghandId::TransformOrigin => {
                     self.transform_origin_without_depth().unwrap_or(value)
                 }
-                _ => self.chromium_source_form(longhand).unwrap_or(value),
+                _ => self
+                    .chromium_background_longhand(longhand)
+                    .or_else(|| self.chromium_source_form(longhand))
+                    .unwrap_or(value),
             };
         }
         match non_custom.as_shorthand() {
-            Some(ShorthandId::Background) if super::profile::is_chromium() => {
-                self.chromium_background(&value).unwrap_or(value)
+            Some(ShorthandId::Background) => self.chromium_background().unwrap_or(value),
+            // Chromium 158 can't write a layer's `initial` in the shorthand.
+            Some(ShorthandId::BackgroundPosition) if self.chromium_position_layers().is_some() => {
+                String::new()
             }
             Some(ShorthandId::Animation) => self.chromium_animation().unwrap_or(value),
             Some(ShorthandId::Outline) => self.chromium_outline().unwrap_or(value),
@@ -1238,14 +1514,16 @@ impl Declarations {
             self.unitless,
             self.origin_without_depth,
         );
-        self.note_source(&id, value, &mut source, &url);
-        // The same value in another form (`2` for `2px`) serializes differently.
-        let form_changed = forms
-            != (
-                self.transform_arguments,
-                self.unitless,
-                self.origin_without_depth,
-            );
+        let layers_changed = self.note_source(&id, value, &mut source, &url);
+        // The same value in another form (`2` for `2px`) serializes differently, and so
+        // does `background: none` after `background: transparent`.
+        let form_changed = layers_changed
+            || forms
+                != (
+                    self.transform_arguments,
+                    self.unitless,
+                    self.origin_without_depth,
+                );
         let importance = if important {
             Importance::Important
         } else {
@@ -1325,6 +1603,12 @@ impl Declarations {
         let block = &self.block;
         self.implicit
             .retain(|l| block.contains(PropertyDeclarationId::Longhand(*l)));
+        if !BACKGROUND_LONGHANDS
+            .iter()
+            .any(|l| block.contains(PropertyDeclarationId::Longhand(*l)))
+        {
+            self.background_layers.clear();
+        }
         if !block.contains(PropertyDeclarationId::Longhand(
             LonghandId::AnimationDuration,
         )) {
@@ -1395,9 +1679,32 @@ impl<'i> DeclarationParser<'i> for ListParser<'_, '_> {
             self.source.clear();
             return Err(error.into());
         }
-        self.declarations
-            .note_source(&id, &value, &mut self.source, self.url);
         self.parsed += self.source.declarations.len();
+        // A normal declaration doesn't replace an important one before it, so it says
+        // nothing about the source of the value the block keeps.
+        let mut ignored = 0;
+        if importance == Importance::Normal {
+            let block = &self.declarations.block;
+            self.source.declarations.retain(|declaration| {
+                let PropertyDeclarationId::Longhand(longhand) = declaration.id() else {
+                    return true;
+                };
+                let important = block
+                    .get(PropertyDeclarationId::Longhand(longhand))
+                    .is_some_and(|(_, importance)| importance.important());
+                if important {
+                    ignored |= background_bit(longhand).unwrap_or(0);
+                }
+                !important
+            });
+        }
+        if !self.source.declarations.is_empty() {
+            self.declarations
+                .note_source(&id, &value, &mut self.source, self.url);
+            for mask in &mut self.declarations.background_layers {
+                *mask |= ignored;
+            }
+        }
         if matches!(id, PropertyId::Custom(_)) {
             self.custom += 1;
         }
