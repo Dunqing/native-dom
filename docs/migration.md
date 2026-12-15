@@ -286,7 +286,7 @@ These should work, so report a failure as a bug and move the test to Chromium me
 
 ## Speed settings
 
-- A larger young generation helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`f093fc7`). 0.0.11 removed `nativeDom({ youngGeneration: true })`; set the flags in `test.execArgv` instead, which `realmPool()` and forks pass to their workers ([thread pools and projects](diagnostics.md#young-generation)):
+- A larger young generation helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`251ebfe`). 0.0.11 removed `nativeDom({ youngGeneration: true })`; set the flags in `test.execArgv` instead, which `realmPool()` and forks pass to their workers ([thread pools and projects](diagnostics.md#young-generation)):
 
   ```ts
   test: {

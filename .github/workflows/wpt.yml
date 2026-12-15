@@ -5,8 +5,9 @@ name: WPT
 # `pnpm --filter @native-dom/bench wpt` does in one process. See
 # tests/compat/wpt/README.md#in-github-actions.
 #
-# Manual only, like the rest of this repository's CI for now: this is a private
-# repository, so its runner minutes are billed: a full run takes about 75.
+# Manual only, like the rest of this repository's CI for now. A full run takes
+# about 75 runner minutes, which are free on standard runners now that the
+# repository is public.
 #
 #   gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> [-f folders=dom/nodes,dom/events]
 
