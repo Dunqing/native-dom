@@ -1,0 +1,16 @@
+{
+  "id": "t682",
+  "title": "independent review: main cd8b2b4c..92a04782 (14 commits) incl. t680 docs",
+  "depends_on": [],
+  "files": [],
+  "brief": "From the user's reply \"Yes\" (decisions.md 2026-12-15 ~18:50 UTC) to \"Should I start that review?\": an independent review of t680's docs and of all code landed since t669's range end. REVIEW ONLY: do not fix, do not post, do not push to main.\n\nStep 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) and read tasks/t682.json and decisions.md.\n\n(a) Code. Check out 92a04782 of Dunqing/native-dom and run `/code-review` at medium effort on cd8b2b4c^..92a04782 (14 commits; cd8b2b4c itself, the user's isolate change, is included by using cd8b2b4c^). It covers t664 19d4b60, t672 943376a, t668/t671 WPT runner, t675/t676 workflows, t670 7fd298f tests, t667 7006750, t665 2fcde51, t657 b72e402, t680's docs commits. Skip findings already recorded as known gaps in the tasks' results/*.json and in results/t669-findings.md (including its correction: t670 refuted findings 1, 2 and 4).\n\n(b) Docs. Read t680's commits 23ae62ab..92a04782 in full. Check each new or changed claim against the code (file:line) and the cited commit or measurement. Flag: wrong claims; numbers without commit/build; contradictions between docs; useful content lost in trims (compare the removed lines); remaining slop.\n\nOutput: write results/t682-findings.md on the board: code findings ranked, each with severity, commit, file:line, defect, failure scenario; docs findings each with file:line, the claim, the evidence, the suggested correction. Then write results/t682-a1.json with status \"landed\", finding \"review\", counts by severity, and the top 3 findings in one line each. Commit and push the board branch (rebase if rejected). No product files change.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

@@ -932,3 +932,6 @@ The user said: "We also need to turn research and already land optimizations int
 
 ## 2026-12-15 ~18:46 UTC (user): fix t680's leftover gaps
 The user said: "Yes". It answers "Should I queue a small task to fix these gaps now?" about t680's leftovers: packages/vitest/README.md:143 still says four workers (t652 changed the rule), the happy-dom manifest connectNode knownGaps entry may be stale, and performance.md lacks numbers for ab19dc4, fd5a32e, e38369e, 781907a. Queued as t681 (started first, docs-only).
+
+## 2026-12-15 ~18:50 UTC (user): independent review of t680 docs and landed code
+The user said: "Yes". It answers "Should I start that review?": an independent review of t680's docs and of all code landed since t669's range end. Queued as t682 (started first, review only: no fixes, no posting): code cd8b2b4c^..92a04782 via /code-review medium, plus a docs check of t680's 23ae62ab..92a04782.
