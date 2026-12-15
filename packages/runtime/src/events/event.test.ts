@@ -524,26 +524,23 @@ it("shares one abort subscription and drops empty listener types", () => {
   window.close();
 });
 
-it("drops a proxy's duplicate listener that a merge during its dispatch took over", () => {
+it("shares a target's listeners with its proxy", () => {
+  // A Proxy reads the target's own listener table (EVENT_LISTENERS), so the target's
+  // listener counts as a duplicate and a dispatch through the Proxy runs it.
   const window = new Window();
   const target = new window.EventTarget();
   const proxy = new Proxy(target, {});
-  const controller = new AbortController();
   const calls: string[] = [];
-  const duplicate = () => calls.push("duplicate");
-  target.addEventListener("x", duplicate, { signal: controller.signal });
-  // The proxy's first listener gives it a table of its own, which the target hasn't merged.
-  proxy.addEventListener("x", () => {
-    calls.push("first");
-    // Any read of the target's listeners merges the proxy's table into its own.
-    target.addEventListener("y", () => {});
-    controller.abort();
-  });
-  proxy.addEventListener("x", duplicate, { signal: controller.signal });
+  const shared = () => calls.push("shared");
+  target.addEventListener("x", shared);
+  proxy.addEventListener("x", shared);
+  proxy.addEventListener("x", () => calls.push("proxied"));
   proxy.dispatchEvent(new window.Event("x"));
-  expect(calls).toEqual(["first"]);
   target.dispatchEvent(new window.Event("x"));
-  expect(calls).toEqual(["first", "first"]);
+  expect(calls).toEqual(["shared", "proxied", "shared", "proxied"]);
+  target.removeEventListener("x", shared);
+  proxy.dispatchEvent(new window.Event("x"));
+  expect(calls.slice(4)).toEqual(["proxied"]);
   window.close();
 });
 
