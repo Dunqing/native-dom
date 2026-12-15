@@ -159,6 +159,7 @@ The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier
 | 1    | every push to `main`       | `ci.yml` (`screen` job), `codspeed.yml` | a counter CHANGED past the threshold |
 | 2    | nightly                    | `setup-budget.yml`, in this repository  | nothing; alerts                      |
 | 2    | daily, 20:00 UTC           | monitor-native-dom                      | nothing; alerts                      |
+| 2    | every push to `main`       | monitor-native-dom (Compatibility)      | nothing; alerts                      |
 | 3    | weekly or before a release | a quiet machine, by hand                | nothing; recalibrates the budgets    |
 
 ### Tier 1: the measurement screen
@@ -192,6 +193,12 @@ To move the baseline, change `benchmarks/setup-budget.json` in a commit of its o
 ### Tier 2: daily real-world runs
 
 The Benchmark workflow in monitor-native-dom runs every day at 20:00 UTC on native-dom's `main`, and by hand on any ref. It builds and packs native-dom, then runs each real-world suite and browser-mode project in a job of its own, with every DOM it supports and a second install of the same build as the A/A control. With `baseline` set, it times two native-dom refs against each other instead. A failing test, a crashed job, or a comparison outside the A/A spread shows in the run's summary and the monitor's dashboard. See its [README](https://github.com/Dunqing/monitor-native-dom#readme).
+
+### Compatibility on every push
+
+Each push to `main` runs `monitor-compatibility.yml`, which sends a `native-dom-push` repository dispatch with the commit to monitor-native-dom. There the Compatibility workflow builds that commit and runs every real-world suite and browser-mode project once on native-dom, and its run summary lists pass counts. Nothing is timed or published. Dispatched runs share one concurrency group: while one runs, only the newest push waits, so a burst of pushes runs the first and the last.
+
+The dispatch needs the `MONITOR_DISPATCH_TOKEN` secret: a fine-grained token with Dunqing/monitor-native-dom as its only repository and Contents: Read and write. Without it the workflow warns and skips the dispatch.
 
 ### Tier 3: by hand
 
@@ -264,14 +271,15 @@ Once they work, set each package to require 2FA and disallow tokens.
 
 ## CI
 
-| Workflow          | Runs on                       | What it does                                                                                                                                                                                       |
-| ----------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CI`              | pull requests, `main`, manual | Switched off for now. The gate on Node 22, 24 and 26; native-core clippy and tests, the release binding's package tests and pack checks when their paths change; the measurement screen on pushes. |
-| `CodSpeed`        | pull requests, `main`, manual | Switched off for now. The CodSpeed benchmark suite.                                                                                                                                                |
-| `Setup budget`    | nightly, manual               | The setup budget. Scheduled runs skip themselves while `CI` is off.                                                                                                                                |
-| `Native Core`     | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                                                     |
-| `JS Packages`     | `packages-v*` tags, manual    | Publish of the JS packages.                                                                                                                                                                        |
-| `Published Smoke` | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                                                  |
+| Workflow                | Runs on                       | What it does                                                                                                                                                                                       |
+| ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CI`                    | pull requests, `main`, manual | Switched off for now. The gate on Node 22, 24 and 26; native-core clippy and tests, the release binding's package tests and pack checks when their paths change; the measurement screen on pushes. |
+| `CodSpeed`              | pull requests, `main`, manual | Switched off for now. The CodSpeed benchmark suite.                                                                                                                                                |
+| `Setup budget`          | nightly, manual               | The setup budget. Scheduled runs skip themselves while `CI` is off.                                                                                                                                |
+| `Monitor compatibility` | `main`, manual                | Asks monitor-native-dom to run its Compatibility workflow on the commit. Skipped while `MONITOR_DISPATCH_TOKEN` is unset.                                                                          |
+| `Native Core`           | `native-core-v*` tags, manual | Build, smoke test and publish of the bindings.                                                                                                                                                     |
+| `JS Packages`           | `packages-v*` tags, manual    | Publish of the JS packages.                                                                                                                                                                        |
+| `Published Smoke`       | manual                        | Installs the published packages into a clean project and checks the entry points.                                                                                                                  |
 
 ## Design decisions
 
