@@ -1,0 +1,67 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/claude-0/s/315184415373/scratchpad/inst-head/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "d277b0e9a3a4c594e32bdc7e5cc4860173ee1470",
+    "dirty": false,
+    "source": "/home/user/nd-head"
+  },
+  "checkouts": {
+    "mantine": {
+      "dir": "mantine",
+      "commit": "49e2bcbfe10f2b231370cd7761d7e777dcca5f16",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "mantine": {
+      "excludedFiles": 2,
+      "nativeDom": 20,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [],
+  "summaries": {},
+  "ownCost": {
+    "runs": [
+      {
+        "suite": "mantine",
+        "dom": "native-dom",
+        "index": 1,
+        "wallMs": 118566.588491,
+        "environmentMs": 9631.932999999966,
+        "workerProfiles": 23,
+        "workerCpuMs": 323403.69699999876,
+        "environmentSetupCpuMs": 0,
+        "domCpuMs": 37374.42200000058,
+        "domSelfCpuMs": 30442.398000000387,
+        "domStackCpuMs": 42131.33100000022,
+        "domInEnvironmentSetupCpuMs": 0,
+        "environmentCpuMs": 9631.932999999966,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      }
+    ],
+    "suites": {
+      "mantine": {
+        "native-dom": {
+          "environmentMs": 9631.932999999966,
+          "domCpuMs": 37374.42200000058,
+          "domSelfCpuMs": 30442.398000000387,
+          "workerCpuMs": 323403.69699999876,
+          "profiledRuns": 1,
+          "ownCostMs": 47006.35500000055
+        }
+      }
+    }
+  }
+}
