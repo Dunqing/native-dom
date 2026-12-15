@@ -1,0 +1,11 @@
+{
+  "task": "t670",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+  "gate": "pass: AGENTS.md gate (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) + native-core checks (clippy, release napi build, runtime build+test, native-core test/build/typecheck:dts/pack dry-run) + release:packages:pack; /code-review medium on the diff, 2 nits fixed, 1 nit left (exact f64 created, same as the existing test)",
+  "summary": "All three t669 findings in scope turned out to be false positives, so 7fd298f only adds regression tests (stylo tests.rs gives_each_replacing_transition_a_new_id; runtime animations.test.ts 'lists a transition started after finish() as a new object'). Findings 1-2 (198161f): Stylo cancels a replaced transition, and every flush ends in settle_animations, which drops finished and canceled transitions and calls ListedTransitions::forget before any listing. A probe confirmed fresh ids for a replacement while running and for a new transition after finish(), and finished-by-tick transitions are dropped in the same flush. The existing runtime test 'cancels a listed transition replaced before presentation' already covered finding 2's scenario. Finding 4 (4d9d2cc): checkPassCounts adds every dropped subtest to totals.unexpected, so the summary already shows ❌ when drops exist. --allow-pass-drops only applies with --update-pass-counts, which wpt.yml never passes. WPT not dispatched: test-only commit, no behavior change (AGENTS.md: behavior-keeping changes don't need WPT).",
+  "gaps": "t669's findings 1, 2 and 4 were wrong. Its report (results/t669-findings.md) still lists them; t669 should count 0 important findings, and finding 3 (history.length) stays unverified until a Chromium check. Tests passed on the pre-rebase base (3925078); after the rebase onto main they weren't rerun, but the commit is test-only.",
+  "gotchas": ["`vp` isn't on PATH in this container: use `pnpm exec vp test run <file>` inside a package.", "The t669 review's medium-effort findings needed a code-path check: all three non-nit findings were wrong."],
+  "wip_branch": null
+}

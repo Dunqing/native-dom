@@ -33,3 +33,7 @@
 ## Refuted (not reported)
 
 - a3a93b0 `packages/vitest/src/node/environment.ts:1169`: the reviewer said Node exposes `Request` as a get/set accessor, so the `typeof original.value === "function"` check would always fail and the window Request would never be installed. On Node 22.23.5 (here, in the main thread and in a `worker_threads` worker), `Object.getOwnPropertyDescriptor(globalThis, "Request")` is a data descriptor (`value`, `writable`, `enumerable`, `configurable`), which matches the code comment ("lazy data property"). Not checked on Node 24/26, which the package also supports (`engines`). If Node 24+ ever exposes an accessor there, this finding becomes real.
+
+## Correction (t670)
+
+Findings 1, 2 and 4 are false positives, as t670 found (results/t670-a1.json). Stylo cancels a replaced transition, and every flush ends in `settle_animations`, which drops finished and canceled transitions and forgets the old id before any listing. The WPT summary verdict is correct because `checkPassCounts` adds every dropped subtest to `totals.unexpected`. 7fd298f adds regression tests for the transition cases.
