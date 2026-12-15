@@ -1,0 +1,41 @@
+DebugPrint: 0x2bde8d1ee6b9: [JS_OBJECT_TYPE]
+ - map: 0x04728ccb1041 <Map[256](HOLEY_ELEMENTS)> [FastProperties]
+ - prototype: 0x1072f702b299 <HTMLDivElement map = 0x4728cca9d59>
+ - elements: 0x34d728680c31 <FixedArray[0]> [HOLEY_ELEMENTS]
+ - properties: 0x34d728680c31 <FixedArray[0]>
+ - All own properties (excluding elements): {
+    0x1eca3e601fd1 <Symbol: #listeners>: 0x34d728680099 <null> (const data field 0), location: in-object
+    0x0d38d9011c41 <Symbol: Node>: 0x0a45e14e5f21 <BlockContext[48]> (const data field 1), location: in-object
+    0x03b8107256a9 <Symbol: nativeDom.nodeDocument>: 0x10384e5bbb39 <EventTarget map = 0x4728cca40b9> (data field 2), location: in-object
+    0x03b8107256c1 <Symbol: nativeDom.nodeId>: 5 (data field 3), location: in-object
+    0x0d38d9011c59 <Symbol: #nodeName>: 0x2bde8d1ee659 <String[3]: "DIV"> (data field 4), location: in-object
+    0x0d38d9011c71 <Symbol: #nodeType>: 1 (data field 5), location: in-object
+    0x0d38d9011c89 <Symbol: #childNodesList>: 0x34d728680099 <null> (const data field 6), location: in-object
+    0x03b8107256d9 <Symbol: nativeDom.pendingInit>: 0x34d728680099 <null> (const data field 7), location: in-object
+    0x03b8107256f1 <Symbol: nativeDom.lifetimeGroup>: 0x34d728680099 <null> (const data field 8), location: in-object
+    0x0d38d90157a1 <Symbol: Element>: 0x1072f701e779 <BlockContext[25]> (const data field 9), location: in-object
+    0x0d38d90157b9 <Symbol: #rare>: 0x34d728680099 <null> (const data field 10), location: in-object
+    0x0d38d90157d1 <Symbol: #localName>: 0x3f3fccfea351 <String[3]: #div> (data field 11), location: in-object
+    0x03b810725709 <Symbol: nativeDom.recordedNamespace>: 0x33dfe19342a9 <String[28]: #http://www.w3.org/1999/xhtml> (data field 12), location: in-object
+    0x0d38d90157e9 <Symbol: #tagName>: 0x2bde8d1ee659 <String[3]: "DIV"> (data field 13), location: in-object
+    0x0d38d9015801 <Symbol: #tagNameDocumentSerial>: 0 (data field 14), location: in-object
+    0x0d38d9015819 <Symbol: #lowercaseDocSerial>: 0 (data field 15), location: in-object
+    0x0d38d9016b61 <Symbol: HTMLElement>: 0x1072f701e161 <BlockContext[7]> (const data field 16), location: in-object
+ }
+0x4728ccb1041: [Map] in OldSpace
+ - map: 0x3c8b360811a1 <MetaMap (0x3c8b36081231 <NativeContext[287]>)>
+ - type: JS_OBJECT_TYPE
+ - instance size: 256
+ - inobject properties: 29
+ - unused property fields: 12
+ - elements kind: HOLEY_ELEMENTS
+ - enum length: invalid
+ - stable_map
+ - back pointer: 0x04728ccb0ff9 <Map[256](HOLEY_ELEMENTS)>
+ - prototype_validity cell: 0x34d728681249 <Cell value= 1>
+ - instance descriptors (own) #17: 0x2bde8d1ef319 <DescriptorArray[17]>
+ - prototype: 0x1072f702b299 <HTMLDivElement map = 0x4728cca9d59>
+ - constructor: 0x1eca3e634f01 <JSFunction EventTarget (sfi = 0x16f70b8f129)>
+ - dependent code: 0x34d728680c51 <Other heap object (WEAK_ARRAY_LIST_TYPE)>
+ - construction counter: 6
+

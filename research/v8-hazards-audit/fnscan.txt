@@ -1,0 +1,554 @@
+     1 (anon)                               {"spreadLiteral":26,"defineProperty":30,".bind":12,"delete":1,"closureInLoop":6,"Reflect.deleteProperty":2} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+  3426 (anon)                               {"spreadCall":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+  6206 (anon)                               {"rest":1,".apply":1,"Reflect.apply":1,"spreadLiteral":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+  7779 (anon)                               {"Reflect.getOwnPropertyDescriptor":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 18574 (anon)                               {"Reflect.setPrototypeOf":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 19556 (anon)                               {"tryCatch":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 23071 (anon)                               {"spreadCall":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 23117 (anon)                               {"spreadCall":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 23222 (anon)                               {"spreadCall":2} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 30140 (anon)                               {"rest":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 43175 (anon)                               {"Reflect.getPrototypeOf":1,"Reflect.setPrototypeOf":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 43372 (anon)                               {"defineProperty":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 43483 (anon)                               {"spreadLiteral":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 44722 (anon)                               {"spreadLiteral":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+ 44940 (anon)                               {"spreadLiteral":1} {"element-plus":10.8,"lexical":14.3,"mantine":1,"mui-material":12.9,"tldraw-editor":11.8,"vueuse":12.9}
+  1281 platformBinary                       {"tryCatch":2} {"element-plus":7.7,"lexical":7.2,"mui-material":6.2,"tldraw-editor":3.1,"vueuse":8}
+ 42665 setTimeout                           {"rest":1,"spreadCall":1,"arguments":1} {"element-plus":0.6,"mantine":1.9,"mui-material":1.6,"tldraw-editor":4.8,"vueuse":7.2}
+ 10164 addEventListener                     {"superProp":1} {"element-plus":2.3,"lexical":1.4,"mantine":1.8,"mui-material":1.8,"tldraw-editor":1.5,"vueuse":3.9}
+ 19644 addEventListener                     {"superProp":1} {"element-plus":2.3,"lexical":1.4,"mantine":1.8,"mui-material":1.8,"tldraw-editor":1.5,"vueuse":3.9}
+ 30152 addEventListener                     {".apply":1,"Reflect.apply":1} {"element-plus":2.3,"lexical":1.4,"mantine":1.8,"mui-material":1.8,"tldraw-editor":1.5,"vueuse":3.9}
+ 12261 runAnimationTick                     {"tryFinally":1} {"mui-material":2.8,"tldraw-editor":3.5}
+ 33941 #appendChild                         {"tryCatch":3} {"lexical":1.5,"mantine":3,"mui-material":2.7,"tldraw-editor":1.6}
+  2986 defineStyleAttributes                {"closureInLoop":2,"defineProperty":3} {"element-plus":2.9,"lexical":2.2,"mui-material":2.1,"tldraw-editor":2.3,"vueuse":2.2}
+ 30163 removeEventListener                  {".apply":1,"Reflect.apply":1} {"tldraw-editor":1,"vueuse":2.5}
+ 30262 abort                                {"superProp":2} {"lexical":2}
+ 38042 _noteInsertedNodes                   {"tryCatch":1} {"element-plus":0.5,"mantine":1.1,"mui-material":2}
+ 47016 drawingBackend                       {"tryCatch":1} {"tldraw-editor":2}
+ 36851 createTextNode                       {"arguments":1} {"element-plus":1.2,"mui-material":1.7}
+ 39375 setAttribute                         {"arguments":2} {"element-plus":1.4,"lexical":1,"mantine":1.7,"mui-material":1.2,"tldraw-editor":1.4,"vueuse":1.3}
+   960 add                                  {"rest":1} {"tldraw-editor":1.3}
+ 16233 add                                  {"superProp":2} {"tldraw-editor":1.3}
+ 17764 define                               {"defineProperty":1} {"tldraw-editor":1.3}
+ 19193 define                               {"arguments":2,"tryFinally":1} {"tldraw-editor":1.3}
+ 33013 define                               {"defineProperty":1} {"tldraw-editor":1.3}
+ 43136 add                                  {"defineProperty":1} {"tldraw-editor":1.3}
+ 17324 installIndexedCollectionAccessors    {"defineProperty":2,"closureInLoop":2} {"element-plus":1,"lexical":1,"mui-material":0.9,"tldraw-editor":1.2,"vueuse":1.1}
+ 32592 installInterfaceTags                 {"defineProperty":1} {"element-plus":0.7,"lexical":0.9,"mui-material":0.7,"tldraw-editor":1.2,"vueuse":0.8}
+  2144 supports                             {"rest":1} {"tldraw-editor":1.1}
+ 27289 _values                              {"spreadLiteral":1} {"mantine":1.1}
+ 39487 getAttribute                         {"arguments":1} {"element-plus":0.7,"lexical":0.7,"mantine":0.9,"mui-material":1.1,"tldraw-editor":1}
+   642 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+   895 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  1166 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  1774 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  2126 set                                  {"rest":1} {"element-plus":0.6,"mantine":1}
+  2464 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  3137 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  4236 set                                  {"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+  7602 set                                  {"defineProperty":1} {"element-plus":0.6,"mantine":1}
+  7738 set                                  {"Reflect.getOwnPropertyDescriptor":1,"Reflect.set":1} {"element-plus":0.6,"mantine":1}
+ 29999 set                                  {"defineProperty":1} {"element-plus":0.6,"mantine":1}
+ 30064 set                                  {"defineProperty":1} {"element-plus":0.6,"mantine":1}
+ 38231 set                                  {"defineProperty":1} {"element-plus":0.6,"mantine":1}
+ 43145 set                                  {"Reflect.set":1,"defineProperty":1} {"element-plus":0.6,"mantine":1}
+ 43356 set                                  {"defineProperty":1} {"element-plus":0.6,"mantine":1}
+  1306 platformTargets                      {"tryCatch":1} {"element-plus":0.8,"lexical":0.5,"mui-material":0.4,"tldraw-editor":0.9,"vueuse":0.5}
+ 43275 #runTimerHandler                     {"tryCatch":1,"spreadCall":1} {"vueuse":0.9}
+  6353 defineEventHandlerAttributes         {"defineProperty":1,"closureInLoop":2} {"element-plus":0.8,"lexical":0.7,"mui-material":0.8,"tldraw-editor":0.5,"vueuse":0.8}
+ 34228 removeChild                          {"tryFinally":1} {"tldraw-editor":0.8}
+ 44680 installSVGElementAccessors           {"defineProperty":1} {"element-plus":0.5,"lexical":0.5,"mui-material":0.4,"tldraw-editor":0.8,"vueuse":0.5}
+ 44663 defineSVGConstants                   {"defineProperty":2} {"element-plus":0.3,"lexical":0.7,"mui-material":0.6,"tldraw-editor":0.3,"vueuse":0.4}
+   586 get                                  {"Reflect.get":1} {"element-plus":0.6}
+   869 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  1156 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  1398 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  1761 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  2393 beginPrototypeSetup                  {"defineProperty":1,"delete":1} {"element-plus":0.4,"lexical":0.6,"mui-material":0.5,"tldraw-editor":0.4,"vueuse":0.6}
+  2460 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  3113 get                                  {"Reflect.get":1} {"element-plus":0.6}
+  6291 runListener                          {"tryCatch":1} {"vueuse":0.6}
+  7734 get                                  {"Reflect.get":1} {"element-plus":0.6}
+ 17510 defineReflectedAttributes            {"defineProperty":1} {"element-plus":0.4,"lexical":0.6,"mui-material":0.5,"tldraw-editor":0.4,"vueuse":0.5}
+ 19257 get                                  {"arguments":1} {"element-plus":0.6}
+ 28771 get                                  {"Reflect.get":1,".bind":1} {"element-plus":0.6}
+ 32874 get                                  {"Reflect.get":1} {"element-plus":0.6}
+ 43141 get                                  {"Reflect.get":1} {"element-plus":0.6}
+ 46728 get                                  {"Reflect.get":1,".bind":1} {"element-plus":0.6}
+  1468 compileAndCacheSelector              {"tryCatch":1} {"mui-material":0.5}
+ 16602 defineToStringTags                   {"defineProperty":1} {"element-plus":0.2,"lexical":0.4,"mui-material":0.5,"tldraw-editor":0.2,"vueuse":0.4}
+ 17499 reflectedDescriptor                  {"defineProperty":2} {"element-plus":0.5,"lexical":0.5,"mui-material":0.4,"tldraw-editor":0.4,"vueuse":0.3}
+ 41471 defineHTMLElementForwarders          {"defineProperty":2,"closureInLoop":3} {"element-plus":0.3,"lexical":0.2,"mui-material":0.2,"tldraw-editor":0.5,"vueuse":0.5}
+ 16006 normalizeSelectorForMethod           {"tryCatch":1} {"mui-material":0.4}
+ 43159 reset                                {"delete":1} {"lexical":0.2,"tldraw-editor":0.3}
+  1855 defineMembers                        {"defineProperty":3} {"mui-material":0.2}
+  4694 installAriaElementReferenceProperties {"defineProperty":1,"closureInLoop":2} {"vueuse":0.2}
+  5090 defineEventConstants                 {"defineProperty":2} {"element-plus":0.2,"tldraw-editor":0.2}
+ 16403 installElementInternalsReflectionProperties {"defineProperty":2,"closureInLoop":4} {"element-plus":0.2}
+ 35733 querySelectorAll                     {"arguments":1,"tryCatch":1} {"lexical":0.2}
+ 36058 defineInternal                       {"defineProperty":1} {"tldraw-editor":0.2,"vueuse":0.2}
+ 36715 querySelectorAll                     {"arguments":1,"tryCatch":1} {"lexical":0.2}
+ 40087 querySelectorAll                     {"arguments":1,"tryCatch":1} {"lexical":0.2}
+   206 constructor                          {"arguments":1} 
+   394 installAttrNodeMembers               {"closureInLoop":1} 
+   458 constructor                          {"newProxy":1} 
+   600 has                                  {"Reflect.has":1} 
+   611 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+   634 ownKeys                              {"Reflect.ownKeys":1} 
+   648 defineProperty                       {"Reflect.defineProperty":1} 
+   654 deleteProperty                       {"Reflect.deleteProperty":1} 
+   874 has                                  {"Reflect.has":1} 
+   879 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+   892 ownKeys                              {"spreadLiteral":2,"Reflect.ownKeys":1} 
+   899 defineProperty                       {"Reflect.defineProperty":1} 
+   913 constructor                          {"newProxy":1} 
+   967 remove                               {"rest":1} 
+  1148 constructor                          {"newProxy":1} 
+  1163 has                                  {"Reflect.has":1} 
+  1171 defineProperty                       {"Reflect.defineProperty":1} 
+  1177 deleteProperty                       {"Reflect.deleteProperty":1} 
+  1184 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+  1196 ownKeys                              {"Reflect.ownKeys":1} 
+  1393 instrumentNativeDocument             {"newProxy":1} 
+  1402 wrapped                              {"rest":1,".apply":1,"Reflect.apply":1} 
+  1591 constructor                          {"newProxy":1} 
+  1786 defineProperty                       {"Reflect.defineProperty":1} 
+  1793 deleteProperty                       {"Reflect.deleteProperty":1} 
+  1801 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+  1822 has                                  {"Reflect.has":2} 
+  1830 ownKeys                              {"Reflect.ownKeys":1} 
+  1879 item                                 {"arguments":1} 
+  1896 item                                 {"arguments":1} 
+  1900 namedItem                            {"arguments":1} 
+  1970 constructor                          {"spreadCall":1} 
+  2099 getAll                               {"spreadLiteral":1} 
+  2116 append                               {"rest":1,"spreadLiteral":2} 
+  2467 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+  2475 has                                  {"Reflect.has":1} 
+  2497 internalDeclaration                  {"tryFinally":1} 
+  2529 constructor                          {"newProxy":1} 
+  2560 get cssText                          {"spreadLiteral":1} 
+  2655 item                                 {"arguments":1,"spreadLiteral":1} 
+  2665 getPropertyValue                     {"arguments":1} 
+  2695 getPropertyPriority                  {"arguments":1} 
+  2705 setProperty                          {"arguments":2} 
+  2751 removeProperty                       {"arguments":1} 
+  3039 asciiLowercase$1                     {"closureInLoop":1} 
+  3077 internally                           {"tryFinally":1} 
+  3117 has                                  {"Reflect.has":1} 
+  3121 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+  3132 ownKeys                              {"spreadLiteral":2,"Reflect.ownKeys":1} 
+  3140 defineProperty                       {"Reflect.defineProperty":1} 
+  3143 deleteProperty                       {"Reflect.deleteProperty":1} 
+  3160 item                                 {"arguments":1} 
+  3174 createRuleList                       {"defineProperty":1,"newProxy":1} 
+  3203 item                                 {"arguments":1} 
+  3219 createStyleSheetList                 {"defineProperty":1,"newProxy":1} 
+  3273 _styloPath                           {"spreadLiteral":1} 
+  3316 deleteRule                           {"arguments":1} 
+  3325 insertRule                           {"arguments":1,"spreadLiteral":1} 
+  3394 set mediaText                        {"spreadCall":1} 
+  3489 constructor                          {"spreadLiteral":1} 
+  3723 appendRule                           {"spreadLiteral":1} 
+  3778 createImportedStyleSheet             {"tryFinally":1} 
+  3803 resolveURL                           {"tryCatch":1} 
+  3844 createOwnedStyleSheet                {"tryFinally":1} 
+  3978 insertRule                           {"arguments":1} 
+  3993 deleteRule                           {"arguments":1} 
+  4066 applySettingsMedia                   {"spreadLiteral":1} 
+  4097 buildStyloRules                      {"spreadLiteral":1} 
+  4120 makeStyloRule                        {"spreadCall":1} 
+  4208 defineAdoptedSheet                   {"defineProperty":1} 
+  4242 defineProperty                       {"Reflect.defineProperty":1} 
+  4250 deleteProperty                       {"Reflect.deleteProperty":1} 
+  4266 observeAdoptedStyleSheets            {"newProxy":1} 
+  4357 asciiLowercase                       {"closureInLoop":1} 
+  4363 asciiUppercase                       {"closureInLoop":1} 
+  4749 isHostTimerCall                      {"tryFinally":1} 
+  4828 calledFromNode                       {"tryFinally":1} 
+  4904 constructor                          {"arguments":1,"defineProperty":1} 
+  4972 initEvent                            {"arguments":1} 
+  5592 _invoke                              {"tryFinally":1,"tryCatch":1} 
+  5833 finish                               {"tryCatch":1} 
+  5846 step                                 {"tryCatch":1} 
+  5886 invokeLegacyType                     {"tryFinally":1} 
+  5934 runEventHandler                      {"tryCatch":1} 
+  6121 reportListenerError                  {"tryFinally":1} 
+  6148 uncaughtErrorMessage                 {"tryCatch":1} 
+  6242 foreignEventListenersFor             {"defineProperty":1} 
+  6257 adoptForeignEventListeners           {"defineProperty":1} 
+  6482 compileEventHandler                  {"tryCatch":1} 
+  6508 windowScopeFor                       {"newProxy":1} 
+  6629 initCustomEvent                      {"arguments":1} 
+  6823 constructor                          {"spreadLiteral":1} 
+  6847 initMessageEvent                     {"spreadLiteral":1} 
+  6868 constructor                          {"rest":1,"spreadCall":1} 
+  6883 constructor                          {"arguments":2} 
+  6902 hideHostState                        {"defineProperty":1} 
+  7136 #mutableUrl                          {"tryCatch":1} 
+  7143 #setResolvedHref                     {"tryCatch":1} 
+  7163 #resolveHref                         {"tryCatch":1} 
+  7258 constructor                          {"tryCatch":1} 
+  7308 locationFallbackBase                 {"tryCatch":1} 
+  7375 get types                            {"spreadLiteral":1} 
+  7441 installNavigatorProfile              {"delete":1} 
+  7521 defineCollectionItems                {"defineProperty":2} 
+  7594 navigatorAttribute                   {"spreadLiteral":1} 
+  7670 lock                                 {"arguments":1} 
+  7746 deleteProperty                       {"delete":1,"Reflect.deleteProperty":1} 
+  7754 defineProperty                       {"Reflect.defineProperty":1} 
+  7762 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+  7778 ownKeys                              {"spreadLiteral":2,"Reflect.ownKeys":1} 
+  7786 constructor                          {"newProxy":1} 
+  7805 removeItem                           {"delete":1} 
+  7808 clear                                {"delete":1} 
+  7837 get files                            {"spreadCall":1} 
+  7844 get types                            {"spreadLiteral":1} 
+  7875 setDragImage                         {"arguments":2} 
+  8024 resolveUrlAgainst                    {"tryCatch":2} 
+  8251 #flush                               {"tryFinally":1} 
+  9018 get x                                {"superProp":1} 
+  9024 get y                                {"superProp":1} 
+  9030 get z                                {"superProp":1} 
+  9036 get w                                {"superProp":1} 
+  9114 get x                                {"superProp":1} 
+  9120 get y                                {"superProp":1} 
+  9126 get width                            {"superProp":1} 
+  9132 get height                           {"superProp":1} 
+  9190 getBounds                            {"spreadCall":4} 
+  9230 constructor                          {"defineProperty":1} 
+  9355 timingWith                           {"spreadLiteral":1} 
+  9479 linearStops                          {"closureInLoop":1} 
+  9650 constructor                          {"arguments":2} 
+  9735 _nativeKeyframes                     {"closureInLoop":1} 
+  9864 listOf                               {"spreadLiteral":1} 
+  9868 propertyIndexedKeyframes             {"closureInLoop":1,"spreadLiteral":1} 
+ 10250 reverse                              {"tryCatch":1} 
+ 10587 runReplacementChecks                 {"spreadLiteral":1} 
+ 10830 cssEffect                            {"tryFinally":1} 
+ 10861 finish                               {"superProp":1} 
+ 10873 _timingChanged                       {"superProp":1} 
+ 10904 finish                               {"superProp":1} 
+ 10916 _timingChanged                       {"superProp":1} 
+ 10954 createCssAnimation                   {"tryFinally":1} 
+ 10967 updateCssAnimation                   {"tryFinally":1} 
+ 10976 copyCssState                         {"tryFinally":1} 
+ 11003 dropCssAnimation                     {"tryFinally":1} 
+ 11230 pushShadowSheets                     {"spreadLiteral":1,"closureInLoop":2} 
+ 11555 sendWebAnimations                    {"closureInLoop":1} 
+ 11627 commitStyles                         {"spreadLiteral":1} 
+ 12284 finishTick                           {"tryFinally":1} 
+ 13465 scrollDestination                    {"spreadLiteral":1} 
+ 13531 resetRemovedScrollOffsets            {"spreadLiteral":1} 
+ 13559 runScrollSteps                       {"spreadLiteral":3,"closureInLoop":1} 
+ 13653 scrollport                           {"spreadLiteral":2} 
+ 14330 invokeObserverCallback               {"tryCatch":1} 
+ 14403 broadcastFrom                        {"closureInLoop":1} 
+ 14810 characterDataRecordsFirst            {"tryFinally":1} 
+ 14946 _deliver                             {"tryCatch":1} 
+ 14990 reportCallbackError                  {"tryCatch":1} 
+ 15194 walkAncestors                        {"tryCatch":1} 
+ 15319 isInclusiveAncestor$1                {"tryCatch":1} 
+ 15974 storeElementIsValue                  {"defineProperty":1} 
+ 16175 sharedHTMLElementMember              {".bind":1} 
+ 16241 delete                               {"superProp":1} 
+ 16246 clear                                {"superProp":1} 
+ 16251 has                                  {"superProp":1} 
+ 16254 #mirror                              {"spreadLiteral":1} 
+ 16371 customElementFormDataEntries         {"spreadLiteral":1} 
+ 16542 extendAbstractRange                  {"rest":1} 
+ 16649 initUIEvent                          {"arguments":1} 
+ 16667 initCompositionEvent                 {"arguments":1} 
+ 16751 getModifierState                     {"arguments":1} 
+ 16755 initMouseEvent                       {"arguments":1} 
+ 17009 initKeyboardEvent                    {"arguments":1} 
+ 17020 getModifierState                     {"arguments":1} 
+ 17123 constructor                          {"arguments":2} 
+ 17318 getModifierState                     {"arguments":1} 
+ 17762 installHTMLElementIDLAttributes      {"closureInLoop":2} 
+ 17913 radioGroupElementsFor                {"spreadLiteral":1} 
+ 18002 activateHyperlinkForClick            {"tryCatch":2,"spreadLiteral":1} 
+ 18121 submitForm                           {"tryFinally":1} 
+ 18189 fireFormDataEvent                    {"tryFinally":1} 
+ 18207 submissionUrl                        {"tryCatch":1} 
+ 18406 resyncUpgradedFormNamedProperties    {"delete":1} 
+ 18414 syncFormNamedProperties              {"delete":1,"defineProperty":1} 
+ 18444 addFormNamedProperties               {"defineProperty":1} 
+ 18521 constructCustomElement               {"tryFinally":1} 
+ 18565 skipNativeConstructors               {"Reflect.getPrototypeOf":3,"Reflect.setPrototypeOf":1,"closureInLoop":1} 
+ 18597 constructCustomElementOrReport       {"tryCatch":1} 
+ 18664 withCustomElementReactions           {"tryFinally":1} 
+ 18692 invokeElementReactions               {"tryFinally":1} 
+ 18832 wrapWithoutConstruction              {"tryFinally":1} 
+ 18876 runAsMove                            {"tryFinally":1} 
+ 18999 invokeCustomElementCallback          {"rest":1,"tryCatch":1,".apply":1} 
+ 19160 isConstructor                        {"tryCatch":1,"newProxy":1} 
+ 19265 whenDefined                          {"tryCatch":1} 
+ 19367 createDocument                       {"arguments":2} 
+ 19389 createDocumentType                   {"arguments":2} 
+ 20038 get a                                {"superProp":1} 
+ 20044 get b                                {"superProp":1} 
+ 20050 get c                                {"superProp":1} 
+ 20056 get d                                {"superProp":1} 
+ 20062 get e                                {"superProp":1} 
+ 20068 get f                                {"superProp":1} 
+ 20074 get m11                              {"superProp":1} 
+ 20080 get m12                              {"superProp":1} 
+ 20086 get m13                              {"superProp":1} 
+ 20092 get m14                              {"superProp":1} 
+ 20098 get m21                              {"superProp":1} 
+ 20104 get m22                              {"superProp":1} 
+ 20110 get m23                              {"superProp":1} 
+ 20116 get m24                              {"superProp":1} 
+ 20122 get m31                              {"superProp":1} 
+ 20128 get m32                              {"superProp":1} 
+ 20134 get m33                              {"superProp":1} 
+ 20140 get m34                              {"superProp":1} 
+ 20146 get m41                              {"superProp":1} 
+ 20152 get m42                              {"superProp":1} 
+ 20158 get m43                              {"superProp":1} 
+ 20164 get m44                              {"superProp":1} 
+ 20203 setMatrixValue                       {"arguments":1} 
+ 20915 build                                {"spreadLiteral":1} 
+ 21168 keyboardActive                       {"spreadLiteral":1} 
+ 21245 readLinkedStylesheet                 {"tryCatch":1} 
+ 21600 resolveBlob                          {"tryCatch":1} 
+ 21869 parseImageUrl                        {"tryCatch":1} 
+ 22005 readImageSize                        {"tryFinally":1} 
+ 22018 readFileImageSize                    {"tryFinally":1} 
+ 22680 unwrap                               {"spreadCall":1} 
+ 22729 stripWithin                          {"spreadCall":1} 
+ 22749 wrap                                 {"spreadCall":1} 
+ 22755 mergeSiblings                        {"spreadCall":2} 
+ 22787 removeInline                         {"spreadCall":1} 
+ 23114 removeItems                          {"spreadCall":1} 
+ 23154 toggleList                           {"spreadCall":5} 
+ 23205 indent                               {"closureInLoop":1} 
+ 23234 outdent                              {"spreadCall":1,"closureInLoop":4} 
+ 23372 getComposedRanges                    {"rest":1} 
+ 23452 setBaseAndExtent                     {"arguments":2} 
+ 23647 #associateRange                      {"rest":1} 
+ 24003 #copyRangeContents                   {"spreadLiteral":1} 
+ 24089 composedRangeRoots                   {"spreadLiteral":1} 
+ 24300 constructor                          {"arguments":1} 
+ 25078 updateSelectionAtomically            {"tryFinally":1} 
+ 25270 scopeCandidates                      {"spreadLiteral":1} 
+ 25295 scopeOrder                           {"spreadLiteral":2,"closureInLoop":1} 
+ 25320 filterRadioGroups                    {"closureInLoop":1} 
+ 25666 showPopover                          {"tryFinally":1} 
+ 25716 hidePopover                          {"tryFinally":1} 
+ 26146 filterNode                           {"tryFinally":1} 
+ 26513 assert                               {"rest":1,"spreadLiteral":1} 
+ 26529 debug                                {"rest":1} 
+ 26538 error                                {"rest":1} 
+ 26541 exception                            {"rest":1,"spreadCall":1} 
+ 26553 info                                 {"rest":1} 
+ 26556 log                                  {"rest":1} 
+ 26576 timeLog                              {"rest":1,"spreadLiteral":1} 
+ 26584 trace                                {"rest":1,"spreadLiteral":1} 
+ 26588 warn                                 {"rest":1} 
+ 26610 messageArgs                          {"spreadLiteral":1} 
+ 26613 stringifyVirtualConsoleEntry         {"tryCatch":1} 
+ 26741 getAllResponseHeaders                {"spreadLiteral":1} 
+ 26775 #send                                {"tryCatch":1} 
+ 26806 #readResponse                        {"tryCatch":1} 
+ 26927 fallbackWindow                       {".bind":1} 
+ 27145 constructor                          {"spreadLiteral":1} 
+ 27284 _setValues                           {"spreadLiteral":1} 
+ 27303 #syncFromAttribute                   {"spreadLiteral":1} 
+ 27434 _setParsed                           {"spreadLiteral":1} 
+ 27503 constructor                          {"newProxy":1} 
+ 27596 constructor                          {"spreadLiteral":1} 
+ 27677 get animVal                          {"spreadLiteral":1} 
+ 27834 enumOptions                          {"spreadLiteral":8} 
+ 28882 parseSvgLength                       {"spreadLiteral":1} 
+ 29070 get animVal                          {"spreadLiteral":1} 
+ 29088 constructor                          {"newProxy":1} 
+ 29185 constructor                          {"spreadLiteral":1} 
+ 29360 constructor                          {"newProxy":1} 
+ 29467 get animVal                          {"spreadLiteral":1} 
+ 29484 constructor                          {"newProxy":1} 
+ 29541 #syncFromAttribute                   {"spreadCall":1} 
+ 29632 constructor                          {"newProxy":1} 
+ 29767 #set                                 {"spreadLiteral":1} 
+ 29790 get animVal                          {"spreadLiteral":1} 
+ 29884 get animVal                          {"spreadLiteral":1} 
+ 29932 resolveWindowOpenUrl                 {"tryCatch":1} 
+ 29979 constructor                          {"arguments":1} 
+ 30173 dispatchHostEvent                    {"closureInLoop":1,"tryFinally":1} 
+ 30184 relay                                {"tryCatch":1} 
+ 30245 releaseControllerSignal              {"forIn":1,"Reflect.deleteProperty":1} 
+ 30253 get signal                           {"superProp":1} 
+ 30315 resetDocumentTree                    {"spreadLiteral":3} 
+ 30367 constructor                          {"arguments":2} 
+ 30447 check                                {"arguments":1} 
+ 30452 load                                 {"arguments":1} 
+ 30519 createHTML                           {"rest":1} 
+ 30522 createScript                         {"rest":1} 
+ 30525 createScriptURL                      {"rest":1} 
+ 30528 #run                                 {"spreadCall":1} 
+ 30731 emailToAscii                         {"tryCatch":1} 
+ 31202 userEdit                             {"tryFinally":1} 
+ 31270 formatCommand                        {"tryFinally":1} 
+ 31432 userHistory                          {"tryFinally":1} 
+ 31872 joinParagraph                        {"spreadLiteral":1} 
+ 32001 installNumericElementAccessors       {"closureInLoop":2} 
+ 32092 createImageConstructor               {"defineProperty":1} 
+ 32093 Image                                {"rest":1} 
+ 32106 createAudioConstructor               {"defineProperty":1} 
+ 32107 Audio                                {"rest":1} 
+ 32120 createOptionConstructor              {"defineProperty":1} 
+ 32121 Option                               {"rest":1} 
+ 32137 defineSymbolValue                    {"defineProperty":1} 
+ 32613 tagInterface                         {"tryCatch":1,"defineProperty":1} 
+ 32821 normalizeHappyDOMSettings            {"spreadLiteral":3} 
+ 32861 linkDependentSignal                  {"tryCatch":1} 
+ 32872 constructor                          {"newProxy":1} 
+ 32882 get signal                           {"superProp":1} 
+ 32885 clone                                {"superProp":2,"tryFinally":1} 
+ 32932 dispatch                             {"spreadLiteral":1} 
+ 32960 resolveRequestInput                  {"tryCatch":2} 
+ 33074 runHook                              {"delete":1} 
+ 33083 copyHTMLElementState                 {"spreadCall":1} 
+ 33184 copyElementSymbolProperty            {"defineProperty":1} 
+ 33444 evaluatePattern                      {"tryCatch":1,"tryFinally":1} 
+ 33473 createPatternTest                    {".bind":1} 
+ 33495 formActionUrl                        {"tryCatch":1} 
+ 33568 runConnectedScript                   {"tryFinally":1} 
+ 33643 constructor                          {"arguments":1} 
+ 33917 appendChild                          {"tryFinally":1} 
+ 34028 append                               {"rest":1} 
+ 34083 prepend                              {"rest":1} 
+ 34107 moveBefore                           {"arguments":2,"tryFinally":1} 
+ 34131 insertBefore                         {"arguments":1,"tryFinally":1} 
+ 34282 replaceChild                         {"arguments":2} 
+ 34397 replaceChildren                      {"rest":1} 
+ 34463 _cloneInto                           {"tryFinally":1} 
+ 34497 contains                             {"arguments":1} 
+ 34533 isEqualNode                          {"arguments":1} 
+ 34632 remove                               {"tryFinally":1} 
+ 34646 before                               {"rest":1} 
+ 34676 after                                {"rest":1} 
+ 34691 replaceWith                          {"rest":1} 
+ 34727 _eventPath                           {"tryCatch":1} 
+ 34830 #assertAllInsertable                 {"tryCatch":1} 
+ 34986 withoutCustomElementConstruction     {"tryFinally":1} 
+ 35004 takeNodeMembers                      {"delete":1} 
+ 35029 installNodeMixins                    {"rest":1,"defineProperty":1} 
+ 35124 cookieURL                            {"tryCatch":1} 
+ 35695 #setInnerHTMLWithContext             {"spreadLiteral":1} 
+ 35722 querySelector                        {"arguments":1,"tryCatch":1} 
+ 35941 #ownedStyleSheets                    {"spreadLiteral":1} 
+ 36232 constructor                          {"defineProperty":1} 
+ 36386 get domain                           {"tryCatch":1} 
+ 36531 _ownedStyleSheets                    {"spreadLiteral":1} 
+ 36704 querySelector                        {"arguments":1,"tryCatch":1} 
+ 36860 createComment                        {"arguments":1} 
+ 36869 createCDATASection                   {"arguments":1} 
+ 36879 createProcessingInstruction          {"arguments":2} 
+ 36902 createEvent                          {"arguments":1} 
+ 36976 parseHTMLUnsafe                      {"arguments":1} 
+ 37022 execCommand                          {"arguments":1} 
+ 37065 queryCommandEnabled                  {"arguments":1} 
+ 37094 queryCommandIndeterm                 {"arguments":1} 
+ 37098 queryCommandState                    {"arguments":1} 
+ 37104 queryCommandSupported                {"arguments":1} 
+ 37108 queryCommandValue                    {"arguments":1} 
+ 37129 write                                {"rest":1} 
+ 37139 writeln                              {"rest":1,"spreadCall":1} 
+ 37166 cloneNode                            {"defineProperty":1} 
+ 37304 #indicatedElementId                  {"tryCatch":1} 
+ 37901 _dissolveWrapperGroup                {"spreadCall":1} 
+ 38164 _installWindowNamedProperty          {"defineProperty":1} 
+ 38189 #dropLostWindowNames                 {"delete":1} 
+ 38246 #resetWindowNamedProperties          {"delete":1} 
+ 38541 _formControlIds                      {"spreadLiteral":2} 
+ 38651 _wrapNewTree                         {"tryFinally":1} 
+ 38735 withExactAttributeName               {"tryFinally":1} 
+ 38940 #installShadowRoot                   {"defineProperty":1} 
+ 39053 #childrenWithoutConstruction         {"tryFinally":1} 
+ 39731 #setAttributeNS                      {"tryFinally":1} 
+ 39769 removeAttributeNS                    {"tryFinally":1} 
+ 39870 getAttributeNames                    {"spreadLiteral":1} 
+ 39940 matches                              {"arguments":1,"tryCatch":2} 
+ 39964 webkitMatchesSelector                {"arguments":1} 
+ 40075 querySelector                        {"arguments":1,"tryCatch":1} 
+ 40099 closest                              {"arguments":1,"tryCatch":2} 
+ 40235 requestPointerLock                   {"rest":1} 
+ 40551 simulatedClick                       {"tryFinally":1} 
+ 40570 constructor                          {"Reflect.setPrototypeOf":1} 
+ 41165 setRangeText                         {"arguments":2} 
+ 41371 #resetFormValue                      {"spreadLiteral":1} 
+ 41480 value                                {"rest":1,".apply":1} 
+ 41582 constructor                          {"arguments":1} 
+ 41595 appendData                           {"arguments":1} 
+ 41599 deleteData                           {"arguments":1} 
+ 41603 insertData                           {"arguments":1} 
+ 41607 replaceData                          {"arguments":1} 
+ 41611 substringData                        {"arguments":1} 
+ 41655 appendData                           {"arguments":1} 
+ 41659 deleteData                           {"arguments":1} 
+ 41663 insertData                           {"arguments":1} 
+ 41667 replaceData                          {"arguments":1} 
+ 41671 substringData                        {"arguments":1} 
+ 41675 splitText                            {"arguments":1} 
+ 41717 appendData                           {"arguments":1} 
+ 41721 deleteData                           {"arguments":1} 
+ 41725 insertData                           {"arguments":1} 
+ 41729 replaceData                          {"arguments":1} 
+ 41733 substringData                        {"arguments":1} 
+ 41768 appendData                           {"arguments":1} 
+ 41772 deleteData                           {"arguments":1} 
+ 41776 insertData                           {"arguments":1} 
+ 41780 replaceData                          {"arguments":1} 
+ 41784 substringData                        {"arguments":1} 
+ 41834 structuredClone                      {"arguments":1} 
+ 41897 realmPrototypes                      {"tryCatch":2} 
+ 42054 isSized                              {"tryCatch":1} 
+ 42605 constructor                          {"defineProperty":1} 
+ 42681 setInterval                          {"rest":1,"spreadCall":1,"arguments":1} 
+ 42718 reportError                          {"arguments":1} 
+ 42746 USER_WHEEL_SYMBOL                    {"spreadLiteral":1} 
+ 42858 cancelAnimationFrame                 {"arguments":1} 
+ 42866 #runAnimationFrame                   {"tryFinally":1} 
+ 42881 #runAnimationFrameCallbacks          {"tryFinally":1,"spreadLiteral":1} 
+ 42898 runFrom                              {"tryFinally":1,"closureInLoop":1} 
+ 42927 #finishRenderingFrame                {"tryFinally":1,"spreadLiteral":1} 
+ 42977 #runIdlePeriod                       {"spreadLiteral":1} 
+ 43050 open                                 {"defineProperty":1} 
+ 43073 postMessage                          {"tryCatch":1} 
+ 43126 _installNamedPropertiesObject        {"Reflect.getPrototypeOf":1,"defineProperty":1,"delete":1,"Reflect.setPrototypeOf":1} 
+ 43164 remove                               {"delete":1} 
+ 43217 _installChildFrameIndices            {"defineProperty":1} 
+ 43256 #drainAsyncTasks                     {"closureInLoop":2} 
+ 43341 takeWindowMember                     {"delete":1} 
+ 44707 defineSVGMembers                     {"closureInLoop":8} 
+ 44905 lengthAccess                         {"spreadLiteral":1} 
+ 44978 defineSVGElementProperties           {"defineProperty":3} 
+ 45007 defineSVGEventProperties             {"closureInLoop":2} 
+ 45545 elementHrefUrl                       {"tryCatch":1} 
+ 45806 releaseParent                        {"tryFinally":1} 
+ 46449 addTextTrack                         {"arguments":1} 
+ 46550 #notify                              {"rest":1} 
+ 46734 has                                  {"Reflect.has":1} 
+ 46738 ownKeys                              {"spreadLiteral":2,"Reflect.ownKeys":1} 
+ 46741 getOwnPropertyDescriptor             {"Reflect.getOwnPropertyDescriptor":1} 
+ 46751 constructor                          {"newProxy":1} 
+ 46793 constructor                          {"spreadCall":1} 
+ 46812 constructor                          {"arguments":2} 
+ 46948 getTracks                            {"spreadLiteral":1} 
+ 47033 skia                                 {"tryCatch":1} 
+ 47151 addColorStop                         {"arguments":1} 
+ 47261 getLineDash                          {"spreadLiteral":1} 
+ 47264 setLineDash                          {"spreadLiteral":2} 
+ 47371 createPattern                        {"arguments":1} 
+ 47380 drawImage                            {"rest":1} 
+ 47407 putImageData                         {"rest":1,"arguments":1} 
+ 47465 checkRadii                           {"closureInLoop":2} 
+ 47736 insertRow                            {"spreadLiteral":1} 
+ 47748 deleteRow                            {"arguments":1,"spreadLiteral":1} 
+ 47766 insertRow                            {"spreadLiteral":1} 
+ 47777 deleteRow                            {"arguments":1,"spreadLiteral":1} 
+ 47796 insertCell                           {"spreadLiteral":1} 
+ 47807 deleteCell                           {"spreadLiteral":1} 
+ 48473 assign                               {"rest":1,"spreadLiteral":1} 

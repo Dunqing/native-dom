@@ -1,0 +1,243 @@
+  5477 KeyedStoreIC     symbol("#listeners" hash d3812f)         EventTarget
+  5480 KeyedLoadIC      symbol("#listeners" hash d3812f)         eventListenersFor
+  5484 KeyedLoadIC      symbol("#listeners" hash d3812f)         eventListenersFor
+  5492 KeyedLoadIC      symbol("#listeners" hash d3812f)         addListenerList
+  5498 KeyedStoreIC     symbol("#listeners" hash d3812f)         addListenerList
+  6310 KeyedLoadIC      symbol("listenerListEmptied" hash 14a724 deleteEmptyListenerList
+  6356 KeyedLoadIC      beforetoggle                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforeunload                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforexrselect                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      blur                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      cancel                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      canplay                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      canplaythrough                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      change                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      click                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      close                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      command                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      compositionend                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      compositionstart                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      compositionupdate                        defineEventHandlerAttributes
+  6356 KeyedLoadIC      contentvisibilityautostatechange         defineEventHandlerAttributes
+  6356 KeyedLoadIC      contextlost                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      contextmenu                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      contextrestored                          defineEventHandlerAttributes
+  6356 KeyedLoadIC      copy                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      cut                                      defineEventHandlerAttributes
+  6356 KeyedLoadIC      cuechange                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      dblclick                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      devicemotion                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      deviceorientation                        defineEventHandlerAttributes
+  6356 KeyedLoadIC      deviceorientationabsolute                defineEventHandlerAttributes
+  6356 KeyedLoadIC      drag                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      dragend                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      dragenter                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      dragleave                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      dragover                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      dragstart                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      drop                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      durationchange                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      emptied                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      ended                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      error                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      focus                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      focusin                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      focusout                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      formdata                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      fullscreenchange                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      fullscreenerror                          defineEventHandlerAttributes
+  6356 KeyedLoadIC      gamepadconnected                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      gamepaddisconnected                      defineEventHandlerAttributes
+  6356 KeyedLoadIC      gotpointercapture                        defineEventHandlerAttributes
+  6356 KeyedLoadIC      hashchange                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      input                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      invalid                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      keydown                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      keypress                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      keyup                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      languagechange                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      load                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      loadeddata                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      loadedmetadata                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      loadstart                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      lostpointercapture                       defineEventHandlerAttributes
+  6356 KeyedLoadIC      mousedown                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      mouseenter                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      mouseleave                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      message                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      messageerror                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      mousemove                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      mouseout                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      mouseover                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      mouseup                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      mousewheel                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      offline                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      online                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      pagehide                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      pagereveal                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      pageshow                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      pageswap                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      paste                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      pause                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      play                                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      playing                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointercancel                            defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerdown                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerenter                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerleave                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointermove                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerout                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerover                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerrawupdate                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerup                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      popstate                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      progress                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      ratechange                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      rejectionhandled                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      reset                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      resize                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      scroll                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      scrollend                                defineEventHandlerAttributes
+  6356 KeyedLoadIC      scrollsnapchange                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      scrollsnapchanging                       defineEventHandlerAttributes
+  6356 KeyedLoadIC      search                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      securitypolicyviolation                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      seeked                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      seeking                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      select                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      selectstart                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      selectionchange                          defineEventHandlerAttributes
+  6356 KeyedLoadIC      slotchange                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      stalled                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      storage                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      submit                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      suspend                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      timeupdate                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      toggle                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      transitioncancel                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      transitionend                            defineEventHandlerAttributes
+  6356 KeyedLoadIC      transitionrun                            defineEventHandlerAttributes
+  6356 KeyedLoadIC      transitionstart                          defineEventHandlerAttributes
+  6356 KeyedLoadIC      unhandledrejection                       defineEventHandlerAttributes
+  6356 KeyedLoadIC      unload                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      visibilitychange                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      volumechange                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      waiting                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      webkitfullscreenchange                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      webkitfullscreenerror                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      webglcontextcreationerror                defineEventHandlerAttributes
+  6356 KeyedLoadIC      webglcontextlost                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      webglcontextrestored                     defineEventHandlerAttributes
+  6356 KeyedLoadIC      wheel                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      finish                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      remove                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      loading                                  defineEventHandlerAttributes
+  6356 KeyedLoadIC      loadingdone                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      loadingerror                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      freeze                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerlockchange                        defineEventHandlerAttributes
+  6356 KeyedLoadIC      pointerlockerror                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      prerenderingchange                       defineEventHandlerAttributes
+  6356 KeyedLoadIC      readystatechange                         defineEventHandlerAttributes
+  6356 KeyedLoadIC      resume                                   defineEventHandlerAttributes
+  6356 KeyedLoadIC      abort                                    defineEventHandlerAttributes
+  6356 KeyedLoadIC      afterprint                               defineEventHandlerAttributes
+  6356 KeyedLoadIC      animationcancel                          defineEventHandlerAttributes
+  6356 KeyedLoadIC      animationend                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      animationiteration                       defineEventHandlerAttributes
+  6356 KeyedLoadIC      animationstart                           defineEventHandlerAttributes
+  6356 KeyedLoadIC      appinstalled                             defineEventHandlerAttributes
+  6356 KeyedLoadIC      auxclick                                 defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforeinput                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforeinstallprompt                      defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforematch                              defineEventHandlerAttributes
+  6356 KeyedLoadIC      beforeprint                              defineEventHandlerAttributes
+ 15345 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 pendingElementInitFor
+ 15355 KeyedStoreIC     symbol("nativeDom.pendingInit" hash 16e5 pendingElementInitFor
+ 15360 KeyedStoreIC     symbol("nativeDom.pendingInit" hash 16e5 releasePendingElementInit
+ 15488 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 appendPendingElementInit
+ 15497 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   appendPendingElementInit
+ 15533 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 flushPendingElementInit
+ 15831 LoadIC           nodeType                                 ensurePreInsertionValidity
+ 15835 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 ensurePreInsertionValidity
+ 15836 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 ensurePreInsertionValidity
+ 15837 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   ensurePreInsertionValidity
+ 16603 LoadIC           prototype                                defineToStringTags
+ 17449 KeyedLoadIC      type                                     descriptorFor
+ 17512 KeyedLoadIC      vLink                                    defineReflectedAttributes
+ 18385 LoadIC           localName                                isFormAssociatedElement
+ 32601 KeyedLoadIC      CSSContainerRule                         installInterfaceTags
+ 32602 LoadIC           prototype                                installInterfaceTags
+ 32610 LoadIC           prototype                                isInterfaceClass
+ 32611 LoadIC           constructor                              isInterfaceClass
+ 32627 LoadIC           name                                     sameInterfaceName
+ 33600 LoadIC           _parentId                                blurMovedFocus
+ 33602 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 blurMovedFocus
+ 33634 KeyedStoreIC     symbol("nativeDom.nodeDocument" hash 300 Node
+ 33635 KeyedStoreIC     symbol("nativeDom.nodeId" hash 7164e9)   Node
+ 33636 KeyedStoreIC     symbol("#nodeName" hash 370da733)        Node
+ 33637 KeyedStoreIC     symbol("#nodeType" hash fe4508e)         Node
+ 33638 KeyedStoreIC     symbol("#childNodesList" hash 1f5779da)  Node
+ 33640 KeyedStoreIC     symbol("nativeDom.pendingInit" hash 16e5 Node
+ 33642 KeyedStoreIC     symbol("nativeDom.lifetimeGroup" hash 39 Node
+ 33644 KeyedStoreIC     symbol("Node" hash 335e31e7)             Node
+ 33652 KeyedStoreIC     symbol("nativeDom.nodeDocument" hash 300 Node
+ 33653 KeyedStoreIC     symbol("nativeDom.nodeId" hash 7164e9)   Node
+ 33654 KeyedStoreIC     symbol("#nodeName" hash 370da733)        Node
+ 33655 KeyedStoreIC     symbol("#nodeType" hash fe4508e)         Node
+ 33658 KeyedLoadIC      symbol("#nodeName" hash 370da733)        nodeName
+ 33659 KeyedLoadIC      symbol("#nodeName" hash 370da733)        nodeName
+ 33667 KeyedLoadIC      symbol("#nodeType" hash fe4508e)         nodeType
+ 33788 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 parentNode
+ 33789 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   parentNode
+ 33812 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 _parentId
+ 33812 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   _parentId
+ 33836 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 isConnected
+ 33837 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   isConnected
+ 33841 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 firstChild
+ 33842 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   firstChild
+ 33948 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 #appendChild
+ 33990 LoadIC           _nativeId                                #appendChild
+ 33997 LoadIC           localName                                #appendChild
+ 34817 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   _nativeId
+ 34828 KeyedLoadIC      symbol("nativeDom.lifetimeGroup" hash 39 #assertInsertable
+ 34855 LoadIC           _nativeId                                #addInsertedFormNamedProperties
+ 34914 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 #adoptForMutation
+ 34949 LoadIC           _nativeId                                #noteInsertedNode
+ 36777 KeyedStoreIC     symbol("nativeDom.recordedNamespace" has #createHTMLElement
+ 36778 LoadIC           _initHtmlNames                           #createHTMLElement
+ 38175 LoadIC           _addNamedPropertyName                    _installWindowNamedProperty
+ 38179 KeyedLoadIC      e10                                      _installWindowNamedProperty
+ 38786 KeyedStoreIC     symbol("Element" hash 34f1772a)          Element
+ 38787 KeyedStoreIC     symbol("#rare" hash 100d2690)            Element
+ 38788 KeyedStoreIC     symbol("#localName" hash 5b0d1d5)        Element
+ 38793 KeyedStoreIC     symbol("nativeDom.recordedNamespace" has Element
+ 38794 KeyedStoreIC     symbol("#tagName" hash 2da380d6)         Element
+ 38796 KeyedStoreIC     symbol("#tagNameDocumentSerial" hash 30c Element
+ 38797 KeyedStoreIC     symbol("#lowercaseDocSerial" hash 375e1d Element
+ 38806 KeyedStoreIC     symbol("#localName" hash 5b0d1d5)        _initHtmlNames
+ 38807 KeyedStoreIC     symbol("#tagName" hash 2da380d6)         _initHtmlNames
+ 38808 KeyedStoreIC     symbol("#tagNameDocumentSerial" hash 30c _initHtmlNames
+ 38809 KeyedStoreIC     symbol("#lowercaseDocSerial" hash 375e1d _initHtmlNames
+ 38890 KeyedLoadIC      symbol("#localName" hash 5b0d1d5)        localName
+ 38891 KeyedLoadIC      symbol("#localName" hash 5b0d1d5)        localName
+ 39389 KeyedLoadIC      symbol("Element" hash 34f1772a)          setAttribute
+ 39391 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 setAttribute
+ 39418 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 #setAttribute
+ 39427 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   #setAttribute
+ 39428 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 #setAttribute
+ 39429 KeyedLoadIC      symbol("#rare" hash 100d2690)            #setAttribute
+ 39492 KeyedLoadIC      symbol("nativeDom.pendingInit" hash 16e5 getAttribute
+ 39497 KeyedLoadIC      symbol("nativeDom.nodeDocument" hash 300 getAttribute
+ 39498 KeyedLoadIC      symbol("nativeDom.nodeId" hash 7164e9)   getAttribute
+ 40572 KeyedStoreIC     symbol("HTMLElement" hash 1e1a0b38)      HTMLElement
+ 43185 KeyedLoadIC      symbol("#namedPropertiesObjects" hash 13 _addNamedPropertyName
+ 44664 LoadIC           prototype                                defineSVGConstants
+ 44670 KeyedLoadIC      SVG_FEBLEND_MODE_DARKEN                  defineSVGConstants
+ 44673 LoadIC           prototype                                defineSVGConstants
+ 44685 KeyedLoadIC      SVGFEColorMatrixElement                  installSVGElementAccessors
+ 44686 KeyedLoadIC      SVGFEColorMatrixElement                  installSVGElementAccessors
+ 44686 LoadIC           prototype                                installSVGElementAccessors
+ 44695 KeyedLoadIC      SVGComponentTransferFunctionElement      installSVGElementAccessors
+ 44696 KeyedLoadIC      SVGComponentTransferFunctionElement      installSVGElementAccessors
+ 44704 KeyedLoadIC      getPointAtLength                         addMethods
