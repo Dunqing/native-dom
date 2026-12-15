@@ -63,7 +63,7 @@ export class FileReader extends EventTarget {
   readAsDataURL(blob: Blob): void {
     this.#start(blob, "readAsDataURL", async (source) => {
       const bytes = Buffer.from(await readBytes.call(source));
-      return `data:${source.type || ""};base64,${bytes.toString("base64")}`;
+      return `data:${source.type || "application/octet-stream"};base64,${bytes.toString("base64")}`;
     });
   }
 

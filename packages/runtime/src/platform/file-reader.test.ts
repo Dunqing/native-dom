@@ -14,6 +14,9 @@ it("supports FileReader data URL, binary string, and Blob validation", async () 
 
   expect(dataReader.result).toBe("data:text/plain;charset=utf-8;base64,VEVTVA==");
   expect(binaryReader.result).toBe("TEST");
+  dataReader.readAsDataURL(new window.File(["hi"], "untyped"));
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(dataReader.result).toBe("data:application/octet-stream;base64,aGk=");
   expect(() => dataReader.readAsText("invalid" as unknown as Blob)).toThrow(
     "Failed to execute 'readAsText' on 'FileReader': parameter 1 is not of type 'Blob'."
   );
