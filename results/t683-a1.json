@@ -1,0 +1,51 @@
+{
+  "task": "t683",
+  "attempt": 1,
+  "status": "handoff",
+  "session": "session_018ogydYir3AMaJbP9gaVYiB",
+  "wip_branch": "wip/perf-2-t683",
+  "wip_head": "9fe603c",
+  "landed": [],
+  "gate": "not run (runtime tests: 1246 passed on (a)+(c), typecheck clean)",
+  "wpt": "https://github.com/Dunqing/native-dom/actions/runs/49644347388 on 1046541 ((a)+(c), same code as ed61610 after rebase): dom/events,dom/nodes, success",
+  "steps": {
+    "a": {
+      "commit": "6e55ac6 on wip/perf-2-t683 (rebased onto main d79bb92; measured as d277b0e on cde837f)",
+      "change": "EventTarget's #listeners -> symbol-keyed EVENT_LISTENERS field: one load replaces `#listeners in t` + `t.#listeners`. A Proxy of a target now reads through to the target's table, so the merge machinery (adoptForeignEventListeners, foreignTableOwners, hasForeignEventListeners, the signal registration's foreignTable) became dead and was removed; MediaQueryList keeps itself under LISTENER_OWNER so its emptied-list hook and signal registrations still find the list through a Proxy. One test replaced: 'drops a proxy's duplicate listener that a merge during its dispatch took over' -> 'shares a target's listeners with its proxy' (behavior change for Proxies of nodes: they share the node's table at once, no separate table).",
+      "poly2_add_remove_K16_ns": "main -> a: Node22 233->182, Node24 276->211, Node26 265->204 (t678 prototype: 202/214/205); K=1 124->121, 132->129, 129->120; other ops unchanged (5 rounds, poly-a.jsonl)",
+      "mix_many16": "a/main paired median 1.033 / 1.024 / 0.998 on Node 22/24/26 (10 rotated rounds, mix-c.jsonl): within noise (listener ops are <1% of a round)",
+      "screen": "base cde837f vs d277b0e (screen:side sides, alloc binding): no counter CHANGED on the second run; events nsPerOp -7%",
+      "paired_wall": "mantine head/base -1.2% (A/A +-7%), mui-material +0.7%: within noise (paired-a.log)",
+      "own_cost": "mantine domSelfCpu base 32.65 s -> a 31.25 s, paired 0.957, lower 5/5; domCpu 0.927 (5/5). mui-material domSelfCpu 0.986 (3/5). 5 rotated rounds, release binding cde837f, owncost-summary.txt",
+      "verdict": "keep"
+    },
+    "b": {
+      "finding": "negative",
+      "commit": "0fd6da7 on wip/perf-2-t683-b-negative (dropped, not on wip/perf-2-t683)",
+      "change": "Node #appendChild/#assertInsertable/#adoptForMutation/#finishInsertion/#runInsertionSteps/#noteInsertedNode/#addInsertedFormNamedProperties and Element #setAttribute/#normalizeAttributeName as static-block functions; NODE_DOCUMENT read once and passed on; #rare read once",
+      "poly2_K16_ns": "a -> b: appendChild(move) 588->587 / 704->702 / 701->721; setAttribute 240->240 / 269->262 / 286->281 (Node 22/24/26)",
+      "mix_many16": "b/a paired median 1.032 / 1.004 / 1.041 (6 rounds, mix-b.jsonl)",
+      "why": "a megamorphic brand-check load costs a few ns against 600 ns appendChild; calls through module-level let bindings add a context load and TDZ check. The brand fields stay (Node and Element keep other private methods), so no memory gain either. Not screened or suite-timed: no microbenchmark gain to confirm."
+    },
+    "c": {
+      "commit": "ed61610 on wip/perf-2-t683 (measured as 1046541)",
+      "change": "deleteEmptyListenerList no longer probes `[listenerListEmptied]` on every target: it calls a hook MediaQueryList sets (setChangeListenersEmptiedHook), only for type 'change'",
+      "poly2_add_remove_K16_ns": "a -> c: 189->177 / 202->177 / 214->202 (Node 22/24/26); vs main 246/290/258 -> 177/177/202; K=1 flat (poly-c.jsonl)",
+      "mix_many16": "c/a 0.960 / 1.064 / 1.010; Node 24 rerun main vs c 16 rounds: c/main 1.028, lower 6/16, overlapping distributions: noise",
+      "screen": "a vs c: no counter CHANGED (second run); events nsPerOp -4%",
+      "own_cost": "mantine domSelfCpu a 31.25 -> a+c 32.74 s, c/a 1.038 (lower 2/5); mui-material c/a 0.975 (3/5). Per-round values track whole-machine workerCpu (+-10%), so suites don't resolve this step",
+      "verdict": "undecided: clear micro gain on its path, no suite signal either way; keep unless the next session's recheck shows a loss"
+    }
+  },
+  "next": [
+    "Decide (c) (see verdict); then add the docs/design/performance.md entries in the same commits: rule 'Read a target's listeners with one load' (step a + c numbers), update 'Give an object its shape up front' (it names EventTarget's #listeners and the Proxy fallback), and a 'Measured and not done' entry for step b with its numbers. The code comments reference that section by name.",
+    "Squash wip commits into the step commits with final messages (each counter change: none CHANGED), drop the research/ commits from what lands.",
+    "Run the AGENTS.md gate (runtime only), /code-review medium against main, then land on main as Dunqing (%an/%cn). WPT already passed on the same code (run 49644347388)."
+  ],
+  "gotchas": [
+    "The screen's first run after a freshly built side shows import-runtime retainedBytes about -1.4% and cpuMs +100% CHANGED: a cold code cache. Rerun; the second run is clean.",
+    "Screen a side built by `vp run` in the main checkout against a screen:side base showed spurious counter changes (create-element +5.6%); build both sides with screen:side.",
+    "Paired wall time on mantine/mui has an A/A spread of about +-7%, too wide for DOM-level changes; own-cost domSelfCpu resolved step (a) (5/5) but its rounds track machine-wide workerCpu.",
+    "A symbol-keyed field reaches through a Proxy, unlike a private field: Proxies of nodes now share the node's listener table."
+  ]
+}
