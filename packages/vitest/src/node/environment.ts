@@ -35,6 +35,10 @@ let realmLeaks: RealmLeakWarning | null | undefined;
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
+// Taken before any test runs: the global is the window, so a page that sets `self.process`
+// (n8n's TypeScript worker sets `{ env: {} }`) replaces Node's process for the rest of its file.
+const hostProcess = process;
+const { getCallSites } = hostProcess.getBuiltinModule("node:util") as typeof import("node:util");
 
 const hostCompatKeys = [
   "AbortController",
@@ -809,14 +813,14 @@ function createFileReset(
         left.fakeTimers = true;
       }
       if (Object.keys(left).length > 0 && isLeftoverReportEnabled()) {
-        process.stderr.write(`[native-dom:leftovers] ${JSON.stringify({ file, ...left })}\n`);
+        hostProcess.stderr.write(`[native-dom:leftovers] ${JSON.stringify({ file, ...left })}\n`);
       }
       const document = window.document;
       if (
         html === DEFAULT_HTML &&
         (document.body?.firstChild || document.documentElement?.attributes.length)
       ) {
-        process.stderr.write(
+        hostProcess.stderr.write(
           `[native-dom:leftovers] ${JSON.stringify({ file, notReset: true })}\n`
         );
       }
@@ -1165,8 +1169,7 @@ function populateWindowGlobals(
     const get = () => {
       // Vitest creates a timeout controller for every test. That alone
       // must not load Undici. Nor should a read from Undici while it loads.
-      const util = process.getBuiltinModule("node:util") as typeof import("node:util");
-      const caller = util.getCallSites(2, { sourceMap: false })[1]?.scriptName ?? "";
+      const caller = getCallSites(2, { sourceMap: false })[1]?.scriptName ?? "";
       if (!caller.startsWith("node:") && !/[\\/]vitest[\\/]dist[\\/]/.test(caller)) {
         defineProperty(global, "AbortController", descriptor);
         const original = Object.getOwnPropertyDescriptor(global, "Request");
@@ -1250,7 +1253,7 @@ function isUndiciLoaded(): boolean {
   if (undiciLoaded) {
     return true;
   }
-  const list = (process as unknown as { moduleLoadList?: string[] }).moduleLoadList;
+  const list = (hostProcess as unknown as { moduleLoadList?: string[] }).moduleLoadList;
   if (!list) {
     // Not Node's moduleLoadList: assume undici is loaded, as before.
     undiciLoaded = true;
@@ -1456,7 +1459,7 @@ function emitProfile(
   console.error(
     `[native-dom:vitest-profile] ${JSON.stringify({
       phase,
-      pid: process.pid,
+      pid: hostProcess.pid,
       ...profile,
       ...extra
     })}`
@@ -1465,7 +1468,7 @@ function emitProfile(
 
 /** Whether an environment variable is set to 1, true or yes. */
 function envFlag(name: string): boolean {
-  return /^(1|true|yes)$/i.test(process.env[name] ?? "");
+  return /^(1|true|yes)$/i.test(hostProcess.env[name] ?? "");
 }
 
 function isProfileEnabled(): boolean {
@@ -1485,7 +1488,7 @@ function isRuntimeStatsEnabled(): boolean {
 }
 
 function emitRuntimeStats(r: RealmRuntime): void {
-  process.stderr.write(`[native-dom:runtime-profile] ${JSON.stringify(r.getRuntimeStats())}\n`);
+  hostProcess.stderr.write(`[native-dom:runtime-profile] ${JSON.stringify(r.getRuntimeStats())}\n`);
 }
 
 function now(): number {

@@ -103,8 +103,19 @@ describe("native-dom Vitest environment", () => {
       );
       // Node's Request resolves relative URLs against the page, as the window's does.
       expect(new Request("/api?x=1").url).toBe("http://localhost:3000/api?x=1");
+      // The global is the window, so a page's `self.process = { env: {} }` (n8n's TypeScript
+      // worker) replaces Node's process. The first page read of AbortController still works.
+      const host = globalThis as { process: unknown };
+      const hostProcess = host.process;
+      try {
+        host.process = { env: {} };
+        expect(new AbortController().signal.aborted).toBe(false);
+      } finally {
+        host.process = hostProcess;
+      }
       const window = (document as unknown as { _associatedWindow: Record<string, unknown> })
         ._associatedWindow;
+      expect(Request).toBe(window.Request);
       expect(FormData).toBe(window.FormData);
     } finally {
       result.teardown(globalThis);
