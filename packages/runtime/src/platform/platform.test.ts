@@ -332,6 +332,19 @@ it("reuses host URL outside realm mode and updates cached Location parts across 
   window.close();
 });
 
+it("accepts a Request signal that can't be extended", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  Object.preventExtensions(controller.signal);
+  const request = new window.Request("/path", { signal: controller.signal });
+  const clone = request.clone();
+  controller.abort("why");
+  expect(request.signal.aborted).toBe(true);
+  expect(request.signal.reason).toBe("why");
+  expect(clone.signal.aborted).toBe(true);
+  window.close();
+});
+
 it("marks Request signals aborted before the source event and fires them afterwards", () => {
   const window = new Window();
   for (const composite of [false, true]) {

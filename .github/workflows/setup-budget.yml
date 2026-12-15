@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Baseline commit
         id: baseline
@@ -70,7 +70,7 @@ jobs:
 
       # The screen job's cache (ci.yml): the same features, so the same build.
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -84,7 +84,7 @@ jobs:
       # Each night restores the baseline, which keeps its cache entry from being evicted.
       - name: Restore the baseline build
         id: baseline-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/screen/artifacts/baseline
           key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ steps.baseline.outputs.sha }}
@@ -92,7 +92,7 @@ jobs:
       # Usually saved by the screen job of the push that made this commit.
       - name: Restore the head build
         id: head-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/screen/artifacts/head
           key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}
@@ -115,14 +115,14 @@ jobs:
 
       - name: Save the baseline build
         if: steps.baseline-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/screen/artifacts/baseline
           key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ steps.baseline.outputs.sha }}
 
       - name: Save the head build
         if: steps.head-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/screen/artifacts/head
           key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}

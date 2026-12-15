@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/native-core-win32-arm64-msvc",
-  "version": "0.0.11-next.1",
+  "version": "0.0.11",
   "cpu": [
     "arm64"
   ],

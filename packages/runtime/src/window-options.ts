@@ -292,6 +292,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const requestSignals = new WeakMap<Request, AbortSignal>();
 const HostSignal = globalThis.AbortSignal;
 
+// Node 22 and 24 store a dependent signal on its source, so any() throws for a
+// source that can't be extended. Such a Request keeps Undici's own signal.
+function dependentSignal(source: AbortSignal): AbortSignal | undefined {
+  try {
+    return HostSignal.any([source]);
+  } catch {
+    return undefined;
+  }
+}
+
 export function createRequestConstructor(location: { href: string }): typeof globalThis.Request {
   const NativeDOMRequest = class extends globalThis.Request {
     constructor(
@@ -312,7 +322,8 @@ export function createRequestConstructor(location: { href: string }): typeof glo
             })
           : init;
       super(resolveRequestInput(input, location.href), options);
-      if (source instanceof HostSignal) requestSignals.set(this, HostSignal.any([source]));
+      const dependent = source instanceof HostSignal ? dependentSignal(source) : undefined;
+      if (dependent) requestSignals.set(this, dependent);
     }
 
     override get signal(): AbortSignal {
@@ -328,7 +339,8 @@ export function createRequestConstructor(location: { href: string }): typeof glo
       try {
         const copy = super.clone();
         Object.setPrototypeOf(copy, NativeDOMRequest.prototype);
-        requestSignals.set(copy, HostSignal.any([source]));
+        const dependent = dependentSignal(source);
+        if (dependent) requestSignals.set(copy, dependent);
         return copy;
       } finally {
         requestSignals.set(this, source);
