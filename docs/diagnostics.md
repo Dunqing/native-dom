@@ -13,6 +13,7 @@ Compare the same tests before and after the change. See [Performance tuning](#pe
 | Workers grow from file to file in realm mode | [Realms that stay alive](#realms-that-stay-alive)                                                               |
 | Jest workers grow from file to file          | The screen's `jest-file-cycle` probe ([Files kept alive](#files-kept-alive-in-jest-and-reused-workers))         |
 | Much of the time is garbage collection       | [Garbage collection](#garbage-collection)                                                                       |
+| A `NATIVE_DOM_REALM_ENVIRONMENT` warning     | [happy-dom or jsdom files in realmPool()](#happy-dom-or-jsdom-files-in-realmpool)                               |
 
 ## Telling a change from noise
 
@@ -121,6 +122,18 @@ A Jest worker runs many files in one process, and so does `isolate: false`. A te
 ## Garbage collection
 
 In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time grows with the objects that survive, not with garbage, so cutting short-lived allocation doesn't lower GC time. What helps is allocating less that lives ([Garbage collection](design/performance.md#garbage-collection)). For a suite whose CPU profile shows heavy GC while files start, try a [larger young generation](#young-generation).
+
+## happy-dom or jsdom files in realmPool()
+
+`realmPool()` runs a file that selects happy-dom or jsdom, by a `@vitest-environment` comment or by the project's environment, in a VM realm like any other, with the caveats those environments have on Vitest's `vmThreads` and `vmForks`: a value they create, such as a `Blob`'s `ArrayBuffer` or a `structuredClone` copy, can fail `instanceof` or a constructor check. At the end of a run with any such file, it prints one Node warning with code `NATIVE_DOM_REALM_ENVIRONMENT`:
+
+```text
+(node:12345) [NATIVE_DOM_REALM_ENVIRONMENT] Warning: realmPool() ran 2 test files that select the happy-dom or jsdom environment in a VM realm, where values such as ArrayBuffers and structuredClone copies can fail instanceof and constructor checks, as on Vitest's vmThreads and vmForks. If one fails, give it native-dom's environment (remove its @vitest-environment comment, or change the project's environment), or run it in a project with a non-realm pool such as "forks":
+  src/upload.test.ts
+  src/editor.test.ts
+```
+
+Paths are relative to the project root. It lists the first ten files, then `and N more`. The warning doesn't mean a file failed. If one of the listed files fails only under `realmPool()`, give it native-dom's environment, or move it to a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT`. Why `realmPool()` keeps these files in a realm: [Other DOM environments](design/realm-mode.md#other-dom-environments).
 
 ## Performance tuning
 
