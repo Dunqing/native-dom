@@ -137,9 +137,11 @@ Start with the symptom you measured. Change one setting at a time and [compare m
 
 **Forks.** Check `node --v8-options` before using V8 flags. For a trial with `realmPool()`, run `pnpm exec vitest run --execArgv=--retain-maps-for-n-gc=0`. For an inline project, append the flag to its `test.execArgv`. Use the map retention and heap growth flags only with forked workers. Node rejects them in `NODE_OPTIONS` and in worker threads' `execArgv`.
 
+**Worker crashes on Node 24.** If a worker exits with `SIGSEGV` and the crash stack includes `ClearStaleLeftTrimmedPointerVisitor` and `BaselineOutOfLinePrologue`, upgrade to Node 24.22.0 or later for the [V8 fix](https://github.com/nodejs/node/pull/65753).
+
 **Heap growth.** A value of 60 requests a growth factor of 1.6 and sets no memory limit. On Directus, peak PSS fell 9.2% in one pair and rose 0.3% when the order reversed. All four runs had the same 30 failures and four unhandled rejections (`2e6b17e6b`).
 
-With `--maxWorkers=8`, the effect of `--heap-growing-percent=60` varied by suite. The table shows median paired changes from V8's default across four alternating pairs per suite after warmup (release build `a3a93b09`, Node 26.15.0, Apple M4 Max, 64 GiB). Test outcomes matched in every pair. Peak RSS sums the coordinator and its descendants, sampled every 25 ms, and can count shared pages more than once.
+The table shows median changes with `--heap-growing-percent=60` versus V8's default at `--maxWorkers=8`. Each suite ran four alternating pairs after warmup on release build `a3a93b09` (Apple M4 Max, 64 GiB). Preact, VueUse and Directus used Node 26.15.0. React Query and Solid Query used Node 24.22.1. Test outcomes matched in every pair. Peak RSS sums the coordinator and its descendants, sampled every 25 ms, and can count shared pages more than once.
 
 | Suite               | Peak RSS | CPU time | Wall time |
 | ------------------- | -------: | -------: | --------: |
