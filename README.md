@@ -105,7 +105,7 @@ In the [daily benchmark run](docs/benchmarks.md#node-mode-real-world-suites) on 
 
 The [benchmark dashboard](https://monitor-native-dom.void.app/) shows every run of [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), which times native-dom's `main` against happy-dom, jsdom and Chromium every day.
 
-In the same run, switching native-dom to `realmPool()` reduced median wall time and raised peak memory in all 10 Vitest suites with valid runs on both pools.
+In the same run, switching native-dom to `realmPool()` reduced median wall time in all 10 Vitest suites with valid runs on both pools and raised peak memory in 9.
 
 [Preact's browser tests](docs/benchmarks.md#browser-mode-vs-chromium) show the trade-off. At `198161fc4`, the same 1,486 tests took 9.84 s in Chromium, 14.08 s on native-dom with isolated threads and 7.78 s with managed forks. Peak memory was 1,067 MB, 658 MB and 1,198 MB respectively.
 

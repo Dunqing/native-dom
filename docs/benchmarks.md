@@ -1,32 +1,32 @@
 # Benchmarks
 
 - [Node mode](#node-mode-real-world-suites). In the daily run on 2026-12-15, with each project's worker settings, happy-dom took a median 1.25× as long as native-dom across 12 valid comparisons and jsdom 1.59× across 12. The [dashboard](https://monitor-native-dom.void.app/) has current numbers for each project.
-- [Worker reuse](#realm-mode). In the same run, all 10 Vitest suites with valid results for both native-dom pools finished sooner with `realmPool()`, and all used more peak memory.
+- [Worker reuse](#realm-mode). In the same run, all 10 Vitest suites with valid results for both native-dom pools finished sooner with `realmPool()`, and all but one used more peak memory.
 - [Browser mode](#browser-mode-vs-chromium). The choice of pool reversed the Preact result. Isolated threads used less memory than Chromium but took longer. Managed forks, which turn off per-file isolation, finished sooner on all four projects, with more memory than Chromium on Preact and Umbraco.UI and less on Bootstrap and VueUse.
 
 ## How we measure
 
-The Node mode summary comes from the daily run on 2026-12-15. The other tables come from an earlier [full run](https://github.com/Dunqing/monitor-native-dom/actions/runs/49318076056), which used native-dom `eba6ce61c`. A [targeted rerun](https://github.com/Dunqing/monitor-native-dom/actions/runs/49333323119) used `198161fc4` after fixes to the benchmark harness. Both used release builds on Linux GitHub Actions runners with Node 26.13.1. Compare columns within a row. Each project ran on its own runner.
+The Node mode summary comes from the daily run on 2026-12-15. The browser-mode table and the own-cost and target figures come from an earlier [full run](https://github.com/Dunqing/monitor-native-dom/actions/runs/49318076056), which used native-dom `eba6ce61c`. A [targeted rerun](https://github.com/Dunqing/monitor-native-dom/actions/runs/49333323119) used `198161fc4` after fixes to the benchmark harness. Both used release builds on Linux GitHub Actions runners with Node 26.13.1. Compare columns within a row. Each project ran on its own runner.
 
-The [archived results](https://github.com/Dunqing/monitor-native-dom/blob/fe59da95abd9a90ad481909bcdc170c98e9e4272/results.json) include failed comparisons and the reasons for excluding them. Of 93 comparisons across 30 entries in the full run, 43 qualified (21 on the original Node worker settings, 20 with managed forks and two against Chromium). A pair needs complete, passing runs on the same workload. Vitest checks test identities and outcomes. Jest checks counts. One reference can fail while another qualifies. A dash means no valid comparison was available. The comparisons left out include some where native-dom was slower: in the full run happy-dom finished Ariakit, Lexical and Svelte sooner or in about the same time, and the daily run on `main` on Dec 15 shows the same for those three. See the [dashboard](https://monitor-native-dom.void.app/) for other runs, including the daily run on `main`, and monitor-native-dom's [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) for local measurements.
+The [archived results](https://github.com/Dunqing/monitor-native-dom/blob/fe59da95abd9a90ad481909bcdc170c98e9e4272/results.json) include failed comparisons and the reasons for excluding them. Of 93 comparisons across 30 entries in the full run, 43 qualified (21 on the original Node worker settings, 20 with managed forks and two against Chromium). A pair needs complete, passing runs on the same workload. Vitest checks test identities and outcomes. Jest checks counts. One reference can fail while another qualifies. The comparisons left out include some where native-dom was slower: in the full run happy-dom finished Ariakit, Lexical and Svelte sooner or in about the same time, and the daily run on `main` on Dec 15 shows the same for those three. See the [dashboard](https://monitor-native-dom.void.app/) for other runs, including the daily run on `main`, and monitor-native-dom's [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) for local measurements.
 
-The Node 26 tables show **median wall time / median peak memory** for each configuration. Peak memory sums proportional set size (PSS) across the process tree, including Chromium's processes. For the rows shown, the harness warmed each configuration once and rotated the order of timed runs. A second install of the same native-dom build estimates variation on the project pool or browser `threads`. There is no separate A/A control for managed forks. Treat small differences as inconclusive.
+The browser-mode table shows **median wall time / median peak memory** for each configuration. Peak memory sums proportional set size (PSS) across the process tree, including Chromium's processes. For the rows shown, the harness warmed each configuration once and rotated the order of timed runs. A second install of the same native-dom build estimates variation on the project pool or browser `threads`. There is no separate A/A control for managed forks. Treat small differences as inconclusive.
 
 ## Node mode: real-world suites
 
-The [benchmark dashboard](https://monitor-native-dom.void.app/) has the per-project numbers. monitor-native-dom runs the real-world suites on native-dom's `main` every day, so check it for current results.
+The [benchmark dashboard](https://monitor-native-dom.void.app/) has the per-project numbers. monitor-native-dom runs the real-world suites on native-dom's `main` every day, so check it for current results. The dashboard leads with native-dom on `realmPool()` against happy-dom and jsdom with isolation off, so its headline figures differ from the project-pool figures below.
 
-The [daily run on 2026-12-15](https://github.com/Dunqing/monitor-native-dom/actions/runs/49435621420) used native-dom `a3a93b0` and Node 26.13.1. With each project's own worker settings:
+The [daily run on 2026-12-15](https://github.com/Dunqing/monitor-native-dom/actions/runs/49435621420) used native-dom `a3a93b0` and Node 26.13.1, and 22 of its 23 suites reported (n8n didn't). With each project's own worker settings:
 
 - happy-dom took a median 1.25× as long as native-dom (1.01-1.62×) across 12 valid comparisons.
 - jsdom took a median 1.59× as long (1.05-2.19×) across 12.
-- Of the 10 Vitest suites with valid runs on both native-dom pools, all finished sooner with `realmPool()` and all used more peak memory. VueUse went from 21.58 s to 7.61 s, and its peak PSS rose from 518 MB to 1,545 MB.
+- Of the 10 Vitest suites with valid runs on both native-dom pools, all finished sooner with `realmPool()`. All but TanStack Lit Query, which stayed about the same, used more peak memory. VueUse went from 21.58 s to 7.61 s, and its peak PSS rose from 518 MB to 1,545 MB.
 
 Comparisons that failed the workload or run checks are left out of these figures. They include Ariakit, Lexical and Svelte, where happy-dom finished sooner or in about the same time. [Compare both pools on your suite](agents.md#compare-vitest-worker-pools) before choosing one.
 
 ## Earlier case studies
 
-The following studies used different release builds and runners. Pass counts sometimes differed between environments. These timings are excluded from the Node 26 tables. Vue core used Node 22, Supabase Studio Node 26.15.0 and VS Code Node 24.22.3, each on four cores.
+The following studies used different release builds and runners. Pass counts sometimes differed between environments. These timings are excluded from the Node 26 results above and below. Vue core used Node 22, Supabase Studio Node 26.15.0 and VS Code Node 24.22.3, each on four cores.
 
 ### VS Code browser tests
 

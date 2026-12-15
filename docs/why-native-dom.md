@@ -36,7 +36,7 @@ The runtime reuses [compiled code](design/performance.md#code-caching) and share
 
 In the [Node benchmarks](benchmarks.md#node-mode-real-world-suites), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long with the same worker settings, across 12 valid comparisons each. These come from the daily run on 2026-12-15, on Linux with Node 26.13.1 and native-dom `a3a93b0`. The [benchmark dashboard](https://monitor-native-dom.void.app/) has current numbers for each project.
 
-If [loading modules](benchmarks.md#where-the-time-goes) takes most of the run, try reusing workers. In the same run, switching native-dom to [`realmPool()`](getting-started.md#realm-mode) reduced median wall time and increased peak memory in all 10 Vitest suites with valid runs on both pools. VueUse went from 21.58 s to 7.61 s, while peak memory rose from 518 MB to 1,545 MB.
+If [loading modules](benchmarks.md#where-the-time-goes) takes most of the run, try reusing workers. In the same run, switching native-dom to [`realmPool()`](getting-started.md#realm-mode) reduced median wall time in all 10 Vitest suites with valid runs on both pools and increased peak memory in 9. VueUse went from 21.58 s to 7.61 s, while peak memory rose from 518 MB to 1,545 MB.
 
 Both `nativeDom()` and `nativeDomBrowser()` select `realmPool()` unless you set a pool. Each DOM file gets a fresh window and JavaScript context, but files in a worker share `process.env`. Use `pool: "forks"` with `isolate: true` for a fresh process per file. [Compare both pools](agents.md#compare-vitest-worker-pools) on the same tests and check peak memory against your CI limit.
 
