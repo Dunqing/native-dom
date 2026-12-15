@@ -1,0 +1,10 @@
+{
+  "task": "t662",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "27d9d67",
+  "gate": "docs-only gate passed: pnpm -w fmt (clean), pnpm -w docs:links (526 links, none broken)",
+  "summary": "docs/diagnostics.md gains a 'happy-dom or jsdom files in realmPool()' section (trigger, example message from otherDomWarning at 3cded53, first ten then 'and N more', what to do, how to hide it, link to realm-mode.md#other-dom-environments) and a 'Where to start' table row. realm-mode.md untouched.",
+  "gotchas": "The worker session had no dotfiles profile; a PreToolUse hook blocked the commit until it was attached and installed.",
+  "wip_branch": null
+}
