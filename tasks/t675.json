@@ -1,0 +1,21 @@
+{
+  "id": "t675",
+  "title": "CI back on: docs and a green first run",
+  "depends_on": [],
+  "files": [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    ".github/workflows/",
+    "consumer test fixture"
+  ],
+  "brief": "The user's request (decisions.md 2026-12-15 ~17:35 UTC): \"we can turn all ci now\". The coordinator already enabled CI (ci.yml, id 274704375) and CodSpeed (codspeed.yml, id 274704376) via the REST API; both are active. Goal: the docs match, and the first CI run is green or each failure explained.\n(a) Update the docs that say CI is switched off: AGENTS.md (Gate section ~line 11 \"since CI is switched off for now, nothing else runs it\", and the Performance section's \"Once CI is switched on again\"), CONTRIBUTING.md (~143, ~245, ~264-265 table rows), the comment in .github/workflows/setup-budget.yml (~26), and any other mention (`git grep -n -i \"switched off\\|CI is disabled\"`). Keep the docs' style. Docs-only gate: `pnpm -w fmt` and `pnpm -w docs:links` (vp install first). Push to main.\n(b) The push triggers CI: watch the CI and CodSpeed runs on that commit through `gh api` (runs and jobs; read failing job logs with capped grep). Known risk: `test:consumer` has failed on every commit today with npm ETARGET for @babel/helpers@^7.29.20, so the workspace job may be red: find the cause (a lockfile/version pin in the consumer test fixture under tests/ or packages/, or a registry issue) and fix it if it is in this repo. CodSpeed may need a token or settings: if it fails for a missing secret, don't work around it; report it as blocked with the exact error. The measurement screen now runs on pushes and fails on a counter changed by more than 2%: if it fails, report which counter and which commit.\n(c) Done: docs landed, every CI job green on main or each failure explained with a plan. Gate per AGENTS.md (docs-only for (a); full gate for any code fix, then /code-review medium). Files: AGENTS.md, CONTRIBUTING.md, .github/workflows/, the consumer test fixture; nothing in packages/runtime or packages/native-core.\n\nWorker setup (board.json worker_setup): create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Your first step, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

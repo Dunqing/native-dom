@@ -902,3 +902,6 @@ The user said: "fix it?", after the coordinator explained that native-dom bugs s
 
 ## 2026-12-15 ~17:30 UTC (user): layout on vs off measurement
 The user said: "go ahead." It answers the coordinator's question "Should I queue the layout-on measurement?": measure every monitor-native-dom real-world suite with NATIVE_DOM_LAYOUT=0 vs =1 on native-dom main, release binding; measurement only, no default change (docs/design/architecture.md "Layout", cc8a07c). Queued as t674, with the stale n8n requestIdleCallback entry check as a side item.
+
+## 2026-12-15 ~17:35 UTC (user): turn all CI on
+The user said: "we can turn all ci now". The coordinator enabled both disabled workflows via the REST API at ~17:35 UTC: CI (.github/workflows/ci.yml, id 274704375) and CodSpeed (codspeed.yml, id 274704376) are now active; the others were already active. Queued as t675 (docs that say CI is off, and a green first run).
