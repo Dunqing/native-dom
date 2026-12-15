@@ -34,6 +34,9 @@ let hoveredChain: Element[] = [];
 let position: Point | null = null;
 // The pointerdown target, for the click.
 let pressedTarget: Element | null = null;
+// The last press's target, which keeps it after the release: Chromium's mouse press node,
+// where keyboard scrolling starts when nothing is focused.
+let lastPressTarget: Element | null = null;
 // The mouse pointer's capture target as of its last event.
 let captureTarget: Element | null = null;
 let buttonsDown = 0;
@@ -67,10 +70,16 @@ export function resetPointer() {
   clearHover();
   position = null;
   pressedTarget = null;
+  lastPressTarget = null;
   captureTarget = null;
   buttonsDown = 0;
   mouseHeldBack = false;
   modifierState = {};
+}
+
+/** The last press's target, kept after its release (Chromium's mouse press node). */
+export function lastPressNode(): Element | null {
+  return lastPressTarget;
 }
 
 /** The modifier keys held during the next events. */
@@ -506,6 +515,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   ({ target, point } = pressTarget(target, point));
   buttonsDown |= buttonBit(button);
   pressedTarget = target;
+  lastPressTarget = target;
   const chain = ancestors(target);
   // The press makes the target's chain :active before pointerdown, as in Chromium.
   userInputHook()?.({ type: "pointerActive", target });

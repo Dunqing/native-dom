@@ -5,7 +5,7 @@
 // Chromium's events: input and change (a number field fires a cancelable beforeinput
 // first), search for Escape.
 
-import { dispatchInput, userClick } from "./pointer.js";
+import { ancestors, dispatchInput, lastPressNode, userClick } from "./pointer.js";
 
 const w = globalThis as any;
 const HTML = "http://www.w3.org/1999/xhtml";
@@ -70,6 +70,76 @@ export function escapeDefault(target: Element): void {
   input.value = "";
   fire(input, "input");
   fire(input, "search");
+}
+
+// Chromium's keyboard scroll steps (ScrollableArea): a line is 40px, a page 87.5% of the
+// scroller's visible size, truncated to whole pixels.
+const LINE_STEP = 40;
+const PAGE_FRACTION = 0.875;
+
+/**
+ * The scroll a navigation key with no modifiers makes outside text controls and editing
+ * hosts, as Chromium's ScrollManager::LogicalScroll: from the focused element, or with
+ * none (`target` is the body) the last press's target, it scrolls the first scroll
+ * container up the chain that can still move that way, or else the viewport. Arrows
+ * move a line, PageUp and PageDown a page, Home and End to the start and end. The scroll
+ * is instant: Chromium animates it.
+ */
+export function keyboardScroll(target: Element, key: string): void {
+  const doc = target.ownerDocument;
+  const view = doc?.defaultView;
+  if (!doc || !view) return;
+  const focused = target !== doc.body && target !== doc.documentElement ? target : null;
+  const pressed = lastPressNode();
+  const start = focused ?? (pressed?.isConnected && pressed.ownerDocument === doc ? pressed : null);
+  const vertical = key !== "ArrowLeft" && key !== "ArrowRight";
+  const forward =
+    key === "ArrowDown" || key === "ArrowRight" || key === "PageDown" || key === "End";
+  const root = doc.scrollingElement ?? doc.documentElement;
+  const overflowOf = (element: Element) => {
+    const style = view.getComputedStyle(element);
+    return vertical ? style.overflowY : style.overflowX;
+  };
+  // The body's overflow goes to the viewport when the root's is visible (CSS Overflow),
+  // and then the body isn't a scroll container of its own.
+  const rootOverflow = overflowOf(doc.documentElement);
+  const bodyPropagates = rootOverflow === "visible" && doc.body?.localName === "body";
+  const viewportOverflow = bodyPropagates ? overflowOf(doc.body) : rootOverflow;
+  const scrollers = start
+    ? ancestors(start).filter((e) => e !== root && !(bodyPropagates && e === doc.body))
+    : [];
+  for (const scroller of [...scrollers, root]) {
+    if (!scroller) continue;
+    const isRoot = scroller === root;
+    const overflow = isRoot ? viewportOverflow : overflowOf(scroller);
+    const scrollable = isRoot
+      ? overflow !== "hidden" && overflow !== "clip"
+      : overflow === "auto" || overflow === "scroll";
+    if (!scrollable) continue;
+    const visible = vertical
+      ? isRoot
+        ? view.innerHeight
+        : scroller.clientHeight
+      : isRoot
+        ? view.innerWidth
+        : scroller.clientWidth;
+    const extent = vertical ? scroller.scrollHeight : scroller.scrollWidth;
+    const position = vertical ? scroller.scrollTop : scroller.scrollLeft;
+    const max = Math.max(extent - visible, 0);
+    if (forward ? position >= max : position <= 0) continue;
+    let next: number;
+    if (key === "Home" || key === "End") next = forward ? max : 0;
+    else {
+      const step = key.startsWith("Page")
+        ? Math.max(Math.trunc(visible * PAGE_FRACTION), 1)
+        : LINE_STEP;
+      next = position + (forward ? step : -step);
+    }
+    const options = vertical ? { top: next } : { left: next };
+    if (isRoot) view.scrollTo({ ...options, behavior: "instant" });
+    else scroller.scrollTo({ ...options, behavior: "instant" });
+    return;
+  }
 }
 
 /**

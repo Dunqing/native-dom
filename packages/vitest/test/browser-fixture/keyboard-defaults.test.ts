@@ -216,3 +216,46 @@ test("Space clicks a button or checkbox with a modifier held", async () => {
   expect([log, $("c").checked]).toEqual([["b:click", "b:click", "b:click", "b:click"], true]);
 });
 
+// Chromium 158 (Playwright, a 100px scroller over a 2000px page, after a click in it):
+// [40, 0], [127, 0], [900, 0], [900, 40], [0, 40]. Nothing is focused, so the keys scroll
+// from the pressed node, and a scroller at its end hands the scroll to the viewport.
+test("arrows, PageDown, End and Home scroll the scroller last pressed", async () => {
+  setUp(
+    `<div id=s style="height:100px;width:200px;overflow:auto"><div id=in style="height:1000px">x</div></div><div style="height:2000px">tall</div>`
+  );
+  document.documentElement.scrollTop = 0;
+  await userEvent.click($("in"), { position: { x: 50, y: 50 } });
+  const positions: number[][] = [];
+  for (const key of ["ArrowDown", "PageDown", "End", "ArrowDown", "Home"]) {
+    await press(key);
+    positions.push([$("s").scrollTop, window.scrollY]);
+  }
+  window.scrollTo(0, 0);
+  expect(positions).toEqual([
+    [40, 0],
+    [127, 0],
+    [900, 0],
+    [900, 40],
+    [0, 40]
+  ]);
+});
+
+// Chromium 158: [0, 0]. A body with overflow: hidden locks the viewport (its overflow
+// goes to the viewport), and keys in an email field stay there.
+test("keys don't scroll a locked viewport or out of a text field", async () => {
+  setUp(
+    `<div id=d style="height:100px">x</div><input id=e type=email value=foo><div style="height:3000px"></div>`
+  );
+  window.scrollTo(0, 0);
+  document.body.style.overflow = "hidden";
+  await userEvent.click($("d"), { position: { x: 5, y: 5 } });
+  await press("PageDown");
+  const locked = window.scrollY;
+  document.body.style.overflow = "";
+  $("e").focus();
+  await press("ArrowDown");
+  await press("End");
+  const fromField = window.scrollY;
+  window.scrollTo(0, 0);
+  expect([locked, fromField]).toEqual([0, 0]);
+});

@@ -6,7 +6,7 @@
 // Chromium 158; see docs/design/editing.md.
 
 import { microtaskCheckpoint, nextTask } from "../commands/support.js";
-import { controlKeyDefault, escapeDefault } from "./key-defaults.js";
+import { controlKeyDefault, escapeDefault, keyboardScroll } from "./key-defaults.js";
 import { controlOrMeta, dispatchInput, userClick, userInputHook } from "./pointer.js";
 
 // nextTask uses Node's own setImmediate, taken when the eagerly loaded support.ts loads, before a
@@ -270,6 +270,17 @@ function isEditable(element: Element): boolean {
   );
 }
 
+// Inputs that aren't button-like but have no text either: navigation keys scroll past them.
+const NON_TEXT_INPUT_TYPES = new Set(["file", "color", "range", "hidden"]);
+
+/** A field that takes navigation keys for its caret: editable, but not file or color. */
+function isTextField(element: Element): boolean {
+  return (
+    isEditable(element) &&
+    !(isHtml(element, "input") && NON_TEXT_INPUT_TYPES.has((element as any).type))
+  );
+}
+
 /**
  * Enter in a form field: the form's default button gets a click (which submits), or with
  * none, a form with at most one field that blocks implicit submission submits.
@@ -445,7 +456,9 @@ export class Keyboard {
     }
     if (NAVIGATION_KEYS.has(key) && !other) {
       if (controlKeyDefault(target, key, held)) return true;
-      this.#hooks.moveCaret(target, key, held.has("Shift"), control);
+      // Text fields without the selection API (email, number, date) keep the keys too.
+      const moved = this.#hooks.moveCaret(target, key, held.has("Shift"), control);
+      if (!moved && !isTextField(target) && held.size === 0) keyboardScroll(target, key);
       return true;
     }
     if (key === "Escape" && held.size === 0) escapeDefault(target);
