@@ -39,7 +39,7 @@ Totals differ between the DOMs because a file's subtest count is the union of th
 
 ### happy-dom's own tests
 
-happy-dom's upstream tests (happy-dom `cd6f87f`, 21 areas, 211 files) run against native-dom through a shim. At `05898d8`, 5,069 of 5,463 tests pass, with 0 unexpected failures. The 394 expected failures are 388 deliberate differences, where native-dom follows Chromium and happy-dom doesn't, and 6 known native-dom gaps. A change to runtime DOM APIs lands only with 0 unexpected failures here and in WPT.
+happy-dom's upstream tests (happy-dom `cd6f87f`, 21 areas, 211 files) run against native-dom through a shim. At `943376a`, 5,066 of 5,463 tests pass, with 0 unexpected failures. The 397 expected failures are 395 deliberate differences, where native-dom follows Chromium and happy-dom doesn't, and 2 known gaps, both upstream tests that leave a `rejects` assertion unawaited. A change to runtime DOM APIs lands only with 0 unexpected failures here and in WPT.
 
 ## Differences from Chromium
 

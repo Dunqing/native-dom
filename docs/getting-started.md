@@ -100,7 +100,7 @@ Set `layout: true` in the environment options, `register()` or `new Window()` wh
 
 A realm is a fresh JavaScript context with its own globals, modules and window. A worker can run many native-dom files, each in its own realm, and reuse compiled code between them.
 
-- **With `nativeDom()` or `nativeDomBrowser()`**, the plugins select `realmPool()` unless you set a pool. It restarts workers as memory grows. In ordinary Vitest projects, `realmPool()` gives files marked `// @vitest-environment node` a fresh process even with `isolate: false`. [Browser projects](migration.md#from-vitest-browser-mode) ignore that comment.
+- **With `nativeDom()` or `nativeDomBrowser()`**, the plugins select `realmPool()` unless you set a pool. It restarts workers as memory grows, and unless you set `maxWorkers` it runs no more workers than the machine's performance cores ([Worker count](design/realm-mode.md#worker-count)). In ordinary Vitest projects, `realmPool()` gives files marked `// @vitest-environment node` a fresh process even with `isolate: false`. [Browser projects](migration.md#from-vitest-browser-mode) ignore that comment.
 - **With just `environment: "native-dom"`**, Vitest keeps its default pool, `forks`. To use Vitest's own VM pools, set `test.pool` to `"vmThreads"` or `"vmForks"`.
 
 Reusing workers can help when small files spend most of their time loading modules. It can also increase [peak memory](benchmarks.md#realm-mode). Two isolation differences matter when migrating a suite.
