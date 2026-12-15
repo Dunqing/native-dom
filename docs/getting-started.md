@@ -50,7 +50,7 @@ export default defineConfig({
 
 An unknown or misspelled option throws a `TypeError` that names the closest one.
 
-The optional [`nativeDom()` plugin](../packages/vitest/README.md) enables [realm mode](#realm-mode) when you haven't chosen a pool. Its [`youngGeneration` option](../packages/vitest/README.md#young-generation) trades memory for less garbage collection during startup.
+The optional [`nativeDom()` plugin](../packages/vitest/README.md) enables [realm mode](#realm-mode) when you haven't chosen a pool. For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
 
 ## Jest
 

@@ -286,7 +286,14 @@ These should work, so report a failure as a bug and move the test to Chromium me
 
 ## Speed settings
 
-- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`251ebfe`). Details: [README](../packages/vitest/README.md#young-generation).
+- A larger young generation helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`f093fc7`). 0.0.11 removed `nativeDom({ youngGeneration: true })`; set the flags in `test.execArgv` instead, which `realmPool()` and forks pass to their workers ([thread pools and projects](diagnostics.md#young-generation)):
+
+  ```ts
+  test: {
+    execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"];
+  }
+  ```
+
 - In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer. Don't turn it on for `environment: "native-dom"`, where it can load a library twice.
 - Vitest's default of one worker fewer than your CPU count can leave a core idle: on 4 vCPUs, `--maxWorkers=4` can shorten browser-mode wall time.
 - `NODE_COMPILE_CACHE` set to a persistent directory can lower browser-mode CPU on Node 22. On Node 22 and 24 a V8 bug can miscompile classes with many private names loaded from the cache ("Code caching" in [`docs/design/performance.md`](design/performance.md)).
@@ -300,7 +307,7 @@ These should work, so report a failure as a bug and move the test to Chromium me
 Run the original suite and the migrated suite with their respective configs and file overrides. Warm both module caches, then alternate runs with the same filters and worker count. Compare the median wall times only if the same tests pass on both sides. See [how to record and compare runs](agents.md#record-the-baseline).
 
 1. Check whether a library now takes a slower browser path ([Ariakit](#ariakit)).
-2. Outside browser mode, try `youngGeneration` if profiles show heavy GC at file start.
+2. Outside browser mode, try a [larger young generation](diagnostics.md#young-generation) if profiles show heavy GC at file start.
 3. If worker startup dominates, [compare pools](agents.md#compare-vitest-worker-pools). In [Preact's browser tests](benchmarks.md#browser-mode-vs-chromium), isolated threads took longer than Chromium. Managed forks finished sooner but used more peak memory.
 4. Otherwise open an [issue](https://github.com/Dunqing/native-dom/issues) with the median wall times of both sides, the versions, the file count, and the output of `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`.
 

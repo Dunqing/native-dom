@@ -27,27 +27,7 @@ Each test file gets a new `Window` from `@native-dom/runtime`, whose members are
 
 ## Young generation
 
-Vitest starts each test file's worker with V8's default 1 MB young generation, so module loading causes many scavenges. For a suite whose CPU profiles show heavy garbage collection while files start, opt in with `nativeDom({ youngGeneration: true })` to start workers with `--min-semi-space-size=32 --max-semi-space-size=64`:
-
-```ts
-// vitest.config.ts
-import { defineConfig } from "vitest/config";
-import { nativeDom } from "@native-dom/vitest/config";
-
-export default defineConfig({
-  plugins: [nativeDom({ youngGeneration: true })],
-  test: {
-    environment: "native-dom"
-  }
-});
-```
-
-In forked workers it cut garbage collection by about 32% on Nuxt UI's suite, for about 90-130 MB more peak heap per worker. In browser mode it added about a quarter to Vuetify's peak memory without changing wall time. Other measurements are in [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning).
-
-- `forks` and `vmForks`: the plugin appends the flags to `test.execArgv`, at the root and in each inline project, skipping any flag you already set there or a project inherits. Projects listed by file or glob don't see the root's plugins, so add `nativeDom({ youngGeneration: true })` to their own configs.
-- `threads` and `vmThreads`: Node refuses V8 flags in a worker thread's `execArgv`, so the plugin sets them in Vitest's main process, whose flags new threads read. Flags Node itself was started with win.
-
-It's off by default because the flags apply to the whole process and spend memory to save GC time, which is the suite's call. It is a plugin because Vitest gives an environment no say over how its workers start. `@native-dom/vitest/config` doesn't load the runtime.
+For a suite whose CPU profiles show heavy garbage collection while files start, a larger young generation (`--min-semi-space-size=32 --max-semi-space-size=64`) cut GC time by about 32% on Nuxt UI, for about 90-130 MB more peak heap per worker. These are V8 flags for the whole worker process, so set them yourself in `test.execArgv`; `realmPool()` passes them to its workers. [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#young-generation) has the snippets for forks, inline projects and thread pools, and the measurements.
 
 ## Layout
 
@@ -302,7 +282,7 @@ export default defineConfig({
 });
 ```
 
-With `test.projects`, put the plugin in the browser project's own `plugins`, because Vitest doesn't give projects the root config's plugins. It doesn't size the young generation (see [Young generation](#young-generation)).
+With `test.projects`, put the plugin in the browser project's own `plugins`, because Vitest doesn't give projects the root config's plugins. It sets no V8 flags (see [Young generation](#young-generation)).
 
 The plugin sets:
 

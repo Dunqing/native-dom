@@ -115,7 +115,7 @@ packages/native-core/src/
 packages/vitest/src/
   index.ts, config.ts  the environment entry and nativeDom()
   reset.ts, internal.ts
-  node/                the environment, file reset, realm mode, young-generation flags
+  node/                the environment, file reset, realm mode
   browser/             nativeDomBrowser(), realmPool(), the command table (commands.ts and
                        commands/), input/ (pointer, touch, drag, keyboard, caret), fetch-ahead
 packages/jest-environment/src/index.ts

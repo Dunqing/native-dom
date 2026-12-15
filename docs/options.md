@@ -17,11 +17,7 @@ The Vitest and Jest environments, `register()` and `createWindowGlobals()` throw
 | `url`     | `http://localhost:3000` | The test document's URL. Assigning `location.href` later changes only the URL ([Navigation](migration.md#navigation)).                                                                                         |
 | `html`    | `<!DOCTYPE html>`       | The test document's markup. Without a doctype the document is in quirks mode, as in Chromium.                                                                                                                  |
 
-`nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
-
-| Option            | Default | Meaning                                                                                                                                                              |
-| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `youngGeneration` | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time. |
+`nativeDom()`, the Vitest plugin from `@native-dom/vitest/config`, takes no options. V8 flags such as the young-generation size go in `test.execArgv` ([Performance tuning](diagnostics.md#young-generation)).
 
 Set Vitest's `test.pool` to choose [worker isolation](getting-started.md#realm-mode). The environment alone keeps Vitest's default, `"forks"`. The plugins default to [`realmPool()`](../packages/vitest/README.md#managed-forks), exported by `@native-dom/vitest/config` and `@native-dom/vitest/browser`. Explicit choices such as `"forks"`, `"threads"`, `"vmThreads"` or `"vmForks"` take precedence.
 

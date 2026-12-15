@@ -59,7 +59,7 @@ It is documented, not recommended. Suites share module state across files, which
 
 ## What native-dom recommends
 
-- Young-generation sizing, as an opt-in for suites whose profiles show heavy startup GC: `nativeDom({ youngGeneration: true })` (`@native-dom/vitest/config`) sets `--min-semi-space-size=32 --max-semi-space-size=64` ([Garbage collection](performance.md#garbage-collection)). It cut GC time by about 32% on Nuxt UI but costs about 90-130 MB more peak heap per worker. How much memory to spend is the user's call, so it is off by default and the default leaves V8 alone (251ebfe). Only a plugin can set the flags. The environment can't, because V8 reads them only when an isolate starts, and `NODE_OPTIONS` refuses `--min-semi-space-size`.
+- Young-generation sizing, for suites whose profiles show heavy startup GC: `--min-semi-space-size=32 --max-semi-space-size=64` in `test.execArgv`, or through `v8.setFlagsFromString` in the config for thread pools ([Young generation](../diagnostics.md#young-generation)). It cut GC time by about 32% on Nuxt UI but costs about 90-130 MB more peak heap per worker. How much memory to spend is the user's call, so native-dom sets no V8 flags and has no option for them ([Garbage collection](performance.md#garbage-collection)).
 - `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own code doesn't hit the V8 bug.
 - Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49%.
 - Keep native-dom external: no `server.deps.inline` for it, which made VueUse 1.20x slower.
