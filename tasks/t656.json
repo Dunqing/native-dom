@@ -1,0 +1,19 @@
+{
+  "id": "t656",
+  "title": "Profile the runtime's own JS on real suites and cut the heaviest frames",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src",
+    "docs/design/performance.md"
+  ],
+  "brief": "From the user's decision (2026-12-15 14:02:43 UTC, quoted by the coordinator after checking t648's transcript): \"queue the runtime JS profiling task\". Context (t648, main a8341a6; research wip/perf-2-t648 b64e2f6): in monitor own-cost runs on main 946a5b0 (4-core container, Node 22, release binding), native-dom's own JS (domSelfCpu) is most of its DOM CPU (domCpu): react-hook-form 2.41 of 2.72 s (89%), radix-ui 3.18 of 4.35 s (73%). Native calls plus boundary overhead are the rest. Ariakit makes 6.08M native calls (top: getAttribute 1.55M, matchesSelectorCompiled 1.35M, setAttribute 833k, createElement 432k) but fails 3 timing-sensitive tests in a 4-core container, so its own-cost run stops.\n\nDo: with monitor-native-dom's harness (local only; sessions never dispatch monitor workflows; attach Dunqing/monitor-native-dom with add_repo push yourself, docs/harness.md), run `--own-cost --save-profiles=<dir>` on react-hook-form, radix-ui and 1-2 heavier suites that pass locally (ariakit if it can be made to pass, e.g. with fewer workers). Aggregate the self time of @native-dom/runtime frames per function across workers. Report the top frames with their share of domSelfCpu. Then fix the top few where the cause is clear, following docs/design/performance.md: screen first (`pnpm --filter @native-dom/bench screen`), then interleaved timing on a release binding, and keep a change only if it is a clear end-to-end win. Don't time while a gate or build runs in the container. Put the profile summary on wip/perf-2-t656, and record the decisions in docs/design/performance.md. If nothing is a clear win, land the profile summary as research with \"finding\": \"negative\" (research SHA on wip/perf-2-t656).\n\nFiles: packages/runtime/src (whichever hot paths the profile names), docs/design/performance.md. Other workers land in packages/runtime and packages/vitest: rebase on main before landing.\nGate: AGENTS.md gate, plus `pnpm -w compat:happy-dom:upstream` for runtime DOM API changes, then /code-review at medium per the worker brief. Fix tasks land on main themselves after the gate (decisions.md 2026-12-03 ~20:30).\nSetup notes: run setup-repo, then use node_modules/.bin since vp isn't on PATH. Harness install: `pnpm bench:real:install --native-dom=<checkout>` after `pnpm -w build`.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Attach Dunqing/dotfiles first (add_repo owner Dunqing, repo dotfiles, access push), run bash <checkout>/bare-script/install-agents.sh claude, register_repo_root.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
