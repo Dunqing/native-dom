@@ -1,0 +1,31 @@
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 34 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Vite module runner has been closed.
+ ❯ VitestModuleRunner.getModuleInformation ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1197:26
+ ❯ VitestModuleRunner.cachedModule ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1179:18
+ ❯ request ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1219:94
+ ❯ ../@n8n/design-system/src/components/N8nIcon/node-icons.ts:2:37
+      1| import type { NodeIconName } from './node-icon-names';
+      2| import NodeAgentDecisionResponse from './nodes/agent-decision-response…
+       |                                     ^
+      3| import NodeAgentDecisionTrigger from './nodes/agent-decision-trigger.s…
+      4| import NodeAggregate from './nodes/aggregate.svg';
+ ❯ VitestModuleEvaluator._runInlinedModule ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/module-evaluator.js:258:146
+ ❯ ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/module-evaluator.js:127:62
+ ❯ Traces.$ ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/traces.js:143:27
+ ❯ VitestModuleEvaluator.runInlinedModule ../../../node_modules/.pnpm/vitest@5.0.1_@opentelemetry+api@1.9.1_@types+node@20.19.41_@vitest+browser-playwright@5_87d3b1927217c7a3c0ed33da786bdf33/node_modules/vitest/dist/module-evaluator.js:127:21
+ ❯ VitestModuleRunner.directRequest ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1262:80
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/experiments/workflowPreviewsAboveAssistant/components/WorkflowPreviewsAboveAssistant.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Vite module runner has been closed.
+ ❯ VitestModuleRunner.getModuleInformation ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1197:26
+ ❯ VitestModuleRunner.cachedModule ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1179:18
+ ❯ request ../../../node_modules/.pnpm/vite@8.3.7_@types+node@20.19.41_esbuild@0.28.1_jiti@2.6.1_sass-embedded@1.98.0_sass@1.9_a396f54569ba8b64796ab19e15a84115/node_modules/vite/dist/node/module-runner.js:1219:94
+ ❯ ../@n8n/design-system/src/components/N8nIcon/node-icons.ts:2:37

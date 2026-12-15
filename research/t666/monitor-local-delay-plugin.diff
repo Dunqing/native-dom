@@ -1,0 +1,38 @@
+diff --git a/benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts b/benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts
+index 89f741c..c2c5551 100644
+--- a/benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts
++++ b/benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts
+@@ -109,10 +109,25 @@ const bundleSanitizeHtml: Plugin = {
+   }
+ };
+ 
++
++// t666 (local only, not for monitor main): delay node-icons.ts so Icon.vue's unawaited
++// import('./node-icons') outlasts the test file, as it does under part 2's CPU load.
++const t666Delay = Number(process.env.T666_DELAY_NODE_ICONS_MS ?? 0);
++const t666: Plugin = {
++  name: "t666-delay-node-icons",
++  enforce: "pre",
++  async load(id) {
++    if (t666Delay && /N8nIcon\/node-icons\.ts$/.test(id.split("?")[0])) {
++      await new Promise((resolve) => setTimeout(resolve, t666Delay));
++    }
++  }
++};
++const t666Base = { ...base, plugins: [...(base.plugins ?? []), t666] };
++
+ export default vmPool
+   ? {
+-      ...base,
+-      plugins: [...(base.plugins ?? []), dropSetupListener, bundleSanitizeHtml],
++      ...t666Base,
++      plugins: [...(t666Base.plugins ?? []), dropSetupListener, bundleSanitizeHtml],
+       test: {
+         ...base.test,
+         onUnhandledError(error: { type?: string; name?: string; message?: string }) {
+@@ -127,4 +142,4 @@ export default vmPool
+         }
+       }
+     }
+-  : base;
++  : t666Base;
