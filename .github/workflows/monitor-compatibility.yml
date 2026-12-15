@@ -1,13 +1,11 @@
 name: Monitor compatibility
 
-# Asks monitor-native-dom to run its Compatibility workflow on each push to main: every
+# Asks monitor-native-dom to run its Compatibility workflow on each pull request: every
 # real-world suite and browser-mode project once on native-dom, reporting pass counts.
-# CONTRIBUTING.md, "Compatibility on every push".
+# CONTRIBUTING.md, "Compatibility on pull requests".
 
 on:
-  push:
-    branches:
-      - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -24,8 +22,13 @@ jobs:
           # A fine-grained token with Dunqing/monitor-native-dom as its only repository and
           # Contents: Read and write, which a repository dispatch needs.
           GH_TOKEN: ${{ secrets.MONITOR_DISPATCH_TOKEN }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
+          if [ "$FORK" = true ]; then
+            echo "::notice::Pull requests from forks can't read MONITOR_DISPATCH_TOKEN, so monitor-native-dom was not asked to run Compatibility on $SHA."
+            exit 0
+          fi
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::MONITOR_DISPATCH_TOKEN is not set, so monitor-native-dom was not asked to run Compatibility on $SHA."
             exit 0
