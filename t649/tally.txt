@@ -1,0 +1,18 @@
+as    hd-vmThreads     runs=1 exit!=0=1 failing-tests-runs=0 | assistant: Error: Assertion failed (x3) in 1/1
+as    jsdom-vmThreads  runs=1 exit!=0=1 failing-tests-runs=0 | assistant: Error: Assertion failed (x3) in 1/1
+as    nd-realm         runs=1 exit!=0=0 failing-tests-runs=0 | none
+as    nd-vmForks       runs=1 exit!=0=1 failing-tests-runs=0 | assistant: ReferenceError: __INTLIFY_DROP_MESSAGE_COMPILER__ is not defined (x3) in 1/1
+as    nd-vmThreads     runs=1 exit!=0=0 failing-tests-runs=0 | none
+both  hd-forks         runs=2 exit!=0=0 failing-tests-runs=0 | none
+both  hd-vmThreads     runs=2 exit!=0=2 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 2/2; assistant: Error: Assertion failed (x3) in 2/2
+both  jsdom-forks      runs=1 exit!=0=0 failing-tests-runs=0 | none
+both  jsdom-vmThreads  runs=2 exit!=0=2 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 2/2; assistant: Error: Assertion failed (x3) in 2/2
+both  nd-forks         runs=2 exit!=0=0 failing-tests-runs=0 | none
+both  nd-realm         runs=2 exit!=0=2 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 2/2
+both  nd-vmForks       runs=2 exit!=0=2 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x1) in 1/2; CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/2; assistant: ReferenceError: __INTLIFY_DROP_MESSAGE_COMPILER__ is not defined (x3) in 1/2
+both  nd-vmThreads     runs=2 exit!=0=2 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x1) in 1/2; CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/2; assistant: ReferenceError: __INTLIFY_DROP_MESSAGE_COMPILER__ is not defined (x3) in 1/2
+ci    hd-vmThreads     runs=1 exit!=0=1 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/1
+ci    jsdom-vmThreads  runs=1 exit!=0=1 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/1
+ci    nd-realm         runs=1 exit!=0=1 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/1
+ci    nd-vmForks       runs=1 exit!=0=1 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/1
+ci    nd-vmThreads     runs=1 exit!=0=1 failing-tests-runs=0 | CredentialIcon: Error: Vite module runner has been closed. (x2) in 1/1
