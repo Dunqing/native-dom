@@ -53,6 +53,12 @@ export type {
 export type EventListenerCallback = ((event: Event) => void) | { handleEvent(event: Event): void };
 export type EventListenerOptions = boolean | AddEventListenerOptions;
 
+// Web IDL resolves the (dictionary or boolean) union to the dictionary for
+// every object, including a function passed as both Lit's handler and its options.
+function isListenerDictionary(options: EventListenerOptions): options is AddEventListenerOptions {
+  return (typeof options === "object" && options !== null) || typeof options === "function";
+}
+
 const eventDispatchingSymbol: unique symbol = Symbol.for("dispatching");
 const eventPropagationStoppedSymbol: unique symbol = Symbol.for("propagationStopped");
 const eventImmediatePropagationStoppedSymbol: unique symbol = Symbol.for(
@@ -1189,12 +1195,14 @@ export class EventTarget {
     let once = false;
     let passive: boolean | undefined;
     let signal: AbortSignal | undefined;
-    if (typeof options === "object" && options !== null) {
+    if (isListenerDictionary(options)) {
       capture = Boolean(options.capture);
       once = Boolean(options.once);
-      passive = options.passive === undefined ? undefined : Boolean(options.passive);
-      if (options.signal !== undefined) {
-        signal = listenerSignal(options.signal);
+      const passiveOption = options.passive;
+      passive = passiveOption === undefined ? undefined : Boolean(passiveOption);
+      const signalOption = options.signal;
+      if (signalOption !== undefined) {
+        signal = listenerSignal(signalOption);
       }
     } else {
       capture = Boolean(options);
@@ -1267,8 +1275,7 @@ export class EventTarget {
       return;
     }
     requireListenerObject(listener, "removeEventListener");
-    const capture =
-      typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
+    const capture = isListenerDictionary(options) ? Boolean(options.capture) : Boolean(options);
     if (!listener) {
       return;
     }

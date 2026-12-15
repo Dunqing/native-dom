@@ -160,6 +160,67 @@ it("ignores duplicate listeners on long lists, also after they shrink and grow",
   expect(calls).toBe(2);
 });
 
+it("bubbles through Lit's function-valued listener options and removes by capture", () => {
+  const window = new Window();
+  const parent = window.document.createElement("div");
+  const child = parent.appendChild(window.document.createElement("button"));
+  const phases: number[] = [];
+  const handler = (event: NativeEvent) => {
+    phases.push(event.eventPhase);
+    event.stopPropagation();
+  };
+  const listener = { handleEvent: handler };
+  const options = handler as AddEventListenerOptions;
+  parent.addEventListener("click", listener, options);
+  child.addEventListener("click", (event) => phases.push(event.eventPhase));
+  child.click();
+  expect(phases).toEqual([2, 3]);
+
+  parent.addEventListener("click", listener, true);
+  parent.removeEventListener("click", listener, options);
+  child.click();
+  expect(phases).toEqual([2, 3, 1]);
+});
+
+it("reads callable listener options once in dictionary order and only capture on removal", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const target = new window.EventTarget();
+  const reads: string[] = [];
+  const handler = Object.assign(() => {}, {
+    capture: true,
+    once: true,
+    passive: true,
+    signal: controller.signal
+  });
+  const options = new Proxy(handler, {
+    get(target, key) {
+      reads.push(String(key));
+      return Reflect.get(target, key);
+    }
+  });
+  let calls = 0;
+  const listener = (event: NativeEvent) => {
+    calls++;
+    event.preventDefault();
+  };
+  const fire = () => target.dispatchEvent(new NativeEvent("x", { cancelable: true }));
+  target.addEventListener("x", listener, options);
+  expect(reads).toEqual(["capture", "once", "passive", "signal"]);
+  expect(fire()).toBe(true);
+  fire();
+  expect(calls).toBe(1);
+  target.addEventListener("x", listener, options);
+  reads.length = 0;
+  target.removeEventListener("x", listener, options);
+  expect(reads).toEqual(["capture"]);
+  fire();
+  target.addEventListener("x", listener, options);
+  controller.abort();
+  fire();
+  expect(calls).toBe(1);
+});
+
 it("supports event phases, listener options, and composed paths", () => {
   const window = new Window();
   const parent = window.document.createElement("section");
