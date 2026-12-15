@@ -13,7 +13,7 @@
   "brief": "From the user's decision (2026-12-15 UTC): \"Raise to 60 s\", after t668 landed 0c07e94 with timeout=long files at 30 s and NodeList-static-length-getter-tampered-2 taking 27.0 s of 30 s. Supersedes the earlier \"Set to 30s\" for long files; ordinary files keep 10 s. Do: raise the long timeout to 60 s (wpt.yml --long-timeout and the local default, plus grace), update docs and the known gaps' 30 s notes (tests/compat/wpt/README.md, packages/bench/README.md, wpt.yml comment). Rebase note: t670 owns packages/bench/src/wpt/summary.ts; do not touch it, rebase onto its commits. Gate: bench tests plus the AGENTS.md gate for the touched paths. Land on main.",
   "model": null,
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaTikzzKvW6373XC5r",
   "attempts": 1,
   "wip_branch": null,
