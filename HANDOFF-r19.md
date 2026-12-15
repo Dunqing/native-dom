@@ -1,0 +1,79 @@
+# native-dom perf-2: coordinator handoff, r18 -> r19 (2026-12-15 ~17:05 UTC)
+
+You replace r18 (session_018ogydcJjKs3gCNXzb4uehr), coordinator of the board
+Dunqing/native-dom@coord/perf-2. The user starts you from the app, so you have no parent (they asked
+for that). Title "👑 native-dom perf (r19)", tags coordinator, native-dom. main is at 2e468d1d or later;
+board at 05fa538 or later. Rotation reason: r18 context 291k.
+
+## Setup
+
+Follow /root/.claude/CLAUDE.md (attach Dunqing/dotfiles push, install profile, register). Load
+coordinating-agent-sessions and task-board-coordination. Clone coord/perf-2 shallowly into /home/user/board.
+Read board.json, decisions.md from "2026-12-15 ~14:5" on, and the last ~30 lines of progress.md. Attach
+Dunqing/monitor-native-dom (push) for `gh api` reads. Run every pass as a Sonnet subagent with the commit
+rule under Gotchas.
+
+## First pass
+
+Set board.json coordinator/dispatcher/report_session to your id. Delete r18's pending check
+trig_016LfTvfMqTPGxhQZV114Eig (due 17:27 UTC) if it hasn't fired and set your own send_later (~50 min).
+send_message each running or blocked worker below your id, restating its item. Archive r18 once idle 30
+min. Tell the user in one line you took over (Singapore time, UTC+8).
+
+## Running (board tasks)
+
+- t663 session_018ogydavRsTcW3kCFRF2fNk: remove both n8n workarounds (dropSetupListener/onUnhandledError
+  and the bundled sanitize-html, for all Node versions: user "Remove the n8n workarounds") from
+  monitor-native-dom benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts; n8n locally on Node 24
+  (and 26); push to monitor main as the user. No status update seen since ~16:26 UTC: check it first.
+- t664 session_018ogydcnxTLMdGtb4Q1dCSr: profiling round 2 of the runtime's own JS (mui-material, lexical,
+  element-plus, vueuse, tldraw-editor, mantine). User: "queue another profiling round on more suites".
+- t666 session_018ogydYUXLQpn15c9ZVuPqd: n8n part 2's 34 realm-only unhandled errors from
+  WorkflowPreviewsAboveAssistant.test.ts (from the monitor dashboard session). If not native-dom's, it
+  tells monitor (session_018ogydZJuf3yLkN118byiQF) to exclude the file.
+- t670 session_018ogydYkp7awvdvAShHfH3X (was t669's review session; user: "fix in that session it self"):
+  fix t669 findings 1-2 (198161f css_animations.rs:128 transition_id sharing/reuse) and 4 (4d9d2cc
+  summary.ts ✅ on dropped subtests), with WPT css/css-transitions. Finding 3 (history.length) needs no
+  change: r18 checked Chromium 158.0.8127.88 and native-dom (bbeedad) step by step; they match (decisions.md).
+- t671 session_018ogydaTikzzKvW6373XC5r: landed 2e468d1 (WPT --long-timeout 60 s; user "Raise to 60 s");
+  result written (board 05fa5384), not yet processed by a pass.
+- Blocked on the user, who approves in the worker's session: t659 (vitest PR, fix(vm) Module.prototype.require)
+  and t654 (vitest PR exposing providedOptions). Vitest allows one open PR per non-member: t659 first.
+  t655 (vitest issue on default workers) is on hold: user "hold open issues".
+
+## Landed this rotation (all on main, Dunqing/Dunqing, CI workflows off)
+
+t660 80c65d2 (docs: LobeHub realm failures are happy-dom docblocks); t652 1c9d82a (realmPool worker count);
+t656 a5447b3 (shared matches() table, tiptap -8%); t661 3cded53 (NATIVE_DOM_REALM_ENVIRONMENT warning);
+t662 27d9d67 (diagnostics.md); t658 315bf913 (background shorthand Chromium 158; WPT css/cssom passed);
+t641 18eb7a8f (n8n realm docs); t657 b72e402 (img load/error for data:/blob:); t665 2fcde51 (happy-dom
+manifest: 4 selectionDirection deliberate differences); t667 7006750 (negative: NodeList Proxy cost, docs);
+t668 0c07e94 (WPT long timeout 30 s); t644 bbeedad (NATIVE_DOM_REALM_LEFTOVER warning); t671 2e468d1 (60 s);
+t669 review findings in results/t669-findings.md. Outside the board: the user's isolate session
+session_018ogydcMdwo4yMhEwJhH1LK landed cd8b2b4 (realmPool isolate for shared-server inline projects; user
+"Ok leave it" when asked whether to stop it). oxc-project/oxc#31424 merged (reported by the Oxc coordinator,
+not verified: no access to oxc-project from here).
+
+## Archive when idle 30 min
+
+t644 session_018ogydZHtPuWwBaav79QiDC; t670/t671 sessions once they report; t663, t664, t666 once
+finished. r18 itself.
+
+## Gotchas (2026-12-15)
+
+- Board commits: export GIT_AUTHOR_*/GIT_COMMITTER_* from `git log -1 --author=Dunqing --format=%an/%ae`
+  in the same command; never type the email; check %an/%cn. Stage paths explicitly.
+- A stale blocked result file (t658-a1) made two passes report an answered question as open; tell passes
+  which old results are already answered.
+- GitHub Actions WPT runs sat queued 25-40 min this afternoon with nothing in progress; they did run later.
+- `test:consumer` fails on any commit (npm ETARGET @babel/helpers@^7.29.20): workers report it as a known
+  gate failure.
+- Some worker prompts said dotfiles were set up but commits were blocked until the worker ran add_repo
+  Dunqing/dotfiles + install-agents.sh.
+- The user sometimes starts sessions from a worker's own session (cd8b2b4's). Verify the quote with
+  list_events (kinds user) before recording it.
+
+## Branches for the user's cleanup
+
+wip/perf-2-t652 ... -t671 (each task's), wip/perf-2-t657-base, wip/perf-2-handoff-r18,
+wip/perf-2-handoff-r19, wip/perf-2-realm-workers, plus those in HANDOFF-r18.md.
