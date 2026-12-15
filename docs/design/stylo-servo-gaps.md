@@ -1,6 +1,6 @@
 # Stylo's Servo build: gaps and workarounds
 
-native-dom uses Stylo's `servo` feature for computed styles and CSSOM. Some features that Chromium supports are available only in Stylo's Gecko build. Where native-dom supports those features, it implements them in Rust.
+native-dom uses Stylo's `servo` feature for computed styles and CSSOM. Some features Chromium supports exist only in Stylo's Gecko build; where native-dom supports one, it implements it in Rust.
 
 ## Gecko-only properties
 
@@ -187,7 +187,7 @@ The engine moves CSS animations along the timeline and fires their events (`styl
 - An ended animation is kept, paused at its end, until `animation-name` drops it, so `animation-fill-mode: forwards` holds and `getAnimations()` lists it. Stylo alone would drop it at the next restyle.
 - `maybe_start_animations` stops at the first `animation-name` it already runs, so a name added after it doesn't start (before it does). Not fixed: needs a patched Stylo.
 - Animations of an element that is or sits inside `display: none` are canceled after the first traversal pass; ones just created there fire no events.
-- Style sharing also checks animated `::before`/`::after` and Web Animations effects (`stylo/dom.rs`), which Servo's `has_animations` misses.
+- Style sharing also checks animated `::before`/`::after` and Web Animations effects (`stylo/dom.rs`), which Servo's `has_animations` misses ([Incremental restyle](incremental-restyle.md#decisions)).
 - A color that switches color space at the end of a transition (`color(srgb ...)` to `oklab(...)`) doesn't recascade children, which keep the earlier serialization of the same color. Not fixed.
 - Zero-duration animations: Stylo skips `animation-duration: 0s`, so no `animationstart` or `animationend` fires and `forwards` doesn't hold the last keyframe. Code that waits for `animationend` after setting `0s` waits forever. Not implemented.
 - `transition-behavior: allow-discrete` has no effect: `display: block` to `none` applies at once with no transition events.
