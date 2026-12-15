@@ -120,28 +120,82 @@ A Jest worker runs many files in one process, and so does `isolate: false`. A te
 
 ## Garbage collection
 
-In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time grows with the objects that survive, not with garbage, so cutting short-lived allocation doesn't lower GC time. What helps is allocating less that lives ([Garbage collection](design/performance.md#garbage-collection)). For a suite whose CPU profile shows heavy GC while files start, try the young-generation setting below.
+In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time grows with the objects that survive, not with garbage, so cutting short-lived allocation doesn't lower GC time. What helps is allocating less that lives ([Garbage collection](design/performance.md#garbage-collection)). For a suite whose CPU profile shows heavy GC while files start, try a [larger young generation](#young-generation).
 
 ## Performance tuning
 
 Start with the symptom you measured. Change one setting at a time and [compare matched runs](#timing-a-suite) for test outcomes, wall time, CPU time and peak memory. The Vitest plugins leave V8's heap sizing and map retention at their defaults.
 
-| When to try it                                             | Node or V8 setting                                                                                                                                     | Measured effect and trade-off                                                                                                                                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Finished realms stay alive                                 | [`--retain-maps-for-n-gc=0`](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) in `test.execArgv`                            | With one managed fork, peak RSS fell 10% on Bootstrap and 8% on Radix UI. Directus and Element Web showed no consistent savings (`7857ca9cc`).                                                                   |
-| Managed forks use too much heap                            | [`--heap-growing-percent=60`](../packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor) in `test.execArgv`                                  | Base UI Solid's peak PSS fell about 8% in two pairs, with the same three failures. A repeat narrowed one result to 2% (`83cbb375b`). Median CPU time rose 7.8% on its utilities suite (`f70b1e22b`).             |
-| GC dominates file startup                                  | [`nativeDom({ youngGeneration: true })`](../packages/vitest/README.md#young-generation) sets `--min-semi-space-size=32` and `--max-semi-space-size=64` | In forks, GC time fell 32% on Nuxt UI and 13-18% on Ariakit. Wall time fell about 3% and up to 5% respectively, at a cost of 90-130 MB more peak heap per worker (`251ebfe`).                                    |
-| Browser tests spend time in startup GC                     | Try `--min-semi-space-size=4` or `8` in a fork's `test.execArgv`                                                                                       | Base UI Solid finished about 3.5% sooner (`126f186`). Umbraco.UI finished 1-4% sooner with 8 or 16 MB (`21efe7a`). Peak memory changes were within run-to-run variation.                                         |
-| Workers repeatedly compile the same modules                | Set [`NODE_COMPILE_CACHE`](design/performance.md#code-caching) to a persistent directory before launching Vitest                                       | Wall time fell 3-10% across suites. Vuetify's peak PSS rose 5-7% (`1eb1fe0`). See the Node version caveat below.                                                                                                 |
-| A custom runner keeps one window open for the entire suite | Start that runner with `node --max-old-space-size=1024`                                                                                                | The VS Code subset's peak PSS fell from 1,397-1,571 MB to 910 MB with no clear change in wall time (`3f35001`). Avoid this cap for Vitest and Jest workers. Even a large assertion message can exhaust the heap. |
+| When to try it                                             | Node or V8 setting                                                                                                          | Measured effect and trade-off                                                                                                                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finished realms stay alive                                 | [`--retain-maps-for-n-gc=0`](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) in `test.execArgv` | With one managed fork, peak RSS fell 10% on Bootstrap and 8% on Radix UI. Directus and Element Web showed no consistent savings (`7857ca9cc`).                                                                   |
+| Managed forks use too much heap                            | [`--heap-growing-percent=60`](../packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor) in `test.execArgv`       | Base UI Solid's peak PSS fell about 8% in two pairs, with the same three failures. A repeat narrowed one result to 2% (`83cbb375b`). Median CPU time rose 7.8% on its utilities suite (`f70b1e22b`).             |
+| GC dominates file startup                                  | [`--min-semi-space-size=32` and `--max-semi-space-size=64`](#young-generation) in `test.execArgv`                           | In forks, GC time fell 32% on Nuxt UI and 13-18% on Ariakit. Wall time fell about 3% and up to 5% respectively, at a cost of 90-130 MB more peak heap per worker (`f093fc7`, on `b26febf`).                      |
+| Browser tests spend time in startup GC                     | Try `--min-semi-space-size=4` or `8` in a fork's `test.execArgv`                                                            | Base UI Solid finished about 3.5% sooner (`126f186`). Umbraco.UI finished 1-4% sooner with 8 or 16 MB (`21efe7a`). Peak memory changes were within run-to-run variation.                                         |
+| Workers repeatedly compile the same modules                | Set [`NODE_COMPILE_CACHE`](design/performance.md#code-caching) to a persistent directory before launching Vitest            | Wall time fell 3-10% across suites. Vuetify's peak PSS rose 5-7% (`1eb1fe0`). See the Node version caveat below.                                                                                                 |
+| A custom runner keeps one window open for the entire suite | Start that runner with `node --max-old-space-size=1024`                                                                     | The VS Code subset's peak PSS fell from 1,397-1,571 MB to 910 MB with no clear change in wall time (`3f35001`). Avoid this cap for Vitest and Jest workers. Even a large assertion message can exhaust the heap. |
 
 **Forks.** Check `node --v8-options` before using V8 flags. For a trial with `realmPool()`, run `pnpm exec vitest run --execArgv=--retain-maps-for-n-gc=0`. For an inline project, append the flag to its `test.execArgv`. Use the map retention and heap growth flags only with forked workers. Node rejects them in `NODE_OPTIONS` and in worker threads' `execArgv`.
 
 **Heap growth.** A value of 60 requests a growth factor of 1.6 and sets no memory limit. On Directus, peak PSS fell 9.2% in one pair and rose 0.3% when the order reversed. All four runs had the same 30 failures and four unhandled rejections (`2e6b17e6b`).
 
-**Browser mode.** Start with the smaller semi-space sizes. On Vuetify the 32/64 MB settings raised peak PSS from 1,279 to 1,619 MB without changing wall time. The [young generation option](../packages/vitest/README.md#young-generation) also works on threads, where it cut GC time by 22% on Nuxt UI (`251ebfe`).
+**Browser mode.** Start with the smaller semi-space sizes. On Vuetify the 32/64 MB settings raised peak PSS from 1,279 to 1,619 MB without changing wall time. On threads, set them [in the config](#young-generation) as for any thread pool. There they cut GC time by 22% on Nuxt UI (`f093fc7`).
 
 **Compile cache.** On Node 26, try `NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node" pnpm exec vitest run`. On Node 22 and 24, a [V8 bug](design/performance.md#code-caching) can miscompile cached classes with many private names. The cache applies to the whole process. Vitest disables it in workers when collecting V8 coverage.
+
+### Young generation
+
+Vitest starts each test file's worker with V8's default 1 MB young generation, so module loading causes many scavenges. These are V8 flags for the whole worker process, which trade memory for GC time, so native-dom leaves them to you ([Garbage collection](design/performance.md#garbage-collection)). To see whether they took effect, count scavenges, not new-space size.
+
+Forks, `vmForks` and `realmPool()` (the plugins' default pool) pass `test.execArgv` to every worker they start:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDom()],
+  test: {
+    environment: "native-dom",
+    execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]
+  }
+});
+```
+
+Vitest reads `execArgv` per project. An inline project with `extends: true` (or no `extends`) inherits the root's. Give a project that doesn't extend the root, or one listed by file or glob, its own:
+
+```ts
+test: {
+  projects: [
+    {
+      extends: false,
+      test: {
+        name: "dom",
+        environment: "native-dom",
+        execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]
+      }
+    }
+  ];
+}
+```
+
+Threads and `vmThreads` refuse V8 flags in `execArgv`, and `NODE_OPTIONS` refuses `--min-semi-space-size`. A worker thread's isolate reads the process's V8 flags when it starts, so set them in the config, which Vitest loads in its main process before it starts workers:
+
+```ts
+// vitest.config.ts
+import { setFlagsFromString } from "node:v8";
+import { defineConfig } from "vitest/config";
+
+setFlagsFromString("--min-semi-space-size=32");
+setFlagsFromString("--max-semi-space-size=64");
+
+export default defineConfig({
+  test: { environment: "native-dom", pool: "threads" }
+});
+```
+
+The flags don't resize the main process's own heap, which already started.
 
 ### Vitest settings
 

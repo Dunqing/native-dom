@@ -20,11 +20,11 @@ What each published package exports, and why the surface is this small. Applied 
 | `@native-dom/runtime/register`        | `register()`, `unregister()`, `createWindowGlobals()`, type `RegisterOptions`.                                                                                  |
 | `@native-dom/runtime/internal`        | Internal: window reset, option and layout binding checks, host-global helpers, input-value helpers, runtime stats, `nativeDomGlobalNames`.                      |
 | `@native-dom/vitest`                  | `default` and `environment`: the Vitest environment.                                                                                                            |
-| `@native-dom/vitest/config`           | `nativeDom()`, `realmPool()`, type `NativeDomPluginOptions`.                                                                                                    |
+| `@native-dom/vitest/config`           | `nativeDom()`, `realmPool()`.                                                                                                                                   |
 | `@native-dom/vitest/reset`            | A setup file.                                                                                                                                                   |
 | `@native-dom/vitest/browser`          | `nativeDomBrowser()`, `default`, and `realmPool()`, the managed pool for [realm mode](realm-mode.md).                                                           |
 | `@native-dom/vitest/browser/commands` | `registerCommands`, `clickAtPoint`, `resolveSelector`, `pointAt`, `hitsElement`, `realSetTimeout`, `nativeWindowApi`, `NeedsBrowserError`.                      |
-| `@native-dom/vitest/internal`         | Internal: `installWindowGlobals`, the file-reset hooks, the young-generation flags.                                                                             |
+| `@native-dom/vitest/internal`         | Internal: `installWindowGlobals`, the file-reset hooks.                                                                                                         |
 | `vitest-environment-native-dom`       | `default`: the environment, re-exported.                                                                                                                        |
 | `@native-dom/jest-environment`        | `default`: `NativeDomEnvironment`.                                                                                                                              |
 
@@ -34,7 +34,7 @@ What each published package exports, and why the surface is this small. Applied 
 
 - One runtime instance for three entries. The runtime ships as a classic script compiled with a V8 code cache ([Code caching](performance.md#code-caching)), so `./register` and `./internal` can't be bundles of their own, or each would carry a copy of the runtime. `vp pack` builds `src/index.ts`, `src/register.ts` and `src/internal.ts` together, and Rolldown puts the runtime in a chunk the three entries import. `build/script-bundle.mjs` turns that chunk into `index.script.js` and leaves an ESM module under the chunk's name that loads it.
 - `internal.ts` imports `index.ts` first. The runtime's modules import each other in a cycle through it, and loading another module first broke class definitions in source runs.
-- `@native-dom/vitest`'s environment is `src/node/environment.ts`, re-exported by `src/index.ts`, so `installWindowGlobals` can be on `./internal` without being on `.`. `dist/index.js` stays the environment file, which monitor-native-dom's real-world harness loads by path. The young-generation flags are in `src/node/young-generation.ts` for the same reason.
+- `@native-dom/vitest`'s environment is `src/node/environment.ts`, re-exported by `src/index.ts`, so `installWindowGlobals` can be on `./internal` without being on `.`. `dist/index.js` stays the environment file, which monitor-native-dom's real-world harness loads by path.
 - Browser mode builds with a second `vp pack` into `dist/browser` (`--root src/browser`), so its shared chunks stay under `dist/browser/`, which `nativeDomBrowser()` inlines through Vite. The test environment it sets is the package's own `dist/index.js`, resolved relative to the plugin, not by package name.
 - `nativeDom()` still recognizes the removed `vitest-environment-native-dom/reset` specifier in `setupFiles`, so it is deduplicated rather than loaded.
 - `packages/vitest` runs its tests as two Vitest projects: `environment` and `browser`.

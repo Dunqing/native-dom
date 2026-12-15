@@ -218,10 +218,9 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
  * project's `test.browser.instances` name (`environmentOptions.nativeDom.browser`, which
  * wins when set; docs/design/browser-profiles.md).
  *
- * It doesn't size the young generation (`nativeDom({ youngGeneration: true })`
- * from `@native-dom/vitest/config`, off by default): in browser mode on threads
- * it added about a quarter to peak memory without changing wall time
- * (docs/diagnostics.md, "Settings to try").
+ * It sets no V8 flags: the young-generation size is the user's `test.execArgv`
+ * (docs/diagnostics.md, "Performance tuning"), and in browser mode larger
+ * semi-spaces added about a quarter to peak memory without changing wall time.
  */
 export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
