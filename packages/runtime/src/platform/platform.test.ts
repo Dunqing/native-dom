@@ -170,6 +170,30 @@ it("resolves relative window.fetch URLs against the window location", async () =
   }
 });
 
+it("passes a replaced fetch's result through, and its own errors unchanged", async () => {
+  const originalFetch = globalThis.fetch;
+  const failure = new TypeError("offline");
+  const mocked = { ok: true };
+  let result: unknown = mocked;
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: () => result
+  });
+  try {
+    const window = new Window();
+    // A mock that returns a plain value, as some suites install before the window.
+    expect(window.fetch("/api")).toBe(mocked);
+    // An error of this realm is already the page's TypeError (realm mode converts the host's).
+    result = Promise.reject(failure);
+    await expect(window.fetch("/api")).rejects.toBe(failure);
+  } finally {
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      value: originalFetch
+    });
+  }
+});
+
 it("still uses the host transport when window.fetch is installed globally", async () => {
   const window = new Window();
   const originalFetch = Object.getOwnPropertyDescriptor(globalThis, "fetch")!;

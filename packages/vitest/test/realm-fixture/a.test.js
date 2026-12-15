@@ -32,3 +32,14 @@ it("runs in its own realm, with that realm's DOM classes", () => {
   expect(error).toBeInstanceOf(Error);
   expect(error.name).toBe("InvalidCharacterError");
 });
+
+it("rejects fetch with its own realm's TypeError, as Chromium does", async () => {
+  // Node's fetch rejects with the worker's TypeError; an unknown scheme fails without a network.
+  const error = await fetch("native-dom-unknown-scheme:x").then(
+    () => undefined,
+    (caught) => caught
+  );
+  expect(error).toBeInstanceOf(TypeError);
+  expect(error).toBeInstanceOf(Error);
+  expect(error.cause).toBeDefined();
+});

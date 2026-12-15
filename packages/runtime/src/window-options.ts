@@ -364,10 +364,45 @@ export function createFetchFunction(
   // connect, headers and body timeouts and kept-alive sockets.
   if (hostFetch !== nodeFetch || timers === "node") {
     return (input, init) =>
-      hostFetch.call(globalThis, resolveRequestInput(input, location.href), init);
+      inRealm(hostFetch.call(globalThis, resolveRequestInput(input, location.href), init));
   }
   return (input, init) =>
-    hostFetch.call(globalThis, resolveRequestInput(input, location.href), withHostDispatcher(init));
+    inRealm(
+      hostFetch.call(
+        globalThis,
+        resolveRequestInput(input, location.href),
+        withHostDispatcher(init)
+      )
+    );
+}
+
+/** A replaced fetch (a mock) can return anything; only a thenable's rejection is rethrown. */
+function inRealm(result: Promise<Response>): Promise<Response> {
+  return typeof (result as { then?: unknown } | null)?.then === "function"
+    ? result.then(undefined, rethrowInRealm)
+    : result;
+}
+
+// In realm mode (a vm context per file) the runtime's TypeError is the realm's, but Node's
+// fetch, which the realm's global shares, rejects with the worker's: `error instanceof Error`
+// fails in page code (n8n's streamRequest asserts it). Chromium rejects with the page's
+// TypeError, so fetch's own errors are rethrown as this realm's, keeping message, cause, stack
+// and enumerable own properties (a `code`). Other values, such as an abort signal's reason,
+// keep their identity.
+function rethrowInRealm(error: unknown): never {
+  if (
+    !(error instanceof Error) &&
+    typeof error === "object" &&
+    error !== null &&
+    Object.prototype.toString.call(error) === "[object Error]" &&
+    (error as Error).name === "TypeError"
+  ) {
+    const host = error as Error;
+    const realmError = new TypeError(host.message, "cause" in host ? { cause: host.cause } : {});
+    if (typeof host.stack === "string") realmError.stack = host.stack;
+    throw Object.assign(realmError, host);
+  }
+  throw error;
 }
 
 /** The caller's init, read through, with the host dispatcher unless it names one. */
