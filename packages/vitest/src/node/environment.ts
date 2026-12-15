@@ -630,6 +630,14 @@ export const environment: Environment = {
         r.enableDynamicScripts(window.document);
       }
 
+      // VM handle tracking already reads Request during setup. Resolve the
+      // window's subclass while its host constructor is still on the global.
+      if (realm || isUndiciLoaded()) {
+        // Save an already loaded constructor for a worker reused after teardown.
+        const original = Object.getOwnPropertyDescriptor(global, "Request");
+        if (original) globalDescriptors.set("Request", original);
+        Reflect.get(window, "Request");
+      }
       installed = installWindowGlobals(global, window, {
         profile,
         originals: globalDescriptors,
@@ -1133,6 +1141,31 @@ function populateWindowGlobals(
       enumerable: false,
       configurable: true
     });
+  }
+
+  // In a plain worker Request is a lazy data property. Even inspecting its
+  // descriptor loads Undici. Leave it alone through setup and install the
+  // window's signal-aware constructor when the page first uses a controller.
+  if (originals && !keys.has("Request") && keys.has("AbortController")) {
+    const descriptor = Object.getOwnPropertyDescriptor(global, "AbortController")!;
+    const get = () => {
+      // Vitest creates a timeout controller for every test. That alone
+      // must not load Undici. Nor should a read from Undici while it loads.
+      const util = process.getBuiltinModule("node:util") as typeof import("node:util");
+      const caller = util.getCallSites(2, { sourceMap: false })[1]?.scriptName ?? "";
+      if (!caller.startsWith("node:") && !/[\\/]vitest[\\/]dist[\\/]/.test(caller)) {
+        defineProperty(global, "AbortController", descriptor);
+        const original = Object.getOwnPropertyDescriptor(global, "Request");
+        if (original && original.configurable && typeof original.value === "function") {
+          const request = window.Request;
+          originals.set("Request", original);
+          defineProperty(global, "Request", { ...original, value: request });
+          keys.add("Request");
+        }
+      }
+      return descriptor.get!.call(global);
+    };
+    defineProperty(global, "AbortController", { ...descriptor, get });
   }
 
   if (!keys.has("Request")) {

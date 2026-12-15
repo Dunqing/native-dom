@@ -111,6 +111,24 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("exposes dependent request signals in the test global and restores the host", () => {
+    const original = Request;
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      const controller = new AbortController();
+      const { signal } = controller;
+      const request = new Request("/api", { signal });
+      const log: string[] = [];
+      signal.addEventListener("abort", () => log.push(`source: ${request.signal.aborted}`));
+      request.signal.addEventListener("abort", () => log.push("request"));
+      controller.abort("why");
+      expect(log).toEqual(["source: true", "request"]);
+    } finally {
+      result.teardown(globalThis);
+    }
+    expect(Request).toBe(original);
+  });
+
   it.each([
     [{}, false],
     [{ nativeDom: { layout: true } }, true]

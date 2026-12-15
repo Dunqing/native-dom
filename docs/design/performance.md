@@ -207,10 +207,13 @@ cold, once per file, and count in full towards own cost.
   `populateGlobal`'s keys and accessors, leaves a host class the window hasn't
   read on the global as it is, deletes a lazy global before replacing it, and
   restores only the globals it saved: teardown, which Vitest runs as the worker
-  stops, deletes the lazy ones it replaced. `Request` stays Node's under the
-  environment, and resolves relative URLs against the page through undici's
-  global origin (`Symbol.for("undici.globalOrigin.1")`). undici then loads
-  after setup has replaced `Event`, `EventTarget` and `File`, which it reads
+  stops, deletes the lazy ones it replaced. In a cold worker Node's `Request`
+  initially resolves relative URLs through undici's global origin
+  (`Symbol.for("undici.globalOrigin.1")`). Reading `AbortController` in page
+  code installs the window's `Request` for dependent signal ordering. This
+  can load undici, so reads from Vitest's own timeout machinery are excluded.
+  VM workers already read `Request` to track handles and install the window's
+  constructor during setup. In a cold worker undici loads after setup has replaced `Event`, `EventTarget` and `File`, which it reads
   as it loads (its `MessageEvent` extends `Event`, and Node dispatches that
   event with its own `EventTarget`, as a `BroadcastChannel` message on VueUse
   showed): until undici has loaded, those three globals give Node's classes
