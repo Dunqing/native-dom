@@ -134,9 +134,13 @@ event listeners for script dispatch. A synthetic `abort` fires those listeners
 without aborting requests or removing DOM listeners registered with the signal.
 Node's own subscriptions stay on the underlying signal.
 
-Undici can retain that signal in a finalization cell. VM teardown drops the
-window's listener table and restores the host prototype. Leaving either on the
-signal would keep the whole realm alive.
+The window registers its abort event as the last step of Node's source signal
+dispatch. At that point the dependent signals are already aborted and their
+listeners have yet to run.
+
+Undici can retain the signal in a finalization cell. Its prototype stays with
+Node. The DOM listener table lives in a weak map and VM teardown removes the
+configurable methods even if the page called `Object.preventExtensions()`.
 
 ### Timeout signals
 

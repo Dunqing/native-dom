@@ -90,15 +90,23 @@ const hostEventTarget = globalThis.EventTarget as unknown as { prototype: object
 const hostEventCallerPrefix = "node:internal/deps/undici/";
 const hostEventStackHolder: { stack?: unknown } = {};
 
-export function calledFromNode(method: Function, prefix = "node:"): boolean {
+export function calledFromNode(method: Function, prefix: string, forwarded = false): boolean {
   const errorConstructor = Error as ErrorConstructor & {
     prepareStackTrace?: (error: Error, frames: NodeJS.CallSite[]) => unknown;
   };
   const prepare = errorConstructor.prepareStackTrace;
   const limit = Error.stackTraceLimit;
-  Error.stackTraceLimit = 1;
+  // A spy or instrumentation may forward addEventListener. Only look past
+  // that frame for Node's abort subscription, never for arbitrary Node frames
+  // further down the stack (timers and test runners).
+  Error.stackTraceLimit = forwarded ? Infinity : 1;
   errorConstructor.prepareStackTrace = (_, frames) =>
-    frames[0]?.getFileName()?.startsWith(prefix) === true;
+    frames[0]?.getFileName()?.startsWith(prefix) === true ||
+    (forwarded &&
+      frames.some(
+        (frame) =>
+          frame.getFunctionName() === "addAbortListener" && frame.getFileName()?.startsWith(prefix)
+      ));
   try {
     Error.captureStackTrace(hostEventStackHolder, method);
     return hostEventStackHolder.stack === true;
@@ -775,9 +783,9 @@ export let eventListenersFor: (target: EventTarget) => ListenerTable | undefined
 // Stores `type`'s first listener list on `target`.
 let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[]) => void;
 
-// A browser harness exposes a global as the document's defaultView. Events
-// dispatched on that global must use the backing Window's listener lists,
-// including handlers registered through window.onfocus and friends.
+// Targets that use another object's listener lists. A harness global uses its
+// backing Window. A Node signal keeps its DOM registrations here so listeners
+// also work on non-extensible signals and the host cannot retain a VM's Map.
 export const windowEventTargets = new WeakMap<EventTarget, EventTarget>();
 
 // Listener maps of objects that borrow EventTarget's methods without being constructed as one,
@@ -1417,6 +1425,11 @@ export class EventTarget {
  * so a test's patch of EventTarget.prototype.dispatchEvent doesn't see them.
  */
 export const eventTargetDispatchEvent = EventTarget.prototype.dispatchEvent;
+
+export function releaseBackedEventTarget(target: EventTarget): void {
+  EventTarget.prototype[eventTargetDestroySymbol].call(target);
+  windowEventTargets.delete(target);
+}
 
 /**
  * EventTarget.dispatchEvent's steps for an accepted `event` at `target`: the event path,
@@ -2185,12 +2198,6 @@ function windowForEventTarget(target: EventTarget): Window | null {
     (candidate.window === candidate ? candidate.window : null) ??
     null
   );
-}
-
-/** Detaches a host target from a disposed realm, including the realm's Map. */
-export function releaseForeignEventTarget(target: object): void {
-  EventTarget.prototype[eventTargetDestroySymbol].call(target as EventTarget);
-  Reflect.deleteProperty(target, foreignEventListenersKey);
 }
 
 function foreignEventListenersFor(

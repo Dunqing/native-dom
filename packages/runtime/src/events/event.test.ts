@@ -1571,3 +1571,47 @@ it("dispatches the original event on a signal without running abort steps", () =
   expect(host.signal.dispatchEvent).toBe(globalThis.AbortSignal.prototype.dispatchEvent);
   window.close();
 });
+
+it("fires the source abort before its already-aborted dependents", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const { signal } = controller;
+  const dependent = window.AbortSignal.any([signal]);
+  const calls: string[] = [];
+  const listener = () => calls.push(`source: ${dependent.aborted}`);
+  signal.addEventListener("abort", listener);
+  dependent.addEventListener("abort", () => {
+    calls.push("dependent");
+    signal.removeEventListener("abort", listener);
+  });
+  controller.abort();
+  expect(calls).toEqual(["source: true", "dependent"]);
+  window.close();
+});
+
+it("keeps a wrapped signal's request active across synthetic window and Node events", () => {
+  const window = new Window();
+  const controller = new window.AbortController();
+  const { signal } = controller;
+  const add = signal.addEventListener.bind(signal);
+  signal.addEventListener = (...args: Parameters<typeof add>) => add(...args);
+  const request = new window.Request("https://example.org", { signal });
+  const calls: string[] = [];
+  signal.addEventListener("abort", () => calls.push("listener"));
+  signal.onabort = (e) => {
+    calls.push("handler");
+    e.preventDefault();
+  };
+  for (const Event of [window.Event, globalThis.Event]) {
+    const event = new Event("abort", { cancelable: true });
+    expect(signal.dispatchEvent(event)).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    expect(calls.splice(0)).toEqual(["listener", "handler"]);
+    expect(signal.aborted).toBe(false);
+    expect(request.signal.aborted).toBe(false);
+  }
+  controller.abort("done");
+  expect(request.signal.reason).toBe("done");
+  expect(calls).toEqual(["listener", "handler"]);
+  window.close();
+});

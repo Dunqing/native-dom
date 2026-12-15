@@ -125,6 +125,7 @@ async function realmWithHostHandles() {
     `const channel = new BroadcastChannel("native-dom-collect");
      channel.addEventListener("message", () => document);
      const controller = new AbortController();
+     Object.preventExtensions(controller.signal);
      controller.signal.addEventListener("abort", () => document);
      globalThis.request = new Request("http://localhost/", { signal: controller.signal });
      request.signal.addEventListener("abort", () => document);`,

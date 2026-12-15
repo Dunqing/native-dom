@@ -1,83 +1,106 @@
 import {
-  calledFromNode,
   Event,
   EventTarget,
+  calledFromNode,
   eventTargetDispatchEvent,
-  releaseForeignEventTarget,
-  trustedEvent
+  releaseBackedEventTarget,
+  trustedEvent,
+  windowEventTargets
 } from "./event.js";
 
-// Keep Node's signal and its internal slots for fetch, AbortSignal.any and Node APIs.
-// Only signals created by the window's controllers get the DOM listener methods.
-// In particular, never change the host's shared AbortSignal prototype.
-const hostSignal = globalThis.AbortSignal.prototype;
+const host = globalThis.AbortSignal.prototype;
 const dom = EventTarget.prototype;
+const HostEvent = globalThis.Event;
 
-class ControllerSignal extends globalThis.AbortSignal {
-  override dispatchEvent(event: globalThis.Event | Event): boolean {
-    if (event instanceof Event) {
-      return eventTargetDispatchEvent.call(this as unknown as EventTarget, event);
-    }
-    return super.dispatchEvent(event);
+function fireAbort(this: AbortSignal): void {
+  eventTargetDispatchEvent.call(this as unknown as EventTarget, trustedEvent(new Event("abort")));
+}
+
+function addEventListener(
+  this: AbortSignal,
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options?: boolean | AddEventListenerOptions
+): void {
+  // Node's addAbortListener (including undici's Request followers) subscribes
+  // to cancellation itself. Script dispatch must never invoke those steps.
+  if (
+    type === "abort" &&
+    calledFromNode(addEventListener, "node:", this.addEventListener !== addEventListener)
+  ) {
+    host.addEventListener.call(this, type, listener, options);
+    return;
   }
+  Reflect.apply(dom.addEventListener, this, [type, listener, options]);
+}
 
-  override addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | AddEventListenerOptions
-  ): void {
-    // Node's addAbortListener (including undici's Request followers) subscribes
-    // to cancellation itself. A script dispatching "abort" must not cancel it.
-    if (type === "abort" && calledFromNode(ControllerSignal.prototype.addEventListener)) {
-      super.addEventListener(type, listener, options);
-      return;
+function removeEventListener(
+  this: AbortSignal,
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options?: boolean | EventListenerOptions
+): void {
+  Reflect.apply(dom.removeEventListener, this, [type, listener, options]);
+  if (type === "abort") host.removeEventListener.call(this, type, listener, options);
+}
+
+function dispatchEvent(this: AbortSignal, event: globalThis.Event | Event): boolean {
+  const target = this as unknown as EventTarget;
+  if (event instanceof HostEvent) {
+    if (event.isTrusted && this.aborted && event.type === "abort") {
+      return host.dispatchEvent.call(this, event);
     }
-    Reflect.apply(dom.addEventListener, this, [type, listener, options]);
+    // A Node event has no DOM dispatch slots. Dispatch a window event with
+    // the same flags and propagate cancellation back to the caller.
+    const synthetic = new Event(event.type, event);
+    if (event.defaultPrevented) synthetic.preventDefault();
+    if (!eventTargetDispatchEvent.call(target, synthetic)) event.preventDefault();
+    return !event.defaultPrevented;
   }
+  return eventTargetDispatchEvent.call(target, event);
+}
 
-  override removeEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-    options?: boolean | EventListenerOptions
-  ): void {
-    Reflect.apply(dom.removeEventListener, this, [type, listener, options]);
-    if (type === "abort") super.removeEventListener(type, listener, options);
+const descriptors: PropertyDescriptorMap = {
+  _invoke: { configurable: true, value: dom._invoke },
+  addEventListener: { configurable: true, writable: true, value: addEventListener },
+  removeEventListener: { configurable: true, writable: true, value: removeEventListener },
+  dispatchEvent: { configurable: true, writable: true, value: dispatchEvent },
+  onabort: Object.getOwnPropertyDescriptor(dom, "onabort")!
+};
+
+// Undici can keep the source signal in a finalization cell after VM teardown.
+// Configurable methods can be removed even after preventExtensions().
+export function releaseControllerSignal(signal: AbortSignal): void {
+  const target = signal as unknown as EventTarget;
+  if (windowEventTargets.has(target)) {
+    releaseBackedEventTarget(target);
+    for (const name in descriptors) Reflect.deleteProperty(signal, name);
   }
 }
 
-Object.defineProperties(ControllerSignal.prototype, {
-  _invoke: { value: dom._invoke },
-  onabort: Object.getOwnPropertyDescriptor(dom, "onabort")!,
-  constructor: { value: globalThis.AbortSignal, configurable: true, writable: true }
-});
-
-// Undici can keep the source signal in a finalization cell after the VM is gone.
-// The listener table and prototype both belong to the VM.
-export function releaseControllerSignal(signal: AbortSignal): void {
-  if (signal instanceof ControllerSignal) {
-    releaseForeignEventTarget(signal);
-    Object.setPrototypeOf(signal, hostSignal);
-  }
+interface ControllerSignal extends AbortSignal {
+  dispatchEvent(event: globalThis.Event | Event): boolean;
 }
 
 export class AbortController extends globalThis.AbortController {
   override get signal(): ControllerSignal {
     const signal = super.signal;
-    if (Object.getPrototypeOf(signal) === hostSignal) {
-      Object.setPrototypeOf(signal, ControllerSignal.prototype);
+    const target = signal as unknown as EventTarget;
+    if (!windowEventTargets.has(target)) {
+      Object.defineProperties(signal, descriptors);
+      windowEventTargets.set(target, new EventTarget());
     }
-    return signal as ControllerSignal;
+    return signal;
   }
 
   override abort(reason?: unknown): void {
     const signal = super.signal;
     if (signal.aborted) return;
-    super.abort(reason);
-    if (signal instanceof ControllerSignal) {
-      eventTargetDispatchEvent.call(
-        signal as unknown as EventTarget,
-        trustedEvent(new Event("abort"))
-      );
+    // Node marks the dependents aborted, fires the source event, then fires
+    // dependent events. Join the source dispatch after its cancellation steps.
+    if (windowEventTargets.has(signal as unknown as EventTarget)) {
+      host.addEventListener.call(signal, "abort", fireAbort, { once: true });
     }
+    super.abort(reason);
   }
 }
