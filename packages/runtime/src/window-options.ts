@@ -294,12 +294,14 @@ const HostSignal = globalThis.AbortSignal;
 
 // Node 22 and 24 store a dependent signal on its source, so any() throws for a
 // source that can't be extended. Such a Request keeps Undici's own signal.
-function dependentSignal(source: AbortSignal): AbortSignal | undefined {
+function linkDependentSignal(request: Request, source: AbortSignal): void {
+  let dependent: AbortSignal;
   try {
-    return HostSignal.any([source]);
+    dependent = HostSignal.any([source]);
   } catch {
-    return undefined;
+    return;
   }
+  requestSignals.set(request, dependent);
 }
 
 export function createRequestConstructor(location: { href: string }): typeof globalThis.Request {
@@ -322,8 +324,7 @@ export function createRequestConstructor(location: { href: string }): typeof glo
             })
           : init;
       super(resolveRequestInput(input, location.href), options);
-      const dependent = source instanceof HostSignal ? dependentSignal(source) : undefined;
-      if (dependent) requestSignals.set(this, dependent);
+      if (source instanceof HostSignal) linkDependentSignal(this, source);
     }
 
     override get signal(): AbortSignal {
@@ -339,8 +340,7 @@ export function createRequestConstructor(location: { href: string }): typeof glo
       try {
         const copy = super.clone();
         Object.setPrototypeOf(copy, NativeDOMRequest.prototype);
-        const dependent = dependentSignal(source);
-        if (dependent) requestSignals.set(copy, dependent);
+        linkDependentSignal(copy, source);
         return copy;
       } finally {
         requestSignals.set(this, source);
