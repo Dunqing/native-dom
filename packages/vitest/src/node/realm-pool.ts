@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { totalmem } from "node:os";
+import { readFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import type {
   ForksPoolWorker,
   PoolOptions,
@@ -61,8 +63,14 @@ export function heapLimit(value: string | number | undefined, watch: boolean): n
     return number * base ** ("kmg".indexOf(unit[0]!) + 1);
   }
   if (!unit && number > 1) return Math.floor(number);
-  const memory = process.constrainedMemory() || totalmem();
-  return Math.floor(((number / (unit ? 100 : 1)) * memory) / (watch ? 2 : 1));
+  return Math.floor(((number / (unit ? 100 : 1)) * availableMemory()) / (watch ? 2 : 1));
+}
+
+// A cgroup's memory limit when one is set (Node 22), since containers report
+// the host's totalmem(). Some cgroup v1 hosts report an unlimited limit as a
+// value above the machine's memory.
+function availableMemory(): number {
+  return Math.min(process.constrainedMemory() || Infinity, totalmem());
 }
 
 /**
@@ -82,23 +90,172 @@ export function realmPool(): PoolRunnerInitializer {
 }
 
 /**
- * Reuse workers unless the project sets isolate, and for a single project
- * whose worker count Vitest chose, run at most four. Called by both plugins
- * from configureVitest, after Vitest resolves CLI overrides. Reads the
- * resolved config's providedOptions, which isn't public: without it, Vitest's
- * values stay.
+ * Performance cores where the platform reports them: macOS's perflevel0
+ * (physical cores), or on Linux the logical CPUs this process may use (its
+ * affinity or cpuset, online) in the top tier of cpu_capacity (hybrid ARM and
+ * Intel parts). Logical on Linux, the unit of
+ * availableParallelism() and of the worker count. Undefined elsewhere, or
+ * where every core is alike.
+ */
+function performanceCores(): number | undefined {
+  try {
+    if (process.platform === "darwin") {
+      // No os or Node API reports core types, so this spawns sysctl (once per
+      // process, see implicitWorkerLimit). By path: /usr/sbin is often
+      // missing from a restricted PATH.
+      const output = execFileSync("/usr/sbin/sysctl", ["-n", "hw.perflevel0.physicalcpu"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 2000
+      });
+      const count = Number(output.trim());
+      if (Number.isInteger(count) && count > 0) return count;
+    } else if (process.platform === "linux") {
+      const dir = "/sys/devices/system/cpu";
+      const online = new Set(cpuList(readFileSync(`${dir}/online`, "utf8")));
+      const status = readFileSync("/proc/self/status", "utf8");
+      const allowed = /^Cpus_allowed_list:\s*(.*)$/m.exec(status)?.[1];
+      const usable = allowed ? cpuList(allowed).filter((cpu) => online.has(cpu)) : [...online];
+      const capacities: number[] = [];
+      for (const cpu of usable) {
+        try {
+          capacities.push(Number(readFileSync(`${dir}/cpu${cpu}/cpu_capacity`, "utf8")));
+        } catch {
+          // No capacity for this CPU.
+        }
+      }
+      // Without every CPU's capacity, the tiers can't be told apart.
+      if (capacities.length === usable.length) return fasterCpus(capacities);
+    }
+  } catch {
+    // No core types on this machine.
+  }
+  return undefined;
+}
+
+// Linux's CPU list format, such as "0-3,6".
+export function cpuList(list: string): number[] {
+  const cpus: number[] = [];
+  for (const range of list.trim().split(",")) {
+    if (!range) continue;
+    const [first, last = first] = range.split("-").map(Number);
+    if (!Number.isInteger(first) || !Number.isInteger(last)) continue;
+    for (let cpu = first!; cpu <= last!; cpu++) cpus.push(cpu);
+  }
+  return cpus;
+}
+
+/**
+ * The CPUs in the top tier, given each CPU's Linux cpu_capacity: at least 0.8
+ * of the fastest, since Intel gives one or two favored performance cores a
+ * slightly higher capacity. Capacity alone can't tell a three-tier ARM part's
+ * prime and big cores from Intel's performance and efficiency cores, so the
+ * count stays at least half the CPUs rather than one prime core. Undefined
+ * when every CPU is in the top tier.
+ */
+export function fasterCpus(capacities: readonly number[]): number | undefined {
+  const valid = capacities.filter((capacity) => Number.isFinite(capacity) && capacity > 0);
+  if (valid.length < capacities.length || !valid.length) return undefined;
+  const fastest = Math.max(...valid);
+  const top = valid.filter((capacity) => capacity >= fastest * 0.8).length;
+  if (top === valid.length) return undefined;
+  return Math.max(top, Math.ceil(valid.length / 2));
+}
+
+let workerLimit: number | undefined;
+
+/**
+ * The most workers realmPool() runs when Vitest chose the count: one less
+ * than the CPUs, no more than the performance cores, and a quarter of memory
+ * at each fork's RSS share. See docs/design/realm-mode.md "Worker count".
+ * Computed once per process.
+ */
+export function implicitWorkerLimit(): number {
+  if (workerLimit !== undefined) return workerLimit;
+  // Honors a cgroup CPU quota (libuv 1.49+ reads cpu.max and cfs_quota_us).
+  const cpus = availableParallelism();
+  const performance = performanceCores() ?? cpus;
+  const byMemory = Math.floor(availableMemory() / 4 / rssLimit);
+  return (workerLimit = Math.max(1, Math.min(cpus - 1, performance, byMemory)));
+}
+
+type ProvidedConfig = TestProject["config"] & {
+  providedOptions?: { isolate?: boolean; maxWorkers?: boolean };
+};
+
+// Vitest's count when nothing sets one, as Vitest 5.0.0-5.0.3 compute it in
+// the pool instead of the config.
+function defaultWorkers(watch: boolean): number {
+  const cpus = availableParallelism();
+  return watch ? Math.max(Math.floor(cpus / 2), 1) : Math.max(cpus - 1, 1);
+}
+
+/** Whether Vitest chose this project's worker count, not the user. */
+function implicitWorkers(project: TestProject): boolean {
+  const config = project.config as ProvidedConfig;
+  const root = project.vitest.config as ProvidedConfig;
+  const provided = config.providedOptions?.maxWorkers;
+  // Vitest 5.0.0-5.0.3 don't record maxWorkers, but leave it unset unless the
+  // command line, VITEST_MAX_WORKERS or a config sets it.
+  if (provided === undefined) return config.maxWorkers == null && root.maxWorkers == null;
+  if (!provided) return true;
+  // An inline project sharing its declaring config's Vite server reads that
+  // config's resolved options as provided ones, so maxWorkers always is. It's
+  // implicit if the root's is and no inline project sets one: a nested config
+  // file's own count differs from the root's.
+  return (
+    project.sharedViteServer &&
+    root.providedOptions?.maxWorkers === false &&
+    config.maxWorkers === root.maxWorkers &&
+    !inlineWorkerCount(root.projects)
+  );
+}
+
+// Whether an inline project definition sets its own worker count.
+function inlineWorkerCount(projects: unknown): boolean {
+  if (!Array.isArray(projects)) return false;
+  return projects.some((entry: unknown) => {
+    const test = (entry as { test?: { maxWorkers?: unknown; fileParallelism?: unknown } } | null)
+      ?.test;
+    return test != null && (test.maxWorkers != null || test.fileParallelism === false);
+  });
+}
+
+const limited = new WeakSet<object>();
+
+/**
+ * Reuse workers unless the project sets isolate, and limit a worker count
+ * Vitest chose to implicitWorkerLimit(). Called by both plugins from
+ * configureVitest, after Vitest resolves CLI overrides and every project.
+ * Reads the resolved config's providedOptions, which isn't public: without
+ * it, Vitest's values stay.
  */
 export function configureRealmPool(project: TestProject): void {
-  const { config } = project;
-  const { providedOptions } = config as typeof config & {
-    providedOptions?: { isolate?: boolean; maxWorkers?: boolean };
-  };
+  const { config, vitest } = project;
+  const { providedOptions } = config as ProvidedConfig;
   if (!providedOptions) return;
   if (!providedOptions.isolate) config.isolate = false;
-  // Vitest requires projects in a sequence group to agree on maxWorkers.
-  // Vitest 5.0 doesn't distinguish an explicit worker count here, so leave it.
-  if (providedOptions.maxWorkers === false && !project.vitest.config.projects) {
-    config.maxWorkers = Math.min(config.maxWorkers, 4);
+  // Vitest requires projects in one sequence group to agree on maxWorkers, so
+  // limit them together, and only when every one is a realmPool() project
+  // whose count Vitest chose. Vitest browser-mode projects keep their own.
+  // Each project's hook gets here; the first one limits the group.
+  const order = config.sequence.groupOrder;
+  const group = vitest.projects.filter((other) => other.config.sequence.groupOrder === order);
+  if (!group.includes(project)) group.push(project);
+  const eligible = group.every(
+    (other) =>
+      limited.has(other.config) ||
+      ((other.config.pool as string) === realmPoolName &&
+        !other.config.browser?.enabled &&
+        implicitWorkers(other))
+  );
+  if (!eligible) return;
+  const limit = implicitWorkerLimit();
+  for (const other of group) {
+    if (limited.has(other.config)) continue;
+    limited.add(other.config);
+    const count = other.config.maxWorkers ?? defaultWorkers(vitest.config.watch);
+    other.config.maxWorkers = Math.min(count, limit);
   }
 }
 
