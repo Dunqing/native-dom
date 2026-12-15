@@ -1,0 +1,21 @@
+{
+  "task": "t644",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "bbeedadf291ae802028f18b4e70928b416da74fb",
+  "gate": "pass: cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack on bbeedad after rebase onto 3925078 (also passed on the two earlier bases)",
+  "summary": "New realm-leftovers.ts: a per-worker newListener observer traces process listeners each realm adds (stack via getCallSites only for those, max 64/file); at teardown (before t627's releaseProcessListeners) it reports listeners still attached, by package or project file:line (relative to the worker's starting cwd, workspace setup files outside it included), and process.cwd/chdir/emit/reallyExit, fs.close/closeSync replaced by the file's functions (descriptor compare, no getter runs). Detection only, nothing undone. Default-on in all realm pools: clean file ~1 us, <1 KB (screen's env-setup probe doesn't exercise setupVM, so measured directly). realmPool() sends reports over IPC and its reporter prints one NATIVE_DOM_REALM_LEFTOVER warning per run, a line per source with the change to make and a docs link; vmThreads/vmForks warn once per source per worker. NATIVE_DOM_REALM_LEAK now names the likely retainer (traced leftover, or a scan of process listeners, the members and the worker global). realm-hints.ts: on Node < 24.9, files failing to load with ES-module SyntaxError get NATIVE_DOM_REALM_REQUIRE_ESM pointing to migration.md. Tests: realm-leftovers.test.ts, realm-hints.test.ts (incl. a CJS->ESM fixture under realmPool), leak corpus asserts the warning lines. Docs: diagnostics.md sections, realm-mode.md 'Leftover detector'. Harness (Node 22.23.5, realmPool): Element Web 8323/8475 passed, warning names opus-recorder's error listeners in 524 files; n8n src/app/{components,stores} 1766/1766 with monitor's dropSetupListener removed locally names ../../@n8n/vitest-config/dist/setup/frontend.js:260:9 in 90 files; with the sanitize-html bundle also removed, 9 files fail and REQUIRE_ESM lists them. Monitor files restored, nothing committed there.",
+  "gotchas": [
+    "pnpm -w check replaces the binding with a debug build; the harness then refuses it. Rebuild build:native and reinstall before harness runs.",
+    "monitor's harness keeps Vitest output only for failing runs (tmp/realworld/*.log); to read warnings of a passing run I patched realworld-runner.ts locally (restored).",
+    "A closure created inside setupVM and kept per worker (e.g. a callback handed to the leak warning) retains the first file's realm; keep such callbacks at module level.",
+    "The screen's env-setup probe calls setup(), not setupVM(), so realm-mode per-file costs aren't covered by it."
+  ],
+  "known_gaps": [
+    "Review nits left: with cwd '/', a Vite /@id/ virtual frame can still count as a project file; reportRoot = process.cwd() at import throws if the cwd was deleted (Vitest fails there anyway).",
+    "First-round nits partly addressed: the leak warning's file path stays relative to the project root while leftover lines use the cwd; no test for two projects' reports merging in realmHints.",
+    "Worker-global leftovers are reported only through the leak warning, not the run-end warning.",
+    "Element Web and n8n each run once, Node 22 only; Node 24/26 not run."
+  ],
+  "wip_branch": "wip/perf-2-t644"
+}
