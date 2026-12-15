@@ -6,7 +6,7 @@
 
 - **Top layer in native-core.** `DocumentStore::top_layer` is one ordered list of modal dialogs and showing popovers, which `:modal` and `:popover-open` match (selector engine and Stylo's `MODAL`/`POPOVER_OPEN` states). It is empty until a test shows one. The removing steps drop entries inside a removed subtree (and auto popovers above a removed one) without events, so it never holds a removed node.
 - **Per element, lazily.** The runtime keeps a dialog's or popover's previously focused element, invoker, pending toggle event and cancel bookkeeping in a `WeakMap` entry made the first time the element is shown, freed with the element.
-- **Per document, lazily.** Documents that never showed a dialog or popover skip the input hooks (a `WeakSet` check). One that showed a modal dialog pays one native call per focus check for inertness.
+- **Per document, lazily.** Documents that never showed a dialog or popover skip the input hooks (a `WeakSet` check). A document that showed a modal dialog pays one native call per focus check for inertness.
 
 ## Chromium behavior kept on purpose
 
@@ -19,5 +19,4 @@
 ## Not done
 
 - Top-layer paint order and `::backdrop` hit testing with layout on.
-- Sequential (Tab) navigation skipping inert elements in the browser-mode shim.
 - The type default of a button with `commandfor` inside a form (Chromium neither submits nor runs the command).
