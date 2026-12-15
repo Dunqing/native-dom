@@ -1,0 +1,20 @@
+{
+  "task": "t663",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a570e9c6de53a16bd6cb97cd9329fe893bacfcdd",
+  "repo": "Dunqing/monitor-native-dom",
+  "gate": "monitor `pnpm check` (fmt, typecheck, 131 tests) passes, rerun after rebase onto main a20c05f",
+  "summary": "Removed both n8n workarounds (dropSetupListener + onUnhandledError, and the bundled sanitize-html) by deleting benchmarks/realworld-configs/n8n/ entirely: without them the config was upstream's, so n8n now runs its own vitest.config.mts via vitestCommands([]). harness.md: dropped the workaround text from n8n's bullet, added that n8n on vm pools (realmPool included) needs Node 24.9+ (sanitize-html require()s ESM-only htmlparser2), and changed line 76's example from n8n's config to element-web's. Verified on Node 24.22.3 (no Node 26 in the container), native-dom main 18eb7a8 release binding (19 MB, no overflow-check strings), measured before the rebase (rebased-in commits only add n8n exclusions): realmPool (ND_COMPARE_POOL=realm) warmup + 2 runs, each exit 0, 27669/27858 passed, wall 1027-1061 s, peak PSS 6.5-7.1 GB; default pool 1 run exit 0, 27669/27858, wall 1651 s. No new failures vs the known list, no unhandled teardown errors; known-failures lists unchanged.",
+  "known_gaps": [
+    "Node 26 not run (not installed).",
+    "Opt-in `--vm-forks` benchmark sides (Vitest's vmForks with happy-dom/jsdom/native-dom) not run: the review noted the deleted config also dropped n8n's per-file unhandledRejection listener for --pool=vm*, and only native-dom's environment removes it at teardown, so happy-dom/jsdom vm sides may now leak until OOM (unverified; t595 already saw vm sides OOM on n8n at default workers in this container).",
+    "Review finding 'teardown EnvironmentTeardownError rejections fail realm runs without the onUnhandledError filter' did not reproduce in 3 realm runs."
+  ],
+  "gotchas": [
+    "Dotfiles were not set up despite the worker prompt; a commit hook blocked until add_repo + install-agents.sh.",
+    "bench:real:raw takes --suite=n8n (not a positional) and defaults to 1 warmup + 5 runs (~18 min each on realm); use --runs=1 --warmup=0 for a correctness check.",
+    "Container default node is 22; use PATH=/opt/node24/bin:$PATH."
+  ],
+  "wip_branch": "wip/perf-2-t663 (monitor-native-dom; can be deleted)"
+}
