@@ -7,11 +7,11 @@
   "brief": "Problem: native-dom's realmPool (packages/vitest/src/node/realm-pool.ts on Dunqing/native-dom main) caps the worker count only when Vitest chose it, and to know that it reads the resolved config's `providedOptions.maxWorkers`, which isn't public API. The user's Mac study (Dunqing/native-dom branch wip/perf-2-realm-workers, research/realm-workers/FINDINGS.md; prototype 4b5e9043) found Vitest 5.0.x doesn't record maxWorkers in providedOptions at all, so Preact and n8n (on 5.0) can't get the worker-count rule. t652 on the board lands that rule in native-dom.\n\nFirst establish the facts on upstream vitest-dev/vitest main and the latest release (fetch upstream into the fork; don't add_repo vitest-dev/vitest for push): from which version providedOptions records maxWorkers; whether any public way exists for a plugin/pool (configureVitest, pool options, project config) to tell a user-set maxWorkers (CLI, config, per-project, workspace) from the default; and whether an upstream issue or PR already covers it (search with `gh api -X GET search/issues -f q='repo:vitest-dev/vitest maxWorkers providedOptions'` and similar).\n\nIf a release already covers it: write status landed with \"finding\": \"negative\" and say which version users need; no upstream change.\n\nOtherwise: implement the smallest public change Vitest maintainers would accept (follow vitest's CONTRIBUTING and repo conventions; tests per its suite), on a branch in Dunqing/vitest, pushed. Opening the upstream PR or issue needs the user's confirmation in this session: write status \"blocked\" with the exact plan (branch, SHA, PR title and full body following the repo's PR template; or an issue's exact text), retitle to the pending-user emoji, report to the coordinator, and wait for the user to approve here. Use the `writing-commits-and-prs` skill for the text. Commit as the user (GIT_AUTHOR_*/GIT_COMMITTER_* from `git log -1 --author=Dunqing` in the fork; if the fork has none, from Dunqing/native-dom's log).\n\nOnly this problem (one session per upstream problem, the user's 2026-12-15 ~13:52 UTC request). Note other upstream problems you see (e.g. Vitest's default worker count ignoring performance cores) in the result's summary for the coordinator; don't work on them. Repo: Dunqing/vitest (the user's fork of vitest-dev/vitest); no native-dom files.",
   "model": "claude-opus-5-5",
   "effort": null,
-  "status": "running",
+  "status": "blocked",
   "session": "session_018ogydbBkbkczSMLvYBsPR8",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t654",
   "approval": null,
-  "blocked_by": null,
+  "blocked_by": "user: approve opening the vitest-dev/vitest PR (plan in results/t654-a1.json), in session_018ogydbBkbkczSMLvYBsPR8",
   "archived": false
 }

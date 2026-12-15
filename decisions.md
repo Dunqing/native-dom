@@ -831,3 +831,6 @@ The user (2026-12-15 14:02:43 UTC, in t648's session; verified by the coordinato
 - monitor landed the two pin-input tests as browser-mode known failures in b63f2b1 (Dunqing/Dunqing).
 - oxc-project/oxc PR #31424 (t651's fix) is open, owned by the Oxc coordinator (session_018ogydb5SbhqV9oPMSyiNh4).
 - LobeHub (the user, quoted): "Doesn't matter, lobehub test only". No LobeHub workaround follow-up.
+
+## 2026-12-15 ~14:20 UTC (coordinator r17 decision, not the user's): t652 brief gains t654's facts
+Reason: t654-a1 found that (1) Vitest >=5.0.4 records providedOptions.maxWorkers, and on 5.0.0-5.0.3 config.maxWorkers == null means implicit, so native-dom can compute the base count itself (a Vitest 5 minor, allowed by AGENTS.md); Preact (5.0.0) and n8n (5.0.1) got no change on the user's Mac for that reason; (2) in released Vitest inline projects sharing the root's Vite server report every option as provided, so the rule never applies to them: t652 checks detection or documents the limitation in realm-mode.md, citing Dunqing/vitest feat/provided-options-public. t652 hasn't started, so this is in its brief, not a new task.
