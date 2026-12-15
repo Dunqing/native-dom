@@ -164,6 +164,26 @@ test("input-undo-redo", async () => {
   expect(log.at(-1)).toBe("AT a");
 });
 
+test("Command+Z and Command+Shift+Z edit history only on macOS", async () => {
+  setUp("<input id=a value=123456>");
+  sel($("a"), 2, 3);
+  await userEvent.keyboard("9");
+  log = [];
+  await userEvent.keyboard("{Control>}{Meta>}z{/Meta}{/Control}{Alt>}{Meta>}z{/Meta}{/Alt}");
+  expect($("a").value).toBe("129456");
+  await userEvent.keyboard("{Meta>}z{Shift>}z{/Shift}{/Meta}");
+  expect(log.filter((event) => event.includes("|history"))).toEqual(
+    navigator.platform.startsWith("Mac")
+      ? [
+          "beforeinput|||0||historyUndo||a|129456|3|3",
+          "input|||0||historyUndo||a|123456|2|3",
+          "beforeinput|||0||historyRedo||a|123456|2|3",
+          "input|||0||historyRedo||a|129456|3|3"
+        ]
+      : []
+  );
+});
+
 test("input-undo-after-script-value", async () => {
   setUp("<input id=a value=1>");
   const [a] = [$("a")];

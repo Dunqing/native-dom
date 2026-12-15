@@ -453,15 +453,13 @@ export class Keyboard {
         hook?.({ type: "selectAll" });
         return true;
       }
-      if (letter === "z" && control && !other) {
-        hook?.({ type: "history", redo: held.has("Shift") });
+      const shortcut = control || held.has(controlOrMeta());
+      const shift = held.has("Shift");
+      if (letter === "z" && shortcut && held.size === (shift ? 2 : 1)) {
+        hook?.({ type: "history", redo: shift });
         return true;
       }
-      if (
-        (letter === "c" || letter === "x" || letter === "v") &&
-        held.size === 1 &&
-        (control || held.has(controlOrMeta()))
-      ) {
+      if ((letter === "c" || letter === "x" || letter === "v") && shortcut && held.size === 1) {
         await this.#hooks.clipboard(letter);
         return true;
       }
