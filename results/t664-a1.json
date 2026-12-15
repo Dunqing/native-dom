@@ -1,0 +1,21 @@
+{
+  "task": "t664",
+  "attempt": "a1",
+  "status": "landed",
+  "sha": "19d4b60",
+  "research_sha": "7ac3371",
+  "wip_branch": "wip/perf-2-t664",
+  "gate": "pass on 19d4b60 (rebased on 943376a): cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer (passes again; npm's @babel/helpers gap is gone), release:packages:pack. compat:happy-dom:upstream: the same 4 HTMLInputElement selectionDirection failures main had at 18eb7a8 (main has since updated that expectation in 2fcde51), nothing new. Screen (base 18eb7a8 vs head): no counter changed. /code-review medium: no correctness findings; 2 doc nits (scope of the rule's wording, commit for the numbers) fixed. WPT not run: the change keeps behavior.",
+  "summary": "Profiled lexical, mui-material, element-plus, mantine (Jest; own-cost profiles it fine), vueuse and tldraw-editor (own-cost x2, release binding, 18eb7a8, 4-core, Node 22); summary and tools in research/runtime-js-profile-2 on wip/perf-2-t664 (7ac3371). Same picture as t656: flat, the same frames lead (setAttribute 3-7%, styloComputedStyleFor 1-6%, insertion 3-5%, createElement 2-3%), each mostly its napi call (>=20-29% of runtime self time is on lines that call native, a lower bound). vueuse/tldraw spend little in tests; their runtime time is env setup (loadRuntime). Landed 19d4b60: with a MutationObserver in the document, textContent=/innerHTML copied children by spreading the live childNodes list (Proxy + WeakMap entry per node); React sets textContent on every new element with text, so mantine paid ~1.2 s of 34 s self time. Node._childArray() reads ids from the link mirror. Mantine domSelfCpu medians 28.55 -> 27.19 s over 8 interleaved own-cost rounds, lower in 7 (paired median -1.2 s); domCpu 34.5 -> 33.4 s. Not done (recorded in performance.md): element.style targets in a private field instead of a WeakMap (545 ms on mantine, but +118 B per styled element against the existing rule).",
+  "known_gaps": [
+    "Other internal [...childNodes] copies remain (document-fragment.ts innerHTML with context, editing.ts, window-reset.ts); none showed in the profiles.",
+    "Native-side candidates outside this task's files: mui-material's styloSheetOwnerChanges (sheet_owners.rs walks every sheet owner on each style read after a tree change, ~0.5 s/run) and styloTickAnimations per frame (~0.43 s/run); lexical's hasAttribute slot checks (~0.37 s/run native, bloom false positives)."
+  ],
+  "gotchas": [
+    "The screen needs a base worktree with packages/native-core/index.js and index.d.ts (napi build outputs, git-ignored) besides the .node; without them every base probe is silently 'skipped' and the table shows '-'.",
+    "The screen's import-runtime time can differ ~2x between sides from code-cache state on a first run (spurious CHANGED on cpuMs/retainedBytes); a rerun showed none.",
+    "Mantine own-cost noise drifts with machine load (domSelfCpu 28 -> 34 s across one session), so only paired same-round comparisons are usable; 5 rounds left one reversal, 8 made it clear.",
+    "agg.mjs has no setup window for Jest, so mantine's table includes the environment's own setup frames.",
+    "positionTicks attribute inlined callees to the call-site line, so line-level native/JS splits are lower bounds for native."
+  ]
+}
