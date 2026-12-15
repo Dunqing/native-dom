@@ -197,6 +197,100 @@ it("traverses queued entries in order and updates state and URL before popstate"
   expect(events).toHaveLength(4);
 });
 
+it("starts new requests from a pushed entry without cancelling a queued back", async () => {
+  const window = new Window({ url: "https://example.test/" });
+  const { history } = window;
+  const states: unknown[] = [];
+  window.addEventListener("popstate", () => states.push(history.state));
+  history.replaceState(0, "", "/0");
+  history.pushState(1, "", "/1");
+  history.back();
+  history.pushState(9, "", "/9");
+  expect(history.length).toBe(3);
+  history.forward();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(states).toEqual([0]);
+  expect(window.location.pathname).toBe("/0");
+  expect(history.length).toBe(2);
+
+  history.forward();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(history.length).toBe(3);
+  history.back();
+  history.pushState(9, "", "/9");
+  history.back();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(states).toEqual([0, 1, 0, 1]);
+  expect(window.location.pathname).toBe("/1");
+});
+
+it("ignores traversals outside the active entry's range even while a go is pending", async () => {
+  const window = new Window();
+  const { history } = window;
+  const states: unknown[] = [];
+  window.addEventListener("popstate", () => states.push(history.state));
+  history.replaceState(0, "");
+  history.pushState(1, "");
+  history.pushState(2, "");
+  history.go(-2);
+  history.forward();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(states).toEqual([0]);
+  history.go(2);
+  history.back();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(states).toEqual([0, 2]);
+});
+
+it("treats an empty fragment like an absent one only in the hash setter", async () => {
+  const url = "https://example.test/";
+  const window = new Window({ url });
+  const changes: string[] = [];
+  window.addEventListener("hashchange", (event) => {
+    changes.push((event as InstanceType<typeof window.HashChangeEvent>).newURL);
+  });
+  window.location.hash = "#";
+  expect(window.location.href).toBe(url);
+  window.location.assign("#");
+  expect(window.location.href).toBe(url + "#");
+  window.location.hash = "";
+  expect(window.location.href).toBe(url + "#");
+  window.location.hash = "#old";
+  window.location.hash = "";
+  expect(window.location.href).toBe(url + "#");
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(changes).toEqual([url + "#", url + "#old", url + "#"]);
+});
+
+it("dispatches a trusted hashchange after traversing from an empty to an absent fragment", async () => {
+  const window = new Window({ url: "https://example.test/" });
+  const { history } = window;
+  const events: string[] = [];
+  window.addEventListener("popstate", () => events.push("popstate"));
+  window.addEventListener("hashchange", (event) => events.push(`hashchange:${event.isTrusted}`));
+  history.pushState(1, "", "#");
+  history.back();
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(events).toEqual(["popstate", "hashchange:true"]);
+});
+
+it("discards a queued hashchange when reset after popstate", async () => {
+  const window = new Window({ url: "https://example.test/" });
+  window.history.pushState(1, "", "#old");
+  window.history.back();
+  await new Promise<void>((resolve) => {
+    window.addEventListener("popstate", () => resolve(), { once: true });
+  });
+  resetWindow(window);
+  const listener = vi.fn();
+  window.addEventListener("hashchange", listener);
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(listener).not.toHaveBeenCalled();
+  window.location.hash = "#new";
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
 it("discards pending traversals when the window is reset or closed", async () => {
   const window = new Window({ url: "https://example.test/start" });
   const { history } = window;

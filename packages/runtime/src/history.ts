@@ -15,11 +15,12 @@ interface HistoryEntry {
 
 export class History {
   #index = 0;
+  #length = 1;
   #pendingIndex: number | null = null;
   #scrollRestoration: "auto" | "manual" = "auto";
   readonly #location: Location;
   readonly #eventTarget: EventTarget | null;
-  readonly #entries: HistoryEntry[];
+  #entries: HistoryEntry[];
 
   constructor(location: Location, eventTarget: EventTarget | null = null) {
     this.#location = location;
@@ -29,15 +30,15 @@ export class History {
 
   /** Drops every entry and starts over at the location's current URL (window-reset.ts). */
   _reset(): void {
-    this.#entries.length = 0;
-    this.#entries.push({ state: null, url: this.#location.href });
+    this.#entries = [{ state: null, url: this.#location.href }];
     this.#index = 0;
+    this.#length = 1;
     this.#pendingIndex = null;
     this.#scrollRestoration = "auto";
   }
 
   get length(): number {
-    return this.#entries.length;
+    return this.#length;
   }
 
   get state(): unknown {
@@ -56,12 +57,12 @@ export class History {
 
   pushState(data: unknown, _unused: string, url?: string | URL | null): void {
     const nextUrl = this.#applyUrl(url);
-    if (this.#pendingIndex !== null && this.#pendingIndex > this.#index) {
-      this.#pendingIndex = null;
-    }
+    // A push starts a new sequence of requests. Already queued traversals
+    // still run if their entries survive the splice.
+    this.#pendingIndex = null;
     this.#entries.splice(this.#index + 1);
-    this.#entries.push({ state: data, url: nextUrl });
-    this.#index = this.#entries.length - 1;
+    this.#length = this.#entries.push({ state: data, url: nextUrl });
+    this.#index = this.#length - 1;
   }
 
   replaceState(data: unknown, _unused: string, url?: string | URL | null): void {
@@ -83,18 +84,26 @@ export class History {
     if (offset === 0) {
       return;
     }
-    // Chromium resolves consecutive back() calls from the pending destination,
-    // but keeps the active URL and state visible until each traversal's task.
+    // Chromium checks the delta against the active entry first. Only a valid
+    // request can continue a sequence of traversals from a pending destination.
+    const requestedIndex = this.#index + offset;
+    if (requestedIndex < 0 || requestedIndex >= this.#length) return;
     const nextIndex = (this.#pendingIndex ?? this.#index) + offset;
-    const entry = this.#entries[nextIndex];
+    const entries = this.#entries;
+    const entry = entries[nextIndex];
     if (!entry || nextIndex === this.#index) {
       return;
     }
     this.#pendingIndex = nextIndex;
+    // Chromium reports the length at the time of the request. A later push
+    // stays in the history and becomes visible again on the next traversal.
+    const length = entries.length;
     queueLocationTask(this.#eventTarget, () => {
-      // A reset or a new push can discard the destination before the task runs.
-      if (this.#entries[nextIndex] !== entry) return;
+      if (this.#entries !== entries) return;
+      this.#length = length;
       if (this.#pendingIndex === nextIndex) this.#pendingIndex = null;
+      // A push can discard the destination or another traversal can reach it first.
+      if (entries[nextIndex] !== entry || nextIndex === this.#index) return;
       this.#index = nextIndex;
       const oldURL = this.#location.href;
       setLocationHref(this.#location, entry.url);

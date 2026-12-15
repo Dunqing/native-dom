@@ -1,5 +1,5 @@
 import type { Element } from "../index.js";
-import { EventTarget, type Event } from "../events/event.js";
+import { EventTarget, type Event, trustedEvent } from "../events/event.js";
 import { HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
@@ -164,9 +164,13 @@ export class Location {
   }
 
   set hash(value: string) {
+    // Chromium's hash setter treats absent and empty fragments as equal.
+    // assign("#") and history traversal still distinguish the two URLs.
+    const hash = String(value);
+    if ((hash === "" || hash === "#") && this.hash === "") return;
     const oldURL = this.href;
     const url = this.#mutableUrl();
-    hostUrlSetHash.call(url, String(value));
+    hostUrlSetHash.call(url, hash || "#");
     this.#href = hostUrlHref.call(url);
     this.#canonical = true;
     this.#parsedUrl = url;
@@ -268,6 +272,15 @@ export class Location {
   }
 }
 
+// resetWindow preserves application timers, but a queued hashchange belongs
+// to the previous file. Only reused windows need a reset counter.
+let hashChangeResets: WeakMap<EventTarget, number> | undefined;
+
+export function invalidateHashChanges(target: EventTarget): void {
+  hashChangeResets ??= new WeakMap();
+  hashChangeResets.set(target, (hashChangeResets.get(target) ?? 0) + 1);
+}
+
 export function queueHashChange(
   target: LocationEventTarget | null,
   oldURL: string,
@@ -276,8 +289,10 @@ export function queueHashChange(
   if (!target || oldURL === newURL || withoutFragment(oldURL) !== withoutFragment(newURL)) {
     return;
   }
+  const resets = hashChangeResets?.get(target);
   queueLocationTask(target, () => {
-    target.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
+    if (hashChangeResets?.get(target) !== resets) return;
+    target.dispatchEvent(trustedEvent(new HashChangeEvent("hashchange", { oldURL, newURL })));
   });
 }
 

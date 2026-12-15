@@ -5,7 +5,7 @@ import { abortImageLoads } from "./html/image-loading.js";
 import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
-import { setLocationHref } from "./platform/platform.js";
+import { invalidateHashChanges, setLocationHref } from "./platform/platform.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
 export interface WindowPendingTasks {
@@ -63,6 +63,7 @@ export function resetWindow(window: Window): WindowPendingTasks {
   document._clearCookies();
 
   const initial = internals.initialState(window);
+  invalidateHashChanges(window);
   setLocationHref(window.location, initial.url);
   window.history._reset();
   window.name = "";

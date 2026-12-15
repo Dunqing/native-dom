@@ -582,6 +582,19 @@ assigning it navigates (`[PutForwards=href]`).
 Mantine, the only Jest suite in the real-world harness, never replaces `location`; no
 real-world suite uses `register`.
 
+## Same-document history
+
+Chromium checks a traversal against the active entry's bounds before applying its
+delta to any pending destination. A synchronous `pushState()` starts a new sequence
+of requests. An earlier `back()` can still reach its destination and report the
+length from when it was requested. Keep the entries separate from that visible
+length so a later `forward()` can reveal the pushed entry again.
+
+Traversal and `hashchange` run in separate window tasks. Closing the window cancels
+both. Resetting a reused window keeps timers alive, so it invalidates the old
+history and any queued fragment events, including a `hashchange` still pending
+after `popstate`.
+
 ## Window members on the global
 
 A window's operations (`setTimeout`, `matchMedia`, `requestIdleCallback`, ...) are its own
