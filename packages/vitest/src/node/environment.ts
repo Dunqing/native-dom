@@ -582,6 +582,10 @@ export const environment: Environment = {
               await nodeVm.teardown();
             }
           } finally {
+            // After Vitest's VM teardown, which may still report errors through the realm.
+            try {
+              handles.releaseProcessListeners();
+            } catch {}
             // After the realm's VM teardown, so less of it is still reachable when the
             // mark-compact the notification brings starts, and even if the teardown failed.
             report?.();

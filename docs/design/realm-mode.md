@@ -10,7 +10,7 @@ In `packages/vitest/src/node/`, `realm.ts` creates the runtime, `realm-pool.ts` 
 
 Both `@native-dom/vitest/config` and `@native-dom/vitest/browser` export `realmPool()`. The plugins select it when a native-dom project sets no pool. A CLI pool override takes precedence.
 
-Files in one fork share `process` (including the environment, listeners and working directory), Node built-ins and native addons. As with Vitest's `vmForks`, the VM has its own JavaScript constructors. A Node error can fail `instanceof Error` even when `isolate: true` gives the file a fresh process.
+Files in one fork share `process` (including the environment, listeners other than a finished file's error listeners, and the working directory), Node built-ins and native addons. As with Vitest's `vmForks`, the VM has its own JavaScript constructors. A Node error can fail `instanceof Error` even when `isolate: true` gives the file a fresh process.
 
 The plugins configure worker reuse after Vitest resolves overrides. For a single project, they cap the worker count at four when Vitest identifies the count as implicit. Vitest 5.0 lacks that information, and projects in one sequence group must agree on a count. Those cases keep Vitest's count.
 
@@ -26,7 +26,7 @@ Only forks reporting both metrics take part. An explicit `vmMemoryLimit` selects
 
 Process exit releases Node and native memory together. It also discards the worker's module caches, so how often forks restart is a performance tradeoff. Larger shares (1,024 MiB RSS and 768 MiB heap) reduce restarts and helped Directus. They also took Base UI Solid from below Chromium's peak PSS to above it without cutting wall time beyond the variation between identical runs, so 600/400 stays the default (d859282). Neither threshold controls memory within a file.
 
-Process-wide dependency hooks can root a finished realm too. The pool leaves per-file module exports, process listeners and DOM subclasses in place rather than undoing them, since undoing them changes what the file's code observes.
+Process-wide dependency hooks can root a finished realm too. The pool leaves per-file module exports, process listeners and DOM subclasses in place rather than undoing them, since undoing them changes what the file's code observes. Listeners for process error events (`uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection`, `rejectionHandled`) are the exception: after Vitest's VM teardown, `realm-host-handles.ts` removes those whose function belongs to the finished realm, in every realm mode. Left in place, such a listener gets later files' errors, and Emscripten's handlers rethrow them. On Element Web (`2673d3f7b`, 131 files in one fork, native-dom `c22d906`), opus-recorder's encoder added one of each in 62 files, and each of those realms stayed alive until its fork retired. A late error from a finished file now reaches Vitest's own listener, which reports it against the file running then. Listeners for other events, `exit` included, stay, so a later file in the fork still sees them.
 
 ### Realm teardown
 
