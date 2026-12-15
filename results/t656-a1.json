@@ -1,0 +1,17 @@
+{
+  "task": "t656",
+  "attempt": "a1",
+  "status": "landed",
+  "sha": "a5447b3",
+  "research_sha": "4b08986",
+  "wip_branch": "wip/perf-2-t656",
+  "gate": "pass except test:consumer, which fails on any commit today: npm has @babel/core@7.29.20 but not the @babel/helpers@^7.29.20 it requires (ETARGET, twice). cargo fmt, check, docs:links, typecheck, test, build, pack:js:check passed. compat:happy-dom:upstream: 4 unexpected failures in HTMLInputElement.test.ts (selectionDirection 'forward' vs 'none'), the same on base a8341a6, so pre-existing. /code-review medium: no correctness findings; doc nits applied (fmt + docs:links rerun).",
+  "summary": "Profiled react-hook-form, radix-ui and tiptap (own-cost, release binding, a8341a6, 4-core, Node 22) and aggregated @native-dom/runtime self time per function (wip/perf-2-t656 research/runtime-js-profile, 4b08986). The profile is flat: styloComputedStyleFor (native Stylo) 8% on RHF/radix, everything else <=5%. Landed: one shared matches() table for all documents instead of a 2048-slot table per document (~70 us and 43 KB at each document's first matches(); ProseMirror's DOMParser documents paid it). tiptap domSelfCpu medians 5.77 -> 5.30 s (-8%), lower in all 6 interleaved rounds. Not landed: incremental form named properties on control rename (RHF frame 290 -> 142 ms/run, but domSelfCpu medians 3.86 vs 3.91 s over 6 rounds, within noise), kept on the wip branch (0ed0779) and recorded in performance.md under 'Measured and not done'.",
+  "gotchas": [
+    "test:consumer currently fails on npm: @babel/helpers@^7.29.20 isn't published while @babel/core@7.29.20 is.",
+    "compat:happy-dom:upstream has 4 unexpected failures on main (HTMLInputElement selectionDirection), present on a8341a6.",
+    "react-hook-form 'useController > setting values doesn't cause fields to be unregistered' flaked once on each side; not in known failures.",
+    "napi time is attributed to the calling JS frame in V8 CPU profiles, so runtime 'self' time includes native calls; computed style and inline style write costs are native-core (Stylo), outside packages/runtime.",
+    "The monitor harness refuses an install whose dist differs from the checkout; to instrument, patch the checkout's dist and reinstall."
+  ]
+}
