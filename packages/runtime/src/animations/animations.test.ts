@@ -1890,6 +1890,32 @@ it.each([false, true])(
   }
 );
 
+it("lists a transition started after finish() as a new object", async () => {
+  const window = new Window(
+    "<style>div { opacity: 1; transition: opacity 1s linear } .first { opacity: 0 } .second { opacity: .5 }</style><div></div>"
+  );
+  const el = window.document.querySelector("div")!;
+  try {
+    expect(window.getComputedStyle(el).opacity).toBe("1");
+    el.className = "first";
+    const [first] = el.getAnimations();
+    first.finish();
+    el.className = "second";
+    const listed = el.getAnimations();
+    expect(listed).toHaveLength(1);
+    const [second] = listed;
+    expect(second).not.toBe(first);
+    expect(first.playState).toBe("finished");
+    await first.finished;
+    expect(second.playState).toBe("running");
+    const again = el.getAnimations();
+    expect(again).toHaveLength(1);
+    expect(again[0]).toBe(second);
+  } finally {
+    window.close();
+  }
+});
+
 it("preserves sibling transition identity when one property is held at zero", async () => {
   const window = new Window(
     "<style>div { opacity: 1; width: 100px; transition: opacity 1s linear, width 1s linear } .exit { opacity: 0; width: 0 }</style><div></div>"

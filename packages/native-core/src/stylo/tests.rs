@@ -1,4 +1,4 @@
-use super::{CssAnimationControl, StyleEngine};
+use super::{CssAnimationControl, CssAnimationState, StyleEngine};
 use crate::{parse_html_document, DocumentStore, NodeId, NodeKind};
 
 #[test]
@@ -3420,4 +3420,71 @@ fn svg_lengths_serialize_math_functions_simplified() {
     ] {
         assert_eq!(serialize_svg_length(text).as_deref(), expected, "{text:?}");
     }
+}
+
+/// A replacing transition gets its own ID, as does one started in the flush after
+/// finish(), so the runtime never hands back the old transition's object. The flush
+/// that creates a replacement also settles the old one (cancels or drops it) and
+/// forgets its ID before any listing.
+#[test]
+fn gives_each_replacing_transition_a_new_id() {
+    let mut store =
+        parse_html_document("<div id=a style='width: 0px; transition: width 1s linear'></div>")
+            .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let a = by_id(&store, "a");
+    let set_width = |store: &mut DocumentStore, width: u32| {
+        store
+            .set_attribute(
+                a,
+                "style",
+                &format!("width: {width}px; transition: width 1s linear"),
+            )
+            .unwrap();
+    };
+    let list = |engine: &mut StyleEngine, store: &DocumentStore| {
+        engine
+            .css_animations(store)
+            .into_iter()
+            .filter(|item| item.transition)
+            .map(|item| (item.transition_id, item.created, item.state))
+            .collect::<Vec<_>>()
+    };
+    set_width(&mut store, 100);
+    engine.flush(&mut store, 0.0);
+    let first = list(&mut engine, &store);
+    assert_eq!(first.len(), 1);
+    let first = first[0].0;
+
+    // Replaced while running: one listed transition, under a new ID, and it stays.
+    engine.set_time(0.5);
+    set_width(&mut store, 200);
+    engine.flush(&mut store, 0.0);
+    let second = list(&mut engine, &store);
+    assert_eq!(second.len(), 1);
+    assert_ne!(second[0].0, first);
+    assert_eq!(list(&mut engine, &store), second);
+    let second = second[0].0;
+
+    // finish() and a new transition before the next listing.
+    assert!(engine.control_css_animation(
+        &store,
+        a,
+        None,
+        Some(0.5),
+        "width",
+        CssAnimationControl::Finish
+    ));
+    assert_eq!(
+        list(&mut engine, &store),
+        [(second, 0.5, CssAnimationState::Finished)]
+    );
+    set_width(&mut store, 10);
+    engine.flush(&mut store, 0.0);
+    let third = list(&mut engine, &store);
+    assert_eq!(third.len(), 1);
+    assert!(third[0].0 != first && third[0].0 != second);
+    assert_eq!(third[0].2, CssAnimationState::Running);
+    assert_eq!(list(&mut engine, &store), third);
 }
