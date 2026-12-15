@@ -231,9 +231,9 @@ const realmSharedData = Object.freeze({
 // keeping every finished file's realm alive. A realm registers its promises through a port of
 // its own, whose `report` disposal drops: a promise can be the host's (fetch, timers/promises)
 // and outlive the realm. A promise that rejects after its realm's disposal goes to Node's
-// listeners, with no code of the finished realm run. Every realm's setup installs it, before the
-// undo's snapshot (realm-undo.ts), so it stays under a wrapper a library adds (signal-exit) and
-// the undo, which puts back what process.emit was at the snapshot, never drops it.
+// listeners, with no code of the finished realm run. Every realm's setup installs it before the
+// realm's code runs, so a wrapper a library adds (signal-exit) goes over it, and this one is
+// never removed.
 type RejectionReport = (promise: Promise<unknown>, reason: unknown) => boolean;
 type RejectionPort = { report: RejectionReport | undefined };
 const realmRejectionsKey = Symbol.for("native-dom.realm-rejections");

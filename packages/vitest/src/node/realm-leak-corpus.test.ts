@@ -1,5 +1,9 @@
 // Runs each way real suites kept a finished realm alive through realm pool files, then checks
-// with forced GCs that every one of those realms was collected.
+// with forced GCs which of those realms were collected. native-dom releases what its own
+// window and teardown hold (channels, abort signals, host subclasses) and a finished file's
+// process error listeners. It doesn't undo what a dependency leaves on the worker's process,
+// fs or global: that realm stays until the worker retires, and the NATIVE_DOM_REALM_LEAK
+// warning names its file (docs/design/realm-mode.md).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +15,8 @@ const fixtures = fileURLToPath(new URL("../../test/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 // Each runs in a file's realm, from a dependency the VM evaluates, and leaves its hooks behind.
+// Hooks that outlive the realm do nothing: any function the realm made keeps it, and one that
+// read the finished window would throw into later files.
 const patterns: Record<string, string> = {
   // A control: a file that leaves nothing behind.
   none: ``,
@@ -28,26 +34,26 @@ const patterns: Record<string, string> = {
     }`,
   "signal-exit-3": `
     const emitter = (process.__signal_exit_emitter__ ??= new EventEmitter());
-    emitter.on('exit', () => document);
+    emitter.on('exit', () => {});
     const { emit, reallyExit } = process;
     process.emit = function (...args) { return emit.apply(this, args); };
     process.reallyExit = function (code) { return reallyExit.call(this, code); };
-    process.on('SIGHUP', () => document);`,
+    process.on('SIGHUP', () => {});`,
   "signal-exit-4": `
-    class Emitter { listeners = { exit: [() => document] }; }
+    class Emitter { listeners = { exit: [() => {}] }; }
     process[Symbol.for('signal-exit emitter')] = new Emitter();
-    process.on('SIGHUP', () => document);`,
+    process.on('SIGHUP', () => {});`,
   emscripten: `
     process.on('uncaughtException', (error) => { throw error; });
     process.on('unhandledRejection', (reason) => { throw reason; });`,
   "process-events": `
     for (const event of ['exit', 'beforeExit', 'warning', 'message', 'rejectionHandled',
       'uncaughtExceptionMonitor', 'removeListener', 'nd-custom', Symbol.for('nd-custom')]) {
-      process.on(event, () => document);
-      process.once(event, () => document);
+      process.on(event, () => {});
+      process.once(event, () => {});
     }`,
   "worker-global": `
-    vm.runInThisContext('globalThis').ndLeakHook = () => document;`,
+    vm.runInThisContext('globalThis').ndLeakHook = () => {};`,
   "message-port": `
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => document;
@@ -72,6 +78,21 @@ const patterns: Record<string, string> = {
     kept.push(request);`
 };
 
+// Realms that stay in memory until the worker retires, by pattern: the rounds whose hooks stay
+// reachable from the worker's process, fs or global.
+const retained: Record<string, number[]> = {
+  // fs.close and process.cwd keep the first round's wrappers; the second sees the queue and
+  // leaves fs alone.
+  "graceful-fs": [0],
+  // process.emit and reallyExit wrap the previous file's, and the listeners stay.
+  "signal-exit-3": [0, 1],
+  "signal-exit-4": [0, 1],
+  // Teardown removes the error listeners only, so exit, beforeExit and the others stay.
+  "process-events": [0, 1],
+  // The second round replaces the first one's hook.
+  "worker-global": [1]
+};
+
 // Registers the realm's global with a registry of the worker's realm. A WeakRef would keep it
 // until V8 clears the objects kept during the job, which needn't happen between files.
 const register = `
@@ -85,33 +106,36 @@ const register = `
   host.ndRegistry.register(globalThis, name);`;
 
 describe("realm leak corpus", () => {
-  it("collects every realm that left a known host hook behind", { timeout: 120_000 }, async () => {
-    const root = mkdtempSync(join(fixtures, "leak-corpus-"));
-    const exitCode = process.exitCode;
-    // Each pattern in two files, so its second file runs over what the first one left.
-    const rounds = 2;
-    const names = Object.keys(patterns);
-    try {
-      const dependency = join(root, "node_modules", "leak-patterns");
-      mkdirSync(dependency, { recursive: true });
-      writeFileSync(
-        join(dependency, "package.json"),
-        '{"name":"leak-patterns","main":"index.cjs"}'
-      );
-      writeFileSync(
-        join(dependency, "index.cjs"),
-        `const fs = require('fs');
+  it(
+    "collects each realm native-dom can release and keeps those hooked into the worker",
+    { timeout: 120_000 },
+    async () => {
+      const root = mkdtempSync(join(fixtures, "leak-corpus-"));
+      const exitCode = process.exitCode;
+      // Each pattern in two files, so its second file runs over what the first one left.
+      const rounds = 2;
+      const names = Object.keys(patterns);
+      try {
+        const dependency = join(root, "node_modules", "leak-patterns");
+        mkdirSync(dependency, { recursive: true });
+        writeFileSync(
+          join(dependency, "package.json"),
+          '{"name":"leak-patterns","main":"index.cjs"}'
+        );
+        writeFileSync(
+          join(dependency, "index.cjs"),
+          `const fs = require('fs');
         const vm = require('vm');
         const EventEmitter = require('events');
         ${Object.entries(patterns)
           .map(([name, body]) => `exports[${JSON.stringify(name)}] = () => {${body}\n};`)
           .join("\n")}`
-      );
-      for (const name of names) {
-        for (let round = 0; round < rounds; round++) {
-          writeFileSync(
-            join(root, `a-${name}-${round}.test.js`),
-            `import { it } from 'vitest';
+        );
+        for (const name of names) {
+          for (let round = 0; round < rounds; round++) {
+            writeFileSync(
+              join(root, `a-${name}-${round}.test.js`),
+              `import { it } from 'vitest';
             import vm from 'node:vm';
             import patterns from 'leak-patterns';
             const name = ${JSON.stringify(`${name}-${round}`)};
@@ -119,53 +143,59 @@ describe("realm leak corpus", () => {
               patterns[${JSON.stringify(name)}]();
               ${register}
             });`
-          );
+            );
+          }
         }
-      }
-      writeFileSync(
-        join(root, "z-check.test.js"),
-        `import { expect, it } from 'vitest';
+        writeFileSync(
+          join(root, "z-check.test.js"),
+          `import { expect, it } from 'vitest';
         import vm from 'node:vm';
         it('collects the finished realms', async () => {
           const host = vm.runInThisContext('globalThis');
           const realms = host.ndRealms ?? [];
           const alive = () => realms.filter((name) => !host.ndCollected.includes(name));
-          for (let i = 0; i < 20 && alive().length; i++) {
+          const expected = ${JSON.stringify(
+            Object.entries(retained).flatMap(([name, rounds]) =>
+              rounds.map((round) => `${name}-${round}`)
+            )
+          )};
+          for (let i = 0; i < 20 && alive().length > expected.length; i++) {
             await new Promise((resolve) => setTimeout(resolve, 10));
             host.gc();
           }
           expect(realms.length).toBe(${names.length * rounds});
-          expect(alive()).toEqual([]);
+          expect(alive().sort()).toEqual(expected.sort());
         });`
-      );
-      class ByName extends BaseSequencer {
-        override async sort(files: TestSpecification[]) {
-          return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
+        );
+        class ByName extends BaseSequencer {
+          override async sort(files: TestSpecification[]) {
+            return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
+          }
         }
+        const run = await startVitest([], {
+          root,
+          config: false,
+          watch: false,
+          reporters: [],
+          pool: realmPool(),
+          isolate: false,
+          maxWorkers: 1,
+          execArgv: ["--expose-gc"],
+          environment: source("../index.ts"),
+          sequence: { sequencer: ByName }
+        });
+        await run.close();
+        expect(run.state.getUnhandledErrors()).toEqual([]);
+        const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+        const failures = tasks
+          .filter((task) => task.result?.state !== "pass")
+          .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
+        expect(failures).toEqual([]);
+        expect(tasks).toHaveLength(names.length * rounds + 1);
+      } finally {
+        process.exitCode = exitCode;
+        rmSync(root, { recursive: true, force: true });
       }
-      const run = await startVitest([], {
-        root,
-        config: false,
-        watch: false,
-        reporters: [],
-        pool: realmPool(),
-        isolate: false,
-        maxWorkers: 1,
-        execArgv: ["--expose-gc"],
-        environment: source("../index.ts"),
-        sequence: { sequencer: ByName }
-      });
-      await run.close();
-      expect(run.state.getUnhandledErrors()).toEqual([]);
-      const tasks = run.state.getFiles().flatMap((file) => file.tasks);
-      const failures = tasks
-        .filter((task) => task.result?.state !== "pass")
-        .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
-      expect(failures).toEqual([]);
-      expect(tasks).toHaveLength(names.length * rounds + 1);
-    } finally {
-      process.exitCode = exitCode;
-      rmSync(root, { recursive: true, force: true });
     }
-  });
+  );
 });

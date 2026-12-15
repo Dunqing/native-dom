@@ -169,12 +169,12 @@ describe("realm mode (Vitest's vm pools)", () => {
           it([process.pid, before, process.listenerCount('newListener')].join(':'), () => {
             const temporary = () => {};
             process.on('nd-removed', temporary).off('nd-removed', temporary);
-            if (${name === "first"}) {
+            if (!before) {
               process.on('nd-user', () => 23);
               install();
             } else {
-              // The first file's teardown removed its listeners after reporting them.
-              expect(process.listenerCount('nd-dep')).toBe(0);
+              expect(process.listeners('nd-user')[0]()).toBe(23);
+              expect(process.listeners('nd-dep')[0]()).toBe(42);
             }
           });
         `
@@ -210,7 +210,7 @@ describe("realm mode (Vitest's vm pools)", () => {
           expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
           const names = tasks.map((task) => task.name.split(":"));
           expect(names[0]![0]).toBe(names[1]![0]);
-          expect(names.map((parts) => parts[1])).toEqual(["0", "0"]);
+          expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
           const reports = output
             .split("\n")
             .filter((line) => line.startsWith("[native-dom:realm-retention] "));
@@ -221,7 +221,7 @@ describe("realm mode (Vitest's vm pools)", () => {
           }
           expect(names.map((parts) => Number(parts[2]))).toEqual([baseline + 1, baseline + 1]);
           expect(reports).toHaveLength(1);
-          const file = files.find((entry) => entry.name.includes("first"))!.name;
+          const file = files.find((entry) => entry.tasks[0]!.name.includes(":0:"))!.name;
           expect(JSON.parse(reports[0]!.split("] ")[1]!)).toEqual({
             file,
             listeners: [
@@ -247,89 +247,47 @@ describe("realm mode (Vitest's vm pools)", () => {
 
   for (const pool of ["realmPool", "vmThreads"] as const) {
     it(
-      `${pool}: undoes a finished file's process listeners and process and fs patches`,
+      `${pool}: removes a finished file's process error listeners and keeps its other listeners`,
       { timeout: 60_000 },
       async () => {
-        const root = mkdtempSync(join(fixture, "..", "undo-"));
+        const root = mkdtempSync(join(fixture, "..", "error-listeners-"));
         const exitCode = process.exitCode;
         try {
-          const dependency = join(root, "node_modules", "host-hooks");
+          const dependency = join(root, "node_modules", "error-hooks");
           mkdirSync(dependency, { recursive: true });
           writeFileSync(
             join(dependency, "package.json"),
-            '{"name":"host-hooks","main":"index.cjs"}'
+            '{"name":"error-hooks","main":"index.cjs"}'
           );
-          // What graceful-fs, signal-exit 3 and 4, Emscripten's Node glue and n8n do, from a
-          // dependency the VM evaluates.
+          // As Emscripten's Node glue does, from a dependency the VM evaluates.
           writeFileSync(
             join(dependency, "index.cjs"),
-            `const fs = require('fs');
-            const EventEmitter = require('events');
-            const mark = (fn) => Object.assign(fn, { ndPatched: true });
-            module.exports = () => {
-              const queue = Symbol.for('graceful-fs.queue');
-              if (!fs[queue]) {
-                const items = [];
-                Object.defineProperty(fs, queue, { get: () => items, configurable: true });
-                const { close, closeSync } = fs;
-                fs.close = mark(function (fd, cb) { return close.call(fs, fd, cb); });
-                fs.closeSync = mark(function (fd) { return closeSync.call(fs, fd); });
-                const { cwd, chdir } = process;
-                process.cwd = mark(function () { return cwd.call(process); });
-                process.chdir = mark(function (dir) { return chdir.call(process, dir); });
-              }
-              const emitter = (process.__nd_signal_exit__ ??= new EventEmitter());
-              emitter.on('exit', () => {});
-              const { emit, reallyExit } = process;
-              process.emit = mark(function (...args) { return emit.apply(this, args); });
-              process.reallyExit = mark(function (code) { return reallyExit.call(this, code); });
-              process.on('SIGHUP', () => {});
-              process[Symbol.for('nd signal-exit 4')] = new (class Emitter {})();
+            `module.exports = () => {
               process.on('uncaughtException', (error) => { throw error; });
               process.on('unhandledRejection', (reason) => { throw reason; });
               process.once('uncaughtExceptionMonitor', () => {});
               process.on('rejectionHandled', () => {});
-              process.on('exit', () => {});
-              process.once('beforeExit', () => {});
-              process.on('warning', () => {});
-              process.on(Symbol.for('nd-event'), () => {});
+              process.on('nd-kept', () => 7);
             };`
           );
+          const events = [
+            "uncaughtException",
+            "unhandledRejection",
+            "uncaughtExceptionMonitor",
+            "rejectionHandled"
+          ];
           for (const name of ["first", "second"]) {
             writeFileSync(
               join(root, `${name}.test.js`),
               `
             import { expect, it } from 'vitest';
-            import fs from 'node:fs';
-            import install from 'host-hooks';
+            import install from 'error-hooks';
             import { threadId } from 'node:worker_threads';
-            const state = () => [
-              ...process.eventNames().map((event) => String(event) + '=' + process.listenerCount(event)),
-              process.__nd_signal_exit__?.listenerCount('exit') ?? 0,
-              fs[Symbol.for('graceful-fs.queue')] !== undefined,
-              process[Symbol.for('nd signal-exit 4')] !== undefined,
-              ...[fs.close, fs.closeSync, process.cwd, process.chdir, process.emit, process.reallyExit]
-                .map((fn) => fn.ndPatched === true)
-            ].join(',');
-            const before = state();
-            it([process.pid + '.' + threadId, before].join(':'), async () => {
-              // A returned promise's rejection reaches the window through native-dom's
-              // process.emit wrapper, which the undo keeps under signal-exit's.
-              document.addEventListener('x', () => Promise.reject(new Error('returned')));
-              const rejected = () => new Promise((resolve) => {
-                const timer = setTimeout(() => resolve('not reported'), 5000);
-                addEventListener('unhandledrejection', (event) => {
-                  clearTimeout(timer);
-                  event.preventDefault();
-                  resolve(event.reason.message);
-                }, { once: true });
-                document.dispatchEvent(new Event('x'));
-              });
-              expect(await rejected()).toBe('returned');
-              install();
-              expect(await rejected()).toBe('returned');
-              expect(state()).not.toBe(before);
-              expect(fs.close.ndPatched).toBe(true);
+            const kept = process.listenerCount('nd-kept');
+            const counts = ${JSON.stringify(events)}.map((event) => process.listenerCount(event));
+            it([process.pid + '.' + threadId, kept, counts.join(',')].join(':'), () => {
+              if (kept) expect(process.listeners('nd-kept')[0]()).toBe(7);
+              else install();
             });
           `
             );
@@ -350,8 +308,8 @@ describe("realm mode (Vitest's vm pools)", () => {
           expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
           const names = tasks.map((task) => task.name.split(":"));
           expect(names[0]![0]).toBe(names[1]![0]);
-          // The second file starts where the first did; signal-exit 3's emitter stays, empty.
-          expect(names[1]![1]).toBe(names[0]![1]);
+          expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
+          expect(names[0]![2]).toBe(names[1]![2]);
         } finally {
           process.exitCode = exitCode;
           rmSync(root, { recursive: true, force: true });

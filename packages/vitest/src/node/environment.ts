@@ -11,7 +11,6 @@ import {
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
-import { trackRealmUndo } from "./realm-undo.js";
 import { nodeRealmLeakWarning, realmFile, type RealmLeakWarning } from "./realm-leak-warning.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
 import { watchRealmRetention } from "./realm-retention.js";
@@ -527,10 +526,9 @@ export const environment: Environment = {
     const workerRuntime = rt;
     let env: { teardown(global: object): unknown };
     let runtime: RealmRuntime;
-    // Before the realm's code runs, so its changes to shared host objects can be undone, and
-    // after the worker's own process.emit wrapper, so the undo keeps it.
+    // Before the realm's code runs, so a wrapper a dependency adds (signal-exit) goes over the
+    // worker's and putting that wrapper's saved emit back doesn't drop the worker's.
     installRejectionHook();
-    const undo = trackRealmUndo(global, rt.hostLazyGlobalNames);
     try {
       runtime = await loadRealmRuntime(context);
       rt = runtime;
@@ -550,9 +548,6 @@ export const environment: Environment = {
       } catch {
         // Reported below.
       }
-      try {
-        undo.undo();
-      } catch {}
       finish(global);
       throw error;
     } finally {
@@ -595,14 +590,13 @@ export const environment: Environment = {
               await nodeVm.teardown();
             }
           } finally {
-            // Names what the file left on shared objects, before the undo removes it.
-            report?.();
-            // After Vitest's VM teardown, which may still report errors through the realm,
-            // and before the GC notification, so less of the realm is still reachable when
-            // the mark-compact it brings starts, even if the teardown failed.
+            // After Vitest's VM teardown, which may still report errors through the realm.
             try {
-              undo.undo();
+              handles.releaseProcessListeners();
             } catch {}
+            // After the realm's VM teardown, so less of it is still reachable when the
+            // mark-compact the notification brings starts, and even if the teardown failed.
+            report?.();
             finish(global);
             if (realmLeaks === undefined) realmLeaks = nodeRealmLeakWarning() ?? null;
             realmLeaks?.released(global, file);

@@ -2,16 +2,33 @@
 // MessagePort open until close(), and undici's Request registers a FinalizationRegistry cell
 // whose held value keeps the request's signal (and every realm listener on it) alive until
 // the request is collected, which those listeners prevent. Either one pins the whole realm.
-// Listeners and properties a realm leaves on process and fs are realm-undo.ts's.
+// So does a process error listener a dependency adds and never removes (Emscripten's
+// uncaughtException and unhandledRejection handlers), and it also handles later files' errors.
 
 import type { RealmRuntime } from "./realm.js";
+
+const { types } = process.getBuiltinModule("node:util") as typeof import("node:util");
+// Taken before any realm runs: a dependency may replace process's or EventEmitter's methods.
+const { rawListeners, removeListener } = (
+  process.getBuiltinModule("node:events") as typeof import("node:events")
+).EventEmitter.prototype;
 
 type Ctor = abstract new (...args: never[]) => object;
 
 export interface RealmHostHandles {
   /** Closes the realm's channels and drops realm listeners from its abort signals. */
   release(): { channels: number; listeners: number };
+  /** Removes the realm's listeners for process error events; run after the VM's teardown. */
+  releaseProcessListeners(): number;
 }
+
+/** The process events that report errors; a finished file's listener would get later files'. */
+export const processErrorEvents = [
+  "uncaughtException",
+  "uncaughtExceptionMonitor",
+  "unhandledRejection",
+  "rejectionHandled"
+] as const;
 
 function keepTimeoutAlive() {}
 
@@ -166,6 +183,24 @@ export function trackRealmHostHandles(
         } catch {}
       }
       return { channels: closed, listeners };
+    },
+    releaseProcessListeners() {
+      let removed = 0;
+      for (const event of processErrorEvents) {
+        for (const raw of rawListeners.call(process, event)) {
+          try {
+            if (types.isProxy(raw)) continue;
+            // A once() wrapper is Node's; the callback it wraps is its listener property.
+            const callback = ownsListener(raw, RealmObject)
+              ? raw
+              : Object.getOwnPropertyDescriptor(raw, "listener")?.value;
+            if (types.isProxy(callback) || !ownsListener(callback, RealmObject)) continue;
+            removeListener.call(process, event, raw as (...args: unknown[]) => void);
+            removed++;
+          } catch {}
+        }
+      }
+      return removed;
     }
   };
 }
