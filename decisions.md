@@ -929,3 +929,6 @@ The user said: "Need to audit changes since last release, prepare for next relea
 
 ## 2026-12-15 ~18:35 UTC (user): design docs from research and landed optimizations
 The user said: "We also need to turn research and already land optimizations into design docs, polish and unslop them". Queued as t680 (started first): fold missing decisions, reasons and numbers into docs/design/, trim filler, list trims per doc; docs/migration.md excluded (t679).
+
+## 2026-12-15 ~18:46 UTC (user): fix t680's leftover gaps
+The user said: "Yes". It answers "Should I queue a small task to fix these gaps now?" about t680's leftovers: packages/vitest/README.md:143 still says four workers (t652 changed the rule), the happy-dom manifest connectNode knownGaps entry may be stale, and performance.md lacks numbers for ab19dc4, fd5a32e, e38369e, 781907a. Queued as t681 (started first, docs-only).
