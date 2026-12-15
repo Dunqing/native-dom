@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { PopStateEvent, Window } from "./index.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
+import { resetWindow } from "./window-reset.js";
 
 it("makes the window's and document's location and Location's members unforgeable", () => {
   // [LegacyUnforgeable], as in Chromium: own, non-configurable properties.
@@ -97,6 +98,18 @@ it("supports location and history state basics", async () => {
   expect(window.location.pathname).toBe("/second");
 
   window.history.back();
+  expect(window.history.state).toEqual({ page: 2 });
+  expect(window.location.pathname).toBe("/second");
+  expect(states).toEqual([]);
+  // A listener registered immediately after back() still sees the traversal.
+  const popped = new Promise<PopStateEvent>((resolve) => {
+    window.addEventListener("popstate", (event) => resolve(event as PopStateEvent), { once: true });
+  });
+  await Promise.resolve();
+  expect(window.history.state).toEqual({ page: 2 });
+  const event = await popped;
+  expect(event.isTrusted).toBe(true);
+  expect(event.state).toBe(window.history.state);
   expect(window.history.state).toEqual({ page: 1 });
   expect(window.location.pathname).toBe("/first");
   expect(states).toEqual([{ page: 1 }]);
@@ -149,4 +162,55 @@ it("supports location and history state basics", async () => {
     ["http://localhost/replaced#hash", "http://localhost/replaced#next"]
   ]);
   expect(hashChanges[0]).toBeInstanceOf(window.HashChangeEvent);
+});
+
+it("traverses queued entries in order and updates state and URL before popstate", async () => {
+  const window = new Window({ url: "https://example.test/start" });
+  const { history, location } = window;
+  const events: unknown[] = [];
+  window.addEventListener("popstate", (event) => {
+    events.push([(event as PopStateEvent).state, history.state, location.pathname, location.hash]);
+  });
+  window.addEventListener("hashchange", () => events.push("hashchange"));
+  history.replaceState(0, "", "/start");
+  history.pushState(1, "", "/next#one");
+  history.pushState(2, "", "/next#two");
+  history.go(-2);
+  expect(history.state).toBe(2);
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(events).toEqual([[0, 0, "/start", ""]]);
+
+  history.forward();
+  history.forward();
+  expect(history.state).toBe(0);
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(events).toEqual([
+    [0, 0, "/start", ""],
+    [1, 1, "/next", "#one"],
+    [2, 2, "/next", "#two"],
+    "hashchange"
+  ]);
+  history.go(1);
+  history.go(-3);
+  history.go(0.5);
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(events).toHaveLength(4);
+});
+
+it("discards pending traversals when the window is reset or closed", async () => {
+  const window = new Window({ url: "https://example.test/start" });
+  const { history } = window;
+  const listener = vi.fn();
+  window.addEventListener("popstate", listener);
+  history.pushState(1, "", "/old");
+  history.back();
+  resetWindow(window);
+  history.pushState(2, "", "/new");
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(history.state).toBe(2);
+  history.back();
+  window.close();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(listener).not.toHaveBeenCalled();
+  expect(history.state).toBe(2);
 });

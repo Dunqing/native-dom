@@ -921,6 +921,10 @@ What else works:
   fragment (`location.assign("#x")`), updates the URL and fires `hashchange`, as in
   Chromium. A URL that differs in more than its fragment fires no `hashchange`.
 - `history.pushState()` and `replaceState()` change the URL within the origin.
+- `history.back()`, `forward()` and nonzero `go(delta)` traverse those entries in a
+  later task. Wait for `popstate` before reading the new URL and `history.state`.
+  A microtask alone is too early. An out-of-range traversal fires no event.
+  `history.go(0)` has no effect because native-dom can't reload the document.
 - The starting URL is `environmentOptions.nativeDom.url` (Jest:
   `testEnvironmentOptions.nativeDom.url`; `new Window({ url })`).
 - `window.open(url)` with another target opens a new window with an empty document at

@@ -12,6 +12,16 @@ type LocationEventTarget = EventTarget & {
   setTimeout?: (handler: () => void, timeout?: number) => unknown;
 };
 
+// Window timers participate in waitUntilComplete() and are cancelled on close().
+// Standalone Location and History instances can also take a plain EventTarget.
+export function queueLocationTask(target: LocationEventTarget | null, task: () => void): void {
+  if (typeof target?.setTimeout === "function") {
+    target.setTimeout(task, 0);
+  } else {
+    globalThis.setTimeout(task, 0);
+  }
+}
+
 /**
  * Sets a location's URL without navigating: for the window's own setup and reset, history
  * traversal and pushState(), and form submissions, which update the URL as before.
@@ -160,7 +170,7 @@ export class Location {
     this.#href = hostUrlHref.call(url);
     this.#canonical = true;
     this.#parsedUrl = url;
-    this.#dispatchHashChange(oldURL, this.#href);
+    queueHashChange(this.#eventTarget, oldURL, this.#href);
   }
 
   assign(value: string): void {
@@ -191,9 +201,8 @@ export class Location {
     this.#href = url;
     this.#canonical = false;
     this.#parsedUrl = null;
-    const fragment = url.indexOf("#");
-    if (fragment !== -1 && url.slice(0, fragment) === withoutFragment(oldURL)) {
-      this.#dispatchHashChange(oldURL, url);
+    if (url.includes("#")) {
+      queueHashChange(this.#eventTarget, oldURL, url);
     }
   }
 
@@ -257,25 +266,19 @@ export class Location {
       return next;
     }
   }
+}
 
-  #dispatchHashChange(oldURL: string, newURL: string): void {
-    if (!this.#eventTarget || oldURL === newURL) {
-      return;
-    }
-    const oldHash = hostUrlHash.call(new HostURL(oldURL, locationFallbackBase(oldURL)));
-    const newHash = hostUrlHash.call(new HostURL(newURL, locationFallbackBase(newURL)));
-    if (oldHash === newHash) {
-      return;
-    }
-    const dispatch = (): void => {
-      this.#eventTarget?.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
-    };
-    if (typeof this.#eventTarget.setTimeout === "function") {
-      this.#eventTarget.setTimeout(dispatch, 0);
-    } else {
-      globalThis.setTimeout(dispatch, 0);
-    }
+export function queueHashChange(
+  target: LocationEventTarget | null,
+  oldURL: string,
+  newURL: string
+): void {
+  if (!target || oldURL === newURL || withoutFragment(oldURL) !== withoutFragment(newURL)) {
+    return;
   }
+  queueLocationTask(target, () => {
+    target.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL }));
+  });
 }
 
 function withoutFragment(url: string): string {
