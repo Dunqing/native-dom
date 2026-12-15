@@ -3,6 +3,14 @@ export const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 export const realSetImmediate = globalThis.setImmediate.bind(globalThis);
 export const realNow = performance.now.bind(performance);
 export const sleep = (ms: number) => new Promise<void>((done) => realSetTimeout(done, ms));
+/**
+ * Lets the microtasks queued so far run, and those they queue a few levels deep, as
+ * Chromium's microtask checkpoint does once an input event's listeners return, before
+ * its default action. Not a task: no timer or other task runs first.
+ */
+export async function microtaskCheckpoint(): Promise<void> {
+  for (let level = 0; level < 8; level++) await undefined;
+}
 /** Resolves in a real task of its own, after the tasks queued before it. */
 export const nextTask = () => new Promise<void>((done) => realSetImmediate(done));
 

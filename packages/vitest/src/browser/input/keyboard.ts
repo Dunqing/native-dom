@@ -5,7 +5,7 @@
 // sequential navigation) or here (activation, implicit submission). Probed against
 // Chromium 158; see docs/design/editing.md.
 
-import { nextTask } from "../commands/support.js";
+import { microtaskCheckpoint, nextTask } from "../commands/support.js";
 import { controlKeyDefault, escapeDefault } from "./key-defaults.js";
 import { controlOrMeta, userInputHook } from "./pointer.js";
 
@@ -366,6 +366,8 @@ export class Keyboard {
       this.#init(description, description.keyCodeWithoutLocation, repeat)
     );
     if (!target.dispatchEvent(keydown)) return;
+    // Chromium's microtask checkpoint before the default action (docs/design/editing.md).
+    await microtaskCheckpoint();
     // Space activates with modifiers held too (Chromium 158: Shift, Control, Alt, Meta).
     if (description.key === " ") {
       // Its default action makes a button-like control :active until the keyup's.
