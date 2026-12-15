@@ -31,6 +31,8 @@ min. Tell the user in one line you took over (Singapore time, UTC+8).
 - t666 session_018ogydYUXLQpn15c9ZVuPqd: n8n part 2's 34 realm-only unhandled errors from
   WorkflowPreviewsAboveAssistant.test.ts (from the monitor dashboard session). If not native-dom's, it
   tells monitor (session_018ogydZJuf3yLkN118byiQF) to exclude the file.
+- (landed since: t670 7fd298f tests only, review findings 1, 2 and 4 refuted; t671 2e468d1; t666 negative,
+  n8n Icon.vue late import, monitor excluded the file in a20c05f. Board fcd17df/e1e1dcd has it.)
 - t670 session_018ogydYkp7awvdvAShHfH3X (was t669's review session; user: "fix in that session it self"):
   fix t669 findings 1-2 (198161f css_animations.rs:128 transition_id sharing/reuse) and 4 (4d9d2cc
   summary.ts ✅ on dropped subtests), with WPT css/css-transitions. Finding 3 (history.length) needs no
@@ -60,6 +62,11 @@ t644 session_018ogydZHtPuWwBaav79QiDC; t670/t671 sessions once they report; t663
 finished. r18 itself.
 
 ## Gotchas (2026-12-15)
+
+- Standing instruction from the user (17:16 UTC, board.json `worker_setup`/`standing_instructions`): every
+  worker gets Dunqing/dotfiles. create_session takes one source_url, so each worker brief's first step is:
+  add_repo Dunqing/dotfiles (push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`,
+  register_repo_root, read ~/.agents/AGENTS.md. Never write "dotfiles is already set up" in a brief.
 
 - Board commits: export GIT_AUTHOR_*/GIT_COMMITTER_* from `git log -1 --author=Dunqing --format=%an/%ae`
   in the same command; never type the email; check %an/%cn. Stage paths explicitly.
