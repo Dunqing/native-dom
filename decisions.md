@@ -846,3 +846,6 @@ The coordinator asked: "Do you want either of these queued?" offering (a) a sepa
 
 ## 2026-12-15 ~14:52 UTC (the user): t658 background shorthand follows Chromium 158
 Question (t658, results/t658-a1.json): keep the Chromium 160 form of the specified `background` shorthand (from d4d8f1d75, initial components omitted) or switch back to Chromium 158's form (keep the components the source gave). The user answered: "back to chromium 158 now." Context: docs/design/architecture.md names Chromium 158 as the reference; d4d8f1d75 "Serialize background layers like Chromium 160" had no recorded reason; native-dom follows the Chromium Playwright ships, not Chromium main. The coordinator relayed this to the t658 worker, which carries out the 158 change in the same session; t658 is `running`.
+
+## 2026-12-15 ~14:56 UTC (the user): hold open issues
+Question: the coordinator asked whether t655 should open a Vitest issue (A) or a PR (B). The user answered: "hold open issues". Read as: open no Vitest issues for now; t655's Vitest issue stays unopened until the user lifts the hold.

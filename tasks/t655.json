@@ -12,6 +12,6 @@
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "user: approve opening the vitest-dev/vitest issue (plan in results/t655-a1.json), in session_018ogydZyjH6Cp9fgCCfHjKq",
+  "blocked_by": "on hold by the user (\"hold open issues\", 2026-12-15); plan A issue / plan B PR in results/t655-a1.json",
   "archived": false
 }
