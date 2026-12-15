@@ -443,8 +443,8 @@ pools also when it is off, from the tmp copies made for them.
 Measured on Element Web's unit tests (811 test files, happy-dom 21.0.4, Vitest
 5.1.2, Node 26.15, 16-core M4 Max with 64 GiB, 15 workers). With
 `--pool=vmForks` a test file reads a median 963 module files and 24.2 MiB, and
-96% of the reads (377,100 of 392,039, 10.0 GiB in one run) were of files the
-same fork had already read.
+96% of the reads (377,100 of 392,039; 10.0 of 10.3 GiB in one run) were of files
+the same fork had already read.
 
 Keeping the split result per worker, keyed by `tmp` and only when a vm context
 is in use, gave these results over three runs of each side in alternating order:
@@ -459,12 +459,13 @@ is in use, gave these results over three runs of each side in alternating order:
 | `vmThreads` peak memory, GiB | 44.5 / 42.0 / 48.8 | 31.8 / 33.9 / 35.2 | −19% to −29% |
 
 Peak memory is the largest sampled sum of physical footprint over the process
-tree. The `vmThreads` runs without the change come close to the machine's
-memory, so part of their wall time may be memory pressure, which I did not
-measure. A few tests are flaky under the vm pools on both sides (4–6 failures of
-8,300 on `vmForks`, 7–8 on `vmThreads`). A second project, Directus, whose test
-files read a median 2.7 MiB of module text, showed no reliable wall or
-instruction change over three runs; only its system time fell (22–37%).
+tree. The `vmThreads` runs without the change reached 42–49 GiB on this machine,
+so part of their wall time may be memory pressure; I did not measure paging. A
+few tests are flaky under the vm pools on both sides (4–6 failures of 8,300 on
+`vmForks`, 7–8 on `vmThreads`), and I did not compare which tests flip. A
+second project, Directus, whose test files read a median 2.7 MiB of module text,
+showed no reliable wall or instruction change over three runs; only its system
+time fell (22–37%).
 
 The worker keeps one copy of the text it has read (about 26–32 MiB here). The
 existing comment "if module is invalidated, the worker will be recreated" is
