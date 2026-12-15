@@ -1,5 +1,4 @@
 use crate::node::{ElementNamespace, NodeKind};
-use crate::serializer::serialized_tag_name;
 use crate::{DocumentStore, NodeId, StoreError};
 use html5ever::driver::{parse_fragment_for_element, ParseOpts};
 use html5ever::tendril::StrTendril;
@@ -322,7 +321,12 @@ impl FragmentContext {
                 QualName::new(
                     None,
                     ns!(svg),
-                    LocalName::from(serialized_tag_name(element)),
+                    // The local name: what follows a created element's prefix, up to the
+                    // first colon (`s:foreignObject`).
+                    LocalName::from({
+                        let name = store.element_tag_name(node, element);
+                        name.split_once(':').map_or(name, |(_, local)| local)
+                    }),
                 ),
                 Vec::new(),
             ),

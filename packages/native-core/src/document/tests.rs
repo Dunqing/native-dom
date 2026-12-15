@@ -2170,3 +2170,53 @@ fn records_window_names_connected_elements_lose() {
     store.set_attribute(svg, "name", "other").unwrap();
     assert!(take(&mut store).is_empty());
 }
+
+/// `createElementNS` names the stored lowercase name doesn't spell keep their case in
+/// serialization, clones and imports, and leave the side table when freed (Chromium).
+#[test]
+fn created_element_names_keep_their_case() {
+    use crate::node::ElementNamespace;
+    let mut store = DocumentStore::new();
+    store.enable_node_freeing();
+    let host = store.create_element("div");
+    store.append_child(store.body(), host).unwrap();
+    let create = |store: &mut DocumentStore, name: &str, namespace: ElementNamespace| {
+        let id = store.create_element(name);
+        store.set_element_namespace(id, namespace).unwrap();
+        store.set_element_name(id, name);
+        store.append_child(host, id).unwrap();
+        id
+    };
+    create(&mut store, "fooBar", ElementNamespace::Svg);
+    create(&mut store, "clippath", ElementNamespace::Svg);
+    create(&mut store, "clipPath", ElementNamespace::Svg);
+    create(&mut store, "rect", ElementNamespace::Svg);
+    create(&mut store, "p:bAz", ElementNamespace::Other);
+    // Only names the default spelling misses are recorded.
+    assert_eq!(store.element_names.len(), 3);
+    let expected =
+        "<fooBar></fooBar><clippath></clippath><clipPath></clipPath><rect></rect><p:bAz></p:bAz>";
+    assert_eq!(
+        crate::serializer::serialize_children(&store, host).unwrap(),
+        expected
+    );
+
+    let clone = store.clone_node(host, true).unwrap();
+    assert_eq!(
+        crate::serializer::serialize_children(&store, clone).unwrap(),
+        expected
+    );
+    let mut target = DocumentStore::new();
+    let imported = target
+        .import_node_from(&store, host, true, false, false, &mut Vec::new())
+        .unwrap();
+    assert_eq!(
+        crate::serializer::serialize_children(&target, imported).unwrap(),
+        expected
+    );
+
+    store.append_child(store.body(), clone).unwrap();
+    store.clear_children(store.body()).unwrap();
+    store.reclaim_detached();
+    assert!(store.element_names.is_empty());
+}

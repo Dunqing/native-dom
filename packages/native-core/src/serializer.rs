@@ -77,7 +77,7 @@ fn serialize_node_into(
             output.push('>');
         }
         NodeKind::Element(element) => {
-            let tag_name = serialized_tag_name(element);
+            let tag_name = store.element_tag_name(node_id, element);
             output.push('<');
             output.push_str(tag_name);
             // A customized built-in without an `is` attribute serializes its is value as
@@ -242,9 +242,10 @@ fn scripting_enabled_for(store: &DocumentStore, id: NodeId) -> bool {
     !store.is_template_content(store.root_node(id).unwrap_or(id))
 }
 
-/// The tag name to write. Element names are stored lowercase, so SVG names that
-/// the parser camel-cases are restored from the HTML Standard's adjustment table.
-pub(crate) fn serialized_tag_name(element: &ElementData) -> &str {
+/// The tag name of an element with no recorded name ([`DocumentStore::element_tag_name`]).
+/// Element names are stored lowercase, so SVG names that the parser camel-cases are
+/// restored from the HTML Standard's adjustment table.
+pub(crate) fn default_tag_name(element: &ElementData) -> &str {
     if element.namespace == ElementNamespace::Svg {
         if let Some(adjusted) = adjusted_svg_tag_name(&element.local_name) {
             return adjusted;

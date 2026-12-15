@@ -791,7 +791,7 @@ impl<'a> Element for El<'a> {
     fn has_local_name(&self, local_name: &str) -> bool {
         if self.store.is_html_document {
             let data = self.data();
-            let name = crate::serializer::serialized_tag_name(data);
+            let name = crate::serializer::default_tag_name(data);
             // Chromium (MatchesTagName): ignoring ASCII case for an element outside
             // the HTML namespace, as `clippath` matches <clipPath>.
             if data.namespace == ElementNamespace::Html {

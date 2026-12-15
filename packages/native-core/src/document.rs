@@ -172,6 +172,11 @@ pub struct DocumentStore {
     /// The `is` value of customized built-in elements, which serialization
     /// writes as an `is` attribute when the element has none.
     pub(crate) is_values: FxHashMap<NodeId, String>,
+    /// The qualified name of an element whose name the stored lowercase local name doesn't
+    /// spell: a `createElementNS` name with uppercase letters (`fooBar`), or an SVG name the
+    /// parser would camel-case given in lowercase (`clippath`). Serialization writes it.
+    /// HTML elements, parsed elements and most created ones have none.
+    pub(crate) element_names: FxHashMap<NodeId, CompactString>,
     /// Text nodes that are CDATA sections. They are text in every algorithm
     /// but report node type 4 and the name `#cdata-section`.
     pub(crate) cdata_sections: FxHashSet<NodeId>,
@@ -465,6 +470,7 @@ impl DocumentStore {
             template_contents: FxHashMap::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
+            element_names: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
             processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
@@ -1034,6 +1040,28 @@ impl DocumentStore {
 
     pub(crate) fn is_value(&self, id: NodeId) -> Option<&str> {
         self.is_values.get(&id).map(String::as_str)
+    }
+
+    /// Records `qualified_name` as `id`'s name, as given to `createElementNS`, when the
+    /// stored lowercase name doesn't spell it.
+    pub(crate) fn set_element_name(&mut self, id: NodeId, qualified_name: &str) {
+        let Ok(NodeKind::Element(element)) = self.node(id).map(|node| &node.kind) else {
+            return;
+        };
+        if crate::serializer::default_tag_name(element) != qualified_name {
+            self.element_names
+                .insert(id, CompactString::from(qualified_name));
+        }
+    }
+
+    /// The qualified name `id` (an element whose data is `element`) serializes with.
+    pub(crate) fn element_tag_name<'a>(&'a self, id: NodeId, element: &'a ElementData) -> &'a str {
+        if !self.element_names.is_empty() {
+            if let Some(name) = self.element_names.get(&id) {
+                return name;
+            }
+        }
+        crate::serializer::default_tag_name(element)
     }
 
     /// Records a name defined in this document's registry. Elements created

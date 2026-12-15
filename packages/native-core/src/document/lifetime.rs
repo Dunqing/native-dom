@@ -634,6 +634,9 @@ impl DocumentStore {
         self.template_contents.remove(&id);
         self.constructed_custom_elements.remove(&id);
         self.is_values.remove(&id);
+        if !self.element_names.is_empty() {
+            self.element_names.remove(&id);
+        }
         if !self.parser_form_owners.is_empty() {
             self.parser_form_owners.remove(&id);
         }

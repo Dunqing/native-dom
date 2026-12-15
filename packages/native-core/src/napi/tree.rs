@@ -88,6 +88,7 @@ impl NativeDocument {
                 .set_element_namespace(id, namespace)
                 .map_err(to_napi_error)?;
         }
+        self.store.set_element_name(id, qualified_name.as_str());
         Ok(encode_node_id(id))
     }
 

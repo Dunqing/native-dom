@@ -1,5 +1,5 @@
 import { getAttributeOf } from "./attribute-access.js";
-import { HTML_NAMESPACE, SVG_NAMESPACE, XML_NAMESPACE } from "./dom/node-helpers.js";
+import { HTML_NAMESPACE, XML_NAMESPACE } from "./dom/node-helpers.js";
 import { Document, DocumentType, DOMException, Element, Window, type Node } from "./index.js";
 const HTML_VOID_ELEMENTS = new Set([
   "area",
@@ -189,7 +189,7 @@ function serializeXmlElement(
   const namespace = element.namespaceURI;
   const prefix = element.prefix;
   const declaredDefaultNamespace = getAttributeOf(element, "xmlns");
-  const localName = serializedXmlTagName(element);
+  const localName = element.localName;
   const tagName = prefix === null ? localName : `${prefix}:${localName}`;
   const defaultNamespace =
     prefix === null
@@ -245,13 +245,6 @@ function serializeXmlElement(
     return `<${tagName}${attributes.join("")}/>`;
   }
   return `<${tagName}${attributes.join("")}>${children}</${tagName}>`;
-}
-
-function serializedXmlTagName(element: Element): string {
-  if (element.namespaceURI === SVG_NAMESPACE && element.localName.toLowerCase() === "clippath") {
-    return "clipPath";
-  }
-  return element.localName;
 }
 
 // XML has no &nbsp;: a no-break space is written as itself, as Chromium does.

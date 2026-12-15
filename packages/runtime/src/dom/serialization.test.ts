@@ -76,3 +76,54 @@ it("serializes HTML as XML with escaped script text and a raw no-break space, as
   expect("innerHTML" in document.createDocumentFragment()).toBe(false);
   expect(div.attachShadow({ mode: "open" }).innerHTML).toBe("");
 });
+
+it("keeps the case of element names created outside HTML (Chromium)", () => {
+  const window = new Window();
+  const { document } = window;
+  const svg = "http://www.w3.org/2000/svg";
+  const host = document.createElement("div");
+  host.append(
+    document.createElementNS(svg, "fooBar"),
+    document.createElementNS(svg, "clippath"),
+    document.createElementNS(svg, "s:clipPath"),
+    document.createElementNS("http://www.w3.org/1999/xhtml", "fooBar"),
+    document.createElementNS("urn:x", "p:bAz"),
+    document.createElementNS(null, "Qux")
+  );
+  const expected =
+    "<fooBar></fooBar><clippath></clippath><s:clipPath></s:clipPath><fooBar></fooBar>" +
+    "<p:bAz></p:bAz><Qux></Qux>";
+  expect(host.innerHTML).toBe(expected);
+  expect((host.cloneNode(true) as HTMLElement).innerHTML).toBe(expected);
+  const other = document.implementation.createHTMLDocument();
+  expect((other.importNode(host, true) as HTMLElement).innerHTML).toBe(expected);
+
+  const xml = new window.DOMParser().parseFromString(
+    `<r xmlns:s="${svg}"><s:clippath/><svg xmlns="${svg}"><clippath/><clipPath/></svg><Foo/></r>`,
+    "application/xml"
+  );
+  expect([...xml.getElementsByTagName("*")].map((element) => element.tagName)).toEqual([
+    "r",
+    "s:clippath",
+    "svg",
+    "clippath",
+    "clipPath",
+    "Foo"
+  ]);
+  expect(new window.XMLSerializer().serializeToString(xml)).toBe(
+    `<r xmlns:s="${svg}"><s:clippath/><svg xmlns="${svg}"><clippath/><clipPath/></svg><Foo/></r>`
+  );
+  expect(xml.documentElement.innerHTML).toContain("<s:clippath");
+
+  // A fragment parsed in a created SVG element uses its exact local name as the context.
+  const prefixed = document.createElementNS(svg, "s:foreignObject");
+  prefixed.innerHTML = "<x-a></x-a>";
+  const lowercase = document.createElementNS(svg, "foreignobject");
+  lowercase.innerHTML = "<x-a></x-a>";
+  const colon = document.createElementNS(svg, "s:a:foreignObject");
+  colon.innerHTML = "<x-a></x-a>";
+  expect(
+    [prefixed, lowercase, colon].map((element) => element.firstElementChild?.namespaceURI)
+  ).toEqual(["http://www.w3.org/1999/xhtml", svg, svg]);
+  window.close();
+});

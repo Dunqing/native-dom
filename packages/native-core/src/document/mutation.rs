@@ -435,6 +435,9 @@ impl DocumentStore {
             if let Some(value) = self.is_value(source).map(str::to_owned) {
                 self.is_values.insert(clone, value);
             }
+            if let Some(name) = self.element_names.get(&source).cloned() {
+                self.element_names.insert(clone, name);
+            }
         }
         if let Some(source_content) = source_template_content {
             let clone_content = self.create_document_fragment();
@@ -518,6 +521,9 @@ impl DocumentStore {
             }
             if let Some(value) = is_value {
                 self.is_values.insert(id, value.to_owned());
+            }
+            if let Some(name) = source.element_names.get(&source_id) {
+                self.element_names.insert(id, name.clone());
             }
             if source.namespaced_xml_lang.contains(&source_id) {
                 self.namespaced_xml_lang.insert(id);
