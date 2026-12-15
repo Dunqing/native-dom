@@ -1,0 +1,17 @@
+{
+  "task": "t659",
+  "attempt": "a1",
+  "status": "blocked",
+  "sha": "7ba24a980be882a0aec644bb54744ad64abe6285",
+  "gate": "Reproduced on upstream main 672f9e2 (same getter in v5.1.2, latest release). pnpm lint, pnpm typecheck pass; unit suite (test/unit, threads) 232 files / 2373 tests pass; e2e vm-threads, compile-cache, no-module-runner, run-custom-env 79 passed / 6 skipped. New test fails on main (throws) and on the first fix (wrapper bypassed). /code-review medium twice: round-1 must-fix (wrapper not applied to in-module requires; test too weak) fixed; round-2 found no new bugs, only nits and a pre-existing createRequire gap.",
+  "summary": "Fix on Dunqing/vitest branch fix/vm-module-prototype-require (7ba24a9, one commit on upstream main 672f9e2): Module.prototype.require in the vm pools' Module shim is now a method (was a getter calling createRequire(this.id)), and the require passed to CJS modules calls module.require so wrappers like next's require-hook take effect, as in Node. Regression e2e in test/e2e/test/vm-threads.test.ts for vmThreads and vmForks. No upstream issue or PR found. Dunqing has 42 merged vitest PRs, so CONTRIBUTING's PR policy (prior contributors exempt from the approved-issue rule) allows a PR without an issue.",
+  "gotchas": "The fork's old checkout installs a stale .git/hooks/pre-commit running npx lint-staged (upstream no longer uses it): run pnpm lint yourself and commit with -n. git log --author=Dunqing finds nothing in the vitest clone; take the identity from the board repo. gh search/issues needs is:issue or is:pull-request in the query. vitest-dev/vitest isn't readable via gh api contents here; fetch tags from the upstream remote instead.",
+  "wip_branch": "wip/perf-2-t659 (Dunqing/vitest, same SHA as the fix branch; delete after)",
+  "question": "Open the PR to vitest-dev/vitest as planned?",
+  "plan": {
+    "action": "Open a PR from Dunqing:fix/vm-module-prototype-require (7ba24a980be882a0aec644bb54744ad64abe6285) into vitest-dev/vitest main. No issue first (prior contributor).",
+    "title": "fix(vm): make `Module.prototype.require` a method in vm pools",
+    "body": "In the vm pools, reading `require('module').prototype.require` throws `The argument 'filename' must be ... Received undefined`. The `Module` shim defined `require` as a getter that calls `createRequire(this.id)`, and on the prototype `this.id` is undefined. Next.js's `next/dist/server/require-hook.js` reads and wraps this method, so any test that loads it (for example a test of a `next.config` helper) fails to load on `vmThreads`/`vmForks` and passes on `threads`.\n\nThis changes `require` to a method, like in Node.js. The `require` passed to CommonJS modules now calls `module.require`, so a wrapper installed on `Module.prototype.require` sees those requires as it does in Node.js. Requires made through `createRequire` still bypass the prototype, as before.\n\nThe new e2e test in `vm-threads.test.ts` wraps the method from a CommonJS dependency and checks that the wrapper sees that dependency's require. It fails on `main` for both vm pools.\n\nAI disclosure: written with Claude Code (Claude Opus 5.5).\n"
+  },
+  "finding": "positive: upstream bug, unreported"
+}
