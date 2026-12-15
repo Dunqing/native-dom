@@ -1,0 +1,141 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047832,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "c22d906e72d08c4efec18c1e22c23af2c526a777",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "directus": {
+      "dir": "directus",
+      "commit": "d1ce52c68d5d14a1c1ed3000f95e707231de89ab",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "directus": {
+      "excludedFiles": 5,
+      "nativeDom": 30,
+      "byDom": {
+        "jsdom": 85
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "directus",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 61622.166979,
+      "peakPssMB": 10154.9,
+      "peakProcessPssMB": 9990.5,
+      "anonHugePagesAtPeakPssMB": 78,
+      "pssSamples": 122,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 118741,
+        "failed": 1,
+        "skipped": 159,
+        "todo": 1,
+        "total": 118902
+      },
+      "domVersion": "21.0.4",
+      "durationMs": 58410,
+      "transformMs": 25718.253340999123,
+      "setupMs": 0,
+      "importMs": 79561.49991800071,
+      "testsMs": 47789.09314500006,
+      "environmentMs": 5863.011051999953,
+      "outputTail": "\nstderr | src/routes/setup/setup-form.test.ts > preserves license when VForm emits a partial update without the license field\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Bob',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: true,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: false\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\nstderr | src/routes/setup/setup-form.test.ts > preserves product_updates when VForm emits a partial update\n[Vue warn]: Failed to resolve directive: md \n  at <Form modelValue= {\n  admin: {\n    email: 'alice@example.com',\n    password: 'secret',\n    first_name: 'Alice',\n    last_name: 'Smith'\n  },\n  password_confirm: 'secret',\n  license: false,\n  license_key: null,\n  owner: {\n    project_owner: null,\n    project_usage: null,\n    org_name: null,\n    product_updates: true\n  }\n} onUpdate:modelValue=fn<onUpdate:modelValue> ref=\"VTU_COMPONENT\" > \n  at <VTUROOT>\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once\nAssertionError: expected \"bound open\" to be called 1 times, but got 2 times\n ❯ src/interfaces/input-rich-text-html/image-link-click.test.ts:70:16\n     68|\n     69|   expect(event.defaultPrevented).toBe(true);\n     70|   expect(open).toHaveBeenCalledTimes(1);\n       |                ^\n     71|   expect(open).toHaveBeenCalledWith('https://directus.io/', '_blank', …\n     72|  });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/interfaces/input-rich-text-html/image-link-click.test.ts > clicking a linked image > a Cmd/Ctrl+click opens the link in a new tab exactly once"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/directus-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "directus\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 61622.166979,
+        "p95": 61622.166979,
+        "min": 61622.166979,
+        "max": 61622.166979
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 10154.9,
+        "p95": 10154.9,
+        "min": 10154.9,
+        "max": 10154.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 9990.5,
+        "p95": 9990.5,
+        "min": 9990.5,
+        "max": 9990.5
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 58410,
+        "p95": 58410,
+        "min": 58410,
+        "max": 58410
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 5863.011051999953,
+        "p95": 5863.011051999953,
+        "min": 5863.011051999953,
+        "max": 5863.011051999953
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 25718.253340999123,
+        "p95": 25718.253340999123,
+        "min": 25718.253340999123,
+        "max": 25718.253340999123
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "importMs": {
+        "count": 1,
+        "median": 79561.49991800071,
+        "p95": 79561.49991800071,
+        "min": 79561.49991800071,
+        "max": 79561.49991800071
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 47789.09314500006,
+        "p95": 47789.09314500006,
+        "min": 47789.09314500006,
+        "max": 47789.09314500006
+      }
+    }
+  }
+}

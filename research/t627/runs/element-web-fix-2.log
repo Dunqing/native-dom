@@ -1,0 +1,13 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=element-web --dom=native-dom --env=ND_COMPARE_POOL=realm --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/element-web-fix-2.json
+
+native-dom binding: /tmp/native-dom-realworld/.nd-fix-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, f33fde1367)
+
+element-web [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/element-web
+  448 known failure entries skipped in every environment
+  1 known failure entries run in place
+  1 accepted known failures: src/vector/platform/WebPlatform.test.ts > WebPlatform > should re-render favicon when setting error status
+[native-dom] run 1: exit=0 passed=7988/8475 accepted=1 wall=220.45s peakPss=2697MB peakProcPss=1178MB anonHugeAtPeak=38MB duration=218.68s env=15.73s transform=31.21s setup=150.15s import=214.17s tests=191.93s ndSetups=697 ndSetup=3.38s ndPopulate=916ms rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/606575017539/scratchpad/runs/element-web-fix-2.json

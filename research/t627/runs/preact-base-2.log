@@ -1,0 +1,17 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=preact --dom=native-dom --env=ND_COMPARE_POOL=realm --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/preact-base-2.json
+
+/home/user/monitor-native-dom/src/realworld-options.ts:45
+    throw new Error(
+          ^
+
+Error: Unknown suite(s): preact. Known suites: tanstack-react-query, tanstack-solid-query, nuxt-ui, tanstack-lit-query, tldraw-editor, tldraw-ui, element-plus, reka-ui-core, mui-material, lexical, vueuse, ariakit, mantine, tanstack-query-core, react-hook-form, radix-ui, tiptap, svelte, gitbutler, directus, mattermost, n8n, element-web, chatwoot
+    at selectSuites (/home/user/monitor-native-dom/src/realworld-options.ts:45:11)
+    at <anonymous> (/home/user/monitor-native-dom/src/realworld.ts:54:24)
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.23.5
+ ELIFECYCLE  Command failed with exit code 1.

@@ -1,0 +1,84 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047832,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "c22d906e72d08c4efec18c1e22c23af2c526a777",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "element-web": {
+      "dir": "element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "element-web": {
+      "excludedFiles": 0,
+      "nativeDom": 128,
+      "byDom": {
+        "jsdom": 320
+      },
+      "skipList": 0,
+      "runInPlace": 1
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "element-web",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 176185.618215,
+      "peakPssMB": 13225.1,
+      "peakProcessPssMB": 13186,
+      "anonHugePagesAtPeakPssMB": 44,
+      "pssSamples": 352,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "domVersion": "21.0.4",
+      "outputTail": "\nstderr | src/components/views/settings/devices/LoginWithQRSection.test.tsx > <LoginWithQRSection /> > MSC4108 > MSC4108 > no homeserver support\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\nFailed to fetch auth metadata, assuming sign-in with QR is unavailable TypeError: Cannot read properties of null (reading 'getAuthMetadata')\n    at isSignInWithQRAvailable (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/matrix-js-sdk@file+..+deps+matrix-js-sdk/node_modules/matrix-js-sdk/src/rendezvous/index.ts?v=4c98943b:45:33)\n    at shouldShowQrForLinkNewDevice (/tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:27:41)\n    at /tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:35:15\n    at /tmp/native-dom-realworld/element-web/apps/web/src/hooks/useAsyncMemo.ts:19:14\n    at Object.react_stack_bottom_frame (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)\n    at runWithFiberInDEV (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)\n    at commitHookEffectListMount (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)\n    at commitHookPassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13835:11)\n    at commitPassiveMountOnFiber (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16906:13)\n    at recursivelyTraversePassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16851:13)\n\nstderr | src/components/views/settings/devices/LoginWithQRSection.test.tsx > <LoginWithQRSection /> > MSC4108 > MSC4108 > no support in crypto\nFailed to fetch auth metadata, assuming sign-in with QR is unavailable TypeError: Cannot read properties of null (reading 'getAuthMetadata')\n    at isSignInWithQRAvailable (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/matrix-js-sdk@file+..+deps+matrix-js-sdk/node_modules/matrix-js-sdk/src/rendezvous/index.ts?v=4c98943b:45:33)\n    at shouldShowQrForLinkNewDevice (/tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:27:41)\n    at /tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:35:15\n    at /tmp/native-dom-realworld/element-web/apps/web/src/hooks/useAsyncMemo.ts:19:14\n    at Object.react_stack_bottom_frame (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)\n    at runWithFiberInDEV (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)\n    at commitHookEffectListMount (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)\n    at commitHookPassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13835:11)\n    at commitPassiveMountOnFiber (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16906:13)\n    at recursivelyTraversePassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16851:13)\n\nstderr | src/components/views/settings/devices/LoginWithQRSection.test.tsx > <LoginWithQRSection /> > MSC4108 > MSC4108 > failed to connect\ncalling fetchMock.catch() twice - are you sure you want to overwrite the previous fallback response\nFailed to fetch auth metadata, assuming sign-in with QR is unavailable TypeError: Cannot read properties of null (reading 'getAuthMetadata')\n    at isSignInWithQRAvailable (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/matrix-js-sdk@file+..+deps+matrix-js-sdk/node_modules/matrix-js-sdk/src/rendezvous/index.ts?v=4c98943b:45:33)\n    at shouldShowQrForLinkNewDevice (/tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:27:41)\n    at /tmp/native-dom-realworld/element-web/apps/web/src/components/views/settings/devices/LoginWithQRSection.tsx:35:15\n    at /tmp/native-dom-realworld/element-web/apps/web/src/hooks/useAsyncMemo.ts:19:14\n    at Object.react_stack_bottom_frame (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)\n    at runWithFiberInDEV (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)\n    at commitHookEffectListMount (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)\n    at commitHookPassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13835:11)\n    at commitPassiveMountOnFiber (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16906:13)\n    at recursivelyTraversePassiveMountEffects (/tmp/native-dom-realworld/element-web/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16851:13)\n\nstderr | src/components/structures/LegacyCallEventGrouper.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/structures/LegacyCallEventGrouper.test.ts > LegacyCallEventGrouper > should be able to callback call\nAn update to Root inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Root inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/components/structures/LegacyCallEventGrouper.test.ts > LegacyCallEventGrouper > should be able to toggle call silenced\nFailed to fetch error audio\n\nstderr | src/stores/room-list-v3/section.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/MessageComposerUrlPreview.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/RoomSearchAuxPanel.test.tsx > RoomSearchAuxPanel > should render the count of results\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/element-web-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "element-web\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 176185.618215,
+        "p95": 176185.618215,
+        "min": 176185.618215,
+        "max": 176185.618215
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 13225.1,
+        "p95": 13225.1,
+        "min": 13225.1,
+        "max": 13225.1
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 13186,
+        "p95": 13186,
+        "min": 13186,
+        "max": 13186
+      }
+    }
+  }
+}

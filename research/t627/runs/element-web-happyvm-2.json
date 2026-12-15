@@ -1,0 +1,84 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047832,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "c22d906e72d08c4efec18c1e22c23af2c526a777",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "element-web": {
+      "dir": "element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "element-web": {
+      "excludedFiles": 0,
+      "nativeDom": 128,
+      "byDom": {
+        "jsdom": 320
+      },
+      "skipList": 0,
+      "runInPlace": 1
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "element-web",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 256549.93109300002,
+      "peakPssMB": 13221.8,
+      "peakProcessPssMB": 13182.3,
+      "anonHugePagesAtPeakPssMB": 40,
+      "pssSamples": 374,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "domVersion": "21.0.4",
+      "outputTail": "\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/components/structures/LegacyCallEventGrouper.test.ts > LegacyCallEventGrouper > should be able to callback call\n`NaN` is an invalid value for the `left` css style property.\n\nstderr | src/components/structures/LegacyCallEventGrouper.test.ts > LegacyCallEventGrouper > should be able to toggle call silenced\nFailed to fetch error audio\n\nstderr | src/components/views/rooms/MessageComposerUrlPreview.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/RoomSearchAuxPanel.test.tsx > RoomSearchAuxPanel > should render the count of results\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/RoomPreviewCard.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/RoomPreviewCard.test.tsx > RoomPreviewCard > shows a beta pill on Jitsi video room invites\nsafeCounterpartTranslate called with undefined interpolation name: count\n\nstderr | src/components/views/rooms/RoomPreviewCard.test.tsx > RoomPreviewCard > shows a beta pill on Element video room invites\nsafeCounterpartTranslate called with undefined interpolation name: count\n\nstderr | src/components/views/rooms/RoomPreviewCard.test.tsx > RoomPreviewCard > doesn't show a beta pill on normal invites\n[getType] Room !1:example.org does not have an m.room.create event\n\nstderr | src/components/views/rooms/RoomPreviewCard.test.tsx > RoomPreviewCard > doesn't show a beta pill on normal invites\nsafeCounterpartTranslate called with undefined interpolation name: count\n\nstderr | src/renderer/pill.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/renderer/pill.test.tsx > mention pills > should pillify @room\n[getType] Room !room:id does not have an m.room.create event\n\nstderr | src/renderer/pill.test.tsx > mention pills > should pillify @room in an intentional mentions world\n[getType] Room !room:id does not have an m.room.create event\n\nstderr | src/components/views/messages/RoomPredecessorTile.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/NotificationBadge/NotificationBadge.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/location/LiveDurationDropdown.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/beta/BetaCard.test.tsx > <BetaCard /> > Feedback prompt > should show feedback prompt\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/viewmodels/room/timeline/event-tile/call/tiles/ongoing/BaseOngoingCallTileViewModel.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/rooms/wysiwyg_composer/utils/createMessageContent.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/ScalarAuthClient.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/settings/tabs/room/NotificationSettingsTab.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/viewmodels/avatars/RoomAvatarViewModel.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/location/LocationViewDialog.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/components/views/settings/devices/SelectableDeviceTile.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/element-web-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "element-web\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 256549.93109300002,
+        "p95": 256549.93109300002,
+        "min": 256549.93109300002,
+        "max": 256549.93109300002
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 13221.8,
+        "p95": 13221.8,
+        "min": 13221.8,
+        "max": 13221.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 13182.3,
+        "p95": 13182.3,
+        "min": 13182.3,
+        "max": 13182.3
+      }
+    }
+  }
+}
