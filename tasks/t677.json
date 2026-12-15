@@ -1,19 +1,19 @@
 {
-  "id": "t677",
-  "title": "keep element name case outside HTML",
-  "depends_on": [],
-  "files": [
-    "packages/native-core/src/ (name/atom storage, parser glue, serialization)",
-    "packages/runtime/src/ element name accessors and their tests"
-  ],
-  "brief": "From the user's \"Yes then\" (decisions.md 2026-12-15 ~18:13 UTC), answering \"Should I queue it?\" about t672's gap: in native-dom, element names in non-HTML contexts lose their case (a created mixed-case non-HTML name serializes lowercase; a parsed lowercase `clippath` in an XML document reads back `clipPath`, as if the HTML parser's SVG case-adjustment table were applied). Per the DOM spec, createElementNS and XML parsing keep the qualified name exactly; only HTML elements in HTML documents fold case and only the HTML parser adjusts SVG/MathML names.\n\nDo:\n1. First confirm both cases, plus a few more (createElementNS with a custom namespace \"fooBar\"; createElement in an XMLDocument; setAttributeNS mixed case if related), in Chromium 158 via the pre-installed Playwright and in native-dom on main.\n2. Fix in native-core's name storage (atoms; see docs/design/architecture.md and memory.md) and the runtime's tagName/localName/nodeName/serialization paths, so non-HTML names keep their case while HTML stays fast. Record the decision in the design doc that covers it, in the commit.\n3. Regression tests. Read results/t672-a1.json on the board for t672's notes (known_gaps) and do not undo its createElementNS(svg,\"clippath\") fix (packages/runtime/src/dom/document.ts local-name map; getElementsByTagName filter).\n4. Performance: this is a hot path. Run `pnpm --filter @native-dom/bench screen` against main and state any counter change in the commit message (CI's screen fails on a change over 2%).\n5. WPT: dom/nodes and domparsing (and html/syntax/parsing if the parser changes) via wpt.yml on your branch; report run links with the commit. `pnpm -w compat:happy-dom:upstream` must show 0 unexpected.\n6. Gate: the AGENTS.md gate plus the native-core checks (native-core is touched), then /code-review medium (pass origin/main explicitly). Land on main.\n\nFiles: packages/native-core/src/ (name/atom storage, parser glue, serialization), packages/runtime/src/ element name accessors and their tests. Avoid the packages/runtime/src files that t664 (running: runtime JS profiling, branch wip/perf-2-t664, node.ts/element.ts child array) is changing. Rebase note: t664 may land node.ts and element.ts changes first; rebase on the latest main before landing and resolve conflicts there, keeping your edits to the name accessors.\n\nWorker setup (board.json worker_setup): create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Your first step, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.\nfix_task_flow (board.json): fix task; land on main yourself after the gate; lighter recheck after a rebase that touches none of your files, as board.json fix_task_flow describes.",
-  "model": null,
-  "effort": null,
-  "status": "running",
-  "session": "session_018ogydaDz1wJrv2KL6p9MVE",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false
+ "id": "t677",
+ "title": "keep element name case outside HTML",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/ (name/atom storage, parser glue, serialization)",
+  "packages/runtime/src/ element name accessors and their tests"
+ ],
+ "brief": "From the user's \"Yes then\" (decisions.md 2026-12-15 ~18:13 UTC), answering \"Should I queue it?\" about t672's gap: in native-dom, element names in non-HTML contexts lose their case (a created mixed-case non-HTML name serializes lowercase; a parsed lowercase `clippath` in an XML document reads back `clipPath`, as if the HTML parser's SVG case-adjustment table were applied). Per the DOM spec, createElementNS and XML parsing keep the qualified name exactly; only HTML elements in HTML documents fold case and only the HTML parser adjusts SVG/MathML names.\n\nDo:\n1. First confirm both cases, plus a few more (createElementNS with a custom namespace \"fooBar\"; createElement in an XMLDocument; setAttributeNS mixed case if related), in Chromium 158 via the pre-installed Playwright and in native-dom on main.\n2. Fix in native-core's name storage (atoms; see docs/design/architecture.md and memory.md) and the runtime's tagName/localName/nodeName/serialization paths, so non-HTML names keep their case while HTML stays fast. Record the decision in the design doc that covers it, in the commit.\n3. Regression tests. Read results/t672-a1.json on the board for t672's notes (known_gaps) and do not undo its createElementNS(svg,\"clippath\") fix (packages/runtime/src/dom/document.ts local-name map; getElementsByTagName filter).\n4. Performance: this is a hot path. Run `pnpm --filter @native-dom/bench screen` against main and state any counter change in the commit message (CI's screen fails on a change over 2%).\n5. WPT: dom/nodes and domparsing (and html/syntax/parsing if the parser changes) via wpt.yml on your branch; report run links with the commit. `pnpm -w compat:happy-dom:upstream` must show 0 unexpected.\n6. Gate: the AGENTS.md gate plus the native-core checks (native-core is touched), then /code-review medium (pass origin/main explicitly). Land on main.\n\nFiles: packages/native-core/src/ (name/atom storage, parser glue, serialization), packages/runtime/src/ element name accessors and their tests. Avoid the packages/runtime/src files that t664 (running: runtime JS profiling, branch wip/perf-2-t664, node.ts/element.ts child array) is changing. Rebase note: t664 may land node.ts and element.ts changes first; rebase on the latest main before landing and resolve conflicts there, keeping your edits to the name accessors.\n\nWorker setup (board.json worker_setup): create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Your first step, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.\nfix_task_flow (board.json): fix task; land on main yourself after the gate; lighter recheck after a rebase that touches none of your files, as board.json fix_task_flow describes.",
+ "model": null,
+ "effort": null,
+ "status": "landed",
+ "session": "session_018ogydaDz1wJrv2KL6p9MVE",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
 }
