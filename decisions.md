@@ -882,3 +882,6 @@ The coordinator offered (1) profile why the overridden-length NodeList loop is s
 
 ## 2026-12-15 (UTC, user): WPT long-timeout files
 After t667's negative finding (7006750: the NodeList Proxy cost has no safe fix; options in results/t667-a1.json), the user said: "Set to 30s". Reading (coordinator): files marked `<meta name=timeout content=long>` get 30 s; ordinary files keep 10 s. Context: in Actions every file gets 10 s + 2 s grace, and long files are capped at the same 10 s (wpt.yml:208-210, run.ts:928, worker.ts:37, tests/compat/wpt/README.md:24 and :46). Queued as t668.
+
+## 2026-12-15 (UTC, user): code review of today's commits
+The user said: "need to start a session to run /code-review skill for today's commits so far". Reading (coordinator): "today" is the user's Singapore day (UTC+8), so the range is native-dom main f66428b7..cd8b2b4c (89 commits since 2026-12-14T16:00Z, 329 files, +13301/-27555; head pinned because workers keep landing). Queued as t669 (review only, medium effort, no fixes, no posting).

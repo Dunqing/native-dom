@@ -1,0 +1,16 @@
+{
+  "id": "t669",
+  "title": "code review of 2026-12-15 (SGT) commits on main: f66428b7..cd8b2b4c",
+  "depends_on": [],
+  "files": [],
+  "brief": "From the user's request (2026-12-15 UTC): \"need to start a session to run /code-review skill for today's commits so far\". Reading (coordinator): \"today\" is the user's Singapore day (UTC+8), so the range is native-dom main f66428b7..cd8b2b4c (89 commits since 2026-12-14T16:00Z, 329 files, +13301/-27555; head pinned because workers keep landing).\n\nReview only. Check out cd8b2b4c and run the `/code-review` skill at medium effort on the diff f66428b7..cd8b2b4c (pass the range as its target; if the skill can't take a range, check out a local branch at cd8b2b4c and review against f66428b7). Don't fix anything and don't post anywhere (no PR or issue comments, no --comment, no --fix). Don't push to the native-dom repository.\n\nWrite the full findings report to the board as results/t669-findings.md: one entry per finding with severity, commit SHA, file:line, the defect, and a concrete failure scenario. Then write results/t669-a1.json with status \"landed\", sha null, \"finding\": \"review\", and a summary with counts by severity plus the top 3 findings in one line each.\n\nSkip findings already recorded as known gaps in a board result file for the commit's task (results/*.json \"gaps\"/\"summary\"/\"gotchas\" mention them), and say in the report how many were skipped.\n\nIf the diff is too large for one review, split it by area (runtime, native-core/Stylo, vitest/realm, CI/release/docs), review each part, and report per part.\n\nFiles: none (review only; changes no repository file).",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
