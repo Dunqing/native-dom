@@ -43,3 +43,7 @@ the scripts.
 - `heap-snapshot-module-text.txt`: `scripts/fetchres.mjs` and
   `scripts/strdup.mjs` on the existing forced-GC snapshots: module text still
   held by fetch results, copies of the same string and who holds the large ones.
+- `runs-builtin-pools.csv`: section 5 without native-dom, happy-dom 21.0.4 on
+  Vitest 5.1.2's `--pool=vmForks` (`hd-vmforks`) and `--pool=vmThreads`
+  (`hd-vmthreads`), Element Web and Directus, three rounds. `cache` rows ran
+  with `RW_TEXT_CACHE=1`; `reads` rows are read-counting diagnostics, not timings.

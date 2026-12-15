@@ -1,6 +1,6 @@
 // Diagnostic preload (NODE_OPTIONS=--require) for Vitest forks. Never used in timed
 // runs. Counts the text each fork reads with fs.readFileSync per test file, split
-// into Vitest's fs module cache and everything else, and how much of it the same
+// into Vitest's module files (fs module cache entries or tmp copies) and everything else, and how much of it the same
 // fork had already read for an earlier file. One JSON line per finished file and
 // one at exit in <RW_OUT>.reads/<pid>.jsonl.
 "use strict";
@@ -30,8 +30,9 @@ if (out && typeof process.send === "function") {
     if (typeof result !== "string" || typeof target !== "string") return result;
     // V8 keeps Latin-1 text at one byte per character and anything else at two.
     const bytes = result.length * (wide.test(result) ? 2 : 1);
-    const kind =
-      target.includes("/fs-cache/") || target.includes(".vitest-cache") ? "cache" : "other";
+    // Vitest names both its fs module cache entries and the tmp copies it makes for
+    // fork pools when that cache is off after a SHA-1.
+    const kind = /(^|\/)[0-9a-f]{40}$/.test(target) ? "cache" : "other";
     const repeat = seen.has(target);
     if (!repeat) {
       seen.set(target, bytes);

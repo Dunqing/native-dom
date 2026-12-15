@@ -1,10 +1,6 @@
 # scripts/reads-summary.py over scripts/readprobe.cjs output; native-dom 537cb8824, default workers.
-# reads/element-web.reads-cache ran with RW_TEXT_CACHE=1 (prototypes/vitest-shared-module-text.patch).
-reads/preact.reads.reads: forks 9, files 105
-  cache reads 0 (0 MiB, 0.00 s); repeats 0 (-, 0 MiB -, 0.00 s)
-        per test file: median 0.0 MiB / 0 reads, p90 0.0 MiB, max 0.0 MiB; per fork: 0 distinct files, 0.0 MiB distinct
-  other reads 2710 (185 MiB, 0.15 s); repeats 1763 (65%, 129 MiB 70%, 0.09 s)
-        per test file: median 2.6 MiB / 40 reads, p90 5.6 MiB, max 6.5 MiB; per fork: 105 distinct files, 6.3 MiB distinct
+# reads/*: realmPool(). reads/element-web.reads-cache ran with RW_TEXT_CACHE=1
+# (prototypes/vitest-shared-module-text.patch). 'cache' here is the fs module cache directory.
 reads/element-web.reads.reads: forks 65, files 697
   cache reads 380548 (10316 MiB, 16.25 s); repeats 315037 (83%, 8689 MiB 84%, 13.28 s)
         per test file: median 24.2 MiB / 963 reads, p90 24.5 MiB, max 36.5 MiB; per fork: 1008 distinct files, 25.0 MiB distinct
@@ -20,3 +16,16 @@ reads/element-web.reads-cache.reads: forks 40, files 697
         per test file: median 0.0 MiB / 2 reads, p90 14.0 MiB, max 36.5 MiB; per fork: 1057 distinct files, 25.9 MiB distinct
   other reads 89449 (617 MiB, 3.28 s); repeats 161 (0%, 2 MiB 0%, 0.01 s)
         per test file: median 0.0 MiB / 0 reads, p90 8.9 MiB, max 16.2 MiB; per fork: 2232 distinct files, 15.4 MiB distinct
+# plain/*: 'cache' is any module file Vitest names after a SHA-1 (fs module cache entries or tmp copies).
+# plain/preact: realmPool(), Vitest 5.0.0 with the fs module cache off. plain/element-web.hd-vmforks:
+# happy-dom 21.0.4 on Vitest's built-in --pool=vmForks, no native-dom.
+plain/preact.reads.reads: forks 6, files 105
+  cache reads 1542 (108 MiB, 0.07 s); repeats 1203 (78%, 89 MiB 82%, 0.05 s)
+        per test file: median 2.6 MiB / 34 reads, p90 2.8 MiB, max 3.4 MiB; per fork: 56 distinct files, 3.2 MiB distinct
+  other reads 318 (19 MiB, 0.02 s); repeats 24 (8%, 0 MiB 2%, 0.00 s)
+        per test file: median 0.0 MiB / 0 reads, p90 3.1 MiB, max 3.1 MiB; per fork: 49 distinct files, 3.1 MiB distinct
+plain/element-web.hd-vmforks.reads.reads: forks 11, files 811
+  cache reads 392039 (10590 MiB, 24.41 s); repeats 377100 (96%, 10241 MiB 97%, 23.37 s)
+        per test file: median 24.2 MiB / 963 reads, p90 24.4 MiB, max 36.5 MiB; per fork: 1358 distinct files, 31.7 MiB distinct
+  other reads 27033 (185 MiB, 2.09 s); repeats 1 (0%, 0 MiB 0%, 0.00 s)
+        per test file: median 0.0 MiB / 0 reads, p90 0.4 MiB, max 14.1 MiB; per fork: 2457 distinct files, 16.8 MiB distinct

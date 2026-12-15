@@ -313,7 +313,9 @@ Limitations:
 ## 5. Follow-up: every realm re-reads its modules' text (Vitest)
 
 **Sharing the transformed module text across a worker's realms is worth
-proposing to Vitest for CPU. It does not lower peak memory.** Measured on
+proposing to Vitest for CPU. Under `realmPool()` it does not lower
+peak memory. On Vitest's built-in vm pools it lowers both ("Without native-dom"
+below).** Measured on
 native-dom main `537cb8824` (release binding), Vitest 5.1.2, default worker
 counts, same machine and Node as above, no foreign load (`foreign_max` 0 in
 every run), rounds in opposite order (`data/runs-shared-text.csv`):
@@ -355,7 +357,8 @@ What the realms repeat:
   83% of the reads and 84% of the bytes had already been read by the same fork:
   315,037 reads, 8.5 GiB and 13.3 s on the forks' main threads in one run.
   Directus reads a median 2.7 MiB per file (p90 23.5), 58% of it repeated
-  (151 MiB, 0.24 s). Preact's forks read no cache files (Vitest 5.0.0).
+  (151 MiB, 0.24 s). Preact (Vitest 5.0.0, fs module cache off) repeats the reads
+  on tmp copies instead: 1,542 reads, 78% of them repeats (89 of 108 MiB).
 
 Prototype (`prototypes/vitest-shared-module-text.patch`, applied to the
 installed Vitest by `scripts/patch-vitest.py` and switched on with
@@ -370,35 +373,101 @@ and less system time, not as a lower ceiling. The worker-count rule in
 section 3 is unchanged by this.
 
 Limits: three rounds on Element Web and two on Directus. Vuetify was not
-patched. Preact and n8n run Vitest 5.0.x, where forks do not read the cache.
+patched. Preact and n8n run Vitest 5.0.x, whose module runner has the same reads
+in a shape the patch script does not match, so they were not timed.
 Watch mode was not run: the map relies on the assumption Vitest already states
 next to that code, that a worker is recreated when a module is invalidated. Each
 worker keeps one copy of the text it has read, 25.9 MiB on Element Web. Upstream
 `main` still reads per context (checked 2026-12-15, latest release v5.1.2).
 
+### Without native-dom: Vitest's built-in vm pools
+
+The reads are Vitest's own, so the same patch was timed with native-dom out of
+the run: happy-dom 21.0.4 (the environment Element Web's and Directus's files
+pick upstream) on `--pool=vmForks` and `--pool=vmThreads`, Vitest 5.1.2, default
+worker count (15), same machine, three rounds in alternating order
+(`data/runs-builtin-pools.csv`). Element Web's own pool is `threads`; the vm
+pools were chosen with `--pool`.
+
+| Element Web, happy-dom          | Control round 1 / 2 / 3 | Shared text round 1 / 2 / 3 | Change per round         |
+| ------------------------------- | ----------------------- | --------------------------- | ------------------------ |
+| `vmForks` wall, s               | 33.60 / 34.21 / 36.60   | 31.01 / 31.04 / 32.93       | −7.7% / −9.3% / −10.0%   |
+| `vmForks` instructions, G       | 3422 / 3365 / 3327      | 3028 / 3031 / 3020          | −11.5% / −9.9% / −9.2%   |
+| `vmForks` system time, s        | 37.8 / 40.9 / 41.3      | 21.8 / 21.7 / 23.0          | −42% / −47% / −44%       |
+| `vmForks` peak footprint, GiB   | 29.5 / 30.5 / 29.3      | 26.9 / 26.8 / 26.7          | −8.6% / −12.2% / −8.7%   |
+| `vmThreads` wall, s             | 54.28 / 40.74 / 58.08   | 31.24 / 33.64 / 32.34       | −42.4% / −17.4% / −44.3% |
+| `vmThreads` instructions, G     | 3783 / 3542 / 3879      | 3213 / 3207 / 3166          | −15.1% / −9.5% / −18.4%  |
+| `vmThreads` system time, s      | 148.9 / 77.1 / 170.8    | 37.0 / 37.4 / 31.0          | −75% / −52% / −82%       |
+| `vmThreads` peak footprint, GiB | 44.5 / 42.0 / 48.8      | 31.8 / 33.9 / 35.2          | −28.5% / −19.4% / −27.9% |
+
+- The repeat share is higher than under `realmPool()` because the forks live
+  longer: 11 forks ran 811 files, and 96% of their module reads were repeats
+  (377,100 of 392,039; 10.0 of 10.3 GiB; 23.4 of 24.4 s of read time). A test
+  file reads the same median 963 files and 24.2 MiB.
+- Peak memory falls here and not under `realmPool()`. The likely reason, not
+  tested: these pools do not retire a fork at a 600 MiB share, so allocating
+  less lowers the ceiling instead of the number of restarts.
+- The `vmThreads` control is unstable (40.7–58.1 s) and peaks at 42–49 GiB on a
+  64 GiB machine. Paging was not measured, so memory pressure may be part of
+  its wall and system time. The patched runs stay at 31.2–33.6 s.
+- Test results are not identical between runs in either arm: `vmForks` runs
+  passed 8,293–8,296 and failed 4–6, `vmThreads` runs passed 8,272–8,278 and
+  failed 7–8, with 151 skipped throughout. Which tests flip was not compared.
+  One patched `vmForks` run (round 1) overlapped a burst of other load
+  (`foreign_mean` 55); the rest had none.
+- Directus on `vmForks` shows no reliable change: wall 14.39 / 9.86 / 10.17 →
+  9.61 / 9.34 / 12.63 s and instructions 1115 / 973 / 971 → 938 / 934 / 983 G.
+  Round 1's control was the first run of that configuration, with no warmup.
+  Only system time fell in every round (14.9 / 12.9 / 13.2 → 9.3 / 9.3 / 10.3 s).
+  All six runs passed 118,864 tests and failed one. Its test files read a median
+  2.7 MiB of module text against Element Web's 24.2 MiB.
+- `fsModuleCache` is not required. It is on by default in 5.1.2 (off in 5.0.0),
+  and then every pool's workers get a cache path to read. With it off, the fork
+  pools still get a tmp copy of each module (`ForksPoolWorker.cacheFs`, which
+  `VmForksPoolWorker` inherits) and read it the same way; that is the Preact
+  case above. `vmThreads` with the cache off receives the code over its message
+  channel and was not measured.
+- Pools without vm contexts are untouched by the patch and were not measured.
+
 ### Draft for vitest-dev/vitest (not filed)
 
-**Title** vm pools read every cached module's text again for each test file
+**Title** vm pools read every module's text from disk again for each test file
 
-With `fsModuleCache`, a worker gets `{ cached: true, tmp }` for an inlined
-module and `startVitestModuleRunner` reads it with
-`splitSourceMap(readFileSync(tmp, 'utf-8'))`. In vm pools every test file runs
-in a new context with a new module graph, so the worker reads the same files
-again for each test file, although the compiled script is already shared through
-`vmInlineScriptCache`.
+In vm pools every test file runs in a new context with a new module graph. For
+each inlined module of each context, `fetchModule` in `startVitestModuleRunner`
+runs `splitSourceMap(readFileSync(tmp, 'utf-8'))`, although the compiled script
+is already shared per worker through `vmInlineScriptCache`. Workers get a `tmp`
+path whenever `fsModuleCache` is on (the default in 5.1.2), and in the fork
+pools also when it is off, from the tmp copies made for them.
 
-On Element Web (697 test files, Vitest 5.1.2, Node 26.15, 16-core M4 Max, 15
-workers, native-dom's pool, which runs Vitest's vm forks worker with one context
-per test file) a test file reads a median 963 cache
-files and 24.2 MiB, while a fork sees 1,008 distinct files over its life. 84% of
-the bytes read, 8.5 GiB in one run, had already been read by the same fork.
+Measured on Element Web's unit tests (811 test files, happy-dom 21.0.4, Vitest
+5.1.2, Node 26.15, 16-core M4 Max with 64 GiB, 15 workers). With
+`--pool=vmForks` a test file reads a median 963 module files and 24.2 MiB, and
+96% of the reads (377,100 of 392,039, 10.0 GiB in one run) were of files the
+same fork had already read.
 
 Keeping the split result per worker, keyed by `tmp` and only when a vm context
-is in use, changed three interleaved runs from 3280 / 3354 / 3359 to 3060 /
-3131 / 3033 G instructions (−6.6% to −9.7%), system time from 57.7–66.1 s to
-43.0–46.7 s and wall time from 32.5–37.1 s to 31.1–35.7 s, with the same test
-results. Peak memory changed by less than 2%. The worker keeps one copy of the
-text it has read (26 MiB here). The existing comment "if module is invalidated,
-the worker will be recreated" is what makes a per-worker key safe; reading the
-text lazily when the script cache already has the module would save more, and I
-have not tried it. I have not measured the built-in `vmForks` pool with jsdom.
+is in use, gave these results over three runs of each side in alternating order:
+
+| Element Web, happy-dom       | Before             | Shared text        | Change       |
+| ---------------------------- | ------------------ | ------------------ | ------------ |
+| `vmForks` wall, s            | 33.6 / 34.2 / 36.6 | 31.0 / 31.0 / 32.9 | −8% to −10%  |
+| `vmForks` instructions, G    | 3422 / 3365 / 3327 | 3028 / 3031 / 3020 | −9% to −12%  |
+| `vmForks` peak memory, GiB   | 29.5 / 30.5 / 29.3 | 26.9 / 26.8 / 26.7 | −9% to −12%  |
+| `vmThreads` wall, s          | 54.3 / 40.7 / 58.1 | 31.2 / 33.6 / 32.3 | −17% to −44% |
+| `vmThreads` instructions, G  | 3783 / 3542 / 3879 | 3213 / 3207 / 3166 | −10% to −18% |
+| `vmThreads` peak memory, GiB | 44.5 / 42.0 / 48.8 | 31.8 / 33.9 / 35.2 | −19% to −29% |
+
+Peak memory is the largest sampled sum of physical footprint over the process
+tree. The `vmThreads` runs without the change come close to the machine's
+memory, so part of their wall time may be memory pressure, which I did not
+measure. A few tests are flaky under the vm pools on both sides (4–6 failures of
+8,300 on `vmForks`, 7–8 on `vmThreads`). A second project, Directus, whose test
+files read a median 2.7 MiB of module text, showed no reliable wall or
+instruction change over three runs; only its system time fell (22–37%).
+
+The worker keeps one copy of the text it has read (about 26–32 MiB here). The
+existing comment "if module is invalidated, the worker will be recreated" is
+what makes a per-worker key safe; I have not run watch mode. Reading the text
+lazily when the script cache already has the module would save more, and I have
+not tried it.

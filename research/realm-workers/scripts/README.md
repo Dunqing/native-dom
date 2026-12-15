@@ -71,3 +71,7 @@ Section 5 (module text shared across realms):
   same change as a diff without context lines). It only
   takes effect with `RW_TEXT_CACHE=1`, which `drive.py` sets from a seventh
   `KEY=VALUE` field of a case.
+- `RW_DOM=happy-dom` (or `jsdom`) in that field runs the suite in that
+  environment without `realmPool()`, and `RW_EXTRA=--pool=vmForks` picks the
+  pool, for example
+  `element-web:label:default:time:control-main::RW_DOM=happy-dom,RW_EXTRA=--pool=vmForks,RW_TEXT_CACHE=1`.

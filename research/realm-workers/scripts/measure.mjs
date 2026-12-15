@@ -1,7 +1,7 @@
 // Preload for monitor-native-dom's harness (node --import). Keeps the harness's
 // arguments, configs, exclusions and result checks, and runs the final Vitest
 // command directly (same Node on every suite) under the tree sampler and
-// /usr/bin/time -l. Only realm (realmPool()) runs are wrapped.
+// /usr/bin/time -l. Only realm (realmPool()) runs are wrapped, or RW_DOM's runs.
 //   RW_OUT   output prefix          RW_MAX   --maxWorkers value (unset: suite default)
 //   RW_MODE  time | probe | prof | reads    RW_EXTRA extra Vitest flags, space separated
 import cp from "node:child_process";
@@ -13,8 +13,11 @@ const spawn = cp.spawnSync;
 const here = import.meta.dirname;
 cp.spawnSync = function (command, args, options) {
   const { RW_OUT: out, RW_MAX: workers, RW_MODE: mode = "time", RW_EXTRA: extra } = process.env;
-  if (options?.env?.ND_COMPARE_POOL !== "realm" || !args?.includes("run"))
-    return spawn(command, args, options);
+  // RW_DOM (happy-dom, jsdom) wraps that environment's run on a built-in pool instead.
+  const wanted = process.env.RW_DOM
+    ? options?.env?.NATIVE_DOM_REALWORLD_DOM === process.env.RW_DOM
+    : options?.env?.ND_COMPARE_POOL === "realm";
+  if (!wanted || !args?.includes("run")) return spawn(command, args, options);
   const resolve = createRequire(join(options.cwd, "package.json")).resolve;
   const cli = resolve("vitest/package.json").replace(/package\.json$/, "vitest.mjs");
   const flags = args.slice(args.indexOf("run"));
