@@ -26,7 +26,7 @@ Compare the same tests before and after the change. See [Performance tuning](#pe
 
 ## The measurement screen
 
-Measure an allocation change by the bytes allocated, not by heap snapshots. `node --heap-prof` drops the samples of collected objects, which are most of a hot path's allocations, so the screen's counters are the first check. Time a change that claims a time or memory effect on suites, and report a microbenchmark as one, not as an end-to-end result.
+Measure an allocation change by the bytes allocated, not by heap snapshots. `node --heap-prof` drops the samples of collected objects, which are most of a hot path's allocations, so the screen's counters are the first check.
 
 `pnpm --filter @native-dom/bench screen` answers in about a minute whether a change moved a cost, before any suite is timed. Each side is a built checkout (a worktree with `pnpm -w build` or the package builds and a binding). Each probe runs in its own `node --expose-gc` process, rotating sides:
 
@@ -44,11 +44,9 @@ It reports counters, which repeat exactly or within about 1%:
 
 With `--sides=label=path@binding.node`, a binding built with `--features alloc-counter` adds Rust allocator calls per probe, which are exact. Times (`cpuMs`, `nsPerOp`, ...) are printed too, but they vary 15-130% between processes (JIT decisions make them bimodal), so the screen resolves only large time changes. A row is CHANGED when the sides' ranges don't overlap and the change exceeds twice the larger side's spread, and at least 1%.
 
-The screen runs in CI on every push to `main`. `screen:side` builds each side from a commit in its own worktree, with an `alloc-counter` binding, and `--fail-on-changed` fails the run when a counter row (never a time row) is CHANGED by more than `--threshold` percent (2 by default). `--markdown=<file>` writes the changed rows for the job summary, and `--json` lists the blocking rows under `blocking`. Run it by hand to check a change before pushing ([Contributing](../CONTRIBUTING.md)).
+The screen runs in CI on every push to `main`. `screen:side` builds each side from a commit in its own worktree, with an `alloc-counter` binding, and `--fail-on-changed` fails the run when a counter row (never a time row) is CHANGED by more than `--threshold` percent (2 by default). `--markdown=<file>` writes the changed rows for the job summary, and `--json` lists the blocking rows under `blocking`. Run it by hand to check a change before pushing. The push check and the nightly setup budget, which compares `main` with a fixed baseline, are in [CONTRIBUTING.md](../CONTRIBUTING.md#regression-checks).
 
-The screen is enough to tell whether a change touched a cost it counts and how much, and to bisect one, since a side takes about 12 s to build when native-core is unchanged. It doesn't replace timing when a change claims a time or memory effect, when the cost lies in what Vite transforms or serves in the main process, or when the effect is a time change under 20%. In those cases, time the affected real-world suites.
-
-The checks that run the screen on every push, and the nightly setup budget that compares `main` with a fixed baseline, are in [CONTRIBUTING.md](../CONTRIBUTING.md#regression-checks).
+The screen is enough to tell whether a change touched a cost it counts and how much, and to bisect one, since a side takes about 12 s to build when native-core is unchanged. It doesn't replace timing when a change claims a time or memory effect, when the cost lies in what Vite transforms or serves in the main process, or when the effect is a time change under 20%. In those cases, time the affected real-world suites, and report a microbenchmark as one, not as an end-to-end result.
 
 ## Timing a suite
 
@@ -100,7 +98,7 @@ Peak memory is noisier than time, so read it over several rounds against the A/A
 
 ### Realms that stay alive
 
-In realm mode a worker runs many files, and a finished file's realm is freed only when nothing outside it still refers to it. A dependency that keeps a host object open for each file keeps every finished realm, and the worker grows by the realm's size each file. On Supabase Studio (0f0b83f, `vmForks`) a worker grew about 42 MB per file until the kernel killed it, because msw opens a `BroadcastChannel` at import that Node keeps alive until it is closed, and undici's `Request` keeps its parent signal's listeners, which reach the realm. native-dom now closes those channels and removes those listeners at teardown (bda5712).
+In realm mode a worker runs many files, and a finished file's realm is freed only when nothing outside it still refers to it. A dependency that keeps a host object open for each file keeps every finished realm, and the worker grows by the realm's size each file. On Supabase Studio (0f0b83f, `vmForks`) a worker grew about 42 MB per file until the kernel killed it, because msw opens a `BroadcastChannel` at import that Node keeps alive until it is closed, and undici's `Request` keeps its parent signal's listeners, which reach the realm. native-dom closes those channels and removes those listeners at teardown (bda5712).
 
 Three detectors cover what's left:
 
@@ -271,7 +269,7 @@ These results came from real-world suites on four CPUs and Node 22. See [Vitest 
 
 ### Jest workers
 
-The Jest environment applies two settings automatically.
+The Jest environment applies two settings.
 
 - It turns off V8's map retention (`--retain-maps-for-n-gc=0`) once per worker. On full Mattermost this saves about 430 MB (8%) of peak PSS and 2% of wall time. Mantine shows no difference (1420438).
 - It restores Node's `http` and `https` modules at teardown, so nock's per-file patches don't chain finished files together. On full Mattermost this saves about 1.3 GB (25%) of peak PSS with wall time within noise. Mantine shows no difference (measured against 1420438).

@@ -14,7 +14,7 @@ The browser-mode table shows **median wall time / median peak memory** for each 
 
 ## Node mode: real-world suites
 
-The [benchmark dashboard](https://monitor-native-dom.void.app/) has the per-project numbers. monitor-native-dom runs the real-world suites on native-dom's `main` every day, so check it for current results. The dashboard leads with native-dom on `realmPool()` against happy-dom and jsdom with isolation off, so its headline figures differ from the project-pool figures below.
+The [benchmark dashboard](https://monitor-native-dom.void.app/) has current per-project numbers from monitor-native-dom's daily run on native-dom's `main`. It leads with native-dom on `realmPool()` against happy-dom and jsdom with isolation off, so its headline figures differ from the project-pool figures below.
 
 The [daily run on 2026-12-15](https://github.com/Dunqing/monitor-native-dom/actions/runs/49435621420) used native-dom `a3a93b0` and Node 26.13.1, and 22 of its 23 suites reported (n8n didn't). With each project's own worker settings:
 
@@ -157,8 +157,9 @@ Tried, measured and rejected:
 
 - An earlier worker reuse experiment (`9674d95`) reached up to 1.97x Chromium's speed, but pass counts changed. Its options were removed and now throw. The current managed pool gives each native-dom file a fresh realm.
 - `isolate: false` with `@native-dom/vitest/reset`: still documented but not recommended, since only Vuetify kept the same passing tests.
-- Node's compile cache as a default: 3-10% faster but +56-65 MB and a miscompile on Node 22 and 24, so it is left to the project.
-- Raising realm limits to 1,024 MiB RSS / 768 MiB heap: base-ui-solid's peak went above Chromium's with no speed gain.
+- Node's compile cache as a default: 3-10% faster but +56-65 MB and a miscompile on Node 22 and 24, so it is left to the project (6d18f2f, [why](design/vitest-integration.md#what-native-dom-sets-by-default)).
+- Raising realm limits to 1,024 MiB RSS / 768 MiB heap: base-ui-solid's peak went above Chromium's with no speed gain (d859282).
+- A fixed cap of four `realmPool()` workers: on a 16-core M4 Max at `4b5e9043`, 12 workers ran Directus about 2x faster and Vuetify in 22% less wall time, at about twice the peak memory, so the cap now follows the machine (1c9d82a). V8's memory saver mode cut peak footprint 42-50% but doubled Element Web's wall time. See [Worker count](design/realm-mode.md#worker-count).
 
 ## Targets
 
