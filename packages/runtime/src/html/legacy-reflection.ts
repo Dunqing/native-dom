@@ -94,8 +94,11 @@ const legacyReflectingInterfaces: Record<
   HTMLUListElement
 };
 
-for (const [name, table] of Object.entries(LEGACY_REFLECTED_ATTRIBUTES)) {
-  defineReflectedAttributes(legacyReflectingInterfaces[name].prototype, table);
+for (const name of Object.keys(LEGACY_REFLECTED_ATTRIBUTES)) {
+  defineReflectedAttributes(
+    legacyReflectingInterfaces[name].prototype,
+    LEGACY_REFLECTED_ATTRIBUTES[name]!
+  );
 }
 
 const formRelLists = new WeakMap<HTMLFormElement, DOMTokenList>();

@@ -200,27 +200,28 @@ function descriptorFor(name: string, entry: Reflection | ReflectedAttribute): Pr
       return reflectedKeyword(getAttributeOf(this, content), keywords, missing, invalid);
     };
   }
-  return { configurable: true, enumerable: true, ...accessorNames(name, get, set) };
+  return reflectedDescriptor(name, get, set);
 }
 
 /** Names the accessor functions "get x" and "set x", as Web IDL does. */
-function accessorNames<
-  G extends (...args: never[]) => unknown,
-  S extends (...args: never[]) => unknown
->(name: string, get: G, set?: S): { get: G; set?: S } {
+function reflectedDescriptor(
+  name: string,
+  get: () => unknown,
+  set?: (value: unknown) => void
+): PropertyDescriptor {
   Object.defineProperty(get, "name", { value: `get ${name}` });
   if (set) {
     Object.defineProperty(set, "name", { value: `set ${name}` });
   }
-  return set ? { get, set } : { get };
+  return { configurable: true, enumerable: true, get, set };
 }
 
 /** Defines the table's reflected attributes on `prototype`, keeping members it already has. */
 export function defineReflectedAttributes(prototype: object, table: ReflectionTable): void {
   beginPrototypeSetup(prototype);
-  for (const [name, entry] of Object.entries(table)) {
+  for (const name of Object.keys(table)) {
     if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
-      Object.defineProperty(prototype, name, descriptorFor(name, entry));
+      Object.defineProperty(prototype, name, descriptorFor(name, table[name]!));
     }
   }
 }
@@ -409,11 +410,7 @@ export function installHTMLElementIDLAttributes(
 ): void {
   beginPrototypeSetup(prototype);
   const define = (name: string, { get, set }: PropertyDescriptor) =>
-    Object.defineProperty(prototype, name, {
-      configurable: true,
-      enumerable: true,
-      ...accessorNames(name, get!, set)
-    });
+    Object.defineProperty(prototype, name, reflectedDescriptor(name, get!, set));
   define("translate", {
     get(this: HTMLElementLike) {
       return inheritedKeyword(this, "translate", YES_NO_KEYWORDS, true);

@@ -423,6 +423,10 @@ optimized the loop. Commit `0232f4362` illustrates three ways to reduce that wor
   constant, pass one descriptor to both `defineProperty` calls. Preserve key order,
   descriptor flags and aliases. Keep prototypes and accessor functions local to
   each realm so a test can patch them without affecting another file.
+- **Keep the original descriptors.** SVG interfaces share some members within
+  a realm. Collect their descriptors once and install them in each interface's
+  order. Defining the members on a temporary object and reading them back
+  allocates a second descriptor per member.
 - **Share names only.** The Vitest environment merges its extra names with
   Vitest's list once per worker, in installation order. Each window still
   contributes its own keys. Teardown deletes every installed key, so it only

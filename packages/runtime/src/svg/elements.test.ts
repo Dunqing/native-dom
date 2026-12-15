@@ -16,6 +16,29 @@ it("wraps parser-created SVG elements with SVG classes", () => {
   expect(unknown?.constructor.name).toBe("SVGElement");
 });
 
+it("exposes SVG attributes as accessors and methods as writable properties", () => {
+  const window = new Window();
+  try {
+    const rect = window.SVGRectElement.prototype;
+    expect(Object.getOwnPropertyDescriptor(rect, "x")).toEqual({
+      configurable: true,
+      enumerable: true,
+      get: expect.any(Function),
+      set: undefined
+    });
+    expect(Object.getOwnPropertyDescriptor(window.SVGGraphicsElement.prototype, "getBBox")).toEqual(
+      {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: expect.any(Function)
+      }
+    );
+  } finally {
+    window.close();
+  }
+});
+
 it("exposes the same read-only SVG constants on the interface and its prototype", () => {
   const window = new Window();
   try {

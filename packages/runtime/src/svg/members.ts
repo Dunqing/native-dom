@@ -41,7 +41,7 @@ import {
   SVGTransform
 } from "./transforms.js";
 
-const lengthProperties = new Set([
+const lengthProperties = [
   "cx",
   "cy",
   "fr",
@@ -62,9 +62,9 @@ const lengthProperties = new Set([
   "x2",
   "y1",
   "y2"
-]);
+];
 
-const numberProperties = new Set([
+const numberProperties = [
   "amplitude",
   "azimuth",
   "baseFrequencyX",
@@ -98,19 +98,19 @@ const numberProperties = new Set([
   "stdDeviationY",
   "surfaceScale",
   "z"
-]);
+];
 
-const integerProperties = new Set(["numOctaves", "orderX", "orderY", "targetX", "targetY"]);
-const numberListProperties = new Set(["kernelMatrix", "rotate", "tableValues", "values"]);
-const stringProperties = new Map([
+const integerProperties = ["numOctaves", "orderX", "orderY", "targetX", "targetY"];
+const numberListProperties = ["kernelMatrix", "rotate", "tableValues", "values"];
+const stringProperties = [
   ["href", "href"],
   ["in1", "in"],
   ["in2", "in2"],
   ["result", "result"],
   ["target", "target"]
-]);
-const stringListProperties = new Set(["requiredExtensions", "systemLanguage"]);
-const enumProperties = new Set([
+] as const;
+const stringListProperties = ["requiredExtensions", "systemLanguage"];
+const enumProperties = [
   "clipPathUnits",
   "edgeMode",
   "filterUnits",
@@ -133,11 +133,11 @@ const enumProperties = new Set([
   "type",
   "xChannelSelector",
   "yChannelSelector"
-]);
+];
 
 // The members of each SVG element interface, as Chromium 158 places them
 // (SVGAElement's DOMString members, type among them, are defined in elements.ts). The
-// accessors and methods below are defined once on a holder and copied to the
+// accessors and methods below are collected once per realm and installed on the
 // interfaces that have them, so an element exposes only its own interface's
 // members ("x" in a <g> is false) and SVGGElement.prototype has getBBox.
 export const SVG_INTERFACE_MEMBERS: Record<string, readonly string[]> = {
@@ -637,34 +637,19 @@ export function installSVGElementAccessors(
   svgElementPrototype: object,
   interfaces: Record<string, { prototype: object }>
 ): void {
-  const holder: Record<string, unknown> = {};
-  // Switch holder to dictionary mode before ~150 defineProperty calls to avoid O(N^2) descriptor copies.
-  beginPrototypeSetup(holder);
-  defineSVGMembers(holder);
-  for (const name of ["ownerSVGElement", "viewportElement", "tabIndex"]) {
-    Object.defineProperty(
-      svgElementPrototype,
-      name,
-      Object.getOwnPropertyDescriptor(holder, name)!
-    );
-  }
-  const enumerableDescriptors = new Map<string, PropertyDescriptor>();
+  defineSVGElementProperties(svgElementPrototype);
+  // Keep descriptors directly. Defining them on an intermediate object and reading
+  // them back allocates a second descriptor for each member in every file.
+  const descriptors = new Map<string, PropertyDescriptor>();
+  defineSVGMembers(descriptors);
   for (const name of Object.keys(SVG_INTERFACE_MEMBERS)) {
     const members = SVG_INTERFACE_MEMBERS[name]!;
     const prototype = interfaces[name].prototype;
     beginPrototypeSetup(prototype);
     for (let index = 0; index < members.length; index++) {
       const member = members[index]!;
-      let descriptor = enumerableDescriptors.get(member);
-      if (descriptor === undefined) {
-        const raw = Object.getOwnPropertyDescriptor(holder, member);
-        if (!raw) {
-          continue;
-        }
-        descriptor = raw.enumerable ? raw : { ...raw, enumerable: true };
-        enumerableDescriptors.set(member, descriptor);
-      }
-      if (!Object.prototype.hasOwnProperty.call(prototype, member)) {
+      const descriptor = descriptors.get(member);
+      if (descriptor && !Object.hasOwn(prototype, member)) {
         Object.defineProperty(prototype, member, descriptor);
       }
     }
@@ -677,58 +662,71 @@ export function installSVGElementAccessors(
   }
 }
 
-function defineSVGMembers(prototype: object): void {
+type SVGDescriptors = Map<string, PropertyDescriptor>;
+
+function addMethods(descriptors: SVGDescriptors, methods: Record<string, unknown>): void {
+  for (const name of Object.keys(methods)) {
+    descriptors.set(name, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: methods[name]
+    });
+  }
+}
+
+function defineSVGMembers(descriptors: SVGDescriptors): void {
   for (const property of lengthProperties) {
-    defineGetter(prototype, property, (host) => animatedLength(host, property));
+    defineGetter(descriptors, property, (host) => animatedLength(host, property));
   }
   for (const property of numberProperties) {
-    defineGetter(prototype, property, (host) => animatedNumber(host, property));
+    defineGetter(descriptors, property, (host) => animatedNumber(host, property));
   }
   for (const property of integerProperties) {
-    defineGetter(prototype, property, (host) => animatedInteger(host, property));
+    defineGetter(descriptors, property, (host) => animatedInteger(host, property));
   }
   for (const property of numberListProperties) {
-    defineGetter(prototype, property, (host) => animatedNumberList(host, property));
+    defineGetter(descriptors, property, (host) => animatedNumberList(host, property));
   }
   for (const [property, attribute] of stringProperties) {
-    defineGetter(prototype, property, (host) => animatedString(host, property, attribute));
+    defineGetter(descriptors, property, (host) => animatedString(host, property, attribute));
   }
   for (const property of stringListProperties) {
-    defineGetter(prototype, property, (host) => svgStringList(host, property));
+    defineGetter(descriptors, property, (host) => svgStringList(host, property));
   }
   for (const property of enumProperties) {
-    defineGetter(prototype, property, (host) => animatedEnumeration(host, property));
+    defineGetter(descriptors, property, (host) => animatedEnumeration(host, property));
   }
-  defineGetter(prototype, "dx", (host) =>
+  defineGetter(descriptors, "dx", (host) =>
     isSVGTextPositioning(host) ? animatedLengthList(host, "dx") : animatedNumber(host, "dx")
   );
-  defineGetter(prototype, "dy", (host) =>
+  defineGetter(descriptors, "dy", (host) =>
     isSVGTextPositioning(host) ? animatedLengthList(host, "dy") : animatedNumber(host, "dy")
   );
-  defineGetter(prototype, "x", (host) =>
+  defineGetter(descriptors, "x", (host) =>
     isSVGTextPositioning(host)
       ? animatedLengthList(host, "x")
       : isSVGPointLight(host)
         ? animatedNumber(host, "x")
         : animatedLength(host, "x")
   );
-  defineGetter(prototype, "y", (host) =>
+  defineGetter(descriptors, "y", (host) =>
     isSVGTextPositioning(host)
       ? animatedLengthList(host, "y")
       : isSVGPointLight(host)
         ? animatedNumber(host, "y")
         : animatedLength(host, "y")
   );
-  defineGetter(prototype, "preserveAlpha", (host) => animatedBoolean(host, "preserveAlpha"));
+  defineGetter(descriptors, "preserveAlpha", (host) => animatedBoolean(host, "preserveAlpha"));
   for (const [property, Value, attribute] of attributeValueProperties) {
-    defineGetter(prototype, property, (host) =>
+    defineGetter(descriptors, property, (host) =>
       animated(host, `svg:${property}`, Value, attribute)
     );
   }
-  defineGetter(prototype, "currentTranslate", (host) =>
+  defineGetter(descriptors, "currentTranslate", (host) =>
     cachedCollection(host, "svg:currentTranslate", () => new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL))
   );
-  defineGetter(prototype, "animatedPoints", (host) =>
+  defineGetter(descriptors, "animatedPoints", (host) =>
     cachedCollection(
       host,
       "svg:animatedPoints",
@@ -739,11 +737,10 @@ function defineSVGMembers(prototype: object): void {
         })
     )
   );
-  defineCurrentScale(prototype);
-  defineSVGElementProperties(prototype);
-  defineSVGEventProperties(prototype);
-  defineSVGMethods(prototype);
-  defineSVGAdditions(prototype);
+  defineCurrentScale(descriptors);
+  defineSVGEventProperties(descriptors);
+  defineSVGMethods(descriptors);
+  defineSVGAdditions(descriptors);
 }
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -756,7 +753,7 @@ function isOuterOrInnerSVG(element: AttributeHost | null): boolean {
 }
 
 /** Members added for Chromium 158's interfaces: viewport elements, animation and redraw stubs, zoomAndPan, setOrientToAngle. */
-function defineSVGAdditions(prototype: object): void {
+function defineSVGAdditions(descriptors: SVGDescriptors): void {
   const getters: Record<string, (host: AttributeHost) => unknown> = {
     nearestViewportElement(host) {
       let parent = host.parentElement ?? null;
@@ -787,12 +784,12 @@ function defineSVGAdditions(prototype: object): void {
     }
   };
   for (const [name, get] of Object.entries(getters)) {
-    defineGetter(prototype, name, get);
+    defineGetter(descriptors, name, get);
   }
   // Chromium keeps a set zoomAndPan apart from the attribute (an invalid value
   // reads back as 0) and reads the attribute until one is set.
   const zoomAndPan = new WeakMap<object, number>();
-  Object.defineProperty(prototype, "zoomAndPan", {
+  descriptors.set("zoomAndPan", {
     configurable: true,
     enumerable: true,
     get() {
@@ -808,7 +805,7 @@ function defineSVGAdditions(prototype: object): void {
       zoomAndPan.set(this, number === 1 || number === 2 ? number : 0);
     }
   });
-  Object.assign(prototype, {
+  addMethods(descriptors, {
     // Animations don't run, so these do nothing; Chromium's start at 0.
     beginElement() {},
     beginElementAt(_offset: number) {},
@@ -864,14 +861,14 @@ function clockValueSeconds(value: string | null): number | null {
 }
 
 function defineGetter(
-  prototype: object,
+  descriptors: SVGDescriptors,
   property: string,
   get: (host: AttributeHost) => unknown
 ): void {
-  if (Object.prototype.hasOwnProperty.call(prototype, property)) {
+  if (descriptors.has(property)) {
     return;
   }
-  Object.defineProperty(prototype, property, {
+  descriptors.set(property, {
     configurable: true,
     enumerable: true,
     get() {
@@ -1033,9 +1030,9 @@ function animatedEnumeration(host: AttributeHost, property: string): SVGAnimated
   );
 }
 
-function defineCurrentScale(prototype: object): void {
+function defineCurrentScale(descriptors: SVGDescriptors): void {
   const scale = new WeakMap<object, number>();
-  Object.defineProperty(prototype, "currentScale", {
+  descriptors.set("currentScale", {
     configurable: true,
     enumerable: true,
     get() {
@@ -1088,9 +1085,9 @@ function defineSVGElementProperties(prototype: object): void {
   });
 }
 
-function defineSVGEventProperties(prototype: object): void {
+function defineSVGEventProperties(descriptors: SVGDescriptors): void {
   for (const event of ["begin", "end", "repeat"]) {
-    Object.defineProperty(prototype, `on${event}`, {
+    descriptors.set(`on${event}`, {
       configurable: true,
       enumerable: true,
       get() {
@@ -1131,8 +1128,8 @@ function eventHandlersFor(host: object): Map<string, (event: unknown) => void> {
   return cachedCollection(host, "svg:eventHandlers", () => new Map());
 }
 
-function defineSVGMethods(prototype: object): void {
-  Object.assign(prototype, {
+function defineSVGMethods(descriptors: SVGDescriptors): void {
+  addMethods(descriptors, {
     pauseAnimations() {},
     unpauseAnimations() {},
     getCurrentTime() {
@@ -1270,7 +1267,7 @@ function defineSVGMethods(prototype: object): void {
       return new SVGTransform(ILLEGAL_CONSTRUCTOR_SYMBOL, null, matrix);
     }
   });
-  Object.defineProperty(prototype, "crossOrigin", {
+  descriptors.set("crossOrigin", {
     configurable: true,
     enumerable: true,
     get() {
@@ -1280,7 +1277,7 @@ function defineSVGMethods(prototype: object): void {
       setAttributeOf(this, "crossorigin", String(value));
     }
   });
-  Object.defineProperty(prototype, "decoding", {
+  descriptors.set("decoding", {
     configurable: true,
     enumerable: true,
     get() {
