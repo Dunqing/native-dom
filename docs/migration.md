@@ -311,6 +311,36 @@ Run the original suite and the migrated suite with their respective configs and 
 3. If worker startup dominates, [compare pools](agents.md#compare-vitest-worker-pools). In [Preact's browser tests](benchmarks.md#browser-mode-vs-chromium), isolated threads took longer than Chromium. Managed forks finished sooner but used more peak memory.
 4. Otherwise open an [issue](https://github.com/Dunqing/native-dom/issues) with the median wall times of both sides, the versions, the file count, and the output of `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`.
 
+## Realm mode
+
+`realmPool()`, `vmThreads` and `vmForks` run many files in one worker process, each file in its own realm ([realm mode](getting-started.md#realm-mode)). Setup files run again in every file's realm, but `process`, Node built-ins and the worker's module loader are shared. Two kinds of project code that work on isolated forks need a change in your config, not in native-dom.
+
+### Setup files that add process listeners
+
+A setup file that calls `process.on()`, or patches `process`, `console`, `fs` or another shared object, does it once per file. On forks the file's process exits and takes the listener with it. In a reused worker the listener stays: it handles later files' events and keeps its file's realm in memory. At teardown native-dom removes a finished realm's own `uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection` and `rejectionHandled` listeners ([why only those](design/realm-mode.md#managed-forks)). Other listeners and patches stay until the worker retires. The [`NATIVE_DOM_REALM_LEAK` warning](diagnostics.md#realms-that-stay-alive) names a file whose realm stays alive, and the retention diagnostic shows which listener holds it.
+
+Register such a handler once for the run instead. To ignore a known unhandled error, filter it in Vitest's `onUnhandledError`, which runs in the main process and works on every pool. A filter in a per-file `unhandledRejection` listener also misses rejections that settle after the file's teardown, once native-dom has removed the listener. n8n's frontend setup drops Vue style modules' teardown errors with such a listener; on realm pools the same filter goes in the config:
+
+```ts
+// vitest.config.ts
+test: {
+  onUnhandledError(error) {
+    if (
+      error.name === "EnvironmentTeardownError" &&
+      /\?vue&type=style.*lang(\.module)?\.scss/.test(error.message ?? "")
+    ) {
+      return false;
+    }
+  },
+}
+```
+
+Remove any other listener or patch in the setup file's `afterAll`, with the same function you added.
+
+### CommonJS packages that `require()` an ES module
+
+Since Node 22.12 a CommonJS module can `require()` an ES module, and the forks and threads pools load packages with Node's own loader. Realm mode loads them with Vitest's vm loader, which supports this only on Node 24.9 and later (where `vm.SourceTextModule` has `hasAsyncGraph`). On Node 22, a test file that imports such a package fails to load with `SyntaxError: Unexpected token 'export'`, on `vmThreads` and `vmForks` as on `realmPool()`. `sanitize-html`, which requires the ES-module-only `htmlparser2`, is one. Run the suite on Node 24.9 or later, or keep the project on `pool: "forks"`. Inlining the package (`server.deps.inline`) or Vitest's SSR dependency optimizer doesn't help.
+
 ## Tests that stay on a real browser
 
 Keep [what only a browser does](#tests-that-need-a-real-browser) on Playwright's Chromium and the rest on native-dom, in one config with Vitest projects. Naming those files `*.browser.test.ts` keeps the split visible.

@@ -113,6 +113,8 @@ NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
 
 Each `[native-dom:realm-retention]` line on stderr names a test file whose realm the worker still referenced at teardown, with the process listeners grouped by where they were registered and the functions left on shared `process` and `fs` objects. The [`@native-dom/vitest` README](../packages/vitest/README.md#finding-references-to-finished-realms) explains each field. Leave it off for normal runs and benchmarks: it captures a stack for every listener added.
 
+A setup file that adds a process listener or patches a shared object in every file is a common cause in the project itself; [Setup files that add process listeners](migration.md#setup-files-that-add-process-listeners) shows how to register it once instead.
+
 native-dom already works around one cause: V8 keeps vm module namespace maps alive, which V8 fixed in `497c2e6a2434` (Node 26.14 and later).
 
 ### Files kept alive in Jest and reused workers
