@@ -3,9 +3,7 @@
   "title": "realmPool: limit implicit workers to performance cores and a memory budget (land 4b5e9043)",
   "depends_on": [
     "t650",
-    "t651",
-    "t641",
-    "t644"
+    "t651"
   ],
   "files": [
     "packages/vitest/src/node/realm-pool.ts",

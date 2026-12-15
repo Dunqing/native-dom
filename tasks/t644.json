@@ -5,7 +5,8 @@
     "t640",
     "t641",
     "t647",
-    "t650"
+    "t650",
+    "t652"
   ],
   "files": [
     "packages/vitest/src/node/realm-*.ts",
