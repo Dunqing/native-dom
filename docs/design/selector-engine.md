@@ -41,7 +41,7 @@ The runtime sits in front of both matchers (`query-results.ts`, `selector-cache.
 
 - Selector strings compile once to native handles, 1024 per runtime, the oldest released first. A selector that fails to compile is kept with its error ([performance.md](performance.md#rules)). Vitest's realm mode releases a realm's handles when it disposes the realm and leaves other realms' alone (1b0c62a).
 - `matches()` results go in one 2048-slot table shared by every document, and the `querySelector` and `closest()` results in per-document caches of 256 selectors, all valid for one mutation version (4e178ee, 0cec478). On testing-library's role queries, which match each element against about a hundred selectors, `matches()` CPU fell from 56-61 to 44 ms per tanstack-react-query run and from 1.8-1.95 to 1.6-1.7 s on Ariakit.
-- Native code parses a selector string passed without a handle on every call. It kept one parse per distinct string for the document's life, about 1 KB per `:target` fragment (0cec478).
+- Native code parses a selector string passed without a handle on every call. Until 0cec478, which removed it, a cache kept one parse per distinct string for the document's life, about 1 KB per `:target` fragment.
 - `matches()` and `closest()` with a list of plain attribute selectors (`[data-state]`, `[role="tab"]`, no `:`, escape or `style`) first test the node's attribute Bloom bits in the link mirror (8 bits per node), so an element with none of the names fails without a native call, and `closest()` starts at the first ancestor that may match (d785ada, 6331f26).
 
 ## Form and element states
