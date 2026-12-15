@@ -3,7 +3,13 @@
 //
 //   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
 //     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch] [--update-pass-counts]
-//     [--allow-pass-drops]
+//     [--allow-pass-drops] [--shard i/n [--timings path]] [--plan-shards n]
+//     [--merge a.raw.json,b.raw.json]
+//
+// --shard runs the i-th of n shards of the selected files (see shard.ts), and
+// --merge combines the shards' raw reports into one run, checks that every
+// selected file ran once, and classifies it as a whole run is. CI runs the
+// shards as parallel jobs (.github/workflows/wpt.yml).
 //
 // Each test file runs in its own child process (see worker.ts), so a native
 // crash or abort loses only that file. Failures are
@@ -32,6 +38,7 @@ import {
 } from "./subtest-records.js";
 import { projectRoot } from "../workspace-root.js";
 import { splitOption } from "../cli.js";
+import { assignShards, effectiveShardCount, parseShard, type Timings } from "./shard.js";
 import type { FileResult, WorkerBudget, WorkerInput } from "./worker.ts";
 
 type Dom = WorkerInput["dom"];
@@ -94,6 +101,8 @@ interface SummaryFile {
   dropped?: string[];
   /** Names of the passing subtests; only in the raw report. */
   passed?: string[];
+  /** How long the file took; only in the raw report, for --timings. */
+  durationMs?: number;
   failures?: {
     name: string;
     status: string;
@@ -131,9 +140,31 @@ if (unknownFolders.length > 0) {
   process.exit(1);
 }
 
-const files = manifest.folders
+const selected = manifest.folders
   .filter((folder) => options.folders.length === 0 || options.folders.includes(folder))
-  .flatMap((folder) => scanFolder(folder).tests.map((file) => ({ folder, file })));
+  .flatMap((folder) => scanFolder(folder).tests);
+const timings: Timings = options.timings ? readTimings(options.timings) : {};
+
+if (options.planShards !== undefined) {
+  planShards(options.planShards);
+  process.exit();
+}
+
+if (options.merge) {
+  merge(options.merge);
+  process.exit();
+}
+
+const files = (
+  options.shard
+    ? assignShards(selected, options.shard.count, timings)[options.shard.index - 1].files
+    : selected
+).map((file) => ({ file }));
+if (options.shard) {
+  console.log(
+    `shard ${options.shard.index}/${options.shard.count}: ${files.length} of ${selected.length} files`
+  );
+}
 const skipped = manifest.folders.flatMap((folder) => scanFolder(folder).xhtml);
 
 const report: Record<string, unknown> = {
@@ -366,7 +397,7 @@ function writeReports(full: Record<string, unknown>): void {
         dom,
         {
           ...environment,
-          files: environment.files.map(({ failures, passed: _passed, ...file }) =>
+          files: environment.files.map(({ failures, passed: _passed, durationMs: _ms, ...file }) =>
             failures
               ? {
                   ...file,
@@ -552,7 +583,7 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
       subtests: subtests.length,
       pass: subtests.length - failures.length,
       // Only native-dom's are recorded; the others would only grow the raw report.
-      ...(dom === "native-dom" ? { passed } : {}),
+      ...(dom === "native-dom" ? { passed, durationMs: Math.round(result.durationMs) } : {}),
       ...(failures.length > 0 ? { failures } : {})
     });
   }
@@ -600,16 +631,15 @@ function classify(dom: Dom, file: string, subtest: string, message: string): str
 // Applies the current manifest to a saved report, without running tests, so
 // classification changes can be checked in seconds.
 function reclassify(path: string): void {
-  const saved = JSON.parse(readFileSync(path, "utf8")) as {
-    environments: Record<
-      string,
-      {
-        totals: Record<string, number>;
-        folders: Record<string, Record<string, number>>;
-        files: SummaryFile[];
-      }
-    >;
-  };
+  applyManifest(JSON.parse(readFileSync(path, "utf8")) as SavedReport);
+}
+
+interface SavedReport {
+  environments: Record<string, Environment & { durationMs?: number }>;
+  [key: string]: unknown;
+}
+
+function applyManifest(saved: SavedReport): void {
   for (const [dom, environment] of Object.entries(saved.environments)) {
     const totals = emptyCounts();
     const folders: Record<string, Record<string, number>> = {};
@@ -637,6 +667,111 @@ function reclassify(path: string): void {
     }
   }
   finish(saved);
+}
+
+// Combines the raw reports of a sharded run into one, then classifies it as
+// --reclassify does. Every selected file has to come from exactly one shard: a
+// shard whose job died would otherwise pass for a smaller, green run. Also
+// writes each native-dom file's time next to the report, for the next run's
+// --timings.
+function merge(paths: string[]): void {
+  const shards = paths.map((path) => JSON.parse(readFileSync(path, "utf8")) as SavedReport);
+  const merged: SavedReport = { ...shards[0], environments: {} };
+  merged.generatedAt = new Date().toISOString();
+  const doms = new Set(shards.flatMap((shard) => Object.keys(shard.environments)));
+  const selection = new Set(selected);
+  const problems: string[] = [];
+  for (const dom of doms) {
+    const seen = new Map<string, number>();
+    const files: SummaryFile[] = [];
+    let durationMs = 0;
+    for (const shard of shards) {
+      const environment = shard.environments[dom];
+      if (!environment) {
+        problems.push(`a shard has no ${dom} results`);
+        continue;
+      }
+      durationMs = Math.max(durationMs, environment.durationMs ?? 0);
+      for (const file of environment.files) {
+        seen.set(file.file, (seen.get(file.file) ?? 0) + 1);
+        files.push(file);
+      }
+    }
+    const missing = selected.filter((file) => !seen.has(file));
+    const twice = [...seen].filter(([, count]) => count > 1).map(([file]) => file);
+    const extra = [...seen.keys()].filter((file) => !selection.has(file));
+    for (const [label, list] of [
+      ["missing from every shard", missing],
+      ["in more than one shard", twice],
+      ["not in the selection", extra]
+    ] as const) {
+      if (list.length > 0) {
+        problems.push(
+          `${dom}: ${list.length} files ${label} (${list.slice(0, 5).join(", ")}${list.length > 5 ? ", ..." : ""})`
+        );
+      }
+    }
+    files.sort((left, right) => left.file.localeCompare(right.file));
+    merged.environments[dom] = { totals: {}, folders: {}, files, durationMs };
+  }
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(problem);
+    console.error(
+      `The shards don't add up to the selection; check that every shard job finished and ran the same --folders.`
+    );
+    process.exit(1);
+  }
+  const native = merged.environments["native-dom"];
+  if (native) {
+    const times = Object.fromEntries(
+      native.files
+        .filter((file) => typeof file.durationMs === "number")
+        .map((file) => [file.file, file.durationMs!])
+    );
+    const timingsPath = rawReportPath.replace(/(\.raw)?\.json$/, ".timings.json");
+    mkdirSync(dirname(timingsPath), { recursive: true });
+    writeFileSync(timingsPath, `${JSON.stringify(times)}\n`);
+    console.log(`wrote ${relative(projectRoot, timingsPath)}`);
+  }
+  console.log(`merged ${paths.length} shards: ${selected.length} files`);
+  applyManifest(merged);
+  for (const [dom, environment] of Object.entries(merged.environments)) {
+    const totals = environment.totals;
+    console.log(
+      `${dom}: ${totals.pass}/${totals.subtests} subtests pass (${percent(totals.pass, totals.subtests)}), ` +
+        `${totals.unexpected} unexpected failures`
+    );
+  }
+}
+
+// Prints the split --shard would make, as JSON, for CI's plan job: the shard
+// count to use (at most one shard per 50 files) and each shard's files and
+// estimated time.
+function planShards(requested: number): void {
+  const count = effectiveShardCount(selected.length, requested);
+  const shards = assignShards(selected, count, timings);
+  const timed = selected.filter((file) => file in timings).length;
+  console.log(
+    JSON.stringify({
+      files: selected.length,
+      timed,
+      count,
+      shards: shards.map(({ index, files: shardFiles, estimatedMs }) => ({
+        index,
+        files: shardFiles.length,
+        // Without timings every file weighs 1, which is no estimate.
+        ...(timed > 0 ? { estimatedMs } : {})
+      }))
+    })
+  );
+}
+
+function readTimings(path: string): Timings {
+  if (!existsSync(path)) {
+    console.log(`no timings at ${relative(process.cwd(), path)}; splitting by file count`);
+    return {};
+  }
+  return JSON.parse(readFileSync(path, "utf8")) as Timings;
 }
 
 function emptyCounts(): Record<string, number> {
@@ -797,7 +932,11 @@ function parseArguments(args: string[]) {
     reclassify: undefined as string | undefined,
     fetch: true,
     updatePassCounts: false,
-    allowPassDrops: false
+    allowPassDrops: false,
+    shard: undefined as { index: number; count: number } | undefined,
+    timings: undefined as string | undefined,
+    planShards: undefined as number | undefined,
+    merge: undefined as string[] | undefined
   };
   for (const arg of args) {
     if (arg === "--") continue;
@@ -839,6 +978,23 @@ function parseArguments(args: string[]) {
         break;
       case "--reclassify":
         parsed.reclassify = join(process.cwd(), value);
+        break;
+      case "--shard":
+        parsed.shard = parseShard(value);
+        break;
+      case "--timings":
+        parsed.timings = join(process.cwd(), value);
+        break;
+      case "--plan-shards":
+        parsed.planShards = Number(value);
+        if (!(parsed.planShards >= 1)) throw new Error(`--plan-shards takes a count; got ${value}`);
+        break;
+      case "--merge":
+        parsed.merge = value
+          .split(",")
+          .filter(Boolean)
+          .map((path) => join(process.cwd(), path));
+        if (parsed.merge.length === 0) throw new Error("--merge takes raw report paths");
         break;
       default:
         throw new Error(`Unknown argument: ${arg}`);

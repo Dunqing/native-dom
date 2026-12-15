@@ -15,6 +15,8 @@ pnpm --filter @native-dom/bench wpt -- --dom=native-dom,jsdom,happy-dom
 pnpm --filter @native-dom/bench wpt -- --folders=dom/nodes --dom=native-dom
 pnpm --filter @native-dom/bench wpt -- --reclassify=../../tmp/wpt-raw-report.json
 pnpm --filter @native-dom/bench wpt -- --update-pass-counts   # also records the subtests
+pnpm --filter @native-dom/bench wpt -- --shard=2/8 --report=../../tmp/s2.json   # one shard of eight
+pnpm --filter @native-dom/bench wpt -- --merge=../../tmp/s1.raw.json,../../tmp/s2.raw.json
 ```
 
 `--report` and `--reclassify` paths are joined to `packages/bench`, even when absolute.
@@ -24,6 +26,24 @@ The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with th
 With 4 jobs on 4 cores, the full selection takes about 27 minutes for native-dom (at `2ea2d75`) and 17 each for jsdom and happy-dom. `--dom` also takes `jsdom` and `happy-dom`, which run through the same runner. Neither has layout or navigation, so their numbers show what is reachable without them. happy-dom runs with its own script evaluation and file loading turned off, as the runner executes the scripts.
 
 `report.json` keeps per-folder and per-file totals and the first failures of each native-dom file. The run also writes every failure to `tmp/wpt-raw-report.json`, which `--reclassify` re-reads to apply manifest changes without running the tests. With `--report=<path>`, for example on a focused run, the raw failures go next to that report as `<name>.raw.json` instead, so the full run's file is kept.
+
+## In GitHub Actions
+
+[`wpt.yml`](../../../.github/workflows/wpt.yml) runs the selection as parallel jobs. It runs by hand only, on any branch that has the workflow:
+
+```sh
+gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>                                  # every folder
+gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> -f folders=dom/nodes,dom/events  # some folders
+gh run watch <run id> -R Dunqing/native-dom --exit-status
+```
+
+1. **Plan** restores the WPT checkout and the file times of the latest run, and runs `--plan-shards=<shards>`, which prints the split: at most `shards` (8 by default), and at most one per 50 files. **Build** builds the release binding and every package's `dist`, once per commit.
+2. Each **Shard i/n** job runs `--shard=i/n --timings=<file times>`. Every shard sorts the selected files, deals them heaviest first to the shard with the least time so far, and keeps its own; with the same files and times they agree on the split without being told it ([`shard.ts`](../../../packages/bench/src/wpt/shard.ts)). Without times, every file weighs the same, which spreads each folder over all shards. A file is the unit, as each already runs in its own process, so a shard's results are the same as in a whole run.
+3. **Merge and classify** runs `--merge` over the shards' raw reports. It fails when a selected file is missing from every shard or ran twice, so a shard that died can't pass for a smaller, green run. It then applies `manifest.json` and `pass-counts.json` to the whole run as `--reclassify` does, and fails on any unexpected failure. The run's summary gives per-folder totals and the files with unexpected failures; the `wpt-report` artifact holds `report.json` and the raw report. It also saves each file's time for the next run's plan.
+
+The run doesn't write `pass-counts.json`. To record subtests a run gained, download its raw report and run `--reclassify=<raw report> --update-pass-counts` locally with the same checkout.
+
+The files mostly wait on timers and timeouts (about 90 s of CPU for 850 s of file time, measured on four folders), so a shard runs 4 jobs on its 2-core runner. Estimated from the local full run, about 27 minutes with 4 jobs on 4 cores: 8 shards take about 4 minutes of tests each, and a run 10 to 15 minutes end to end depending on whether the cargo build is cached, or about 60 runner minutes, which this private repository is billed for. Replace the estimate with measured times after the first runs.
 
 ## Classification
 

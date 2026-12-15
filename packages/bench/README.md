@@ -41,6 +41,7 @@ WPT and happy-dom upstream:
 - The WPT runner needs `pnpm -w build` first. Without `dist`, every worker crashes, yet the run exits 0 and reports "0/N pass, 0 unexpected".
 - Rebuild the release binding before WPT: the debug binding `pnpm -w test` leaves behind aborts on duplicate adopted sheets.
 - The WPT runner takes options only as `--opt=value`; pass folders as `--folders=a,b`, using the manifest's folder names. Its `--report` is joined to `packages/bench`, even when absolute.
+- Shards must run the same `--folders` and `--timings` as each other, or `--merge` finds files missing or run twice. `--merge` refuses a set of shards that doesn't cover the selection exactly.
 - Edit `tests/compat/wpt/pass-counts.json` with Node, not Python: it holds lone surrogates, which Python's `json` breaks.
 - A killed or traced WPT run can leave a stopped `git sparse-checkout` holding `.cache/wpt/.git/index.lock`: kill the orphaned git process before removing the lock.
 - The happy-dom upstream comparison needs a real copy of its `.cache` in each worktree; a symlinked `.cache` breaks it.

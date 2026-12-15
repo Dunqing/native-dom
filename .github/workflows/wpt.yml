@@ -1,0 +1,311 @@
+name: WPT
+
+# Runs the WPT selection in tests/compat/wpt as parallel shard jobs and checks
+# the merged run against manifest.json and pass-counts.json, as
+# `pnpm --filter @native-dom/bench wpt` does in one process. See
+# tests/compat/wpt/README.md#in-github-actions.
+#
+# Manual only, like the rest of this repository's CI for now: this is a private
+# repository, so its runner minutes are billed: a full run takes about 60.
+#
+#   gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> [-f folders=dom/nodes,dom/events]
+
+on:
+  workflow_dispatch:
+    inputs:
+      folders:
+        description: "Comma-separated manifest folders (tests/compat/wpt/manifest.json), or empty for all"
+        required: false
+        default: ""
+      shards:
+        description: "Most shard jobs to run; a run uses at most one per 50 files"
+        required: true
+        default: "8"
+
+concurrency:
+  group: wpt-${{ github.ref }}-${{ inputs.folders }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  NODE_VERSION: 24
+  FOLDERS: ${{ inputs.folders }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.plan.outputs.count }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      # Saved at the end of this job, so every shard restores the same checkout.
+      - name: Cache the WPT checkout
+        uses: actions/cache@v5
+        with:
+          path: .cache/wpt
+          key: wpt-checkout-${{ hashFiles('tests/compat/wpt/manifest.json') }}
+          restore-keys: wpt-checkout-
+
+      # Each file's time in the latest merged run, which the merge job saves.
+      - name: Restore past timings
+        uses: actions/cache/restore@v5
+        with:
+          path: tmp/wpt-timings.json
+          key: wpt-timings-${{ github.run_id }}
+          restore-keys: wpt-timings-
+
+      - name: Plan the shards
+        id: plan
+        working-directory: packages/bench
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          set -o pipefail
+          mkdir -p ../../tmp
+          [ -f ../../tmp/wpt-timings.json ] || echo '{}' > ../../tmp/wpt-timings.json
+          plan=$(vp exec tsx src/wpt/run.ts --folders="$FOLDERS" --timings=../../tmp/wpt-timings.json --plan-shards="$SHARDS" | tail -n 1)
+          echo "count=$(jq .count <<< "$plan")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c '[range(1; .count + 1)]' <<< "$plan")" >> "$GITHUB_OUTPUT"
+          {
+            echo "### WPT plan"
+            echo
+            jq -r '"\(.files) files in \(.count) shards; \(.timed) files have a past time."' <<< "$plan"
+            echo
+            echo "| Shard | Files | Estimated |"
+            echo "| ---: | ---: | ---: |"
+            jq -r '.shards[] | "| \(.index) | \(.files) | \(if .estimatedMs then "\(.estimatedMs / 1000 | floor) s" else "-" end) |"' <<< "$plan"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Every shard splits the files with the same timings, so they agree on the split.
+      - name: Upload the timings
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-timings
+          path: tmp/wpt-timings.json
+          retention-days: 3
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      # One build per commit: a second run on the same commit, such as another
+      # folder selection, reuses it.
+      - name: Cache the build
+        id: build
+        uses: actions/cache@v5
+        with:
+          path: wpt-build.tgz
+          key: wpt-build-${{ github.sha }}
+
+      - uses: actions/checkout@v6
+        if: steps.build.outputs.cache-hit != 'true'
+
+      - name: Setup Vite+
+        if: steps.build.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: true
+
+      - name: Setup Rust
+        if: steps.build.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        if: steps.build.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            target/
+          key: wpt-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: wpt-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.build.outputs.cache-hit != 'true'
+        run: vp install --frozen-lockfile
+
+      # The release binding and every package's dist: the WPT worker imports the
+      # built Vitest entry point, and without dist every worker crashes.
+      - name: Build
+        if: steps.build.outputs.cache-hit != 'true'
+        run: |
+          vp run -w build
+          tar -czf wpt-build.tgz packages/*/dist packages/native-core/index.js packages/native-core/index.d.ts packages/native-core/*.node
+
+  shard:
+    name: Shard ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+      INDEX: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Restore the build
+        uses: actions/cache/restore@v5
+        with:
+          path: wpt-build.tgz
+          key: wpt-build-${{ github.sha }}
+          fail-on-cache-miss: true
+
+      - name: Unpack the build
+        run: tar -xzf wpt-build.tgz
+
+      - name: Restore the WPT checkout
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/wpt
+          key: wpt-checkout-${{ hashFiles('tests/compat/wpt/manifest.json') }}
+          restore-keys: wpt-checkout-
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wpt-timings
+          path: tmp
+
+      # Exits non-zero when this shard has unexpected failures; the merge job
+      # gives the verdict for the whole run either way. Files mostly wait on
+      # timers and timeouts, so 4 jobs on the 2-core runner (a private
+      # repository's) keep it busy without slowing the files down.
+      - name: WPT
+        working-directory: packages/bench
+        run: >
+          vp exec tsx src/wpt/run.ts --folders="$FOLDERS" --shard="$SHARD" --jobs=4
+          --timings=../../tmp/wpt-timings.json --report="../../tmp/shards/wpt-shard-$INDEX.json"
+
+      - name: Upload the shard's report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-shard-${{ matrix.shard }}
+          path: tmp/shards
+          if-no-files-found: ignore
+          retention-days: 3
+
+  merge:
+    name: Merge and classify
+    needs: [plan, shard]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      # Source rules classify by the test file's source.
+      - name: Restore the WPT checkout
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/wpt
+          key: wpt-checkout-${{ hashFiles('tests/compat/wpt/manifest.json') }}
+          restore-keys: wpt-checkout-
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wpt-shard-*
+          path: tmp/shards
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wpt-timings
+          path: tmp/previous
+
+      # Fails when a shard's results are missing or the merged run has unexpected failures.
+      - name: Merge and classify
+        working-directory: packages/bench
+        run: |
+          set -o pipefail
+          shopt -s nullglob
+          reports=(../../tmp/shards/*.raw.json)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "::error::No shard produced a report."
+            exit 1
+          fi
+          paths=$(IFS=,; echo "${reports[*]}")
+          vp exec tsx src/wpt/run.ts --folders="$FOLDERS" --merge="$paths" --report=../../tmp/wpt-report.json 2>&1 | tee ../../tmp/wpt-merge.log
+
+      - name: Summary
+        if: always()
+        working-directory: packages/bench
+        run: |
+          if [ -f ../../tmp/wpt-report.json ]; then
+            vp exec tsx src/wpt/summary.ts ../../tmp/wpt-report.json "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f ../../tmp/wpt-merge.log ]; then
+            {
+              echo "<details><summary>Merge log</summary>"
+              echo
+              echo '```'
+              tail -n 200 ../../tmp/wpt-merge.log
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the merged report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-report
+          path: |
+            tmp/wpt-report.json
+            tmp/wpt-report.raw.json
+            tmp/wpt-merge.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # This run's times over the previous ones, so a folder run keeps the
+      # other folders' times for the next plan.
+      - name: Update the timings
+        id: timings
+        if: always() && hashFiles('tmp/wpt-report.timings.json') != ''
+        run: jq -s '.[0] * .[1]' tmp/previous/wpt-timings.json tmp/wpt-report.timings.json > tmp/wpt-timings.json
+
+      - name: Save the timings
+        if: always() && steps.timings.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: tmp/wpt-timings.json
+          key: wpt-timings-${{ github.run_id }}
