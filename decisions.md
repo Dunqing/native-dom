@@ -893,3 +893,6 @@ The user said: "fix in that session it self". Reading (coordinator): fix finding
 
 ## 2026-12-15 (UTC, user): timeout=long files get 60 s
 The user said: "Raise to 60 s", after t668 landed 0c07e94 with timeout=long files at 30 s and tampered-2 taking 27.0 s of 30 s. Supersedes the earlier "Set to 30s" for long files; ordinary files keep 10 s. Task t671, in t668's session (session_018ogydaTikzzKvW6373XC5r, so t668 is not archived).
+
+## 2026-12-15 ~17:16 UTC (user): attach dotfiles to every worker
+The user said (from another of their chats): "Workers you start don't get Dunqing/dotfiles, so their global guide (~/.agents/AGENTS.md) is missing. t666 (session_018ogydYUXLQpn15c9ZVuPqd) found it absent before committing, then cloned dotfiles and ran install-agents.sh itself. Please attach Dunqing/dotfiles to every worker you start from now on, and record this in board.json and your handoff notes so r19 and later coordinators keep doing it." create_session accepts one source_url only, so the rule is in board.json worker_setup: the brief's first step has the worker attach dotfiles itself (add_repo push, clone, install-agents.sh claude, register_repo_root, read ~/.agents/AGENTS.md); the brief must not claim it is already set up.

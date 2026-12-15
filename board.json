@@ -458,5 +458,13 @@
     "tasks": "t581 t582 t583 t587-t602 t603-t605",
     "max_running": 7,
     "note": "raised from 4 to 6 on 2026-12-11 07:31 UTC at the user's request ('i can't wait too long for this'); global run_limit unchanged (9); raised from 6 to 7 on 2026-12-11 08:05 UTC by the coordinator (r13), following the user's 07:31 'i can't wait too long for this'; global run_limit unchanged (9)"
-  }
+  },
+  "worker_setup": "create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Every worker brief's first step must therefore tell the worker to call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md before any other work; the brief must NOT say dotfiles is already set up (the skill template's step 1 wording is wrong here). Keep this in every handoff note (r19 and later). Source: decisions.md 2026-12-15 ~17:16 UTC.",
+  "standing_instructions": [
+    {
+      "date": "2026-12-15 ~17:16 UTC",
+      "user_request": "Workers you start don't get Dunqing/dotfiles, so their global guide (~/.agents/AGENTS.md) is missing. t666 (session_018ogydYUXLQpn15c9ZVuPqd) found it absent before committing, then cloned dotfiles and ran install-agents.sh itself. Please attach Dunqing/dotfiles to every worker you start from now on, and record this in board.json and your handoff notes so r19 and later coordinators keep doing it.",
+      "rule": "see worker_setup"
+    }
+  ]
 }
