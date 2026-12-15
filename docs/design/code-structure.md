@@ -97,8 +97,7 @@ src/
                       document-metadata; plus element-names, idl-reflection
   svg/                SVG element classes (moved from index.ts), svg.ts, svg-geometry.ts
   mathml/
-  css/                css.ts split into CSSOM rules and CSSStyleDeclaration,
-                      css-properties.generated.ts
+  css/                css.ts split into CSSOM rules and CSSStyleDeclaration
   events/             events.ts split per interface family, event-init, pointer capture
   editing/            editing, selection-modify, clipboard state
   animations/         animations.ts (t209 extends it here)

@@ -29,13 +29,11 @@
     "test:consumer": "vp run --filter @native-dom/bench test:consumer",
     "test:published": "node scripts/smoke-published.mjs",
     "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
-    "typecheck:cached": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern",
-    "generate:css-properties": "node scripts/generate-css-properties.mjs"
+    "typecheck:cached": "vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
     "@types/node": "catalog:",
-    "@webref/css": "catalog:",
     "bumpp": "catalog:",
     "tsx": "catalog:",
     "vite-plus": "catalog:",
