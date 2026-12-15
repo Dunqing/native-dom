@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=nuxt-ui", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/nuxt-ui.L1.r2.json"], "exit": 0, "wallS": 70.68, "userS": 200.55, "sysS": 26.56, "cpuS": 227.11, "maxRssKB": 530156}

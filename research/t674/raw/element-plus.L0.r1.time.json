@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=element-plus", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/element-plus.L0.r1.json"], "exit": 0, "wallS": 50.52, "userS": 149.7, "sysS": 18.11, "cpuS": 167.81, "maxRssKB": 451068}

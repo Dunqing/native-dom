@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=tiptap", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/tiptap.L1.r2.json"], "exit": 0, "wallS": 31.17, "userS": 80.89, "sysS": 14.31, "cpuS": 95.2, "maxRssKB": 244092}

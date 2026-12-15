@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=reka-ui-core", "--dom=native-dom", "--runs=1", "--warmup=0", "--layout", "--json=/home/user/wip/research/t674/raw/reka-ui-core.L1.r2.json"], "exit": 1, "wallS": 140.58, "userS": 332.87, "sysS": 35.87, "cpuS": 368.74, "maxRssKB": 932592}

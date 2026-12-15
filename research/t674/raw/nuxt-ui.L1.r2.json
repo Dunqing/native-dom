@@ -1,0 +1,174 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "nuxt-ui": {
+      "dir": "nuxt-ui",
+      "commit": "657697d97a83b8ebb06f05bfa9dc18b276da5d4f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "nuxt-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 1149,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 3
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "nuxt-ui",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 70079.692011,
+      "peakPssMB": 1232.1,
+      "peakProcessPssMB": 478.2,
+      "anonHugePagesAtPeakPssMB": 166,
+      "pssSamples": 140,
+      "tests": {
+        "passed": 3337,
+        "failed": 3,
+        "skipped": 1158,
+        "todo": 0,
+        "total": 4498
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 67100,
+      "transformMs": 7177.421807999998,
+      "setupMs": 45065.10790900002,
+      "importMs": 55570.59838599999,
+      "testsMs": 63632.38711499999,
+      "environmentMs": 7539.858132000002,
+      "nativeDomSetupCount": 155,
+      "nativeDomSetupMs": 1272.4303779999998,
+      "nativeDomPopulateGlobalMs": 572.9810480000003,
+      "nativeDomCreateWindowMs": 487.6061869999998,
+      "nativeDomHostCompatMs": 30.42455400000034,
+      "outputTail": "    <!--v-if-->\n    <div data-slot=\"container\" class=\"w-full flex flex-col gap-4 p-4 overflow-y-auto\">\n      <div data-slot=\"header\" class=\"flex items-center gap-1.5 min-h-8\">\n        <div data-slot=\"wrapper\" class=\"min-w-0 flex-1\">\n\n ❯ test/component-render.ts:52:20\n     50|     } else {\n     51|       const html = await componentRender<T>(nameOrHtml, options, compo…\n     52|       expect(html).toMatchSnapshot()\n       |                    ^\n     53|     }\n     54|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\n\n FAIL  |vue| test/components/Modal.spec.ts > Modal > renders with description correctly\nError: Snapshot `Modal > renders with description correctly 1` mismatched\n\n- Expected\n+ Received\n\n@@ -2,12 +2,12 @@\n  <!--teleport start-->\n\n\n\n\n- <div data-state=\"open\" style=\"pointer-events: auto;\" data-slot=\"overlay\" class=\"fixed inset-0 data-[state=open]:animate-[fade-in_200ms_var(--ease-out)] data-[state=closed]:animate-[fade-out_200ms_var(--ease-out)] bg-elevated/75\"></div>\n+ <div data-state=\"open\" data-slot=\"overlay\" class=\"fixed inset-0 data-[state=open]:animate-[fade-in_200ms_var(--ease-out)] data-[state=closed]:animate-[fade-out_200ms_var(--ease-out)] bg-elevated/75\" style=\"pointer-events: auto;\"></div>\n- <div data-dismissable-layer=\"\" style=\"pointer-events: auto;\" tabindex=\"-1\" data-slot=\"content\" class=\"bg-default divide-y divide-default flex flex-col focus:outline-none data-[state=open]:animate-[scale-in_200ms_var(--ease-out)] data-[state=closed]:animate-[scale-out_200ms_var(--ease-out)] w-[calc(100vw-2rem)] max-w-lg rounded-lg shadow-lg ring ring-default fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] overflow-hidden\" id=\"\" role=\"dialog\" aria-describedby=\"reka-dialog-description-v-1\" aria-labelledby=\"reka-dialog-title-v-0\" data-state=\"open\">\n+ <div data-dismissable-layer=\"\" tabindex=\"-1\" data-slot=\"content\" class=\"bg-default divide-y divide-default flex flex-col focus:outline-none data-[state=open]:animate-[scale-in_200ms_var(--ease-out)] data-[state=closed]:animate-[scale-out_200ms_var(--ease-out)] w-[calc(100vw-2rem)] max-w-lg rounded-lg shadow-lg ring ring-default fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] overflow-hidden\" id=\"\" role=\"dialog\" aria-describedby=\"reka-dialog-description-v-1\" aria-labelledby=\"reka-dialog-title-v-0\" data-state=\"open\" style=\"pointer-events: auto;\">\n    <!--v-if-->\n    <div data-slot=\"header\" class=\"flex items-center gap-1.5 p-4 sm:px-6 min-h-(--ui-header-height)\">\n      <div data-slot=\"wrapper\" class=\"\">\n        <h2 id=\"reka-dialog-title-v-0\" data-slot=\"title\" class=\"text-highlighted font-semibold\">Title</h2>\n        <p id=\"reka-dialog-description-v-1\" data-slot=\"description\" class=\"mt-1 text-muted text-sm\">Description</p>\n\n ❯ test/component-render.ts:52:20\n     50|     } else {\n     51|       const html = await componentRender<T>(nameOrHtml, options, compo…\n     52|       expect(html).toMatchSnapshot()\n       |                    ^\n     53|     }\n     54|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\n\n FAIL  |vue| test/components/Slideover.spec.ts > Slideover > renders with description correctly\nError: Snapshot `Slideover > renders with description correctly 1` mismatched\n\n- Expected\n+ Received\n\n@@ -1,12 +1,12 @@\n  \"<!--v-if-->\n  <!--teleport start-->\n\n\n\n- <div data-state=\"open\" style=\"pointer-events: auto;\" data-slot=\"overlay\" class=\"fixed inset-0 bg-elevated/75 data-[state=open]:animate-[fade-in_200ms_var(--ease-out)] data-[state=closed]:animate-[fade-out_200ms_var(--ease-out)]\"></div>\n+ <div data-state=\"open\" data-slot=\"overlay\" class=\"fixed inset-0 bg-elevated/75 data-[state=open]:animate-[fade-in_200ms_var(--ease-out)] data-[state=closed]:animate-[fade-out_200ms_var(--ease-out)]\" style=\"pointer-events: auto;\"></div>\n- <div data-dismissable-layer=\"\" style=\"pointer-events: auto;\" tabindex=\"-1\" data-side=\"right\" data-slot=\"content\" class=\"fixed bg-default divide-y divide-default sm:ring ring-default sm:shadow-lg flex flex-col focus:outline-none sm:max-w-md w-full inset-y-0 right-0 data-[state=open]:animate-[slide-in-from-right_200ms_var(--ease-out)] data-[state=closed]:animate-[slide-out-to-right_200ms_var(--ease-out)]\" id=\"\" role=\"dialog\" aria-describedby=\"reka-dialog-description-v-1\" aria-labelledby=\"reka-dialog-title-v-0\" data-state=\"open\">\n+ <div data-dismissable-layer=\"\" tabindex=\"-1\" data-side=\"right\" data-slot=\"content\" class=\"fixed bg-default divide-y divide-default sm:ring ring-default sm:shadow-lg flex flex-col focus:outline-none sm:max-w-md w-full inset-y-0 right-0 data-[state=open]:animate-[slide-in-from-right_200ms_var(--ease-out)] data-[state=closed]:animate-[slide-out-to-right_200ms_var(--ease-out)]\" id=\"\" role=\"dialog\" aria-describedby=\"reka-dialog-description-v-1\" aria-labelledby=\"reka-dialog-title-v-0\" data-state=\"open\" style=\"pointer-events: auto;\">\n    <!--v-if-->\n    <div data-slot=\"header\" class=\"flex items-center gap-1.5 p-4 sm:px-6 min-h-(--ui-header-height)\">\n      <div data-slot=\"wrapper\" class=\"\">\n        <h2 id=\"reka-dialog-title-v-0\" data-slot=\"title\" class=\"text-highlighted font-semibold\">Title</h2>\n        <p id=\"reka-dialog-description-v-1\" data-slot=\"description\" class=\"mt-1 text-muted text-sm\">Description</p>\n\n ❯ test/component-render.ts:52:20\n     50|     } else {\n     51|       const html = await componentRender<T>(nameOrHtml, options, compo…\n     52|       expect(html).toMatchSnapshot()\n       |                    ^\n     53|     }\n     54|   })\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/nuxt-ui-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "nuxt-ui\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 70079.692011,
+        "p95": 70079.692011,
+        "min": 70079.692011,
+        "max": 70079.692011
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1232.1,
+        "p95": 1232.1,
+        "min": 1232.1,
+        "max": 1232.1
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 478.2,
+        "p95": 478.2,
+        "min": 478.2,
+        "max": 478.2
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 67100,
+        "p95": 67100,
+        "min": 67100,
+        "max": 67100
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 7539.858132000002,
+        "p95": 7539.858132000002,
+        "min": 7539.858132000002,
+        "max": 7539.858132000002
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 7177.421807999998,
+        "p95": 7177.421807999998,
+        "min": 7177.421807999998,
+        "max": 7177.421807999998
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 45065.10790900002,
+        "p95": 45065.10790900002,
+        "min": 45065.10790900002,
+        "max": 45065.10790900002
+      },
+      "importMs": {
+        "count": 1,
+        "median": 55570.59838599999,
+        "p95": 55570.59838599999,
+        "min": 55570.59838599999,
+        "max": 55570.59838599999
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 63632.38711499999,
+        "p95": 63632.38711499999,
+        "min": 63632.38711499999,
+        "max": 63632.38711499999
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 155,
+        "p95": 155,
+        "min": 155,
+        "max": 155
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 1272.4303779999998,
+        "p95": 1272.4303779999998,
+        "min": 1272.4303779999998,
+        "max": 1272.4303779999998
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 572.9810480000003,
+        "p95": 572.9810480000003,
+        "min": 572.9810480000003,
+        "max": 572.9810480000003
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 487.6061869999998,
+        "p95": 487.6061869999998,
+        "min": 487.6061869999998,
+        "max": 487.6061869999998
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 30.42455400000034,
+        "p95": 30.42455400000034,
+        "min": 30.42455400000034,
+        "max": 30.42455400000034
+      }
+    }
+  }
+}
