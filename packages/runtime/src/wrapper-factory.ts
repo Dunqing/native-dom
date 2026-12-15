@@ -156,175 +156,125 @@ export function createHTMLElementWrapper(
   );
 }
 
+// The interface of each HTML element with one of its own, by uppercase node
+// name. Built on first use, once per realm: this module loads before index.ts
+// defines the classes.
+let htmlElementInterfaces: Map<string, typeof HTMLElement> | undefined;
+const htmlElementInterfaceEntries = (): [string, typeof HTMLElement][] => [
+  ["DIV", HTMLDivElement],
+  ["SPAN", HTMLSpanElement],
+  ["P", HTMLParagraphElement],
+  ["BR", HTMLBRElement],
+  ["H1", HTMLHeadingElement],
+  ["H2", HTMLHeadingElement],
+  ["H3", HTMLHeadingElement],
+  ["H4", HTMLHeadingElement],
+  ["H5", HTMLHeadingElement],
+  ["H6", HTMLHeadingElement],
+  ["HEAD", HTMLHeadElement],
+  ["HR", HTMLHRElement],
+  ["DL", HTMLDListElement],
+  ["MENU", HTMLMenuElement],
+  ["DIR", HTMLDirectoryElement],
+  ["FONT", HTMLFontElement],
+  ["FRAME", HTMLFrameElement],
+  ["FRAMESET", HTMLFrameSetElement],
+  ["MARQUEE", HTMLMarqueeElement],
+  ["PICTURE", HTMLPictureElement],
+  ["PRE", HTMLPreElement],
+  ["LISTING", HTMLPreElement],
+  ["XMP", HTMLPreElement],
+  ["A", HTMLAnchorElement],
+  ["AREA", HTMLAreaElement],
+  ["AUDIO", HTMLAudioElement],
+  ["BASE", HTMLBaseElement],
+  ["BLOCKQUOTE", HTMLQuoteElement],
+  ["Q", HTMLQuoteElement],
+  ["BUTTON", HTMLButtonElement],
+  ["CANVAS", HTMLCanvasElement],
+  ["CAPTION", HTMLTableCaptionElement],
+  ["COL", HTMLTableColElement],
+  ["COLGROUP", HTMLTableColElement],
+  ["DATA", HTMLDataElement],
+  ["DATALIST", HTMLDataListElement],
+  ["DETAILS", HTMLDetailsElement],
+  ["DEL", HTMLModElement],
+  ["INS", HTMLModElement],
+  ["DIALOG", HTMLDialogElement],
+  ["EMBED", HTMLEmbedElement],
+  ["FIELDSET", HTMLFieldSetElement],
+  ["FORM", HTMLFormElement],
+  ["HTML", HTMLHtmlElement],
+  ["BODY", HTMLBodyElement],
+  ["IMG", HTMLImageElement],
+  ["IFRAME", HTMLIFrameElement],
+  ["INPUT", HTMLInputElement],
+  ["LABEL", HTMLLabelElement],
+  ["LEGEND", HTMLLegendElement],
+  ["LI", HTMLLIElement],
+  ["LINK", HTMLLinkElement],
+  ["MAP", HTMLMapElement],
+  ["META", HTMLMetaElement],
+  ["METER", HTMLMeterElement],
+  ["OBJECT", HTMLObjectElement],
+  ["OL", HTMLOListElement],
+  ["OPTGROUP", HTMLOptGroupElement],
+  ["OPTION", HTMLOptionElement],
+  ["OUTPUT", HTMLOutputElement],
+  ["PARAM", HTMLParamElement],
+  ["PROGRESS", HTMLProgressElement],
+  ["SCRIPT", HTMLScriptElement],
+  ["SELECT", HTMLSelectElement],
+  ["SLOT", HTMLSlotElement],
+  ["SOURCE", HTMLSourceElement],
+  ["STYLE", HTMLStyleElement],
+  ["TABLE", HTMLTableElement],
+  ["TBODY", HTMLTableSectionElement],
+  ["TFOOT", HTMLTableSectionElement],
+  ["THEAD", HTMLTableSectionElement],
+  ["TD", HTMLTableCellElement],
+  ["TH", HTMLTableCellElement],
+  ["TEMPLATE", HTMLTemplateElement],
+  ["TIME", HTMLTimeElement],
+  ["TITLE", HTMLTitleElement],
+  ["TRACK", HTMLTrackElement],
+  ["TR", HTMLTableRowElement],
+  ["TEXTAREA", HTMLTextAreaElement],
+  ["UL", HTMLUListElement],
+  ["VIDEO", HTMLVideoElement]
+];
+
 /** createElement already resolved its registry. Never retry with the global one. */
 export function createBuiltinHTMLElementWrapper(
   document: Document,
   id: NodeId,
   nodeName: string
 ): HTMLElement {
-  switch (nodeName) {
-    case "DIV":
-      return new HTMLDivElement(document, id, nodeName);
-    case "SPAN":
-      return new HTMLSpanElement(document, id, nodeName);
-    case "P":
-      return new HTMLParagraphElement(document, id, nodeName);
-    case "BR":
-      return new HTMLBRElement(document, id, nodeName);
-    case "H1":
-    case "H2":
-    case "H3":
-    case "H4":
-    case "H5":
-    case "H6":
-      return new HTMLHeadingElement(document, id, nodeName);
-    case "HEAD":
-      return new HTMLHeadElement(document, id, nodeName);
-    case "HR":
-      return new HTMLHRElement(document, id, nodeName);
-    case "DL":
-      return new HTMLDListElement(document, id, nodeName);
-    case "MENU":
-      return new HTMLMenuElement(document, id, nodeName);
-    case "DIR":
-      return new HTMLDirectoryElement(document, id, nodeName);
-    case "FONT":
-      return new HTMLFontElement(document, id, nodeName);
-    case "FRAME":
-      return new HTMLFrameElement(document, id, nodeName);
-    case "FRAMESET":
-      return new HTMLFrameSetElement(document, id, nodeName);
-    case "MARQUEE":
-      return new HTMLMarqueeElement(document, id, nodeName);
-    case "PICTURE":
-      return new HTMLPictureElement(document, id, nodeName);
-    case "PRE":
-    case "LISTING":
-    case "XMP":
-      return new HTMLPreElement(document, id, nodeName);
-    case "A":
-      return new HTMLAnchorElement(document, id, nodeName);
-    case "AREA":
-      return new HTMLAreaElement(document, id, nodeName);
-    case "AUDIO":
-      return new HTMLAudioElement(document, id, nodeName);
-    case "BASE":
-      return new HTMLBaseElement(document, id, nodeName);
-    case "BLOCKQUOTE":
-    case "Q":
-      return new HTMLQuoteElement(document, id, nodeName);
-    case "BUTTON":
-      return new HTMLButtonElement(document, id, nodeName);
-    case "CANVAS":
-      return new HTMLCanvasElement(document, id, nodeName);
-    case "CAPTION":
-      return new HTMLTableCaptionElement(document, id, nodeName);
-    case "COL":
-    case "COLGROUP":
-      return new HTMLTableColElement(document, id, nodeName);
-    case "DATA":
-      return new HTMLDataElement(document, id, nodeName);
-    case "DATALIST":
-      return new HTMLDataListElement(document, id, nodeName);
-    case "DETAILS":
-      return new HTMLDetailsElement(document, id, nodeName);
-    case "DEL":
-    case "INS":
-      return new HTMLModElement(document, id, nodeName);
-    case "DIALOG":
-      return new HTMLDialogElement(document, id, nodeName);
-    case "EMBED":
-      return new HTMLEmbedElement(document, id, nodeName);
-    case "FIELDSET":
-      return new HTMLFieldSetElement(document, id, nodeName);
-    case "FORM":
-      return new HTMLFormElement(document, id, nodeName);
-    case "HTML":
-      return new HTMLHtmlElement(document, id, nodeName);
-    case "BODY":
-      return new HTMLBodyElement(document, id, nodeName);
-    case "IMG":
-      return new HTMLImageElement(document, id, nodeName);
-    case "IFRAME":
-      return new HTMLIFrameElement(document, id, nodeName);
-    case "INPUT":
-      return new HTMLInputElement(document, id, nodeName);
-    case "LABEL":
-      return new HTMLLabelElement(document, id, nodeName);
-    case "LEGEND":
-      return new HTMLLegendElement(document, id, nodeName);
-    case "LI":
-      return new HTMLLIElement(document, id, nodeName);
-    case "LINK":
-      return new HTMLLinkElement(document, id, nodeName);
-    case "MAP":
-      return new HTMLMapElement(document, id, nodeName);
-    case "META":
-      return new HTMLMetaElement(document, id, nodeName);
-    case "METER":
-      return new HTMLMeterElement(document, id, nodeName);
-    case "OBJECT":
-      return new HTMLObjectElement(document, id, nodeName);
-    case "OL":
-      return new HTMLOListElement(document, id, nodeName);
-    case "OPTGROUP":
-      return new HTMLOptGroupElement(document, id, nodeName);
-    case "OPTION":
-      return new HTMLOptionElement(document, id, nodeName);
-    case "OUTPUT":
-      return new HTMLOutputElement(document, id, nodeName);
-    case "PARAM":
-      return new HTMLParamElement(document, id, nodeName);
-    case "PROGRESS":
-      return new HTMLProgressElement(document, id, nodeName);
-    case "SCRIPT":
-      return new HTMLScriptElement(document, id, nodeName);
-    case "SELECT":
-      return new HTMLSelectElement(document, id, nodeName);
-    case "SLOT":
-      return new HTMLSlotElement(document, id, nodeName);
-    case "SOURCE":
-      return new HTMLSourceElement(document, id, nodeName);
-    case "STYLE":
-      return new HTMLStyleElement(document, id, nodeName);
-    case "TABLE":
-      return new HTMLTableElement(document, id, nodeName);
-    case "TBODY":
-    case "TFOOT":
-    case "THEAD":
-      return new HTMLTableSectionElement(document, id, nodeName);
-    case "TD":
-    case "TH":
-      return new HTMLTableCellElement(document, id, nodeName);
-    case "TEMPLATE":
-      return new HTMLTemplateElement(document, id, nodeName);
-    case "TIME":
-      return new HTMLTimeElement(document, id, nodeName);
-    case "TITLE":
-      return new HTMLTitleElement(document, id, nodeName);
-    case "TRACK":
-      return new HTMLTrackElement(document, id, nodeName);
-    case "TR":
-      return new HTMLTableRowElement(document, id, nodeName);
-    case "TEXTAREA":
-      return new HTMLTextAreaElement(document, id, nodeName);
-    case "UL":
-      return new HTMLUListElement(document, id, nodeName);
-    case "VIDEO":
-      return new HTMLVideoElement(document, id, nodeName);
-    default: {
-      if (!nodeName.includes("-")) {
-        return isKnownHTMLElementName(nodeName)
-          ? new HTMLElement(document, id, nodeName)
-          : new HTMLUnknownElement(document, id, nodeName);
-      }
-      // A custom element not constructed here (undefined, in template
-      // contents, or failed) is upgraded once inserted where it can be.
-      const element = new HTMLElement(document, id, nodeName);
-      markCustomElementCandidateSubtree(element);
-      return element;
-    }
+  // A Map from node name to interface instead of an 81-case string switch.
+  // V8 builds a jump table only for Smi case labels (IsSwitchOptimizable,
+  // src/interpreter/bytecode-generator.cc in V8 12.4 to 14.6); string cases
+  // are a chain of strict-equality tests in order, and node names aren't
+  // internalized, so each test compares strings: about 1.4 ns per case passed.
+  // Constructing the wrapper included, on Node 22/24/26: LI (case 51) 65-75 ns
+  // to 16-19, UL (case 80) 93-108 to 16-17, DIV (case 1) 12-17 to 15-22, a
+  // Mantine-like mix of 32 tags 98-118 to 60-68. No screen counter changed,
+  // and Mantine showed no difference within its noise (t684 on 38d3d32, see
+  // docs/design/performance.md, "Look up element interfaces in a Map").
+  htmlElementInterfaces ??= new Map(htmlElementInterfaceEntries());
+  const Interface = htmlElementInterfaces.get(nodeName);
+  if (Interface !== undefined) {
+    return new Interface(document, id, nodeName);
   }
+  if (!nodeName.includes("-")) {
+    return isKnownHTMLElementName(nodeName)
+      ? new HTMLElement(document, id, nodeName)
+      : new HTMLUnknownElement(document, id, nodeName);
+  }
+  // A custom element not constructed here (undefined, in template
+  // contents, or failed) is upgraded once inserted where it can be.
+  const element = new HTMLElement(document, id, nodeName);
+  markCustomElementCandidateSubtree(element);
+  return element;
 }
 
 function createCustomElementWrapper(
