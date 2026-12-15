@@ -18,7 +18,7 @@ import {
 const MB = 1024 * 1024;
 
 // A worker whose heap the test sets, and a binding that records the hints.
-function worker(binding: RealmGcBinding | null = fullBinding()) {
+function worker(binding: RealmGcBinding | null = fullBinding(), earlyMarking = true) {
   const heap: RealmGcHeap = {
     used_heap_size: 0,
     total_heap_size: 0,
@@ -26,14 +26,17 @@ function worker(binding: RealmGcBinding | null = fullBinding()) {
     external_memory: 0
   };
   let onGc: ((major: boolean) => void) | undefined;
-  const gc = new RealmGc({
-    binding: () => binding,
-    heap: () => ({ ...heap }),
-    observeGc(callback) {
-      expect(onGc).toBeUndefined();
-      onGc = callback;
-    }
-  });
+  const gc = new RealmGc(
+    {
+      binding: () => binding,
+      heap: () => ({ ...heap }),
+      observeGc(callback) {
+        expect(onGc).toBeUndefined();
+        onGc = callback;
+      }
+    },
+    earlyMarking
+  );
   return {
     gc,
     heap,
@@ -187,6 +190,26 @@ describe("realm mode's GC hints", () => {
     w.collect(true);
     w.heap.used_heap_size = earlyFloorBytes - MB;
     w.collect(false);
+    expect(binding.calls).toEqual(["mark:128"]);
+  });
+
+  it("leaves out the early marking for a managed fork and keeps the teardown hints", () => {
+    const binding = fullBinding();
+    const w = worker(binding, false);
+    // Only the early marking needs the observer before a teardown.
+    w.gc.setup();
+    expect(w.observing).toBe(false);
+    w.heap.used_heap_size = 100 * MB;
+    w.gc.teardown(realmGlobal);
+    expect(w.observing).toBe(true);
+    w.collect(true);
+    // Past 1.5x the live heap and the floor, where the early marking would start.
+    w.heap.used_heap_size = 100 * MB * earlyFactor + MB;
+    expect(w.heap.used_heap_size).toBeGreaterThan(earlyFloorBytes);
+    w.collect(false);
+    expect(binding.calls).toEqual([]);
+    // The same heap is a margin over the live heap, so the teardown starts the marking.
+    w.gc.teardown(realmGlobal);
     expect(binding.calls).toEqual(["mark:128"]);
   });
 

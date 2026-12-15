@@ -1,10 +1,11 @@
 // Realm mode's memory hints to V8 (docs/design/realm-mode.md). A worker of Vitest's vm pools
-// runs one realm (a vm context) per test file and keeps going, so a finished file's realm is
-// garbage that V8 must find: Node never tells V8 a vm context has gone, as Blink does when a
-// frame goes, and V8 sizes its next collection from the heap left after the last one. These
-// hints, sent at a realm's setup and teardown and from a GC observer, keep a worker's heap
-// close to its live size. None is a V8 flag or a user option, and none can fail a test: each
-// is skipped where the binding or the runtime lacks what it needs.
+// or of the managed pool runs one realm (a vm context) per test file and keeps going, so a
+// finished file's realm is garbage that V8 must find: Node never tells V8 a vm context has
+// gone, as Blink does when a frame goes, and V8 sizes its next collection from the heap left
+// after the last one. These hints, sent at a realm's setup and teardown and from a GC
+// observer, keep a worker's heap close to its live size. None is a V8 flag or a user option,
+// and none can fail a test: each is skipped where the binding or the runtime lacks what it
+// needs.
 //
 // 1. Dispose notification: at a large teardown, ContextDisposedNotification with the finished
 //    realm's context entered (native-core's v8DisposeContext, as Blink does for a main
@@ -16,7 +17,9 @@
 // 3. Small-heap marking: below 256 MB, a 48 MB margin over the live heap starts the same
 //    marking, where V8 would otherwise wait 8-10 files.
 // 4. Early marking: from the worker's first realm on, a GC observer starts the marking once
-//    the used heap is 1.5 times the live heap and above 128 MB, inside a long file.
+//    the used heap is 1.5 times the live heap and above 128 MB, inside a long file. Vitest's
+//    vm pools only: a managed fork leaves it out, since it slowed a suite with one huge file
+//    and saved nothing on the others.
 // 5. Pool release: V8 keeps the pages a mark-compact frees resident in its page pool until a
 //    memory-reducing GC; at a teardown, once the committed heap is 64 MB under its
 //    high-water, moderate memory pressure (native-core's v8MemoryPressure) releases them.
@@ -99,9 +102,12 @@ export class RealmGc {
   private earlyPending = false;
   // Pool release state.
   private committedHigh = 0;
+  // Whether the early marking runs (not in a managed fork).
+  private readonly earlyMarking: boolean;
 
-  constructor(host: RealmGcHost) {
+  constructor(host: RealmGcHost, earlyMarking = true) {
     this.host = host;
+    this.earlyMarking = earlyMarking;
   }
 
   private binding(): RealmGcBinding | null {
@@ -117,6 +123,8 @@ export class RealmGc {
 
   private onGc(major: boolean): void {
     try {
+      // Without the early marking only a major GC matters, so a scavenge reads no statistics.
+      if (!major && !this.earlyMarking) return;
       const heap = this.host.heap();
       if (major) {
         this.earlyLive = heap.used_heap_size;
@@ -150,7 +158,7 @@ export class RealmGc {
   /** At a realm's setup: starts the early marking's observer once. */
   setup(): void {
     try {
-      if (this.observing) return;
+      if (!this.earlyMarking || this.observing) return;
       if (!this.binding()?.v8StartMarking) return;
       this.observe();
     } catch {
@@ -241,10 +249,13 @@ export class RealmGc {
   }
 }
 
-/** The worker's hints, on Node's heap statistics and GC observer and native-core's binding. */
-export function nodeRealmGc(): RealmGc {
+/**
+ * The worker's hints, on Node's heap statistics and GC observer and native-core's binding.
+ * A managed fork passes false for `earlyMarking`.
+ */
+export function nodeRealmGc(earlyMarking = true): RealmGc {
   const v8 = process.getBuiltinModule("node:v8") as typeof import("node:v8");
-  return new RealmGc({
+  const host: RealmGcHost = {
     binding: loadNativeCoreGc,
     heap: () => v8.getHeapStatistics(),
     observeGc(onGc) {
@@ -258,7 +269,8 @@ export function nodeRealmGc(): RealmGc {
         );
       }).observe({ type: "gc" });
     }
-  });
+  };
+  return new RealmGc(host, earlyMarking);
 }
 
 function loadNativeCoreGc(): RealmGcBinding | null {

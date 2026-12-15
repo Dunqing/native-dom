@@ -503,14 +503,16 @@ export const environment: Environment = {
   // the worker's.
   async setupVM(options) {
     const managed = options?.["@native-dom/vitest/realmPool"] === true;
-    const gc = managed ? undefined : (realmGc ??= nodeRealmGc());
-    gc?.setup();
+    // A worker is managed or not for its whole life. A managed fork leaves out the early
+    // marking (docs/design/realm-mode.md#the-memory-hints).
+    const gc = (realmGc ??= nodeRealmGc(!managed));
+    gc.setup();
     const nodeVm = managed
       ? createRealmContext()
       : await builtinEnvironments.node.setupVM!(options);
     const send = managed ? process.send?.bind(process) : undefined;
     const finish = (global: typeof globalThis) => {
-      gc?.teardown(global);
+      gc.teardown(global);
       // The fork's RSS includes native allocations, which Vitest's heap report
       // misses. IPC preserves order with the following testfileFinished.
       if (send && process.connected) {
