@@ -1,0 +1,14 @@
+{
+  "task": "t671",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "2e468d1",
+  "gate": "AGENTS.md gate passed on 2e468d1 (bench worker tests included); main had not moved, so no rebase was needed. Config/docs change, so no /code-review.",
+  "summary": "Raised the WPT runner's --long-timeout default from 30 s to 60 s (testharness.js's own long timeout, so the harness now ends a long file first), locally and in Actions; wpt.yml still passes no flag. Updated the run.ts usage line, the worker test default, the wpt.yml comment, packages/bench/README.md and tests/compat/wpt/README.md (60 s; the 32 long files that time out take about 50 s more each than at 10 s, about 1600 s of extra file time across shards, which the README's run-time estimates predate). No WPT run: shard planning code didn't change.",
+  "known_gaps": [
+    "Shard plans use recorded timings; the first runs after this weight long timing-out files at their old duration until timings refresh.",
+    "README run-time estimates (27 min local, 7 min/shard) are still pre-change; replace with measured times after a full run."
+  ],
+  "gotchas": [],
+  "wip_branch": "wip/perf-2-t671 (same as main 2e468d1; safe to delete)"
+}
