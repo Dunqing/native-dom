@@ -84,8 +84,9 @@ finished. r18 itself.
 - A stale blocked result file (t658-a1) made two passes report an answered question as open; tell passes
   which old results are already answered.
 - GitHub Actions WPT runs sat queued 25-40 min this afternoon with nothing in progress; they did run later.
-- `test:consumer` fails on any commit (npm ETARGET @babel/helpers@^7.29.20): workers report it as a known
-  gate failure.
+- `test:consumer` can fail with npm ETARGET right after a dependency in Jest's tree publishes (registry lag:
+  @babel/helpers 7.29.20, published 15:27 UTC, failed for hours). Rerun; nothing is wrong in native-dom. The
+  user said "ignore it now" to a `--before=<24h ago>` fix (decisions.md). CI and CodSpeed are on again (91a0136).
 - Some worker prompts said dotfiles were set up but commits were blocked until the worker ran add_repo
   Dunqing/dotfiles + install-agents.sh.
 - The user sometimes starts sessions from a worker's own session (cd8b2b4's). Verify the quote with
