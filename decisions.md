@@ -861,3 +861,6 @@ The user said: "update diagnostics.md too". Context: t661 landed 3cded53 with th
 
 ## 2026-12-15 (UTC, the user): no workaround queued now
 The user said: "Don't queue workaround now". Context: the realmPool isolate workaround for inline projects on a shared server. Nothing about it is queued on the board, so no task was added. The coordinator asked the user whether to also stop the separate session session_018ogydcMdwo4yMhEwJhH1LK (started from t652); no answer yet, and that session is left untouched.
+
+## 2026-12-15 (UTC, the user): keep the separate isolate session running
+Asked whether to also stop the user's separate isolate-workaround session session_018ogydcMdwo4yMhEwJhH1LK, the user said: "Ok leave it". It keeps running outside the board and lands on main; the board does not touch it.
