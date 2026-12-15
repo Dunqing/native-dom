@@ -1,0 +1,18 @@
+{
+  "task": "t682",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "review",
+  "sha": null,
+  "reviewed": "native-dom main cd8b2b4c^..92a04782 (15 commits; b72e402, 2fcde51, 7006750 precede cd8b2b4 and were in t669's range)",
+  "counts": { "important": 0, "nit": 1, "docs": 4, "refuted": 1 },
+  "top": [
+    "nit c379cb5 .github/workflows/wpt.yml:231: merge uses always(), so a WPT run cancelled by a newer push still runs merge (run 49610837944: shards cancelled, merge ran 28 s and failed); use !cancelled()",
+    "docs incremental-layout.md:11: (126f186) and (59b7b5d) are t518/t546 measurement builds, not layout changes; base-ui-solid '<2% CPU' has no build",
+    "docs selector-engine.md:44 tense hides that 0cec478 removed the string-selector cache; performance.md:16 and shadow-dom.md:21 list different events for 2cbd394"
+  ],
+  "refuted": "cd8b2b4 realm-pool.ts:225 implicitIsolate with a string extends: Vitest 5.1.2 does not share the server for an extends pointing elsewhere (index.6pLw0FLK.js:7288-7289), so isolate is kept",
+  "skipped_known": "README:143 'four' and happy-dom connectNode knownGaps (t681); t669 findings and t670 correction; t668/t671 known gaps",
+  "gate": "review only; no product files changed",
+  "wip_branch": null
+}
