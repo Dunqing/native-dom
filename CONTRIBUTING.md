@@ -118,13 +118,7 @@ These are not part of the gate. Run one when a change can affect it, before the 
 
   See [`tests/compat/happy-dom/README.md`](tests/compat/happy-dom/README.md).
 
-- Real-world suites and browser-mode projects, for behavior that real test suites can observe: monitor-native-dom's Compatibility workflow runs each in a job of its own against your branch.
-
-  ```sh
-  gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main -f ref=<branch> -f suites=suite:vueuse,browser:vueuse
-  ```
-
-  Its [README](https://github.com/Dunqing/monitor-native-dom#checking-a-native-dom-change) covers choosing suites, watching the run, reading its summary and artifacts, and when a local run is still the right call.
+- Real-world suites and browser-mode projects, for behavior that real test suites can observe: check them locally with monitor-native-dom's [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md). Sessions don't dispatch monitor-native-dom workflows; monitor runs Compatibility on `main` every 6 hours and on every pull request.
 
 ## Benchmarks
 
@@ -136,13 +130,7 @@ pnpm --filter @native-dom/bench bench:history             # append a run to benc
 pnpm --filter @native-dom/bench bench:codspeed:release    # the CodSpeed suite
 ```
 
-Microbenchmarks are directional, and the real-world suites decide. They live in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), whose Benchmark workflow builds a native-dom ref and compares it with happy-dom, jsdom and Chromium, with an A/A control. To check whether a branch is faster or slower, run it against main as an experiment, which times both on one runner and shows on the dashboard under Experiments:
-
-```sh
-gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=<branch> -f baseline=main -f suites=suite:tanstack-react-query,suite:lexical
-```
-
-See its [README](https://github.com/Dunqing/monitor-native-dom#checking-a-native-dom-change). Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers running the suites locally against a checkout, for profiling or iterating on one suite.
+Microbenchmarks are directional, and the real-world suites decide. They live in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), whose Benchmark workflow builds a native-dom ref and compares it with happy-dom, jsdom and Chromium, with an A/A control. Sessions don't dispatch its workflows; to check whether a branch is faster or slower, time it locally. Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers running the suites locally against a checkout, for profiling or iterating on one suite.
 
 Report pass counts and timings with the commit they were measured on. Runtime hot-path code follows [`docs/design/performance.md`](docs/design/performance.md), and the published numbers are in [`docs/benchmarks.md`](docs/benchmarks.md). How to find what moved a suite's time or memory is in [`docs/diagnostics.md`](docs/diagnostics.md).
 
