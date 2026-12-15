@@ -1,0 +1,20 @@
+{
+  "task": "t641",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "18eb7a8fd6698284df56295a7f667f8a844c7dde",
+  "gate": "docs-only: pnpm -w fmt and pnpm -w docs:links pass (532 links), rerun after rebase onto main 315bf91",
+  "summary": "No native-dom bug in either n8n workaround; docs only. (1) sanitize-html: CJS require() of ESM-only htmlparser2. Vitest's vm loader (5.0.1 and 5.1.2) supports require(esm) only where vm.SourceTextModule#hasAsyncGraph exists (Node 24.9+). Minimal fixture (cjs-wrap requiring an ESM-only package): Node 22.23.5 fails with 'SyntaxError: Unexpected token export' on vmThreads and realmPool alike, passes on forks; Node 24.22.3 passes on all three. server.deps.inline and the SSR optimizer don't help on Node 22. (2) per-file unhandledRejection listener: on main, t627's releaseProcessListeners removes it at teardown. n8n (0aa1436b) under realmPool on Node 24.22.3 with config reduced to `export default base` (both workarounds removed), harness bench:real:raw --env=ND_COMPARE_POOL=realm, native-dom 1c9d82a2 release: exit 0, 27669/27858 passed. 40-file slice with NATIVE_DOM_VITEST_RETENTION=1 --maxWorkers=1: 0 retention lines and no leak warning; control with releaseProcessListeners disabled in the installed copy: 40/40 files retain the unhandledRejection listener. Docs: migration.md new 'Realm mode' section (setup-file process listeners -> onUnhandledError/afterAll, with n8n's filter as example; CJS require(esm) needs Node 24.9+ or pool forks), pointers in diagnostics.md and getting-started.md, known-gap sentence in design/realm-mode.md.",
+  "monitor_proposal": "monitor can drop both n8n workarounds (dropSetupListener + onUnhandledError, and the sanitize-html bundle) in benchmarks/realworld-configs/n8n/vitest.native-dom.config.ts for CI, which runs Node 26 (benchmark.yml) and 24 (compatibility.yml). Keep the sanitize-html bundle only if local/CI runs on Node < 24.9 are still wanted (e.g. gate it on !SourceTextModule.prototype.hasAsyncGraph); harness.md's n8n bullet would need the same update. Not verified on Node 26 (not installed here) or with happy-dom/jsdom vm sides.",
+  "gotchas": [
+    "Dotfiles were not set up despite the worker prompt; had to add_repo + install-agents.sh.",
+    "This container's default node is 22.23.5; /opt/node24/bin/node (24.22.3) exists and has hasAsyncGraph; harness runs on it with PATH=/opt/node24/bin:$PATH.",
+    "n8n realm full run took ~23 min on 4 CPUs; setup (install+build) ~10 min.",
+    "A fixture under packages/vitest needs environment set to the built dist/index.js path; the name '@native-dom/vitest' doesn't resolve there (as t650 noted)."
+  ],
+  "known_gaps": [
+    "Node 26 not run locally",
+    "n8n run without workarounds only on Node 24 realm side, 1 run"
+  ],
+  "wip_branch": null
+}
