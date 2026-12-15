@@ -16,7 +16,7 @@ rule under Gotchas.
 ## First pass
 
 Set board.json coordinator/dispatcher/report_session to your id. Delete r18's pending check
-trig_016LfTvfMqTPGxhQZV114Eig (due 17:27 UTC) if it hasn't fired and set your own send_later (~50 min).
+trig_01U5Py6S7Bd7jbFN4ugPnhMo (due 18:19 UTC) if it hasn't fired and set your own send_later (~50 min).
 send_message each running or blocked worker below your id, restating its item. Archive r18 once idle 30
 min. Tell the user in one line you took over (Singapore time, UTC+8).
 
@@ -42,6 +42,17 @@ min. Tell the user in one line you took over (Singapore time, UTC+8).
 - Blocked on the user, who approves in the worker's session: t659 (vitest PR, fix(vm) Module.prototype.require)
   and t654 (vitest PR exposing providedOptions). Vitest allows one open PR per non-member: t659 first.
   t655 (vitest issue on default workers) is on hold: user "hold open issues".
+
+## Started after the first draft (board 21551bf has them)
+
+- t672 session_018ogydZy5L29hjgnQBm1Kpm: fix happy-dom knownGaps (form.elements values, requestSubmit order,
+  SVG adjusted local names); user "fix it?".
+- t674 session_018ogydcJUSzJ9mwYYdPBzSV: measure all real-world suites with NATIVE_DOM_LAYOUT=0 vs 1 (user
+  "go ahead."), measurement only; plus remove n8n.json's stale requestIdleCallback entry if it passes.
+- Landed: t663 monitor a570e9c6 (n8n workarounds removed; 27669/27858 on Node 24); t673 audit
+  results/t673-list.md (item 1 already fixed on main; item 2 MUI layout partly covered by t173/t181;
+  item 3 mattermost flakes unclassified, t485). Open for the user: whether to queue MUI layout gaps and
+  the mattermost triage.
 
 ## Landed this rotation (all on main, Dunqing/Dunqing, CI workflows off)
 
