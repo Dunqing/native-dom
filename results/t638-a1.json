@@ -13,5 +13,6 @@
     "pnpm exec napi build --features layout fails: layout is always built in now; build with plain 'napi build --platform --release'.",
     "A WPT run on a wip branch can show conclusion 'cancelled' with every job successful; read the Merge and classify job's log for the unexpected-failure count.",
     "Running a single Vuetify browser file on native-dom: from packages/vuetify, ND_BROWSER_PACKAGE=<install>/suites/browser-vuetify/node_modules/@native-dom/vitest/dist/browser/index.js ND_FS_CACHE=<install>/fs-cache/vuetify node ../../node_modules/vitest/vitest.mjs run --config vitest.package.config.ts <file>."
-  ]
+  ],
+  "element_plus": "Local monitor harness (bench:real --suite=element-plus --dom=native-dom, 5 runs each, release binding, layout off), a8d9a3c (parent) vs 5b659c5: both exit 0 in every run, passed=2444/2611 with accepted=1 and no unexpected failures on both sides. No new failure. Wall times not compared (correctness check, not a timing)."
 }
