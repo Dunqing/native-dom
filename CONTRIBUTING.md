@@ -91,9 +91,16 @@ napi-rs is pinned at 3.10.5: versions 3.11 and 3.12.1 made native calls about 4x
 
 ## Compatibility suites
 
-These are not part of the gate. Run one when a change can affect it, before the change lands.
+These are not part of the gate. Run one when a change can affect it, before the change lands. WPT and the real-world suites run in GitHub Actions by default: the work is spread over parallel jobs and the run's link is a result others can open. Push your branch first.
 
-- Web platform tests, for changes meant to change spec-defined DOM or CSS behavior. Build first (`pnpm -w build`), rebuild the release binding, then:
+- Web platform tests, for changes meant to change spec-defined DOM or CSS behavior. The WPT workflow builds the branch once and runs the selection as parallel shards, then merges them and checks the whole run:
+
+  ```sh
+  gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>                                 # every folder
+  gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch> -f folders=dom/nodes,dom/events # some folders
+  ```
+
+  To iterate on a folder, or to update the recorded subtests, run it locally. Build first (`pnpm -w build`), rebuild the release binding, then:
 
   ```sh
   pnpm --filter @native-dom/bench wpt                                     # every folder
@@ -111,7 +118,13 @@ These are not part of the gate. Run one when a change can affect it, before the 
 
   See [`tests/compat/happy-dom/README.md`](tests/compat/happy-dom/README.md).
 
-- Real-world suites and browser-mode projects, for behavior that real test suites can observe: in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) (see [Benchmarks](#benchmarks)).
+- Real-world suites and browser-mode projects, for behavior that real test suites can observe: monitor-native-dom's Compatibility workflow runs each in a job of its own against your branch.
+
+  ```sh
+  gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main -f ref=<branch> -f suites=suite:vueuse,browser:vueuse
+  ```
+
+  Its [README](https://github.com/Dunqing/monitor-native-dom#checking-a-native-dom-change) covers choosing suites, watching the run, reading its summary and artifacts, and when a local run is still the right call.
 
 ## Benchmarks
 
@@ -123,7 +136,13 @@ pnpm --filter @native-dom/bench bench:history             # append a run to benc
 pnpm --filter @native-dom/bench bench:codspeed:release    # the CodSpeed suite
 ```
 
-Microbenchmarks are directional, and the real-world suites decide. They live in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), whose Benchmark workflow builds a native-dom ref and compares it with happy-dom, jsdom and Chromium, with an A/A control. With `baseline` set, it times two native-dom refs against each other on one runner. Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers running the suites locally against a checkout.
+Microbenchmarks are directional, and the real-world suites decide. They live in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), whose Benchmark workflow builds a native-dom ref and compares it with happy-dom, jsdom and Chromium, with an A/A control. To check whether a branch is faster or slower, run it against main as an experiment, which times both on one runner and shows on the dashboard under Experiments:
+
+```sh
+gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=<branch> -f baseline=main -f suites=suite:tanstack-react-query,suite:lexical
+```
+
+See its [README](https://github.com/Dunqing/monitor-native-dom#checking-a-native-dom-change). Its [harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md) covers running the suites locally against a checkout, for profiling or iterating on one suite.
 
 Report pass counts and timings with the commit they were measured on. Runtime hot-path code follows [`docs/design/performance.md`](docs/design/performance.md), and the published numbers are in [`docs/benchmarks.md`](docs/benchmarks.md). How to find what moved a suite's time or memory is in [`docs/diagnostics.md`](docs/diagnostics.md).
 
@@ -133,7 +152,7 @@ Regressions are caught in three tiers, split by what each signal needs: exact co
 
 No change lands with a performance regression. A slowdown or memory increase outside the A/A spread on the suites a change reaches blocks it until it is fixed. New features put memory first. They create their state lazily, only when a test uses it, and peak memory on the suites they reach stays within the A/A spread.
 
-The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally.
+The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally, except WPT: `wpt.yml` runs by hand only (`workflow_dispatch`), so it stays on while the others are off.
 
 | Tier | When                       | Where                                   | Blocks                               |
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
