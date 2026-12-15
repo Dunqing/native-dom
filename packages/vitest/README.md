@@ -140,7 +140,7 @@ Outside browser mode, files using Vitest's built-in `node` environment, includin
 
 Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, run the file alone. Await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the affected test. An unresolved top-level await can keep that wait pending until the test times out.
 
-**Workers.** Both plugins respect explicit isolation and worker counts. In a single Vitest 5.1 project they use at most four workers by default. If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
+**Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. In a single Vitest 5.1 project the plugins cap Vitest's automatic choice at four. With multiple projects they leave Vitest's worker counts unchanged. If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
 
 **Memory.** The [pool checks memory](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#managed-forks) between files. A single worker restarts at 600 MiB RSS or 400 MiB of used heap. Parallel workers can borrow unused capacity from peers, up to 900 MiB RSS or 600 MiB heap. Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
 
@@ -186,7 +186,9 @@ export default defineConfig({
 });
 ```
 
-This applies to forked workers only, so don't put it in `NODE_OPTIONS`. The value 60 requests a heap growth factor of 1.6 and sets no memory limit. On Base UI Solid it took about 8% off peak memory, and on its utilities suite it cost a median 7.8% more CPU time. Recheck after upgrading Node.
+This applies to forked workers only, so don't put it in `NODE_OPTIONS`. The value 60 requests a heap growth factor of 1.6 and sets no memory limit. Recheck after upgrading Node.
+
+With `--maxWorkers=8`, the flag reduced peak process-tree RSS by 12-13% on Preact and VueUse and 6.5% on a Directus subset. Those runs used 6-10% more CPU time. React Query and Solid Query saw little memory benefit. Reducing `maxWorkers` saved more memory in the [matched runs](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning).
 
 #### Checking Linux transparent huge pages
 

@@ -139,6 +139,18 @@ Start with the symptom you measured. Change one setting at a time and [compare m
 
 **Heap growth.** A value of 60 requests a growth factor of 1.6 and sets no memory limit. On Directus, peak PSS fell 9.2% in one pair and rose 0.3% when the order reversed. All four runs had the same 30 failures and four unhandled rejections (`2e6b17e6b`).
 
+With `--maxWorkers=8`, the effect of `--heap-growing-percent=60` varied by suite. The table shows median paired changes from V8's default across four alternating pairs per suite after warmup (release build `a3a93b09`, Node 26.15.0, Apple M4 Max, 64 GiB). Test outcomes matched in every pair. Peak RSS sums the coordinator and its descendants, sampled every 25 ms, and can count shared pages more than once.
+
+| Suite               | Peak RSS | CPU time | Wall time |
+| ------------------- | -------: | -------: | --------: |
+| Preact              |   -12.1% |    +6.1% |     +0.4% |
+| VueUse              |   -13.2% |    +7.1% |     +0.4% |
+| Directus (78 files) |    -6.5% |    +9.8% |     -3.4% |
+| React Query         |    +0.6% |   +10.0% |     +4.2% |
+| Solid Query         |    -0.7% |    +5.8% |     +4.5% |
+
+Preact, VueUse and both Query suites also ran with four workers. All four used less peak RSS with four workers at V8's default than with eight workers and the flag.
+
 **Browser mode.** Start with the smaller semi-space sizes. On Vuetify the 32/64 MB settings raised peak PSS from 1,279 to 1,619 MB without changing wall time. On threads, set them [in the config](#young-generation) as for any thread pool. There they cut GC time by 22% on Nuxt UI (`f093fc7`).
 
 **Compile cache.** On Node 26, try `NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node" pnpm exec vitest run`. On Node 22 and 24, a [V8 bug](design/performance.md#code-caching) can miscompile cached classes with many private names. The cache applies to the whole process. Vitest disables it in workers when collecting V8 coverage.
