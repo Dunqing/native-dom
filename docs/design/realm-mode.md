@@ -124,7 +124,7 @@ On base-ui-solid, the prototype with all five hints peaked at a median of 2614 M
 ## Known gaps
 
 - The fallback alone doesn't meet the bar on base-ui-solid (above). It applies on Windows, which wasn't measured, and on a Node whose V8 lacks the symbols.
-- macOS wasn't run. The lookup is the same code path, and the release workflow's macOS smoke job prints whether `v8MemoryPressure` reaches V8 (`test:binding`).
+- macOS wasn't run. The lookup is the same code path, and the release workflow's macOS arm64 build prints whether `v8MemoryPressure` reaches V8 (`test:binding`).
 - A marking V8 starts on its own can swallow a pool-release hint. That pool then waits for the next 64 MB drop.
 - The GC observer runs when the event loop turns, so a long synchronous stretch inside a file isn't capped until it yields.
 - `URL`, `Blob`, `File`, `Request` and `AbortController` subclasses in a realm's runtime tie the worker's constructors to the realm's prototypes, which delays a realm's release by two mark-compacts. The leak corpus collects realms that made instances of each, and subclasses of their own, within its forced GCs. This is kept because the window's classes extend Node's so that Node's APIs accept their instances ([One Blob](environments.md#one-blob)).
