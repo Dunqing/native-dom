@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { type HTMLImageElement, type HTMLTemplateElement, Window } from "../index.js";
 import { imageLoadingOption, type WindowOptions } from "../window-options.js";
+import { abortImageLoads } from "./image-loading.js";
 import { imageSize, needMoreBytes } from "./image-size.js";
 
 // A window that loads images, as browser mode creates.
@@ -17,7 +18,7 @@ function loadingWindow(options: WindowOptions = {}): Window {
 const png1 =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
-function pngBytes(width: number, height: number): Uint8Array {
+function pngBytes(width: number, height: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
   new DataView(bytes.buffer).setUint32(16, width);
@@ -252,19 +253,129 @@ it("fires no events after the window closes", async () => {
   expect(fired).toBe(false);
 });
 
-it("loads nothing without the switch, as jsdom and happy-dom", async () => {
-  const window = new Window();
+it("loads data: and blob: sources without the switch, as Chromium does", async () => {
+  const window = new Window("", "http://localhost/");
+  const image = new window.Image();
+  const event = events(image);
+  image.src = png1;
+  expect([image.complete, image.naturalWidth]).toEqual([false, 0]);
+  expect(await event).toBe("load");
+  expect([image.complete, image.naturalWidth, image.naturalHeight]).toEqual([true, 1, 1]);
+
+  // An undecodable data: URL fires error and rejects decode() (Chromium 158).
+  const broken = new window.Image();
+  const brokenEvent = events(broken);
+  broken.src = "data:image/png;base64,AAAA";
+  const decoded = broken.decode();
+  expect(await brokenEvent).toBe("error");
+  await expect(decoded).rejects.toMatchObject({ name: "EncodingError" });
+  expect([broken.complete, broken.naturalWidth]).toEqual([true, 0]);
+
+  // An uploaded File shown through an object URL.
+  const file = new window.File([pngBytes(4, 3)], "a.png", { type: "image/png" });
+  const uploaded = window.document.createElement("img") as HTMLImageElement;
+  const uploadedEvent = events(uploaded);
+  uploaded.src = window.URL.createObjectURL(file);
+  expect(await uploadedEvent).toBe("load");
+  expect([uploaded.naturalWidth, uploaded.naturalHeight]).toEqual([4, 3]);
+
+  // Revoking the URL once loaded, as upload previews do, keeps the image.
+  const preview = new window.Image();
+  const previewUrl = window.URL.createObjectURL(file);
+  preview.addEventListener("load", () => window.URL.revokeObjectURL(previewUrl));
+  const previewEvent = events(preview);
+  preview.src = previewUrl;
+  expect(await previewEvent).toBe("load");
+  expect([preview.complete, preview.naturalWidth]).toEqual([true, 4]);
+  preview.crossOrigin = "anonymous";
+  expect([preview.complete, preview.naturalWidth]).toEqual([true, 4]);
+
+  // The object is resolved when src is set: revoking the URL at once still loads (Chromium).
+  const early = new window.Image();
+  const earlyEvent = events(early);
+  early.src = window.URL.createObjectURL(file);
+  window.URL.revokeObjectURL(early.src);
+  expect(await earlyEvent).toBe("load");
+
+  // Images the parser creates.
+  window.document.body.innerHTML = `<img src="${png1}">`;
+  const parsed = window.document.querySelector("img") as HTMLImageElement;
+  expect(await events(parsed)).toBe("load");
+  window.close();
+});
+
+it("reads blob: URLs in process, and a revoked one is an error (Chromium)", async () => {
+  const window = loadingWindow();
+  const file = new window.File([pngBytes(2, 5)], "a.png", { type: "image/png" });
+  const image = new window.Image();
+  const event = events(image);
+  image.src = window.URL.createObjectURL(file);
+  expect(await event).toBe("load");
+  expect([image.naturalWidth, image.naturalHeight]).toEqual([2, 5]);
+  const revoked = window.URL.createObjectURL(file);
+  window.URL.revokeObjectURL(revoked);
+  const missing = new window.Image();
+  const missingEvent = events(missing);
+  missing.src = revoked;
+  expect(await missingEvent).toBe("error");
+  window.close();
+});
+
+it("fires nothing for loads in flight when the window is reset", async () => {
+  const window = new Window("", "http://localhost/");
   const image = new window.Image();
   let fired = false;
+  image.addEventListener("load", () => {
+    fired = true;
+  });
+  image.src = png1;
+  await Promise.resolve();
+  abortImageLoads(window.document);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fired).toBe(false);
+  window.close();
+});
+
+it("keeps other sources inert without the switch, as jsdom and happy-dom", async () => {
+  const window = new Window("", "http://localhost/");
+  const before = requests;
+  const image = new window.Image();
+  let fired = false;
+  image.addEventListener("load", () => {
+    fired = true;
+  });
   image.addEventListener("error", () => {
     fired = true;
   });
   image.src = "";
-  image.src = png1;
-  expect([image.complete, image.naturalWidth, image.currentSrc]).toEqual([false, 0, png1]);
+  image.src = `${origin}/a.png`;
+  expect([image.complete, image.naturalWidth, image.currentSrc]).toEqual([
+    false,
+    0,
+    `${origin}/a.png`
+  ]);
   await image.decode();
+  // A data: load in flight ends when the source becomes inert.
+  image.src = png1;
+  const decoded = image.decode();
+  image.src = "/b.png";
+  await expect(decoded).rejects.toMatchObject({ name: "EncodingError" });
+  image.src = png1;
+  image.srcset = `${png1} 1x`;
+  // A blob: URL the host doesn't know (a mocked URL.createObjectURL, as jsdom suites use,
+  // or a revoked URL) stays inert rather than firing error.
+  const mocked = new window.Image();
+  mocked.addEventListener("error", () => {
+    fired = true;
+  });
+  mocked.src = "blob:mock-url";
+  const revoked = window.URL.createObjectURL(new window.Blob([]));
+  window.URL.revokeObjectURL(revoked);
+  mocked.src = revoked;
+  expect([mocked.complete, mocked.naturalWidth, mocked.currentSrc]).toEqual([false, 0, revoked]);
+  await mocked.decode();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(fired).toBe(false);
+  expect([fired, requests - before, image.complete]).toEqual([false, 0, false]);
   window.close();
 });
 

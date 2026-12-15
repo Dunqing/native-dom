@@ -41,6 +41,13 @@ export class ImageRequest {
   /** The crossorigin and referrerpolicy states the request started with. */
   cors = "";
   referrerPolicy = "";
+  /** The src attribute the request started for. */
+  src: string | null = null;
+  /** A blob: src's object, resolved when the request starts, as Chromium does. */
+  blob: Blob | undefined = undefined;
+  /** The document's images and their generation when the request started (abortImageLoads). */
+  images: DocumentImages | null = null;
+  generation = 0;
 }
 
 /** What a document keeps for its images: the sizes it loaded and the loads in flight. */
@@ -48,6 +55,8 @@ export class DocumentImages {
   /** The list of available images: natural sizes by URL, in insertion order. */
   available = new Map<string, ImageSize>();
   loads = new Set<AbortController>();
+  /** Incremented when the loads are aborted, which ends the requests started before. */
+  generation = 0;
 }
 
 // Enough for the images of a test file; the oldest is forgotten first.
@@ -72,11 +81,68 @@ function browsingContextDocument(element: Element): Document | null {
 }
 
 /**
- * Browser mode enables image loading. Plain windows keep images inert
- * (window-options.ts, imageLoadingOption).
+ * Whether the element's image loads. Browser mode loads every source
+ * (window-options.ts, imageLoadingOption). Other windows load only an in-process source,
+ * a data: or blob: src without srcset, and keep the rest inert (docs/design/image-loading.md).
+ * A blob: src loads there only when the host's registry has its object, or had it when the
+ * element's request started (revoking a loaded preview's URL keeps it), so a test that mocks
+ * URL.createObjectURL, as jsdom suites do, keeps an inert image rather than an error.
  */
-function loadsImages(node: { ownerDocument: Document | null }): boolean {
-  return node.ownerDocument?._associatedWindow?._loadsImages === true;
+function loadsImages(element: Element): boolean {
+  const window = element.ownerDocument?._associatedWindow;
+  if (!window) {
+    return false;
+  }
+  if (window._loadsImages) {
+    return true;
+  }
+  const src = getAttributeOf(element, "src");
+  if (src === null || hasAttributeOf(element, "srcset") || !inProcessSource.test(src)) {
+    return false;
+  }
+  return (
+    !blobSource.test(src) ||
+    (element as ImageElement)._imageRequest?.src === src ||
+    resolveBlob(src.trim()) !== undefined
+  );
+}
+
+// A data: or blob: URL, after the leading C0 controls and spaces the URL parser strips.
+// eslint-disable-next-line no-control-regex
+const inProcessSource = /^[\x00-\x20]*(?:data|blob):/i;
+// eslint-disable-next-line no-control-regex
+const blobSource = /^[\x00-\x20]*blob:/i;
+
+let resolveObjectURL: typeof import("node:buffer").resolveObjectURL | undefined;
+
+// The host's object for a blob: URL (URL.createObjectURL is the host's, platform.ts).
+function resolveBlob(url: string): Blob | undefined {
+  resolveObjectURL ??= (require("node:buffer") as typeof import("node:buffer")).resolveObjectURL;
+  try {
+    return resolveObjectURL(url) as Blob | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Whether the request is still the element's and its document's loads weren't aborted since.
+function isCurrent(element: ImageElement, request: ImageRequest): boolean {
+  return element._imageRequest === request && request.generation === request.images?.generation;
+}
+
+// Ends an element's request when its source no longer loads (an inert source replaced an
+// in-process one): its events aren't fired and its decode() calls reject.
+function dropImageRequest(element: ImageElement): void {
+  const request = element._imageRequest;
+  if (request === null) {
+    return;
+  }
+  element._imageRequest = null;
+  if (request.abort) {
+    request.abort.abort();
+    element.ownerDocument?._images?.loads.delete(request.abort);
+  }
+  settleWaiters(request, false);
 }
 
 function documentImages(document: Document): DocumentImages {
@@ -90,10 +156,11 @@ function documentImages(document: Document): DocumentImages {
  * loading change can let a deferred lazy image load.
  */
 export function imageSourceChanged(element: HTMLImageElement, name: string): void {
+  const image = element as ImageElement;
   if (!loadsImages(element)) {
+    dropImageRequest(image);
     return;
   }
-  const image = element as ImageElement;
   const request = image._imageRequest;
   if (name === "loading") {
     if (request?.deferred) {
@@ -129,6 +196,8 @@ function ensureImageRequest(element: HTMLImageElement): ImageRequest | null {
     }
   } else if (request.deferred && !defersLazyLoad(element)) {
     request.deferred = false;
+    // A deferred request hadn't started loading, so a window reset since doesn't end it.
+    request.generation = request.images!.generation;
     const document = browsingContextDocument(element);
     if (document !== null) {
       fetchImage(image, request, document);
@@ -165,15 +234,21 @@ function defersLazyLoad(element: Element): boolean {
 
 /** Starts the img elements that parsing `html` into `root` created. */
 export function loadParsedImages(root: object, markup: unknown): void {
-  // Asked first: without image loading (the Node environments) parsing pays nothing more.
+  // Outside browser mode parsing pays one or two regular expression tests on the markup.
   const parent = root as Partial<ParentNodeLike> & { ownerDocument?: Document | null };
   const document = parent.ownerDocument ?? (root as Document);
-  if (document._associatedWindow?._loadsImages !== true) {
+  const window = document._associatedWindow;
+  if (!window) {
     return;
   }
   // Callers pass the value scripts set, which may be null or not a string.
   const html = typeof markup === "string" ? markup : String(markup ?? "");
-  if (!/<img/i.test(html) || typeof parent.querySelectorAll !== "function") {
+  if (
+    !/<img/i.test(html) ||
+    // Outside browser mode only data: and blob: sources load.
+    (!window._loadsImages && !/(?:data|blob):/i.test(html)) ||
+    typeof parent.querySelectorAll !== "function"
+  ) {
     return;
   }
   for (const element of parent.querySelectorAll("img")) {
@@ -194,6 +269,7 @@ export function abortImageLoads(document: Document): void {
   if (!images) {
     return;
   }
+  images.generation++;
   for (const controller of images.loads) {
     controller.abort();
   }
@@ -278,6 +354,22 @@ function updateImageData(element: ImageElement): void {
     return;
   }
   const request = new ImageRequest();
+  request.src = getAttributeOf(element, "src");
+  if (request.src !== null && !hasAttributeOf(element, "srcset") && blobSource.test(request.src)) {
+    request.blob = resolveBlob(request.src.trim());
+    if (
+      request.blob === undefined &&
+      !document._associatedWindow._loadsImages &&
+      !document._images?.available.has(parseImageUrl(request.src, document) ?? "")
+    ) {
+      // Outside browser mode an unknown blob: src (a mocked URL.createObjectURL, or a
+      // revoked URL not in the list of available images) is inert.
+      element._imageRequest = null;
+      return;
+    }
+  }
+  request.images = documentImages(document);
+  request.generation = request.images.generation;
   request.cors = corsState(element);
   request.referrerPolicy = referrerPolicyState(element);
   element._imageRequest = request;
@@ -298,6 +390,7 @@ function updateImageData(element: ImageElement): void {
     const url = parseImageUrl(src, document);
     const size = url === null ? undefined : document._images?.available.get(url);
     if (size !== undefined) {
+      request.blob = undefined;
       request.url = url!;
       request.state = completelyAvailable;
       request.width = size.width;
@@ -309,7 +402,7 @@ function updateImageData(element: ImageElement): void {
   // The rest waits for a stable state, so the source is selected once after a script's
   // changes to src, srcset and sizes.
   hostQueueMicrotask(() => {
-    if (element._imageRequest === request) {
+    if (isCurrent(element, request)) {
       selectAndFetch(element, request, document);
     }
   });
@@ -351,7 +444,7 @@ function fetchImage(element: ImageElement, request: ImageRequest, document: Docu
   const url = request.url;
   if (url.startsWith("data:")) {
     hostScheduleTask(() => {
-      if (element._imageRequest === request) {
+      if (isCurrent(element, request)) {
         finishRequest(element, request, document, dataUrlImageSize(url));
       }
     });
@@ -364,7 +457,9 @@ function fetchImage(element: ImageElement, request: ImageRequest, document: Docu
   const load = (
     url.startsWith("file:")
       ? readFileImageSize(url, document)
-      : fetchImageSize(url, document, controller)
+      : url.startsWith("blob:")
+        ? readBlobImageSize(request.blob ?? resolveBlob(url), controller.signal)
+        : fetchImageSize(url, document, controller)
   ).then(
     (size) => size,
     () => null
@@ -372,7 +467,7 @@ function fetchImage(element: ImageElement, request: ImageRequest, document: Docu
   document._associatedWindow._trackAsyncTask(
     load.then((size) => {
       images.loads.delete(controller);
-      if (element._imageRequest === request && !controller.signal.aborted) {
+      if (isCurrent(element, request) && !controller.signal.aborted) {
         request.abort = null;
         finishRequest(element, request, document, size);
       }
@@ -386,6 +481,7 @@ function finishRequest(
   document: Document,
   size: ImageSize | null
 ): void {
+  request.blob = undefined;
   if (size === null) {
     request.state = broken;
     queueImageEvent(element, request, "error");
@@ -412,7 +508,7 @@ function queueImageEvent(
 ): void {
   hostScheduleTask(() => {
     const window = element.ownerDocument?._associatedWindow;
-    if (element._imageRequest !== request || !window || window.closed) {
+    if (!isCurrent(element, request) || !window || window.closed) {
       return;
     }
     settleWaiters(request, type === "load");
@@ -631,8 +727,8 @@ function dataUrlImageSize(url: string): ImageSize | null {
   return imageSize(bytes, true);
 }
 
-// Reads the response until the header has arrived, then cancels the rest. An HTTP error
-// status is an error, as in Chromium, whatever the body.
+// Reads the response until the image header has arrived. An HTTP error status is an
+// error, as in Chromium, whatever the body.
 async function fetchImageSize(
   url: string,
   document: Document,
@@ -645,7 +741,29 @@ async function fetchImageSize(
     void response.body?.cancel().catch(() => {});
     return null;
   }
-  const reader = response.body.getReader();
+  return readImageSize(response.body.getReader());
+}
+
+// A blob: URL's object from the host's registry (URL.createObjectURL is the host's,
+// platform.ts), read in process as Chromium does: no fetch mock or dispatcher sees it. A
+// revoked or unknown URL is an error.
+async function readBlobImageSize(
+  blob: Blob | undefined,
+  signal: AbortSignal
+): Promise<ImageSize | null> {
+  if (blob === undefined) {
+    return null;
+  }
+  const reader = blob.stream().getReader();
+  signal.addEventListener("abort", () => void reader.cancel().catch(() => {}), { once: true });
+  return readImageSize(reader);
+}
+
+// Reads a body until the image header has arrived, then cancels the rest.
+async function readImageSize(reader: {
+  read(): Promise<{ done: boolean; value?: Uint8Array }>;
+  cancel(): Promise<void>;
+}): Promise<ImageSize | null> {
   let bytes: Uint8Array = new Uint8Array(0);
   try {
     for (;;) {
