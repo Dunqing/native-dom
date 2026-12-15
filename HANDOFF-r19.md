@@ -16,7 +16,7 @@ rule under Gotchas.
 ## First pass
 
 Set board.json coordinator/dispatcher/report_session to your id. Delete r18's pending check
-trig_018QoQT5cyWtUd3VEPUyuDJE (due 19:10 UTC) if it hasn't fired and set your own send_later (~50 min).
+trig_01Hue4jBsyPHizGnbXHrTwnC (due 20:02 UTC) if it hasn't fired and set your own send_later (~50 min).
 send_message each running or blocked worker below your id, restating its item. Archive r18 once idle 30
 min. Tell the user in one line you took over (Singapore time, UTC+8).
 
@@ -57,6 +57,14 @@ min. Tell the user in one line you took over (Singapore time, UTC+8).
 - Later: t664 landed 19d4b60 (childNodes copy, mantine -4.8%); t672 943376a (SVG name fix, 2 form items
   were Chromium matches); t675 91a0136 + t676 c379cb50 (CI on, WPT on every push, cancel superseded);
   t677 session_018ogydaDz1wJrv2KL6p9MVE running (keep element name case outside HTML; user "Yes then").
+
+- Later still: t678 V8 audit (results/t678-audit.md: #1 megamorphic node internals 17-26% on a React-like
+  mix, #2 wrapper factory string switch -> Map); t679 release audit (results/t679-release.md, draft on
+  wip/perf-2-t679-release 88120827; blockers left: green CI with every change, t677); t680 docs 23ae62ab..92a04782;
+  t681 cde837f4 (README worker count etc.); t682 review (results/t682-findings.md: wpt.yml:231 nit, docs D1-D4).
+  User rule (in t678's session): "For all optimizations changes need a comment with reason" (board.json brief_rules).
+- Open for the user: 0.0.12 on latest after t677/t682 vs 0.0.12-next.0 now; t678 fixes now vs after release;
+  a small task for t682's nit + D1-D4; cancel t190. Running: t674, t677.
 
 ## Landed this rotation (all on main, Dunqing/Dunqing, CI workflows off)
 
