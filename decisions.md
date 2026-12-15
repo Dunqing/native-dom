@@ -899,3 +899,6 @@ The user said (from another of their chats): "Workers you start don't get Dunqin
 
 ## 2026-12-15 (UTC, user): fix native-dom bugs recorded as expected failures
 The user said: "fix it?", after the coordinator explained that native-dom bugs should be fixed rather than recorded as expected failures (only Chromium matches and test-project bugs belong in expected lists; a deferred native-dom bug goes in knownGaps with a tracking task). Reading (coordinator): fix the native-dom bugs currently recorded as expected failures. t672 fixes happy-dom manifest knownGaps (a) HTMLFormElement elements, (b) requestSubmit field order, (c) parsed SVG local names; t673 (read-only) audits monitor-native-dom's realworld-known-failures for native-dom bugs, so the next coordinator can queue fix tasks from its list with the user.
+
+## 2026-12-15 ~17:30 UTC (user): layout on vs off measurement
+The user said: "go ahead." It answers the coordinator's question "Should I queue the layout-on measurement?": measure every monitor-native-dom real-world suite with NATIVE_DOM_LAYOUT=0 vs =1 on native-dom main, release binding; measurement only, no default change (docs/design/architecture.md "Layout", cc8a07c). Queued as t674, with the stale n8n requestIdleCallback entry check as a side item.

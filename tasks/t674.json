@@ -1,0 +1,19 @@
+{
+  "id": "t674",
+  "title": "measure real-world suites with layout on vs off",
+  "depends_on": [],
+  "files": [
+    "results/t674-layout.md (board)",
+    "monitor-native-dom benchmarks/realworld-known-failures/n8n.json"
+  ],
+  "brief": "From the user's \"go ahead.\" (decisions.md 2026-12-15 ~17:30 UTC): measure every monitor-native-dom real-world suite with NATIVE_DOM_LAYOUT=0 vs =1. Measurement only, no default change (docs/design/architecture.md \"Layout\": plain environments default to zero geometry because real layout can break jsdom suites' assumptions, cc8a07c).\nAttach Dunqing/monitor-native-dom (add_repo push) and follow its docs/harness.md. On current native-dom main with the release binding (`pnpm --filter @native-dom/native-core build:native`, confirm it is release: ~19 MB, not debug), run each of the 20 suites in benchmarks/realworld-known-failures/ (the suites monitor runs) with NATIVE_DOM_LAYOUT=0 and =1, interleaved per suite. Browser-mode projects are out of scope.\nPer suite report: pass/fail counts both ways; tests that newly fail with layout on, each classified as (a) suite depends on zero geometry, (b) native-dom layout bug vs Chromium, or (c) unclear; wall time and CPU both ways. State commit, build, Node version and machine.\nWrite the table to results/t674-layout.md on the board; push raw data to wip/perf-2-t674 as it goes. A negative/neutral finding lands (status landed, finding \"measurement\"). No code or default changes in native-dom.\nSide item (small, same harness): monitor-native-dom benchmarks/realworld-known-failures/n8n.json:200-201 \"usePrefetchModals > uses a timeout when requestIdleCallback does not exist\" is stale (native-dom main installs Window operations as configurable own properties: packages/runtime/src/window/window.ts:1094-1097). Run that n8n test on main; if it passes, remove the entry and push to monitor main as the user (export GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL from that repo's `git log -1 --author=Dunqing`; check %an/%cn; rebase first, other sessions commit there). Files: monitor-native-dom benchmarks/realworld-known-failures/n8n.json only; native-dom: none.\n\nWorker setup (board.json worker_setup): create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Your first step, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.",
+  "model": null,
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t674",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
