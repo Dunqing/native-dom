@@ -1,0 +1,18 @@
+{
+  "task": "t640",
+  "attempt": "a2",
+  "status": "landed",
+  "sha": "7625976",
+  "note": "Follow-up on the coordinator's 12:13-13:11 UTC messages, which arrived after a1 landed. No new native-dom code: per the user's guidance, none of these cases is a native-dom bug.",
+  "summary": {
+    "part8": "useAgentChatStream.test.ts fails on realmPool even when run alone (207/209), so it isn't state left by earlier files. Two tests fail: 'keeps a dismissed warning hidden until a new chat composable is created' and 'keeps B and C out of the conversation, stops only A, and removes pending C'. jsdom on --pool=vmThreads fails the same two tests alone, happy-dom on vmThreads fails 'keeps B and C', and native-dom on forks passes 209/209. So it's a Vitest vm-pool behavior that n8n's tests depend on (sendMessage resolves on 'accepted' while the stream keeps running, and the tests assert after a fixed number of ticks), not native-dom and not the undo sweep. Minimal n8n change, verified on realm and jsdom-vm: add `await flushPromises();` after `await refreshedHook.sendMessage('run');` (test at line 2543). 'keeps B and C' still fails on both vm pools with an extra flush after `await stop` (activeExecutionId stays null), so it needs n8n-side investigation. Timeboxed there. Monitor can list both tests as known failures for vm pools (they fail on jsdom and happy-dom vm too).",
+    "part2": "Not reproduced: realmPool part 2 passed 3/3 on the landed code (b03521b, same code as 7625976) and 3/3 on v0.0.11 179e5f4e, exit 0, 2090/2096 each. Run #18's realm output is redacted in CI (BENCHMARK_REDACT_OUTPUT=1), so the error isn't visible. Most likely the same family as part 10: async work that settles after its file's teardown. The fetch-assert part is fixed in 7625976. Suggest monitor keep tmp/realworld/<suite>-<dom>-<run>.log as an artifact on failure so the error is visible.",
+    "part10_intermittency": "The remaining part-10 errors (see a1) are timing-dependent. The 3 assistant.store post-teardown rejections appeared in 1 of 2 runs on the fixed build. The 2 CredentialIcon 'Vite module runner has been closed' errors appear in every local run. This matches 'hit both realm and realm-aa in warmup'.",
+    "undo_sweep": "Not implicated in any case. Part 10 shows the same 5 errors on v0.0.11 (before 1211a967), part 8 fails identically on jsdom and happy-dom vm pools, and part 2 doesn't reproduce on either build. So there was no need to retest with the sweep reverted (t647). I didn't touch realm-undo.ts."
+  },
+  "gotchas": [
+    "monitor CI redacts runner output (BENCHMARK_REDACT_OUTPUT=1), so an exit 1 without a failing test in a CI log can't be diagnosed from the job log",
+    "a single file runs through the harness with --runner-arg=<path relative to the suite cwd>; useAgentChatStream alone takes about 11 s per side"
+  ],
+  "wip_branch": "wip/perf-2-t640 (= 7625976 history; can be deleted)"
+}
