@@ -81,7 +81,11 @@ Reka UI's three Popper bundle tests select Vitest's Node environment and invoke 
 
 Directus's login tests can finish while a Vue async component is still importing its dependencies. Vitest 5.1.2 then tries to resolve an external module after removing the file's worker state. The four tests pass, but their loaders reject after the file finishes. A two-file reproduction also fails on both VM pools with the node, happy-dom and jsdom environments.
 
+### Other DOM environments
+
 `realmPool()` also runs a file whose docblock selects another DOM environment, such as happy-dom, in a VM realm, with Vitest's VM caveats for that environment. On LobeHub `31d9df05` (native-dom `64e996e`, Node 22.23.5, Vitest 5.1.2), 3 of the 476 files under `src` that select happy-dom fail on `vmThreads`, `vmForks` and `realmPool()` but pass on `threads`. In happy-dom's realm, `Blob#arrayBuffer()` returns an `ArrayBuffer` that fails the realm's `instanceof ArrayBuffer`, so jszip rejects it. happy-dom's `structuredClone` copies with the worker's `Object`, `Array` and `Date`, so fast-deep-equal's constructor check reports a change. With the docblock removed, all three pass with native-dom on all four pools. A native-dom realm uses the worker's `ArrayBuffer` and `Uint8Array`, as Vitest's Node environment does, and native-dom's `structuredClone` gives its copies the realm's prototypes.
+
+`realmPool()` keeps running those files in a realm rather than sending them to a non-VM worker as it does for node files: most of them pass there, and a non-VM worker would give them up the realm's speed. Instead it tells the user. At the end of each run, a reporter that `realmPool()` adds to Vitest's reporter list prints one Node warning with code `NATIVE_DOM_REALM_ENVIRONMENT`, naming the files that selected happy-dom or jsdom, by docblock or by the project's environment (the first ten, then a count) and the two ways out: native-dom's environment or a non-realm pool. The worker records a file when it sends it, from the environment Vitest already resolved from the docblock or the project config, so a native-dom file pays nothing. The reporter list isn't public Vitest API; without it, nothing warns.
 
 ## Why a realm per file
 

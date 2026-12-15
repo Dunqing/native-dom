@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
+import { relative } from "node:path";
 import type {
   ForksPoolWorker,
   PoolOptions,
@@ -9,6 +10,7 @@ import type {
   PoolTask,
   PoolWorker,
   TestProject,
+  Vitest,
   WorkerRequest,
   WorkerResponse
 } from "vitest/node";
@@ -259,6 +261,56 @@ export function configureRealmPool(project: TestProject): void {
   }
 }
 
+// Other DOM environments run in a VM realm with Vitest's VM-pool caveats. See
+// docs/design/realm-mode.md "Other DOM environments".
+const otherDomEnvironments = new Set(["happy-dom", "jsdom"]);
+const otherDomRuns = new WeakMap<object, Set<string>>();
+const otherDomListed = 10;
+
+/**
+ * The set collecting this run's files that select happy-dom or jsdom. The
+ * first call per reporter list appends a reporter that warns once at the end
+ * of each run. Reads Vitest's reporter list, which isn't public: without it,
+ * nothing warns.
+ */
+function otherDomFiles(vitest: Vitest): Set<string> | undefined {
+  const reporters = (vitest as { reporters?: unknown }).reporters;
+  if (!Array.isArray(reporters)) return undefined;
+  const known = otherDomRuns.get(reporters);
+  if (known) return known;
+  const collected = new Set<string>();
+  otherDomRuns.set(reporters, collected);
+  reporters.push({
+    // A run that never reached its end must not carry files into the next.
+    onTestRunStart() {
+      collected.clear();
+    },
+    onTestRunEnd() {
+      if (!collected.size) return;
+      const paths = [...collected].sort();
+      collected.clear();
+      process.emitWarning(otherDomWarning(paths, vitest.config.root), {
+        code: "NATIVE_DOM_REALM_ENVIRONMENT"
+      });
+    }
+  });
+  return collected;
+}
+
+export function otherDomWarning(paths: readonly string[], root: string): string {
+  const count =
+    paths.length === 1 ? "1 test file that selects" : `${paths.length} test files that select`;
+  const listed = paths.slice(0, otherDomListed).map((path) => `\n  ${relative(root, path)}`);
+  if (paths.length > otherDomListed) listed.push(`\n  and ${paths.length - otherDomListed} more`);
+  return (
+    `realmPool() ran ${count} the happy-dom or jsdom environment in a VM realm, ` +
+    "where values such as ArrayBuffers and structuredClone copies can fail instanceof and " +
+    "constructor checks, as on Vitest's vmThreads and vmForks. If one fails, give it native-dom's " +
+    "environment (remove its @vitest-environment comment, or change the project's environment), " +
+    `or run it in a project with a non-realm pool such as "forks":${listed.join("")}`
+  );
+}
+
 type Job = Extract<WorkerRequest, { type: "run" | "collect" }>;
 type Start = Extract<WorkerRequest, { type: "start" }>;
 
@@ -266,6 +318,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   readonly name = realmPoolName;
   readonly cacheFs = true;
   private readonly node: boolean;
+  private readonly otherDom?: Set<string>;
   private readonly explicitHeapLimit?: number;
   private rss?: number;
   private child!: ForksPoolWorker;
@@ -288,6 +341,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     super();
     this.node = options.environment.name === "node";
     const { config, vitest } = options.project;
+    if (otherDomEnvironments.has(options.environment.name)) this.otherDom = otherDomFiles(vitest);
     // Vitest cancels running tasks by RPC. Finish the current file, but
     // don't dispatch any remaining files from its batch.
     this.offCancel = vitest.onCancel(() => {
@@ -377,6 +431,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const { environment, files } = job.context;
     const file = files[this.next++]!;
     if (this.node) return this.child.send({ ...job, context: { ...job.context, files: [file] } });
+    if (this.otherDom && job.type === "run") this.otherDom.add(file.filepath);
     const options: Record<string, unknown> = {
       ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
       "@native-dom/vitest/realmPool": true

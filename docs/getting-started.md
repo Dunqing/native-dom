@@ -108,6 +108,8 @@ Reusing workers can help when small files spend most of their time loading modul
 - **Shared process state.** A change to `process.env`, a process listener or a Node built-in can reach another file in the same worker. Set `isolate: true` for a fresh process per file.
 - **Different constructors.** Node's errors pass `instanceof Error` inside a VM, but an array or promise from a Node API, such as `fs.readdirSync()` or `fs.promises`, can fail `instanceof Array` or `expect.any(Promise)`, even with `isolate: true`. Set `pool: "forks"` for ordinary Node constructors and leave isolation on for a fresh process per file.
 
+A file that selects happy-dom or jsdom with a `@vitest-environment` comment also runs in a realm under `realmPool()`, with the caveats those environments have on Vitest's `vmThreads` and `vmForks`: a value they create, such as a `Blob`'s `ArrayBuffer` or a `structuredClone` copy, can fail `instanceof` or a constructor check. After each run, `realmPool()` prints one `NATIVE_DOM_REALM_ENVIRONMENT` warning naming those files, or every file when the project's own environment is happy-dom or jsdom. If one fails, remove its comment (or change the project's environment) to use native-dom, or run it in a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT` ([why](design/realm-mode.md#other-dom-environments)).
+
 If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning) identifies a file whose realm was still in memory at the check. A later collection may free it. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
 
 ## Outside a test runner

@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, createVitest, startVitest, type TestSpecification } from "vitest/node";
-import { realmPool } from "./realm-pool.js";
+import { otherDomWarning, realmPool } from "./realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
 const collectFixture = fileURLToPath(new URL("../../test/realm-collect-fixture/", import.meta.url));
@@ -381,4 +381,72 @@ describe("realm mode (Vitest's vm pools)", () => {
       ]);
     }
   );
+});
+
+describe("realmPool() with other DOM environments", () => {
+  it(
+    "warns once per run about files that select happy-dom or jsdom",
+    { timeout: 60_000 },
+    async () => {
+      const root = mkdtempSync(join(fixture, "..", "other-dom-"));
+      const exitCode = process.exitCode;
+      const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+      try {
+        const files = {
+          "native.test.js": "",
+          "node.test.js": "// @vitest-environment node\n",
+          "happy.test.js": "// @vitest-environment happy-dom\n",
+          "jsdom.test.js": "/** @vitest-environment jsdom */\n"
+        };
+        for (const [name, docblock] of Object.entries(files))
+          writeFileSync(
+            join(root, name),
+            `${docblock}import { it } from 'vitest';\nit('runs', () => {});\n`
+          );
+        const run = await createVitest("test", {
+          root,
+          config: false,
+          watch: false,
+          reporters: [],
+          environment: source("../index.ts"),
+          pool: realmPool(),
+          isolate: false,
+          maxWorkers: 1
+        });
+        try {
+          await run.start();
+          await run.start();
+        } finally {
+          await run.close();
+        }
+        // happy-dom and jsdom aren't installed here, so those files fail to
+        // load their environment; the warning names them all the same.
+        const warnings = warn.mock.calls.filter(
+          ([, options]) =>
+            (options as { code?: string } | undefined)?.code === "NATIVE_DOM_REALM_ENVIRONMENT"
+        );
+        expect(warnings.map(([message]) => message)).toEqual([
+          otherDomWarning([join(root, "happy.test.js"), join(root, "jsdom.test.js")], root),
+          otherDomWarning([join(root, "happy.test.js"), join(root, "jsdom.test.js")], root)
+        ]);
+        expect(warnings[0]![0]).toContain("\n  happy.test.js\n  jsdom.test.js");
+      } finally {
+        warn.mockRestore();
+        process.exitCode = exitCode;
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it("lists at most ten files", () => {
+    const paths = Array.from(
+      { length: 12 },
+      (_, i) => `/root/f${String(i).padStart(2, "0")}.test.js`
+    );
+    const message = otherDomWarning(paths, "/root");
+    expect(message).toMatch(/^realmPool\(\) ran 12 test files that select the happy-dom or jsdom/);
+    expect(message).toContain("\n  f09.test.js\n  and 2 more");
+    expect(message).not.toContain("f10.test.js");
+    expect(otherDomWarning(["/root/a.test.js"], "/root")).toMatch(/ran 1 test file that selects /);
+  });
 });
