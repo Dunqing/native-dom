@@ -1,5 +1,11 @@
 import type { Element } from "../index.js";
-import { EventTarget, type Event, trustedEvent } from "../events/event.js";
+import {
+  dispatchFromTask,
+  EventTarget,
+  eventTargetDispatchEvent,
+  type Event,
+  trustedEvent
+} from "../events/event.js";
 import { HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
@@ -13,12 +19,37 @@ type LocationEventTarget = EventTarget & {
 };
 
 // Window timers participate in waitUntilComplete() and are cancelled on close().
-// Standalone Location and History instances can also take a plain EventTarget.
-export function queueLocationTask(target: LocationEventTarget | null, task: () => void): void {
+// Standalone Location and History instances can also take a plain EventTarget. The task
+// learns whether it was queued on a fake clock (one @sinonjs/fake-timers installed, as
+// Vitest's and Jest's default fake timers are), for fireLocationEvent.
+export function queueLocationTask(
+  target: LocationEventTarget | null,
+  task: (onFakeClock: boolean) => void
+): void {
   if (typeof target?.setTimeout === "function") {
-    target.setTimeout(task, 0);
+    const onFakeClock = (target.setTimeout as { clock?: unknown }).clock !== undefined;
+    target.setTimeout(() => task(onFakeClock), 0);
   } else {
-    globalThis.setTimeout(task, 0);
+    const onFakeClock = (globalThis.setTimeout as { clock?: unknown }).clock !== undefined;
+    globalThis.setTimeout(() => task(onFakeClock), 0);
+  }
+}
+
+/**
+ * Fires a location task's event (popstate, hashchange) with a microtask checkpoint after
+ * each listener (dispatchFromTask). A task on a fake clock runs inside the test's call that
+ * advances it, with script on the stack, so its listeners run back to back as in a dispatch
+ * from script. A clock that advances itself (shouldAdvanceTime) counts as fake too.
+ */
+export function fireLocationEvent(
+  target: LocationEventTarget,
+  event: Event,
+  onFakeClock: boolean
+): void {
+  if (onFakeClock) {
+    eventTargetDispatchEvent.call(target, event);
+  } else {
+    dispatchFromTask(target, event);
   }
 }
 
@@ -290,9 +321,13 @@ export function queueHashChange(
     return;
   }
   const resets = hashChangeResets?.get(target);
-  queueLocationTask(target, () => {
+  queueLocationTask(target, (onFakeClock) => {
     if (hashChangeResets?.get(target) !== resets) return;
-    target.dispatchEvent(trustedEvent(new HashChangeEvent("hashchange", { oldURL, newURL })));
+    fireLocationEvent(
+      target,
+      trustedEvent(new HashChangeEvent("hashchange", { oldURL, newURL })),
+      onFakeClock
+    );
   });
 }
 

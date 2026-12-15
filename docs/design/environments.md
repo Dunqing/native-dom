@@ -51,7 +51,7 @@ On Vitest's global, a listener added with `window.addEventListener` sees the run
 
 Chromium checks a traversal against the active entry's bounds before applying its delta to any pending destination. A synchronous `pushState()` starts a new sequence of requests. An earlier `back()` can still reach its destination and report the length from when it was requested. The entries are kept separate from that visible length, so a later `forward()` can reveal the pushed entry again.
 
-Traversal and `hashchange` run in separate window tasks. Closing the window cancels both. Resetting a reused window keeps timers alive, so it invalidates the old history and any queued fragment events, including a `hashchange` still pending after `popstate`.
+Traversal and `hashchange` run in separate window tasks. Closing the window cancels both. Resetting a reused window keeps timers alive, so it invalidates the old history and any queued fragment events, including a `hashchange` still pending after `popstate`. Both events are fired from those tasks with a microtask checkpoint after each listener (`fireLocationEvent` in `platform/platform.ts`, `dispatchFromTask` in `events/event.ts`), as browsers run one when a callback returns to an empty stack: vue-router's `popstate` listener starts its navigation guards in a microtask, and Vuetify's dialogs listen after it and expect the guard to have started. A `dispatchEvent()` call from script runs no checkpoint between listeners, and neither does a task on a fake clock, which runs inside the test's call that advances it. The environments' windows keep their own timers, so their traversals always get the checkpoints.
 
 ## Window members on the global
 

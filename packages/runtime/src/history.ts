@@ -1,6 +1,7 @@
 import { type EventTarget, trustedEvent } from "./events/event.js";
 import { PopStateEvent } from "./events/event-types.js";
 import {
+  fireLocationEvent,
   Location,
   queueHashChange,
   queueLocationTask,
@@ -98,7 +99,7 @@ export class History {
     // Chromium reports the length at the time of the request. A later push
     // stays in the history and becomes visible again on the next traversal.
     const length = entries.length;
-    queueLocationTask(this.#eventTarget, () => {
+    queueLocationTask(this.#eventTarget, (onFakeClock) => {
       if (this.#entries !== entries) return;
       this.#length = length;
       if (this.#pendingIndex === nextIndex) this.#pendingIndex = null;
@@ -108,9 +109,13 @@ export class History {
       const oldURL = this.#location.href;
       setLocationHref(this.#location, entry.url);
       queueHashChange(this.#eventTarget, oldURL, entry.url);
-      this.#eventTarget?.dispatchEvent(
-        trustedEvent(new PopStateEvent("popstate", { state: entry.state }))
-      );
+      if (this.#eventTarget !== null) {
+        fireLocationEvent(
+          this.#eventTarget,
+          trustedEvent(new PopStateEvent("popstate", { state: entry.state })),
+          onFakeClock
+        );
+      }
     });
   }
 

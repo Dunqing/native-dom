@@ -308,3 +308,100 @@ it("discards pending traversals when the window is reset or closed", async () =>
   expect(listener).not.toHaveBeenCalled();
   expect(history.state).toBe(2);
 });
+
+it("runs a microtask checkpoint after each popstate and hashchange listener of a traversal", async () => {
+  // As in Chromium 158 (probed with Playwright): a traversal fires its events from a task, so
+  // microtasks a listener queues run before the next listener. vue-router's popstate listener
+  // starts its guards in a microtask, and Vuetify's VDialog listens after it.
+  const window = new Window({ url: "http://localhost/start" });
+  const log: string[] = [];
+  for (const type of ["popstate", "hashchange"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        log.push(`${type} capture`);
+        void Promise.resolve().then(() => {
+          log.push(
+            `${type} microtask ${event.eventPhase} ${(window as unknown as { event: unknown }).event === event}`
+          );
+          void Promise.resolve().then(() => log.push(`${type} nested microtask`));
+        });
+      },
+      true
+    );
+    window.addEventListener(type, () => log.push(`${type} once`), { once: true });
+  }
+  (window as unknown as { onpopstate: () => void }).onpopstate = () => log.push("popstate handler");
+  window.history.pushState(1, "", "#a");
+  window.history.back();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(log).toEqual([
+    "popstate capture",
+    "popstate microtask 2 true",
+    "popstate nested microtask",
+    "popstate once",
+    "popstate handler",
+    "hashchange capture",
+    "hashchange microtask 2 true",
+    "hashchange nested microtask",
+    "hashchange once"
+  ]);
+
+  // A dispatch from script has script on the stack, so its microtasks wait for the dispatch.
+  log.length = 0;
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  log.push("dispatched");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(log).toEqual([
+    "popstate capture",
+    "popstate handler",
+    "dispatched",
+    "popstate microtask 0 false",
+    "popstate nested microtask"
+  ]);
+  window.close();
+});
+
+it("runs a listener added during a traversal's capture pass in its bubble pass", async () => {
+  const window = new Window({ url: "http://localhost/start" });
+  const log: string[] = [];
+  window.addEventListener(
+    "popstate",
+    () => {
+      log.push("capture");
+      void Promise.resolve().then(() =>
+        window.addEventListener("popstate", () => log.push("added"))
+      );
+    },
+    { capture: true, once: true }
+  );
+  window.history.pushState(1, "", "/next");
+  window.history.back();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(log).toEqual(["capture", "added"]);
+  window.close();
+});
+
+it("fires a traversal's popstate listeners back to back when its task is on a fake clock", () => {
+  // The task runs inside the test's call to advance the clock, with script on the stack.
+  // The environments' windows keep their own timers; this window takes the fake ones.
+  const window = new Window({ url: "http://localhost/start" });
+  vi.useFakeTimers();
+  Object.defineProperty(window, "setTimeout", { configurable: true, value: globalThis.setTimeout });
+  try {
+    const log: string[] = [];
+    window.addEventListener("popstate", () => {
+      log.push("first");
+      void Promise.resolve().then(() => log.push("microtask"));
+    });
+    window.addEventListener("popstate", () => log.push("second"));
+    window.addEventListener("hashchange", () => log.push("hashchange"));
+    window.history.pushState(1, "", "#a");
+    window.history.back();
+    vi.runAllTimers();
+    expect(log).toEqual(["first", "second", "hashchange"]);
+  } finally {
+    vi.useRealTimers();
+    window.close();
+  }
+});

@@ -10,6 +10,7 @@ import {
   typeTableGet,
   typeTableWith
 } from "../type-table.js";
+import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
 import type { AddEventListenerOptions, ErrorEventInit, EventInit } from "./event-init.js";
 
 export type {
@@ -1663,6 +1664,98 @@ function dispatchAlongPath(
   event._finishDispatch();
   return !event._canceled;
 }
+
+/**
+ * Fires `event` at `target` from a task, with a microtask checkpoint after each listener, as
+ * browsers run one when a callback returns to an empty stack (HTML's "clean up after running
+ * script"). A dispatch from script gets none, since script is still on the stack. Only for a
+ * target whose path is itself, such as a window, and an event with no legacy type. Location
+ * tasks (popstate, hashchange) call it through fireLocationEvent, which leaves out tasks on a
+ * fake clock: vue-router's popstate listener starts its navigation guards before a later
+ * listener runs. The dispatch flags stay set, and
+ * `window.event` stays the event, until the last listener's checkpoint, as in Chromium.
+ */
+export function dispatchFromTask(target: EventTarget, event: Event): void {
+  event._startDispatch(target, [target]);
+  event._setTarget(target);
+  event._setCurrentTarget(target);
+  event._setEventPhase(Event.AT_TARGET);
+  const previousWindowEvent = currentWindowEvent;
+  const type = event._internalType;
+  // Each pass copies the list, as each of the DOM Standard's inner invokes does, so a
+  // listener added during the capture pass or a checkpoint runs in the bubble pass.
+  const passListeners = (): readonly ListenerRecord[] =>
+    typeTableGet(eventListenersFor(target), type)?.slice() ?? emptyListenerRecords;
+  let snapshot = passListeners();
+  let capture = true;
+  let index = 0;
+  let ranHandlerSlot = false;
+  const finish = (): void => {
+    if (
+      !ranHandlerSlot &&
+      !event._propagationStopped &&
+      !event._immediatePropagationStopped &&
+      target.constructor !== EventTarget
+    ) {
+      currentWindowEvent = event;
+      try {
+        const handler = handlerOutsideSlot(target, type);
+        if (typeof handler === "function") {
+          invokeEventHandler(target, event, handler);
+        }
+      } catch (error) {
+        reportListenerError(target, error);
+      }
+    }
+    currentWindowEvent = previousWindowEvent;
+    event._finishDispatch();
+  };
+  const step = (): void => {
+    for (;;) {
+      if (index === snapshot.length || event._immediatePropagationStopped) {
+        // A capture listener's stopPropagation() at the target skips its other listeners.
+        if (!capture || event._propagationStopped || event._immediatePropagationStopped) {
+          break;
+        }
+        capture = false;
+        index = 0;
+        snapshot = passListeners();
+        continue;
+      }
+      const record = snapshot[index++]!;
+      if (record.handler !== null) {
+        ranHandlerSlot = true;
+      }
+      if (record.capture !== capture || record.removed || (capture && record.handler !== null)) {
+        continue;
+      }
+      currentWindowEvent = event;
+      if (record.handler !== null) {
+        try {
+          runEventHandler(target, event, record.handler);
+        } catch (error) {
+          // The handler's own errors are reported inside; this is a throwing on* getter.
+          reportListenerError(target, error);
+        }
+      } else {
+        const listeners = typeTableGet(eventListenersFor(target), type);
+        if (record.once && listeners !== undefined) {
+          record.removed = true;
+          compactListeners(listeners);
+          deleteEmptyListenerList(target, type, listeners);
+          releaseListenerSignal(record);
+        }
+        runListener(target, event, record);
+      }
+      afterMicrotaskCheckpoint(step);
+      return;
+    }
+    // The attribute handler, the last callback, gets its checkpoint from the task's end.
+    finish();
+  };
+  step();
+}
+const emptyListenerRecords: readonly ListenerRecord[] = [];
 
 /**
  * Runs a trusted animation or transition event's listeners of its legacy type when the target
