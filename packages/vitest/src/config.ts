@@ -60,21 +60,6 @@ export function nativeDom(): Plugin {
 }
 
 /**
- * Each inline project of the root config, with its `test` options (created if missing) and
- * whether it inherits the root's: `extends` true or unset does; a string names another file.
- */
-function* inlineProjects(root: TestOptions): Generator<{ test: TestOptions; inherits: boolean }> {
-  for (const project of root.projects ?? []) {
-    if (typeof project !== "object" || project === null) continue;
-    const inline = project as InlineProject;
-    yield {
-      test: (inline.test ??= {}),
-      inherits: inline.extends === undefined || inline.extends === true
-    };
-  }
-}
-
-/**
  * Sets `realmPool()` as the pool of the root and of each extending inline project that runs
  * on native-dom's environment and sets no pool itself. A pool the
  * config or the CLI names stays. A project that doesn't extend the root doesn't get this
@@ -84,8 +69,13 @@ function addDefaultPool(root: TestOptions): void {
   // An extending project starts from the root options as written.
   const { pool, environment } = root;
   if (pool === undefined && nativeDomEnvironments.has(environment ?? "")) root.pool = realmPool();
-  for (const { test, inherits } of inlineProjects(root)) {
-    if (!inherits || test.pool !== undefined || pool !== undefined) continue;
+  for (const project of root.projects ?? []) {
+    if (typeof project !== "object" || project === null) continue;
+    const inline = project as InlineProject;
+    const test = (inline.test ??= {});
+    // `extends` true or unset inherits the root's options; a string names another file.
+    if (inline.extends !== undefined && inline.extends !== true) continue;
+    if (test.pool !== undefined || pool !== undefined) continue;
     if (nativeDomEnvironments.has(test.environment ?? environment ?? "")) test.pool = realmPool();
   }
 }

@@ -155,11 +155,9 @@ if (options.merge) {
   process.exit();
 }
 
-const files = (
-  options.shard
-    ? assignShards(selected, options.shard.count, timings)[options.shard.index - 1].files
-    : selected
-).map((file) => ({ file }));
+const files = options.shard
+  ? assignShards(selected, options.shard.count, timings)[options.shard.index - 1].files
+  : selected;
 if (options.shard) {
   console.log(
     `shard ${options.shard.index}/${options.shard.count}: ${files.length} of ${selected.length} files`
@@ -442,14 +440,14 @@ function runPool(dom: Dom): Promise<FileResult[]> {
       return;
     }
     const next = (): void => {
-      const item = queue.shift();
-      if (!item) {
+      const file = queue.shift();
+      if (file === undefined) {
         if (results.length === files.length) {
           resolve(results);
         }
         return;
       }
-      void runFile(dom, item.file).then((result) => {
+      void runFile(dom, file).then((result) => {
         results.push(result);
         done++;
         if (done % 100 === 0) {
