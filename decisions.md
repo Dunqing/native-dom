@@ -914,3 +914,6 @@ The user said: "Keep the screen". It answers whether the CI measurement screen s
 
 ## 2026-12-15 ~17:50 UTC (user): no wait-for-CI step in the worker brief
 The user said: "no". It answers whether the worker brief gets a step to wait for CI after landing. Workers keep reporting at push; board passes check CI on the landed SHAs.
+
+## 2026-12-15 ~17:58 UTC (user): ignore the transient test:consumer ETARGET
+The user said: "ignore it now." It answers whether to fix test:consumer's transient npm ETARGET (registry lag after @babel/helpers 7.29.20 was published at 15:27 UTC). The proposed fix, passing `--before=<24 h ago>` to the fixture's npm install in packages/bench/src/vitest-environment-consumer-smoke.ts, is not queued. If it recurs, rerun the job.
