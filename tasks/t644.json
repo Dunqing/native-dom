@@ -1,0 +1,25 @@
+{
+  "id": "t644",
+  "title": "Realm detector: tell users what to change",
+  "depends_on": [
+    "t640",
+    "t641"
+  ],
+  "files": [
+    "packages/vitest/src/node/realm-*.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/vitest tests for these",
+    "docs/diagnostics.md",
+    "docs/design/realm-mode.md"
+  ],
+  "brief": "Title: Realm detector: tell users what to change. native-dom's realm diagnostics are the NATIVE_DOM_REALM_LEAK warning (always on, names the file) and the opt-in NATIVE_DOM_VITEST_RETENTION diagnostic (packages/vitest/src/node/realm-retention.ts; docs/diagnostics.md). Since t634's undo sweep (1211a967, realm-undo.ts) and t627's cleanup (8df1a4a3) silently remove what a file's code left on process/fs/the worker global, users never learn their setup leaks. Goal: when a user-side pattern is the cause, the detector says so and what to change, cheaply enough to stay on by default where possible.\n1. When the undo sweep removes listeners or restores patches a realm left behind, report it once per package/source (attributed the way realm-retention.ts does, by the realm's prototype and, cheaply, the registering module or package if known without stack capture; fall back to the file), with the recommended user change (e.g. register process listeners once via Vitest's onUnhandledError or globalSetup; avoid patching fs/process in per-file setup) and a docs link. Decide default-on vs opt-in by cost: follow AGENTS.md per-file setup allocation rules and `pnpm --filter @native-dom/bench screen`.\n2. Make the NATIVE_DOM_REALM_LEAK warning name the likely retainer kind when it is cheap to know (e.g. \"a process listener added by <package>\"), pointing to NATIVE_DOM_VITEST_RETENTION for detail.\n3. Cover the cases t640 and t641 identify as user-side (n8n's per-file rejection listener; sanitize-html's load failure if t641 finds it's the package/Vitest, not native-dom): when the realm pool fails to load a module in a recognizable way, print a hint with the documented config.\n4. Tests (extend the leak corpus in realm-leak-corpus.test.ts to assert the messages), docs in docs/diagnostics.md, decision in docs/design/realm-mode.md.\nVerify locally with monitor's harness on element-web and n8n (the messages should name opus-recorder / n8n's setup); no monitor dispatch, no commits to monitor (attach Dunqing/monitor-native-dom, docs/harness.md). Gate: AGENTS.md gate incl. pnpm -w release:packages:pack, /code-review per the worker brief, land on main; report 't644 landed <sha>'.\nContext: decisions.md 2026-12-15 ~12:55 UTC: user-side problems are documented for users, not absorbed by native-dom, and the detector should handle those cases too.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root. Report to the coordinator in board.json.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
