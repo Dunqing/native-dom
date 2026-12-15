@@ -1,7 +1,14 @@
 import type { Window } from "../index.js";
 import { typeTableGet } from "../type-table.js";
 import { defineToStringTags } from "../window/window-members.js";
-import { Event, EventTarget, eventListenersFor, ErrorEvent, listenerListEmptied } from "./event.js";
+import {
+  Event,
+  EventTarget,
+  eventListenersFor,
+  ErrorEvent,
+  listenerListEmptied,
+  LISTENER_OWNER
+} from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
 import {
   CustomEvent,
@@ -65,6 +72,10 @@ export class MediaQueryList extends EventTarget {
   readonly #evaluate?: () => boolean;
   readonly #window?: Window;
   #resizeListener?: EventListenerCallback;
+  // A Proxy of the list shares its listener table (EVENT_LISTENERS in event.ts), so the
+  // hook below, called on the Proxy, finds the list here. Defined non-enumerable in the
+  // constructor, so snapshots and equality checks don't see it.
+  declare readonly [LISTENER_OWNER]: MediaQueryList;
 
   constructor(
     media: string | { media: string; window: Window },
@@ -72,6 +83,7 @@ export class MediaQueryList extends EventTarget {
     window?: Window
   ) {
     super();
+    Object.defineProperty(this, LISTENER_OWNER, { value: this });
     if (typeof media === "object" && media.window) {
       return media.window.matchMedia(String(media.media)) as this;
     }
@@ -110,8 +122,11 @@ export class MediaQueryList extends EventTarget {
   }
 
   [listenerListEmptied](type: string): void {
-    if (type === "change" && #window in this) {
-      this.#watchResize();
+    // `this` may be a Proxy of the list, which reads LISTENER_OWNER through to the list.
+    // An object that only borrows the methods has none.
+    const list = this[LISTENER_OWNER] ?? this;
+    if (type === "change" && #window in list) {
+      list.#watchResize();
     }
   }
 

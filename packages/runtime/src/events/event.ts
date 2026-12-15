@@ -3,13 +3,7 @@ import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import { happyDOMApiOf, NODE_DOCUMENT } from "../internal-symbols.js";
 import type { Window } from "../index.js";
-import {
-  type TypeTable,
-  typeTableAsMap,
-  typeTableDelete,
-  typeTableGet,
-  typeTableWith
-} from "../type-table.js";
+import { type TypeTable, typeTableDelete, typeTableGet, typeTableWith } from "../type-table.js";
 import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
 import type { AddEventListenerOptions, ErrorEventInit, EventInit } from "./event-init.js";
 
@@ -643,8 +637,6 @@ interface SignalRegistration {
   target: WeakRef<EventTarget>;
   type: string;
   list: ListenerRecord[];
-  // A proxy may disappear while its underlying target still holds this map.
-  foreignTable?: Map<string, ListenerRecord[]>;
 }
 
 // Most listeners have no signal. Keep their records small, and subscribe only once per
@@ -689,10 +681,10 @@ function abortSignalListeners(group: SignalListeners): void {
     signalFinalizer!.unregister(reference);
   }
   group.records.clear();
-  for (const [list, { target, type, foreignTable }] of changed) {
+  for (const [list, { target, type }] of changed) {
     compactListeners(list);
     if (list.length === 0) {
-      deleteEmptyListenerList(target.deref(), type, list, foreignTable);
+      deleteEmptyListenerList(target.deref(), type, list);
     }
   }
 }
@@ -729,8 +721,7 @@ function registerListenerSignal(
   signal: AbortSignal,
   target: EventTarget,
   type: string,
-  list: ListenerRecord[],
-  foreignTable?: Map<string, ListenerRecord[]>
+  list: ListenerRecord[]
 ): void {
   const group = signalListenerGroup(signal);
   const reference = new WeakRef(record);
@@ -740,8 +731,7 @@ function registerListenerSignal(
     reference,
     target: new WeakRef(target),
     type,
-    list,
-    foreignTable
+    list
   });
   (signalFinalizer ??= new FinalizationRegistry(({ group, reference }) => {
     const liveGroup = group.deref();
@@ -773,11 +763,46 @@ function listenerSignal(signal: unknown): AbortSignal {
 const eventHandlerSlotCallback: EventListenerCallback = () => {};
 
 // A target's listener lists by event type.
-type ListenerTable = TypeTable<ListenerRecord[]>;
+export type ListenerTable = TypeTable<ListenerRecord[]>;
 
 export const listenerListEmptied = Symbol("listenerListEmptied");
 
-// Set by EventTarget's static block, which can read its private field.
+/**
+ * EventTarget's listener table, keyed by a symbol rather than a private field.
+ *
+ * Reason (t678 finding 1): each HTML interface is its own class, so the runtime's listener
+ * sites see more than 4 maps and go megamorphic (V8 flag max_valid_polymorphic_map_count = 4;
+ * src/ic/ic.cc:688 in V8 12.4, :674 in 13.6, :687 in 14.6), and TurboFan lowers each
+ * megamorphic access to a KeyedHasIC_Megamorphic or KeyedLoadIC_Megamorphic call that it
+ * can't merge with the next one (src/compiler/js-generic-lowering.cc:293,325 in 12.4 and
+ * 13.6). The private field took `#listeners in t` and then `t.#listeners`, two such calls per
+ * read; one load of this key, `undefined` on objects that only borrow EventTarget's methods,
+ * answers both. Measurement: adding and removing a listener on 16 classes went from 233 to
+ * 182 ns on Node 22 (276 to 211 on 24, 265 to 204 on 26), and Mantine's domSelfCpu medians
+ * from 32.65 to 31.25 s, lower in 5 of 5 rounds; details in docs/design/performance.md,
+ * "Read a target's listeners with one load". Unlike a private field, the key reaches through
+ * a Proxy to the target it wraps, so a Proxy of a target reads and writes the target's own
+ * table.
+ *
+ * Nodes define it as their first class field (Node), as EventTarget's field was, so their
+ * shape is what was measured. Other targets define it non-enumerable, as the private field
+ * was invisible: equality checks and snapshots that read own enumerable symbols (Vitest's
+ * toEqual, pretty-format) would otherwise compare and print it. Nodes keep it enumerable,
+ * as their other internal symbols are, since those tools compare and print nodes as DOM
+ * nodes, and a defineProperty per node costs about 90 ns.
+ */
+export const EVENT_LISTENERS: unique symbol = Symbol("nativeDom.eventListeners");
+/** Passed by Node to EventTarget's constructor: Node defines EVENT_LISTENERS itself. */
+export const NODE_EVENT_TARGET: unique symbol = Symbol("nativeDom.nodeEventTarget");
+/**
+ * A target whose listenerListEmptied hook needs itself, not a Proxy of it (MediaQueryList),
+ * keeps itself here, non-enumerable. A Proxy of the target reads through to it, as it does to
+ * EVENT_LISTENERS, so a list emptied through the Proxy, or by a signal after the Proxy was
+ * collected, still reaches the target.
+ */
+export const LISTENER_OWNER: unique symbol = Symbol("nativeDom.listenerOwner");
+
+// Set by EventTarget's static block.
 export let eventListenersFor: (target: EventTarget) => ListenerTable | undefined;
 // Stores `type`'s first listener list on `target`.
 let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[]) => void;
@@ -788,13 +813,12 @@ let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[])
 export const windowEventTargets = new WeakMap<EventTarget, EventTarget>();
 
 // Listener maps of objects that borrow EventTarget's methods without being constructed as one,
-// such as a global object the methods were copied onto, or a Proxy of a target, which defines
-// the property on the target it wraps. Targets look there only once some map was stored so.
+// such as a global object the methods were copied onto. A Proxy of a target uses the target's
+// own table (EVENT_LISTENERS).
 const foreignEventListenersKey = Symbol("NativeDOM.eventListeners");
-let hasForeignEventListeners = false;
-// The target each merged table belongs to, so a list emptied through a Proxy of it, or by a
-// signal whose Proxy was collected, still runs the target's listenerListEmptied hook.
-let foreignTableOwners: WeakMap<Map<string, ListenerRecord[]>, EventTarget> | null = null;
+// Tables of frozen targets, whose EVENT_LISTENERS can't be written. Targets look here only
+// once some table was stored so.
+let frozenTargetTables: WeakMap<object, ListenerTable> | null = null;
 // Long listener lists, and every callback object ever added to one while it was long; see
 // `addEventListener`. Short lists are scanned instead: a WeakSet entry per callback made every
 // listener survive scavenges as an ephemeron (Vue Test Utils adds about 100 closures per mount).
@@ -1123,31 +1147,62 @@ export function noteExposedInterface(name: string): void {
 }
 
 export class EventTarget {
-  // Set in the constructor, so every target has the same shape whether or not it has
-  // listeners; adding a property to the first target that gets one changed its hidden class.
-  #listeners: ListenerTable | null = null;
+  // Set in the constructor (by Node for nodes), so every target has the same shape whether or
+  // not it has listeners; adding a property to the first target that gets one changed its
+  // hidden class. Symbol-keyed, not private, so one load reads it (see EVENT_LISTENERS).
+  declare [EVENT_LISTENERS]: ListenerTable | null;
+
+  constructor();
+  /** @internal Node's constructor passes NODE_EVENT_TARGET. */
+  constructor(node: typeof NODE_EVENT_TARGET);
+  constructor(node?: typeof NODE_EVENT_TARGET) {
+    if (node !== NODE_EVENT_TARGET) {
+      Object.defineProperty(this, EVENT_LISTENERS, {
+        configurable: true,
+        writable: true,
+        value: null
+      });
+    }
+  }
 
   static {
+    // WebIDL's constructor takes no arguments; Node's internal one doesn't count.
+    Object.defineProperty(EventTarget, "length", { value: 0 });
     eventListenersFor = (target) => {
-      if (!(#listeners in target)) {
+      // One megamorphic load where `#listeners in target` plus `target.#listeners` took two
+      // (EVENT_LISTENERS).
+      const listeners = target[EVENT_LISTENERS];
+      if (listeners === undefined) {
         const window = windowEventTargets.get(target);
         return window ? eventListenersFor(window) : foreignEventListenersFor(target, false);
       }
-      let listeners = target.#listeners;
-      if (hasForeignEventListeners) {
-        listeners = adoptForeignEventListeners(target, listeners);
-        target.#listeners = listeners;
+      if (frozenTargetTables !== null) {
+        const frozen = frozenTargetTables.get(target);
+        if (frozen !== undefined) return frozen;
       }
       return listeners ?? undefined;
     };
     addListenerList = (target, type, list) => {
-      if (!(#listeners in target)) {
+      // One load picks the path and gives the table, where the private field took a brand
+      // check here and a second check and load in eventListenersFor (EVENT_LISTENERS).
+      const listeners = target[EVENT_LISTENERS];
+      if (listeners === undefined) {
         const window = windowEventTargets.get(target);
         if (window) addListenerList(window, type, list);
         else foreignEventListenersFor(target, true)!.set(type, list);
         return;
       }
-      target.#listeners = typeTableWith(eventListenersFor(target), type, list);
+      const table = typeTableWith(
+        frozenTargetTables?.get(target) ?? listeners ?? undefined,
+        type,
+        list
+      );
+      try {
+        target[EVENT_LISTENERS] = table;
+      } catch {
+        // A frozen target can't take the store; the private field could still be written.
+        (frozenTargetTables ??= new WeakMap()).set(target, table);
+      }
     };
   }
 
@@ -1253,8 +1308,10 @@ export class EventTarget {
       }
     }
     if (signal !== undefined) {
-      const foreignTable = #listeners in this ? undefined : foreignEventListenersFor(this, false);
-      registerListenerSignal(record, signal, this, type, listeners, foreignTable);
+      // A Proxy of a target that keeps itself (LISTENER_OWNER) registers the target, so the
+      // abort finds it after the Proxy is collected.
+      const owner = (this as { [LISTENER_OWNER]?: EventTarget })[LISTENER_OWNER] ?? this;
+      registerListenerSignal(record, signal, owner, type, listeners);
     }
   }
 
@@ -2340,68 +2397,12 @@ function foreignEventListenersFor(
 ): Map<string, ListenerRecord[]> | undefined {
   const withListeners = target as { [foreignEventListenersKey]?: Map<string, ListenerRecord[]> };
   if (!withListeners[foreignEventListenersKey] && create) {
-    hasForeignEventListeners = true;
     Object.defineProperty(withListeners, foreignEventListenersKey, {
       configurable: true,
       value: new Map<string, ListenerRecord[]>()
     });
   }
   return withListeners[foreignEventListenersKey];
-}
-
-/**
- * Takes over the map a Proxy of `target` stored on it, merging it into the target's own, and
- * leaves the merged map there so later registrations through the Proxy go to it as well.
- */
-function adoptForeignEventListeners(
-  target: EventTarget,
-  table: ListenerTable | null
-): ListenerTable | null {
-  const foreign = foreignEventListenersFor(target, false);
-  if (foreign === undefined || foreign === table) {
-    return table;
-  }
-  // The table both share is a Map, which stays the same object as types are added.
-  const own = table === null ? null : typeTableAsMap(table);
-  if (own !== null) {
-    for (const [type, records] of foreign) {
-      const ownRecords = own.get(type);
-      if (!ownRecords) {
-        own.set(type, records);
-      }
-      for (const record of records) {
-        if (record.removed) {
-          continue;
-        }
-        if (ownRecords !== undefined) {
-          if (indexOfListener(ownRecords, record.callback, record.capture) !== -1) {
-            // A dispatch through the Proxy may hold it in a snapshot; it can no longer be
-            // removed or aborted, so it must not run either.
-            record.removed = true;
-            releaseListenerSignal(record);
-            continue;
-          }
-          ownRecords.push(record);
-          const callback = record.callback;
-          if (
-            longListenerLists.has(ownRecords) &&
-            (typeof callback === "function" || typeof callback === "object")
-          ) {
-            longListCallbacks.add(callback);
-          }
-        }
-        const registration = signalRegistrations?.get(record);
-        if (registration !== undefined) {
-          registration.list = ownRecords ?? records;
-          registration.foreignTable = own;
-        }
-      }
-    }
-  }
-  const merged = own ?? foreign;
-  (foreignTableOwners ??= new WeakMap()).set(merged, target);
-  Object.defineProperty(target, foreignEventListenersKey, { configurable: true, value: merged });
-  return merged;
 }
 
 function runListener(target: EventTarget, event: Event, record: ListenerRecord): void {
@@ -2438,8 +2439,7 @@ function deleteEmptyListenerList(
     table ??= target === undefined ? undefined : eventListenersFor(target);
     if (table && typeTableGet(table, type) === list) {
       typeTableDelete(table, type);
-      const owner = (table instanceof Map ? foreignTableOwners?.get(table) : undefined) ?? target;
-      (owner as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
+      (target as (EventTarget & { [listenerListEmptied]?(type: string): void }) | undefined)?.[
         listenerListEmptied
       ]?.(type);
     }

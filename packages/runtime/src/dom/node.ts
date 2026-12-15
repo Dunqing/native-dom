@@ -40,7 +40,13 @@ import {
 import { adoptNodeIntoDocument } from "../document-node-helpers.js";
 import { DOMException } from "../errors.js";
 import { ACTIVATION_LOCAL_NAMES, addFormNamedProperties } from "../forms.js";
-import { type Event, EventTarget } from "../events/event.js";
+import {
+  type Event,
+  EventTarget,
+  EVENT_LISTENERS,
+  type ListenerTable,
+  NODE_EVENT_TARGET
+} from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { hasActiveElements, removeActive } from "../events/active-state.js";
 import {
@@ -181,6 +187,9 @@ export class Node extends EventTarget {
   declare readonly DOCUMENT_POSITION_CONTAINED_BY: typeof Node.DOCUMENT_POSITION_CONTAINED_BY;
   declare readonly DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: typeof Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC;
 
+  // EventTarget's listener table, first as EventTarget's own field was, so a node keeps the
+  // shape the one-load change was measured on (EVENT_LISTENERS in events/event.ts).
+  [EVENT_LISTENERS]: ListenerTable | null = null;
   protected readonly [NODE_DOCUMENT]: Document;
   protected readonly [NODE_ID]: NodeId;
   #nodeName: string | null;
@@ -192,7 +201,7 @@ export class Node extends EventTarget {
   [LIFETIME_GROUP]: WrapperGroup | null = null;
 
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
-    super();
+    super(NODE_EVENT_TARGET);
     if (arguments.length === 0) {
       const window = (this as unknown as Record<symbol, unknown>)[Symbol.for("window")];
       if (!(window instanceof Window)) {
