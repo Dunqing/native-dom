@@ -1,0 +1,20 @@
+{
+  "id": "t640",
+  "title": "n8n: realmPool exit 1 (part 10) and forks load failure (part 9)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/realm-*.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/runtime"
+  ],
+  "brief": "From the user's \"Yes\" (decisions.md 2026-12-15 ~12:05 UTC) to \"Should I queue that n8n task now?\": two n8n failures from monitor benchmark run #18 on native-dom main 24de314e (monitor aac9c74).\n1. Part 10 of 12, default realmPool(): native-dom realm and realm-aa sides exit 1 while passing the same tests as every other side (2297/2331, same as native-dom forks, happy-dom, jsdom, which exit 0); no failing test named, so likely an unhandled error or a teardown error. Prime suspects (unverified): today's realm teardown changes t634's undo sweep 1211a967 (packages/vitest/src/node/realm-undo.ts) and t627's process-listener cleanup 8df1a4a3 (realm-host-handles.ts). Repro: `pnpm bench:real --suite=n8n --dom=native-dom --pool=realm --runner-arg=--shard=10/12 --runs=1 --warmup=0` in monitor-native-dom (attach Dunqing/monitor-native-dom; read its docs/harness.md; use the realm side's flag if --pool is spelled differently; release binding). Capture the error, bisect between 179e5f4e (v0.0.11) and 24de314e if needed, fix with a regression test (ideally in the leak corpus / realm tests).\n2. Part 9 of 12, project pool (forks, isolated): native-dom exits 1 with 1821/1828 (3 tests = likely one file failing to load or throwing at top level), deterministic (A/A agrees); realmPool, happy-dom, jsdom pass 1824/1831. Repro: `pnpm bench:real --suite=n8n --dom=native-dom --runner-arg=--shard=9/12 --runs=1 --warmup=0`, look for a ` FAIL <file> [ <file> ]` line. Find the cause (regression? which commit?), fix or show it is a Chromium match / test-environment quirk.\nConstraints: do NOT dispatch monitor workflows (user decision); local harness only. Do not time anything. Gate: AGENTS.md gate including release:packages:pack if a published package changes; /code-review per the worker brief; rerun both n8n parts locally on the fix. Land on main and report in the result: per-part cause, introducing commit, fix SHA. Files: packages/vitest/src/node/realm-*.ts, environment.ts, packages/runtime as the cause needs. t639 is measuring (research only): no overlap.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root. Report to the coordinator in board.json.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
