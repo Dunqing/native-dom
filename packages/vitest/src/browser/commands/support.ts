@@ -26,6 +26,19 @@ export async function afterDueTimers(): Promise<void> {
 }
 
 /**
+ * The page's turn between two key events of one keyboard() or type() call. Vitest's
+ * Playwright provider sends each keydown and keyup as an RPC of its own, and the page
+ * can run its tasks while one is in flight: a caret move's selectionchange and a timer
+ * a keydown listener set run before the keyup in about half of the presses, and after
+ * it otherwise (Chromium 158, Playwright 1.66). The provider always lets them run
+ * first, close to the keydown as in Chromium. A real 1 ms timer: the runtime queues those tasks on Node timers clamped to 1 ms,
+ * and a timer that falls due by then runs first. bits-ui's pin input reads the caret
+ * in a 10 ms timer that otherwise raced the selectionchange. Inside the action's input
+ * turn, so another action's events still can't run in between.
+ */
+export const keyEventGap = () => new Promise<void>((done) => realSetTimeout(done, 1));
+
+/**
  * An input action's place in the input queue (inputAction, inputTurn). Chromium
  * dispatches input from one queue, and Playwright sends an action's move, press and
  * release together, so the events of actions sent at once (under Promise.all) never

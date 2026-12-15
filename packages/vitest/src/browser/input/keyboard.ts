@@ -5,7 +5,7 @@
 // sequential navigation) or here (activation, implicit submission). Probed against
 // Chromium 158; see docs/design/editing.md.
 
-import { microtaskCheckpoint } from "../commands/support.js";
+import { keyEventGap, microtaskCheckpoint } from "../commands/support.js";
 import { controlKeyDefault, escapeDefault, keyboardScroll } from "./key-defaults.js";
 import { controlOrMeta, dispatchInput, userClick, userInputHook } from "./pointer.js";
 
@@ -635,12 +635,19 @@ export async function runKeyboard(
       selectAll();
       continue;
     }
+    // The page's tasks run between the key events, as between Playwright's RPCs.
     for (let i = 1; i <= repeat; i++) {
-      if (isLayoutKey(key)) await keyboard.down(key);
-      else await keyboard.insertText(key);
+      if (!isLayoutKey(key)) await keyboard.insertText(key);
+      else {
+        if (i > 1) await keyEventGap();
+        await keyboard.down(key);
+      }
     }
     if (releaseSelf) {
-      if (isLayoutKey(key)) await keyboard.up(key);
+      if (isLayoutKey(key)) {
+        await keyEventGap();
+        await keyboard.up(key);
+      }
     } else {
       pressed.add(key);
     }

@@ -75,3 +75,20 @@ test("timers already due run before an action's input", async () => {
   await userEvent.keyboard("a");
   expect(log).toEqual(["timer", "keydown@field"]);
 });
+
+test("a caret move's selectionchange and a due timer run before the keyup", async () => {
+  document.body.innerHTML = '<input id="field" value="abc">';
+  const field = document.getElementById("field") as HTMLInputElement;
+  field.focus();
+  field.setSelectionRange(3, 3);
+  await new Promise((done) => setTimeout(done, 5));
+  const log: string[] = [];
+  record(["keydown", "keyup"], log);
+  document.addEventListener("selectionchange", () => log.push("selectionchange"), {
+    signal: AbortSignal.timeout(5000)
+  });
+  field.addEventListener("keydown", () => setTimeout(() => log.push("timer"), 0), { once: true });
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(log).toEqual(["keydown@field", "timer", "selectionchange", "keyup@field"]);
+  expect(field.selectionStart).toBe(2);
+});
