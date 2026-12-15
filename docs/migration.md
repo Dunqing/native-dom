@@ -286,10 +286,10 @@ These should work, so report a failure as a bug and move the test to Chromium me
 
 ## Speed settings
 
-- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`b26febf`). Details: [README](../packages/vitest/README.md#young-generation).
+- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`251ebfe`). Details: [README](../packages/vitest/README.md#young-generation).
 - In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer. Don't turn it on for `environment: "native-dom"`, where it can load a library twice.
-- Vitest's default of one worker fewer than your CPU count can leave a core idle: on 4 vCPUs, `--maxWorkers=4` cut browser-mode wall time by 8-14%.
-- `NODE_COMPILE_CACHE` set to a persistent directory cut browser-mode CPU by about 6-7% on Node 22. On Node 22 and 24 a V8 bug can miscompile classes with many private names loaded from the cache ("Code caching" in [`docs/design/performance.md`](design/performance.md)).
+- Vitest's default of one worker fewer than your CPU count can leave a core idle: on 4 vCPUs, `--maxWorkers=4` can shorten browser-mode wall time.
+- `NODE_COMPILE_CACHE` set to a persistent directory can lower browser-mode CPU on Node 22. On Node 22 and 24 a V8 bug can miscompile classes with many private names loaded from the cache ("Code caching" in [`docs/design/performance.md`](design/performance.md)).
 - Both Vitest plugins default to [`realmPool()`](../packages/vitest/README.md#managed-forks) when the project sets no pool. Reusing workers can reduce startup time and increase [peak memory](benchmarks.md#realm-mode). The built-in `vmThreads` and `vmForks` pools have different memory policies.
 - Plain `isolate: false`: see [Reused workers](#reused-workers).
 

@@ -1,6 +1,6 @@
 # native-dom
 
-native-dom is a DOM for Vitest and Jest. It [replaces jsdom or happy-dom](docs/migration.md) and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node without launching a browser.
+native-dom is a DOM for Vitest and Jest. It can stand in for jsdom or happy-dom, with [some differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node without launching a browser.
 
 Computed styles, focus and input follow Chromium. Vitest and Jest fake timers drive CSS transitions and animations.
 

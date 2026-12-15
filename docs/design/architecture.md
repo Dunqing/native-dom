@@ -120,7 +120,7 @@ packages/vitest/src/
                        commands/), input/ (pointer, touch, drag, keyboard, caret), fetch-ahead
 packages/jest-environment/src/index.ts
 tests/compat/          WPT and happy-dom upstream expectations
-benchmarks/            real-world suite configs, known failures and baselines
+benchmarks/            setup-budget baseline and microbenchmark history
 ```
 
 The runtime's modules form no import cycle except through `index.ts`. A module imports a class it extends, and any helper it uses, from that class's module. It takes every other DOM class from `index.ts` and uses it only inside functions. So every base class loads before its subclasses. A module that must not be imported by a module it imports installs its function in it at load (a setter next to the variable) rather than importing it back. Statements that run at load time and touch classes from several element modules run in `html/legacy-reflection.ts`, which `index.ts` loads last, so each prototype keeps the order of its properties. `Document` stays one class in `dom/document.ts`: most of its methods use its private members, which can't be reached outside the class body without an accessor call on hot paths.

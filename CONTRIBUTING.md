@@ -4,18 +4,18 @@ How to build, test, benchmark and release native-dom. Coding agents also read [`
 
 ## Layout of the repository
 
-| Path                          | What it is                                                                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/native-core`        | Rust crate and N-API binding: node store, parser, serializer, selectors, Stylo, Taffy layout. Published with 8 platform packages.            |
-| `packages/runtime`            | The DOM in TypeScript: `Window`, the DOM classes, events, forms, editing, `./register`.                                                      |
-| `packages/vitest`             | Vitest environment, `nativeDom()` plugin, reset setup file, browser mode.                                                                    |
-| `packages/vitest-environment` | `vitest-environment-native-dom`, the alias Vitest loads for `environment: "native-dom"`.                                                     |
-| `packages/jest-environment`   | Jest environment.                                                                                                                            |
-| `packages/bench`              | Private: microbenchmarks, the real-world suite harness, the WPT runner, the consumer smoke test. See [its README](packages/bench/README.md). |
-| `packages/oxlint-plugin`      | Private, unpublished: Oxlint rules for test suites. See [its README](packages/oxlint-plugin/README.md).                                      |
-| `tests/compat`                | happy-dom upstream and WPT classifications and reports.                                                                                      |
-| `benchmarks`                  | Real-world budgets, known failures, suite configs and setup scripts, the setup-budget baseline, microbenchmark history.                      |
-| `docs`                        | User docs and the [design docs](docs/design/README.md).                                                                                      |
+| Path                          | What it is                                                                                                                                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/native-core`        | Rust crate and N-API binding: node store, parser, serializer, selectors, Stylo, Taffy layout. Published with 8 platform packages.                                                                                    |
+| `packages/runtime`            | The DOM in TypeScript: `Window`, the DOM classes, events, forms, editing, `./register`.                                                                                                                              |
+| `packages/vitest`             | Vitest environment, `nativeDom()` plugin, reset setup file, browser mode.                                                                                                                                            |
+| `packages/vitest-environment` | `vitest-environment-native-dom`, the alias Vitest loads for `environment: "native-dom"`.                                                                                                                             |
+| `packages/jest-environment`   | Jest environment.                                                                                                                                                                                                    |
+| `packages/bench`              | Private: microbenchmarks, the WPT and happy-dom compatibility runners, the measurement screen, the consumer smoke test. The real-world harness is in monitor-native-dom. See [its README](packages/bench/README.md). |
+| `packages/oxlint-plugin`      | Private, unpublished: Oxlint rules for test suites. See [its README](packages/oxlint-plugin/README.md).                                                                                                              |
+| `tests/compat`                | happy-dom upstream and WPT classifications and reports.                                                                                                                                                              |
+| `benchmarks`                  | The setup-budget baseline and microbenchmark history.                                                                                                                                                                |
+| `docs`                        | User docs and the [design docs](docs/design/README.md).                                                                                                                                                              |
 
 ## Setup
 
@@ -133,13 +133,13 @@ Regressions are caught in three tiers, split by what each signal needs: exact co
 
 No change lands with a performance regression. A slowdown or memory increase outside the A/A spread on the suites a change reaches blocks it until it is fixed. New features put memory first. They create their state lazily, only when a test uses it, and peak memory on the suites they reach stays within the A/A spread.
 
-The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which reads this private repository with a token and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally.
+The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier 1 doesn't run. The setup budget's scheduled runs skip themselves while `ci.yml` is off, but a manual run still runs. The real-world suites and browser-mode projects run in the public monitor-native-dom repository, which checks out this repository and keeps the packed build in its cache, so no build of native-dom is published. Its daily runs are tier 2. This repository keeps the gate, WPT, the happy-dom comparison, the screen and the microbenchmarks. Until the workflows here are on, run their commands locally.
 
 | Tier | When                       | Where                                   | Blocks                               |
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
 | 1    | every push to `main`       | `ci.yml` (`screen` job), `codspeed.yml` | a counter CHANGED past the threshold |
 | 2    | nightly                    | `setup-budget.yml`, in this repository  | nothing; alerts                      |
-| 2    | daily, 04:00 SGT           | monitor-native-dom                      | nothing; alerts                      |
+| 2    | daily, 20:00 UTC           | monitor-native-dom                      | nothing; alerts                      |
 | 3    | weekly or before a release | a quiet machine, by hand                | nothing; recalibrates the budgets    |
 
 ### Tier 1: the measurement screen
@@ -172,7 +172,7 @@ To move the baseline, change `benchmarks/setup-budget.json` in a commit of its o
 
 ### Tier 2: daily real-world runs
 
-The Benchmark workflow in monitor-native-dom runs every day at 04:00 SGT on native-dom's `main`, and by hand on any ref. It builds and packs native-dom, then runs each real-world suite and browser-mode project in a job of its own, with every DOM it supports and a second install of the same build as the A/A control. With `baseline` set, it times two native-dom refs against each other instead. A failing test, a crashed job, or a comparison outside the A/A spread shows in the run's summary and the monitor's dashboard. See its [README](https://github.com/Dunqing/monitor-native-dom#readme).
+The Benchmark workflow in monitor-native-dom runs every day at 20:00 UTC on native-dom's `main`, and by hand on any ref. It builds and packs native-dom, then runs each real-world suite and browser-mode project in a job of its own, with every DOM it supports and a second install of the same build as the A/A control. With `baseline` set, it times two native-dom refs against each other instead. A failing test, a crashed job, or a comparison outside the A/A spread shows in the run's summary and the monitor's dashboard. See its [README](https://github.com/Dunqing/monitor-native-dom#readme).
 
 ### Tier 3: by hand
 

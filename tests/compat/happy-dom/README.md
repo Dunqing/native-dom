@@ -32,6 +32,6 @@ Each failing test's status comes from `manifest.json`. It is `out-of-scope` only
 
 The default area list stays on folders that are classified. Before a change to runtime DOM APIs lands, the run must report 0 unexpected failures.
 
-`subset/` describes the smaller subset that `packages/bench/src/happy-dom-compat-subset.test.ts` runs in `pnpm -w test`, comparing native-dom with the installed happy-dom package.
+`subset/` describes the smaller subset that `packages/bench/src/happy-dom-compat-*.test.ts` (core, events, forms-style, observers and platform) run in `pnpm -w test`, comparing native-dom with the installed happy-dom package.
 
 If tests are vendored into this directory, preserve the upstream copyright and license notice.

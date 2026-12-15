@@ -77,11 +77,11 @@ Two worker-level references would keep every finished realm alive, and realm mod
 - Vitest's vm executor reads `vm.SourceTextModule#namespace` from the worker's context, so V8 creates module namespaces there, with a map V8 never ages out once optimized realm code embeds it. `installRealmNamespaces` makes V8 create a realm module's namespace in the realm first (a helper module that imports it). Drop it once Vitest or Node creates namespaces in the module's context.
 - Worker-wide native hooks: a realm's runtime doesn't replace the native core's pattern evaluator, and browser mode's command socket closes once idle instead of holding its module (and so the file's realm) for the rest of the worker.
 
-On the realm-mode prototype (923b30e, which predates `realmPool()`), wall time was 0.48-0.82x native-dom's default pool's on Preact, Umbraco.UI, VueUse and base-ui-solid, with the default's pass counts. A probe of 18 kinds of leftover state (globals, dependency module state, prototype patches, listeners, sheets, custom elements, timers, frames) saw none in the next file of the same worker.
+On the realm-mode prototype (which predates `realmPool()`), wall time was 0.48-0.82x native-dom's default pool's on Preact, Umbraco.UI, VueUse and base-ui-solid, with the default's pass counts. A probe of 18 kinds of leftover state (globals, dependency module state, prototype patches, listeners, sheets, custom elements, timers, frames) saw none in the next file of the same worker.
 
 ## The memory bar
 
-The bar: realm mode's peak PSS on each suite stays below Chromium browser mode's on the same machine, with realm mode's speed gain kept, through implementation changes only. That means no V8 flags or options, and no user configuration such as `vmMemoryLimit`. Memory is native-dom's selling point, so a mode that gives it up for speed would be the wrong trade. The hints below are V8 hints, not V8 flags: flags are process-wide settings that belong to the user.
+The bar: realm mode's peak PSS on each suite stays below Chromium browser mode's on the same machine, with realm mode's speed gain kept, through implementation changes only. That means no V8 flags or options, and no user configuration such as `vmMemoryLimit`. Low memory use is a priority for native-dom, so a mode that gives it up for speed would be the wrong trade. The hints below are V8 hints, not V8 flags: flags are process-wide settings that belong to the user.
 
 Without help, realm mode misses it by far. On the prototype, before `realmPool()`, base-ui-solid peaked at 7.2-7.6 GB against Chromium's ~3072 MB. A finished realm is garbage V8 must find, and Node never tells V8 that a vm context has gone, as Blink does when a frame goes. V8 sizes its next mark-compact from the heap left after the last one, which includes the realm still running then, so dead realms pile up to 1-3 GB per worker.
 
@@ -119,7 +119,7 @@ A returned promise that rejects after its realm's disposal goes to Node's listen
 
 ## Effect of the hints
 
-On base-ui-solid, the prototype with all five hints peaked at a median of 2614 MB of PSS over 13 runs (all at most 2834 MB), against Chromium's ~3072 MB, and Preact at 908 MB against ~1085 MB (6f5a2e0, release binding with layout, Node 22.23.5; before `realmPool()`). Without the dispose notification, base-ui-solid reached 3174-3976 MB, so the fallback alone doesn't meet the bar there. The early marking and pool release add about 0.5% wall and 1.8% CPU on base-ui-solid. The small-heap marking costs about 1-3% wall on Preact. Measurements, including later ones with `realmPool()`, are in [benchmarks](../benchmarks.md#realm-mode).
+On base-ui-solid, the prototype with all five hints peaked at a median of 2614 MB of PSS over 13 runs (all at most 2834 MB), against Chromium's ~3072 MB, and Preact at 908 MB against ~1085 MB (release binding with layout, Node 22.23.5; before `realmPool()`). Without the dispose notification, base-ui-solid reached 3174-3976 MB, so the fallback alone doesn't meet the bar there. The early marking and pool release add about 0.5% wall and 1.8% CPU on base-ui-solid. The small-heap marking costs about 1-3% wall on Preact. Measurements, including later ones with `realmPool()`, are in [benchmarks](../benchmarks.md#realm-mode).
 
 ## Known gaps
 

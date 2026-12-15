@@ -60,7 +60,7 @@ Each of these is deliberate.
 Suites moving from jsdom or happy-dom hit these most:
 
 - **`location` is unforgeable**, as Chromium's `[LegacyUnforgeable]` `window.location`. Tests that redefine, delete or `vi.stubGlobal` it throw, as they do in Chromium. On Vitest's global only `location` is non-configurable, so code can still stub `window` and `document` to run as on a server. Under the Jest environment the global is the window, so `window`, `document`, `location` and `top` are all non-configurable, as with jest-environment-jsdom. A replaced location in a reused worker broke the files after it (4683989).
-- **No `window.happyDOM`.** Chromium has none, and libraries that find one work around happy-dom bugs native-dom doesn't have. The happy-dom upstream comparison's shim adds it. `@ariakit/test` then takes native-dom for a real browser and waits 150 ms instead of 4 ms after each interaction, which makes Ariakit's suite slower ([Ariakit](migration.md#ariakit)) and causes known failures (3b35f0d).
+- **No `window.happyDOM`.** Chromium has none, and libraries that find one apply happy-dom-specific workarounds that native-dom doesn't need. The happy-dom upstream comparison's shim adds it. `@ariakit/test` then takes native-dom for a real browser and waits 150 ms instead of 4 ms after each interaction, which makes Ariakit's suite slower ([Ariakit](migration.md#ariakit)) and causes known failures (3b35f0d).
 - **`:focus-visible` ignores dispatched pointer events,** as Chromium 158 does: untrusted pointer and mouse events don't count as pointer input.
 - **Touch follows desktop Chromium.** There are no `ontouch*` handlers, and `TouchEvent` and `maxTouchPoints` are as on desktop Chromium 158.
 - **Computed styles resolve** `rem`, `calc()` and `var()`, colors read back as `rgb()`, shorthands fold, and an element outside a document has no computed style. Snapshots and `toHaveStyle()` expectations recorded under jsdom or happy-dom can differ.
@@ -92,35 +92,35 @@ The full register, with what each gap breaks and what it would take: [Stylo's Se
 
 ## Real-world suites
 
-The harness in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) runs each suite's own tests at a pinned commit and fails on any failure that its known-failure list doesn't name, so the lists are the whole set of expected native-dom failures at each pin. Counts are the native-dom entries in the catalog at `e7c98a6`, with layout off (the default) and on (`--layout`). Entries scoped to happy-dom or jsdom only are left out. Mantine's one shared pattern covers several tests.
+The harness in [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) runs each suite's own tests at a pinned commit and fails on any failure that its known-failure list doesn't name, so the lists are the whole set of expected native-dom failures at each pin. Counts are the native-dom entries in monitor-native-dom's lists at `ef6783a` (Dec 15), with layout off (the default) and on (`--layout`). Entries scoped to happy-dom or jsdom only are left out. Mantine's one shared pattern covers several tests.
 
 | Suite                |  Off |   On | Main causes                                                    |
 | -------------------- | ---: | ---: | -------------------------------------------------------------- |
 | tanstack-react-query |    0 |    0 |                                                                |
 | tanstack-solid-query |    0 |    0 |                                                                |
 | gitbutler            |    0 |    0 | (15 files that fail to load everywhere are left out)           |
+| tldraw-ui            |    0 |    4 | layout on: mocked geometry                                     |
 | tanstack-lit-query   |    1 |    1 | relies on a jsdom bug                                          |
-| tldraw-ui            |    1 |    7 | `clipboard.read` exists; layout on: mocked geometry            |
+| reka-ui-core         |    3 |   42 | `nonce` set as a property; layout on: zero geometry            |
 | radix-ui             |    5 |    4 | `inert` supported; one needs layout                            |
 | vueuse               |    5 |    5 | `Element.animate` exists; detached computed style; fake timers |
-| react-hook-form      |    6 |    6 | submit events stop at the target; one timing test              |
-| lexical              |    9 |    9 | 8 date-dependent tests that fail everywhere                    |
+| react-hook-form      |    7 |    7 | submit events stop at the target; one timing test              |
 | tiptap               |   12 |   12 | CSSOM color and `border` serialization                         |
-| mantine              |   19 |   19 | resolved computed styles, serialization                        |
+| mantine              |   20 |   20 | resolved computed styles, serialization                        |
 | directus             |   30 |   30 | `location` redefined; CSSOM colors and transforms              |
-| reka-ui-core         |   50 |   95 | jsdom's viewport; layout on: zero geometry                     |
-| mattermost           |   51 |   51 | `hasFocus()`, `navigator.platform`, resolved computed styles   |
+| mattermost           |   52 |   52 | `hasFocus()`, `navigator.platform`, resolved computed styles   |
+| element-plus         |   78 |  118 | detached computed style; frame order; layout on: zero geometry |
 | chatwoot             |   94 |   94 | 41 fail on jsdom too after the Vitest 5 move; `location`       |
 | ariakit              |   98 |   99 | `@ariakit/test` takes it for a browser; accessible names       |
 | tldraw-editor        |  104 |  104 | `location` deleted or redefined                                |
 | svelte               |  104 |  104 | `inert` reflected; CSSOM and computed values                   |
-| element-web          |  128 |  128 | `location` (81); viewport size; style serialization            |
-| element-plus         |  166 |  210 | detached computed style; frame order; zero geometry            |
+| element-web          |  129 |  129 | `location` (81); viewport size; style serialization            |
 | n8n                  |  191 |  184 | `location` (150); accessible names                             |
+| lexical              |  237 |  237 | inline style attribute order (228); 8 date-dependent tests     |
 | mui-material         |  741 |   22 | layout off: MUI treats any non-jsdom agent as laid out         |
-| nuxt-ui              | 1005 | 1006 | snapshots recorded with happy-dom's serialization              |
+| nuxt-ui              | 1151 | 1152 | snapshots recorded with happy-dom's serialization              |
 
-Most entries are Chromium-correct: the test relies on a jsdom or happy-dom behavior that Chromium 158 doesn't have, and the entry's reason says what Chromium does. The largest kinds are `location` replacement, CSSOM and computed-value serialization (nuxt-ui's snapshots alone are about 1,000), accessible names that join inline children, `inert`, and geometry: tests that need layout, or that assume jsdom's zero geometry and fail once layout is on. The rest are test or environment issues (date-dependent tests, mocks Vitest 5 rejects) and a few timing cases. A suite's `.json` file in [monitor-native-dom's known failures](https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures) gives each group's reason.
+Most entries are Chromium-correct: the test relies on a jsdom or happy-dom behavior that Chromium 158 doesn't have, and the entry's reason says what Chromium does. The largest kinds are `location` replacement, CSSOM and computed-value serialization (nuxt-ui's snapshots alone are about 1,150), accessible names that join inline children, `inert`, and geometry: tests that need layout, or that assume jsdom's zero geometry and fail once layout is on. The rest are test or environment issues (date-dependent tests, mocks Vitest 5 rejects) and a few timing cases. A suite's `.json` file in [monitor-native-dom's known failures](https://github.com/Dunqing/monitor-native-dom/tree/ef6783a/benchmarks/realworld-known-failures) gives each group's reason.
 
 ### Browser mode
 

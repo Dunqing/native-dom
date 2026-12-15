@@ -67,7 +67,7 @@ try {
 - Observer, CSS, storage, selection, range, form, and collection globals.
 - Timer and animation-frame functions bound to the created window.
 
-Node's own globals that the window doesn't replace (`fetch`, `URL`, `console`, ...) stay as they are. Some that it does replace (`Event`, `EventTarget`, `MessageEvent`, `Headers`, ...) are lazy in Node. Saving them for `unregister()` loads their module (undici, about 14 ms and 4 MB), once per process. The Vitest environment avoids that load, and `register()` keeps the plain save and restore.
+Node's own globals that the window doesn't replace (`fetch`, `URL`, `console`, ...) stay as they are. Some that it does replace (`Event`, `EventTarget`, `MessageEvent`, `Headers`, ...) are lazy in Node. Saving them for `unregister()` loads their module (undici) once per process. The Vitest environment avoids that load, and `register()` keeps the plain save and restore.
 
 `unregister()` restores values that existed before registration and removes globals that `register()` created. Called again, or without a `register()`, it changes nothing. The exception is `location`. As in Chromium, it is a non-configurable accessor (assigning it navigates), so it stays on the global and reads `undefined` until the next `register()`. `unregister()` doesn't close the window. Call `window.close()` on the window `register()` returned to stop its timers and release its native memory without waiting for garbage collection. Otherwise an interval set while registered keeps the process alive.
 

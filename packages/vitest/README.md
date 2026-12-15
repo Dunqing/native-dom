@@ -80,7 +80,7 @@ See [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/di
 
 With `pool: "forks"` or `"threads"`, `isolate: false` lets files in the same worker share modules and a window. The reset below is for these pools. With [`realmPool()`](#managed-forks), `isolate: false` reuses the process but each DOM file gets a fresh JavaScript context, modules and window. You don't need the reset there.
 
-Before sharing a window, check that the same tests pass with and without isolation over several runs. Of the suites native-dom measures, only Vuetify's browser-mode suite did, running 1.6x faster with `pool: "threads"` and the reset. List `@native-dom/vitest/reset` first, so it runs after your setup files' `afterAll` hooks:
+Before sharing a window, check that the same tests pass with and without isolation over several runs. Of the suites native-dom measures, only Vuetify's browser-mode suite did, with `pool: "threads"` and the reset. List `@native-dom/vitest/reset` first, so it runs after your setup files' `afterAll` hooks:
 
 ```ts
 export default defineConfig({
@@ -180,7 +180,7 @@ Set them before Vitest starts, since Vite can load Rolldown before your config r
 
 #### Trying managed forks without V8 map retention
 
-V8 can keep object shapes (maps) from optimized code alive across garbage collections. A map can hold a finished file's realm through its prototype. native-dom hit this on Node 26.15.0 with optimized async functions and `URL` instances. See [V8 issue 571157135](https://issues.chromium.org/issues/571157135) and the related [Jest](https://github.com/nodejs/node/issues/66490) and [Vitest with jsdom](https://github.com/vitest-dev/vitest/issues/11398) reports.
+V8 can keep object shapes (maps) from optimized code alive across garbage collections. A map can hold a finished file's realm through its prototype. native-dom hit this on Node 26.15.0 with optimized async functions and `URL` instances. See [V8 issue 571157135](https://issues.chromium.org/issues/571157135) and the related [Node.js](https://github.com/nodejs/node/issues/66490) and [Vitest with jsdom](https://github.com/vitest-dev/vitest/issues/11398) reports.
 
 The plugins keep V8's default because changing it affects all code in the worker and can slow it down. If peak memory is high and `node --v8-options` lists `--retain-maps-for-n-gc`, try one run with managed forks:
 
