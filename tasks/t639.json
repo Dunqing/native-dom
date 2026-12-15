@@ -8,11 +8,12 @@
   "brief": "Goal: measure whether t634's realm undo sweep lowers retained realms, memory or time. native-dom main has t634's undo sweep at 1211a967 (parent = before). Measure locally with monitor-native-dom's harness (attach Dunqing/monitor-native-dom; read docs/harness.md). Do NOT dispatch monitor workflows (user decision, 2026-12-15 ~09:15 UTC). Sides: native-dom 1211a967^ vs 1211a967 (and current main if it differs only by unrelated commits), default realmPool() with no user options. Suites: element-web, n8n, directus (Preact if time allows). Per side: wall, CPU, peak PSS, NATIVE_DOM_REALM_LEAK warning counts, worker retirements if visible, pass counts. 2 interleaved rounds plus an A/A; nothing else running in the container while timing (no gate, no build); separate target dirs per side (AGENTS.md gotcha: shared CARGO_TARGET_DIR can give a stale binding; confirm release bindings by md5 and a symbol). Also check t634's reported flake (2 leak warnings instead of 1, about 1 in 9 runs of packages/vitest realm tests under load): run the realm tests 20 times and report. No code change unless a regression shows; then write status blocked with the plan. Result: a table with the commits, and whether the sweep lowers retained realms/memory/time. Files: research only (research/t639/ on wip/perf-2-t639). Use results/t634-a1.json and t627-a1.json for context. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root. Report to the coordinator in board.json.",
   "model": "opus",
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYH5zWXGgtWKyFEsyi",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "finding": "negative"
 }

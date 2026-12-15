@@ -1,0 +1,23 @@
+{
+  "id": "t647",
+  "title": "Revert the realm undo sweep (keep leak tests)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/realm-undo.ts",
+    "packages/vitest/src/node/realm-host-handles.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/vitest realm tests",
+    "docs/design/realm-mode.md",
+    "docs/diagnostics.md"
+  ],
+  "brief": "From the user's \"Yes\" (decisions.md 2026-12-15 ~13:15 UTC) to \"Should I queue a task to revert the undo sweep, keep the leak tests, and retarget t644?\".\nRevert t634's undo sweep from 1211a967 on current main (git fetch first): packages/vitest/src/node/realm-undo.ts and its wiring in packages/vitest/src/node/environment.ts / realm-host-handles.ts, and the text in docs/design/realm-mode.md and docs/diagnostics.md about the sweep, including the exit/beforeExit behavior note. KEEP t627's process-listener cleanup (8df1a4a3) and the AbortSignal.any / kDependantSignals fix from 179e5f4. KEEP t634's leak corpus test (realm-leak-corpus.test.ts), adjusted: realms of each pattern must be collectable after the worker retires (or document per pattern which leak until retirement, a leak warning being expected), without the sweep.\nWhy (t639, results/t639-a1.json, research/t639 on wip/perf-2-t639): the sweep lowers no retained realms, memory or time (directus/element-web/n8n within A/A; worker retirement frees most realms); it adds per-file work; it introduced the realm test flake (realm*.test.ts 0/40 on 005b021 vs 9/40 on 1211a96 under 4x concurrency; collect fixture 'warns once about a finished realm that stays in memory' gets 2 warnings); it silently changes user code's side effects (incl. dropping exit/beforeExit listeners); and the user's rule is that native-dom doesn't absorb user-side leaks (the detector reports them instead: t644).\nVerify the flake is gone: realm*.test.ts 40 runs under 4x concurrency (t639's loop in research/t639 on wip/perf-2-t639) must be 0/40, like 005b021.\nRecord the decision and reason in docs/design/realm-mode.md (measured no gain: t639; the flake; native-dom doesn't absorb user-side leaks; the detector reports them instead: t644).\nGate: AGENTS.md gate including pnpm -w release:packages:pack and the native-core steps if those paths change. Then /code-review at medium effort per the worker brief, no must-fix left. Land on main; report \"t647 landed <sha>\".\nCoordination: t640 works in the same files; it was told to stop touching realm-undo.ts and to rebase after t647. t646 avoids these files. Do NOT dispatch monitor-native-dom workflows.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root. Report to the coordinator in board.json.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
