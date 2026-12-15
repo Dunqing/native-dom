@@ -6,7 +6,7 @@ Measured on native-dom `9e78c72` (release binding), monitor-native-dom `617f1c8`
 
 **Negative on this hardware.** Setting `RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1` (L), or 2/2 (M), changes neither wall time, CPU nor peak PSS beyond the A/A spread on any suite, pool or DOM. No native-dom change is proposed.
 
-The only plausible way the user's observation holds is on a machine with many more cores than workers: every pool below is sized by `available_parallelism`. Batch 3 tests that by forcing 16-thread pools on 4 CPUs; see [Many-core simulation](#many-core-simulation).
+The only plausible way the user's observation holds is on a machine with many more cores than workers: every pool below is sized by `available_parallelism`. The user saw the gain on a 16-core Mac. Forcing 16-thread pools on 4 CPUs ([Many-core simulation](#many-core-simulation)) adds about 130 MB to element-web's main process and no CPU; the rest needs real cores, so [How to confirm on the Mac](#how-to-confirm-on-the-mac) gives the runs to make there.
 
 ## Measurements
 
@@ -38,7 +38,7 @@ Two interleaved rounds per config. Config letters: D default, A a second default
 
 Pass counts are equal within each suite across configs: directus 118867 passed / 7 failed (the same 7 in every config), element-web 8323 / 1 accepted, Preact 1486 / 0, Vuetify 1456 / 35. Directus's tree peak PSS is bimodal (about 2.2 GB or 3.2 GB) in every config, the A/A pair included, so single-run PSS differences there mean nothing.
 
-Raw harness reports and thread samples: `data/b1.tgz`, `data/b2.tgz` (and `data/b3.tgz` once batch 3 finishes). Scripts: `scripts/` (`matrix.sh` drives the runs, `threads-sampler.mjs` samples every descendant process's threads and PSS every 250 ms, `table.py` builds the table above).
+Raw harness reports and thread samples: `data/b1.tgz`, `data/b2.tgz`, `data/b3.tgz`. Scripts: `scripts/` (`matrix.sh` drives the runs, `threads-sampler.mjs` samples every descendant process's threads and PSS every 250 ms, `table.py` builds the table above).
 
 ## Thread inventory
 
@@ -66,17 +66,51 @@ Vitest runs `min(maxWorkers, cores)` workers; realmPool caps at 4. Rolldown's an
 
 ## Many-core simulation
 
-Batch 3 forces 16-thread pools (`RAYON_NUM_THREADS=16 TOKIO_WORKER_THREADS=16`, H) against the default on element-web (threads pool, where workers share Rolldown's process) and directus (realmPool). Results are pending.
+Batch 3 forces 16-thread pools (`RAYON_NUM_THREADS=16 TOKIO_WORKER_THREADS=16`, H), the sizes a 16-core Mac gets by default, against the default (4 here). Two interleaved rounds. The container was slower during this batch than batch 1 (directus D 249-265 s against 172-186 s), so compare only within this table.
 
-## Options considered for native-dom
+| config | wall s | tree CPU s | peak PSS MB | main-process PSS MB | main-process threads |
+|---|---|---|---|---|---|
+| directus-nd-default-D | 249, 265 | 761, 814 | 2826, 2506 | 630, 599 | 22 |
+| directus-nd-default-H | 250, 254 | 764, 776 | 3094, 3146 | 617, 616 | 34 |
+| element-web-nd-default-D | 543, 542 | 1597, 1592 | 2154, 2051 | 2083, 1992 | 30-31 |
+| element-web-nd-default-H | 532, 572 | 1553, 1672 | 2272, 2189 | 2222, 2123 | 64-65 |
 
-- **Set thread limits internally** (zero-config): native-dom can't size Rolldown's pools, which are created in Vitest's main process before native-dom's code runs; setting `TOKIO_WORKER_THREADS` inside a worker would only affect canvas's runtime, whose threads measured at 0 CPU and ~0 MB. No gain to land.
-- **Size pools by `maxWorkers`**: same reach problem, and no measured cost to remove.
+- **Wall and CPU:** no change. Rolldown's threads used 2.1 CPU-s in H against 2.0 in D on element-web, and canvas's 64 `tokio-rt-worker` threads used 0.
+- **Memory:** element-web's main process (where its `threads`-pool workers live) is about 130 MB larger with 16-thread pools, in both rounds. That's under the harness's documented noise of about 350 MB but consistent in direction. Directus's main process doesn't change. Its tree peak moves with the bimodal worker peak seen in the batch 1 A/A pair, not with the thread count.
 
-## Upstream proposals (not filed)
+So thread count alone costs a little memory, and only where test workers share a process with the pools. It costs no measurable time here.
 
-None are justified by these numbers on 4 CPUs. If batch 3 or a many-core run shows a cost, the candidates, in order of reach:
+## What a 4-CPU Linux container can't reproduce
 
-1. **napi-rs** (`napi-rs/napi-rs`, `crates/napi/src/bindgen_runtime/module_register.rs`, `crates/napi/src/tokio_runtime.rs`): start the default tokio runtime lazily on first use instead of at module registration, and don't shut it down and rebuild it per worker env. Every `tokio_rt` addon that never runs async work (canvas in a test) would then spawn no threads.
-2. **Rolldown** (`rolldown/rolldown`, `crates/rolldown_binding/src/lib.rs`, `runtime.rs`): build the tokio runtime lazily on the first bundle call, so processes that only use `rolldown/utils` sync APIs (Vite's `transformWithOxc`) create no workers.
-3. **@napi-rs/canvas**: drop `tokio_rt` if its async APIs can use libuv's pool, or rely on (1).
+- **Real core count.** Forcing 16 threads onto 4 CPUs adds threads but not cores. On a 16-core Mac Vitest runs `cores - 1` = 15 workers in run mode (`Math.max(count - 1, 1)` in Vitest 5.1.2; realmPool caps that at 4 unless `maxWorkers` is set), so up to 15 test workers compete with Rolldown's 16 tokio and 16 Rayon threads for 16 cores. Rayon workers spin briefly before sleeping, so a parallel Rolldown phase (Vite's dependency optimizer in browser mode, config bundling, or a `build` in global setup) can take cores from busy test workers. Here those phases are short and the pools barely run.
+- **Apple Silicon core types.** A 16-core M-series chip mixes performance and efficiency cores. Extra runnable threads can push test workers onto E-cores.
+- **Allocator.** Rolldown uses mimalloc on both platforms, but the rest of the process uses macOS's magazine malloc instead of glibc arenas, so `MALLOC_ARENA_MAX` has no macOS equivalent. macOS also reports memory as footprint (dirty plus compressed), not PSS, so idle thread stacks and purged mimalloc pages may count differently.
+
+### How to confirm on the Mac
+
+In monitor-native-dom, against the same native-dom build, alternate default and limited runs:
+
+```sh
+pnpm bench:real:raw --suite=element-web --dom=native-dom --runs=3 --warmup=1 --json
+pnpm bench:real:raw --suite=element-web --dom=native-dom --runs=3 --warmup=1 --json --env=RAYON_NUM_THREADS=1 --env=TOKIO_WORKER_THREADS=1
+# attribute the gain: Rolldown's tokio only, Rayon only, canvas's runtime only
+pnpm bench:real:raw --suite=element-web --dom=native-dom --runs=3 --warmup=1 --json --env=ROLLDOWN_WORKER_THREADS=1
+pnpm bench:real:raw --suite=element-web --dom=native-dom --runs=3 --warmup=1 --json --env=RAYON_NUM_THREADS=1
+```
+
+Repeat with `--suite=directus` (forks-based realmPool) and with `bench:browser --project=vuetify --mode=native-dom`. If the harness can't sample memory on macOS, wrap a single Vitest run in `/usr/bin/time -l` and compare "maximum resident set size" and "peak memory footprint". `ROLLDOWN_WORKER_THREADS` limits only Rolldown's runtime, `TOKIO_WORKER_THREADS` also limits napi-rs's default runtime (canvas), and `RAYON_NUM_THREADS` limits only Rayon, so the four runs show which pool matters.
+
+## Fix options, ranked
+
+1. **Upstream Rolldown: size Rayon by need, not cores, when used as a transformer** (`rolldown/rolldown`, `crates/rolldown_binding/src/lib.rs` and `runtime.rs`). Build the tokio runtime lazily on the first bundle call, and build Rayon's pool on first use with a cap that `ROLLDOWN_WORKER_THREADS` also governs. Vite's `transformWithOxc` and Vitest's transforms never need the pools, so a Vitest main process would carry none, and Vite builds keep full parallelism. This is the only option that reaches the process the threads actually live in. Gain: about 130 MB in element-web's main process at 16 threads (batch 3); time unmeasured on real cores.
+2. **Upstream napi-rs: start the default tokio runtime lazily** (`napi-rs/napi-rs`, `crates/napi/src/bindgen_runtime/module_register.rs` `start_async_runtime` call in module registration, and `thread_cleanup`). Start it on the first `spawn`/`block_on`, and keep it across worker envs instead of shutting it down when one env's count reaches 0. Every `tokio_rt` addon that a test merely loads (`@napi-rs/canvas` here) would then spawn no threads, and `threads`-pool runs would stop creating 16 new threads per worker. Gain here: 0 CPU and ~0 MB, so this one is about thread count, not measured cost.
+3. **native-dom sets thread counts for its workers internally** (zero-config). realmPool could put `TOKIO_WORKER_THREADS=1` in the forked workers' env, which caps canvas's runtime in each worker. It can't reach Rolldown's pools: Vite loads Rolldown, and its `module_init` builds the tokio runtime before native-dom's plugin runs, and Rayon's pool may already exist from bundling the config. The part it can reach measured 0 CPU and ~0 MB, so there is nothing to land.
+
+Not proposed: a user-facing option (decisions.md 2026-12-11 ~14:05), and `MALLOC_ARENA_MAX`, which doesn't govern mimalloc and has no macOS counterpart.
+
+## Upstream plan (needs the user's confirmation; nothing filed)
+
+Hold until the Mac runs above show which pool carries the gain. Then, for the pool that does:
+
+- **Rolldown issue**, title: "Create the tokio and Rayon pools lazily so transform-only processes (Vitest) don't carry them". Body: the binding builds a tokio runtime with one worker per core in `module_init`, and the Rayon global pool is sized by cores. In a Vitest run Rolldown only transforms in the main process, yet on a 16-core machine it carries 16 tokio and 16 Rayon threads beside 15 test workers. Measured on element-web (Vitest `threads` pool): 16-thread pools add about 130 MB to the main process and no CPU; `RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1` <Mac wall/memory numbers>. Proposal: build the runtime on the first bundle call, and cap Rayon through the same setting.
+- **napi-rs issue**, title: "Start the default tokio runtime on first use instead of at module registration". Body: `start_async_runtime` runs for every env that registers a `tokio_rt` module, and `thread_cleanup` shuts the runtime down when an env's count reaches 0, so each Node worker thread that loads such an addon spawns `available_parallelism` new threads even if it never runs async work. Under Vitest's `threads` pool with `@napi-rs/canvas`, element-web created 16 runtime threads over a run on 4 CPUs (64 at 16 threads) with 0 CPU used.
