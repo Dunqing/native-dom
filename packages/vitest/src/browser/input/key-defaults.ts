@@ -5,6 +5,8 @@
 // Chromium's events: input and change (a number field fires a cancelable beforeinput
 // first), search for Escape.
 
+import { dispatchInput, userClick } from "./pointer.js";
+
 const w = globalThis as any;
 const HTML = "http://www.w3.org/1999/xhtml";
 
@@ -18,7 +20,7 @@ function inputOfType(element: Element, type: string): element is HTMLInputElemen
 
 function fire(target: Element, type: "input" | "change" | "search"): void {
   // input is composed; change and search are not.
-  target.dispatchEvent(new w.Event(type, { bubbles: true, composed: type === "input" }));
+  dispatchInput(target, new w.Event(type, { bubbles: true, composed: type === "input" }));
 }
 
 function rtl(element: Element): boolean {
@@ -89,7 +91,7 @@ function stepRadioGroup(radio: HTMLInputElement, key: string): void {
     const next = group[(at + (forward ? step : group.length - step)) % group.length]!;
     if (!next.disabled) {
       next.focus();
-      next.click();
+      userClick(next);
       return;
     }
   }
@@ -175,7 +177,7 @@ function stepNumber(input: HTMLInputElement, up: boolean): void {
     inputType: "insertText",
     data: next
   });
-  if (!input.dispatchEvent(beforeInput)) return;
+  if (!dispatchInput(input, beforeInput)) return;
   input.value = next;
   fire(input, "input");
   fire(input, "change");

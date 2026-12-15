@@ -1311,8 +1311,9 @@ export class Window extends EventTarget {
 
   /**
    * Wheel input from automation (the browser-mode shim): fires `wheel` at `target` and,
-   * unless it is cancelled, scrolls the way Chromium does for a trusted wheel event.
-   * Events from `dispatchEvent` are untrusted and do not scroll, as in browsers.
+   * unless it is cancelled, scrolls the way Chromium does for the user's wheel: the event
+   * is trusted, as Chromium's is. Events from `dispatchEvent` are untrusted and do not
+   * scroll, as in browsers.
    */
   [USER_WHEEL_SYMBOL](target: Element, init: RuntimeWheelEventInit = {}): boolean {
     const event = new WheelEvent("wheel", {
@@ -1322,7 +1323,7 @@ export class Window extends EventTarget {
       view: this,
       ...init
     });
-    const allowed = target.dispatchEvent(event);
+    const allowed = target.dispatchEvent(trustedEvent(event));
     if (allowed && nativeScrolling(target)) {
       scrollForWheel(target, event.deltaX, event.deltaY, event.deltaMode);
     }
@@ -1331,16 +1332,18 @@ export class Window extends EventTarget {
 
   /**
    * Input events from automation that stands for the browser's own input (the browser-mode
-   * package's CDP `Input` domain): dispatches `event`, which must not have been dispatched
-   * yet, at `target` as trusted, as Chromium dispatches the input CDP injects.
+   * package's actions and its CDP `Input` domain): dispatches `event`, which must not have
+   * been dispatched yet, at `target` as trusted, as Chromium dispatches Playwright's and
+   * CDP's input.
    */
   [USER_EVENT_SYMBOL](target: EventTarget, event: Event): boolean {
     return target.dispatchEvent(trustedEvent(event));
   }
 
   /**
-   * Key and pointer-press input from automation (the browser-mode shim), which dispatches
-   * untrusted events but stands for the user's input, for the :focus-visible heuristics:
+   * Key and pointer-press input from automation (the browser-mode shim), which stands for
+   * the user's input (its events go through the user-event hook), for the :focus-visible
+   * heuristics:
    * a keydown (before dispatching it), a Tab focus move (after it), and a primary press
    * whose mousedown wasn't cancelled, which focuses `focus` (the pressed focusable area,
    * or none to blur) as Chromium's press does. Also the user's Escape keydowns (close

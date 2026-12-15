@@ -199,28 +199,32 @@ function inDisabledControl(target: Element): boolean {
   );
 }
 
-// While CDP's Input domain dispatches (commands/cdp.ts), events go through the runtime's
-// user-event hook, which dispatches them as trusted, as Chromium dispatches the input CDP
-// injects. The provider's own actions stay untrusted (input reaches the page's
-// focus-visible and light-dismiss logic through userInputHook() instead).
-let trustedDispatch: ((target: EventTarget, event: Event) => boolean) | null = null;
+// The provider's actions and CDP's Input domain (commands/cdp.ts) stand for the user's
+// input, which Chromium dispatches as trusted: their events go through the runtime's
+// user-event hook, which dispatches them with isTrusted true. Page code can't reach the
+// hook's trust: its own new Event(), dispatchEvent() and click() stay untrusted.
+const userEvent = Symbol.for("nativeDom.userEvent");
 
-/** Runs `input` with its events dispatched as trusted, where the runtime allows it. */
-export function asTrustedInput<T>(input: () => T): T {
+/** Dispatches `event` at `target` as the user's input: trusted, where the runtime allows it. */
+export function dispatchInput(target: EventTarget, event: Event): boolean {
   const ndWindow = w.document?._associatedWindow;
-  const hook = ndWindow?.[Symbol.for("nativeDom.userEvent")];
-  const previous = trustedDispatch;
-  trustedDispatch = typeof hook === "function" ? hook.bind(ndWindow) : null;
-  try {
-    return input();
-  } finally {
-    trustedDispatch = previous;
-  }
+  const hook = ndWindow?.[userEvent];
+  return typeof hook === "function"
+    ? hook.call(ndWindow, target, event)
+    : target.dispatchEvent(event);
 }
 
-/** Dispatches `event` at `target`, trusted inside asTrustedInput(). */
-export function dispatchInput(target: EventTarget, event: Event): boolean {
-  return trustedDispatch ? trustedDispatch(target, event) : target.dispatchEvent(event);
+/**
+ * The click a key's default action fires (Enter or Space on a button, an arrow key's
+ * radio): trusted, as Chromium's simulated click from the user's key is, and, like
+ * click(), not fired at a disabled form control.
+ */
+export function userClick(target: Element): void {
+  if (target.matches(":disabled")) return;
+  dispatchInput(
+    target,
+    new w.PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
+  );
 }
 
 function fire(
@@ -399,9 +403,9 @@ const FOCUSABLE =
   "input,select,textarea,button,a[href],area[href],iframe,[tabindex],[contenteditable]:not([contenteditable=false]),summary";
 
 /**
- * native-dom's user-input hook: the shim's events are untrusted, but they stand for the
- * user's input, which Chromium's :focus-visible heuristics, close requests (Escape) and
- * popover light dismiss follow.
+ * native-dom's user-input hook: the shim reports the user's input it stands for, which
+ * Chromium's :focus-visible heuristics, close requests (Escape) and popover light dismiss
+ * follow, and runs the default actions of keys and presses.
  */
 export function userInputHook(
   document = w.document

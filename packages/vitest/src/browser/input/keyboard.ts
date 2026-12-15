@@ -7,7 +7,7 @@
 
 import { microtaskCheckpoint, nextTask } from "../commands/support.js";
 import { controlKeyDefault, escapeDefault } from "./key-defaults.js";
-import { controlOrMeta, userInputHook } from "./pointer.js";
+import { controlOrMeta, dispatchInput, userClick, userInputHook } from "./pointer.js";
 
 // nextTask uses Node's own setImmediate, taken when the eagerly loaded support.ts loads, before a
 // test's fake timers can replace it: this module loads on a file's first keyboard action.
@@ -284,7 +284,7 @@ function implicitSubmission(input: Element): void {
       (isHtml(control, "input") && ["submit", "image"].includes((control as any).type))
   );
   if (submitter) {
-    if (!(submitter as any).disabled) (submitter as HTMLElement).click();
+    if (!(submitter as any).disabled) userClick(submitter);
     return;
   }
   const blocking = controls.filter(
@@ -365,7 +365,7 @@ export class Keyboard {
       "keydown",
       this.#init(description, description.keyCodeWithoutLocation, repeat)
     );
-    if (!target.dispatchEvent(keydown)) return;
+    if (!dispatchInput(target, keydown)) return;
     // Chromium's microtask checkpoint before the default action (docs/design/editing.md).
     await microtaskCheckpoint();
     // Space activates with modifiers held too (Chromium 158: Shift, Control, Alt, Meta).
@@ -386,7 +386,7 @@ export class Keyboard {
       ...this.#init(description, charCode, repeat),
       charCode
     });
-    if (!pressTarget.dispatchEvent(keypress)) return;
+    if (!dispatchInput(pressTarget, keypress)) return;
     this.#keypressDefault(text, deepActiveElement());
   }
 
@@ -404,10 +404,10 @@ export class Keyboard {
     // Space activates a button, checkbox or radio button on release.
     const armed = description.key === " " ? this.#spaceActive : null;
     if (description.key === " ") this.#spaceActive = null;
-    if (!target.dispatchEvent(keyup)) return;
+    if (!dispatchInput(target, keyup)) return;
     // The keyup's default action ends :active before the click (a cancelled keyup keeps it).
     if (description.key === " ") userInputHook()?.({ type: "keyActive", target, active: false });
-    if (armed === target) (target as HTMLElement).click();
+    if (armed === target) userClick(target);
   }
 
   /** Playwright's keyboard.insertText: an insertText edit with no key events. */
@@ -472,7 +472,7 @@ export class Keyboard {
       (isHtml(target, "a") || isHtml(target, "area")) &&
       target.hasAttribute("href")
     ) {
-      (target as HTMLElement).click();
+      userClick(target);
       return true;
     }
     return false;
@@ -486,7 +486,7 @@ export class Keyboard {
         if (isButtonLike(target)) {
           // Enter on a checkbox or radio submits its form, as from a text field.
           if (["checkbox", "radio"].includes((target as any).type)) implicitSubmission(target);
-          else (target as HTMLElement).click();
+          else userClick(target);
           return;
         }
         // An input's Enter fires beforeinput (insertLineBreak), then submits the form.
@@ -496,7 +496,7 @@ export class Keyboard {
         return;
       }
       if (isHtml(target, "button") || isHtml(target, "summary")) {
-        (target as HTMLElement).click();
+        userClick(target);
         return;
       }
       if (isEditable(target)) {

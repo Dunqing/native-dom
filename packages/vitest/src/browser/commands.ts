@@ -9,7 +9,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { inject } from "vitest";
 import { resetCaret } from "./input/caret.js";
-import { moveTo, resetPointer } from "./input/pointer.js";
+import { dispatchInput, moveTo, resetPointer } from "./input/pointer.js";
 import { actionable, pointAt, retarget } from "./commands/actionability.js";
 import { clickAction } from "./commands/click.js";
 import { fill } from "./commands/fill.js";
@@ -177,7 +177,8 @@ const builtins: Record<string, Handler> = {
       return;
     }
     for (let i = 0; i < times; i++) {
-      el.dispatchEvent(
+      dispatchInput(
+        el,
         new (globalThis as any).WheelEvent("wheel", {
           bubbles: true,
           cancelable: true,
