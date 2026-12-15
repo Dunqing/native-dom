@@ -16,5 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "Landed b72e402; its WPT follow-up question (NodeList-static-length-getter-tampered-* timing out on dom/nodes) is open for the user, see progress.md; not t657's work."
 }
