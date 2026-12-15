@@ -1801,3 +1801,23 @@ fn relayout_follows_the_attributes_layout_reads() {
         assert_eq!(doc.rect(id), fresh.rect(id), "{id}");
     }
 }
+
+#[test]
+fn a_space_before_an_out_of_flow_box_hangs_at_the_line_end() {
+    // Chromium leaves the space out of the shrink-to-fit width and puts the absolutely
+    // positioned box's static position before it (bits-ui's popover content, whose arrow
+    // follows the close button and a space).
+    let ib = "<span style='display:inline-block; width:40px; height:10px'></span>";
+    let abs = "<span id=a style='position:absolute; width:5px; height:5px'></span>";
+    let doc = layout(
+        &format!("<div id=c style='position:absolute'>{ib} {abs}</div>"),
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("c").2, 40.0);
+    assert_eq!(doc.rect("a").0, 40.0);
+    let doc = layout(
+        &format!("<div id=c style='width:200px; text-align:right'>{ib} {abs}</div>"),
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("a").0, 200.0);
+}

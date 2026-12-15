@@ -558,10 +558,11 @@ fn max_line_width(atoms: &[Atom], measured: &[Measured], lines: &[LineRange]) ->
 /// The width of `line` with leading and trailing collapsible spaces removed.
 fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
     let slice = &atoms[line.start..line.end];
+    let placed = &measured[line.start..line.end];
     let mut pen = Pen::default();
     let mut has_content = false;
     for (k, atom) in slice.iter().enumerate() {
-        if hangs(slice, k, has_content) {
+        if hangs(slice, placed, k, has_content) {
             continue;
         }
         if counts_as_content(atom, &measured[line.start + k]) {
@@ -630,7 +631,7 @@ fn place_line(
     let mut has_content = false;
     for (k, atom) in slice.iter().enumerate() {
         xs[k] = pen.position();
-        if hangs(slice, k, has_content) {
+        if hangs(slice, measured, k, has_content) {
             continue;
         }
         if counts_as_content(atom, &measured[k]) {
@@ -728,7 +729,7 @@ pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> P
         );
         let mut has_content = false;
         for (k, atom) in slice.iter().enumerate() {
-            hanging[line.start + k] = hangs(slice, k, has_content);
+            hanging[line.start + k] = hangs(slice, placed, k, has_content);
             if !hanging[line.start + k] && counts_as_content(atom, &placed[k]) {
                 has_content = true;
             }
@@ -744,10 +745,10 @@ pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> P
 }
 
 /// Whether the atom at `k` is a collapsible space that vanishes: at the start of the line
-/// (before any content) or at its end.
-fn hangs(slice: &[Atom], k: usize, has_content: bool) -> bool {
+/// (before any content) or at its end. `measured` is the line's slice of measurements.
+fn hangs(slice: &[Atom], measured: &[Measured], k: usize, has_content: bool) -> bool {
     slice[k].kind == (AtomKind::Space { collapsible: true })
-        && (!has_content || trailing_space(slice, k))
+        && (!has_content || trailing_space(slice, measured, k))
 }
 
 fn counts_as_content(atom: &Atom, m: &Measured) -> bool {
@@ -758,18 +759,22 @@ fn counts_as_content(atom: &Atom, m: &Measured) -> bool {
     }
 }
 
-/// Whether the collapsible space at `k` is followed only by span edges and collapsible
-/// spaces up to the end of the line.
-fn trailing_space(slice: &[Atom], k: usize) -> bool {
-    slice[k + 1..].iter().all(|a| {
-        matches!(
-            a.kind,
+/// Whether the collapsible space at `k` is followed only by span edges, collapsible spaces
+/// and out-of-flow boxes up to the end of the line. An absolutely positioned box takes no
+/// room on the line, so `a <b>x</b> <span style="position: absolute">` hangs the space
+/// before the span, and a shrink-to-fit width leaves it out, as in Chromium.
+fn trailing_space(slice: &[Atom], measured: &[Measured], k: usize) -> bool {
+    slice[k + 1..]
+        .iter()
+        .zip(&measured[k + 1..])
+        .all(|(a, m)| match a.kind {
             AtomKind::SpanStart
-                | AtomKind::SpanEnd
-                | AtomKind::Break
-                | AtomKind::Space { collapsible: true }
-        )
-    })
+            | AtomKind::SpanEnd
+            | AtomKind::Break
+            | AtomKind::Space { collapsible: true } => true,
+            AtomKind::Atomic => m.out_of_flow,
+            _ => false,
+        })
 }
 
 #[derive(Clone, Copy)]
