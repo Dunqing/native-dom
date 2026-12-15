@@ -1,0 +1,12 @@
+lexical [native-dom] own cost profile: workers=692 workerCpu=482.34s envSetupCpu=91.57s domCpu=32.59s domSelfCpu=24.83s domInEnvSetup=13.24s
+lexical [native-dom] own cost profile: workers=692 workerCpu=476.19s envSetupCpu=91.55s domCpu=30.81s domSelfCpu=22.93s domInEnvSetup=13.35s
+mui-material [native-dom] own cost profile: workers=192 workerCpu=215.12s envSetupCpu=32.49s domCpu=23.61s domSelfCpu=18.26s domInEnvSetup=9.13s
+mui-material [native-dom] own cost profile: workers=192 workerCpu=212.40s envSetupCpu=32.41s domCpu=23.47s domSelfCpu=18.14s domInEnvSetup=9.08s
+element-plus [native-dom] own cost profile: workers=171 workerCpu=202.41s envSetupCpu=31.07s domCpu=17.11s domSelfCpu=16.57s domInEnvSetup=7.98s
+element-plus [native-dom] own cost profile: workers=171 workerCpu=203.51s envSetupCpu=31.75s domCpu=15.19s domSelfCpu=14.70s domInEnvSetup=8.69s
+vueuse [native-dom] own cost profile: workers=131 workerCpu=68.90s envSetupCpu=21.87s domCpu=707ms domSelfCpu=493ms domInEnvSetup=5.84s
+vueuse [native-dom] own cost profile: workers=131 workerCpu=68.88s envSetupCpu=21.34s domCpu=753ms domSelfCpu=533ms domInEnvSetup=5.76s
+tldraw-editor [native-dom] own cost profile: workers=63 workerCpu=36.99s envSetupCpu=12.21s domCpu=1.39s domSelfCpu=715ms domInEnvSetup=2.85s
+tldraw-editor [native-dom] own cost profile: workers=62 workerCpu=37.38s envSetupCpu=12.90s domCpu=1.35s domSelfCpu=706ms domInEnvSetup=3.09s
+mantine [native-dom] own cost profile: workers=25 workerCpu=361.74s envSetupCpu=0ms domCpu=42.35s domSelfCpu=33.58s domInEnvSetup=0ms envCpu=10.58s
+mantine [native-dom] own cost profile: workers=23 workerCpu=315.07s envSetupCpu=0ms domCpu=36.21s domSelfCpu=29.03s domInEnvSetup=0ms envCpu=9.36s

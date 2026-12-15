@@ -398,6 +398,24 @@ export class Node extends EventTarget {
     return id === null ? null : document._wrap(id);
   }
 
+  /**
+   * A copy of the children, in order: what `[...childNodes]` gives without making the live
+   * `childNodes` list. A list is a Proxy with a WeakMap entry (see performance.md), and
+   * React sets `textContent` on every new element that has text, so with a MutationObserver
+   * around, replacing children made one for each such element only to copy no children.
+   */
+  _childArray(): Node[] {
+    flushPendingElementInit(this);
+    const document = this[NODE_DOCUMENT];
+    const ids =
+      document._links.childIds(this[NODE_ID]) ?? document._native.childNodes(this[NODE_ID]);
+    const children: Node[] = new Array(ids.length);
+    for (let i = 0; i < ids.length; i++) {
+      children[i] = document._wrap(ids[i]!);
+    }
+    return children;
+  }
+
   /** The id of this node's parent, or null, without making its wrapper. */
   _parentId(): NodeId | null {
     const id = this[NODE_DOCUMENT]._links.read(this[NODE_ID], LINK_PARENT);
@@ -1263,7 +1281,7 @@ export class Node extends EventTarget {
     if (node) {
       node = this.#adoptForMutation(node);
     }
-    const removedNodes = Array.from(this.childNodes);
+    const removedNodes = this._childArray();
     for (const child of removedNodes) {
       this._removeChild(child, true);
     }

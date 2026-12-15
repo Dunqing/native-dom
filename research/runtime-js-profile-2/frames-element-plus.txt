@@ -1,0 +1,170 @@
+profiles 174, worker cpu (non-idle) 340034 ms, runtime own 16870, runtime self 16381
+runtime own in env setup 7062 ms
+
+## runtime own time in env setup by function (total 7062 ms)
+   3325 ms  47.1%  loadRuntime @native-dom/runtime/dist/code-cache-loader.js:1
+    765 ms  10.8%  (anon) @native-dom/runtime/dist/index.script.js:1
+    546 ms   7.7%  platformBinary @native-dom/runtime/dist/index.script.js:1281
+    293 ms   4.1%  (anon) @native-dom/runtime/dist/code-cache-loader.js:1
+    244 ms   3.5%  Window @native-dom/runtime/dist/index.script.js:41984
+    222 ms   3.1%  S @native-dom/runtime/dist/code-cache-loader.js:1
+    207 ms   2.9%  defineStyleAttributes @native-dom/runtime/dist/index.script.js:2986
+    139 ms   2.0%  Window @native-dom/runtime/dist/index.script.js:42522
+     84 ms   1.2%  buildStyleAttributeFlatTable @native-dom/runtime/dist/index.script.js:3010
+     80 ms   1.1%  isInterfaceClass @native-dom/runtime/dist/index.script.js:32540
+     74 ms   1.0%  installIndexedCollectionAccessors @native-dom/runtime/dist/index.script.js:17324
+     55 ms   0.8%  defineEventHandlerAttributes @native-dom/runtime/dist/index.script.js:6353
+     54 ms   0.8%  platformTargets @native-dom/runtime/dist/index.script.js:1306
+     46 ms   0.7%  installInterfaceTags @native-dom/runtime/dist/index.script.js:32524
+     35 ms   0.5%  installSVGElementAccessors @native-dom/runtime/dist/index.script.js:44597
+     35 ms   0.5%  Document @native-dom/runtime/dist/index.script.js:36150
+     34 ms   0.5%  realmSharedValue @native-dom/runtime/dist/index.script.js:2982
+     34 ms   0.5%  reflectedDescriptor @native-dom/runtime/dist/index.script.js:17499
+     32 ms   0.5%  (anon) @native-dom/runtime/dist/src-9c3ee82c.js:1
+     32 ms   0.4%  (anon) @native-dom/runtime/dist/register-globals-3dc02832.js:512
+     30 ms   0.4%  defineReflectedAttributes @native-dom/runtime/dist/index.script.js:17510
+     29 ms   0.4%  beginPrototypeSetup @native-dom/runtime/dist/index.script.js:2393
+     27 ms   0.4%  (anon) @native-dom/runtime/dist/register-globals-3dc02832.js:1
+     25 ms   0.4%  computeAttrNameMeta @native-dom/runtime/dist/index.script.js:40227
+     22 ms   0.3%  defineSVGConstants @native-dom/runtime/dist/index.script.js:44580
+     22 ms   0.3%  #syncSelectorState @native-dom/runtime/dist/index.script.js:37162
+     21 ms   0.3%  get @native-dom/runtime/dist/index.script.js:1761
+     21 ms   0.3%  Document @native-dom/runtime/dist/index.script.js:35999
+     20 ms   0.3%  defineHTMLElementForwarders @native-dom/runtime/dist/index.script.js:41388
+     19 ms   0.3%  _finishParsedInsertion @native-dom/runtime/dist/index.script.js:37995
+     17 ms   0.2%  defineSVGMethods @native-dom/runtime/dist/index.script.js:44960
+     17 ms   0.2%  ariaElementReferenceAttribute @native-dom/runtime/dist/index.script.js:4554
+     16 ms   0.2%  _noteInsertedNodes @native-dom/runtime/dist/index.script.js:37960
+     16 ms   0.2%  installElementInternalsReflectionProperties @native-dom/runtime/dist/index.script.js:16403
+     16 ms   0.2%  defineToStringTags @native-dom/runtime/dist/index.script.js:16602
+     15 ms   0.2%  _isNamedProperty @native-dom/runtime/dist/index.script.js:43153
+     15 ms   0.2%  sameInterfaceName @native-dom/runtime/dist/index.script.js:32558
+     15 ms   0.2%  x @native-dom/runtime/dist/code-cache-loader.js:1
+     14 ms   0.2%  descriptorFor @native-dom/runtime/dist/index.script.js:17448
+     13 ms   0.2%  defineEventConstants @native-dom/runtime/dist/index.script.js:5090
+
+## runtime self time by function (total 16381 ms)
+    926 ms   5.7%  #setAttribute @native-dom/runtime/dist/index.script.js:39313
+    911 ms   5.6%  styloComputedStyleFor @native-dom/runtime/dist/index.script.js:11699
+    642 ms   3.9%  _setInlineStyleProperty @native-dom/runtime/dist/index.script.js:39435
+    598 ms   3.7%  #insertBefore @native-dom/runtime/dist/index.script.js:34083
+    445 ms   2.7%  #createHTMLElement @native-dom/runtime/dist/index.script.js:36680
+    384 ms   2.3%  addEventListener @native-dom/runtime/dist/index.script.js:5510
+    238 ms   1.5%  ensurePreInsertionValidity @native-dom/runtime/dist/index.script.js:15821
+    236 ms   1.4%  setAttribute @native-dom/runtime/dist/index.script.js:39292
+    204 ms   1.2%  createTextNode @native-dom/runtime/dist/index.script.js:36769
+    184 ms   1.1%  #assertInsertable @native-dom/runtime/dist/index.script.js:34744
+    176 ms   1.1%  #finishInsertion @native-dom/runtime/dist/index.script.js:34784
+    173 ms   1.1%  createElement @native-dom/runtime/dist/index.script.js:36658
+    172 ms   1.0%  _insertBefore @native-dom/runtime/dist/index.script.js:34072
+    162 ms   1.0%  _removeInlineStyleProperty @native-dom/runtime/dist/index.script.js:39511
+    158 ms   1.0%  Node @native-dom/runtime/dist/index.script.js:33575
+    155 ms   0.9%  _bumpMutationVersion @native-dom/runtime/dist/index.script.js:38203
+    147 ms   0.9%  #setProperty @native-dom/runtime/dist/index.script.js:2715
+    137 ms   0.8%  _propertyValue @native-dom/runtime/dist/index.script.js:2674
+    136 ms   0.8%  createBuiltinHTMLElementWrapper @native-dom/runtime/dist/index.script.js:35228
+    135 ms   0.8%  appendPendingElementInit @native-dom/runtime/dist/index.script.js:15487
+    131 ms   0.8%  get parentNode @native-dom/runtime/dist/index.script.js:33719
+    129 ms   0.8%  (anon) @native-dom/runtime/dist/index.script.js:11116
+    123 ms   0.8%  Element @native-dom/runtime/dist/index.script.js:38703
+    114 ms   0.7%  _syncDirtyStyleToElement @native-dom/runtime/dist/index.script.js:2757
+    114 ms   0.7%  #removeProperty @native-dom/runtime/dist/index.script.js:2767
+    113 ms   0.7%  querySelectorAllRange @native-dom/runtime/dist/index.script.js:1492
+    109 ms   0.7%  #removeAttribute @native-dom/runtime/dist/index.script.js:39909
+    108 ms   0.7%  getAttribute @native-dom/runtime/dist/index.script.js:39404
+    105 ms   0.6%  documentSheetCaps @native-dom/runtime/dist/index.script.js:11717
+    104 ms   0.6%  CSSStyleDeclaration @native-dom/runtime/dist/index.script.js:2529
+    102 ms   0.6%  get isConnected @native-dom/runtime/dist/index.script.js:33753
+    101 ms   0.6%  get @native-dom/runtime/dist/index.script.js:2460
+    101 ms   0.6%  computedStyleFor @native-dom/runtime/dist/index.script.js:11862
+     99 ms   0.6%  _wrapCreatedHTMLElement @native-dom/runtime/dist/index.script.js:38554
+     97 ms   0.6%  #remember @native-dom/runtime/dist/index.script.js:37560
+     92 ms   0.6%  set @native-dom/runtime/dist/index.script.js:2464
+     89 ms   0.5%  get style @native-dom/runtime/dist/index.script.js:39073
+     88 ms   0.5%  insertBeforePendingElementInit @native-dom/runtime/dist/index.script.js:15508
+     87 ms   0.5%  _wrap @native-dom/runtime/dist/index.script.js:38576
+     85 ms   0.5%  _noteInsertedNodes @native-dom/runtime/dist/index.script.js:37960
+
+## runtime own time (self + builtins/native it calls) by function (total 16870 ms)
+    926 ms   5.5%  #setAttribute @native-dom/runtime/dist/index.script.js:39313
+    911 ms   5.4%  styloComputedStyleFor @native-dom/runtime/dist/index.script.js:11699
+    642 ms   3.8%  _setInlineStyleProperty @native-dom/runtime/dist/index.script.js:39435
+    598 ms   3.5%  #insertBefore @native-dom/runtime/dist/index.script.js:34083
+    445 ms   2.6%  #createHTMLElement @native-dom/runtime/dist/index.script.js:36680
+    384 ms   2.3%  addEventListener @native-dom/runtime/dist/index.script.js:5510
+    238 ms   1.4%  ensurePreInsertionValidity @native-dom/runtime/dist/index.script.js:15821
+    236 ms   1.4%  setAttribute @native-dom/runtime/dist/index.script.js:39292
+    204 ms   1.2%  createTextNode @native-dom/runtime/dist/index.script.js:36769
+    184 ms   1.1%  #assertInsertable @native-dom/runtime/dist/index.script.js:34744
+    176 ms   1.0%  #finishInsertion @native-dom/runtime/dist/index.script.js:34784
+    173 ms   1.0%  createElement @native-dom/runtime/dist/index.script.js:36658
+    172 ms   1.0%  _insertBefore @native-dom/runtime/dist/index.script.js:34072
+    162 ms   1.0%  _removeInlineStyleProperty @native-dom/runtime/dist/index.script.js:39511
+    158 ms   0.9%  Node @native-dom/runtime/dist/index.script.js:33575
+    155 ms   0.9%  _bumpMutationVersion @native-dom/runtime/dist/index.script.js:38203
+    153 ms   0.9%  isCancellationListener @native-dom/runtime/dist/index.script.js:30065
+    147 ms   0.9%  #setProperty @native-dom/runtime/dist/index.script.js:2715
+    137 ms   0.8%  _propertyValue @native-dom/runtime/dist/index.script.js:2674
+    136 ms   0.8%  createBuiltinHTMLElementWrapper @native-dom/runtime/dist/index.script.js:35228
+    135 ms   0.8%  appendPendingElementInit @native-dom/runtime/dist/index.script.js:15487
+    131 ms   0.8%  get parentNode @native-dom/runtime/dist/index.script.js:33719
+    129 ms   0.8%  (anon) @native-dom/runtime/dist/index.script.js:11116
+    123 ms   0.7%  Element @native-dom/runtime/dist/index.script.js:38703
+    114 ms   0.7%  _syncDirtyStyleToElement @native-dom/runtime/dist/index.script.js:2757
+    114 ms   0.7%  #removeProperty @native-dom/runtime/dist/index.script.js:2767
+    113 ms   0.7%  querySelectorAllRange @native-dom/runtime/dist/index.script.js:1492
+    109 ms   0.6%  #removeAttribute @native-dom/runtime/dist/index.script.js:39909
+    108 ms   0.6%  getAttribute @native-dom/runtime/dist/index.script.js:39404
+    107 ms   0.6%  setTimeout @native-dom/runtime/dist/index.script.js:42582
+    105 ms   0.6%  documentSheetCaps @native-dom/runtime/dist/index.script.js:11717
+    104 ms   0.6%  CSSStyleDeclaration @native-dom/runtime/dist/index.script.js:2529
+    102 ms   0.6%  get isConnected @native-dom/runtime/dist/index.script.js:33753
+    101 ms   0.6%  get @native-dom/runtime/dist/index.script.js:2460
+    101 ms   0.6%  computedStyleFor @native-dom/runtime/dist/index.script.js:11862
+     99 ms   0.6%  _wrapCreatedHTMLElement @native-dom/runtime/dist/index.script.js:38554
+     97 ms   0.6%  #remember @native-dom/runtime/dist/index.script.js:37560
+     92 ms   0.5%  set @native-dom/runtime/dist/index.script.js:2464
+     89 ms   0.5%  get style @native-dom/runtime/dist/index.script.js:39073
+     88 ms   0.5%  insertBeforePendingElementInit @native-dom/runtime/dist/index.script.js:15508
+
+## builtins/native leaves under runtime frames (total 16870 ms)
+     83 ms   0.5%  getCallSites
+     38 ms   0.2%  setTimeout
+     38 ms   0.2%  nextTick
+     38 ms   0.2%  queueMicrotask
+     30 ms   0.2%  AsyncResource
+     21 ms   0.1%  Timeout
+     20 ms   0.1%  insert
+     19 ms   0.1%  unenroll
+     16 ms   0.1%  createCachedData
+     15 ms   0.1%  (anon)
+     13 ms   0.1%  remove
+     13 ms   0.1%  removeEventListener
+     13 ms   0.1%  initEventTarget
+     10 ms   0.1%  initAsyncResource
+      9 ms   0.1%  AbortSignal
+      9 ms   0.1%  clearTimeout
+      7 ms   0.0%  get signal
+      6 ms   0.0%  wrappedFn
+      6 ms   0.0%  get aborted
+      5 ms   0.0%  createRequire
+      4 ms   0.0%  append
+      4 ms   0.0%  getLibuvNow
+      4 ms   0.0%  now
+      4 ms   0.0%  initHooksExist
+      4 ms   0.0%  setInterval
+      4 ms   0.0%  isEventTarget
+      4 ms   0.0%  emitDestroyScript
+      3 ms   0.0%  enqueueMicrotask
+      3 ms   0.0%  addAbortListener
+      3 ms   0.0%  removeAt
+      2 ms   0.0%  loadBuiltinWithHooks
+      2 ms   0.0%  push
+      2 ms   0.0%  wrapSafe
+      2 ms   0.0%  EventTarget
+      2 ms   0.0%  TimersList
+      2 ms   0.0%  getDefaultTriggerAsyncId
+      2 ms   0.0%  percolateUp
+      2 ms   0.0%  Blob
+      2 ms   0.0%  newAsyncId
+      2 ms   0.0%  decRefCount

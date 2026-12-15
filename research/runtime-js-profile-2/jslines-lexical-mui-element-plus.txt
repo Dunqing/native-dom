@@ -1,0 +1,83 @@
+total self 67136 ms: js lines 51309, native-call lines 15826 (23.6%)
+## functions by JS-line time
+  2990 js     19 nat  (anon):1
+  1102 js    948 nat  #setAttribute:39313
+  1027 js      0 nat  addEventListener:5510
+   915 js      0 nat  Window:41984
+   822 js    789 nat  #insertBefore:34083
+   651 js      0 nat  setAttribute:39292
+   635 js      0 nat  defineStyleAttributes:2986
+   619 js      0 nat  Node:33575
+   605 js    178 nat  ensurePreInsertionValidity:15821
+   520 js    332 nat  #appendChild:33859
+   504 js      0 nat  #finishInsertion:34784
+   465 js      0 nat  Window:42522
+   463 js      0 nat  _insertBefore:34072
+   448 js   1184 nat  #createHTMLElement:36680
+   444 js      0 nat  #assertInsertable:34744
+   434 js      0 nat  Element:38703
+   433 js      1 nat  createElement:36658
+   428 js      0 nat  _bumpMutationVersion:38203
+   413 js      0 nat  (anon):11116
+   384 js      1 nat  _wrapCreatedHTMLElement:38554
+   377 js      0 nat  createBuiltinHTMLElementWrapper:35228
+   373 js     38 nat  _wrap:38576
+   371 js      0 nat  get parentNode:33719
+   350 js      0 nat  dispatchAlongPath:5698
+   333 js      0 nat  _appendChild:33848
+   331 js      0 nat  NodeCollection:1591
+   312 js      0 nat  isInterfaceClass:32540
+   304 js      0 nat  CSSStyleDeclaration:2529
+   303 js      1 nat  #noteInsertedNode:34859
+   300 js    121 nat  #isHTMLElementNamed:36230
+   288 js      7 nat  #stylo:2576
+   287 js   1330 nat  _setInlineStyleProperty:39435
+   284 js      0 nat  addRegistration:14729
+   271 js      0 nat  installIndexedCollectionAccessors:17324
+   264 js      0 nat  buildStyleAttributeFlatTable:3010
+   262 js     49 nat  #setProperty:2715
+   251 js      3 nat  get firstChild:33757
+   246 js      0 nat  get style:39073
+   245 js      0 nat  dispatchFromTarget:5682
+   231 js     32 nat  #remember:37560
+## hottest JS lines
+   499 ms  39306: this.#setAttribute(name, value);
+   433 ms  34081: return this.#insertBefore(child, referenceNode, suppressObservers);
+   413 ms  11116: enableStyloDeclarations(() => new StyloDeclarations());
+   399 ms  34745: ensurePreInsertionValidity(this, node, child, method, replaced);
+   382 ms  38703: var Element = class Element extends Node {
+   350 ms  33576: super();
+   309 ms  33857: return this.#appendChild(child, suppressObservers);
+   305 ms  38555: const wrapper = createBuiltinHTMLElementWrapper(this, id, nodeName);
+   265 ms  2590: this.#styloBlock.setCssText(text);
+   256 ms  3004: Object.defineProperty(prototype, property, descriptor);
+   245 ms  3002: Object.defineProperty(prototype, attribute, descriptor);
+   237 ms  32543: return typeof prototype === "object" && prototype !== null && prototype.constructor === value && sameInterfaceName(value
+   232 ms  3013: const props = trimmed.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`).split(/\s+/);
+   220 ms  2465: return Reflect.set(target, property, value, target);
+   220 ms  34785: this[NODE_DOCUMENT]._bumpMutationVersion();
+   210 ms  2727: const direct = this.#element._setInlineStyleProperty(stylo, property, text, important);
+   207 ms  33532: if (node === nodeMovingWithFocus || node._parentId() === null) return false;
+   206 ms  5529: let listeners = typeTableGet(eventListenersFor(this), type);
+   197 ms  2985: defineStyleAttributes(CSSStyleDeclaration.prototype);
+   196 ms  36153: const native = prepareNativeDocument(parseHtmlDocumentNative(constructed ? "" : html, scripting));
+   191 ms  36666: if (nodeName !== void 0) return this.#createHTMLElement(localName, nodeName, requested, is, true);
+   189 ms  40489: super(document, id, nodeName);
+   180 ms  36696: if (namesOnWrapper && this.contentType === "text/html") wrapper._initHtmlNames(normalizedName, nodeName, this._serial);
+   178 ms  33726: return id === null ? null : document._wrap(id);
+   177 ms  35229: switch (nodeName) {
+   176 ms  15831: const nodeType = node.nodeType;
+   174 ms  15822: const parentType = parent.nodeType;
+   171 ms  41501: super(document, id, nodeName);
+   171 ms  32534: if (isInterfaceClass(name, value)) Object.defineProperty(value.prototype, Symbol.toStringTag, {
+   166 ms  11118: enableStyloStyleSheets(() => new StyloStyleSheet(""));
+   164 ms  36232: if (existing instanceof Element) return existing.localName === localName && existing.namespaceURI === "http://www.w3.org
+   161 ms  2462: return Reflect.get(target, property, target);
+   160 ms  2540: if (computedElement === null) declarationTargets.set(proxy, this);
+   154 ms  1473: handle = compileSelector(selector);
+   151 ms  5498: target.#listeners = typeTableWith(eventListenersFor(target), type, list);
+   150 ms  1617: if (typeof ids === "function") collectionTargets.set(proxy, this);
+   150 ms  34129: this.#runInsertionSteps(child, this.#finishInsertion(child, uncheckedRadios, insertedPendingInit));
+   147 ms  17512: for (const name of Object.keys(table)) if (!Object.prototype.hasOwnProperty.call(prototype, name)) Object.defineProperty
+   146 ms  5691: return dispatchAlongPath(target, event, path, pathEnd, pathProvider);
+   145 ms  17331: set: setIndex ? function(value) {
