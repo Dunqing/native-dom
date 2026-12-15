@@ -211,6 +211,13 @@ Vitest's own caveats for its vm pools apply: Node built-ins and anything loaded 
 file's context come from the worker's realm, so an `instanceof` check against them can
 differ. If a suite's pass counts drop in realm mode, compare with `pool: "forks"`.
 
+Check the exit code and unhandled errors even when every assertion passes. If a lazy
+import reports `window is not defined` or `Vite module runner has been closed`, run the
+file alone. A component can start an import that outlives the test. Await the component's
+ready promise, or try `await vi.dynamicImportSettled()` in the affected test before
+unmounting it. Keep the wait local to code that starts the import. A module with
+unresolved top-level await can keep the wait pending until the test times out.
+
 ### Managed forks (experimental)
 
 `realmPool()` runs each native-dom file in a fresh realm and recycles worker processes when memory

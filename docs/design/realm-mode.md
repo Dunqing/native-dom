@@ -197,6 +197,14 @@ defines them on the host's only), so lowered `using` declarations and Node's own
 work in the realm. Teardown closes the realm's window, which frees its native documents at
 once.
 
+Vitest calls environment teardown after the file's tests and hooks finish, then closes
+the VM's module runner. An application that starts a dynamic import without returning
+its promise can still be running at either step. Tests that need that work await it
+before teardown. The environment doesn't drain imports for every file. Vitest's
+`vi.dynamicImportSettled()` waits at least one timer turn and scans the module graph,
+and a module can wait indefinitely for an application signal. Rejections from late
+work still belong in Vitest's error report.
+
 The worker loads the runtime to register the native core's pattern evaluator.
 The runtime loader keeps a weak reference to that compiled script. When the
 bundle hashes match, the first file takes a strong reference for the worker's
