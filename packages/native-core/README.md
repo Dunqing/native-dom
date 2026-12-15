@@ -1,10 +1,8 @@
 # @native-dom/native-core
 
-The Rust binding of [native-dom](https://github.com/Dunqing/native-dom): node storage,
-HTML parsing, serialization, selectors, styles (Stylo) and optional layout, behind N-API.
-`@native-dom/runtime` wraps these operations into the DOM.
+The Rust binding of [native-dom](https://github.com/Dunqing/native-dom): node storage, HTML parsing, serialization, selectors, styles (Stylo) and layout (Taffy), behind N-API. Layout is always built in, and the runtime turns it on only when a window asks for it. `@native-dom/runtime` wraps these operations into the DOM.
 
-It is internal: install it only through `@native-dom/runtime`, which loads it. Its JavaScript API carries no compatibility guarantee and can change in any release.
+It is internal. Install it only through `@native-dom/runtime`, which loads it. Its JavaScript API carries no compatibility guarantee and can change in any release.
 
 ## Responsibilities
 
@@ -19,13 +17,7 @@ It is internal: install it only through `@native-dom/runtime`, which loads it. I
 - Layout through Taffy: geometry, hit testing and scrolling.
 - N-API class `NativeDocument` and `parseHtmlDocumentNative()`.
 
-Queries share one tree. The original matcher handles common fast paths; Servo's
-`selectors` crate handles explicit attribute flags and selected structural
-pseudo-classes. Servo also uses the existing indexes when a key in the rightmost
-compound can narrow the candidates. The runtime owns focus, form state, and the
-URL fragment; it mirrors explicit overrides and the fragment's target element to
-the native tree so Servo can match `:checked`, `:focus`, `:focus-visible`, and
-`:target` inside selector branches.
+Queries share one tree. The hand-written matcher handles common fast paths, and Servo's `selectors` crate handles explicit attribute flags and selected structural pseudo-classes. Servo's matcher also uses the indexes when a key in the rightmost compound can narrow the candidates. The runtime owns focus, form state, and the URL fragment. It mirrors explicit overrides and the fragment's target element to the native tree so Servo can match `:checked`, `:focus`, `:focus-visible`, and `:target` inside selector branches.
 
 ## Binding example
 
@@ -42,8 +34,7 @@ Use `@native-dom/runtime` instead of calling the binding directly.
 
 ## Development
 
-See [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md),
-which also covers releases and npm trusted publishing.
+See [Contributing](https://github.com/Dunqing/native-dom/blob/main/CONTRIBUTING.md), which also covers releases and npm trusted publishing.
 
 ```sh
 pnpm --filter @native-dom/native-core build:native:debug
@@ -52,15 +43,8 @@ cargo test -p native_dom_native_core
 pnpm --filter @native-dom/native-core test:binding
 ```
 
-Stylo and layout are always built in. The Cargo features are for development only:
-`native-profiler` (a sampling profiler) and `alloc-counter` (counts Rust allocator calls).
+Stylo and layout are always built in. The Cargo features are for development only: `native-profiler` (a sampling profiler) and `alloc-counter` (counts Rust allocator calls).
 
 ## Packaging
 
-The package is built with `napi-rs`. It ships `index.js` (the generated loader),
-`index.d.ts`, and optional platform packages generated under `npm/*`, one per target:
-`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`,
-`aarch64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
-`aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`.
-`pnpm --filter @native-dom/native-core create-npm-dirs` regenerates those directories and
-`artifacts` moves built binaries into them.
+The package is built with `napi-rs`. It ships `index.js` (the generated loader), `index.d.ts`, and optional platform packages generated under `npm/*`, one per target: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`. `pnpm --filter @native-dom/native-core create-npm-dirs` regenerates those directories, and `artifacts` moves built binaries into them.

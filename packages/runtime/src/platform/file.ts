@@ -3,7 +3,7 @@
 // and fetch() results, and its own File from formData() and its File
 // constructor. So Node's count as the window's (Symbol.hasInstance below), and
 // instanceof, expect.any(Blob), FormData and FileReader take either, while
-// Node APIs that take Blobs and Files take the window's (docs/design/defaults.md,
+// Node APIs that take Blobs and Files take the window's (docs/design/environments.md,
 // "One Blob").
 const HostBlob = globalThis.Blob;
 const HostFile = globalThis.File;

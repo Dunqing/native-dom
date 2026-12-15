@@ -215,6 +215,9 @@ jobs:
       - name: Move bindings into platform packages
         run: vp run --filter @native-dom/native-core artifacts
 
+      - name: Add third-party notices to platform packages
+        run: vp run --filter @native-dom/native-core notices:platform
+
       - name: List publish contents
         run: find "${NATIVE_CORE_PACKAGE}" -maxdepth 3 -type f | sort
 

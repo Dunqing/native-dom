@@ -371,7 +371,7 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
       longhandPixels(style, "border-top-width") + longhandPixels(style, "border-bottom-width");
   }
   // getBoundingClientRect() gives the border box, as in Chromium. With layout off it is
-  // zero (docs/design/defaults.md), unless the page replaced it.
+  // zero (docs/design/architecture.md), unless the page replaced it.
   const contentWidth = Math.max(0, rect.width - horizontalPadding - horizontalBorder);
   const contentHeight = Math.max(0, rect.height - verticalPadding - verticalBorder);
   const borderWidth = rect.width;

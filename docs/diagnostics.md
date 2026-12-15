@@ -1,0 +1,189 @@
+# Diagnosing performance and memory regressions
+
+Compare the same tests before and after the change. See [Performance tuning](#performance-tuning) for Node and V8 flags. The [benchmarks](benchmarks.md) give reference results and the [bench README](../packages/bench/README.md) lists the commands.
+
+## Where to start
+
+| What you see                                 | Start with                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A suite takes longer                         | [Paired timing](#timing-a-suite), then [own cost](#where-the-time-goes) to see whether native-dom's share moved |
+| Every test file starts slower                | The screen's `env-setup` probe and `bench:load` ([the measurement screen](#the-measurement-screen))             |
+| A change may allocate more                   | [The measurement screen](#the-measurement-screen)                                                               |
+| Peak memory went up                          | [Peak memory](#peak-memory), then whether the growth is JS heap or native                                       |
+| Workers grow from file to file in realm mode | [Realms that stay alive](#realms-that-stay-alive)                                                               |
+| Jest workers grow from file to file          | The screen's `jest-file-cycle` probe ([Files kept alive](#files-kept-alive-in-jest-and-reused-workers))         |
+| Much of the time is garbage collection       | [Garbage collection](#garbage-collection)                                                                       |
+
+## Telling a change from noise
+
+- **Use a release binding.** A debug build changes every native cost.
+- **Interleave rounds and keep an A/A control.** Run the sides in turn within a round, rotate the order between rounds, discard a warmup, and run a second install of the same build as one more side. The A/A gap is the noise floor. On 4-vCPU cloud containers it was up to 7% in wall time and up to 9% in peak memory for the real-world suites, and up to 1.9x in peak memory between runs of element-web (2ea2d75). A gap smaller than the A/A gap is a tie.
+- **Give each side its own install and module cache.** Vitest's `fsModuleCache` and Jest's cache hold transforms. A side that reuses another's runs faster for that reason alone.
+- **Compare numbers from one machine.** The same suites ran 10% faster on another container of the same kind.
+- **Compare pass counts first.** A run that fails or skips tests did less work, and a timeout spends its time waiting.
+- **Report the commit** each number was measured at, with the binding's md5 when you can.
+
+## The measurement screen
+
+Measure an allocation change by the bytes allocated, not by heap snapshots. `node --heap-prof` drops the samples of collected objects, which are most of a hot path's allocations, so the screen's counters are the first check. Time a change that claims a time or memory effect on suites, and report a microbenchmark as one, not as an end-to-end result.
+
+`pnpm --filter @native-dom/bench screen` answers in about a minute whether a change moved a cost, before any suite is timed. Each side is a built checkout (a worktree with `pnpm -w build` or the package builds and a binding). Each probe runs in its own `node --expose-gc` process, rotating sides:
+
+```sh
+pnpm --filter @native-dom/bench screen -- --sides=base=/path/to/base,head=$PWD --runs=3 --json=/tmp/screen.json
+```
+
+It reports counters, which repeat exactly or within about 1%:
+
+- `dist`: bytes a browser-mode worker fetches through Vite (the static import closure of `@native-dom/vitest/browser`'s entries, and the source maps they name) and the runtime's dist.
+- `import-runtime`: JS bytes allocated and retained by loading the runtime, which a worker pays when it loads the environment.
+- `env-setup`: the Vitest environment's setup and teardown, first file and per file after it.
+- `jest-file-cycle`: Jest files that leave mocks on shared interface members. A file kept alive shows as live contexts and retained bytes per file.
+- `create-element`, `parse`, `style`, `layout`, `events`: JS bytes per call over a fixed call count. JS bytes allocated are heap growth plus what every GC freed, so they don't depend on when GCs run.
+
+With `--sides=label=path@binding.node`, a binding built with `--features alloc-counter` adds Rust allocator calls per probe, which are exact. Times (`cpuMs`, `nsPerOp`, ...) are printed too, but they vary 15-130% between processes (JIT decisions make them bimodal), so the screen resolves only large time changes. A row is CHANGED when the sides' ranges don't overlap and the change exceeds twice the larger side's spread, and at least 1%.
+
+The screen is meant to run in CI on every push to `main`. `screen:side` builds each side from a commit in its own worktree, with an `alloc-counter` binding, and `--fail-on-changed` fails the run when a counter row (never a time row) is CHANGED by more than `--threshold` percent (2 by default). `--markdown=<file>` writes the changed rows for the job summary, and `--json` lists the blocking rows under `blocking`. CI is switched off for now, so run it by hand ([Contributing](../CONTRIBUTING.md)).
+
+The screen is enough to tell whether a change touched a cost it counts and how much, and to bisect one, since a side takes about 12 s to build when native-core is unchanged. It doesn't replace timing when a change claims a time or memory effect, when the cost lies in what Vite transforms or serves in the main process, or when the effect is a time change under 20%. In those cases, time the affected real-world suites.
+
+The checks that run the screen on every push, and the nightly setup budget that compares `main` with a fixed baseline, are in [CONTRIBUTING.md](../CONTRIBUTING.md#regression-checks).
+
+## Timing a suite
+
+Rebuild the release binding and install it, then time the suites warmed and check the report against the budgets in [`benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json):
+
+```sh
+pnpm --filter @native-dom/bench bench:real:install
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
+pnpm bench:real:guard -- --report /tmp/realworld.json
+```
+
+To compare two native-dom builds, install each and time them with `bench:real:paired`, which runs base, head and head again (the A/A control) in a rotating order. A suite is flagged when its median head/base ratio is past the threshold (10% by default), further from 1 than any round's A/A ratio, and on the same side of 1 in every round:
+
+```sh
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/base-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<base tarballs>
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/head-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<head tarballs>
+pnpm --filter @native-dom/bench bench:real:paired -- --suite=tanstack-react-query,vueuse --base=/tmp/base-install --head=/tmp/head-install --rounds=5 --json=/tmp/paired.json
+```
+
+The nightly runs use it for suites of about 8 s or more. The bench tool's README describes [paired timing](../packages/bench/README.md#paired-timing) and the [regression guard](../packages/bench/README.md#regression-guard) in full.
+
+## Where the time goes
+
+Most of a suite's wall time is Vitest loading modules, which costs about the same under every DOM (62-74% of worker CPU under native-dom, 1eb1fe0). So a wall-time change usually comes from the suite, Vitest or Node. Check native-dom's own share before you look inside it.
+
+- **Own cost.** `--own-cost` adds a profiled run per environment and reports Vitest's environment setup time plus the CPU time the DOM library spends itself, summed over workers ([how it is counted](../packages/bench/README.md#own-cost)). If own cost didn't move, the change is outside native-dom.
+
+  ```sh
+  pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json=/tmp/realworld.json
+  pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
+  ```
+
+- **Setup and teardown per file.** `NATIVE_DOM_VITEST_PROFILE=1` prints the environment's setup and teardown timings to stderr, in any project:
+
+  ```sh
+  NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run
+  ```
+
+- **Phases.** The harness prints Vitest's absolute per-phase times, which Vitest 5 shows only as percentages ([phase timings](../packages/bench/README.md#phase-timings)).
+- **CPU profiles.** `--keep-profiles` keeps the own-cost run's V8 profiles under `tmp/realworld/cpu-prof/`, one per worker, to open in a profiler.
+
+### Native profiling
+
+A binding built with the `native-profiler` cargo feature samples its whole process with pprof-rs, driven by `setitimer(ITIMER_PROF)` and SIGPROF, so it needs no `perf_event` access. The feature is off by default and is never part of a published binding. When the binding loads with `NATIVE_DOM_NATIVE_PROF_DIR` set, each process writes `native-<pid>.folded` there as it exits (folded stacks, root first):
+
+```sh
+(cd packages/native-core && pnpm exec napi build --platform --release --features native-profiler)
+pnpm --filter @native-dom/bench bench:real:install
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui --dom=native-dom --runs=1 --warmup=0 \
+  --env=NATIVE_DOM_NATIVE_PROF_DIR=/tmp/native-prof \
+  --env=NODE_OPTIONS=--require=$PWD/packages/bench/src/realworld-cpu-prof-exit.cjs
+```
+
+The preload makes Vitest's workers exit on SIGTERM, so they write their files. Don't combine the feature with `--cpu-prof`, since V8's profiler also uses SIGPROF. The kernel delivers at most one SIGPROF per tick, so the sampling rate is `CONFIG_HZ` (250 Hz on the cloud machines) whatever `NATIVE_DOM_NATIVE_PROF_HZ` asks for. JavaScript frames have no unwind info, so a sample taken in JavaScript has no frames, and one taken in Rust stops at the napi entry point. Split the samples into Rust, JS execution, compilers, GC and other V8 work by their leaf frames before ranking the binding's entry points. On Nuxt UI and Ariakit at 70eefa3, Rust was 1.1% and 3.2% of the worker processes' CPU, so own cost there is mostly the runtime's JavaScript and V8's per-worker compile.
+
+## Peak memory
+
+The harness records `peakPssMB`, the largest sum of PSS (proportional set size) over the runner's process tree, sampled from outside every 500 ms, and `peakProcessPssMB`, the largest PSS of one process. PSS splits shared pages between the processes that map them, so the sum counts each page once. Peaks shorter than the interval can be missed, and the fields exist only on Linux ([peak memory](../packages/bench/README.md#peak-memory)). Check memory alone, as the nightly runs do, with:
+
+```sh
+pnpm bench:real:guard -- --report /tmp/realworld.json --memory-only
+```
+
+Peak memory is noisier than time, so read it over several rounds against the A/A install.
+
+### JS heap or native memory
+
+- **JS heap.** `process.memoryUsage().heapUsed` and a heap snapshot after a forced GC show what stays alive. Most growth that outlives files is a realm or a file's context kept by a reference, below.
+- **Native memory.** Each document's node store reports an estimate of its native memory to V8, and `reportedExternalMemory()` on the document returns it. Node 22's `process.memoryUsage().external` doesn't include it. Stylesheets, the style engine and layout boxes aren't counted ([Reporting native memory to V8](design/memory.md#reporting-native-memory-to-v8)). Closing a window drops its style and layout engines.
+- **Transparent huge pages.** On Linux, `anonHugePagesAtPeakPssMB` in the report can explain why two runs with the same heap have different peaks. Don't add it to PSS or subtract it.
+
+### Realms that stay alive
+
+In realm mode a worker runs many files, and a finished file's realm is freed only when nothing outside it still refers to it. A dependency that keeps a host object open for each file keeps every finished realm, and the worker grows by the realm's size each file. On Supabase Studio (0f0b83f, `vmForks`) a worker grew about 42 MB per file until the kernel killed it, because msw opens a `BroadcastChannel` at import that Node keeps alive until it is closed, and undici's `Request` keeps its parent signal's listeners, which reach the realm. native-dom now closes those channels and removes those listeners at teardown (bda5712).
+
+Two detectors cover what's left:
+
+- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. If a finished file's realm is still in memory three files and two major garbage collections later, the worker prints a Node warning with code `NATIVE_DOM_REALM_LEAK` naming that file, at most three per worker. A later collection may reclaim the realm. [V8 map retention](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) can delay collection even after teardown. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
+- **The retention diagnostic** is off by default, works with `realmPool()` only, and finds what holds a realm. Turn it on once the warning or a growing worker points at a file, and run a small selection that includes it:
+
+```sh
+NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
+```
+
+Each `[native-dom:realm-retention]` line on stderr names a test file whose realm the worker still referenced at teardown, with the process listeners grouped by where they were registered and the functions left on shared `process` and `fs` objects. The [`@native-dom/vitest` README](../packages/vitest/README.md#finding-references-to-finished-realms) explains each field. Leave it off for normal runs and benchmarks: it captures a stack for every listener added.
+
+native-dom already works around one cause: V8 keeps vm module namespace maps alive, which V8 fixed in `497c2e6a2434` (Node 26.14 and later).
+
+### Files kept alive in Jest and reused workers
+
+A Jest worker runs many files in one process, and so does `isolate: false`. A test that leaves a mock on a shared interface member, such as a spy on `HTMLElement.prototype` that is never restored, can keep its file's context alive. The screen's `jest-file-cycle` probe shows such a file as live contexts and retained bytes per file. The Jest environment already turns off V8's map retention ([Map retention](design/environments.md#map-retention)) and undoes nock's patches of `http` and `https` at teardown ([Jest workers](#jest-workers)).
+
+## Garbage collection
+
+In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time grows with the objects that survive, not with garbage, so cutting short-lived allocation doesn't lower GC time. What helps is allocating less that lives ([Garbage collection](design/performance.md#garbage-collection)). For a suite whose CPU profile shows heavy GC while files start, try the young-generation setting below.
+
+## Performance tuning
+
+Start with the symptom you measured. Change one setting at a time and [compare matched runs](#timing-a-suite) for test outcomes, wall time, CPU time and peak memory. The Vitest plugins leave V8's heap sizing and map retention at their defaults.
+
+| When to try it                                             | Node or V8 setting                                                                                                                                     | Measured effect and trade-off                                                                                                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finished realms stay alive                                 | [`--retain-maps-for-n-gc=0`](../packages/vitest/README.md#trying-managed-forks-without-v8-map-retention) in `test.execArgv`                            | With one managed fork, peak RSS fell 10% on Bootstrap and 8% on Radix UI. Directus and Element Web showed no consistent savings (`7857ca9cc`).                                                                   |
+| Managed forks use too much heap                            | [`--heap-growing-percent=60`](../packages/vitest/README.md#trying-a-smaller-v8-heap-growth-factor) in `test.execArgv`                                  | Base UI Solid's peak PSS fell about 8% in two pairs, with the same three failures. A repeat narrowed one result to 2% (`83cbb375b`). Median CPU time rose 7.8% on its utilities suite (`f70b1e22b`).             |
+| GC dominates file startup                                  | [`nativeDom({ youngGeneration: true })`](../packages/vitest/README.md#young-generation) sets `--min-semi-space-size=32` and `--max-semi-space-size=64` | In forks, GC time fell 32% on Nuxt UI and 13-18% on Ariakit. Wall time fell about 3% and up to 5% respectively, at a cost of 90-130 MB more peak heap per worker (`f093fc7`).                                    |
+| Browser tests spend time in startup GC                     | Try `--min-semi-space-size=4` or `8` in a fork's `test.execArgv`                                                                                       | Base UI Solid finished about 3.5% sooner (`126f186`). Umbraco.UI finished 1-4% sooner with 8 or 16 MB (`21efe7a`). Peak memory changes were within run-to-run variation.                                              |
+| Workers repeatedly compile the same modules                | Set [`NODE_COMPILE_CACHE`](design/performance.md#code-caching) to a persistent directory before launching Vitest                                       | Wall time fell 3-10% across suites. Vuetify's peak PSS rose 5-7% (`1eb1fe0`). See the Node version caveat below.                                                                                                 |
+| A custom runner keeps one window open for the entire suite | Start that runner with `node --max-old-space-size=1024`                                                                                                | The VS Code subset's peak PSS fell from 1,397-1,571 MB to 910 MB with no clear change in wall time (`3f35001`). Avoid this cap for Vitest and Jest workers. Even a large assertion message can exhaust the heap. |
+
+**Forks.** Check `node --v8-options` before using V8 flags. For a trial with `realmPool()`, run `pnpm exec vitest run --execArgv=--retain-maps-for-n-gc=0`. For an inline project, append the flag to its `test.execArgv`. Use the map retention and heap growth flags only with forked workers. Node rejects them in `NODE_OPTIONS` and in worker threads' `execArgv`.
+
+**Heap growth.** A value of 60 requests a growth factor of 1.6 and sets no memory limit. On Directus, peak PSS fell 9.2% in one pair and rose 0.3% when the order reversed. All four runs had the same 30 failures and four unhandled rejections (`2e6b17e6b`).
+
+**Browser mode.** Start with the smaller semi-space sizes. On Vuetify the 32/64 MB settings raised peak PSS from 1,279 to 1,619 MB without changing wall time. The [young generation option](../packages/vitest/README.md#young-generation) also works on threads, where it cut GC time by 22% on Nuxt UI (`f093fc7`).
+
+**Compile cache.** On Node 26, try `NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node" pnpm exec vitest run`. On Node 22 and 24, a [V8 bug](design/performance.md#code-caching) can miscompile cached classes with many private names. The cache applies to the whole process. Vitest disables it in workers when collecting V8 coverage.
+
+### Vitest settings
+
+These results came from real-world suites on four CPUs and Node 22. See [Vitest integration](design/vitest-integration.md) for the plugin defaults.
+
+- Keep `fsModuleCache` on (the default since Vitest 5.1). Turning it off made suites 5-49% slower (`1eb1fe0`). Give each build its own `--fsModuleCachePath` when benchmarking.
+- For a fresh worker per file, use Vitest's `forks` pool with isolation on. Switching to `threads` made react-query's tests about 10% slower.
+- Raising `maxWorkers` above the core count helped small suites. With six workers on four cores, solid-query finished 12% sooner.
+- Keep native-dom external. Adding it to `server.deps.inline` made VueUse 20% slower (`1eb1fe0`).
+
+### Native memory
+
+- [Smaller native thread pools](../packages/vitest/README.md#trying-fewer-native-threads-in-ci) (`RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1`) cut Base UI Solid's peak memory by 9.6% and wall time by 2.4% in one pair with `realmPool()`. Preact's peak fell in only two of four pairs (`5e8fe1610`).
+- On Linux, [`MIMALLOC_ALLOW_THP=0`](../packages/vitest/README.md#checking-linux-transparent-huge-pages) cut Base UI Solid's peak PSS by 17% in one pair. Wall time rose 6% and CPU time rose 4% (`5e8fe1610`).
+
+### Jest workers
+
+The Jest environment applies two settings automatically.
+
+- It turns off V8's map retention (`--retain-maps-for-n-gc=0`) once per worker. On full Mattermost this saves about 430 MB (8%) of peak PSS and 2% of wall time. Mantine shows no difference (74c55c4).
+- It restores Node's `http` and `https` modules at teardown, so nock's per-file patches don't chain finished files together. On full Mattermost this saves about 1.3 GB (25%) of peak PSS with wall time within noise. Mantine shows no difference (measured against 1420438).
+
+How native-dom frees nodes and reports native memory to V8 is in [design/memory.md](design/memory.md).

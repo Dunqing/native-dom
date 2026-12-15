@@ -9,7 +9,7 @@
     "native_dom_native_core.win32-arm64-msvc.node"
   ],
   "description": "Native Rust DOM core for native-dom.",
-  "license": "MIT",
+  "license": "MIT AND MPL-2.0",
   "engines": {
     "node": ">=18"
   },

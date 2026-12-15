@@ -1,13 +1,8 @@
 # Options and environment variables
 
-Every option and environment variable native-dom reads, by package. Options and
-variables marked developer-only are for native-dom's own development and benchmarks;
-they can change without a migration note. An unknown or misspelled option, or a
-`layout` that isn't `true` or `false`, fails with a `TypeError` that lists the options and
-names the closest one (`nativeDom` options in every package, `register()`,
-`createWindowGlobals()` and `nativeDom()`, which names one only when the spelling differs
-in case); `new Window(options)` keeps accepting happy-dom's options. See
-[Errors for unsupported APIs](migration.md#errors-for-unsupported-apis).
+The Vitest and Jest environments, `register()` and `createWindowGlobals()` throw a `TypeError` for unknown options or a non-boolean `layout`. The error lists valid options and suggests the closest spelling. The `nativeDom()` plugin also rejects unknown options but suggests a name only for capitalization errors.
+
+`new Window(options)` also accepts happy-dom options. Developer-only settings can change without a migration note.
 
 ## User-facing
 
@@ -28,45 +23,30 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 | ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `youngGeneration` | `false` | Opt in to size the workers' young generation (`--min-semi-space-size=32`, `--max-semi-space-size=64`), V8 flags for the whole process that trade memory for GC time. |
 
-Realm mode, a realm per test file in a kept worker, has no option of its own: set Vitest's
-`pool` to `"vmThreads"`, `"vmForks"` or the experimental `realmPool()`, exported by
-`@native-dom/vitest/config` and `@native-dom/vitest/browser`. `nativeDom()` and
-`nativeDomBrowser()` use `realmPool()` when a project on native-dom's environment sets no
-pool, and give it its worker defaults. Set `pool` to `"forks"` or `"threads"` to opt out. See the [package README](../packages/vitest/README.md#realm-mode) and
-[Realm mode](design/realm-mode.md).
+Set Vitest's `test.pool` to choose [worker isolation](getting-started.md#realm-mode). The environment alone keeps Vitest's default, `"forks"`. The plugins default to [`realmPool()`](../packages/vitest/README.md#managed-forks), exported by `@native-dom/vitest/config` and `@native-dom/vitest/browser`. Explicit choices such as `"forks"`, `"threads"`, `"vmThreads"` or `"vmForks"` take precedence.
 
-| Variable                      | Meaning                                                                                                                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NATIVE_DOM_VITEST_LEFTOVERS` | The leftover report of reused workers (`isolate: false` with `@native-dom/vitest/reset`): one `[native-dom:leftovers]` line per file that ended with timers, frames or idle callbacks pending. Off by default; `1` turns it on. A warning, never a failure. |
+| Variable                      | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NATIVE_DOM_VITEST_LEFTOVERS` | The leftover report of reused workers (`isolate: false` with `@native-dom/vitest/reset`): one `[native-dom:leftovers]` line per file that ended with timers, frames or idle callbacks pending. Off by default; `1` turns it on. A warning, never a failure.                                                                                                                                                                                                                                                                                                                                                                |
+| `NATIVE_DOM_VITEST_RETENTION` | With `realmPool()`: at each file's environment teardown, print a `[native-dom:realm-retention]` JSON line to stderr when the worker still references that file's realm, naming the process listeners (grouped by where they were registered and the packages on that stack) and the functions on shared `process` and `fs` objects that refer to it. Off by default; `1` turns it on. A diagnostic for a small selection (`--maxWorkers=1`), not for normal runs or benchmarks, since it captures a stack for every listener added ([package README](../packages/vitest/README.md#finding-references-to-finished-realms)). |
 
 ### `@native-dom/vitest/browser`
 
-`nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to
-`true` and keeps the project's other `nativeDom` options. Unless `nativeDom.browser` is
-set, it takes the browser from the browser-mode instances it replaces
-(`test.browser.instances[].browser`: `chromium`, `chrome` and `edge` are Chromium); it
-throws for instances of several profiles and for WebKit. It also sets
-`environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the
-environment (integer timer ids, as Chromium returns), which isn't a user option.
+`nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to `true` and keeps the project's other `nativeDom` options. Unless `nativeDom.browser` is set, it takes the browser from the browser-mode instances it replaces (`test.browser.instances[].browser`, where `chromium`, `chrome` and `edge` are Chromium). It throws for instances of several profiles and for WebKit. It also sets `environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the environment (integer timer ids, as Chromium returns), which isn't a user option.
 
 ### `@native-dom/jest-environment`
 
-`testEnvironmentOptions.nativeDom`: `browser`, `layout`, `url` and `html`, as for
-`@native-dom/vitest`.
+`testEnvironmentOptions.nativeDom`: `browser`, `layout`, `url` and `html`, as for `@native-dom/vitest`.
 
-V8's map retention is off in each worker (`--retain-maps-for-n-gc=0`) unless Node's command
-line sets it, as in `node --retain-maps-for-n-gc=2 node_modules/jest/bin/jest.js`, which the
-workers inherit; Node refuses it in `NODE_OPTIONS`. See `docs/design/defaults.md`, "Jest map
-retention".
+V8's map retention is off in each worker (`--retain-maps-for-n-gc=0`) unless Node's command line sets it, as in `node --retain-maps-for-n-gc=2 node_modules/jest/bin/jest.js`, which the workers inherit. Node refuses it in `NODE_OPTIONS`. The measurements are in [Jest workers](diagnostics.md#jest-workers).
 
 ### `@native-dom/runtime/register`
 
-`register(options)` and `createWindowGlobals(options)`: `browser`, `layout`, `url` and `html`, as for
-`@native-dom/vitest`.
+`register(options)` and `createWindowGlobals(options)`: `browser`, `layout`, `url` and `html`, as for `@native-dom/vitest`.
 
 ### `@native-dom/runtime`: `new Window(options)`
 
-`new Window(html, url)` takes the markup and URL; `new Window(options)` takes:
+`new Window(html, url)` takes the markup and URL. `new Window(options)` takes:
 
 | Option           | Default           | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ---------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -88,18 +68,19 @@ retention".
 
 ## Developer-only
 
-| Variable                                                                                            | Read by                                              | Meaning                                                                                                                                                       |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NATIVE_DOM_STYLE_VERIFY`                                                                           | native-core                                          | After each style flush, restyle the whole document from scratch and panic where the incremental flush differs (always on in the Rust tests).                  |
-| `NATIVE_DOM_LAYOUT_VERIFY`                                                                          | native-core                                          | Compare incremental layout with a full layout (always on in debug builds).                                                                                    |
-| `NATIVE_DOM_RUNTIME_STATS`                                                                          | `@native-dom/vitest`                                 | Print the runtime's counters per file (`[native-dom:runtime-profile]`).                                                                                       |
-| `NATIVE_DOM_VITEST_PROFILE`                                                                         | `@native-dom/vitest`                                 | Print setup and teardown timing records (`[native-dom:vitest-profile]`), which the benchmark harness reads.                                                   |
-| `NATIVE_DOM_REALWORLD_ROOT`                                                                         | bench                                                | Where the real-world suites are checked out (default `/tmp/native-dom-realworld`).                                                                            |
-| `NATIVE_DOM_REALWORLD_DOM`, `NATIVE_DOM_REALWORLD_ENVIRONMENT`                                      | bench configs                                        | Set by the harness for each run: the DOM and its environment module.                                                                                          |
-| `NATIVE_DOM_REALWORLD_TURBO_DOM`                                                                    | bench                                                | The turbo-dom package directory, for `--dom=turbo-dom`.                                                                                                       |
-| `NATIVE_DOM_USAGE_DIR`, `NATIVE_DOM_USAGE_CHROMIUM`                                                 | bench usage hook                                     | Where the usage hook writes its counts, and Chromium's interface list to compare with.                                                                        |
-| `NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA`                                                              | bench's happy-dom environment                        | Remove happy-dom's `matchMedia` in the harness's happy-dom runs.                                                                                              |
-| `NATIVE_DOM_KEEP_CONSUMER_SMOKE`                                                                    | bench                                                | Keep the consumer smoke test's temporary project.                                                                                                             |
-| `NATIVE_DOM_PUBLISHED_VERSION`, `NATIVE_DOM_NATIVE_CORE_VERSION`, `NATIVE_DOM_KEEP_PUBLISHED_SMOKE` | `scripts/smoke-published.mjs`                        | The published versions to smoke-test, and keeping its temporary project.                                                                                      |
-| `NATIVE_DOM_NATIVE_PROF_DIR`, `NATIVE_DOM_NATIVE_PROF_HZ`                                           | native-core built with the `native-profiler` feature | Sample the process's native stacks at `NATIVE_DOM_NATIVE_PROF_HZ` (default 997) and write `<dir>/native-<pid>.folded` at exit. Never in a published binding.  |
-| `NATIVE_DOM_CPU_PROF_DIR`, `NATIVE_DOM_CPU_PROF_INTERVAL_US`, `NATIVE_DOM_CPU_PROF_ROTATE_MS`       | bench's Jest CPU profiler                            | Set by the real-world harness: where Jest workers write CPU profiles, the sampling interval (default 1000 µs), and how often a profile is cut (default 20 s). |
+| Variable                                                                                            | Read by                                              | Meaning                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NATIVE_DOM_STYLE_VERIFY`                                                                           | native-core                                          | After each style flush, restyle the whole document from scratch and panic where the incremental flush differs (always on in the Rust tests).                                 |
+| `NATIVE_DOM_LAYOUT_VERIFY`                                                                          | native-core                                          | Compare incremental layout with a full layout (always on in debug builds).                                                                                                   |
+| `NATIVE_DOM_RUNTIME_STATS`                                                                          | `@native-dom/vitest`                                 | Print the runtime's counters per file (`[native-dom:runtime-profile]`).                                                                                                      |
+| `NATIVE_DOM_VITEST_PROFILE`                                                                         | `@native-dom/vitest`                                 | Print setup and teardown timing records (`[native-dom:vitest-profile]`), which the benchmark harness reads.                                                                  |
+| `NATIVE_DOM_REALWORLD_ROOT`                                                                         | bench                                                | Where the real-world suites are checked out (default `/tmp/native-dom-realworld`).                                                                                           |
+| `NATIVE_DOM_REALWORLD_INSTALL`                                                                      | bench                                                | Install directory (default `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`). Separate installs let two builds share suite checkouts.                                        |
+| `NATIVE_DOM_REALWORLD_DOM`, `NATIVE_DOM_REALWORLD_ENVIRONMENT`                                      | bench configs                                        | Set by the harness for each run: the DOM and its environment module.                                                                                                         |
+| `NATIVE_DOM_REALWORLD_TURBO_DOM`                                                                    | bench                                                | Contributor-only: the directory of turbo-dom, a third-party DOM the real-world harness can compare with `--dom=turbo-dom` ([`packages/bench`](../packages/bench/README.md)). |
+| `NATIVE_DOM_USAGE_DIR`, `NATIVE_DOM_USAGE_CHROMIUM`                                                 | bench usage hook                                     | Where the usage hook writes its counts, and Chromium's interface list to compare with.                                                                                       |
+| `NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA`                                                              | bench's happy-dom environment                        | Remove happy-dom's `matchMedia` in the harness's happy-dom runs.                                                                                                             |
+| `NATIVE_DOM_KEEP_CONSUMER_SMOKE`                                                                    | bench                                                | Keep the consumer smoke test's temporary project.                                                                                                                            |
+| `NATIVE_DOM_PUBLISHED_VERSION`, `NATIVE_DOM_NATIVE_CORE_VERSION`, `NATIVE_DOM_KEEP_PUBLISHED_SMOKE` | `scripts/smoke-published.mjs`                        | The published versions to smoke-test, and keeping its temporary project.                                                                                                     |
+| `NATIVE_DOM_NATIVE_PROF_DIR`, `NATIVE_DOM_NATIVE_PROF_HZ`                                           | native-core built with the `native-profiler` feature | Sample the process's native stacks at `NATIVE_DOM_NATIVE_PROF_HZ` (default 997) and write `<dir>/native-<pid>.folded` at exit. Never in a published binding.                 |
+| `NATIVE_DOM_CPU_PROF_DIR`, `NATIVE_DOM_CPU_PROF_INTERVAL_US`, `NATIVE_DOM_CPU_PROF_ROTATE_MS`       | bench's Jest CPU profiler                            | Set by the real-world harness: where Jest workers write CPU profiles, the sampling interval (default 1000 µs), and how often a profile is cut (default 20 s).                |

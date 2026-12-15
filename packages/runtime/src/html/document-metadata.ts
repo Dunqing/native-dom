@@ -19,7 +19,7 @@ let styleOwnerOrder = 0;
 
 /**
  * A counter for style sheet owners. Node ids no longer follow creation order once
- * removed nodes' slots are reused (docs/design/node-lifetime.md).
+ * removed nodes' slots are reused (docs/design/memory.md).
  */
 export function nextStyleOwnerOrder(): number {
   return styleOwnerOrder++;

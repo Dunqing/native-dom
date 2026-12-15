@@ -444,7 +444,7 @@ function formatMB(value) {
   return `${Math.round(value)} MB`;
 }
 
-// Own cost (docs/design/defaults.md, "Performance targets"): environment
+// Own cost (docs/benchmarks.md, "Targets"): environment
 // setup plus DOM-library CPU time, from a report made with --own-cost. The
 // target is aspirational, so this prints each suite's gap and never fails;
 // the wall budgets above remain the regression gate.

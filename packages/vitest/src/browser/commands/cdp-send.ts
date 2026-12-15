@@ -136,7 +136,7 @@ export async function send(method: string, params?: unknown): Promise<unknown> {
     case "HeapProfiler.collectGarbage":
       // Chromium frees removed nodes nothing reaches in one collection; the document holds
       // the wrappers of detached trees strongly until a sweep groups them under weak
-      // references (docs/design/node-lifetime.md), so sweep first.
+      // references (docs/design/memory.md), so sweep first.
       (globalThis as any).document?._sweepDetachedWrappers?.();
       // In a task of its own, as over CDP: objects the test's current job read through a
       // WeakRef, including the sweep's, stay alive until the job ends.

@@ -7,7 +7,7 @@ export const fileResetKey: unique symbol = Symbol.for("@native-dom/vitest:file-r
 
 /**
  * Starts and ends a test file in a window that later files reuse (`isolate: false`).
- * See `docs/design/defaults.md`, "Reused workers".
+ * See `docs/design/vitest-integration.md`, "Running files in one worker".
  */
 export interface FileReset {
   /** Resets the window for the next file and reports what the file left behind. */

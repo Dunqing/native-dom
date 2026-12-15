@@ -11,7 +11,7 @@ import {
 import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
 
 /** Resolves after `window`'s next rendering step, where observations are gathered. */
-// Layout off, geometry is zero (docs/design/defaults.md): tests give the element a border
+// Layout off, geometry is zero (docs/design/architecture.md): tests give the element a border
 // box through a page-replaced getBoundingClientRect(), which the observers read.
 function stubBorderBox(
   element: { getBoundingClientRect(): unknown },

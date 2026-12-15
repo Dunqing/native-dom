@@ -1,205 +1,79 @@
 # Vitest integration
 
-Run ids in parentheses (v01-v15, t62) are measurements summarized, with every number's
-commit and build, in `research/vitest/README.md` on the `research/browser-mode-on-native-dom`
-branch.
-
-Under Vitest 5, the module graph is most of a suite's cost. Every test file starts a fresh
-worker with an empty graph, so loading modules takes 62-74% of worker CPU under native-dom,
-and 97-99% of that repeats work an earlier file already did (v01, main 1eb1fe0, release
-binding). native-dom's own environment costs about 75 ms per file, against happy-dom's ~316 ms
-and jsdom's ~898 ms (v05, 38230ac). So making the DOM faster does little for wall time, and
-the levers that matter belong to the suite's configuration, Node or Vitest. The sections below
-say which of them native-dom sets, which it recommends, and which are upstream's.
+The Vitest integration lives in `packages/vitest/src`. It controls how workers load modules and how browser-mode tests run in Node. With isolated forks, [module loading](../benchmarks.md#where-the-time-goes) took 62-74% of worker CPU under native-dom. Almost all of that work repeated what earlier files had done (97-99% at `1eb1fe0`, release binding).
 
 ## What native-dom sets by default
 
-- `nativeDom()` and `nativeDomBrowser()` use `realmPool()` for a native-dom project that sets no
-  pool ([Realm mode](realm-mode.md), user decision 2026-12-14). Before that, `nativeDomBrowser()`
-  kept `pool: "threads"`: on bits-ui it tied forks on wall time (0.93-1.06 against an A/A
-  spread of 0.90-1.01) and used less memory (v03). Forks wait longer on module
-  fetch because a process pipe costs 2-3x a `MessagePort` per reply. That is Node's cost of
-  process isolation, not a Vitest bug.
-- Node's compile cache is not turned on. It saves 3-10% of wall time (v04, t62), but on Node 22
-  and 24 it can miscompile classes with many private names, and the cache is process-wide (see
-  "Code caching" in `performance.md`). It also raised Vuetify's PSS by 5-7% (t62).
-- The environment keeps its globals restored at teardown. Vitest 5 tears an environment down
-  only when the worker stops: per file with `isolate: true`, once per worker with
-  `isolate: false`. Nothing runs after teardown, so leaving Node's lazy globals deleted can't be
-  observed (v02).
+The environment alone keeps Vitest's pool. The plugins also configure worker reuse. Explicit project and CLI choices take precedence.
 
-- `location` is unforgeable, as in Chromium (v08). v07 found that two
-  tldraw-editor files replace `window.location` and, in a reused worker, the replacement
-  breaks the files after them. The runtime's `Window` has `window`, `document`, `location` and
-  `top` as own, non-configurable accessors (WebIDL `[LegacyUnforgeable]`), each document has
-  its own `location`, and each `Location` has its own members, `valueOf` and
-  `@@toPrimitive`. Assigning `location` navigates (`[PutForwards=href]`). On Vitest's global,
-  which is Node's global and not the window, only `location` is non-configurable. Suites delete
-  or stub `window` and `document` to run code as it runs on a server
-  (`vi.stubGlobal("window", undefined)`, `delete globalThis.document`), which no browser can do,
-  so those two stay replaceable there. Tests that redefine, delete or `vi.stubGlobal` the
-  location fail, as they do in Chromium; the real-world known failures list them. Teardown
-  can't remove a non-configurable property, so the global keeps the accessor, reading
-  `undefined`, and a later setup on the same global points it at its own window. The
-  environment uses `@native-dom/runtime/register`'s accessor and state, so the two can take
-  turns on one global (v23).
+- `nativeDom()` and `nativeDomBrowser()` select [`realmPool()`](realm-mode.md#managed-forks) when a native-dom project sets no pool. Before that change, `nativeDom()` kept Vitest's `forks` and `nativeDomBrowser()` picked `threads`. On bits-ui, threads matched forks on wall time and used less memory. A process pipe cost 2-3 times as much per module reply as a `MessagePort`.
+- Node's compile cache is not turned on. It saves 3-10% of wall time, but on Node 22 and 24 it can miscompile classes with many private names, and the cache is process-wide ([Code caching](performance.md#code-caching)). It also raised Vuetify's peak PSS by 5-7% and added 56-65 MB of peak memory, so the migration guide describes it as a tip for users who want it (6d18f2f).
+- For a single project on the managed pool, the plugins cap the worker count Vitest picks by itself at four. An explicit count stays. On 4 vCPUs, `--maxWorkers=4` cut browser-mode wall time by 8-14% against Vitest's default of three ([migration guide](../migration.md#if-the-suite-is-slower)).
+- Outside VM pools, the environment restores globals when the worker stops. With isolated forks that happens after each file. With reused forks it happens once for the worker. In [realm mode](realm-mode.md#realm-teardown), each file has its own environment to dispose of.
+- `location` is unforgeable, as in Chromium. `window` and `document` stay replaceable on Vitest's global ([Unforgeable location](environments.md#unforgeable-location)).
+- `@native-dom/vitest`'s `dist/browser` is built without source maps. In browser mode those modules reach the worker through Vite, which reads the map a module names and keeps it, with its `sourcesContent`, in the transform result and in the fs module cache entry the worker reads for each file. That was 140 KB of maps beside 64 KB of code in the static closure of the browser entries (84847cd). The cost: a stack frame inside this package's browser code (a command or the setup file) points at the line in `dist/browser/*.js`, which is unminified, instead of at `src/browser/*.ts`. Frames in the suite's own code map as before. The `.d.ts` maps go too. tsdown turns JavaScript maps on whenever declaration maps are, so the build passes `--no-sourcemap --no-dts.sourcemap`, and those maps pointed into `src/`, which the package doesn't publish. The package's Node entries keep their maps, because Node loads them without Vite and reads a map only under `--enable-source-maps`.
+- `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM build its `module` field names, as a workaround for a Vitest behavior. Outside browser mode Vitest resolves with `mainFields: []` and without the `module` condition (`getDefaultResolveOptions` in Vitest 5.1.1), and the client optimizer inherits that. `@testing-library/dom` has no `exports` field, so it is bundled from its CommonJS main, and an ESM bundle can't re-export a CommonJS module's names. `@solidjs/testing-library` 0.8.10, which does `export * from "@testing-library/dom"`, loses all 78 of its names. The workaround is a `resolveId` plugin in the client environment's `optimizeDeps.rolldownOptions.plugins`, appended after the project's, that maps exactly `@testing-library/dom`. The module runner resolves it as Vitest configures it. Remove the plugin when the lowest Vitest in the peer range resolves the client optimizer's entries with the client's main fields. The range is `>=5.0.0 <6`, so that means raising its floor to the first release that does.
+- `nativeDomBrowser()` inlines a dependency that Vitest would leave to Node when Node would load a second copy of a package it uses. Vitest externalizes the ESM files of `node_modules` packages, and Node resolves their imports without the project's `resolve.alias` and `resolve.dedupe`, the client optimizer's pre-bundles and the client environment's export conditions. The test files get Vite's copy and the dependency gets Node's. Preact's `preact-render-to-string` and `@preact/signals` loaded `node_modules/preact` while Preact's config aliases `preact` to its source. `@solidjs/testing-library` loaded Solid's server build while Solid's plugin adds `browser` to the client conditions. Vuetify's `vue` alias (`vue.esm-bundler.js`) left `vue-router` and `@vuetify/v0` on Node's Vue. A browser serves every module through Vite, so there is one copy. The plugin adds a pattern to `test.server.deps.inline` (`dependency-copies.ts`) that matches a package's ES module files when one of its dependencies, peer or optional dependencies is aliased, deduplicated to another directory, pre-bundled, or resolves to another file under the client's conditions and main fields than under Node's (`node`, `import`, `module-sync` and the `--conditions` Vitest gives its workers). It caches the result for each `package.json`. For the native-dom environment packages it checks direct dependencies and follows `@native-dom/runtime` so aliases and deduplication keep DOM constructors identical. It skips the dependency trees of Vitest peers and the explicitly inlined browser client. Vitest, Vite and pre-bundled files stay in Node, and so do CommonJS files. An inlined CommonJS module still loads its dependencies with Node's `require()`, so inlining it only evaluates it again for every test file. Inlining everything (`server.deps.inline: true`) would also give one copy, but Vite would transform every dependency per file, which cost Vuetify about 1 s for Testing Library alone.
+- The browser path's worker reads the modules that Vitest's fs module cache answers itself (`readCachedModule()` in `vitest-internals.ts`, in the `rpc` wrapper below), when the file keeps the source map after the code (`//# vitestSourceMap=`, Vitest 5.1.2). The result it gives the module runner reads the code from the file each time it is asked for, and the map the first time. Vitest's own path reads the whole file into one string and slices the code and the map out of it. The runner keeps that result (`module.meta`) for as long as the module is evaluated, so the whole file stays alive in every worker: the transformed code, its map and the map's `sourcesContent`, a two-byte string as soon as the module has one non-Latin-1 character. The runner reads the code once to evaluate the module (V8 keeps the evaluated source itself). Vitest reads the map to map a stack trace, so the map is kept once read, and stack traces map as before. Files without a map after the code (Vitest 5.1.0 inlines it into the code) are left to Vitest. Without this, each Vuetify worker kept 4.7 MB for `@vuetify/v0`'s 521 KB components chunk alone. Remove it if Vitest stops retaining the whole file.
+- The browser path fetches a test file's modules ahead of Vitest's module runner (`refreshWarmModulesAfterEntry()` in `browser/vitest-internals.ts` wraps the worker state's `rpc`). The runner fetches a module, evaluates it and only then fetches its first import, so each module it doesn't have is one round trip to Vitest's main process after another.
+  - Every module the server returns as code has its static imports (`__vite_ssr_import__`) fetched at once, in parallel. The runner's own fetch of one is answered with that request.
+  - A first setup file, `browser/fetch-ahead.ts`, resolves and fetches the later setup files and the test file as soon as it runs, so the server's transform of the test file overlaps the setup files instead of following them. Vitest's vm pools prewarm the same graph during environment setup (`prewarmModuleGraph`), and the threads pool doesn't. The environment can't start it, because a worker sets up its environment before it is told its test file.
+  - Once the test file has been fetched, the warm-modules snapshot (`fetchWarmModules`) is requested again and answers later fetches. Vitest requests it at the first dependency fetch, which comes from the setup files, so it covers only their graph. It holds only modules on disk (the fs module cache, off by default) and externals.
 
-- A listener added with `window.addEventListener` sees the runtime's `Window` as
-  `event.target`, `event.currentTarget` and `this`, not `window`: on Vitest's global, `window`
-  is Node's global, and the window's methods are bound to the `Window` (in Chromium all three
-  are `window`). Jest's environment behaves the same way. Left as it is for now (t258 decision
-  D8, the default "no change now"): making the global the event target would change what
-  existing suites see.
+  On Preact's browser suite this took the fetch wait from about 80 to 50 ms per file (251ebfe). A module fetched ahead that the runner never asks for (mocked by a module other than its importer, or after an import that threw) costs the server the transforms of it and the static imports under it, which the runner would have skipped. The Node path has no workaround, so a suite whose own setup files import local code pays for the snapshot's timing under any environment. Remove the snapshot request once Vitest makes it after the test file's entry.
 
-- `@native-dom/vitest`'s `dist/browser` is built without source maps (t350, t258 finding I10).
-  In browser mode those modules reach the worker through Vite, which reads the map a module
-  names and keeps it, with its `sourcesContent`, in the transform result and the fs module cache
-  entry the worker reads for each file: 140 KB of maps beside 64 KB of code in the static
-  closure of the browser entries (the screen's `browser:entries-closure-maps`, on main
-  84847cd). The loss: a stack frame inside this package's browser code (a command or the
-  setup file) points at the line in `dist/browser/*.js`, which is unminified, instead of at
-  `src/browser/*.ts`; frames in the suite's own code map as before. The `.d.ts` maps go too:
-  tsdown turns JavaScript maps on whenever declaration maps are, so the build passes
-  `--no-sourcemap --no-dts.sourcemap`, and those maps pointed into `src/`, which the package
-  doesn't publish. The package's Node entries keep their maps: Node loads them without Vite and
-  reads a map only under `--enable-source-maps`.
+## Browser mode
 
-- `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM
-  build its `module` field names (v13), a temporary workaround for a Vitest bug v10 found.
-  Outside browser mode Vitest resolves with `mainFields: []` and without the `module`
-  condition (`getDefaultResolveOptions` in Vitest 5.1.1), and the client optimizer inherits
-  that. `@testing-library/dom` has no `exports` field, so it is bundled from its CommonJS main,
-  and an ESM bundle can't re-export a CommonJS module's names: `@solidjs/testing-library` 0.8.10,
-  which does `export * from "@testing-library/dom"`, loses all 78 of its names. The workaround
-  is a `resolveId` plugin in the client environment's
-  `optimizeDeps.rolldownOptions.plugins`, appended after the project's, mapping exactly
-  `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it when
-  the peer range's lowest Vitest has the fix: the range is `>=5.0.0 <6`, so that means raising
-  its floor to the first fixed release, since 5.0.0 never gets the fix. Upstream issue: not
-  filed yet; like the warm-modules issue below, it is filed once native-dom is public.
+`@native-dom/vitest/browser` runs Vitest browser-mode suites (`vitest/browser` `page`, `userEvent`, locators, `expect.element`, commands) in Node on native-dom. `nativeDomBrowser()` in the browser project's plugins turns `test.browser` off for that project and runs it in the native-dom environment, resolved as the package's own `dist/index.js` relative to the plugin. Its own modules in `dist/browser/` run through Vite, not Node, because they import the `vitest/browser` alias.
 
-- `nativeDomBrowser()` inlines a dependency that Vitest would leave to Node when Node would
-  load a second copy of a package it uses (t228). Vitest externalizes the ESM files of
-  `node_modules` packages, and Node resolves their imports without the project's
-  `resolve.alias` and `resolve.dedupe`, the client optimizer's pre-bundles and the client
-  environment's export conditions. The test files get Vite's copy and the dependency gets
-  Node's: Preact's `preact-render-to-string` and `@preact/signals` loaded `node_modules/preact`
-  while Preact's config aliases `preact` to its source (8 tests), `@solidjs/testing-library`
-  loaded Solid's server build while Solid's plugin adds `browser` to the client conditions
-  (base-ui-solid inlined it by hand; without that 2327 of 4823 tests fail), and Vuetify's `vue`
-  alias (`vue.esm-bundler.js`) left `vue-router` and `@vuetify/v0` on Node's Vue. A browser
-  serves every module through Vite, so there is one copy. The plugin adds a pattern to
-  `test.server.deps.inline` (`dependency-copies.ts`) that matches a package's ES module
-  files when one of its dependencies, peer or optional dependencies is aliased, deduplicated to
-  another directory, pre-bundled, or resolves to another file under the client's conditions
-  and main fields than under Node's (`node`, `import`, `module-sync` and the `--conditions`
-  Vitest gives its workers). It reads `package.json` files, not imports, and caches per
-  package. For the native-dom environment packages it checks direct imports and follows
-  the runtime dependency, so a runtime alias or dedupe keeps DOM constructors identical.
-  It skips the dependency trees of their Vitest peers and the explicitly inlined browser client.
-  Vitest, Vite and pre-bundled files stay in Node, and so do CommonJS
-  files: an inlined CommonJS module still loads its dependencies with Node's `require()`, so
-  inlining it only evaluates it again for every test file. The first version inlined VueUse's
-  `@vue/test-utils`, which Vitest's conditions resolve to its CommonJS build: 1.6 MB per file,
-  +50 MB peak PSS (two installs each side), and Vue still loaded twice. Inlining everything
-  (`server.deps.inline: true`) would also give one copy, but Vite would transform every
-  dependency per file, which cost Vuetify about 1 s for Testing Library alone. Wall time and
-  peak PSS stayed within the A/A spread on base-ui-solid, Preact, Vuetify, bits-ui, VueUse and
-  Umbraco.UI.
+- **Layout and input.** Layout is always on, and the package keeps Chromium's input semantics: pointer boundary-event order, clicks at the element hit at the action point, and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's actionability checks and fail when the action times out, as in Chromium.
+- **Where actions aim.** Pointer actions aim where Playwright does in Chromium: the middle of the first content box clipped to the viewport (a wrapped link's first line, or the checkbox for a `<label>` around a checkbox). The hit is checked against the enclosing button or link, and retries scroll with Playwright's alignments (none, `end`, `center`, `start`). The viewport is scrolled up front as Chromium's `scrollIntoViewIfNeeded` does (a partly visible box to the nearer edge, a hidden one centered). Scroll containers inside it scroll only after a hit test misses, so the common action walks no ancestors. A target that a nested scroller clips but whose middle is still visible is clicked without scrolling that scroller, where Chromium would scroll it.
+- **No stable wait.** Playwright waits for the same box on two animation frames before a pointer action, so an action on an element in a transition lands after it. Here it lands mid-transition. Adding the wait would cost about a frame per action while anything animates, and it would need measuring first. Without it, a press or release goes to its target while that target is connected, where Chromium hit-tests each input event. Otherwise the release of a click on a popup that floating-ui is still positioning would land where the popup moved from. So a layout shift on mousedown doesn't move the release here, as it does in Chromium.
+- **Mouse events.** Mouse input follows what Chromium 158 does with Playwright's mouse (`input/pointer.ts`, `test/browser-fixture/pointer-events.test.ts`):
+  - A press or release whose target an earlier handler removed or replaced hit-tests its point again.
+  - A mouse event goes to its pointer event's target or, once a handler removed it, the nearest connected ancestor.
+  - There is no click without the pointerdown target.
+  - A cancelled pointerdown holds back `mousemove` and `mouseup`.
+  - Pressure is 0.5 while a button is down, button is -1 on moves and boundary events, and mouse events, `click` and `contextmenu` use whole pixels.
+  - A press on a button, link or select keeps the page's selection.
+  - Mouse events' `offsetX`/`offsetY` are computed from the whole-pixel position. Chromium rounds the fractional one, so they can differ by one.
+- **Pointer capture.** Capture state lives in the runtime (`events/pointer-capture.ts`): one target per pointer id and document. `setPointerCapture()` makes it pending, and the input layer processes it before each event of the mouse pointer through the user-input hook, firing `gotpointercapture` and `lostpointercapture` and sending the pointer and mouse events (and the click) to the capture target. Without input, capture is only that state, so jsdom-style suites that fire synthetic pointer events see `hasPointerCapture()` as before. native-dom doesn't throw for pointer ids that aren't active. Touch pointers keep `touch.ts`'s implicit capture, which doesn't consult this state yet.
+- **Drag and drop.** `userEvent.dragAndDrop` runs Playwright's `dragTo` (press on the source, move to the target, release), with HTML drag and drop from a draggable source in Chromium's order (`input/drag.ts`). The `DataTransfer` has no protected or read-only modes.
+- **No user-event.** Browser mode doesn't use `@testing-library/user-event`. Keys go through `input/keyboard.ts`, clicks and hovers through `input/pointer.ts`, and the clipboard shortcuts, `selectOptions()` and `upload()` through the command table and the runtime's editing ([Editing](editing.md)). A project doesn't install it, and its second `@testing-library/dom` and aria-query aren't loaded (dd262e7).
+- **`cdp()`.** It returns an in-process session for the CDP methods tests use to drive input and memory. `Input.dispatchMouseEvent` and `Input.dispatchTouchEvent` go through `pointer.ts` and `touch.ts` at the element hit at the point, and `HeapProfiler.collectGarbage` runs a full collection (Node's `gc()`, taken through `--expose-gc` set for the moment it takes). Any other method throws `NeedsBrowserError`, since there is no CDP connection to forward it to. CDP input is dispatched trusted, through the runtime's user-event hook, because tests send it to get trusted events. The provider's own actions stay untrusted and reach focus-visible and light dismiss through the user-input hook. Touch follows Chromium's gesture handling (touch slop, the browser's `pointercancel` when touch-action lets it pan, the tap's mouse events and click), but every touch event is cancelable, because the package can't see whether a page's listeners are passive.
+- **Timers and images.** Timers return integer ids, as in Chromium. This is an internal mode only browser mode selects ([Timer handles](environments.md#timer-handles)), because browser-mode tests are written against a browser and some count only `typeof id === "number"` handles as cleared (0159195). The window's `fetch()` then uses a timer-free undici Agent, so browser mode has no fetch timeouts. Images load ([Image loading](image-loading.md)).
+- **Timeouts.** Vitest picks its browser-mode defaults from `browser.enabled`, which the plugin turns off, so the plugin applies them: 15 s per test and 30 s per hook unless the project sets them. An action without a timeout of its own (and no `providerOptions.actionTimeout`) gets what is left of the test's, read from the deadline Vitest's runner sets, not a 5 s provider default. A click on a button enabled after 6.5 s in a 20 s test passes, as in Chromium.
+- **File access.** The plugin adds its own files and Vitest's browser client files to `server.fs.allow`, as `nativeDom()` adds its setup files. Vite serves them through the module runner, and an install outside the workspace root (pnpm's global virtual store) would fail every file.
+- **Dependencies.** Testing Library is not inlined. Only packages that import `vitest/browser` are inlined, plus dependencies Node would load a second copy for (above). Vitest's client dependency optimizer is on unless the project sets it (`test.deps.optimizer.client.enabled`). A browser loads the dependencies Vite pre-bundles, and in Node the optimizer bundles those `optimizeDeps.include` lists the same way. The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out of the bundle.
+- **Project commands.** Projects' own `test.browser.commands` run in Vitest's main process over a local socket, as Chromium mode runs them next to the provider. That keeps one copy of their state per run instead of per worker (base-ui-solid's `renderOnServer` started a Vite SSR server in each worker that used it). Commands that act on the page need in-process versions registered with `registerCommands()`, which take precedence. Vitest's built-in `readFile`, `writeFile` and `removeFile` run there too, with Vitest's semantics (the project's root, the `server.fs` check, `api.allowWrite`). The command socket closes once idle, so it doesn't hold a module, and in realm mode a file's realm, for the rest of the worker.
+- **Lazy modules.** Each file fetches every module its setup imports from the main process, so code that only some tests reach, such as the keyboard, loads on first use ([Browser-mode modules](performance.md#browser-mode-modules)).
+- **Focus and scripts.** The tester starts unfocused and gets a parent on demand. The plugin enables inline classic scripts created by the test document. See [Focus in Vitest browser mode](environments.md#focus-in-vitest-browser-mode) and [Dynamically inserted scripts](environments.md#dynamically-inserted-scripts).
+- **Profiles.** The browser profile comes from the browser-mode instance the plugin replaces ([Browser profiles](browser-profiles.md)).
 
-- The browser path's worker reads the modules Vitest's fs module cache answers itself (t265,
-  `readCachedModule()` in `vitest-internals.ts`, in the `rpc` wrapper below), when the file
-  keeps the source map after the code (`//# vitestSourceMap=`, Vitest 5.1.2): the result it
-  gives the module runner reads the code from the file each time it is asked for, and the map
-  the first time. Vitest's own path reads the whole file into one string and slices the code
-  and the map out of it, and the runner keeps the result (`module.meta`) for as long as the
-  module is evaluated, so the whole file stayed alive in every worker: the transformed code,
-  its map and the map's `sourcesContent`, a two-byte string as soon as the module has one
-  non-Latin-1 character. The runner reads the code once to evaluate the module (V8 keeps the
-  evaluated source itself); Vitest reads the map to map a stack trace, for every frame, so it
-  is kept once read, and stack traces map as before. Files without a map after the code (Vitest
-  5.1.0 inlines it into the code) are left to Vitest. When the `vue` alias made the pattern
-  above inline `@vuetify/v0` and `vue-router` (8e608a0), each Vuetify worker kept 4.7 MB for
-  v0's 521 KB components chunk alone, and Vuetify browser mode in files mode (t161 list,
-  `--maxWorkers=4`) rose 8.6% in peak PSS against 8e608a0's parent. With this, its peak PSS is
-  back at dcde128's (+0.3%; 8 rounds) and 6.1% below main 3f35001's, and wall time is 2.9%
-  below main's (2.5% above dcde128's, within the run's spread). A version that kept the map in
-  memory as its own string recovered only 4 of the 7 points (research
-  `data/2026-12-03-t265/` on the research branch). Remove it if Vitest stops retaining the
-  whole file (upstream issue: TODO, not filed yet).
+## Running files in one worker
 
-- The browser path fetches a test file's modules ahead of Vitest's module runner (t197, t537;
-  `refreshWarmModulesAfterEntry()` in `browser/vitest-internals.ts` wraps the worker state's
-  `rpc`). The runner fetches a module, evaluates it and only then fetches its first import, so
-  each module it doesn't have is one round trip to Vitest's main process after the other.
-  - Every module the server returns as code has its static imports (`__vite_ssr_import__`)
-    fetched at once, in parallel; the runner's own fetch of one is answered with that request.
-  - A first setup file, `browser/fetch-ahead.ts`, resolves and fetches the later setup files
-    and the test file as soon as it runs, so the server's transform of the test file overlaps
-    the setup files instead of following them. Vitest's vm pools prewarm the same graph during
-    environment setup (`prewarmModuleGraph`); the threads pool doesn't. The environment can't
-    start it: a worker sets up its environment before it is told its test file.
-  - Once the test file has been fetched, the warm-modules snapshot (`fetchWarmModules`,
-    vitest#10708) is requested again and answers later fetches. Vitest requests it at the first
-    dependency fetch, which comes from the setup files, so it covers only their graph. It holds
-    only modules on disk (the fs module cache, off by default) and externals: Preact's holds
-    nothing it can use.
+Vitest's `isolate: false` keeps a worker's modules and environment from one test file to the next. native-dom's part is `@native-dom/vitest/reset`, a setup file that resets the window's own state after each file. It resets the document (keeping the `document`, `<html>`, `<head>` and `<body>` objects and the style sheets in `<head>`, then putting back the `environmentOptions.nativeDom.html` markup, as the next file would start in a fresh worker), the URL and history, storage, cookies, focus, scroll and viewport, and fake timers. It reports pending timers, frames and idle callbacks (`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone. Libraries set those up lazily from module state that the worker keeps, and undoing them breaks later files: a cancelled timer hung Ariakit, a disconnected observer broke tldraw's command palette, and restoring `fetch` undid VueUse's mock server.
 
-  Preact browser mode (release `--features layout` binding, warmup + 6 interleaved rounds with
-  an A/A install): on main 251ebfe, fetch wait 80.4 → 49.7 ms per file (A/A 80.5), wall 13.68 →
-  13.37 s (A/A 13.93 s), Chromium/native 0.811 → 0.830; on main c23f490, fetch wait 89.5 →
-  55.7 ms, wall 15.71 → 14.92 s (A/A 16.28 s), faster in all 6 paired rounds.
-  base-ui-solid: fetch wait 48.5 → 40.5 ms per file (A/A 50.7), wall within the run's spread
-  (3 rounds). The snapshot alone took base-ui-solid's fetch wait from 89 to 30 ms per file,
-  wall −4.6% (bdd7af5). Peak PSS within the A/A spread on both. Data on the
-  `wip/perf-2-t537` branch. A module fetched ahead that the runner never asks for (mocked by a
-  module other than its importer, or after an import that threw) costs the server the
-  transforms of it and the static imports under it, which the runner would have skipped.
-
-  The Node path has no workaround: a suite whose own setup files import local code pays the
-  snapshot's cost under any environment (n8n, jsdom-style: fixing it saved 10-12% of wall time).
-  Remove the snapshot request once Vitest makes it after the test file's entry (upstream
-  issue: drafted, to file once native-dom is public; reproduction
-  https://stackblitz.com/edit/xwadyg6h; draft, prototype and measurements in
-  `research/vitest/data/2026-12-02-warm-snapshot/` on the research branch).
+It is documented, not recommended. Suites share module state across files, which no reset of the window reaches, so most real-world suites fail tests under it that pass by default. Reusing a worker and resetting the project's modules, as the removed `reuseWorkers` option did, couldn't match a fresh worker's isolation either, because what Node loads, globals and the window stay shared. `reuseWorkers` and `isolatedFiles` took 0.23-0.83x the wall time but changed which tests pass (focus tests, Vuetify's VDivider, 199-214 base-ui-solid failures). A test environment must not change results, so both options are removed (9674d95). Realm mode is the isolation that keeps a worker ([Realm mode](realm-mode.md)).
 
 ## What native-dom recommends
 
-- Young-generation sizing, as an opt-in for suites whose profiles show heavy startup GC:
-  `nativeDom({ youngGeneration: true })` (`@native-dom/vitest/config`) sets
-  `--min-semi-space-size=32 --max-semi-space-size=64`, as "Garbage collection" in
-  `performance.md` describes. Off by default ("Young generation" in `defaults.md`). Only a
-  plugin can set them: the environment can't, because V8 reads them only when an isolate
-  starts, and `NODE_OPTIONS` refuses `--min-semi-space-size` (v02).
-- Not reused workers: `nativeDom({ reuseWorkers, isolatedFiles, maxFilesPerWorker })` were
-  removed on 2026-12-11 (see "Removed: the reused-worker options" in `defaults.md`, which
-  keeps their measurements). Plain `isolate: false` with `@native-dom/vitest/reset` is
-  documented, not recommended: with it, tldraw-editor, VueUse and solid-query passed the same
-  tests as the default only once the reset, a Testing Library cleanup and the files that leak
-  module state were split into a second project (v04, 1eb1fe0).
-- `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own
-  code doesn't hit the V8 bug.
-- Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49% (v04).
-- Keep native-dom external: no `server.deps.inline` for it, which made VueUse 1.20x slower
-  (v04).
-- Keep Vitest's default pool (forks) for jsdom-style suites. Threads doesn't change wall time,
-  makes react-query's tests about 10% slower (v03), and breaks suites that set `TZ` per process.
-- `maxWorkers` above the core count only for small suites (solid-query, 6 workers on 4 cores:
-  0.88x).
-- Don't use `deps.optimizer` for jsdom-style suites. It changed nothing on tldraw-editor or
-  VueUse and loaded Solid twice (v04).
+- Young-generation sizing, as an opt-in for suites whose profiles show heavy startup GC: `nativeDom({ youngGeneration: true })` (`@native-dom/vitest/config`) sets `--min-semi-space-size=32 --max-semi-space-size=64` ([Garbage collection](performance.md#garbage-collection)). It cut GC time by about 32% on Nuxt UI but costs about 90-130 MB more peak heap per worker. How much memory to spend is the user's call, so it is off by default and the default leaves V8 alone (251ebfe). Only a plugin can set the flags. The environment can't, because V8 reads them only when an isolate starts, and `NODE_OPTIONS` refuses `--min-semi-space-size`.
+- `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own code doesn't hit the V8 bug.
+- Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49%.
+- Keep native-dom external: no `server.deps.inline` for it, which made VueUse 1.20x slower.
+- Keep Vitest's default pool (forks) for jsdom-style suites. Threads doesn't change wall time, makes react-query's tests about 10% slower, and breaks suites that set `TZ` per process.
+- `maxWorkers` above the core count only for small suites (solid-query, 6 workers on 4 cores: 0.88x).
+- Don't use `deps.optimizer` for jsdom-style suites. It changed nothing on tldraw-editor or VueUse and loaded Solid twice in solid-query.
 
 ## What belongs upstream
 
-- Vitest gives each file an empty module graph, and every environment pays for it. This is the
-  limit on the happy-dom/native-dom wall-time ratio: 1.23-1.34x measured, and at most about
-  1.37-1.52x with native-dom's own cost at zero (v01). A V8 code cache for the module runner's
-  `vm.Script` would save an estimated 2-4%. No issue has been drafted.
-- Vitest gives an environment no way to add worker `execArgv` (v02).
-- `populateGlobal` reading descriptors loads Node's undici in Vitest's own environments, about
-  15 ms per file (v02). native-dom installs its globals itself and doesn't pay it. The user
-  handles this with Vitest directly.
-- Vitest 5's `fsModuleCache` key covers plugin names but not their output. This is documented
-  behavior: a plugin whose output varies must call `defineCacheKeyGenerator`. `nativeDomBrowser()`
-  adds its install (package directory, version and the Vitest browser dist it resolves) to the key
-  (v03, v15).
+These are Vitest or Node behaviors native-dom works around or leaves alone. No upstream issue has been filed for them yet.
+
+- Vitest gives each file an empty module graph, and every environment pays for it. This is the limit on the happy-dom/native-dom wall-time ratio: 1.23-1.34x measured, and at most about 1.37-1.52x with native-dom's own cost at zero (1eb1fe0). A V8 code cache for the module runner's `vm.Script` would save an estimated 2-4%.
+- Vitest requests the warm-modules snapshot at a worker's first dependency fetch, which comes from the setup files, so the snapshot covers only their graph. Requesting it after the test file's entry would cover the test file's graph too.
+- Vitest's module runner keeps the whole fs module cache file of every evaluated module, source map included, for as long as the module is evaluated.
+- Outside browser mode Vitest resolves the client optimizer's entries without the `module` main field, so a package without `exports` is bundled from its CommonJS main.
+- Vitest gives an environment no way to add worker `execArgv`.
+- `populateGlobal` reading descriptors loads Node's undici in Vitest's own environments, about 15 ms per file. native-dom installs its globals itself and doesn't pay it.
+- Vitest 5's `fsModuleCache` key covers plugin names but not their output. This is documented behavior: a plugin whose output varies must call `defineCacheKeyGenerator`. `nativeDomBrowser()` adds its install (package directory, version and the Vitest browser dist it resolves) to the key.

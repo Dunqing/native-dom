@@ -189,7 +189,7 @@ jobs:
       - name: Package dry run
         run: vp pm pack --filter @native-dom/native-core -- --dry-run
 
-  # Tier 1 of docs/design/regression-ci.md: the measurement screen, the push's base against
+  # Tier 1 of CONTRIBUTING.md: the measurement screen, the push's base against
   # its head. Each side's build is cached by commit, so the base usually comes from the
   # previous push's run (or the nightly setup budget's). Fails on a counter CHANGED by more
   # than 2%; time rows never block.

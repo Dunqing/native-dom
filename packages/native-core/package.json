@@ -13,7 +13,7 @@
     },
     "./package.json": "./package.json"
   },
-  "license": "MIT",
+  "license": "MIT AND MPL-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Dunqing/native-dom.git",
@@ -22,7 +22,8 @@
   "files": [
     "README.md",
     "index.js",
-    "index.d.ts"
+    "index.d.ts",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
@@ -42,7 +43,10 @@
     "test:zero-alloc": "napi build --platform --release --features alloc-counter --target-dir ../../target/alloc-counter --output-dir ../../target/alloc-counter/binding --no-js && node --expose-gc scripts/check-zero-alloc.mjs ../../target/alloc-counter/binding",
     "typecheck": "vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/native-core typecheck:dts",
     "typecheck:dts": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern index.d.ts",
-    "version": "napi version --npm-dir npm"
+    "version": "napi version --npm-dir npm",
+    "notices": "node scripts/third-party-notices.mjs",
+    "notices:check": "node scripts/third-party-notices.mjs --check",
+    "notices:platform": "node scripts/add-platform-notices.mjs"
   },
   "napi": {
     "binaryName": "native_dom_native_core",

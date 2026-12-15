@@ -1,6 +1,6 @@
 // Setup budget: the per-file environment cost of a commit against a fixed baseline commit
 // (benchmarks/setup-budget.json), so that creep spread over many small commits, which the
-// push-by-push screen can't see, still alerts. docs/design/regression-ci.md, "Setup budget".
+// push-by-push screen can't see, still alerts. CONTRIBUTING.md, "Setup budget".
 //
 //   pnpm --filter @native-dom/bench screen:budget -- --baseline=<dir>[@binding] --head=<dir>[@binding] [--json=<file>] [--markdown=<file>]
 //
@@ -154,7 +154,7 @@ function markdown(): string {
     `### Setup budget: ${headCommit.slice(0, 10)} against ${budget.baseline.commit.slice(0, 10)}`,
     "",
     over.length > 0
-      ? `**Over budget: ${over.map((check) => check.name).join(", ")}.** Find the commits with \`screen\` between the baseline and the head, then fix them, or move the baseline in benchmarks/setup-budget.json with a reason (docs/design/regression-ci.md, "Setup budget").`
+      ? `**Over budget: ${over.map((check) => check.name).join(", ")}.** Find the commits with \`screen\` between the baseline and the head, then fix them, or move the baseline in benchmarks/setup-budget.json with a reason (CONTRIBUTING.md, "Setup budget").`
       : "Within budget.",
     "",
     `Baseline since ${budget.baseline.since}: ${budget.baseline.reason}`,

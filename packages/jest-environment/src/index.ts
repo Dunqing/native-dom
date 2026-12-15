@@ -23,7 +23,7 @@ const jestProtectSymbol = Symbol.for("$$jest-protect-from-deletion");
 const windowSelfNames = ["self", "parent", "frames"];
 
 // The window's [LegacyUnforgeable] members, own non-configurable accessors on the global
-// as in Chromium (and jsdom). See docs/design/defaults.md, "Unforgeable location".
+// as in Chromium (and jsdom). See docs/design/environments.md, "Unforgeable location".
 const unforgeableNames = ["window", "document", "location", "top"];
 
 // Node's deprecated aliases for the global, which Jest leaves out.
@@ -40,7 +40,7 @@ let mapRetentionStopped = false;
  * while its prototype lives. The runtime and Jest's modules outlive every test file, so
  * such a map that holds a finished file's functions keeps the file's whole context alive.
  * The runtime avoids the pattern that made this common (no `super` reads on the patched
- * interface prototypes); this is the backstop for the rest. See docs/design/defaults.md,
+ * interface prototypes); this is the backstop for the rest. See docs/design/environments.md,
  * "Jest map retention".
  */
 function stopMapRetention(): void {
@@ -117,7 +117,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
   async setup(): Promise<void> {
     await super.setup();
     const { window, globals } = createWindowGlobals(this.#options);
-    // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
+    // Tests may mock members Chromium makes read-only (docs/design/environments.md, "Test
     // assignments to read-only members"). Before the baseline, which keeps the setters.
     allowTestAssignments(window, globals);
     this.#window = window;
@@ -190,7 +190,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
  * so each file's nock starts from Node's own. The baseline is what the first native-dom
  * file found, so a patch a file of another environment left in the same worker before it
  * stays. `http.globalAgent` is an accessor, so assigning it isn't undone, and other
- * built-ins aren't covered: no measured suite's files patch them (docs/design/defaults.md,
+ * built-ins aren't covered: no measured suite's files patch them (docs/design/environments.md,
  * "Jest built-in module restore").
  */
 let interfaceBaseline: Map<object, Map<PropertyKey, PropertyDescriptor>> | null = null;

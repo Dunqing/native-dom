@@ -10,7 +10,7 @@ import {
   Window
 } from "../index.js";
 
-// Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md). Chromium gives
+// Layout off: all geometry is zero, as in jsdom (docs/design/architecture.md). Chromium gives
 // the first box [8, 8, 120, 40] (body margin, padding); that needs layout: true.
 it("keeps element geometry zero without layout", () => {
   const window = new Window();

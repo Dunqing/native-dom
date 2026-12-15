@@ -437,7 +437,7 @@ function browserModeFlag(
  * Timers return Node's `Timeout` objects, as under Vitest's jsdom and happy-dom environments,
  * for Node code that calls `unref()` or `ref()` on them. nativeDomBrowser() sets the
  * internal `environmentOptions["@native-dom/vitest/browser"].integerTimerIds` for integer ids,
- * as Chromium returns; it isn't a user option (docs/design/defaults.md, "Timer handles").
+ * as Chromium returns; it isn't a user option (docs/design/environments.md, "Timer handles").
  */
 function integerTimerIds(options: unknown): boolean {
   return browserModeFlag(options, "integerTimerIds");
@@ -466,7 +466,7 @@ function documentOptions(nativeDom: NativeDomOptions | undefined): { url: string
   return {
     url: nativeDom?.url === undefined ? "http://localhost:3000" : String(nativeDom.url),
     // A doctype keeps the test document in standards mode, as app pages are
-    // (docs/design/defaults.md).
+    // (docs/design/environments.md).
     html: nativeDom?.html === undefined ? DEFAULT_HTML : String(nativeDom.html)
   };
 }
@@ -623,7 +623,7 @@ export const environment: Environment = {
     let tester: TesterFrame | undefined;
     try {
       profileRecord(profile, "createWindowMs", createWindowStart);
-      // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
+      // Tests may mock members Chromium makes read-only (docs/design/environments.md, "Test
       // assignments to read-only members").
       r.allowTestAssignments(window);
       if (browserModeFlag(options, "inlineScripts")) {
@@ -1331,7 +1331,7 @@ const windowSelfKeys = ["window", "self", "top", "parent"];
 const windowSelfKeySet = new Set(windowSelfKeys);
 // Window members the environment leaves off the global, as Vitest's jsdom environment
 // does: React and VueUse report errors through a global reportError when there is one,
-// which would fail the test (docs/design/defaults.md). Other callers of
+// which would fail the test (docs/design/environments.md). Other callers of
 // installWindowGlobals, such as the WPT runner, install them.
 const environmentKeysLeftOff: ReadonlySet<string> = new Set(["reportError"]);
 const noKeys: ReadonlySet<string> = new Set();

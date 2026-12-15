@@ -211,7 +211,7 @@ pub fn replace_with_html_fragment(
 }
 
 /// Records a fragment a parse made that no script will reach, for freeing
-/// (docs/design/node-lifetime.md): the one `insert_html_fragment` and
+/// (docs/design/memory.md): the one `insert_html_fragment` and
 /// `replace_with_html_fragment` empty into the parent, or any of them left with its children
 /// when the parse or the insertion failed. It is a parentless root nothing else records,
 /// which would otherwise stay in the arena for the document's life and stop the free slots

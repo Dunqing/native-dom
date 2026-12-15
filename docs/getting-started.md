@@ -1,0 +1,122 @@
+# Getting started
+
+## Requirements
+
+- Vitest 5 or Jest 30. native-dom doesn't support Vitest 4 or earlier, so upgrade an older Vitest first.
+- Node `^22.12.0 || ^24.0.0 || >=26.0.0` (Node 22, 24 and 26).
+- macOS, Windows or Linux (glibc and musl), on x64 or arm64. Prebuilt bindings install with the packages, so nothing is compiled on install.
+
+## Install
+
+[Install the packages for your runner](../README.md#install). The commands use pnpm. Substitute `npm install -D` or `yarn add -D` if your project uses npm or Yarn.
+
+## Vitest
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "native-dom"
+  }
+});
+```
+
+Vitest loads `vitest-environment-native-dom`, which re-exports the environment from `@native-dom/vitest`. Install both packages.
+
+To try native-dom in just one file, leave the config unchanged and add this comment at the top of that file.
+
+```ts
+// @vitest-environment native-dom
+```
+
+Options go under `environmentOptions.nativeDom`:
+
+```ts
+export default defineConfig({
+  test: {
+    environment: "native-dom",
+    environmentOptions: {
+      nativeDom: {
+        layout: true, // default false: jsdom-style zero geometry
+        url: "http://localhost:3000/app", // default http://localhost:3000
+        html: "<!DOCTYPE html><html lang='en'></html>" // default <!DOCTYPE html>
+      }
+    }
+  }
+});
+```
+
+An unknown or misspelled option throws a `TypeError` that names the closest one.
+
+The optional [`nativeDom()` plugin](../packages/vitest/README.md) enables [realm mode](#realm-mode) when you haven't chosen a pool. Its [`youngGeneration` option](../packages/vitest/README.md#young-generation) trades memory for less garbage collection during startup.
+
+## Jest
+
+```js
+// jest.config.js
+export default {
+  testEnvironment: "@native-dom/jest-environment",
+  testEnvironmentOptions: { nativeDom: { layout: false } } // optional: layout, url, html
+};
+```
+
+Jest's global is the window, as with `jest-environment-jsdom`, so `jest.useFakeTimers()` reaches `window.setTimeout` and `jest.spyOn(window, …)` reaches the globals. Packages resolve with the `browser` export condition, as under `jest-environment-jsdom`. The [`@native-dom/jest-environment` README](../packages/jest-environment/README.md) describes setup, teardown and what is shared between the files of a worker.
+
+## Vitest browser mode
+
+`@native-dom/vitest/browser` runs a browser-mode project (`page`, `userEvent`, locators, `expect.element`, `commands` from `vitest/browser`) in Node, without starting a browser. Keep the project's `browser` config and add the plugin:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser()],
+  test: {
+    browser: { enabled: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+  }
+});
+```
+
+With `test.projects`, add the plugin to the browser project itself. npm and pnpm install the Playwright peer dependency. You can skip the browser download.
+
+The plugin enables layout and browser-mode timeouts. Actions follow Playwright's actionability checks and Chromium's input events. [Screenshots](migration.md#tests-that-stay-on-a-real-browser) require Chromium and throw `NeedsBrowserError` in native-dom.
+
+**Only insert trusted scripts.** When you connect an inline classic script created with `document.createElement("script")`, it runs synchronously with the worker's Node privileges. Scripts in `innerHTML`, modules and external scripts stay inert. See [browser mode](../packages/vitest/README.md#browser-mode).
+
+## Layout
+
+In plain Vitest and Jest environments, boxes start with zero dimensions, `elementFromPoint()` returns `null` and scroll offsets are stored numbers. This preserves the geometry that jsdom tests often expect.
+
+Set `layout: true` in the environment options, `register()` or `new Window()` when you need box sizes, client rects, hit testing or scrolling. Text widths are approximate because the engine uses tables of Chromium's font metrics.
+
+`NATIVE_DOM_LAYOUT=1` or `0` overrides the option for every window. Browser mode requires layout and throws if you set `NATIVE_DOM_LAYOUT=0`.
+
+## Realm mode
+
+A realm is a fresh JavaScript context with its own globals, modules and window. A worker can run many native-dom files, each in its own realm, and reuse compiled code between them.
+
+- **With `nativeDom()` or `nativeDomBrowser()`**, the plugins select `realmPool()` unless you set a pool. It restarts workers as memory grows. In ordinary Vitest projects, `realmPool()` gives files marked `// @vitest-environment node` a fresh process even with `isolate: false`. [Browser projects](migration.md#from-vitest-browser-mode) ignore that comment.
+- **With just `environment: "native-dom"`**, Vitest keeps its default pool, `forks`. To use Vitest's own VM pools, set `test.pool` to `"vmThreads"` or `"vmForks"`.
+
+Reusing workers can help when small files spend most of their time loading modules. It can also increase [peak memory](benchmarks.md#realm-mode). Two isolation differences matter when migrating a suite.
+
+- **Shared process state.** A change to `process.env`, a process listener or a Node built-in can reach another file in the same worker. Set `isolate: true` for a fresh process per file.
+- **Different constructors.** A `node:fs` error can fail `instanceof Error` inside a VM, even with `isolate: true`. Set `pool: "forks"` for ordinary Node constructors and leave isolation on for a fresh process per file.
+
+If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning) identifies a file whose realm was still in memory at the check. A later collection may free it. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
+
+## Outside a test runner
+
+`@native-dom/runtime` creates windows directly, and `@native-dom/runtime/register` installs a window's globals on `globalThis` for scripts and runners without an environment package. See the [`@native-dom/runtime` README](../packages/runtime/README.md).
+
+## Where to go next
+
+- [Migration guide](migration.md): five steps for moving a suite from jsdom, happy-dom or browser mode, the differences you will meet and the fix for each, and notes per library.
+- [Setup and migration for coding agents](agents.md) includes a smoke test and commands to compare runs.
+- [Options and environment variables](options.md): every option native-dom reads.
+- [Compatibility](compatibility.md): what native-dom follows in Chromium, where it differs on purpose and its known gaps.

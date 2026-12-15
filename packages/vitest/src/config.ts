@@ -141,7 +141,7 @@ function* inlineProjects(root: TestOptions): Generator<{ test: TestOptions; inhe
 
 /**
  * Sets `realmPool()` as the pool of the root and of each extending inline project that runs
- * on native-dom's environment and sets no pool itself (user decision 2026-12-14). A pool the
+ * on native-dom's environment and sets no pool itself. A pool the
  * config or the CLI names stays. A project that doesn't extend the root doesn't get this
  * plugin, so its workers wouldn't be reused: it keeps Vitest's default.
  */

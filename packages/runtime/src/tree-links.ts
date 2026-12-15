@@ -14,7 +14,7 @@
 // without one (counted, and released when the list or event path keeping it is collected), and `setGrouped` the wrappers it holds weakly, in a second set of chunks, three
 // bits per node (`heldChunk`). native-core
 // frees removed subtrees with no marks, and the runtime clears a wrapper mark once a
-// detached tree's wrappers are collected (docs/design/node-lifetime.md).
+// detached tree's wrappers are collected (docs/design/memory.md).
 import type { NativeDocument } from "@native-dom/native-core";
 import { hostQueueMicrotask } from "./window/host-timers.js";
 

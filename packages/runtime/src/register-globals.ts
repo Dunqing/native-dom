@@ -463,7 +463,7 @@ function windowGlobals(
   browser: ReturnType<typeof checkBrowserOption>
 ): { window: Window; globals: Map<string, unknown> } {
   // A doctype keeps the test document in standards mode, as app pages are
-  // (docs/design/defaults.md).
+  // (docs/design/environments.md).
   const window = new Window({
     browser,
     html: options.html ?? "<!DOCTYPE html>",
@@ -493,7 +493,7 @@ function windowGlobals(
  * by assignment, as jsdom and happy-dom allow: tldraw's `document.fonts = {…}`, Element Web's
  * `document.fullscreenElement = el` and `Object.assign(new InputEvent(…), { dataTransfer })`.
  * The assignment defines the test's value as an own data property of the object assigned to;
- * reads of objects nothing assigned to are unchanged. See docs/design/defaults.md, "Test
+ * reads of objects nothing assigned to are unchanged. See docs/design/environments.md, "Test
  * assignments to read-only members".
  */
 const testAssignableMembers: readonly (readonly [object, string])[] = [
@@ -747,7 +747,7 @@ function forwardGlobal(target: Record<string, unknown>, name: string): void {
   });
 }
 
-// See docs/design/defaults.md, "Unforgeable location".
+// See docs/design/environments.md, "Unforgeable location".
 interface UnforgeableLocationState {
   window: { location: { href: string } } | null;
 }

@@ -1,4 +1,4 @@
-// Wrappers of a detached tree, which its document holds weakly (docs/design/node-lifetime.md,
+// Wrappers of a detached tree, which its document holds weakly (docs/design/memory.md,
 // "Wrappers of detached trees").
 //
 // A document holds the wrapper of every connected node strongly. Once a tree is detached and

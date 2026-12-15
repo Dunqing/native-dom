@@ -16,9 +16,8 @@ export interface WindowOptions {
   /** The document's markup. Without a doctype the document is in quirks mode, as in Chromium. */
   html?: string;
   /**
-   * Lay documents out with the native layout engine (bindings built with the `layout`
-   * feature): real geometry, hit testing and scrolling. Off by default, so geometry stays
-   * zero-sized as in jsdom. `NATIVE_DOM_LAYOUT=1` or `0` overrides it.
+   * Lay documents out with the native layout engine: real geometry, hit testing and
+   * scrolling. Off by default, so geometry stays zero-sized as in jsdom. `NATIVE_DOM_LAYOUT=1` or `0` overrides it.
    */
   layout?: boolean;
   settings?: {
@@ -53,7 +52,7 @@ export interface WindowOptions {
 /**
  * The internal switch to integer timer ids, as Chromium returns. Not a user option:
  * @native-dom/vitest selects it for its browser mode (@native-dom/vitest/browser)
- * (docs/design/defaults.md, "Timer handles").
+ * (docs/design/environments.md, "Timer handles").
  */
 export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 

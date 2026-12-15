@@ -27,7 +27,7 @@ interface NativeNodeListOptions {
    * it was made from. The pins keep the nodes but not their wrappers, and a detached tree's
    * wrappers live in a group the document holds weakly once a sweep has run, so without the
    * context's wrapper, which holds that group, the nodes would come back as new wrappers
-   * without their expandos and listeners (docs/design/node-lifetime.md).
+   * without their expandos and listeners (docs/design/memory.md).
    */
   keep?: object;
 }

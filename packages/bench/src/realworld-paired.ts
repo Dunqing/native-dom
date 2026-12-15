@@ -10,7 +10,7 @@
 // Install each root with `NATIVE_DOM_REALWORLD_INSTALL=<root> bench:real:install ...`.
 // A suite is flagged when its median head/base ratio is past --threshold percent and
 // further from 1 than any round's A/A ratio, and every round agrees on the sign.
-// docs/design/regression-ci.md, "Paired timing", has the calibration.
+// CONTRIBUTING.md, "Paired timing", has the calibration.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

@@ -1055,7 +1055,7 @@ export function setClickActivation(activation: ClickActivation): void {
  * override, which Chromium doesn't have: a `super.dispatchEvent` call makes TurboFan check
  * HTMLElement.prototype's map, and a test file that patches that shared prototype (user-event
  * does in every file) leaves a map holding its functions in optimized runtime code, which V8
- * keeps alive, and the finished file's context with it (docs/design/defaults.md, "Jest map
+ * keeps alive, and the finished file's context with it (docs/design/environments.md, "Map
  * retention").
  */
 export interface ElementDispatchSteps {

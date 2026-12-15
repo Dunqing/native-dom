@@ -1,7 +1,7 @@
 // Attributes the CPU time of a real-world run's Vitest workers to the DOM
 // library, from the V8 profiles `--cpu-prof` writes for every process.
 //
-// A DOM library's own cost (docs/design/defaults.md, "Performance targets") is
+// A DOM library's own cost (docs/benchmarks.md, "Targets") is
 // Vitest's summed environment setup time plus the on-CPU time the library
 // spends itself: samples whose nearest JavaScript frame is the library's, which
 // includes the native code and Node builtins it calls but not the test and app

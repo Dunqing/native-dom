@@ -696,7 +696,7 @@ describe("@native-dom/jest-environment", () => {
     // user-event redefines focus and blur on HTMLElement.prototype in every test file. A
     // `super` read on that shared prototype (HTMLElement's dispatchEvent and focus did one)
     // let optimized runtime code keep the prototype's map, which holds the file's functions,
-    // and with it the finished file (docs/design/defaults.md, "Jest map retention"). This
+    // and with it the finished file (docs/design/docs/design/environments.md, "Map retention"). This
     // checks that teardown releases such a file without the environment's backstop. It
     // didn't reproduce the `super` retention on Node 22.23 or 24.22 (t478), so the
     // prototypes' own members are checked in html-element.test.ts as well.

@@ -88,7 +88,7 @@ impl NativeDocument {
 
 /// The native memory a live node costs on average: its record and links, its index
 /// entries, and its attributes and text (measured at 265-277 B: see
-/// docs/design/node-lifetime.md, "Reporting native memory to V8").
+/// docs/design/memory.md, "Reporting native memory to V8").
 const NODE_EXTERNAL_BYTES: i64 = 280;
 
 /// What style entries add per node once the document has a style engine (measured at

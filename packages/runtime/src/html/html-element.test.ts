@@ -96,7 +96,7 @@ it("defines the offset members on HTMLElement.prototype", () => {
   div.style.width = "40px";
   div.style.height = "12px";
   window.document.body.appendChild(div);
-  // Layout off: geometry is zero (docs/design/defaults.md).
+  // Layout off: geometry is zero (docs/design/architecture.md).
   expect(div.offsetWidth).toBe(0);
   expect(div.offsetHeight).toBe(0);
   const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");

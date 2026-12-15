@@ -1,24 +1,29 @@
 # native-dom
 
-> A DOM for Vitest and Jest tests, with the tree, parser, selectors and styles in Rust. It replaces jsdom or happy-dom as the test environment and runs Vitest browser-mode tests in Node without a browser. Where browsers, jsdom and happy-dom disagree, it does what Chromium does.
+> native-dom replaces jsdom or happy-dom in Vitest and Jest. It also runs Vitest browser-mode tests in Node without launching a browser.
 
-Pre-release: Vitest 5 and Jest 30 only, on Node ^22.12.0 || ^24.0.0 || >=26.0.0; until 0.0.11 is released, packages install from npm's `next` tag. A test that fails after switching usually relied on behavior Chromium doesn't have, and the fix is in the test; a difference from Chromium is a native-dom bug to report, not to work around.
+Vitest 5 and Jest 30 only, on Node ^22.12.0 || ^24.0.0 || >=26.0.0. Compare new failures with Chromium. If Chromium agrees with native-dom, check the test's assumptions. Report differences from Chromium.
 
 ## Docs
 
-- [Migration guide for coding agents](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md): commands, a table from failure messages to fixes, how to report a gap, what not to do
-- [Migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md): five steps, then each difference from jsdom, happy-dom and Vitest browser mode with its fix (stable `#fix-…` anchors), notes per library, errors for unsupported APIs
+- [Setup and migration for coding agents](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md): installation, a smoke test, checking failures, skips and missing tests, reporting gaps, comparing Vitest worker pools
+- [Getting started](https://github.com/Dunqing/native-dom/blob/main/docs/getting-started.md): install, the Vitest and Jest environments, browser mode, layout, realm mode
+- [Migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md): five steps, then each difference from jsdom, happy-dom and Vitest browser mode with its fix, notes per library, errors for unsupported APIs
 - [Options and environment variables](https://github.com/Dunqing/native-dom/blob/main/docs/options.md): every option of the environments, `nativeDom()`, `register()` and `new Window()`
-- [README](https://github.com/Dunqing/native-dom/blob/main/README.md): install, configuration, layout, benchmarks, what isn't supported
+- [Compatibility](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md): what native-dom matches, web-platform-tests results, deliberate differences from Chromium, known gaps
+- [README](https://github.com/Dunqing/native-dom/blob/main/README.md): install, quick starts, headline results, what isn't supported
 
 ## Packages
 
-- [@native-dom/vitest](https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md): the Vitest environment, the `nativeDom()` plugin, reused workers and browser mode (`@native-dom/vitest/browser`)
+- [@native-dom/vitest](https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md): the Vitest environment, the `nativeDom()` plugin, realm mode and browser mode (`@native-dom/vitest/browser`)
 - [vitest-environment-native-dom](https://github.com/Dunqing/native-dom/blob/main/packages/vitest-environment/README.md): the package Vitest loads for `environment: "native-dom"`
 - [@native-dom/jest-environment](https://github.com/Dunqing/native-dom/blob/main/packages/jest-environment/README.md): the Jest environment
 - [@native-dom/runtime](https://github.com/Dunqing/native-dom/blob/main/packages/runtime/README.md): `Window` and `register()` outside a test runner
 
 ## Optional
 
-- [Design decisions](https://github.com/Dunqing/native-dom/tree/main/docs/design): why each default and deviation from Chromium is what it is (`defaults.md`), editing, CSS gaps in the style engine (`stylo-servo-gaps.md`)
-- [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md): building and testing native-dom itself
+- [Why native-dom](https://github.com/Dunqing/native-dom/blob/main/docs/why-native-dom.md): computed styles, hit testing, fake timers, performance tradeoffs and tests that need a browser
+- [Benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md): benchmark results against jsdom, happy-dom and Chromium, and what didn't help
+- [Diagnosing performance and memory regressions](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md): measurement screen, suite timing, own cost, peak memory, realms kept alive, performance tuning with Node and V8 flags
+- [Design docs](https://github.com/Dunqing/native-dom/tree/main/docs/design): architecture, memory, environments, editing, CSS gaps in the style engine (`stylo-servo-gaps.md`)
+- [Contributing](https://github.com/Dunqing/native-dom/blob/main/CONTRIBUTING.md): building and testing native-dom itself

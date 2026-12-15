@@ -1165,7 +1165,7 @@ export class Window extends EventTarget {
   // Timer handles are Node's Timeout objects by default, not the integers browsers
   // return: test environments make these the global timers, and Node code (undici,
   // libraries, test helpers) calls unref(), ref() or refresh() on what they return,
-  // as it can under Vitest's jsdom and happy-dom environments (docs/design/defaults.md).
+  // as it can under Vitest's jsdom and happy-dom environments (docs/design/environments.md).
   // Browser mode's internal integer-id mode returns integer ids, as Chromium does; Node's
   // Timeout converts to its id, and Node's clearTimeout and clearInterval take it.
   setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {

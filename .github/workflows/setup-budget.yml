@@ -1,7 +1,7 @@
 name: Setup budget
 
 # The per-file environment cost of main against a fixed baseline commit
-# (benchmarks/setup-budget.json); docs/design/regression-ci.md, "Setup budget". The
+# (benchmarks/setup-budget.json); CONTRIBUTING.md, "Setup budget". The
 # screen in ci.yml compares each push with its parent and can't see creep spread over many
 # small commits; this compares with one commit that moves only on purpose. A run over
 # budget fails, and GitHub mails the failure.

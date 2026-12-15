@@ -1,4 +1,4 @@
-//! Freeing removed nodes (docs/design/node-lifetime.md).
+//! Freeing removed nodes (docs/design/memory.md).
 //!
 //! A subtree removed from its parent is freed once nothing can reach it: no JavaScript
 //! wrapper or held id for any node in it (the runtime marks those in the link mirror, see

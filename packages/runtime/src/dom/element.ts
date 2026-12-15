@@ -238,7 +238,7 @@ function groupAttributeNodesByName(stored: Map<string, Attr>): Map<string, Attr[
 }
 
 // Node's _isIsolated, called directly: element-interface methods don't read members through
-// `super` (performance.md; defaults.md, "Jest map retention").
+// `super` (performance.md; docs/design/environments.md, "Map retention").
 const nodeIsIsolated = Node.prototype._isIsolated;
 
 /** Lazily allocated rare fields for Element and HTMLElement (Blink ElementRareData pattern). */
@@ -1107,7 +1107,7 @@ export class Element extends Node {
         Math.fround(bottom - top)
       );
     }
-    // Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md).
+    // Layout off: all geometry is zero, as in jsdom (docs/design/architecture.md).
     return new DOMRect(0, 0, 0, 0);
   }
 

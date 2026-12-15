@@ -2,7 +2,7 @@
 // element modules below, which extend its classes as they load. Modules import a base class
 // they extend from its module, and every other DOM class from this file, using it only
 // inside functions, so a base class always loads before its subclasses
-// (docs/design/code-structure.md, "Migration").
+// (docs/design/architecture.md, "Where code lives").
 export { Attr, NamedNodeMap } from "./attribute-nodes.js";
 export { DOMStringMap, DOMTokenList } from "./attributes.js";
 export { HTMLCollection, NativeNodeList, RadioNodeList } from "./collections.js";

@@ -257,7 +257,7 @@ function positiveInteger(value: string | undefined, name: string): number {
 
 // The binding's features as the run uses them: windows are laid out only when
 // the binding has layout and the run turns it on, as the environments keep
-// layout off by default (see docs/design/defaults.md).
+// layout off by default (see docs/design/architecture.md).
 export function effectiveFeatures(binding: NativeBinding | undefined): string[] {
   return (binding?.features ?? []).filter((feature) => feature !== "layout" || layoutEnabled());
 }

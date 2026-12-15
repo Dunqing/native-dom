@@ -1,97 +1,32 @@
 # Migrating to native-dom
 
-native-dom follows Chromium (see [`docs/design/defaults.md`](design/defaults.md)). A test
-that passes under jsdom or happy-dom only because of a behavior Chromium doesn't have
-fails here, as it would in a browser. Most migration failures are of that kind, and the
-fix is in the test, not in native-dom. This guide lists the ones the real-world suites in
-`benchmarks/realworld-known-failures/` hit, by where you are coming from, then gives notes
-per library.
+Compare new failures with [Chromium 158](compatibility.md). If Chromium behaves like native-dom, the test may depend on a quirk of the old environment.
 
-Each fix has its own heading, so a link to it stays stable: `#fix-…` anchors are referred
-to from tooling and issue reports. Rename one only together with its references.
-
-Migrating with a coding agent? Point it at [`docs/agents.md`](agents.md), which has the
-same steps as commands and a table from failure messages to the fixes below.
-
-- [Migrate in five steps](#migrate-in-five-steps)
-- [From jsdom](#from-jsdom)
-- [From happy-dom](#from-happy-dom)
-- [From Vitest browser mode](#from-vitest-browser-mode)
-- [Speed settings](#speed-settings)
-- [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser)
-- [Notes per library](#notes-per-library)
-- [Errors for unsupported APIs](#errors-for-unsupported-apis)
-
-Every option and environment variable is listed in [`docs/options.md`](options.md).
+[From jsdom](#from-jsdom) · [From happy-dom](#from-happy-dom) · [From Vitest browser mode](#from-vitest-browser-mode) · [Notes per library](#notes-per-library) · [Options](options.md) · [Guide for coding agents](agents.md)
 
 ## Migrate in five steps
 
-1. **Install.** Only Vitest 5 and Jest 30 are supported; upgrade an older Vitest first.
-   Until 0.0.11 is released, the packages are on the `next` tag:
+1. **Record a baseline.** Run the suite in its current environment. Save the failures and any unhandled errors so you can identify what changes.
 
-   ```sh
-   pnpm add -D @native-dom/vitest@next vitest-environment-native-dom@next  # Vitest
-   pnpm add -D @native-dom/jest-environment@next                           # Jest
-   pnpm add -D @native-dom/vitest@next @vitest/browser-playwright          # Vitest browser mode
-   ```
+2. **[Install](../README.md#install) and switch.** Leave other settings unchanged.
 
-2. **Switch the environment.** One line in the config:
+   - In Vitest, set `test.environment` to `"native-dom"`.
+   - In Jest, set `testEnvironment` to `"@native-dom/jest-environment"`.
+   - In [Vitest browser mode](#from-vitest-browser-mode), check the settings for each browser instance before adding `nativeDomBrowser()` to the project. A browser project has no Node pool, so set `pool: "forks"` for this first run and compare pools afterward.
 
-   ```ts
-   // vitest.config.ts
-   export default defineConfig({
-     test: { environment: "native-dom" }
-   });
-   ```
+3. **Run the suite and compare.** Use the same command and filters as the baseline. Compare files, test names, skips and unhandled errors. To repeat the baseline, restore the original config and per-file environment comments. Vitest's `--environment` can leave project settings and file overrides in effect.
 
-   ```js
-   // jest.config.js
-   export default { testEnvironment: "@native-dom/jest-environment" };
-   ```
+4. **Find the cause.** Look up the [failure message](agents.md#classify-each-failure) or the [unsupported API](#errors-for-unsupported-apis).
 
-   For browser mode, add `nativeDomBrowser()` to the browser project's `plugins` and keep
-   its `browser` config ([From Vitest browser mode](#from-vitest-browser-mode)). Keep
-   options such as `layout` at their defaults for the first run.
+5. **Fix the test or report a gap.** If Chromium agrees with native-dom, update the test. If native-dom differs, [report the smallest failing example](https://github.com/Dunqing/native-dom/issues). Meanwhile, keep the file on its [old environment](#per-file-environment) or in a [Chromium project](#split-by-file-name).
 
-3. **Run the suite, and compare.** Only the failures that the old environment didn't have
-   count. Run the suite once before step 2 and keep the result, or, when every project used
-   the same environment, rerun it with Vitest's `--environment` flag, which overrides the
-   environment of every project without editing the config:
-
-   ```sh
-   pnpm exec vitest run                          # native-dom
-   pnpm exec vitest run --environment=happy-dom  # or jsdom: the old environment
-   ```
-
-4. **Match each new failure to a fix.** Most are Chromium behavior the old environment
-   lacked. The `Fix:` sections below are grouped by where you come from
-   ([jsdom](#from-jsdom), [happy-dom](#from-happy-dom),
-   [browser mode](#from-vitest-browser-mode)), [Notes per library](#notes-per-library)
-   lists what real suites of popular libraries hit, and an error from native-dom itself
-   links to [Errors for unsupported APIs](#errors-for-unsupported-apis). The
-   [failure table in `docs/agents.md`](agents.md#classify-each-failure) goes from a
-   failure's message to its section.
-
-5. **Change the test, or report a native-dom gap.** When Chromium does what native-dom
-   does, change the test as the section says. When native-dom differs from Chromium, or
-   throws for something Chromium supports, that is a native-dom bug: open an
-   [issue](https://github.com/Dunqing/native-dom/issues) with a minimal test, and keep
-   the file on its old environment meanwhile ([per-file environment](#fix-per-file-environment);
-   in browser mode, a [Chromium project](#fix-split-by-file-name)).
+After the compatibility check, [compare Vitest worker pools](agents.md#compare-vitest-worker-pools) on the same native-dom tests. Keep managed forks if they save time, preserve the same outcomes and fit the project's memory budget.
 
 ## From jsdom
 
-Three things differ most: computed style, CSS serialization and layout.
+### Detached computed style
 
-### Fix: detached computed style
-
-`getComputedStyle()` of an element that isn't in a document returns an empty style, as
-in Chromium and happy-dom; jsdom computes one. Tests that mount a component without
-attaching it (`@vue/test-utils`' `mount()` without `attachTo`, a `render()` into a
-detached container) and then read computed styles, CSS variables, or call `isVisible()`
-read `""`.
-
-Attach what you check:
+`getComputedStyle()` of an element outside a document returns an empty style, as in Chromium and happy-dom, so tests that mount without attaching and then read computed styles, CSS variables or `isVisible()` get `""`. Attach what you check, or read `element.style.getPropertyValue(…)` when the inline value is what the test means:
 
 ```ts
 const wrapper = mount(Component, { attachTo: document.body });
@@ -99,54 +34,30 @@ const wrapper = mount(Component, { attachTo: document.body });
 wrapper.unmount();
 ```
 
-Or read the inline value with `element.style.getPropertyValue(…)` when that is what the
-test means.
+### Resolved computed style
 
-### Fix: resolved computed style
+`getComputedStyle()` returns computed values, as Chromium does: `rem`, `calc()` and `var()` are resolved and colors read `rgb()`. Compare with what Chromium computes (`toHaveStyle({ color: "rgb(255, 0, 0)" })`), or check `element.style.width` when the test is about what the component wrote.
 
-`getComputedStyle()` returns computed values, as Chromium does: `rem`, `calc()` and
-`var()` are resolved and colors read `rgb()`. jsdom returns the specified text, so
-`toHaveStyle({ width: "calc(100% - 2rem)" })` or `toHaveStyle({ color: "red" })` written
-against it fail here.
+### Chromium CSS serialization in snapshots
 
-Compare with what Chromium computes (`toHaveStyle({ color: "rgb(255, 0, 0)" })`), or
-check the inline declaration (`element.style.width`) when the test is about what the
-component wrote rather than what it computes to.
+Inline styles and CSSOM text serialize as Chromium does, so old snapshots change:
 
-### Fix: Chromium CSS serialization in snapshots
+- Longhands fold into shorthands: `flex: 1 1 0px`, `gap: 0px 16px`, `outline: none`.
+- Zero lengths get units (`translate(0px, -200%)`, `rect(0px, 0px, 0px, 0px)`), and `translateX(-0%)` reads `translateX(0%)`.
+- Colors read `rgb()`, and `word-wrap` reads `overflow-wrap`.
+- `calc()` simplifies (`calc((100% - 18px) / 2 - 2px)` reads `calc(50% - 11px)`) and numbers keep 6 significant digits (`33.3333%`).
+- `animation: none` serializes every component (`auto ease 0s 1 normal none running none`).
+- An invalid value is dropped, so the element may have no `style` attribute, and setting a property to `""` doesn't add one.
 
-Inline styles and CSSOM text serialize as Chromium does. Snapshots recorded under jsdom
-or happy-dom change in these ways:
+Update the snapshots once (`vitest -u`) and check that each change is one of these.
 
-- Longhands fold into shorthands: `flex: 1 1 0px` for `flex-grow`/`flex-shrink`/
-  `flex-basis`, `gap: 0px 16px` for `row-gap`/`column-gap`, `outline: none` as the
-  shorthand.
-- Zero lengths get units: `translate(0px, -200%)`, `translateZ(0px)`,
-  `rect(0px, 0px, 0px, 0px)`; `translateX(-0%)` reads `translateX(0%)`.
-- Colors read `rgb()`.
-- `calc()` simplifies (`calc((100% - 18px) / 2 - 2px)` reads `calc(50% - 11px)`) and
-  numbers keep 6 significant digits (`33.3333%`).
-- Legacy names map to the standard ones: `word-wrap` reads `overflow-wrap`.
-- `animation: none` serializes every component
-  (`auto ease 0s 1 normal none running none`).
-- An invalid value (`translate3d(NaNpx, 0px, 0px)`) is dropped, so the element may have
-  no `style` attribute at all; setting a property to `""` on an element without a `style`
-  attribute doesn't add one.
+### Attribute escaping in snapshots
 
-Update the snapshots once (`vitest -u`) and review the diff: each change should be one
-of the above.
+`outerHTML` and `innerHTML` escape `<` and `>` in attribute values as `&lt;` and `&gt;`, as current Chromium does. Update the snapshots.
 
-### Fix: attribute escaping in snapshots
+### Layout is off by default
 
-`outerHTML` and `innerHTML` escape `<` and `>` in attribute values as `&lt;` and `&gt;`,
-as current Chromium does. jsdom and happy-dom leave them. Update the snapshots.
-
-### Fix: layout is off by default
-
-Without layout, geometry behaves as in jsdom: boxes are zero-sized, `elementFromPoint()`
-finds nothing and scroll offsets are stored numbers. This keeps tests written against
-jsdom's geometry passing. Turn layout on when a test needs real geometry (positioning,
-virtual lists, scroll containers, overflow detection):
+Without layout, geometry is jsdom's: boxes are zero-sized, `elementFromPoint()` finds nothing and scroll offsets are stored numbers. Turn layout on when a test needs real geometry (positioning, virtual lists, scroll containers, overflow):
 
 ```ts
 export default defineConfig({
@@ -157,361 +68,150 @@ export default defineConfig({
 });
 ```
 
-Geometry then follows Chromium: box sizes and client rects, hit testing, scrolling.
-`NATIVE_DOM_LAYOUT=1` or `0` overrides the option for every window.
+Geometry then follows Chromium. `NATIVE_DOM_LAYOUT=1` or `0` overrides the option for every window.
 
-### Fix: tests calibrated to zero geometry
+### Tests calibrated to zero geometry
 
-With layout on, tests that relied on jsdom's zero geometry fail as they would in
-Chromium:
+With layout on, tests that relied on zero geometry fail as in Chromium: the body's 8 px margin puts an event at `(0, 0)` outside your content, `scrollTop` is clamped to the real scroll range even when `scrollHeight` is mocked, and a size mock on one element meets real sizes everywhere else. Keep layout off for those files in a [separate project](#split-by-file-name), or remove the mocks.
 
-- The body has its 8 px margin, so an event at client `(0, 0)` lands outside your
-  content.
-- `scrollTop` is clamped to the real scroll range; setting it on a box with no overflow
-  (or no CSS) leaves it at 0, even when the test mocked `scrollHeight`.
-- Mocks of `getBoundingClientRect()` or `offsetHeight` on one element meet real sizes
-  everywhere else.
+### The viewport has a width
 
-Either keep layout off for these files (a separate project, see
-[Tests that stay on a real browser](#tests-that-stay-on-a-real-browser) for the
-pattern), or remove the mocks and assert on real geometry.
+`innerWidth` and `documentElement.clientWidth` are the viewport width (1024 by default), with or without layout. jsdom's `clientWidth` is 0. A scrollbar measured as their difference is 0, as in Chromium without a scrollbar, so scroll locks add no gutter. Tests that expect one need a mock of `innerWidth`.
 
-### Fix: the viewport has a width
+### Assigning innerWidth doesn't resize
 
-`window.innerWidth` and `document.documentElement.clientWidth` are the viewport width
-(1024 by default), with or without layout; jsdom's `clientWidth` is 0. Code that
-measures the scrollbar as `innerWidth - documentElement.clientWidth` gets 0, as in
-Chromium without a scrollbar, so scroll locks add no gutter padding. Tests that expect a
-gutter need it to come from a mock of `innerWidth`.
+`innerWidth` and `innerHeight` are [Replaceable], as in Chromium, so `window.innerWidth = 500` changes the property only: the viewport, media queries and `vw` stay, and no `resize` fires. Resize with `window.resizeTo(width, height)`, the `width` and `height` window options, or `page.viewport()` in browser mode.
 
-### Fix: assigning innerWidth doesn't resize
+### Libraries that take native-dom for a browser
 
-`innerWidth` and `innerHeight` are [Replaceable], as in Chromium: `window.innerWidth = 500`
-replaces the property with the value 500 and leaves the viewport as it is, so media
-queries, `vw` units and `documentElement.clientWidth` keep the old width, and no `resize`
-event fires. Responsive tests that assign `innerWidth` to reach a breakpoint pass under
-happy-dom, and fail in Chromium and here. Resize with
-`window.resizeTo(width, height)`, the `width` and `height` window options, or, in Vitest
-browser mode, `page.viewport()`; a mock of `innerWidth` still changes what code reading the
-property sees.
-
-### Fix: libraries that take native-dom for a browser
-
-native-dom's user agent is Chrome's reduced user agent for the host OS
-(`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`
-on Linux), with Chrome's `navigator.platform` (`Linux x86_64`, `MacIntel`, `Win32`) and
-`vendor` (`Google Inc.`). It names neither jsdom nor happy-dom, so libraries that check for those, or sniff for
-Chrome, take their real-browser path. MUI's `isLayoutSupported()` and its browser-only
-tests, for example, expect a laid-out page: with layout off, anchors measure zero and
-warn ("anchorEl prop provided to the component is invalid"). Turn
-[layout on](#fix-layout-is-off-by-default) for those suites.
+The user agent is Chrome's for the host OS (`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36` on Linux), with Chrome's `navigator.platform` and `vendor`. Libraries that check for jsdom or happy-dom, or sniff for Chrome, take their browser path, which often expects a laid-out page. Turn [layout on](#layout-is-off-by-default) for those suites.
 
 ### Assigning navigator properties
 
-`navigator.clipboard`, `navigator.userAgent` and native-dom's other `navigator`
-attributes are writable, so `navigator.clipboard = stub` and
-`Object.assign(navigator, { clipboard: stub })` replace them. This is a leniency: in
-Chromium, as in jsdom and happy-dom, they are getters without setters, and the assignment
-throws a TypeError in strict code (every ES module). Stubs written for jsdom, which has no
-`navigator.clipboard`, assign it this way and keep working here (tldraw's context menu
-tests do). For code that also runs in a browser, use
-`Object.defineProperty(navigator, "clipboard", { value: stub, configurable: true })`,
-which works in both. Until one is assigned, `navigator` has no own properties, as in
-Chromium: its attributes are accessors on `Navigator.prototype`.
+`navigator.clipboard`, `navigator.userAgent` and the other `navigator` attributes are writable here, so `navigator.clipboard = stub` works. This is a leniency: in Chromium they are getters, and the assignment throws in strict code. For code that also runs in a browser, use `Object.defineProperty(navigator, "clipboard", { value: stub, configurable: true })`. Until one is assigned, `navigator` has no own properties, as in Chromium.
 
 ### Assigning read-only members in tests
 
-The Vitest and Jest environments, browser mode included, let a test assign a few members
-that Chromium makes read-only and that real suites mock by assignment: `document.fonts`,
-`document.fullscreenElement` and an `InputEvent`'s `dataTransfer`. The assignment defines
-the value on the object assigned to; other objects keep native-dom's value. They also make
-`CanvasRenderingContext2D` constructible, so `vitest-canvas-mock` and `jest-canvas-mock`
-load. In Chromium each of these throws in strict code. Other read-only members still throw,
-and `register()` and windows made outside the test environments keep Chromium's behavior.
-The list and the reasons:
-[`docs/design/defaults.md`](design/defaults.md#test-assignments-to-read-only-members).
+The Vitest and Jest environments, browser mode included, let a test assign `document.fonts`, `document.fullscreenElement` and an `InputEvent`'s `dataTransfer`, and make `CanvasRenderingContext2D` constructible so `vitest-canvas-mock` and `jest-canvas-mock` load. Other read-only members still throw in strict code, and `register()` keeps Chromium's behavior. Reasons: [Compatibility](compatibility.md).
 
-### Fix: ResizeObserver and IntersectionObserver deliver
+### ResizeObserver and IntersectionObserver deliver
 
-`ResizeObserver` and `IntersectionObserver` exist and deliver an initial observation, as
-in Chromium; jsdom has neither. React tests can then see state updates outside `act()`,
-and without layout every box measures 0×0, so a component may pick its smallest layout,
-and every `IntersectionObserver` target reports not intersecting.
+Both exist and deliver an initial observation, as in Chromium. React tests can then see state updates outside `act()`, and without layout every box measures 0×0 and no target intersects. Turn layout on, wrap the work in `act()`/`waitFor`, or, for a suite written against their absence, `delete globalThis.ResizeObserver` in a setup file.
 
-Turn layout on, wrap the work in `act()`/`waitFor`, or, for a suite written against
-jsdom's absence of `ResizeObserver`, remove it in a setup file with
-`delete globalThis.ResizeObserver`.
+### ARIA reflection
 
-### Fix: ARIA reflection
+Elements reflect ARIA attributes as properties (`ariaLabel`, `ariaExpanded`), so frameworks that prefer DOM properties (Vue) write `aria-label` where under jsdom they wrote `arialabel`. Read the `aria-*` attribute in the test.
 
-Elements reflect ARIA attributes as properties (`ariaLabel`, `ariaExpanded`,
-`ariaSort`), as Chromium does. Frameworks that set a prop through a DOM property when one
-exists (Vue does) then write `aria-label`, where under jsdom they wrote an attribute
-named `arialabel`. Read the `aria-*` attribute in the test.
+### Element.animate exists
 
-### Fix: Element.animate exists
+The Web Animations API exists, as in Chromium, so code that checks for it takes its animated path and tests that expect it `undefined` fail.
 
-The Web Animations API is there (`Element.prototype.animate`, `getAnimations()`), as in
-Chromium. Code that checks for it takes its animated path; tests that expect it to be
-`undefined` fail.
+### document.execCommand exists
 
-### Fix: document.execCommand exists
+`document.execCommand()` edits as Chromium 158 does ([Editing](design/editing.md)), so code that checks for it takes a different path than under jsdom. It runs the text edits in a text control or editing host, the formatting, link, block and list commands, `indent` and `outdent` in an editing host, and `undo`, `redo`, `selectAll`, `copy` and `cut`. Others (`paste`, `removeFormat`, …) return `false`. `copy` with a selection writes it to the window's own clipboard and returns `true`. Read it with `await navigator.clipboard.readText()`, since a mock assigned to `navigator.clipboard` doesn't see it, or mock `document.execCommand`.
 
-`document.execCommand()` exists and edits as Chromium 158 does
-([Editing](design/editing.md)): text edits (`insertText`, `delete`, `forwardDelete`,
-`insertParagraph`, `insertLineBreak`, `insertHTML`) in the focused text control or
-editing host; `bold`, `italic`, `underline`, `strikeThrough`, `createLink`, `unlink`,
-`formatBlock`, the list commands, `indent` and `outdent` in an editing host; `undo`,
-`redo`, `selectAll`, and `copy` and `cut`. Other commands (`paste`, `removeFormat`, …)
-return `false`. `queryCommandSupported()` gives Chromium's answers (`true` for `copy` and
-`bold`, `false` for `paste` and unknown commands). jsdom has no `execCommand`, so code
-that checks for it takes another path there.
+### ClipboardItem exists
 
-`copy` with a selection fires the `copy` event, writes the selected text to the window's
-clipboard and returns `true`; with nothing selected it returns `false`. Copy helpers that
-select text and call `execCommand("copy")` therefore succeed: read what was copied with
-`await navigator.clipboard.readText()`, or mock `document.execCommand` to assert on the
-call. The copy goes to the window's own clipboard, which stands for the system's, so a
-mock assigned to `navigator.clipboard` doesn't see it.
+`ClipboardItem` and `navigator.clipboard.write()` exist, as in Chromium, so copy helpers that check for `ClipboardItem` call `write()` and a spy on `writeText()` (such as user-event's clipboard stub) never fires. Spy on the call Chromium makes, or `delete globalThis.ClipboardItem` in a setup file.
 
-### Fix: window.event
+### window.event
 
-`window.event` holds the event being dispatched, as in Chromium and jsdom (happy-dom
-has none).
+`window.event` holds the event being dispatched, as in Chromium and jsdom (happy-dom has none).
 
-### Fix: window.location can't be replaced
+### window.location can't be replaced
 
-`window.location` and its members are unforgeable, as in Chromium: `delete window.location`,
-`Object.defineProperty(window, "location", …)`, `vi.stubGlobal("location", …)` and
-`vi.spyOn(location, "reload")` throw. Vitest's jsdom environment copies the window's
-properties onto the global as configurable ones, so this works there. Change the URL with
-`history.replaceState` (same origin) or `environmentOptions.nativeDom.url` instead, or
-move the code that reads `location` behind a function the test can mock.
-Assigning `location.href` (or calling `location.assign()`) changes only the URL
-([Navigation](#navigation)); the starting URL is `environmentOptions.nativeDom.url`.
+`window.location` and its members are unforgeable, as in Chromium: `delete window.location`, `Object.defineProperty(window, "location", …)`, `vi.stubGlobal("location", …)` and `vi.spyOn(location, "reload")` throw. Vitest's jsdom environment allows them only because it copies the window onto the global. Use `history.replaceState` (same origin), start at another URL with `environmentOptions.nativeDom.url`, or put the code that reads `location` behind a function the test can mock. Assigning `location.href` changes only the URL ([Navigation](#navigation)).
 
-### Fix: location can't be replaced under Jest or register
+### location can't be replaced under Jest or register
 
-`@native-dom/jest-environment` and `@native-dom/runtime/register` install `location` as a
-non-configurable accessor too, so `Object.defineProperty(window, "location", …)`,
-`jest.replaceProperty(window, "location", …)` and `jest.spyOn(window, "location", "get")`
-throw there, as they do under jest-environment-jsdom, and `delete window.location` leaves
-it in place (under Jest without throwing, even in strict code: the vm context's global
-doesn't report the failure). Assigning `location` navigates. Location's members are
-unforgeable as well, so `jest.spyOn(location, "assign")` throws; spy on your own wrapper
-instead. To start at another URL, set `testEnvironmentOptions.nativeDom.url` (or
-`register({ url })`); to change it during a test, use `history.replaceState(null, "",
-"/next?q=1")` (same origin) or assign `location.hash`. Under Jest the global is the window,
-so `window`, `document` and `top` can't be replaced either, as under
-jest-environment-jsdom; under `register`, whose global is Node's, they stay replaceable.
+`@native-dom/jest-environment` and `@native-dom/runtime/register` make `location` non-configurable too, so `Object.defineProperty`, `jest.replaceProperty` and `jest.spyOn` on `window.location` or its members throw, as under jest-environment-jsdom, and `delete window.location` leaves it. Spy on your own wrapper. Start at another URL with `testEnvironmentOptions.nativeDom.url` (or `register({ url })`), and change it with `history.replaceState(null, "", "/next?q=1")` or `location.hash`. Under Jest the global is the window, so `window`, `document` and `top` can't be replaced either.
 
-### Fix: validation messages
+### Validation messages
 
-`validationMessage` is Chromium's text ("Please fill out this field.", "Please select
-an item in the list."). Don't match happy-dom's "Constraints not satisfied" or jsdom's
-wording; check `validity` flags instead of text where you can.
+`validationMessage` is Chromium's text ("Please fill out this field."). Check `validity` flags instead of text where you can.
 
-### Fix: form pseudo-classes and constraints
+### Form pseudo-classes and constraints
 
-`querySelector()`, `matches()` and `closest()` accept the form pseudo-classes
-(`:required`, `:valid`, `:invalid`, `:in-range`, `:placeholder-shown`, `:default`, …)
-and match them as stylesheets do, from the element's own `validity`: `pattern`, `step`,
-date `min`/`max`, a value the input type rejects (`type=number value=abc` is empty) and,
-once the user edited the value, `minlength`/`maxlength`. A test that expected one of these
-selectors to throw, or an input to stay valid against those constraints, fails as it
-would in Chromium. A form is also `:invalid` for an invalid control associated through
-its `form` attribute, and `validationMessage` for a pattern mismatch doesn't append
-the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
+Selectors accept the form pseudo-classes (`:required`, `:valid`, `:invalid`, `:in-range`, `:placeholder-shown`, `:default`, …) and match them from `validity`, which covers `pattern`, `step`, date `min`/`max`, a value the type rejects and, after a user edit, `minlength`/`maxlength`. A test that expected these selectors to throw, or an input to stay valid, fails as in Chromium. A form is `:invalid` for an invalid control associated through its `form` attribute, and a pattern mismatch's `validationMessage` doesn't append the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
 
-`:disabled` and `:enabled` match only form controls (`button`, `input`, `select`,
-`textarea`, `optgroup`, `option`, `fieldset`) and form-associated custom elements
-(`static formAssociated = true`, once defined), as in Chromium. A `<div disabled>` or a
-custom element that isn't form-associated matches neither, even with a `disabled`
-property; select it with `[disabled]` or `[aria-disabled="true"]` instead.
+`:disabled` and `:enabled` match only form controls and form-associated custom elements (`static formAssociated = true`), as in Chromium, not a `<div disabled>` or a custom element with a `disabled` property. Select those with `[disabled]` or `[aria-disabled="true"]`.
 
-### Fix: tests that wait two animation frames for a transition
+### Setters that reject a value throw
 
-After each `requestAnimationFrame` callback, pending microtasks run before the next
-callback, as in Chromium; jsdom runs every callback of a frame first. A test that awaits
-a two-frame helper (Vue Test Utils style, `await rAF()` with two nested frames) requested
-before the framework's own frame requests then resumes before the framework's second
-callback. Vue's `<Transition>` hasn't finished its enter or leave at that point, so
-`after-enter`, focus moves and removals haven't happened yet, as in Chromium; happy-dom
-fails these tests too. Wait for the outcome instead (`await vi.waitFor(...)`, or
-`flushPromises()` plus another frame), or stub the transition.
+A value Chromium rejects throws here too: `input.size = 0` throws an `IndexSizeError`, and `video.srcObject = {}` a `TypeError`. Expect the error.
 
-### Fix: event timeStamp under fake timers
+### Tests that wait two animation frames for a transition
 
-`Event.timeStamp` comes from the real clock, as in Chromium, so Vitest's fake timers
-don't move it; jsdom's stamps follow `Date.now()`. Tests that advance fake time and
-expect event stamps to follow need to fake `performance.now()` and compare with that, or
-not depend on the stamp.
+Microtasks run after each `requestAnimationFrame` callback, as in Chromium, so a two-frame helper (`await rAF()` twice) resumes before Vue's `<Transition>` finishes its enter or leave. happy-dom fails these too. Wait for the outcome (`await vi.waitFor(...)`, or `flushPromises()` plus another frame), or stub the transition.
 
-### Fix: uncaught errors fail the test
+### Event timeStamp under fake timers
 
-An error thrown in a timer, `queueMicrotask()`, animation frame or event listener callback
-is reported to the window's `error` event, and a promise that an async listener or timer
-callback returns and that rejects with no handler to its `unhandledrejection` event, as in
-Chromium. A returned promise that other code handles isn't reported. Unless
-a handler calls `event.preventDefault()`, the error then reaches Node as an uncaught
-exception or unhandled rejection, which fails the test run as under jsdom and happy-dom.
-A test that expects such an error either cancels the event:
+`Event.timeStamp` comes from the real clock, as in Chromium, so fake timers don't move it. Fake `performance.now()` and compare with that, or don't depend on the stamp.
+
+### Uncaught errors fail the test
+
+An error thrown in a timer, microtask, animation frame or listener callback, or an unhandled rejection from an async listener or timer, goes to the window's `error` or `unhandledrejection` event, as in Chromium, and then fails the run unless a handler calls `event.preventDefault()`. A test that expects such an error cancels the event or catches it in the callback:
 
 ```ts
 window.addEventListener("error", (event) => event.preventDefault());
 window.addEventListener("unhandledrejection", (event) => event.preventDefault());
 ```
 
-or catches it in the callback. A `new Window()` created outside the test environments
-keeps these errors in its virtual console; pass `uncaughtErrors: "host"` to report them to
-Node too.
+A `new Window()` outside the test environments keeps these errors in its virtual console unless you pass `uncaughtErrors: "host"`.
 
-### Fix: focus on hidden elements
+### Focus on hidden elements
 
-`focus()` does nothing on an element that isn't rendered, as in Chromium: one with
-`visibility: hidden` or `display: contents`, under `display: none` or `hidden`, or inside
-another element's `content-visibility: hidden`. An `<area>` takes focus only while an
-image that uses its map is rendered. jsdom and happy-dom focus these elements. A test that
-focuses a hidden element and checks `document.activeElement` needs to show the element
-first, or expect focus to stay where it was. This needs no layout: computed style decides.
+`focus()` does nothing on an element that isn't rendered (`visibility: hidden`, `display: contents`, under `display: none` or `hidden`, inside `content-visibility: hidden`), as in Chromium, with or without layout. An `<area>` takes focus only while an image that uses its map is rendered. Show the element first, or expect focus to stay where it was.
 
 ### `:focus-visible` follows the user's input
 
-`:focus-visible` uses Chromium's heuristics: `focus()` shows a focus ring unless the
-user's last focus move was a pointer press with no key pressed since, and an element that
-takes text shows one either way. As in Chromium, dispatched (untrusted) events aren't the
-user's input, so `fireEvent` and `@testing-library/user-event` don't hide the ring of a
-later `focus()`. Browser-mode actions (`userEvent.click()`, `keyboard()`, `tab()`) stand
-for real input and do. A test that expects a click through user-event to hide the ring
-needs browser mode, or `focus({ focusVisible: false })`.
+`:focus-visible` uses Chromium's heuristics: an element that takes text always shows the ring, and others show it unless the user's last focus move was a pointer press with no key pressed since. Events from `fireEvent` and `@testing-library/user-event` aren't user input, so they don't hide the ring of a later `focus()`. Browser-mode actions do. Otherwise use `focus({ focusVisible: false })`.
 
 ### Dialogs and popovers follow Chromium
 
-`<dialog>` and the popover API behave as in Chromium 158: `showModal()` and `show()` move
-focus into the dialog and `close()` moves it back, everything outside a modal dialog is
-inert, `close` and `toggle` events are tasks (await a timer before checking them), and
-`close()` without an argument keeps `returnValue`. As in Chromium, only the user's Escape
-closes a dialog or popover and only the user's clicks light dismiss a popover: dispatched
-events from `fireEvent` or `@testing-library/user-event` don't, and browser-mode actions
-(`userEvent.keyboard('{Escape}')`, `userEvent.click()`) do. jsdom and happy-dom fire
-`close` synchronously and don't move focus. A test that dismisses with a dispatched Escape
-needs browser mode, or `dialog.requestClose()` / `hidePopover()`.
+`showModal()` and `show()` move focus into the dialog and `close()` moves it back, and everything outside a modal dialog is inert. `close` and `toggle` fire as tasks, so await a timer before checking them. `close()` without an argument keeps `returnValue`. Only the user's Escape or clicks close or light dismiss, so `fireEvent` and user-event don't while browser-mode actions do. Outside browser mode, use `dialog.requestClose()` or `hidePopover()`.
 
 ### Editing and keyboard events follow Chromium
 
-Text edits behave as in Chromium 158 (see [Editing](design/editing.md)):
-`document.execCommand()` runs the editing commands listed under
-[execCommand](#fix-documentexeccommand-exists), with an undo history of the user's edits; a
-`KeyboardEvent`'s `which` is its `keyCode` and a `MouseEvent`'s is its `button` plus one,
-whatever the init passes (jsdom and happy-dom honour an init's `which`); and
-`form.requestSubmit()` without a submitter fires `submit` with a null `submitter`. In browser mode, keys are Playwright's: `userEvent.keyboard('A')` has `keyCode`
-65 and a held key (`{a>5/}`) repeats; typing replaces the selection, Tab follows
-sequential navigation order from where focus is after keydown, and Ctrl+Z undoes. A test
-that builds `new KeyboardEvent('keydown', { which: 13 })` and reads `which` needs
-`keyCode: 13`.
+Text edits behave as in Chromium 158 ([Editing](design/editing.md)). A `KeyboardEvent`'s `which` is its `keyCode` and a `MouseEvent`'s its `button` plus one, whatever the init says, so `new KeyboardEvent('keydown', { which: 13 })` needs `keyCode: 13`. `form.requestSubmit()` without a submitter fires `submit` with a null `submitter`. In browser mode, keys are Playwright's, held keys repeat, typing replaces the selection, and Tab and Ctrl+Z work as in Chromium.
 
-### Fix: timer handles are Node `Timeout` objects
+### Timer handles are Node `Timeout` objects
 
-`setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom
-and happy-dom environments, not the integer ids Chromium and Jest's jsdom environment
-return. In `@native-dom/vitest` and
-`@native-dom/jest-environment` the global timers are the window's, so this holds for code
-that calls them without `window.` too. Node code that calls `.unref()`, `.ref()` or
-`.refresh()` on a handle works; a test that checks `typeof id === "number"` or keys a map
-by the id doesn't. Cancel with `clearTimeout(id)` or `clearInterval(id)`, which take the
-`Timeout`, or `Number(id)`, which is its integer id. Why this deviates from Chromium:
-[Timer handles](design/defaults.md#timer-handles).
+`setTimeout()` and `setInterval()` return Node `Timeout` objects, as under Vitest's jsdom and happy-dom environments, not Chromium's integer ids, also when called without `window.`. A test that checks `typeof id === "number"` or keys a map by the id fails. Use `Number(id)` for the integer id. There is no option for integer ids, because Node code that calls `.unref()` on timer handles (database clients, `ws`, `node-fetch`) would throw. Browser mode returns integer ids. Reasons: [Compatibility](compatibility.md).
 
-There is no option for integer ids: Node code that calls `.unref()` on the global
-timers' handles (database clients, `ws`, `node-fetch`) would throw a `TypeError` with
-them. Only browser mode, `@native-dom/vitest/browser`, returns integer ids, as Chromium
-does ([From Vitest browser mode](#from-vitest-browser-mode)). native-dom's own networking
-stays off the page's timers either way: Node's bundled undici, behind `fetch()` and
-`XMLHttpRequest`, undici installed from npm, and a copy of undici elsewhere (a
-framework's vendored one) get Node `Timeout` objects the window doesn't track for their
-own timers. A callback of yours that undici runs, such as a `MockAgent` reply, gets the
-window's timers, and errors its timers throw reach the window.
+### DOMRect in mocks
 
-### Fix: DOMRect in mocks
-
-`DOMRect`'s members are prototype getters, so `{ ...rect, left: 10 }` drops them, as in
-Chromium. A `getBoundingClientRect` mock built that way returns `undefined` for the rest.
-Build the mock with `new DOMRect(x, y, width, height)` or list every field.
+`DOMRect`'s members are prototype getters, so `{ ...rect, left: 10 }` drops them, as in Chromium. Build a mock with `new DOMRect(x, y, width, height)` or list every field.
 
 ## From happy-dom
 
-### Fix: no window.happyDOM
+### No window.happyDOM
 
-There is no `window.happyDOM`: Chromium has none, and libraries that
-find one assume happy-dom and work around its bugs. Libraries that detect happy-dom that
-way (`@ariakit/test`), or by environment name (`vite-plugin-solid`), take their
-real-browser path under native-dom:
+There is no `window.happyDOM`, so libraries that detect happy-dom by it or by environment name take their browser path:
 
-- `@ariakit/test` skips its `getClientRects` and focus shims and waits 150 ms instead of
-  4 ms after each interaction. Without layout, elements then read as hidden and
-  unfocusable. See [Ariakit](#ariakit).
-- `vite-plugin-solid` treats only environments named `jsdom` or `happy-dom` as DOM test
-  runs, so a dependency Vitest externalizes can load a second copy of `solid-js` ("multiple
-  instances of Solid"). Inline the dependencies that import `solid-js`
-  (`test.server.deps.inline`) so they resolve the same copy (not verified on the suite).
+- `@ariakit/test` skips its `getClientRects` and focus shims and waits 150 ms instead of 4 ms after each interaction ([Ariakit](#ariakit)).
+- `vite-plugin-solid` can load a second `solid-js` ("multiple instances of Solid"). Inline the dependencies that import it (`test.server.deps.inline`). This fix is not verified.
 
-Tests that call `window.happyDOM.*` themselves need the standard API instead:
-`window.resizeTo()` or `page.viewport()` for the viewport, `history.pushState()` or a new
-`Window` for the URL, `await` on your own work (or `vi.runAllTimersAsync()`) instead of
-`waitUntilComplete()`. The happy-dom compatibility shim
-(`scripts/happy-dom-upstream-compat.mjs`) is for running happy-dom's own test suite
-against native-dom (`pnpm -w compat:happy-dom:upstream`); don't add it to an application
-suite, since everything that detects happy-dom would then take its happy-dom path again.
+Replace calls to `window.happyDOM.*` with `window.resizeTo()` or `page.viewport()`, `history.pushState()`, and `await` on your own work (or `vi.runAllTimersAsync()`) instead of `waitUntilComplete()`. Don't add `scripts/happy-dom-upstream-compat.mjs` to an application suite: it would send every library back to its happy-dom path.
 
-### Fix: Chromium behavior happy-dom lacks
+### Chromium behavior happy-dom lacks
 
-Tests written against happy-dom's gaps fail where native-dom does what Chromium does:
-
-- Styles apply: Testing Library computes roles and accessible names from computed styles
-  (`display`, `visibility`), and native-dom resolves them from the user-agent and loaded
-  sheets, which happy-dom mostly ignores. It separates a child's text with a space only
-  when the child isn't inline: a `<span>` computes `display: inline`, as in Chromium, so a
-  name reads "Open3" where happy-dom gives "Open 3". A query by role or name can find a
-  different set of elements (15 Ariakit tests at ariakit `5ad09adb`; Chromium's
-  accessibility tree gives native-dom's names).
-- `documentElement.clientWidth` is the viewport width, not 0 (see
-  [the viewport has a width](#fix-the-viewport-has-a-width)).
-- `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys,
-  `appendChild()` on a `<template>` inserts into its children (not its content), and
-  `Event.timeStamp` uses the real clock under fake timers.
-- `:disabled` doesn't match a custom element just because it has a `disabled` property,
-  as happy-dom's does: only form-associated custom elements match (see
-  [form pseudo-classes](#fix-form-pseudo-classes-and-constraints)).
-- `new FormData(form)` and form submission include every selected option of a
-  `<select multiple>` (minus disabled options), not only the first as happy-dom does.
-- Snapshots differ in [CSS serialization](#fix-chromium-css-serialization-in-snapshots)
-  and [attribute escaping](#fix-attribute-escaping-in-snapshots).
-- A `new Window()` whose markup has no doctype is in quirks mode, as Chromium puts such
-  a page: class and ID selectors match case-insensitively there (`.foo` matches
-  `class="Foo"`) and a `style` attribute accepts `width: 100` and `color: ff0000`. Add
-  `<!doctype html>` to the markup for standards mode (the Vitest and Jest environments
-  already start with one).
-- Resize observations are gathered at the rendering step, as Chromium does, so an
-  observer re-attached from a frame callback reports one frame later; happy-dom's never
-  report. Wait for the value to settle across frames instead of counting updates.
+- Styles apply, from the user-agent and loaded sheets. Testing Library reads computed `display` and `visibility` for roles and names, and adds a space between children only when the child isn't inline, so a name reads "Open3" where happy-dom gives "Open 3", as in Chromium.
+- `documentElement.clientWidth` is the viewport width, not 0 ([the viewport has a width](#the-viewport-has-a-width)).
+- `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys, and `appendChild()` on a `<template>` inserts into its children, not its content.
+- `:disabled` matches only [form-associated custom elements](#form-pseudo-classes-and-constraints).
+- `new FormData(form)` includes every selected, enabled option of a `<select multiple>`, not only the first.
+- Snapshots differ in [CSS serialization](#chromium-css-serialization-in-snapshots) and [attribute escaping](#attribute-escaping-in-snapshots).
+- A `new Window()` without a doctype is in quirks mode: class and ID selectors ignore case and `style` accepts `width: 100`. Add `<!doctype html>`. The Vitest and Jest environments start with one.
+- Resize observations are gathered at the rendering step, so an observer re-attached from a frame callback reports a frame later. Wait for the value to settle instead of counting updates.
 
 ### Linked style sheets
 
-`<link rel="stylesheet">` loads only `data:` and same-origin `file:` URLs, synchronously;
-`http:` and `https:` get no sheet and fire `error`. There is no network fetching (see
-`docs/design/defaults.md`, "Linked style sheets"). Import CSS through Vite instead, which
-Vitest processes when `test.css` includes it.
+`<link rel="stylesheet">` loads only `data:` and same-origin `file:` URLs. `http:` and `https:` fire `error`. Import CSS through Vite instead, with `test.css` set to include it.
 
 ## From Vitest browser mode
 
-[`@native-dom/vitest/browser`](../packages/vitest/README.md#browser-mode) runs
-browser-mode tests (`page`, `userEvent`, locators, `expect.element`, `commands`) in Node,
-without starting a browser. Install it with browser mode's peers, then add
-`nativeDomBrowser()` to the browser project's `plugins`:
-
-```sh
-pnpm add -D @native-dom/vitest @vitest/browser-playwright
-```
+[`@native-dom/vitest/browser`](../packages/vitest/README.md#browser-mode) runs browser-mode tests in Node without starting a browser. [Install the Vitest packages](../README.md#install) and add `nativeDomBrowser()` to the browser project's `plugins`:
 
 ```ts
 import { defineConfig } from "vitest/config";
@@ -526,151 +226,89 @@ export default defineConfig({
 });
 ```
 
+Vitest normally creates one project per browser instance. The plugin disables that step. If an instance sets its own `include`, `exclude`, `setupFiles` or `viewport`, move those settings to `test.include`, `test.exclude`, `test.setupFiles` and `test.browser.viewport` on the project. For multiple instances, create a named project for each one and compare its file list and results with the matching original instance. Keep tests for other browser engines on those browsers.
+
 What changes:
 
-- Layout is always on, and input follows Chromium: actions at the element's center on the
-  element hit there, Chromium's pointer event order, clipboard shortcuts.
-- The pool is `realmPool()` unless you set one: each file gets its own realm in a kept fork,
-  as Chromium gives each file an iframe. Files in a fork share its `process` (env,
-  listeners, `cwd()`) and Node's built-in modules; set `pool: "forks"` if a suite relies on
-  a process per file.
-- `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node
-  `Timeout` objects of `@native-dom/vitest` ([timer handles](#fix-timer-handles-are-node-timeout-objects)).
-  The window's `fetch()` replaces Node's default undici Agent with a timer-free one, so it
-  has no connect, headers or body timeouts. A dispatcher your suite installs
-  as the global one, including an `Agent` with default options, is used as it is.
-- Your `test.browser.commands` run in Vitest's main process, without a browser behind
-  them: a command that drives the page through Playwright needs an in-process version
-  registered with `registerCommands()` (see the
-  [package README](../packages/vitest/README.md#custom-commands)).
+- Layout is always on, and input follows Chromium.
+- The default `realmPool()` gives each native-dom file a fresh realm in a fork that shares its `process` and Node's built-in modules. For a fresh process per file, use `pool: "forks"` with `isolate: true`.
+- The browser plugin ignores per-file environment comments, including `// @vitest-environment node`. Run Node-only files in a separate project without the plugin.
+- The tester starts unfocused. Click and keyboard commands focus it first when no control has focus, as Vitest's Playwright provider does. Hover leaves focus unchanged, so call `window.focus()` before a hover-only test that needs a focused tester.
+- Timers return integer ids, as in Chromium.
+- The window's `fetch()` uses a timer-free undici Agent with no timeouts, unless your suite installs its own global dispatcher.
+- `test.browser.commands` run in Vitest's main process with no browser behind them. A command that drives Playwright needs an in-process version registered with `registerCommands()` ([README](../packages/vitest/README.md#custom-commands)).
 - With `test.projects`, put the plugin in the browser project's own `plugins`.
 
-### Fix: actions that time out
+### External scripts aren't loaded
 
-Actions wait for Playwright's actionability checks and fail when the action timeout
-passes, as they do in Chromium: a click on an element that is `display: none`,
-`visibility: hidden`, disabled or covered by another element, and a `fill()` on a
-disabled or read-only control, throw a `TimeoutError` instead of acting. A test that
-times out fails in Chromium too; fix the test (wait for the element, or pass `force: true` where Chromium
-would accept it).
+In browser mode, inline classic scripts created with `document.createElement("script")` run synchronously on connection with the worker's Node privileges. Only insert trusted code. Setting `innerHTML` doesn't run scripts.
 
-### Fix: the viewport is `browser.viewport`
+native-dom never fetches or runs an external `<script src>` and fires no `load` or `error` for it. Evaluate the source in global scope instead:
 
-Each test file starts at `test.browser.viewport`, 414×896 unless you set it, as the tester
-iframe does in Chromium, not at the 1024×768 of the plain environment. A test that passes
-only at another size (a breakpoint, or an element placed below the fold) fails as it does
-in Chromium. Set `browser.viewport`
-to the size the tests expect; `page.viewport()` still resizes the window within a file.
+```ts
+import source from "../dist/vue.global.js?raw";
+
+(0, eval)(source); // defines the script's globals, as <script src> would
+```
+
+Keep files that need several pages or a server on a [Chromium project](#split-by-file-name).
+
+### Actions that time out
+
+Actions wait for Playwright's actionability checks and throw a `TimeoutError` when they fail, as in Chromium: a click on a hidden, disabled or covered element, or a `fill()` on a disabled or read-only control. Wait for the element, or pass `force: true` where Chromium would accept it.
+
+### The viewport is `browser.viewport`
+
+Each file starts at `test.browser.viewport`, 414×896 unless set, as in Chromium, not the plain environment's 1024×768. Set it to the size your tests expect.
 
 ### Canvas 2D
 
-The runtime uses the optional `@napi-rs/canvas` package for 2D drawing, SVG paths,
-pixel readback and encoding. With a normal install on a supported platform no
-test setup is needed. If you omit optional dependencies, canvas methods still
-exist but drawing has no effect. Verify the resulting pixels when testing colors.
-Keep tests that depend on browser-specific text rasterization or image decoding
-in Chromium.
+Canvas drawing and pixel readback use the optional `@napi-rs/canvas` package. Without optional dependencies, canvas methods exist but draw nothing. Keep tests of browser text rasterization or image decoding in Chromium.
 
-### Fix: needs a real browser
+### Tests that need a real browser
 
-These throw `NeedsBrowserError` or can't match Chromium, and stay on a real browser:
+These throw `NeedsBrowserError` or can't match Chromium:
 
-- Pixels: `page.screenshot()`, `toMatchScreenshot()`, WebGL output and pixel-exact browser rendering.
-- Exact font metrics: DOM layout measures text with built-in tables (Chromium's
-  advance widths for the Liberation fonts), not the system's fonts, so text widths are
-  close to Chromium's but not exact.
-- Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages,
-  service workers.
-- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and
-  `HeapProfiler.collectGarbage`, and commands that drive the browser directly.
+- Pixels: `page.screenshot()`, `toMatchScreenshot()`, WebGL and pixel-exact rendering.
+- Exact font metrics. Layout uses built-in tables of Chromium's Liberation font widths, close but not exact.
+- Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages, service workers.
+- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage`, and commands that drive the browser directly.
 
-See [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser).
+Keep them on [Chromium](#tests-that-stay-on-a-real-browser).
 
-### Fix: native-dom gaps to report
+### native-dom gaps to report
 
-These are meant to work, and a failure is a native-dom bug worth an issue with the
-test: clipboard reads and writes beyond the paste, cut and copy shortcuts, touch input
-through `cdp()`, `userEvent.dragAndDrop()`, and Web Animations timing.
-Move the test to a real browser project until it's fixed.
+These should work, so report a failure as a bug and move the test to Chromium meanwhile: clipboard beyond the paste, cut and copy shortcuts, touch input through `cdp()`, `userEvent.dragAndDrop()`, and Web Animations timing.
 
 ### Reused workers
 
-`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in
-`setupFiles` cut Vuetify's and bits-ui's browser-mode runs by about a third, but only
-Vuetify passed the same tests as with isolation. Libraries that register hooks when a
-module loads do so for the first file of each worker only. Compare pass counts over a few
-runs before keeping it; the leaks are listed in the
-[`@native-dom/vitest` README](../packages/vitest/README.md#reused-workers-isolate-false).
+`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in `setupFiles` cut two suites' runs by about a third, but libraries that register hooks at module load do so only for each worker's first file. Keep it only if the suite passes the same tests over six or more runs. Known leaks: [README](../packages/vitest/README.md#reused-workers-isolate-false).
 
 ## Speed settings
 
-- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` gives Vitest's
-  workers a larger young generation, an opt-in for suites whose CPU profiles show heavy
-  garbage collection while files start: about 32% less garbage collection on Nuxt UI's
-  suite and 13-18% on Ariakit's, for about 90-130 MB more peak heap per worker (forked
-  workers, f093fc7). In browser mode it raised Vuetify's peak memory by about a quarter at
-  the same wall time; see the
-  [`@native-dom/vitest` README](../packages/vitest/README.md#young-generation) for smaller
-  sizes.
-- In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer: it
-  changed no result and cut bits-ui's run by 12–13%. Don't turn it on for
-  `environment: "native-dom"`, where it loaded Solid twice in solid-query and failed more
-  than 20 of its tests.
-- Browser mode runs every test file in a worker thread of one Node process, so it uses more
-  CPU than Chromium and less memory. Vitest's default of one worker fewer than your CPU count
-  can leave a core idle: on a 4-vCPU machine, `--maxWorkers=4` cut wall time by 8-14% on
-  Preact, Umbraco.UI and VueUse, and higher counts gained at most another 12%, with peak
-  memory still about half of Chromium's at the default worker count.
-- Setting `NODE_COMPILE_CACHE` to a cache directory lets Node reuse the compiled code of
-  Vitest's worker modules and of dependencies loaded through Node, so each new worker
-  compiles less: on a 4-vCPU machine with Node 22 it cut browser-mode CPU by about 6-7% on
-  Preact and Umbraco.UI. A directory that persists between runs, such as one CI caches,
-  works best. Vitest turns the cache off for coverage with the `v8` provider, and on Node 22
-  and 24 a V8 bug can miscompile classes with many private names when they load from the
-  cache (see "Code caching" in [`performance.md`](design/performance.md#code-caching)).
-- Plain `isolate: false`, see [Reused workers](#reused-workers).
+- `nativeDom({ youngGeneration: true })` from `@native-dom/vitest/config` helps suites whose CPU profiles show heavy garbage collection while files start: 13-32% less GC for about 90-130 MB more peak heap per worker (`b26febf`). Details: [README](../packages/vitest/README.md#young-generation).
+- In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer. Don't turn it on for `environment: "native-dom"`, where it can load a library twice.
+- Vitest's default of one worker fewer than your CPU count can leave a core idle: on 4 vCPUs, `--maxWorkers=4` cut browser-mode wall time by 8-14%.
+- `NODE_COMPILE_CACHE` set to a persistent directory cut browser-mode CPU by about 6-7% on Node 22. On Node 22 and 24 a V8 bug can miscompile classes with many private names loaded from the cache ("Code caching" in [`docs/design/performance.md`](design/performance.md)).
+- Both Vitest plugins default to [`realmPool()`](../packages/vitest/README.md#managed-forks) when the project sets no pool. Reusing workers can reduce startup time and increase [peak memory](benchmarks.md#realm-mode). The built-in `vmThreads` and `vmForks` pools have different memory policies.
+- Plain `isolate: false`: see [Reused workers](#reused-workers).
 
-[`docs/design/vitest-integration.md`](design/vitest-integration.md) records what native-dom
-sets, recommends and leaves to Vitest or Node, with the measurements behind each, including
-reused workers.
+[Performance tuning](diagnostics.md#performance-tuning) compares Node and V8 flags and their memory costs. See [Vitest integration](design/vitest-integration.md) for the defaults and [Benchmarks](benchmarks.md) for suite results.
 
 ### If the suite is slower
 
-Compare equal runs: run the suite twice on each side and compare the second runs, since
-the first run fills Vitest's module cache (`fsModuleCache`):
+Run the original suite and the migrated suite with their respective configs and file overrides. Warm both module caches, then alternate runs with the same filters and worker count. Compare the median wall times only if the same tests pass on both sides. See [how to record and compare runs](agents.md#record-the-baseline).
 
-```sh
-pnpm exec vitest run --environment=happy-dom   # or jsdom: the old environment, twice
-pnpm exec vitest run                           # native-dom, twice
-```
-
-Vitest prints the wall time as `Duration`, with the share spent setting up environments
-(`environment 63%`). For browser mode, compare with the project on Chromium.
-
-When native-dom is slower:
-
-1. Check whether a library now takes its real-browser path, which can be slower by design:
-   `@ariakit/test` waits 150 ms instead of 4 ms after each interaction once it doesn't see
-   happy-dom ([Ariakit](#ariakit)).
-2. Outside browser mode, if a CPU profile shows heavy garbage collection while files
-   start, try `nativeDom({ youngGeneration: true })`.
-3. Per-file isolation is most of a small file's time: in browser mode it made the default
-   slower than Chromium. `isolate: false` avoids it, at the cost of isolation between files;
-   keep it only if the suite passes the same tests over six or more runs
-   ([reused workers](#reused-workers)).
-4. If it's still slower, open an [issue](https://github.com/Dunqing/native-dom/issues) with
-   both `Duration` lines, the versions, the number of test files, and the output of
-   `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`, which prints the
-   environment's setup and teardown times per file (`[native-dom:vitest-profile]` lines).
+1. Check whether a library now takes a slower browser path ([Ariakit](#ariakit)).
+2. Outside browser mode, try `youngGeneration` if profiles show heavy GC at file start.
+3. If worker startup dominates, [compare pools](agents.md#compare-vitest-worker-pools). In [Preact's browser tests](benchmarks.md#browser-mode-vs-chromium), isolated threads took longer than Chromium. Managed forks finished sooner but used more peak memory.
+4. Otherwise open an [issue](https://github.com/Dunqing/native-dom/issues) with the median wall times of both sides, the versions, the file count, and the output of `NATIVE_DOM_VITEST_PROFILE=1 pnpm exec vitest run <a slow file>`.
 
 ## Tests that stay on a real browser
 
-Some tests check what only a browser does: [pixels, fonts, media, navigation, service
-workers](#fix-needs-a-real-browser). Keep those on Playwright's Chromium and run the rest
-on native-dom, in one config with Vitest projects. A naming convention keeps the split
-visible: `*.browser.test.ts` for files that need a real browser.
+Keep [what only a browser does](#tests-that-need-a-real-browser) on Playwright's Chromium and the rest on native-dom, in one config with Vitest projects. Naming those files `*.browser.test.ts` keeps the split visible.
 
-### Fix: split by file name
+### Split by file name
 
 DOM tests on native-dom, real-browser files in browser mode:
 
@@ -709,7 +347,9 @@ export default defineConfig({
 });
 ```
 
-A browser-mode suite that moves to native-dom keeps its browser API in both projects:
+### Use the browser API in both projects
+
+If both sets of tests import from `vitest/browser`, share the browser config and add `nativeDomBrowser()` only to the native-dom project. Only the `*.browser.test.ts` files launch Chromium.
 
 ```ts
 // vitest.config.ts
@@ -750,189 +390,88 @@ export default defineConfig({
 });
 ```
 
-Run one side with `vitest --project native-dom`. Both configs were checked against a
-fixture with one test per project, installed from the packed packages (main `cbad2366`,
-Vitest 5.1.2, Playwright 1.65.2 with Chromium 158): each project ran its file, under
-native-dom or Chromium as named.
+Run one project with `vitest --project native-dom` or `vitest --project chromium`.
 
-### Fix: per-file environment
+### Per-file environment
 
-In an environment project (not browser mode), a docblock at the top of a file picks its
-environment, so a file can stay on jsdom or happy-dom while you migrate:
+In an environment project (not browser mode), a docblock keeps one file on its old environment while you migrate:
 
 ```ts
 // @vitest-environment jsdom
 ```
 
-Jest reads `/** @jest-environment jsdom */` the same way. Use it for a file waiting on a
-fix, not for real-browser needs, which a jsdom-style environment doesn't meet either.
+Jest reads `/** @jest-environment jsdom */` the same way.
 
 ## Notes per library
 
-From the known-failure lists in `benchmarks/realworld-known-failures/` (each names the
-library commit it was recorded at) and the measurement results behind them. "Expect" is
-what fails, "do" is the change that makes the test portable.
+See `benchmarks/realworld-known-failures/` for the cases the harness tracks.
+
+### Lexical and Directus
+
+Exact HTML comparisons can fail on attribute order alone. In a Lexical editor root, Chromium and native-dom serialized `style` after `data-lexical-editor`, while jsdom put it first. In Directus, happy-dom preserved `#ff0000` where native-dom and Chromium serialized `rgb(255, 0, 0)`. If the test checks a style, assert the property directly. If it checks serialized HTML, compare the same DOM operations in Chromium before updating the snapshot.
 
 ### Ariakit
 
-- Expect: `@ariakit/test` takes native-dom for a real browser ([no
-  window.happyDOM](#fix-no-windowhappydom)); with layout off, its queries find elements
-  hidden or unfocusable (37 tests at ariakit `5ad09adb`), and its `sleep()` waits 150 ms
-  instead of 4 ms after every interaction. That waiting doubles the suite's wall time:
-  494 s against happy-dom's 238 s, and 211 s on native-dom with `sleep()` forced to its
-  non-browser branch (one run each, native-dom `3858fb6`, layout off).
-- Expect: Chromium's [validation messages](#fix-validation-messages), a defined
-  [`window.event`](#fix-windowevent), [scroll-lock gutters](#fix-the-viewport-has-a-width)
-  of 0, role and name queries that see stylesheet-hidden elements, and "multiple instances
-  of Solid" from `vite-plugin-solid` in the Solid packages.
-- Do: try [layout on](#fix-layout-is-off-by-default) for `@ariakit/test` suites, since
-  its browser path expects laid-out elements. The known-failure runs skip those 37 tests,
-  so whether layout fixes them is not measured; layout adds three failures of its own
-  (auxclick, a shift-click's `selectedOptions`, a context menu staying open), not yet
-  triaged.
+- Expect: `@ariakit/test` takes native-dom for a browser ([no window.happyDOM](#no-windowhappydom)), so with layout off its queries find elements hidden or unfocusable, and its 150 ms wait per interaction about doubles wall time. Also Chromium's [validation messages](#validation-messages), a defined [`window.event`](#windowevent), and scroll-lock gutters of 0.
+- Do: try [layout on](#layout-is-off-by-default). Whether it fixes those tests is not measured, and it adds three untriaged failures.
 
 ### MUI
 
-- Expect: with layout off, 598 tests warn "anchorEl prop provided to the component is
-  invalid" and 109 browser-only tests (which MUI skips on jsdom by user agent) fail:
-  [MUI takes native-dom for a browser](#fix-libraries-that-take-native-dom-for-a-browser).
-  They pass with layout on (mui `a26374c0`).
-- Expect: Tabs update state from real [`ResizeObserver` callbacks](#fix-resizeobserver-and-intersectionobserver-deliver)
-  outside `act()`.
-- Do: turn [layout on](#fix-layout-is-off-by-default), which MUI's browser path expects.
-  With it, 11 browser-only tests still differ from Chromium's geometry (Tabs scrolling,
-  the density contract's touch areas, which come from `::before` boxes, notchless floating
-  labels, a grouped Autocomplete header), and four more tests fail (an inset divider, a
-  start icon's baseline, Tabs scroll buttons).
+- Expect: with layout off, "anchorEl prop provided to the component is invalid" warnings and failing browser-only tests ([MUI takes native-dom for a browser](#libraries-that-take-native-dom-for-a-browser)), and Tabs updating from [`ResizeObserver`](#resizeobserver-and-intersectionobserver-deliver) outside `act()`.
+- Do: turn [layout on](#layout-is-off-by-default). A few tests still differ from Chromium's geometry (Tabs scrolling, `::before` touch areas, floating labels).
 
 ### Mantine
 
-- Expect: `toHaveStyle` and Mantine's style-prop tests compare `getComputedStyle()` with
-  the specified `rem`, `calc()` and `var()` text: [resolved computed
-  style](#fix-resolved-computed-style). Inline styles keep 6 significant digits and
-  simplify `calc()`: [CSS serialization](#fix-chromium-css-serialization-in-snapshots).
-- Expect: a `getBoundingClientRect` mock that spreads a `DOMRect` ([DOMRect in
-  mocks](#fix-domrect-in-mocks)), and drag offsets measured from real inline positions.
-- Do: Mantine runs on Jest; use `@native-dom/jest-environment`, which makes Jest's global
-  the window, so fake timers and `window` mocks reach the globals.
+- Expect: [resolved computed style](#resolved-computed-style), [CSS serialization](#chromium-css-serialization-in-snapshots), and [spread `DOMRect` mocks](#domrect-in-mocks).
+- Do: use `@native-dom/jest-environment`, whose global is the window, so fake timers and `window` mocks reach the globals.
 
 ### Vuetify (browser mode)
 
-- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1431 of the suite's 1491
-  tests pass (Vuetify `9a5ca3b` on Vitest 5.1.2, main `e5495283`, release
-  `--features layout` binding); three of the failures fail the same way in Chromium 158,
-  since Vitest 5's `toHaveTextContent()` compares the whole text. Most other misses need
-  a browser (`AudioContext`, `Path2D`, video).
-- Do: move the media tests to a [Chromium
-  project](#fix-split-by-file-name). `isolate: false` with the reset passed the same tests
-  as the default here (see [Reused workers](#reused-workers)).
-
-### Lexical
-
-- Expect: one known failure at lexical `b753a6ad`: a test listens for Node's
-  `uncaughtException` for an error thrown in a microtask ([errors in
-  microtasks](#fix-uncaught-errors-fail-the-test)).
-- Do: nothing else; the rest of the unit project passes.
+- Expect: [`Path2D` and Canvas 2D](../packages/runtime/README.md#canvas-2d) need the optional `@napi-rs/canvas` backend.
+- Do: keep tests that need `AudioContext`, video playback or exact font rendering in a [Chromium project](#use-the-browser-api-in-both-projects).
 
 ### VueUse
 
-- Expect: `Element.animate` is [defined](#fix-elementanimate-exists),
-  [detached computed style](#fix-detached-computed-style) is empty, and
-  [event timestamps](#fix-event-timestamp-under-fake-timers) don't follow fake timers.
-- Expect under `isolate: false` with `pool: "threads"`: `useDateFormat`'s time-zone tests
-  fail because the workers share one process.
+- Expect: [`Element.animate`](#elementanimate-exists), [detached computed style](#detached-computed-style), [event timestamps](#event-timestamp-under-fake-timers), and, with `isolate: false` on threads, time-zone tests that share one process.
 
 ### Nuxt UI
 
-- Expect: snapshot differences, recorded under happy-dom, in most failing tests:
-  [attribute escaping](#fix-attribute-escaping-in-snapshots) (185) and [CSS
-  serialization](#fix-chromium-css-serialization-in-snapshots) (`outline: none`,
-  `rgb()`, `rect(0px, …)`, `overflow-wrap`, transforms, `flex`, `animation`; several
-  hundred), and chart and tab-indicator coordinates that come from layout measurements.
-- Do: update the snapshots once and review that each change is one of those; one test
-  (a virtualized row measuring -40) is not a serialization change.
+- Expect: [attribute escaping](#attribute-escaping-in-snapshots) and [CSS serialization](#chromium-css-serialization-in-snapshots) in snapshots, and chart coordinates from layout.
+- Do: update the snapshots once and review each change.
 
-### TanStack Query
+### Vue core
 
-- Expect: the React and Solid Query suites (at TanStack Query `635aad6`, which defaults
-  to jsdom) have no known failures.
+- Expect: [detached computed style](#detached-computed-style) in `vShow` and `useCssVars`, `video.srcObject = {}` [throwing](#setters-that-reject-a-value-throw), and in browser mode Transition tests that need [external scripts evaluated](#external-scripts-arent-loaded).
+- Do: keep the puppeteer end-to-end tests on Chromium.
+
+### Supabase Studio
+
+- Expect: tests that [replace `window.location`](#windowlocation-cant-be-replaced) and copy tests written against jsdom's lack of [`ClipboardItem`](#clipboarditem-exists).
 
 ### Element Plus, reka-ui, tldraw
 
-- Expect: with layout off, Element Plus tests that mount without `attachTo` read empty
-  [detached computed style](#fix-detached-computed-style), inline styles serialize as
-  Chromium, and Vue writes [`aria-*` attributes through reflection](#fix-aria-reflection).
-- Expect with layout on: tests calibrated to [zero
-  geometry](#fix-tests-calibrated-to-zero-geometry) fail (Element Plus scroll mocks,
-  reka-ui's 39, which fail in Chromium too, and tldraw's palette and click at `(0, 0)`).
-- Do: keep layout off for those files, or drop the geometry mocks.
+- Expect: [detached computed style](#detached-computed-style) and [ARIA reflection](#aria-reflection) with layout off, and [zero-geometry](#tests-calibrated-to-zero-geometry) mocks failing with layout on (reka-ui's fail in Chromium too).
+- Do: keep layout off for those files, or drop the mocks.
 
 ## Errors for unsupported APIs
 
-Where native-dom can't give Chromium's answer, it throws an error that says so and links
-here, instead of returning an answer that looks real. The error types are the ones
-Chromium throws for the closest situation. Feature detection (`"x" in window`,
-`typeof`) is unaffected: the APIs below exist, apart from `caretPositionFromPoint()` and
-`caretRangeFromPoint()` ([without layout](#without-layout)).
+Some unsupported calls throw. Others leave the document unchanged or return empty geometry. A check for the method's existence alone can miss the difference.
 
 ### Options
 
-An unknown or misspelled option throws a `TypeError` that lists the options and names the
-closest one (`nativeDom()` names one only when the spelling differs in case), and so does
-a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDom`,
-`testEnvironmentOptions.nativeDom`, `register()`, `createWindowGlobals()` and
-`nativeDom()` from `@native-dom/vitest/config`. Every option is in
-[`docs/options.md`](options.md).
+Unknown options and non-boolean `layout` values throw a `TypeError`. See [accepted options by package](options.md).
 
 ### Without layout
 
-Nothing here throws for want of layout. With layout off, geometry reads
-(`getBoundingClientRect()`, `offsetWidth`, `clientWidth`, `getClientRects()`) stay zero,
-`elementFromPoint()` and `elementsFromPoint()` return `null` and `[]` (libraries call them
-in event handlers, such as reka-ui's tooltip and Lexical's click handling),
-`scrollIntoView()` scrolls nothing, and `scrollTo()` and `scrollBy()` store the offsets
-they're given, as jsdom does, without clamping them or firing `scroll`. Turn layout on for tests
-that need real answers ([layout is off by default](#fix-layout-is-off-by-default)).
-`caretPositionFromPoint()` and `caretRangeFromPoint()` don't exist, so editors take their
-fallback path, as under jsdom.
+With layout off, geometry reads return zero, `elementFromPoint()` returns `null` and `scrollIntoView()` does nothing. `scrollTo()` stores offsets without clamping them or firing `scroll`. Neither `caretPositionFromPoint()` nor `caretRangeFromPoint()` exists, so editors use their fallback. [Enable layout](#layout-is-off-by-default) for hit testing and scrolling.
 
 ### Navigation
 
-native-dom has one document per window and loads nothing. A script navigation to another
-URL changes only the URL, as happy-dom's `Window` does: assigning `location.href`,
-`location.pathname`, `location.search`, `location.host`, `location.hostname`,
-`location.port` or `location.protocol`, `location.assign()`, `location.replace()`,
-assigning `window.location` or `document.location`, and `window.open(url, "_self")` (or
-`_parent`, `_top`). The document, its DOM and the window's globals stay as they were,
-`history.length` doesn't grow, and no `load`, `unload` or `popstate` event fires. In
-Chromium, the same code loads the new URL's document, so a test that expects the new
-page's content or a fresh `window` can't pass.
+Each window keeps one document. Set the initial URL with `environmentOptions.nativeDom.url`, `testEnvironmentOptions.nativeDom.url` in Jest or `new Window({ url })`.
 
-Two navigations count as a load and throw a `NotSupportedError` `DOMException`, leaving
-the URL as it was:
-
-- `location.reload()`: it loads the document again.
-- A `javascript:` URL (`location.href = "javascript:…"`): it runs script in place of a
-  URL.
-
-What else works:
-
-- Fragment navigation: `location.hash = "#x"`, or a URL that differs only in its
-  fragment (`location.assign("#x")`), updates the URL and fires `hashchange`, as in
-  Chromium. A URL that differs in more than its fragment fires no `hashchange`.
-- `history.pushState()` and `replaceState()` change the URL within the origin.
-- `history.back()`, `forward()` and nonzero `go(delta)` traverse those entries in a
-  later task. Wait for `popstate` before reading the new URL and `history.state`.
-  A microtask alone is too early. An out-of-range traversal fires no event.
-  `history.go(0)` has no effect because native-dom can't reload the document.
-- The starting URL is `environmentOptions.nativeDom.url` (Jest:
-  `testEnvironmentOptions.nativeDom.url`; `new Window({ url })`).
-- `window.open(url)` with another target opens a new window with an empty document at
-  that URL.
-- A link click or form submission doesn't throw, since it runs as a click's default
-  action: a same-document link scrolls to its fragment (a link to another document does
-  nothing), a GET submission updates the URL, and nothing loads.
-
-Iframes get a document of their own: an empty one at `about:blank`, or their `srcdoc`.
-An iframe with a `src` gets an empty document at that URL; nothing is
-fetched.
+- Assigning `location.href` or calling `location.assign()`, `location.replace()` or `window.open(url, "_self")` with another document's URL changes the URL only. The DOM, globals and `history.length` stay the same. No `load`, `unload` or `popstate` event fires.
+- `location.reload()` and `javascript:` URLs throw `NotSupportedError`.
+- Fragment changes fire `hashchange`. Same-document links scroll to their fragment. Links to another document do nothing.
+- `history.pushState()` and `history.replaceState()` accept same-origin URLs. GET form submissions update the URL without loading a page.
+- `history.back()`, `forward()` and nonzero `go(delta)` traverse entries in a later task. Wait for `popstate` before checking the URL or `history.state`. A microtask is too early. Out-of-range traversals fire no event. `history.go(0)` has no effect because native-dom can't reload the document.
+- `window.open(url)` with a different target opens an empty document. Iframes get an empty document at `about:blank`, their `srcdoc` or their `src` URL.

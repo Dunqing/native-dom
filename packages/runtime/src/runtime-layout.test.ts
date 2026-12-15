@@ -15,7 +15,7 @@ describe("the layout option", () => {
     off.document.body.innerHTML = html;
     const on = page("", html);
     const box = (window: Window) => window.document.getElementById("box") as HTMLElement;
-    // Without it, geometry is zero, as in jsdom (docs/design/defaults.md), with no hits.
+    // Without it, geometry is zero, as in jsdom (docs/design/architecture.md), with no hits.
     expect([box(off).offsetWidth, box(off).offsetHeight]).toEqual([0, 0]);
     expect(off.document.elementFromPoint(20, 12)).toBe(null);
     off.document.body.scrollTop = 30;

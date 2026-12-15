@@ -1,7 +1,7 @@
 // Per-file load bench: what a Vitest worker pays to load the native-dom environment
 // (import @native-dom/vitest, then environment.setup()) with the runtime's code cache warm.
 // Perf-board tasks t516 and t533 measured per-file environment cost this way; the nightly
-// setup budget (docs/design/regression-ci.md, "Setup budget") runs it.
+// setup budget (CONTRIBUTING.md, "Setup budget") runs it.
 //
 //   pnpm --filter @native-dom/bench bench:load -- --sides=base=/path/a,head=/path/b [--rounds=40] [--modes=browser,node] [--json=<file>]
 //

@@ -24,7 +24,7 @@ async function collect(): Promise<void> {
   }
 }
 
-// docs/design/node-lifetime.md: removed subtrees the runtime holds nothing in are freed.
+// docs/design/memory.md: removed subtrees the runtime holds nothing in are freed.
 describe("node lifetime", () => {
   function setup() {
     const window = new Window();

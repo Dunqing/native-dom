@@ -1,6 +1,6 @@
 // Puts a window's own state back as a test file starts with it, so one window can serve
 // several test files in a reused worker (Vitest's `isolate: false`). See
-// docs/design/defaults.md, "Reused workers".
+// docs/design/vitest-integration.md, "Running files in one worker".
 import { abortImageLoads } from "./html/image-loading.js";
 import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";

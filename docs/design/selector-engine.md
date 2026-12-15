@@ -1,131 +1,66 @@
 # Selector engine
 
-Decision D2 of the t258 audit (accepted 2026-12-03): one selector parser, Servo's.
+One selector parser, Servo's, and two matchers over its result.
 
 ## One parser, two matchers
 
-`querySelector`, `querySelectorAll`, `matches`, `closest` and the compiled selector
-handles all parse with Servo's `selectors` crate (`query/servo.rs`). It decides what is a
-`SyntaxError`, so native-dom throws for exactly the selectors Chromium throws for, apart
-from the gaps listed below.
+`querySelector`, `querySelectorAll`, `matches`, `closest` and the compiled selector handles all parse with Servo's `selectors` crate (`query/servo.rs`). It decides what is a `SyntaxError`, so native-dom throws for exactly the selectors Chromium throws for, apart from the gaps listed below.
 
-`query/parser.rs` then translates the parsed list into the indexed chains when every part
-is one the hand matcher in `query.rs` handles:
+`query/parser.rs` then translates the parsed list into the indexed chains when every part is one the hand matcher in `query.rs` handles:
 
 - type, `*`, `*|` type, id, class;
 - attribute selectors without a namespace or an `i`/`s` flag, with a lowercase name;
-- `:not()`, `:is()` and `:where()` whose arguments are single compounds; each `:is()`
-  is its own group of alternatives, and every group must match;
-- `:has()` of relative selectors made of one combinator and one compound, without
-  `:scope` (`:scope` there is the query's scoping root, which the hand matcher doesn't
-  know);
+- `:not()`, `:is()` and `:where()` whose arguments are single compounds. Each `:is()` is its own group of alternatives, and every group must match;
+- `:has()` of relative selectors made of one combinator and one compound, without `:scope`, since `:scope` there is the query's scoping root, which the hand matcher doesn't know;
 - `:root`, `:scope`, `:disabled`;
 - the descendant, child, next-sibling and subsequent-sibling combinators.
 
-Anything else keeps Servo's matcher: structural pseudo-classes (`:nth-*`, `:first-child`,
-`:empty`), form and user-action states, `:host`, longer `:has()` arguments, pseudo-elements,
-namespaces and attribute flags.
+Anything else keeps Servo's matcher: structural pseudo-classes (`:nth-*`, `:first-child`, `:empty`), form and user-action states, `:host`, longer `:has()` arguments, pseudo-elements, namespaces and attribute flags.
 
-Why two matchers: on the same selector the hand matcher costs about 40 ns per `matches()`
-over the napi floor and Servo's about 90-150 ns, because `with_matcher` builds a
-`MatchingContext` and `SelectorCaches` per call (t252, microbenchmarks at `09aaeff`). Why
-one parser: the hand parser tokenized CSS on its own and was tried first, so it accepted
-invalid selectors and misread escapes, operators in attribute values and repeated
-`:is()` (t252 r3 C1, C3-C7, C11). Translating Servo's parse removes that class of bug: the
-two matchers can only disagree on matching, and `query/tests.rs` compares them on
-generated selectors (`indexed_chains_agree_with_servo_on_generated_selectors`).
+Why two matchers: on the same selector the hand matcher costs about 40 ns per `matches()` over the napi floor and Servo's about 90-150 ns, because `with_matcher` builds a `MatchingContext` and `SelectorCaches` per call (microbenchmarks at 09aaeff). Why one parser: a hand parser that tokenizes CSS on its own accepts invalid selectors and misreads escapes, operators in attribute values and repeated `:is()`, as the first one did. With Servo's parse translated, the two matchers can only disagree on matching, and `query/tests.rs` compares them on generated selectors (`indexed_chains_agree_with_servo_on_generated_selectors`).
 
-A selector the translator takes keeps no Servo list; quirks-mode documents parse it again
-on first use, since classes and ids match ignoring ASCII case there and the indexes don't.
+A selector the translator takes keeps no Servo list. Quirks-mode documents parse it again on first use, since classes and ids match ignoring ASCII case there and the indexes don't.
 
 ## Query plans
 
-t258 F26 (findings r3 S1, S2, S4, S5, S7, R1-09 and r4 M2). Both matchers share how a
-query finds its candidates (`query.rs`):
+Both matchers share how a query finds its candidates (`query.rs`):
 
-- Candidates come from the id, class and type indexes: for each selector of a list, the
-  shortest list its rightmost compound names (`div.r3` takes the class list when it is
-  shorter). A list uses the index only when every selector has such a list; each
-  candidate is reported for the first selector it matches, so a node two selectors match
-  appears once. The indexes hold detached elements and are in insertion order.
-- A single compound uses the index when the subtree has at least as many nodes as there
-  are candidates. A chain with combinators, or a list, adds a walk whenever its matches
-  come out of tree order, so it uses the index only when the subtree has 8 times as many
-  nodes; below that it walks, as before. A store with fewer live slots than that skips
-  the walk that counts the subtree.
-- `querySelector` first walks the tree for an eighth of what the index route would cost
-  (plus 32 nodes), testing the selector, and returns the first match it meets. Only then
-  does it read the index, which has to visit every candidate to know which comes first,
-  so a selector that matches nothing pays about an eighth more than before.
-- Matches from the index are in tree order when consecutive ones ascend, or in reverse
-  tree order when they all descend (rows inserted in front of each other), which one pass
-  confirms at about the cost of a walk over the siblings they span. Otherwise (a script
-  re-appended rows in a sorted order, or a list joined several lists) the query walks the
-  tree instead of sorting: comparing two siblings costs the distance between them, so a
-  comparison sort of a reordered list was quadratic. `getElementsByClassName` and the
-  other sorted index results do the same with one walk that picks the members.
-- Comparing the tree order of two nodes climbs both in lockstep before measuring depths,
-  so nodes at the same depth (cousins among matches) meet without walking to the root.
-- The check that a candidate is under the query root remembers four ancestors it found
-  inside, so siblings and cousins stop after a step instead of walking to the root.
-- Combinators match with Servo's three-way result: a failed step says whether an earlier
-  sibling, a further ancestor or nothing could still match, so `section div div span`
-  without a `<section>` fails once per `span` instead of retrying every ancestor path.
+- Candidates come from the id, class and type indexes: for each selector of a list, the shortest list its rightmost compound names (`div.r3` takes the class list when it is shorter). A list uses the index only when every selector has such a list. Each candidate is reported for the first selector it matches, so a node two selectors match appears once. The indexes hold detached elements and are in insertion order.
+- A single compound uses the index when the subtree has at least as many nodes as there are candidates. A chain with combinators, or a list, adds a walk whenever its matches come out of tree order, so it uses the index only when the subtree has 8 times as many nodes. Below that it walks. A store with fewer live slots than that skips the walk that counts the subtree.
+- `querySelector` first walks the tree for an eighth of what the index route would cost (plus 32 nodes), testing the selector, and returns the first match it meets. Only then does it read the index, which has to visit every candidate to know which comes first. A selector that matches nothing pays about an eighth more than the index alone.
+- Matches from the index are in tree order when consecutive ones ascend, or in reverse tree order when they all descend (rows inserted in front of each other), One pass confirms this at about the cost of a walk over the siblings they span. Otherwise, as when a script re-appended rows in a sorted order or a list joined several lists, the query walks the tree instead of sorting. Comparing two siblings costs the distance between them, so a comparison sort of a reordered list was quadratic. `getElementsByClassName` and the other sorted index results do the same with one walk that picks the members.
+- Comparing the tree order of two nodes climbs both in lockstep before measuring depths, so nodes at the same depth (cousins among matches) meet without walking to the root.
+- The check that a candidate is under the query root remembers four ancestors it found inside, so siblings and cousins stop after a step instead of walking to the root.
+- Combinators match with Servo's three-way result: a failed step says whether an earlier sibling, a further ancestor or nothing could still match, so `section div div span` without a `<section>` fails once per `span` instead of retrying every ancestor path.
 
-Quirks-mode documents keep Servo's matcher for selectors with ids or classes and don't
-read those two indexes, which are case-sensitive; a lowercase-keyed copy would cost memory
-on every document, so they rely on the walk's early exit instead.
+Quirks-mode documents keep Servo's matcher for selectors with ids or classes and don't read those two indexes, which are case-sensitive. A lowercase-keyed copy would cost memory on every document, so they rely on the walk's early exit instead.
 
 ## Form and element states
 
-Stylesheets read form states (`:checked`, `:default`, `:valid`, `:read-write`, ...) and
-`:target` as Stylo element states, computed by `stylo/forms.rs` and `stylo/state.rs`.
-`matches()` and `querySelector` answer them from the same functions
-(`forms::form_states_with_cache`, one `FormCache` per query in the matching context), so
-the two can't disagree, and the runtime reads what it needs from there too: `willValidate`
-from the `BARRED_FROM_VALIDATION` bit of `validityFlags`, `validity` from its other bits.
-The runtime still keeps its own copy of option selectedness (`select-options.ts`), with
-the same rule as `forms::selected_option`: in a single select, the first option whose
-selectedness is set (by script, else the `selected` attribute), else the first enabled
-one; an option outside a select's list, or in a multiple select, by its own selectedness.
-Chromium keeps the most recently inserted selected option, which needs the insertion
-steps: of two parsed `<option selected>` Chromium selects the second, and disabling the
-selected option or inserting one before it moves the selection here and not in Chromium
-(t251 M2). The first is right for a selected option inserted before the others, which
-WPT's `option-selectedness-wrapper.html` checks. Selecting an option (the `selected`,
-`selectedIndex` and `value` setters) unselects only the options whose selectedness is set
-now; an option left untouched keeps following its `selected` attribute, as an option whose
-dirtiness is false does, and adding that attribute to such an option unselects the others
-(`optionSelectedAttributeChanged`, from the attribute change steps). Each select's option list is cached per tree version and its
-selected index per mutation version: a selectedness or checkedness change advances the
-mutation and style versions (`:checked`), not the tree version, so tree-keyed caches
-(option lists, `treeOnly` collections, text contents) survive it. `:target` is set when the fragment changes or a style read
-finds it stale (`Document._syncSelectorTargetForStyle`). `:user-valid` and `:user-invalid`
-never match (`stylo-servo-gaps.md`).
+Stylesheets read form states (`:checked`, `:default`, `:valid`, `:read-write`, ...) and `:target` as Stylo element states, computed by `stylo/forms.rs` and `stylo/state.rs`. `matches()` and `querySelector` answer them from the same functions (`forms::form_states_with_cache`, one `FormCache` per query in the matching context), so the two can't disagree. The runtime reads what it needs from there too: `willValidate` from the `BARRED_FROM_VALIDATION` bit of `validityFlags`, and `validity` from its other bits.
+
+The runtime still keeps its own copy of option selectedness (`select-options.ts`), with the same rule as `forms::selected_option`. In a single select, the selected option is the first one whose selectedness is set (by script, else the `selected` attribute), else the first enabled one. An option outside a select's list, or in a multiple select, goes by its own selectedness. Chromium keeps the most recently inserted selected option, which needs the insertion steps. Of two parsed `<option selected>`, Chromium selects the second, and disabling the selected option or inserting one before it moves the selection here but not in Chromium. The first-option rule is right for a selected option inserted before the others, which WPT's `option-selectedness-wrapper.html` checks.
+
+Selecting an option (the `selected`, `selectedIndex` and `value` setters) unselects only the options whose selectedness is set now. An option left untouched keeps following its `selected` attribute, as an option whose dirtiness is false does. Adding that attribute to such an option unselects the others (`optionSelectedAttributeChanged`, from the attribute change steps).
+
+Each select's option list is cached per tree version and its selected index per mutation version. A selectedness or checkedness change advances the mutation and style versions (`:checked`), not the tree version, so tree-keyed caches (option lists, `treeOnly` collections, text contents) survive it.
+
+`:target` is set when the fragment changes or a style read finds it stale (`Document._syncSelectorTargetForStyle`). `:user-valid` and `:user-invalid` never match ([Stylo's Servo build](stylo-servo-gaps.md)).
 
 ## Chromium behavior
 
-Labeled Chromium in the code, for a later Firefox profile (`browser-profiles.md`):
+Labeled Chromium in the code, for a later Firefox profile ([Browser profiles](browser-profiles.md)):
 
-- `&` outside nesting is `:scope`; `:-webkit-any()` is `:is()`; `:-webkit-any-link` is
-  `:any-link`.
-- `:muted`, `:seeking`, `:buffering`, `:stalled`, `:volume-locked`, `:picture-in-picture`,
-  `:past`, `:future`, `:current`, `:window-inactive`, `:active-view-transition` and
-  `:xr-overlay` parse and never match: native-dom models none of those states.
+- `&` outside nesting is `:scope`, `:-webkit-any()` is `:is()` and `:-webkit-any-link` is `:any-link`.
+- `:muted`, `:seeking`, `:buffering`, `:stalled`, `:volume-locked`, `:picture-in-picture`, `:past`, `:future`, `:current`, `:window-inactive`, `:active-view-transition` and `:xr-overlay` parse and never match: native-dom models none of those states.
 - `::cue()` and `::scroll-button()` parse.
 - The `s` attribute flag is a `SyntaxError` (Chromium 158 doesn't parse it; Firefox does).
-- In an HTML document, type and attribute names match ignoring ASCII case on elements
-  outside the HTML namespace (`clippath` matches `<clipPath>`, `[viewbox]` an SVG
-  `viewBox`); an SVG `<a>` with `href` or `xlink:href` is a link.
+- In an HTML document, type and attribute names match ignoring ASCII case on elements outside the HTML namespace (`clippath` matches `<clipPath>`, `[viewbox]` an SVG `viewBox`). An SVG `<a>` with `href` or `xlink:href` is a link.
 - In quirks mode `getElementsByClassName` matches class names ignoring ASCII case.
-- Form states: `designMode` makes every element `:read-write`, even under
-  `contenteditable=false`, and a select inside an editing host is `:read-write`; a URL
-  input's value may have spaces in its host (KURL escapes them); an email's domain is
-  checked after its conversion to ASCII; date, month and week steps round to whole units
-  and time steps to whole milliseconds (`StepRange`); a select's placeholder label option
-  must be its first list item, so an `<hr>` before it makes the select valid.
+- Form states: `designMode` makes every element `:read-write`, even under `contenteditable=false`, and a select inside an editing host is `:read-write`. A URL input's value may have spaces in its host (KURL escapes them). An email's domain is checked after its conversion to ASCII. Date, month and week steps round to whole units and time steps to whole milliseconds (`StepRange`). A select's placeholder label option must be its first list item, so an `<hr>` before it makes the select valid.
 
-Not supported yet: `:host-context()` throws (the `selectors` crate drops complex selectors
-inside `:host()` and lets a featureless host match only `:host`, so it can't be expressed
-there), and Chromium's scrollbar pseudo-classes after `::-webkit-scrollbar-*`
-(`:horizontal`). Namespaced names in XML documents are t258 C10.
+Not supported yet: `:host-context()`, Chromium's scrollbar pseudo-classes after `::-webkit-scrollbar-*` (`:horizontal`), and namespaced names in XML documents. `:host-context()` throws, because the `selectors` crate drops complex selectors inside `:host()` and lets a featureless host match only `:host`, so it can't be expressed there.
+
+## Nesting limit
+
+Page script and markup can nest without bound, and the native code recurses per level. A limit turns what would overflow the native stack and kill the worker into a defined result. A selector that nests functional pseudo-classes (`:not(`, `:is(`, `:has(` ...) more than 256 deep is a `SyntaxError` (`MAX_SELECTOR_NESTING` in `query/parser.rs`). Chromium has no such limit (it answers at 10,000 levels), so this differs only on generated inputs. The HTML parser's depth limit is in [HTML parser](html-parser.md#tree-depth).

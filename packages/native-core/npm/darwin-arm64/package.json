@@ -9,7 +9,7 @@
     "native_dom_native_core.darwin-arm64.node"
   ],
   "description": "Native Rust DOM core for native-dom.",
-  "license": "MIT",
+  "license": "MIT AND MPL-2.0",
   "engines": {
     "node": ">=18"
   },

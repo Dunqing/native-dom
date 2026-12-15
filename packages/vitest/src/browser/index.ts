@@ -221,7 +221,7 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
  * It doesn't size the young generation (`nativeDom({ youngGeneration: true })`
  * from `@native-dom/vitest/config`, off by default): in browser mode on threads
  * it added about a quarter to peak memory without changing wall time
- * (docs/design/defaults.md, "Young generation").
+ * (docs/diagnostics.md, "Settings to try").
  */
 export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
@@ -265,7 +265,7 @@ export function nativeDomBrowser(): Plugin {
           ...test.environmentOptions?.nativeDom,
           layout: true
         },
-        // Browser-mode defaults for tests written against a browser (docs/design/defaults.md
+        // Browser-mode defaults for tests written against a browser (docs/design/environments.md
         // and docs/design/image-loading.md). Internal, not user options.
         "@native-dom/vitest/browser": {
           integerTimerIds: true,
@@ -274,7 +274,7 @@ export function nativeDomBrowser(): Plugin {
           testerFrame: true
         }
       };
-      // A realm per file, as Chromium gives each file an iframe (user decision 2026-12-14).
+      // A realm per file, as Chromium gives each file an iframe.
       test.pool ??= realmPool();
       checkBrowserLayout();
       // A browser loads the CSS a test imports; layout and hit testing need it.

@@ -121,7 +121,7 @@ function markdown(all: Row[], blocking: Row[]): string {
     `### Measurement screen: ${shortCommit(base.root) ?? base.label} → ${shortCommit(head.root) ?? head.label}`,
     "",
     blocking.length > 0
-      ? `**${blocking.length} counter(s) changed by more than ${options.threshold}%.** If the change is intended, say so in the commit message; docs/design/regression-ci.md says what each counter catches.`
+      ? `**${blocking.length} counter(s) changed by more than ${options.threshold}%.** If the change is intended, say so in the commit message; CONTRIBUTING.md says what each counter catches.`
       : `No counter changed by more than ${options.threshold}%.`,
     ""
   ];
@@ -357,7 +357,7 @@ function parseArguments(args: string[]): {
   let json: string | undefined;
   let markdownFile: string | undefined;
   let failOnChanged = false;
-  // Calibrated on A/A runs; docs/design/regression-ci.md, "Thresholds".
+  // Calibrated on A/A runs; CONTRIBUTING.md, "Thresholds".
   let threshold = 2;
   const ignore: RegExp[] = [];
   const cwd = process.env.INIT_CWD ?? process.cwd();

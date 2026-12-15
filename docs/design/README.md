@@ -1,48 +1,37 @@
-# Design decisions
+# Design
 
-Each file records decisions and the reasons for them. Record a new decision in the commit
-that makes it, so later work can link to it instead of restating it.
+[Benchmarks](../benchmarks.md) · [Contributing](../../CONTRIBUTING.md)
 
-Behavior and API:
+## Overview
 
-- [Engine defaults and browser mode](defaults.md): Stylo, layout off by default, browser
-  mode, timer handles, linked style sheets, reused workers, options, performance targets.
+- [Architecture](architecture.md): the packages, the JavaScript and Rust split, how a window is made and closed, and where code lives.
 - [Public API](public-api.md): what each package exports and why.
-- [Vitest integration](vitest-integration.md): what native-dom sets, recommends, and
-  leaves to Vitest or Node.
-- [Realm mode](realm-mode.md): a realm per test file, the plugins' default pool, its
-  memory bar and the V8 hints that meet it.
-- [Editing, keyboard input and focus navigation](editing.md).
-- [Dialogs and popovers](dialog-popover.md).
+- [Environments and the test global](environments.md): the default document, timers, window members on the global, test assignments, and the Jest environment.
+
+## Test runners
+
+- [Vitest integration](vitest-integration.md): what native-dom sets, recommends and leaves to Vitest or Node, browser mode, and running files in one worker.
+- [Realm mode](realm-mode.md) covers file isolation, worker reuse, memory limits and V8 hints.
+- [Browser profiles](browser-profiles.md): the `browser` option, its phases, and keeping Chromium-specific behavior labeled.
+
+## Runtime
+
+- [Writing fast runtime code](performance.md): hot-path rules, per-window setup, code caching, garbage collection and how to measure.
+- [Node storage and lifetime](memory.md): the native node record, the link mirror, when removed nodes are freed, pins, and native memory reported to V8.
+- [Internal state](internal-state.md): the runtime reads internal state, not properties pages can shadow or replace.
+- [Custom elements](custom-elements.md): reactions per operation, the definition kept on the element, candidate walks and template contents.
+- [Shadow DOM](shadow-dom.md): slotchange signaled by the store, event retargeting and shadow host rules.
+- [Editing, keyboard input and focus navigation](editing.md): text editing, key events, sequential focus and `Selection.modify`.
+- [Dialogs and popovers](dialog-popover.md): `<dialog>`, popovers, invoker commands and the top layer.
 - [Image loading](image-loading.md): what `img` and `Image` load, when, and what they keep.
-- [Custom elements](custom-elements.md): reactions per operation, the definition kept on
-  the element, candidate walks, and template contents.
-- [Shadow DOM](shadow-dom.md): slotchange signaled by the store, event retargeting and
-  shadow host rules.
-- [Internal state](internal-state.md): the runtime reads internal state, not properties
-  pages can shadow or replace.
-- [Browser profiles](browser-profiles.md): the `browser: "chromium" | "firefox"` option
-  (Chromium only so far), its phases, and keeping Chromium-specific behavior labeled;
-  [its inventory](browser-profiles-inventory.md) classifies every Chromium mention.
-- [Code structure](code-structure.md): the planned reorganization of the runtime,
-  native-core and Vitest sources so profiles and web APIs each have one place.
+- [Style sheets and media without the network](resources.md): linked style sheets, `@import` and local PCM media.
+- [Canvas](canvas.md): loading the optional backend and canvas surfaces.
 
-Engine:
+## Engine
 
-- [Writing fast runtime code](performance.md): hot-path rules, per-window setup, code
-  caching, garbage collection, measuring.
-- [Stylo's Servo build: gaps and workarounds](stylo-servo-gaps.md).
-- [Incremental restyle](incremental-restyle.md), [incremental layout](incremental-layout.md)
-  and [layout precision](layout-precision.md).
-- [Native node record](node-store.md) and [node lifetime](node-lifetime.md).
-- [HTML parser](html-parser.md): html5ever's tree kept as built, the scripting flag,
-  parser form owners, declarative shadow roots and the recorded html5ever gaps.
-- [Selector engine](selector-engine.md): one parser (Servo's), the indexed chains
-  translated from it, and the Chromium-only selector behavior.
-
-Tooling:
-
-- [Ecosystem harness](ecosystem-harness.md): moving the real-world and browser-mode
-  suites to `monitor-native-dom`, in two phases.
-- [Regression CI](regression-ci.md): the screen on every push, the nightly matrix in
-  `monitor-native-dom` (counts, memory, paired timing), and warmed timing by hand.
+- [Stylo's Servo build: gaps and workarounds](stylo-servo-gaps.md): what Stylo drops and how native-dom covers it.
+- [Incremental restyle](incremental-restyle.md): restyling only what a change can affect.
+- [Incremental layout](incremental-layout.md): Taffy reuses the layout of unchanged subtrees between passes.
+- [Layout precision](layout-precision.md): bringing Taffy's `f32` results to Chromium's values, and what still differs.
+- [HTML parser](html-parser.md): html5ever's tree kept as built, the scripting flag, form owners, declarative shadow roots, tree depth and the html5ever gaps.
+- [Selector engine](selector-engine.md): Servo's parser, the indexed chains translated from it, the nesting limit and Chromium-only selector behavior.
