@@ -1,0 +1,19 @@
+{
+  "id": "t638",
+  "title": "Vuetify browser mode: VDialog history",
+  "depends_on": [],
+  "files": [
+    "packages/runtime (history/navigation)",
+    "packages/vitest/src/browser/**"
+  ],
+  "brief": "Goal: bring Vuetify browser mode's native-dom-only failures down by fixing the VDialog history test(s), or show a Chromium match.\nSource: monitor-native-dom run #15 (native-dom 8df1a4a3): Vuetify browser mode 35/1491 failing on native-dom vs 30 on Chromium. t626 (results/t626-a1.json) left VDialog history untriaged and 4 AudioContext tests. User decision (~09:20 UTC 2026-12-15): \"VDialog only\" - no AudioContext work; the 4 AudioContext-dependent Vuetify tests stay as they are.\nRun Vuetify browser mode locally with monitor-native-dom's harness (add_repo Dunqing/monitor-native-dom with push; docs/harness.md, bench:browser). Do NOT dispatch monitor workflows (user decision ~09:15 UTC). Never time anything.\nFind the VDialog history test(s) and the cause (likely History API / popstate / navigation in browser mode). Fix native-dom where it differs from Chromium (regression test, AGENTS.md gate, WPT folders it reaches via native-dom's wpt.yml or locally, /code-review), or show a Chromium match in Playwright. Also confirm by name which 5 tests fail only on native-dom (vs Chromium) and list them in the result.\nDone: landed on main; result lists the 5 native-dom-only test names and the VDialog outcome. Report \"t638 landed <sha>\".\nFiles: packages/runtime (history/navigation) or packages/vitest/src/browser as the cause needs; t636 also works in packages/vitest/src/browser: rebase before landing.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `%ae` (never type the email), stage paths explicitly, check %an/%cn before pushing, no attribution lines.",
+  "model": "opus",
+  "effort": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

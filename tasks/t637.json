@@ -9,7 +9,7 @@
   "brief": "Goal: the user (~09:15 UTC 2026-12-15) said \"we need to stop trigger Compatibility manually in sessions. and remove it in AGENTS.md\". In native-dom AGENTS.md ('Expensive suites') remove the guidance to start monitor-native-dom Compatibility/Benchmark runs from a session: the line with `gh workflow run compatibility.yml ...` and the gh api dispatch/list/read forms t633 added in c03644fe. Replace with a short statement: real-world suites and browser-mode projects are checked locally with monitor-native-dom's harness (its docs/harness.md) when a change can affect them; monitor runs Compatibility on main on its own schedule (every 6 hours); sessions don't dispatch monitor workflows. Keep the 'Record each new failure as a Chromium match or fix it' and element-plus notes. Make CONTRIBUTING.md consistent only where it tells sessions/agents to dispatch (leave its description of the PR workflow and the schedule).\nGate: `pnpm -w fmt`, `pnpm -w docs:links` (install deps per AGENTS.md if needed). Docs-only.\nCommit as Dunqing, no attribution lines, rebase on main, push to main. Report \"t637 landed <sha>\".\nFiles: AGENTS.md, CONTRIBUTING.md.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `%ae` (never type the email), stage paths explicitly, check %an/%cn before pushing, no attribution lines.",
   "model": "sonnet",
   "effort": "low",
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydcQ1Ky1mxreswVgVDP",
   "attempts": 1,
   "wip_branch": null,
