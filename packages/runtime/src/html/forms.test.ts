@@ -1109,10 +1109,11 @@ it("fires no select or selectionchange between a directionless and a forward sel
   input.addEventListener("selectionchange", () => events++);
   input.setSelectionRange(0, 2);
   await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(input.selectionDirection).toBe(NONE);
   events = 0;
   input.setSelectionRange(0, 2, "forward");
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(input.selectionDirection).toBe(NONE);
+  expect(input.selectionDirection).toBe("forward");
   // On macOS "none" and "forward" differ, so the change is a real one there.
   if (NONE === "forward") expect(events).toBe(0);
   window.close();
