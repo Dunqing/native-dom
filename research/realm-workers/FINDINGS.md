@@ -159,9 +159,14 @@ Umbraco.UI, VueUse and React Query and −0.9% on Directus (+0.7% wall), CPU
 (6 blocks, saturated) X's memory saving nearly vanished as it did in our
 Element Web run: wall −0.7% to +0.9%, CPU +0.3% to +3.8%, RSS only −6.4%
 VueUse, −5.6% Directus, −4.2% Umbraco.UI, −1.1% Preact, +0.1% React Query,
-while K's Directus wall regression was +13.4%. So if hints are ever enabled
-in managed forks, early marking should be dropped or guarded first, and at
-high worker counts they buy little memory for any CPU cost. It also found worker memory outside the V8 heap is
+while K's Directus wall regression was +13.4%. On a constrained
+runner (3 workers and the coordinator confined to 4 efficiency cores with
+`taskpolicy -b`), X's CPU cost became wall time: +2.6% Preact, +2.8% VueUse,
++3.4% Umbraco.UI, +8.1% Directus, +8.2% React Query, for RSS −13.9% to
+−29.6% (Directus −3.0%); two X runs failed timing-sensitive tests that A/Z
+passed. So if hints are ever enabled in managed forks, early marking should
+be dropped or guarded first; at high worker counts or on runners without
+spare cores they buy little memory for a wall or CPU cost. It also found worker memory outside the V8 heap is
 34–41% of a worker at its peak and the coordinator is 9–30% of the tree peak
 (Preact coordinator 389 MiB peak, 36–61 MiB live after major GCs).
 
