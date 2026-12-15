@@ -1,0 +1,14 @@
+react-hook-form base 1 rc=0 domCpu=4.51s domSelfCpu=4.06s
+react-hook-form head 1 rc=0 domCpu=4.42s domSelfCpu=3.91s
+react-hook-form head 2 rc=0 domCpu=4.75s domSelfCpu=4.18s
+react-hook-form base 2 rc=0 domCpu=4.67s domSelfCpu=4.18s
+react-hook-form base 3 rc=0 domCpu=4.27s domSelfCpu=3.77s
+react-hook-form head 3 rc=1 
+tiptap base 1 rc=0 domCpu=6.43s domSelfCpu=5.65s
+tiptap head 1 rc=0 domCpu=6.12s domSelfCpu=5.29s
+tiptap head 2 rc=0 domCpu=6.53s domSelfCpu=5.72s
+tiptap base 2 rc=0 domCpu=7.94s domSelfCpu=7.14s
+tiptap base 3 rc=0 domCpu=6.49s domSelfCpu=5.70s
+tiptap head 3 rc=0 domCpu=6.11s domSelfCpu=5.32s
+
+[exited with code 0]
