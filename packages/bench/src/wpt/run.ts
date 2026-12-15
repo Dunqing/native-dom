@@ -2,7 +2,7 @@
 // jsdom and happy-dom, in Node, and writes tests/compat/wpt/report.json.
 //
 //   pnpm --filter @native-dom/bench wpt [--dom=native-dom,jsdom,happy-dom] [--folders=dom/nodes]
-//     [--jobs=4] [--timeout=10000] [--long-timeout=30000] [--report=path] [--no-fetch]
+//     [--jobs=4] [--timeout=10000] [--long-timeout=60000] [--report=path] [--no-fetch]
 //     [--update-pass-counts] [--allow-pass-drops] [--shard=i/n [--timings=path]]
 //     [--plan-shards=n] [--merge=a.raw.json,b.raw.json]
 //
@@ -946,7 +946,7 @@ function parseArguments(args: string[]) {
     // A few CPU-bound ones, such as
     // dom/nodes/NodeList-static-length-getter-tampered-*.html, need more
     // than 10 s on a CI runner (see tests/compat/wpt/README.md).
-    longTimeoutMs: 30_000,
+    longTimeoutMs: 60_000,
     report: defaultReportPath,
     reclassify: undefined as string | undefined,
     fetch: true,

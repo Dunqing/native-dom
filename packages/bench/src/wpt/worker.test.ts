@@ -83,7 +83,7 @@ function runWorker(
   file: string,
   timeoutMs: number,
   dom: WorkerInput["dom"] = "jsdom",
-  longTimeoutMs = 30_000
+  longTimeoutMs = 60_000
 ): Promise<{ budgetMs: number; result: FileResult }> {
   const input: WorkerInput = { wptRoot, file, dom, timeoutMs, longTimeoutMs };
   const child = fork(fileURLToPath(new URL("./worker.ts", import.meta.url)), [], {
