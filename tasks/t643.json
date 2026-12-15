@@ -1,0 +1,18 @@
+{
+  "id": "t643",
+  "title": "Fix the animations.test.ts flake under load",
+  "depends_on": [],
+  "files": [
+    "packages/runtime animation/transition code and tests"
+  ],
+  "brief": "From the user's \"Yes, queue both\" (decisions.md 2026-12-15 ~12:45 UTC). In native-dom's packages/runtime tests, animations.test.ts 'preserves sibling transition identity when one property is held at zero' fails only under full-gate load (got 99.99999999999955, expected 100) and passes 5/5 alone (seen in t636's gate on f9999af). Find why load changes the value: likely the transition progress computed from wall-clock or performance.now() timing (sampling a time slightly off the end) or floating-point accumulation in interpolation. Fix the cause in native-dom's runtime if it is a real behavior bug (Chromium clamps/rounds at the end of a transition; check the spec and Chromium), otherwise make the test deterministic (fake clock or exact assertion appropriate to the spec) without weakening what it checks. Reproduce under load (e.g. run the runtime test file with stress, or many parallel copies) 50+ times before and after. WPT css/css-transitions folders if runtime behavior changes. Files: packages/runtime animation/transition code and its tests. Land on main; report \"t643 landed <sha>\". Gate: AGENTS.md gate (add release:packages:pack if a published package changes); /code-review per the worker brief. Do NOT dispatch monitor-native-dom workflows (user decision 2026-12-15 ~09:15 UTC); local harness only. Commit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Before committing, attach Dunqing/dotfiles (add_repo owner Dunqing, repo dotfiles, access push), clone it, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root. Report to the coordinator in board.json.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
