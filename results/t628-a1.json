@@ -1,0 +1,19 @@
+{
+  "task": "t628",
+  "status": "landed",
+  "sha": "cfd2130",
+  "commits": ["80bf6e0", "8f6ccb0", "cfd2130"],
+  "wip_branch": "wip/perf-2-t628",
+  "gate": "Pass on b5389a7 (cfd2130 before the rebase), apart from packages/vitest src/node/realm.test.ts 'lets a disposed realm be collected once its rejection hook ran' (known, pre-existing, t627 area). The native-core jobs pass: clippy -D warnings, napi release build, runtime build+test, cargo test, build, typecheck:dts, pack --dry-run. release:packages:pack passes. Rebased onto a194e34 (WPT sharding, none of my files), then ran the lighter recheck: fmt, check, typecheck, runtime and vitest tests, cargo test. WPT dom/events, html/interaction/focus, html/semantics/forms: 4750/6716, 0 unexpected. WPT css/selectors: 4610/6056, 0 unexpected. compat:happy-dom:upstream: 5069 pass, 394 expected-fail, 0 unexpected.",
+  "summary": "Browser-mode provider actions now dispatch trusted events, as Chromium does for Playwright's input. Covered: pointer, mouse, touch, wheel, drag, key and text-input events, and the click, input and change of a key's default action. They go through the runtime's user-event hook, which cdp() already used. A key's click runs click()'s steps, trusted, through the user-input hook, so the click-in-progress flag holds. Page code's new Event(), dispatchEvent() and click() stay untrusted. selectOptions(), upload() and fill() of a date, color or range input stay untrusted, as Playwright fires them from its injected script (probed in Chromium 158.0.8127.88). Trusted input exposed a pre-existing gap: Stylo's Servo build didn't parse :-webkit-autofill, so CSS.supports('selector(:-webkit-autofill)') was false. That broke Vuetify VSelect's two ':-webkit-autofill ... against item titles or values' tests, so cfd2130 patches vendored Stylo to parse it. The decision is recorded in docs/design/vitest-integration.md ('Trusted events'), the Stylo patch in stylo-servo-gaps.md. Browser mode on b5389a7 (= cfd2130 before the rebase), release build, in this container, native-dom only: bits-ui 1613/1620 (t626: 1611); 'shadow outside callback preserves trusted event properties' passes, and so did pin-input 'ArrowLeft navigation' in this run. Vuetify 1456/1491, same as t626. Chromium per t626: 1616 and 1460.",
+  "known_gaps": [
+    "The :-webkit-autofill Stylo patch serializes as written (Chromium). A future Firefox profile would serialize it as :autofill, as Gecko does. It isn't listed in browser-profiles.md yet.",
+    "With no native-dom hook, userClick falls back to an untrusted click(). That only happens outside native-dom.",
+    "The first review also raised t626-area nits that are already listed in t626's known gaps: an 8-level microtask checkpoint, no checkpoint after keypress or keyup, constructor-name interface matching, and the iframe focus-visible ring."
+  ],
+  "gotchas": [
+    "cargo feature 'layout' no longer exists in native_dom_native_core (layout is default); decisions.md's lighter recheck still says --features layout: run cargo test -p native_dom_native_core without it.",
+    "WPT doesn't go through the provider (no testdriver), so provider-only changes can't move WPT counts.",
+    "/code-review given 'main...HEAD' on a local main reviewed earlier commits too; pass an explicit SHA range."
+  ]
+}
