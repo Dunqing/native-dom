@@ -873,3 +873,6 @@ The user said: "queue another profiling round on more suites". Added t664 (round
 
 ## 2026-12-15 (UTC, the user): queue the manifest fix
 The user said: "queue the manifest fix". Added t665: classify the 4 HTMLInputElement selectionDirection failures in `pnpm -w compat:happy-dom:upstream` (reported by t656 on a8341a6 and t657 on main), likely from 58eec0ae (deliberate Chromium "forward" off macOS, docs/design/editing.md), as `deliberateDifferences` in tests/compat/happy-dom/manifest.json if confirmed; otherwise blocked with the failing test.
+
+## 2026-12-15 (UTC, monitor dashboard session; information): n8n part 2 realm unhandled errors
+Monitor dashboard session session_018ogydZJuf3yLkN118byiQF reported benchmark run #19 (native-dom 64e996e437, monitor 48d598f): n8n part 2 realm warmup exit 1, 34 unhandled errors from WorkflowPreviewsAboveAssistant.test.ts, other sides clean. Coordinator asked for t666 (investigate; fix or negative finding; message the dashboard session the verdict). No dependencies: t644's files overlap only potentially (rebase note), t663 touches monitor config only.
