@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { createVitest } from "vitest/node";
 import { nativeDom, realmPool } from "./config.js";
+import { implicitWorkerLimit } from "./node/realm-pool.js";
 
 type Test = {
   pool?: string | { name: string };
@@ -89,7 +90,7 @@ describe("nativeDom plugin", () => {
         const { config } = run.projects[0]!;
         expect(config).toMatchObject(expected);
         if (!("maxWorkers" in overrides) && expected.pool !== "threads") {
-          expect(config.maxWorkers).toBeLessThanOrEqual(4);
+          expect(config.maxWorkers).toBeLessThanOrEqual(implicitWorkerLimit());
         }
       } finally {
         await run.close();

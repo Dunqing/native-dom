@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { totalmem } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import type {
   ForksPoolWorker,
   PoolOptions,
@@ -81,25 +83,91 @@ export function realmPool(): PoolRunnerInitializer {
   };
 }
 
+/** Performance-core count where the platform reports it, else undefined. */
+function performanceCores(): number | undefined {
+  try {
+    if (process.platform === "darwin") {
+      const count = Number(
+        execFileSync("sysctl", ["-n", "hw.perflevel0.physicalcpu"], { encoding: "utf8" }).trim()
+      );
+      if (Number.isInteger(count) && count > 0) return count;
+    } else if (process.platform === "linux") {
+      let fastest = 0;
+      let count = 0;
+      for (const entry of readdirSync("/sys/devices/system/cpu")) {
+        if (!/^cpu\d+$/.test(entry)) continue;
+        let capacity: number;
+        try {
+          capacity = Number(
+            readFileSync(`/sys/devices/system/cpu/${entry}/cpu_capacity`, "utf8").trim()
+          );
+        } catch {
+          continue;
+        }
+        if (!Number.isFinite(capacity)) continue;
+        if (capacity > fastest) {
+          fastest = capacity;
+          count = 1;
+        } else if (capacity === fastest) {
+          count++;
+        }
+      }
+      if (count > 0) return count;
+    }
+  } catch {
+    // No performance levels on this platform.
+  }
+  return undefined;
+}
+
 /**
- * Reuse workers unless the project sets isolate, and for a single project
- * whose worker count Vitest chose, run at most four. Called by both plugins
- * from configureVitest, after Vitest resolves CLI overrides. Reads the
- * resolved config's providedOptions, which isn't public: without it, Vitest's
- * values stay.
+ * Implicit worker count for realmPool(): Vitest's count limited to performance
+ * cores and to a quarter of the machine's memory at each fork's RSS share.
+ */
+export function implicitWorkerLimit(): number {
+  const cpus = availableParallelism();
+  const performance = Math.min(cpus, performanceCores() ?? cpus);
+  const memory = process.constrainedMemory() || totalmem();
+  const byMemory = Math.floor(memory / 4 / rssLimit);
+  return Math.max(1, Math.min(cpus - 1, performance, byMemory));
+}
+
+/**
+ * Reuse workers unless the project sets isolate, and limit the worker count
+ * Vitest chose to implicitWorkerLimit(). Called by both plugins from
+ * configureVitest, after Vitest resolves CLI overrides. Reads the resolved
+ * config's providedOptions, which isn't public: without it, Vitest's values
+ * stay.
  */
 export function configureRealmPool(project: TestProject): void {
   const { config } = project;
-  const { providedOptions } = config as typeof config & {
+  const provided = config as typeof config & {
     providedOptions?: { isolate?: boolean; maxWorkers?: boolean };
   };
+  const { providedOptions } = provided;
   if (!providedOptions) return;
   if (!providedOptions.isolate) config.isolate = false;
-  // Vitest requires projects in a sequence group to agree on maxWorkers.
   // Vitest 5.0 doesn't distinguish an explicit worker count here, so leave it.
-  if (providedOptions.maxWorkers === false && !project.vitest.config.projects) {
-    config.maxWorkers = Math.min(config.maxWorkers, 4);
+  if (providedOptions.maxWorkers !== false) return;
+  const limit = implicitWorkerLimit();
+  // Projects in a sequence group must share maxWorkers; only change all of
+  // them together when every one has an implicit count.
+  const projects = project.vitest.projects;
+  if (projects?.length) {
+    const implicit = projects.every((other) => {
+      const options = (
+        other.config as typeof config & {
+          providedOptions?: { maxWorkers?: boolean };
+        }
+      ).providedOptions;
+      return options?.maxWorkers === false;
+    });
+    if (!implicit) return;
+    for (const other of projects)
+      other.config.maxWorkers = Math.min(other.config.maxWorkers, limit);
+    return;
   }
+  config.maxWorkers = Math.min(config.maxWorkers, limit);
 }
 
 type Job = Extract<WorkerRequest, { type: "run" | "collect" }>;
