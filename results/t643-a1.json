@@ -1,0 +1,18 @@
+{
+  "status": "landed",
+  "sha": "05802a6",
+  "gate": "pass except a pre-existing failure: cargo fmt check, docs:links, typecheck, test, build, pack:js:check, test:consumer and release:packages:pack passed on 05802a6. pnpm -w check failed only on .cargo/config.toml formatting (trailing comma in a TOML array from b8ec2d6, already on main, outside this task's files); with that file formatted temporarily, pnpm -w check passed (0 errors). /code-review medium: no must-fix findings.",
+  "summary": "Not a runtime bug; a floating-point rounding error in the test. The window reads the real clock while it is constructed; in a full-file run (unlike a -t filtered run) that time is past the mock's 1000 ms, and the forward-only document timeline (rendering.ts documentTime) keeps that fractional base, so timeline time minus start time is off by about 1e-13 (99.99999999999955 or 100.00000000000045). The fix compares width.currentTime with toBeCloseTo(100), as the neighbouring transition test already does (toBeCloseTo(350)). Reproduced with 100 runs of animations.test.ts at 4 in parallel under 4 CPU hogs: 8 failures before (all this test), 0 after. No runtime change, so no WPT run was needed.",
+  "gotchas": [
+    "main fails pnpm -w check since b8ec2d6: .cargo/config.toml line 17 has a trailing comma that vp fmt removes. Needs a one-line fix by whoever owns that change (not fixed here: outside t643's files).",
+    "Tests that mock window.performance.now after new Window() run their timelines from the real clock whenever it is ahead of the mock; exact toBe on a running animation's currentTime can flake in full-file runs (known gap, see review nits)."
+  ],
+  "known_gaps": [
+    "Review nit: the following toBe(\"90px\") still depends on computed-style serialization rounding away the ~1e-13 error (passed in all 100 runs).",
+    "Review nit: sibling tests at animations.test.ts ~1826 and ~1861 use the same mock-after-construction pattern; only their running-time assertions are tolerant today."
+  ],
+  "wip_branch": "wip/perf-2-t643",
+  "finding": null,
+  "question": null,
+  "plan": null
+}
