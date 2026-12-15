@@ -4,7 +4,8 @@
   "depends_on": [
     "t640",
     "t641",
-    "t647"
+    "t647",
+    "t650"
   ],
   "files": [
     "packages/vitest/src/node/realm-*.ts",

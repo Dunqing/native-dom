@@ -2,9 +2,7 @@
   "id": "t650",
   "title": "realm: import.meta.filename and expect.any across realms (LobeHub)",
   "depends_on": [
-    "t647",
-    "t641",
-    "t644"
+    "t647"
   ],
   "files": [
     "packages/vitest/src/node/realm-*.ts",
