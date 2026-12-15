@@ -1,0 +1,18 @@
+{
+  "id": "t673",
+  "title": "audit monitor known-failures for native-dom bugs",
+  "depends_on": [],
+  "files": [
+    "results/t673-list.md (board)"
+  ],
+  "brief": "Read-only research from the user's \"fix it?\" (decisions.md 2026-12-15): native-dom bugs should be fixed, not recorded as expected failures. Dunqing/monitor-native-dom has benchmarks/realworld-known-failures/*.json (20 suites) whose entries are classified somehow: read its docs/harness.md and the files' schema first (add_repo it read-only is fine; do not push there). Go through every entry and list each one that is a native-dom bug: not a Chromium match, not user-side (the suite's own bug or late async), not shared by all DOMs (happy-dom/jsdom fail it too). Reproduce or check against Chromium only as far as the classification needs; no timing, no fixes, no native-dom or monitor commits.\nOutput: write results/t673-list.md on the board branch: per entry the suite, test, reason, and your evidence level (classified in the file / verified); then a suggested grouping into fix tasks by file area (packages/runtime/src/<area>, packages/native-core/src/<area>), each with its entries. Push the board branch (rebase if rejected). Result file: status landed, finding \"audit\", sha null or the board commit, gate \"n/a (read-only)\". Don't expand into fixing; the next coordinator queues fix tasks from the list with the user.\n\nWorker setup (board.json worker_setup): create_session takes a single source_url, so a second repository (Dunqing/dotfiles) cannot be attached at creation. Every worker brief's first step must therefore tell the worker to call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md before any other work; the brief must NOT say dotfiles is already set up (the skill template's step 1 wording is wrong here). Keep this in every handoff note (r19 and later). Source: decisions.md 2026-12-15 ~17:16 UTC.",
+  "model": null,
+  "effort": "low",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
