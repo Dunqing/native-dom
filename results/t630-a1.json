@@ -1,0 +1,15 @@
+{
+  "task": "t630",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3b756e6",
+  "gate": "Skipped at the user's request ('skip gate') mid-run. Before it was stopped: cargo fmt --check, pnpm -w check, docs:links, typecheck passed on the pre-rebase commit; pnpm -w test was interrupted. After that only packages/vitest/src/config.test.ts was run (4 passed). Not run: full test, build, pack:js:check, test:consumer, release:packages:pack, /code-review. The rebase brought 4 main commits (t628 browser trusted events in packages/vitest, a Stylo :-webkit-autofill patch); not rechecked.",
+  "summary": "Removed nativeDom()'s youngGeneration option: nativeDom() now takes no options (like nativeDomBrowser()); deleted packages/vitest/src/node/young-generation.ts and its @native-dom/vitest/internal export (youngGenerationFlags, missingYoungGenerationFlags) and the NativeDomPluginOptions type; trimmed config.test.ts. Docs: diagnostics.md has a new 'Young generation' section with test.execArgv snippets for forks/realmPool(), inline projects, and v8.setFlagsFromString in the config for threads; updated options.md, getting-started.md, migration.md (removal + snippet), README (pointer), architecture.md, performance.md (decision and reasons), vitest-integration.md, public-api.md, browser/index.ts comment. No CHANGELOG exists in the repo (releases are tags only).",
+  "realmPool_execArgv": "Yes. Vitest 5.1.2 builds each task's execArgv as [...root execArgv, ...conditions, ...project.config.execArgv] and passes it in the options to customPool.createPoolWorker(options); RealmWorker hands those options to ForksPoolWorker / VmForksPoolWorker. Read from the code, not verified by a run (the user said skip the gate before the run).",
+  "gotchas": [
+    "NODE_OPTIONS accepts --max-semi-space-size but refuses --min-semi-space-size (Node 22.23.5, verified), so threads need v8.setFlagsFromString in the config.",
+    "Commits f093fc7/b26febf are from t30 (f093fc7 = landed code measured, on b26febf); docs now cite f093fc7 for the forks and threads numbers instead of 251ebfe.",
+    "The threads setFlagsFromString snippet and the inline-project snippet were not run end to end."
+  ],
+  "wip_branch": "wip/perf-2-t630 (same as main 3b756e6, can be deleted)"
+}
