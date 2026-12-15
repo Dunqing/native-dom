@@ -245,6 +245,79 @@ describe("realm mode (Vitest's vm pools)", () => {
     }
   );
 
+  for (const pool of ["realmPool", "vmThreads"] as const) {
+    it(
+      `${pool}: removes a finished file's process error listeners and keeps its other listeners`,
+      { timeout: 60_000 },
+      async () => {
+        const root = mkdtempSync(join(fixture, "..", "error-listeners-"));
+        const exitCode = process.exitCode;
+        try {
+          const dependency = join(root, "node_modules", "error-hooks");
+          mkdirSync(dependency, { recursive: true });
+          writeFileSync(
+            join(dependency, "package.json"),
+            '{"name":"error-hooks","main":"index.cjs"}'
+          );
+          // As Emscripten's Node glue does, from a dependency the VM evaluates.
+          writeFileSync(
+            join(dependency, "index.cjs"),
+            `module.exports = () => {
+              process.on('uncaughtException', (error) => { throw error; });
+              process.on('unhandledRejection', (reason) => { throw reason; });
+              process.once('uncaughtExceptionMonitor', () => {});
+              process.on('rejectionHandled', () => {});
+              process.on('nd-kept', () => 7);
+            };`
+          );
+          const events = [
+            "uncaughtException",
+            "unhandledRejection",
+            "uncaughtExceptionMonitor",
+            "rejectionHandled"
+          ];
+          for (const name of ["first", "second"]) {
+            writeFileSync(
+              join(root, `${name}.test.js`),
+              `
+            import { expect, it } from 'vitest';
+            import install from 'error-hooks';
+            import { threadId } from 'node:worker_threads';
+            const kept = process.listenerCount('nd-kept');
+            const counts = ${JSON.stringify(events)}.map((event) => process.listenerCount(event));
+            it([process.pid + '.' + threadId, kept, counts.join(',')].join(':'), () => {
+              if (kept) expect(process.listeners('nd-kept')[0]()).toBe(7);
+              else install();
+            });
+          `
+            );
+          }
+          const run = await startVitest([], {
+            root,
+            config: false,
+            watch: false,
+            reporters: [],
+            pool: pool === "realmPool" ? realmPool() : pool,
+            isolate: false,
+            maxWorkers: 1,
+            environment: source("../index.ts")
+          });
+          await run.close();
+          expect(run.state.getUnhandledErrors()).toEqual([]);
+          const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+          expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
+          const names = tasks.map((task) => task.name.split(":"));
+          expect(names[0]![0]).toBe(names[1]![0]);
+          expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
+          expect(names[0]![2]).toBe(names[1]![2]);
+        } finally {
+          process.exitCode = exitCode;
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    );
+  }
+
   it("reports a setup that throws, and the worker keeps running", { timeout: 60_000 }, async () => {
     // startVitest sets the exit code for the failed run; this test's process keeps its own.
     const exitCode = process.exitCode;

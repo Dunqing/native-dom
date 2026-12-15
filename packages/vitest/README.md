@@ -133,7 +133,7 @@ export default defineConfig({
 
 Outside browser mode, files using Vitest's built-in `node` environment, including files marked `// @vitest-environment node`, run in a fresh regular fork per file even with `isolate: false`. This keeps errors from Node built-ins such as `node:fs` in the same realm as the test, so they pass `instanceof Error`.
 
-**File isolation.** Files in one fork share `process.env`, process listeners, the working directory, Node built-ins and native addons. Worker-scoped fixtures run and tear down once per file.
+**File isolation.** Files in one fork share `process.env`, process listeners (except a finished file's `uncaughtException`, `uncaughtExceptionMonitor`, `unhandledRejection` and `rejectionHandled` listeners, which its teardown removes), the working directory, Node built-ins and native addons. Worker-scoped fixtures run and tear down once per file.
 
 - If a file changes shared state, restore it after the test or set `isolate: true` to start a new process per file.
 - If an error from `node:fs` fails `instanceof Error`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different `Error` constructors in VM pools.
