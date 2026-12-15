@@ -57,6 +57,21 @@ test("clicks, typing and key presses are trusted", async () => {
   );
 });
 
+test("a key's click keeps click()'s in-progress flag", async () => {
+  // A click listener that calls click() again fires nothing more, as in Chromium.
+  document.body.innerHTML = `<button id=b>B</button>`;
+  const button = document.getElementById("b")!;
+  const clicks: boolean[] = [];
+  button.addEventListener("click", (event) => {
+    clicks.push(event.isTrusted);
+    button.click();
+  });
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard(" ");
+  expect(clicks).toEqual([true, true]);
+});
+
 test("a key's default action on a form control fires trusted events", async () => {
   document.body.innerHTML = `<input id=r type=range>`;
   const range = document.getElementById("r")!;

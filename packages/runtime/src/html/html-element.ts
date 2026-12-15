@@ -225,6 +225,25 @@ const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: s
 // Elements whose click() is dispatching its click event (HTML's click in progress flag).
 const clickInProgress = new WeakSet<HTMLElement>();
 
+/**
+ * click()'s steps, and those of the click a user's key's default action fires (Enter on a
+ * button or link, Space on a button, an arrow key's radio), which is `trusted`. HTML's click in progress flag (Chromium: nodes_dispatching_simulated_clicks
+ * in EventDispatcher::DispatchSimulatedClick): a click on an element whose simulated click
+ * is still dispatching returns without firing.
+ */
+export function simulatedClick(element: HTMLElement, trusted: boolean): void {
+  if (clickInProgress.has(element) || isClickDisabledFormControl(element)) {
+    return;
+  }
+  clickInProgress.add(element);
+  try {
+    const event = new PointerEvent("click", { bubbles: true, cancelable: true, composed: true });
+    element.dispatchEvent(trusted ? trustedEvent(event) : event);
+  } finally {
+    clickInProgress.delete(element);
+  }
+}
+
 const validityStates = new WeakMap<HTMLElement, ValidityState>();
 
 function textControlInterfaceName(element: HTMLElement): string {
@@ -1424,20 +1443,7 @@ export class HTMLElement extends Element {
   }
 
   click(): void {
-    // HTML's click in progress flag (Chromium: nodes_dispatching_simulated_clicks
-    // in EventDispatcher::DispatchSimulatedClick): a click() on an element whose
-    // click() is still dispatching returns without firing.
-    if (clickInProgress.has(this) || isClickDisabledFormControl(this)) {
-      return;
-    }
-    clickInProgress.add(this);
-    try {
-      this.dispatchEvent(
-        new PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
-      );
-    } finally {
-      clickInProgress.delete(this);
-    }
+    simulatedClick(this, false);
   }
 
   submit(): void {

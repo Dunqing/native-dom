@@ -487,7 +487,7 @@ import {
 import { Node } from "../dom/node.js";
 import { Document } from "../dom/document.js";
 import { Element } from "../dom/element.js";
-import { HTMLElement } from "../html/html-element.js";
+import { HTMLElement, simulatedClick } from "../html/html-element.js";
 import {
   CDATASection,
   CharacterData,
@@ -1351,7 +1351,8 @@ export class Window extends EventTarget {
    * popovers. And the default actions of the user's keys, after their keydown (and
    * keypress) went undisturbed: a text edit with its beforeinput and input events
    * ("edit", returning false when nothing editable has focus), undo and redo
-   * ("history"), Ctrl+A ("selectAll"), Tab or Shift+Tab ("tab"), and Ctrl+C, Ctrl+X and
+   * ("history"), Ctrl+A ("selectAll"), Tab or Shift+Tab ("tab"), the trusted click a key's
+   * default action fires ("click", with click()'s steps), and Ctrl+C, Ctrl+X and
    * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done). And a
    * pointer's pending capture before each of its events ("pointerCapture", with `release`
    * after pointerup), returning which capture events to fire (events/pointer-capture.ts).
@@ -1376,9 +1377,14 @@ export class Window extends EventTarget {
       | { type: "pointerHover"; target: Element | null }
       | { type: "pointerActive"; target: Element | null }
       | { type: "keyActive"; target: Element; active: boolean }
+      | { type: "click"; target: HTMLElement }
   ): boolean | "canceled" | void | Promise<void> | PointerCaptureChange {
     const document = this.document;
     if (input.type === "pointerHover") return pointerHover(input.target);
+    if (input.type === "click") {
+      simulatedClick(input.target, true);
+      return true;
+    }
     if (input.type === "pointerActive") {
       if (input.target) pointerActivePress(input.target);
       else pointerActiveRelease(document);
