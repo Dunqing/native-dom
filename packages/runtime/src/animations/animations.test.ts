@@ -1912,7 +1912,9 @@ it("preserves sibling transition identity when one property is held at zero", as
     now += 100;
     await frame();
     expect(opacity.currentTime).toBe(0);
-    expect(width.currentTime).toBe(100);
+    // The timeline keeps the real clock's fractional time when that is ahead of the mock,
+    // so a running animation's time can be off by a rounding error.
+    expect(width.currentTime).toBeCloseTo(100);
     expect(window.getComputedStyle(el).width).toBe("90px");
   } finally {
     clock.mockRestore();
