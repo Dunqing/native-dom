@@ -143,6 +143,23 @@ results `data/runs-prototypes.csv`, `data/runs-rule.csv`):
 3. **Worker-count rule** (`packages/vitest/src/node/realm-pool.ts`, commit `4b5e90430`, see section 3): the only change that produced a usable gain while
    keeping or improving speed.
 
+Related measurements from a sibling native-dom lab on the same Mac (native
+24de314e4, Node 26.15.0, 4 workers, paired interleaved blocks, peak = tree RSS
+sampled every 20 ms; `results.md` in its lab) agree and add one caveat: hints
+in managed forks (its arm K = prototype A) saved 12–25% peak RSS with wall
+−0.6% to +1.3% and CPU +1.7% to +8.7% on Preact, Umbraco.UI, React Query and
+VueUse browser, but regressed a 78-file Directus subset by +18–20% wall and
++20–23% CPU with no RSS gain. The cause was hint 4 (early marking): on the
+worker running the large translation file, major GCs went 4 → 7, committed
+heap 1.36 → 2.21 GB and RSS 1.61 → 2.55 GB; across workers majors 23 → 45 and
+major pause 288 → 780 ms. Its arm X (hints without early marking) kept RSS
+savings (−12–21% on the four suites, Directus flat in the quiet 4-worker
+sweep: RSS −0.9%, wall +0.7%, CPU +11.8%) with wall within ~1%, at +2–11% CPU.
+So if hints are ever enabled in managed forks, early marking should be
+dropped or guarded first. It also found worker memory outside the V8 heap is
+34–41% of a worker at its peak and the coordinator is 9–30% of the tree peak
+(Preact coordinator 389 MiB peak, 36–61 MiB live after major GCs).
+
 Other options ruled out or upstream-only: cross-worker V8 compile cache
 (Vitest already caches within a worker; sharing across workers needs upstream
 Vitest/Node; Node's `NODE_COMPILE_CACHE` was already rejected as a default in
