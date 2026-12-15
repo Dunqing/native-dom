@@ -1,0 +1,50 @@
+diff --git a/packages/vitest/src/node/realm-leak-warning.ts b/packages/vitest/src/node/realm-leak-warning.ts
+index 86d8703..70b83bb 100644
+--- a/packages/vitest/src/node/realm-leak-warning.ts
++++ b/packages/vitest/src/node/realm-leak-warning.ts
+@@ -18,7 +18,25 @@ export const leakMajorGcs = 2;
+ /** The code of the process warning, for `process.on("warning")` and --disable-warning. */
+ export const realmLeakCode = "NATIVE_DOM_REALM_LEAK";
+ /** Warnings per worker before the rest are only counted. */
+-export const leakWarnings = 3;
++export const leakWarnings = 1e9;
++
++
++// t639 recheck instrumentation.
++const t639Dir = process.env.T639_RECHECK_DIR;
++const t639Fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
++let t639Seq = 0;
++function t639Log(event: Record<string, unknown>) {
++  if (!t639Dir) return;
++  try {
++    t639Fs.appendFileSync(`${t639Dir}/${process.pid}.jsonl`, JSON.stringify({ pid: process.pid, t: Date.now(), ...event }) + "\n");
++  } catch {}
++}
++let t639State: { files: () => number; gcs: () => number } | undefined;
++const t639Registry = new FinalizationRegistry((held: { id: number; file?: string; files: number; gcs: number }) => {
++  const files = t639State?.files() ?? -1;
++  const gcs = t639State?.gcs() ?? -1;
++  t639Log({ ev: "gone", id: held.id, file: held.file, filesAfter: files - held.files, gcsAfter: gcs - held.gcs });
++});
+ 
+ interface Finished {
+   global: WeakRef<object>;
+@@ -42,6 +60,10 @@ export class RealmLeakWarning {
+   released(global: object, file: string | undefined) {
+     try {
+       this.#files++;
++      if (!t639State) t639State = { files: () => this.#files, gcs: () => this.#host.majorGcs() };
++      const t639Id = ++t639Seq;
++      t639Registry.register(global, { id: t639Id, file, files: this.#files, gcs: this.#host.majorGcs() });
++      t639Log({ ev: "released", id: t639Id, file, files: this.#files, gcs: this.#host.majorGcs() });
+       this.check();
+       this.#finished.push({
+         global: new WeakRef(global),
+@@ -73,6 +95,7 @@ export class RealmLeakWarning {
+       return;
+     }
+     this.#warned++;
++    t639Log({ ev: "warn", file, files: this.#files, gcs: this.#host.majorGcs() });
+     const name = file ? `${file}'s realm` : "A finished test file's realm";
+     const more =
+       this.#warned === leakWarnings

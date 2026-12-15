@@ -1,0 +1,13 @@
+native-dom binding: /home/user/inst-head-rc/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, 1211a967cc dirty)
+
+directus [native-dom]
+  excluded in every environment: app/src/utils/get-root-path.test.ts (redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom)
+  excluded in every environment: app/src/components/v-pagination.test.ts (snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158)
+  excluded in every environment: app/src/displays/color/color.test.ts (snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158)
+  excluded in every environment: app/src/routes/login/login.test.ts (public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests)
+  excluded in every environment: app/src/components/v-progress-circular.test.ts (snapshot expects the style attribute Vue writes through CSSOM before attributes set after it; it serializes after them, as in Chromium 158 (native-dom 430af58))
+  excluded in every environment: app/src/components/v-workspace-tile.test.ts (snapshot expects the style attribute Vue writes through CSSOM before attributes set after it; it serializes after them, as in Chromium 158 (native-dom 430af58))
+  excluded in every environment: app/src/interfaces/input-rich-text-html/value-sync.test.ts (throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection)
+  120 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=118735/118898 wall=71.84s peakPss=3645MB peakProcPss=2276MB anonHugeAtPeak=60MB duration=69.92s env=13.81s transform=9.97s setup=0ms import=110.45s tests=51.53s ndSetups=394 ndSetup=1.83s ndPopulate=389ms rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/359555282992/scratchpad/rc/directus-head-r2.json
