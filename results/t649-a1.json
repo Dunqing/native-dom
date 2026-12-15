@@ -1,0 +1,15 @@
+{
+  "task": "t649",
+  "attempt": "a1",
+  "status": "landed",
+  "finding": "negative",
+  "sha": "537cb88",
+  "gate": "none",
+  "summary": "n8n part 10 at 0aa1436b, native-dom 537cb88 (release binding, 19 MB, installed with bench:real:install), monitor 0c99fb8 with the two files' excludedFiles removed locally. 5 interleaved runs per cell; 'CI' = CredentialIcon.test.ts 'Vite module runner has been closed' (x2 per run unless noted), 'AS' = assistant.store.test.ts unhandled rejections (x3).\nBoth files together:\n| side | exit!=0 | CI | AS |\n| native-dom realmPool | 5/5 | 5/5 | 0/5 |\n| native-dom vmThreads | 5/5 | 5/5 (x1 in 3) | 3/5 '__INTLIFY_DROP_MESSAGE_COMPILER__ is not defined' |\n| native-dom vmForks | 5/5 | 5/5 (x1 in 1) | 1/5 '__INTLIFY_...' |\n| happy-dom vmThreads | 5/5 | 5/5 | 5/5 'Assertion failed' |\n| jsdom vmThreads | 5/5 | 5/5 | 5/5 'Assertion failed' |\n| native-dom / happy-dom / jsdom forks | 0/5 each | 0 | 0 |\nEach file alone (CI alone / AS alone):\n| native-dom realmPool | CI 5/5 | AS 0/5 |\n| native-dom vmThreads | CI 5/5 | AS 0/5 |\n| native-dom vmForks | CI 4/5 | AS 4/5 '__INTLIFY_...' |\n| happy-dom vmThreads | CI 5/5 | AS 5/5 'Assertion failed' |\n| jsdom vmThreads | CI 5/5 | AS 5/5 'Assertion failed' |\nConclusion: user-side, not native-dom. Every DOM reports CredentialIcon's 2 errors on every vm pool in every run (Icon.vue's unawaited import settles after moduleRunner.close()). assistant.store's unmocked fetch to localhost:3000 errors on happy-dom and jsdom vmThreads in every run: their fetch rejects with a TypeError that fails n8n's `assert(e instanceof Error)` in streamRequest (utils.ts:418), the cross-realm failure native-dom fixed in 7625976. native-dom reports assistant.store only when the refusal lands after teardown (0-4 of 5 depending on pool), i.e. less often than the other DOMs. On forks no DOM reports either file, because the worker exits first. So native-dom's realm.ts installRejectionHook does not make native-dom surface more late async work than the other DOMs; monitor's excludedFiles for both files (already on monitor main) is the right handling.",
+  "gotchas": [
+    "monitor main already lists CredentialIcon.test.ts and assistant.store.test.ts in n8n's excludedFiles on every side, so reproducing needs those entries removed in a local monitor copy (diff in the wip branch)",
+    "the two files together take about 14 s per run on any side, so 5 rounds of the whole matrix (90 runs) take about 25 min; no OOM, unlike all of part 10 on happy-dom/jsdom vmThreads",
+    "native-dom's assistant.store errors are rarer alone on realmPool/vmThreads (0/5) than together with CredentialIcon (0-3/5): timing-dependent, as t640 said"
+  ],
+  "wip_branch": "wip/perf-2-t649 (e4d5883: run.sh, tally.py, tally.txt, per-run logs, monitor-local-exclusions-removed.diff; data only, can be deleted)"
+}
