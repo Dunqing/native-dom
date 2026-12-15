@@ -1,0 +1,13 @@
+{
+  "task": "t675",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "91a0136cfd7d8ff6dfb8581fb63ee798c9b44af6",
+  "gate": "docs-only: pnpm -w fmt (clean after fmt:fix reflowed the CONTRIBUTING.md workflow table), pnpm -w docs:links (542 links, none broken). Also ran pnpm -w test:consumer locally on 7fd298f+docs: passed.",
+  "summary": "Docs now describe CI as on: AGENTS.md (Gate intro: ci.yml's workspace job runs it again after the push; Performance: the screen runs in CI on every push to main), CONTRIBUTING.md (tier-1 paragraph, release gate note, CI/CodSpeed table rows), docs/diagnostics.md and packages/bench/README.md (the other two mentions git grep found). setup-budget.yml's comment left unchanged: it is conditional ('while CI is disabled') and still accurate. First runs on 91a0136 are all green: CI run 49605405412 success (Changed paths, Workspace Node 22/24/26, Measurement screen success; native-core jobs skipped by path filter), CodSpeed run 49605405363 success (Benchmarks). No CodSpeed token issue. test:consumer ETARGET was not reproduced: @babel/core latest-7 requires @babel/helpers ^7.29.20, published 2026-12-15T15:27Z, so earlier failures were the window before the registry served it; no fix needed in this repo.",
+  "gotchas": "git reset --hard was refused by the auto-mode classifier; branching from the detached HEAD (already at origin/main) avoided it. ci.yml has concurrency cancel-in-progress on the ref, so a quick second push to main cancels the first commit's CI run.",
+  "wip_branch": null,
+  "question": null,
+  "plan": null,
+  "finding": null
+}
