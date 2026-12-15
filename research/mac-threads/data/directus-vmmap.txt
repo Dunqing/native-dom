@@ -1,0 +1,43 @@
+Directus diagnostic, PID 18866, ps -M rows 53
+Physical footprint:         1.1G
+Physical footprint (peak):  1.2G
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced)
+Stack                            722.6M    2208K    2208K       0K       0K       0K       0K       55
+Stack Guard                       56.8M       0K       0K       0K       0K       0K       0K       53
+TOTAL                            414.8G     2.0G     1.1G       0K       0K       0K       0K     5029
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone     225.0M     185.7M     177.1M         0K     112636      53.8M     123.3M     70%      59
+TOTAL                             225.0M     185.7M     177.1M         0K     113034      53.8M     123.3M     70%      61
+
+Directus diagnostic, PID 19086, ps -M rows 12
+Physical footprint:         745.8M
+Physical footprint (peak):  745.8M
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced)
+Stack                             80.8M     416K     416K       0K       0K       0K       0K       13
+Stack Guard                       56.2M       0K       0K       0K       0K       0K       0K       12
+TOTAL                            396.9G     1.6G   746.0M       0K       0K       0K       0K     4432
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone     103.6M      73.7M      73.7M         0K     195805      53.4M      20.3M     28%      29
+TOTAL                             103.6M      73.7M      73.7M         0K     196201      53.4M      20.4M     28%      31
+
+Directus diagnostic, PID 18868, ps -M rows 8
+Physical footprint:         15.0M
+Physical footprint (peak):  15.0M
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced)
+Stack                             48.7M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            388.2G   843.2M    15.0M       0K       0K      16K       0K     2163
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      41.2M      5376K      5376K         0K      13078      2679K      2697K     51%      12
+TOTAL                              41.2M      5408K      5408K         0K      13612      2691K      2717K     51%      14
+
+Directus diagnostic, PID 18872, ps -M rows 18
+Physical footprint:         44.5M
+Physical footprint (peak):  44.6M
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced)
+Stack                             25.1M     400K     400K       0K       0K       0K       0K       20
+Stack Guard                       56.3M       0K       0K       0K       0K       0K       0K       18
+TOTAL                            387.7G   838.8M    44.5M       0K       0K      16K       0K     2246
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone     376.0M      1952K      1952K         0K       2628       992K       960K     50%      31
+TOTAL                             381.0M      2112K      2112K         0K       3164      1004K      1108K     53%      36

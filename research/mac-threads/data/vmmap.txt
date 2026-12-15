@@ -1,0 +1,421 @@
+preact default base 33613
+Physical footprint:         14.9M
+Physical footprint (peak):  14.9M
+Malloc Guard Page                 3424K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4592K    4592K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   834.9M    15.0M       0K       0K       0K       0K     1993
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5152K      5152K         0K      12038      2583K      2569K     50%       7
+TOTAL                              21.2M      5184K      5184K         0K      12436      2593K      2591K     50%       9
+
+preact default require 33613
+Physical footprint:         20.1M
+Physical footprint (peak):  20.1M
+Malloc Guard Page                 3424K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5104K    5104K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   842.0M    20.2M       0K       0K       0K       0K     2057
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5664K      5664K         0K      12943      2800K      2864K     51%       7
+TOTAL                              21.2M      5696K      5696K         0K      13341      2809K      2887K     51%       9
+
+preact default sync 33613
+Physical footprint:         20.2M
+Physical footprint (peak):  20.2M
+Malloc Guard Page                 3424K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5104K    5104K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   843.7M    20.3M       0K       0K       0K       0K     2057
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5664K      5664K         0K      12964      2809K      2855K     51%       7
+TOTAL                              21.2M      5696K      5696K         0K      13362      2818K      2878K     51%       9
+
+preact default bundle 33613
+Physical footprint:         29.6M
+Physical footprint (peak):  29.6M
+Malloc Guard Page                 3424K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     352K     352K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      20.0M    7984K    7984K       0K       0K       0K       0K        7         see MALLOC ZONE table below
+Malloc Tiny                       4096K     272K     272K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            689.4M     992K     992K       0K       0K       0K       0K       47
+Stack Guard                       56.7M       0K       0K       0K       0K       0K       0K       47
+TOTAL                            389.6G   860.4M    29.7M       0K       0K       0K       0K     2104
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      25.2M      8576K      8576K         0K      18186      3966K      4610K     54%       8
+TOTAL                              25.2M      8608K      8608K         0K      18584      3975K      4633K     54%      10
+
+preact 1 base 33639
+Physical footprint:         15.0M
+Physical footprint (peak):  15.0M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4704K    4704K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   835.0M    15.1M       0K       0K       0K       0K     1993
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5264K      5264K         0K      12031      2583K      2681K     51%       7
+TOTAL                              21.2M      5296K      5296K         0K      12429      2592K      2704K     52%       9
+
+preact 1 require 33639
+Physical footprint:         19.0M
+Physical footprint (peak):  19.0M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5200K    5200K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   840.9M    19.1M       0K       0K       0K       0K     2011
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5760K      5760K         0K      12823      2763K      2997K     53%       7
+TOTAL                              21.2M      5792K      5792K         0K      13221      2772K      3020K     53%       9
+
+preact 1 sync 33639
+Physical footprint:         19.1M
+Physical footprint (peak):  19.1M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5200K    5200K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   842.6M    19.2M       0K       0K       0K       0K     2011
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5760K      5760K         0K      12844      2772K      2988K     52%       7
+TOTAL                              21.2M      5792K      5792K         0K      13242      2782K      3010K     52%       9
+
+preact 1 bundle 33639
+Physical footprint:         26.8M
+Physical footprint (peak):  26.8M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     352K     352K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      20.0M    7888K    7888K       0K       0K       0K       0K        7         see MALLOC ZONE table below
+Malloc Tiny                       4096K     272K     272K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             80.2M     320K     320K       0K       0K       0K       0K        9
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        9
+TOTAL                            389.0G   857.5M    26.8M       0K       0K       0K       0K     2028
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      25.2M      8480K      8480K         0K      17991      3906K      4574K     54%       8
+TOTAL                              25.2M      8512K      8512K         0K      18389      3915K      4597K     55%      10
+
+directus default base 33700
+Physical footprint:         15.0M
+Physical footprint (peak):  15.0M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4640K    4640K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   835.0M    15.0M       0K       0K       0K       0K     1992
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5200K      5200K         0K      12038      2572K      2628K     51%       7
+TOTAL                              21.2M      5232K      5232K         0K      12436      2582K      2650K     51%       9
+
+directus default require 33700
+Physical footprint:         20.4M
+Physical footprint (peak):  20.4M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5312K    5312K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   842.4M    20.5M       0K       0K       0K       0K     2097
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5872K      5872K         0K      12955      2794K      3078K     53%       7
+TOTAL                              21.2M      5904K      5904K         0K      13353      2803K      3101K     53%       9
+
+directus default sync 33700
+Physical footprint:         20.5M
+Physical footprint (peak):  20.5M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5312K    5312K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   844.1M    20.5M       0K       0K       0K       0K     2097
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5872K      5872K         0K      12978      2804K      3068K     53%       7
+TOTAL                              21.2M      5904K      5904K         0K      13376      2813K      3091K     53%       9
+
+directus default bundle 33700
+Physical footprint:         28.8M
+Physical footprint (peak):  28.8M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    8112K    8112K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     272K     272K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            689.4M     928K     928K       0K       0K       0K       0K       47
+Stack Guard                       56.7M       0K       0K       0K       0K       0K       0K       47
+TOTAL                            389.6G   859.1M    28.9M       0K       0K       0K       0K     2139
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      8688K      8688K         0K      18096      4009K      4679K     54%       7
+TOTAL                              21.2M      8720K      8720K         0K      18494      4018K      4702K     54%       9
+
+directus 1 base 33762
+Physical footprint:         15.1M
+Physical footprint (peak):  15.1M
+Malloc Guard Page                 3360K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4832K    4832K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   835.1M    15.2M       0K       0K       0K       0K     1992
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5392K      5392K         0K      12030      2572K      2820K     53%       7
+TOTAL                              21.2M      5424K      5424K         0K      12428      2581K      2843K     53%       9
+
+directus 1 require 33762
+Physical footprint:         19.2M
+Physical footprint (peak):  19.2M
+Malloc Guard Page                 3360K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5344K    5344K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   841.2M    19.3M       0K       0K       0K       0K     2037
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5904K      5904K         0K      12840      2758K      3146K     54%       7
+TOTAL                              21.2M      5936K      5936K         0K      13238      2767K      3169K     54%       9
+
+directus 1 sync 33762
+Physical footprint:         19.3M
+Physical footprint (peak):  19.3M
+Malloc Guard Page                 3360K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5344K    5344K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   842.9M    19.4M       0K       0K       0K       0K     2037
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5904K      5904K         0K      12863      2767K      3137K     54%       7
+TOTAL                              21.2M      5936K      5936K         0K      13261      2777K      3159K     54%       9
+
+directus 1 bundle 33762
+Physical footprint:         26.3M
+Physical footprint (peak):  26.3M
+Malloc Guard Page                 3360K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     352K     352K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      20.0M    8144K    8144K       0K       0K       0K       0K        7         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             80.2M     320K     320K       0K       0K       0K       0K        9
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        9
+TOTAL                            389.0G   856.6M    26.4M       0K       0K       0K       0K     2050
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      25.2M      8720K      8720K         0K      17910      3949K      4771K     55%       8
+TOTAL                              25.2M      8752K      8752K         0K      18308      3958K      4794K     55%      10
+
+element-web default base 34641
+Physical footprint:         15.0M
+Physical footprint (peak):  15.0M
+Malloc Guard Page                 3664K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4720K    4720K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     240K     240K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   835.0M    15.1M       0K       0K       0K       0K     1993
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5264K      5264K         0K      12036      2616K      2648K     51%       7
+TOTAL                              21.2M      5296K      5296K         0K      12434      2625K      2671K     51%       9
+
+element-web default require 34641
+Physical footprint:         21.7M
+Physical footprint (peak):  21.7M
+Malloc Guard Page                 3664K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5664K    5664K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   844.0M    21.8M       0K       0K       0K       0K     2060
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      6224K      6224K         0K      13113      2872K      3352K     54%       7
+TOTAL                              21.2M      6256K      6256K         0K      13511      2882K      3374K     54%       9
+
+element-web default sync 34641
+Physical footprint:         21.8M
+Physical footprint (peak):  21.8M
+Malloc Guard Page                 3664K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5664K    5664K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            432.9M     592K     592K       0K       0K       0K       0K       31
+Stack Guard                       56.5M       0K       0K       0K       0K       0K       0K       31
+TOTAL                            389.4G   846.0M    21.9M       0K       0K       0K       0K     2060
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      6224K      6224K         0K      13134      2882K      3342K     54%       7
+TOTAL                              21.2M      6256K      6256K         0K      13532      2891K      3365K     54%       9
+
+element-web default bundle 34641
+Physical footprint:         28.3M
+Physical footprint (peak):  28.3M
+Malloc Guard Page                 3664K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     416K     416K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      28.0M    6064K    6064K       0K       0K       0K       0K        9         see MALLOC ZONE table below
+Malloc Small (empty)              8192K     480K     480K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            721.4M    1024K    1024K       0K       0K       0K       0K       49
+Stack Guard                       56.8M       0K       0K       0K       0K       0K       0K       49
+TOTAL                            389.7G   863.0M    28.4M       0K       0K       0K       0K     2109
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      41.2M      7184K      7184K         0K      13524      2973K      4211K     59%      12
+TOTAL                              41.2M      7216K      7216K         0K      13922      2982K      4234K     59%      14
+
+element-web 1 base 34772
+Physical footprint:         14.9M
+Physical footprint (peak):  14.9M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4576K    4576K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   834.9M    14.9M       0K       0K       0K       0K     1990
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      5136K      5136K         0K      12000      2609K      2527K     50%       7
+TOTAL                              21.2M      5168K      5168K         0K      12398      2618K      2550K     50%       9
+
+element-web 1 require 34772
+Physical footprint:         19.8M
+Physical footprint (peak):  19.8M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5456K    5456K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   842.1M    19.9M       0K       0K       0K       0K     2011
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      6016K      6016K         0K      12969      2818K      3198K     54%       7
+TOTAL                              21.2M      6048K      6048K         0K      13367      2827K      3221K     54%       9
+
+element-web 1 sync 34772
+Physical footprint:         19.9M
+Physical footprint (peak):  19.9M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    5456K    5456K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.0G   844.1M    20.0M       0K       0K       0K       0K     2011
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      6016K      6016K         0K      12991      2827K      3189K     54%       7
+TOTAL                              21.2M      6048K      6048K         0K      13389      2837K      3211K     54%       9
+
+element-web 1 bundle 34772
+Physical footprint:         24.3M
+Physical footprint (peak):  24.3M
+Malloc Guard Page                 3408K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    6064K    6064K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            112.2M     368K     368K       0K       0K       0K       0K       11
+Stack Guard                       56.2M       0K       0K       0K       0K       0K       0K       11
+TOTAL                            389.1G   858.9M    24.3M       0K       0K       0K       0K     2025
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      6624K      6624K         0K      13307      2887K      3737K     57%       7
+TOTAL                              21.2M      6656K      6656K         0K      13705      2896K      3760K     57%       9
+
+canvas default base 34931
+Physical footprint:         14.2M
+Physical footprint (peak):  14.2M
+Malloc Guard Page                 3376K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4160K    4160K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     240K     240K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   834.0M    14.3M       0K       0K       0K       0K     1993
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      4704K      4704K         0K      11975      2493K      2211K     47%       7
+TOTAL                              21.2M      4736K      4736K         0K      12373      2503K      2233K     48%       9
+
+canvas default require 34931
+Physical footprint:         21.4M
+Physical footprint (peak):  21.4M
+Malloc Guard Page                 3376K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     352K     352K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    6624K    6624K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Small (empty)              4096K      64K      64K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                            304.6M     464K     464K       0K       0K       0K       0K       23
+Stack Guard                       56.4M       0K       0K       0K       0K       0K       0K       23
+TOTAL                            389.3G   852.5M    21.4M       0K       0K       0K       0K     2198
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      25.2M      7264K      7264K         0K      27711      3662K      3602K     50%       8
+TOTAL                              25.2M      7296K      7296K         0K      28113      3671K      3625K     50%      10
+
+canvas 1 base 34943
+Physical footprint:         14.2M
+Physical footprint (peak):  14.2M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    4128K    4128K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     240K     240K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             48.1M     176K     176K       0K       0K       0K       0K        7
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        7
+TOTAL                            388.0G   833.9M    14.3M       0K       0K       0K       0K     1991
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      4672K      4672K         0K      11975      2493K      2179K     47%       7
+TOTAL                              21.2M      4704K      4704K         0K      12373      2503K      2201K     47%       9
+
+canvas 1 require 34943
+Physical footprint:         19.5M
+Physical footprint (peak):  19.5M
+Malloc Guard Page                 4000K       0K       0K       0K       0K       0K       0K        4         see MALLOC ZONE table below
+Malloc Metadata                    240K     240K     240K       0K       0K       0K       0K        3         see MALLOC ZONE table below
+Malloc Metadata metadata          1264K     336K     336K       0K       0K       0K       0K        2         see MALLOC ZONE table below
+Malloc Small                      16.0M    6736K    6736K       0K       0K       0K       0K        6         see MALLOC ZONE table below
+Malloc Tiny                       4096K     256K     256K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Stack                             64.2M     224K     224K       0K       0K       0K       0K        8
+Stack Guard                       56.1M       0K       0K       0K       0K       0K       0K        8
+TOTAL                            389.1G   850.7M    19.6M       0K       0K       0K       0K     2159
+MALLOC ZONE                         SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+DefaultMallocZone      21.2M      7296K      7296K         0K      27634      3645K      3651K     51%       7
+TOTAL                              21.2M      7328K      7328K         0K      28036      3655K      3673K     51%       9
