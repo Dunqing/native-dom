@@ -15,5 +15,7 @@
   "wip_branch": null,
   "approval": "The user, ~07:45 UTC 2026-12-15, asked by the coordinator \"Should I land the monitor-compatibility workflow on main, re-authored as you?\": \"Land workflow\".",
   "blocked_by": null,
-  "archived": false
+  "archived": true,
+  "landed_sha": "e4ac748f",
+  "sha_note": "re-authored by t631 (old->new map in results/t631-a1.json)"
 }

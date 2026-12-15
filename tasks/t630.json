@@ -17,5 +17,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true,
+  "landed_sha": "d2bc6d24",
+  "sha_note": "re-authored by t631 (old->new map in results/t631-a1.json)"
 }
