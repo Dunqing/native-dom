@@ -1,0 +1,32 @@
+{
+  "task": "t626",
+  "status": "landed",
+  "sha": "a0aad38",
+  "commits": ["ed97fed", "4014143", "a0aad38"],
+  "wip_branch": "wip/perf-2-t626",
+  "gate": "Pass on the landed tree, apart from packages/vitest src/node/realm.test.ts 'lets a disposed realm be collected once its rejection hook ran'. That test also fails, deterministically, with origin/main's sources (c22d906), so it predates this change (t625/t627 area). The native-core steps (clippy, release napi build, runtime build+test, cargo test, build, typecheck:dts, pack --dry-run) and release:packages:pack pass. WPT dom/events, css/selectors, html/interaction/focus, screen-orientation: 5475/7749, 0 unexpected failures. compat:happy-dom:upstream: 0 unexpected failures. element-plus not run: no timer, rAF, observer or scroll change.",
+  "summary": "Browser mode, on a0aad38 with a release build, in this container. bits-ui: 1611/1620 (7 failed), was 1608 (10 failed) on c22d906; Chromium 158 on the same checkout: 1616 (2 failed). Vuetify: 1456/1491 (35 failed), was 1454 (37); Chromium: 1460 (31). Browser mode has no happy-dom or jsdom side to compare. Fixes: (1) dispatch no longer runs on* fields of a page's own EventTarget subclass, which fixed bits-ui avatar x2 (Image stub ran onload twice). (2) :focus-visible: a pointer-focused element shows its ring after a key press, as in Chromium 158 (probed with Playwright); native-core now restyles the focused chain when the flag flips. This fixed Vuetify VInfiniteCarousel. (3) The provider runs microtasks (8 levels) between a keydown and its default action, which fixed Vuetify VMenu 'close submenus one level at a time' and bits-ui pin-input 'replace characters ... ArrowLeft'. Regression tests in event.test.ts and html-interaction.test.ts.",
+  "remaining_native_only": {
+    "vuetify": [
+      "VAudio x2, peaks x2 (only 1 counted separately), VVideo srcObject: AudioContext/OfflineAudioContext missing (Web Audio feature gap, 4 tests)",
+      "VDialog routing back with browser history: not triaged"
+    ],
+    "bits-ui": [
+      "popover 'shadow outside callback preserves trusted event properties': provider actions (userEvent.click) dispatch untrusted events by design (docs/design/vitest-integration.md), and Chromium/Playwright input is trusted. bits-ui reads isTrusted from a debounced handler. Fixing it means making provider actions trusted, which is a wider behavior change. Needs a decision.",
+      "opening-outside-click 'DropdownMenu dismisses a native outside click sent right after the opening click': the two clicks run under Promise.all and interleave in the in-process provider (press/release of both). Playwright's are effectively serialized.",
+      "pin-input 'should handle ArrowLeft navigation correctly': selectionDirection differs. Chromium on Linux reports 'forward' for a collapsed caret where native-dom reports 'none', and after the first ArrowLeft native-dom shows 3-4/forward where Chromium shows 3-4/backward. Not finished.",
+      "popover 'should not close when clicking within bounds', scroll-area 'show scrollbars on scroll', text-selection-layer prevented-pointerup, tooltip singleton skipDelayDuration=0: not triaged (all 4.9 s timeouts, deterministic in isolation)"
+    ]
+  },
+  "known_gaps": [
+    "Review (minor): interfaces are matched by constructor name, so a page class named like an interface (class XMLHttpRequest extends EventTarget) still has its on* field run. Identity-based matching would need a registry of runtime prototypes.",
+    "Review (pre-existing): EventTarget.prototype carries handler setters (defineEventHandlerAttributes), so a page subclass that assigns this.onload in its constructor (not a define-semantics field) still gets a handler slot.",
+    "microtaskCheckpoint yields 8 microtask levels, not until the queue is empty (documented in docs/design/editing.md).",
+    "Review suggested a second pointer press should hide the ring again. Chromium 158 keeps it (checked with Playwright), so no change."
+  ],
+  "gotchas": [
+    "The real-world harness lives in Dunqing/monitor-native-dom; attach it (add_repo) to run bench:browser. Run bench:real:setup from that checkout. Per-suite installs under .native-dom-install/suites/ exist only while bench:browser runs, so run single vitest files through ND_BROWSER_PACKAGE only after a bench:browser run.",
+    "Chromium side of a single file: from the checkout, PLAYWRIGHT_BROWSERS_PATH=/tmp/native-dom-realworld/.playwright-browsers npx vitest run --project browser <file>.",
+    "bits-ui tests import packages/bits-ui/dist, not src: instrument dist when debugging."
+  ]
+}
