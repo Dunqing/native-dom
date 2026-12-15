@@ -47,3 +47,6 @@ the scripts.
   Vitest 5.1.2's `--pool=vmForks` (`hd-vmforks`) and `--pool=vmThreads`
   (`hd-vmthreads`), Element Web and Directus, three rounds. `cache` rows ran
   with `RW_TEXT_CACHE=1`; `reads` rows are read-counting diagnostics, not timings.
+- `watch-mode.txt`: `scripts/watch-check.py` outputs: editing a dependency under
+  `vitest watch` with the patched 5.1.2, patched on, on the built-in `vmForks`
+  and `vmThreads` pools and on `realmPool()`, with the fs module cache on and off.

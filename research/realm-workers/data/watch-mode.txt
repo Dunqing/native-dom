@@ -1,0 +1,30 @@
+# scripts/watch-check.py: edits src/dep.ts 1 -> 2 -> 3 in a 1-file fixture while vitest watch runs, records the value and worker pid/threadId each run.
+# Vitest 5.1.2 (patched) with RW_TEXT_CACHE=1 unless named plain-unpatched.
+plain-unpatched [["start", {"value": 1, "pid": 18184, "threadId": 0, "at": 1797357207902}], ["dep=2", {"value": 2, "pid": 18187, "threadId": 0, "at": 1797357209387}], ["dep=3", {"value": 3, "pid": 18193, "threadId": 0, "at": 1797357210850}]]
+  start: ok {'value': 1, 'pid': 18184, 'threadId': 0, 'at': 1797357207902}
+  dep=2: ok {'value': 2, 'pid': 18187, 'threadId': 0, 'at': 1797357209387}
+  dep=3: ok {'value': 3, 'pid': 18193, 'threadId': 0, 'at': 1797357210850}
+cached [["start", {"value": 1, "pid": 18196, "threadId": 0, "at": 1797357211168}], ["dep=2", {"value": 2, "pid": 18198, "threadId": 0, "at": 1797357212479}], ["dep=3", {"value": 3, "pid": 18200, "threadId": 0, "at": 1797357213922}]]
+  start: ok {'value': 1, 'pid': 18196, 'threadId': 0, 'at': 1797357211168}
+  dep=2: ok {'value': 2, 'pid': 18198, 'threadId': 0, 'at': 1797357212479}
+  dep=3: ok {'value': 3, 'pid': 18200, 'threadId': 0, 'at': 1797357213922}
+nocache [["start", {"value": 1, "pid": 18203, "threadId": 0, "at": 1797357214263}], ["dep=2", {"value": 2, "pid": 18207, "threadId": 0, "at": 1797357215690}], ["dep=3", {"value": 3, "pid": 18209, "threadId": 0, "at": 1797357217104}]]
+  start: ok {'value': 1, 'pid': 18203, 'threadId': 0, 'at': 1797357214263}
+  dep=2: ok {'value': 2, 'pid': 18207, 'threadId': 0, 'at': 1797357215690}
+  dep=3: ok {'value': 3, 'pid': 18209, 'threadId': 0, 'at': 1797357217104}
+threads [["start", {"value": 1, "pid": 18211, "threadId": 1, "at": 1797357217522}], ["dep=2", {"value": 2, "pid": 18211, "threadId": 2, "at": 1797357218781}], ["dep=3", {"value": 3, "pid": 18211, "threadId": 3, "at": 1797357220244}]]
+  start: ok {'value': 1, 'pid': 18211, 'threadId': 1, 'at': 1797357217522}
+  dep=2: ok {'value': 2, 'pid': 18211, 'threadId': 2, 'at': 1797357218781}
+  dep=3: ok {'value': 3, 'pid': 18211, 'threadId': 3, 'at': 1797357220244}
+threads-nocache [["start", {"value": 1, "pid": 18215, "threadId": 1, "at": 1797357220589}], ["dep=2", {"value": 2, "pid": 18215, "threadId": 2, "at": 1797357221911}], ["dep=3", {"value": 3, "pid": 18215, "threadId": 3, "at": 1797357223220}]]
+  start: ok {'value': 1, 'pid': 18215, 'threadId': 1, 'at': 1797357220589}
+  dep=2: ok {'value': 2, 'pid': 18215, 'threadId': 2, 'at': 1797357221911}
+  dep=3: ok {'value': 3, 'pid': 18215, 'threadId': 3, 'at': 1797357223220}
+realm [["start", {"value": 1, "pid": 18224, "threadId": 0, "at": 1797357223491}], ["dep=2", {"value": 2, "pid": 18226, "threadId": 0, "at": 1797357225036}], ["dep=3", {"value": 3, "pid": 18228, "threadId": 0, "at": 1797357226406}]]
+  start: ok {'value': 1, 'pid': 18224, 'threadId': 0, 'at': 1797357223491}
+  dep=2: ok {'value': 2, 'pid': 18226, 'threadId': 0, 'at': 1797357225036}
+  dep=3: ok {'value': 3, 'pid': 18228, 'threadId': 0, 'at': 1797357226406}
+realm-nocache [["start", {"value": 1, "pid": 18231, "threadId": 0, "at": 1797357226771}], ["dep=2", {"value": 2, "pid": 18235, "threadId": 0, "at": 1797357228308}], ["dep=3", {"value": 3, "pid": 18237, "threadId": 0, "at": 1797357229635}]]
+  start: ok {'value': 1, 'pid': 18231, 'threadId': 0, 'at': 1797357226771}
+  dep=2: ok {'value': 2, 'pid': 18235, 'threadId': 0, 'at': 1797357228308}
+  dep=3: ok {'value': 3, 'pid': 18237, 'threadId': 0, 'at': 1797357229635}

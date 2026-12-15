@@ -75,3 +75,7 @@ Section 5 (module text shared across realms):
   environment without `realmPool()`, and `RW_EXTRA=--pool=vmForks` picks the
   pool, for example
   `element-web:label:default:time:control-main::RW_DOM=happy-dom,RW_EXTRA=--pool=vmForks,RW_TEXT_CACHE=1`.
+- `watch-check.py <label> [--config=...] [--env=K=V]`: starts `vitest watch` in
+  `watch/fixture` (configs copied in `scripts/watch-fixture/`; its `node_modules`
+  links the Element Web install), edits `src/dep.ts` from 1 to 2 to 3 and
+  records the value and worker pid/threadId each rerun saw.

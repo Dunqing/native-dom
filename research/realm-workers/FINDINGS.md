@@ -375,8 +375,14 @@ section 3 is unchanged by this.
 Limits: three rounds on Element Web and two on Directus. Vuetify was not
 patched. Preact and n8n run Vitest 5.0.x, whose module runner has the same reads
 in a shape the patch script does not match, so they were not timed.
-Watch mode was not run: the map relies on the assumption Vitest already states
-next to that code, that a worker is recreated when a module is invalidated. Each
+Watch mode was checked on a one-file fixture (`scripts/watch-check.py`,
+`data/watch-mode.txt`): with the patch on, editing a dependency to 2 and then 3
+under `vmForks` and `vmThreads` (fs module cache on and off) and under
+`realmPool()` (on and off) started a new worker on each rerun (a new fork PID on
+`vmForks` and `realmPool()`, a new worker thread on `vmThreads`), and the test
+saw each new value, so the map never served stale text. That matches the
+existing comment next to the code, that a worker is recreated when a module is
+invalidated. Each
 worker keeps one copy of the text it has read, 25.9 MiB on Element Web. Upstream
 `main` still reads per context (checked 2026-12-15, latest release v5.1.2).
 
@@ -469,6 +475,8 @@ time fell (22–37%).
 
 The worker keeps one copy of the text it has read (about 26–32 MiB here). The
 existing comment "if module is invalidated, the worker will be recreated" is
-what makes a per-worker key safe; I have not run watch mode. Reading the text
-lazily when the script cache already has the module would save more, and I have
-not tried it.
+what makes a per-worker key safe, and watch mode agrees: editing a dependency
+under `vmForks`, `vmThreads` and native-dom's `realmPool()`, with
+`fsModuleCache` on and off, restarted the worker each rerun and picked up the
+new code. Reading the text lazily when the script cache already has the module
+would save more, and I have not tried it.
