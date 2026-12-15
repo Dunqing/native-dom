@@ -1,10 +1,10 @@
 // Runs selected web-platform-tests folders against native-dom, and optionally
 // jsdom and happy-dom, in Node, and writes tests/compat/wpt/report.json.
 //
-//   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
-//     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch] [--update-pass-counts]
-//     [--allow-pass-drops] [--shard i/n [--timings path]] [--plan-shards n]
-//     [--merge a.raw.json,b.raw.json]
+//   pnpm --filter @native-dom/bench wpt [--dom=native-dom,jsdom,happy-dom] [--folders=dom/nodes]
+//     [--jobs=4] [--timeout=10000] [--long-timeout=30000] [--report=path] [--no-fetch]
+//     [--update-pass-counts] [--allow-pass-drops] [--shard=i/n [--timings=path]]
+//     [--plan-shards=n] [--merge=a.raw.json,b.raw.json]
 //
 // --shard runs the i-th of n shards of the selected files (see shard.ts), and
 // --merge combines the shards' raw reports into one run, checks that every
@@ -465,7 +465,13 @@ function runPool(dom: Dom): Promise<FileResult[]> {
 function runFile(dom: Dom, file: string): Promise<FileResult> {
   return new Promise((resolve) => {
     const started = performance.now();
-    const input: WorkerInput = { wptRoot, file, dom, timeoutMs: options.timeoutMs };
+    const input: WorkerInput = {
+      wptRoot,
+      file,
+      dom,
+      timeoutMs: options.timeoutMs,
+      longTimeoutMs: options.longTimeoutMs
+    };
     const child = fork(fileURLToPath(new URL("./worker.ts", import.meta.url)), [], {
       execArgv: ["--import", "tsx"],
       env: { ...process.env, WPT_WORKER_INPUT: JSON.stringify(input) },
@@ -920,12 +926,27 @@ function percent(part: number, whole: number): string {
   return whole === 0 ? "-" : `${((part / whole) * 100).toFixed(1)}%`;
 }
 
+// setTimeout clamps longer delays to 1 ms; runFile adds 5 s to the timeout.
+const maxTimeoutMs = 2 ** 31 - 1 - 5_000;
+
+function parseMilliseconds(name: string, value: string): number {
+  const ms = Number(value);
+  if (!(value !== "" && Number.isInteger(ms) && ms > 0 && ms <= maxTimeoutMs))
+    throw new Error(`${name} takes milliseconds, as ${name}=<ms>; got "${value}"`);
+  return ms;
+}
+
 function parseArguments(args: string[]) {
   const parsed = {
     doms: ["native-dom"] as Dom[],
     folders: [] as string[],
     jobs: availableParallelism(),
     timeoutMs: 10_000,
+    // For files with a long timeout meta, which testharness.js gives 60 s.
+    // A few CPU-bound ones, such as
+    // dom/nodes/NodeList-static-length-getter-tampered-*.html, need more
+    // than 10 s on a CI runner (see tests/compat/wpt/README.md).
+    longTimeoutMs: 30_000,
     report: defaultReportPath,
     reclassify: undefined as string | undefined,
     fetch: true,
@@ -969,7 +990,10 @@ function parseArguments(args: string[]) {
         parsed.jobs = Number(value);
         break;
       case "--timeout":
-        parsed.timeoutMs = Number(value);
+        parsed.timeoutMs = parseMilliseconds(name, value);
+        break;
+      case "--long-timeout":
+        parsed.longTimeoutMs = parseMilliseconds(name, value);
         break;
       case "--report":
         parsed.report = join(process.cwd(), value);

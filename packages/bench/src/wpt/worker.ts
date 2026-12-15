@@ -17,6 +17,11 @@ export interface WorkerInput {
    * with a long timeout meta) ends it first when it is shorter.
    */
   timeoutMs: number;
+  /**
+   * The longest a file with a long timeout meta may run, never less than
+   * `timeoutMs`. testharness.js's 60 s ends it first when it is shorter.
+   */
+  longTimeoutMs: number;
 }
 
 /** The worker's first message: how long it gives the file before the runner's own timeout. */
@@ -29,10 +34,11 @@ const harnessTimeouts = { normal: 10_000, long: 60_000 };
 
 /**
  * How long the runner waits past testharness.js's timeout, or past
- * `timeoutMs` when that is shorter. The harness reports a timeout itself,
- * naming each unfinished subtest; the runner's timeout stops a file whose
- * harness never completes, such as one with `explicit_timeout`, and a long
- * file past `timeoutMs`, and names the unfinished subtests too.
+ * `timeoutMs` (`longTimeoutMs` for a long file) when that is shorter. The
+ * harness reports a timeout itself, naming each unfinished subtest; the
+ * runner's timeout stops a file whose harness never completes, such as one
+ * with `explicit_timeout`, and a long file past `longTimeoutMs`, and names the
+ * unfinished subtests too.
  */
 const runnerGraceMs = 2_000;
 
@@ -132,9 +138,12 @@ global.self = globalThis;
 
 // testharness.js gives a file its long timeout when the first timeout meta says so.
 const timeoutMeta = window.document.querySelector('meta[name="timeout"]');
-const harnessTimeoutMs =
-  timeoutMeta?.getAttribute("content") === "long" ? harnessTimeouts.long : harnessTimeouts.normal;
-const budgetMs = Math.min(harnessTimeoutMs, input.timeoutMs) + runnerGraceMs;
+const longTimeout = timeoutMeta?.getAttribute("content") === "long";
+const harnessTimeoutMs = longTimeout ? harnessTimeouts.long : harnessTimeouts.normal;
+const runnerTimeoutMs = longTimeout
+  ? Math.max(input.timeoutMs, input.longTimeoutMs)
+  : input.timeoutMs;
+const budgetMs = Math.min(harnessTimeoutMs, runnerTimeoutMs) + runnerGraceMs;
 process.send!({ budgetMs } satisfies WorkerBudget);
 const timer = setTimeout(
   () =>

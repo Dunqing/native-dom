@@ -82,9 +82,10 @@ afterAll(() => rmSync(wptRoot, { recursive: true, force: true }));
 function runWorker(
   file: string,
   timeoutMs: number,
-  dom: WorkerInput["dom"] = "jsdom"
+  dom: WorkerInput["dom"] = "jsdom",
+  longTimeoutMs = 30_000
 ): Promise<{ budgetMs: number; result: FileResult }> {
-  const input: WorkerInput = { wptRoot, file, dom, timeoutMs };
+  const input: WorkerInput = { wptRoot, file, dom, timeoutMs, longTimeoutMs };
   const child = fork(fileURLToPath(new URL("./worker.ts", import.meta.url)), [], {
     execArgv: ["--import", "tsx"],
     env: { ...process.env, WPT_WORKER_INPUT: JSON.stringify(input) },
@@ -130,17 +131,23 @@ describe("WPT worker timeouts", () => {
   });
 
   it.each([
-    [60_000, 62_000],
-    [10_000, 12_000]
-  ])("caps META timeout=long at --timeout=%i before adding grace", async (timeout, budget) => {
-    const { budgetMs, result } = await runWorker("long.any.js", timeout);
-    expect(budgetMs).toBe(budget);
-    expect(result.harness).toBe("TIMEOUT");
-    // The stand-in harness's long timeout.
-    expect(result.durationMs).toBeGreaterThanOrEqual(600);
-    expect(result.message).toBeUndefined();
-    expect(result.subtests).toEqual(subtests("Test timed out"));
-  });
+    [10_000, 60_000, 62_000],
+    [10_000, 30_000, 32_000],
+    [10_000, 10_000, 12_000],
+    // --long-timeout never gives a long file less than --timeout.
+    [60_000, 30_000, 62_000]
+  ])(
+    "caps META timeout=long at --timeout=%i --long-timeout=%i before adding grace",
+    async (timeout, longTimeout, budget) => {
+      const { budgetMs, result } = await runWorker("long.any.js", timeout, "jsdom", longTimeout);
+      expect(budgetMs).toBe(budget);
+      expect(result.harness).toBe("TIMEOUT");
+      // The stand-in harness's long timeout.
+      expect(result.durationMs).toBeGreaterThanOrEqual(600);
+      expect(result.message).toBeUndefined();
+      expect(result.subtests).toEqual(subtests("Test timed out"));
+    }
+  );
 });
 
 it("serves the custom element HTML fixture from the WPT checkout to native XHR", async () => {
