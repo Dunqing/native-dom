@@ -1,5 +1,5 @@
 {
-  "status": "blocked",
+  "status": "landed",
   "finding": "negative",
   "sha": null,
   "wip_branch": "wip/perf-2-t629",
