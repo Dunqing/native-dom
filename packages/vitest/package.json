@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/vitest",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "Vitest environment and browser-mode plugin backed by native-dom.",
   "type": "module",
   "main": "./dist/index.js",
