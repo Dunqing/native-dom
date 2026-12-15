@@ -1,7 +1,7 @@
 // The CDP methods cdp() runs (commands/cdp.ts), loaded on the first send.
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { asTrustedInput, moveTo, press, release, setModifiers } from "../input/pointer.js";
+import { moveTo, press, release, setModifiers } from "../input/pointer.js";
 import { dispatchTouch, type TouchPointInput } from "../input/touch.js";
 import { deepElementFromPoint, hasLayout } from "./actionability.js";
 import { NeedsBrowserError, nextTask, providerLatency } from "./support.js";
@@ -128,10 +128,10 @@ function collectGarbage() {
 export async function send(method: string, params?: unknown): Promise<unknown> {
   switch (method) {
     case "Input.dispatchMouseEvent":
-      asTrustedInput(() => dispatchMouseEvent(params));
+      dispatchMouseEvent(params);
       break;
     case "Input.dispatchTouchEvent":
-      asTrustedInput(() => dispatchTouchEvent(params));
+      dispatchTouchEvent(params);
       break;
     case "HeapProfiler.collectGarbage":
       // Chromium frees removed nodes nothing reaches in one collection; the document holds

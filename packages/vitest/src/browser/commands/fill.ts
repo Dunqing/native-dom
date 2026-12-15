@@ -1,6 +1,6 @@
 // Playwright's fill() and clear(), with Chromium's input events and editing.
 
-import { userInputHook } from "../input/pointer.js";
+import { dispatchInput, userInputHook } from "../input/pointer.js";
 import { keyboardSession } from "./keys.js";
 import { fireInputAndChange } from "./support.js";
 
@@ -33,7 +33,7 @@ function noteFilled(before: string) {
 
 function inputEvent(el: any, type: string, init: Record<string, unknown>) {
   const InputEventCtor = (globalThis as any).InputEvent ?? Event;
-  return el.dispatchEvent(new InputEventCtor(type, { bubbles: true, composed: true, ...init }));
+  return dispatchInput(el, new InputEventCtor(type, { bubbles: true, composed: true, ...init }));
 }
 
 // Playwright's fill (injected script fill(), then keyboard.insertText): types

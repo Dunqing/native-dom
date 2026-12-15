@@ -23,7 +23,11 @@ export function retryWait(attempt: number, deadline: number): Promise<void> {
 }
 const RETRY_DELAYS = [0, 20, 100, 100];
 
-/** Fires a bubbling, composed input event, then a bubbling change event, as a user edit does. */
+/**
+ * Fires a bubbling, composed input event, then a bubbling change event, as a user edit does.
+ * Untrusted, as Playwright's selectOption(), setInputFiles() and fill() of a date, color or
+ * range input dispatch them from its injected script (checked in Chromium 158).
+ */
 export function fireInputAndChange(target: Element): void {
   const EventCtor = (globalThis as any).Event;
   target.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
