@@ -19,7 +19,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "title_hint": "\ud83d\udee0\ufe0f native-dom t676 WPT on push + cancel old runs",
   "tags": [
     "worker",
