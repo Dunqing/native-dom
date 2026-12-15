@@ -876,3 +876,6 @@ The user said: "queue the manifest fix". Added t665: classify the 4 HTMLInputEle
 
 ## 2026-12-15 (UTC, monitor dashboard session; information): n8n part 2 realm unhandled errors
 Monitor dashboard session session_018ogydZJuf3yLkN118byiQF reported benchmark run #19 (native-dom 64e996e437, monitor 48d598f): n8n part 2 realm warmup exit 1, 34 unhandled errors from WorkflowPreviewsAboveAssistant.test.ts, other sides clean. Coordinator asked for t666 (investigate; fix or negative finding; message the dashboard session the verdict). No dependencies: t644's files overlap only potentially (rebase note), t663 touches monitor config only.
+
+## 2026-12-15 (UTC, user): t657's WPT follow-up (NodeList-static-length-getter-tampered-* timing out on dom/nodes)
+The coordinator offered (1) profile why the overridden-length NodeList loop is slow and fix it (recommended), (2) a longer runner timeout for the tampered* files, (3) record them as flaky. The user answered: "1". Queued as t667. Reason: a runner timeout or flaky record would hide a real ~14 s slowness that probably affects real suites.
