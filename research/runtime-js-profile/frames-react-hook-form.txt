@@ -1,0 +1,100 @@
+profiles 8, worker cpu (non-idle) 57917 ms, runtime own 8949, runtime self 7879
+runtime own in env setup 0 ms
+
+## runtime own time in env setup by function (total 0 ms)
+
+## runtime self time by function (total 7879 ms)
+    652 ms   8.3%  styloComputedStyleFor @native-dom/runtime/dist/index.script.js:11699
+    200 ms   2.5%  #setAttribute @native-dom/runtime/dist/index.script.js:39305
+    189 ms   2.4%  addEventListener @native-dom/runtime/dist/index.script.js:5510
+    181 ms   2.3%  getAttribute @native-dom/runtime/dist/index.script.js:39396
+    174 ms   2.2%  _formControlNames @native-dom/runtime/dist/index.script.js:38477
+    146 ms   1.9%  syncFormNamedProperties @native-dom/runtime/dist/index.script.js:18414
+    124 ms   1.6%  #createHTMLElement @native-dom/runtime/dist/index.script.js:36672
+    121 ms   1.5%  dispatchAlongPath @native-dom/runtime/dist/index.script.js:5698
+    107 ms   1.4%  (anon) @native-dom/runtime/dist/index.script.js:11501
+    106 ms   1.3%  #isHTMLElementNamed @native-dom/runtime/dist/index.script.js:36222
+     99 ms   1.3%  _matchesSelectorNoSync @native-dom/runtime/dist/index.script.js:38496
+     94 ms   1.2%  querySelectorAllRange @native-dom/runtime/dist/index.script.js:1492
+     77 ms   1.0%  _formNamedPropertiesForInsertion @native-dom/runtime/dist/index.script.js:38018
+     74 ms   0.9%  setAttribute @native-dom/runtime/dist/index.script.js:39284
+     74 ms   0.9%  #appendChild @native-dom/runtime/dist/index.script.js:33858
+     71 ms   0.9%  NodeCollection @native-dom/runtime/dist/index.script.js:1591
+     71 ms   0.9%  Window @native-dom/runtime/dist/index.script.js:42514
+     68 ms   0.9%  get value @native-dom/runtime/dist/index.script.js:40806
+     61 ms   0.8%  _invoke @native-dom/runtime/dist/index.script.js:5592
+     60 ms   0.8%  dispatchFromTarget @native-dom/runtime/dist/index.script.js:5682
+     58 ms   0.7%  _wrap @native-dom/runtime/dist/index.script.js:38568
+     56 ms   0.7%  get form @native-dom/runtime/dist/index.script.js:41135
+     55 ms   0.7%  _eventPath @native-dom/runtime/dist/index.script.js:34644
+     52 ms   0.7%  get signal @native-dom/runtime/dist/index.script.js:30185
+     52 ms   0.7%  computedStyleFor @native-dom/runtime/dist/index.script.js:11862
+     51 ms   0.6%  syncAssociatedFormNamedProperties @native-dom/runtime/dist/index.script.js:18397
+     49 ms   0.6%  #clearTimer @native-dom/runtime/dist/index.script.js:42604
+     48 ms   0.6%  define @native-dom/runtime/dist/index.script.js:32944
+     48 ms   0.6%  getForwardedHTMLElementProperty @native-dom/runtime/dist/index.script.js:41396
+     46 ms   0.6%  _querySelectorAllResult @native-dom/runtime/dist/index.script.js:38387
+
+## runtime own time (self + builtins/native it calls) by function (total 8949 ms)
+    652 ms   7.3%  styloComputedStyleFor @native-dom/runtime/dist/index.script.js:11699
+    315 ms   3.5%  loadRuntime @native-dom/runtime/dist/code-cache-loader.js:1
+    200 ms   2.2%  #setAttribute @native-dom/runtime/dist/index.script.js:39305
+    194 ms   2.2%  setTimeout @native-dom/runtime/dist/index.script.js:42574
+    189 ms   2.1%  addEventListener @native-dom/runtime/dist/index.script.js:5510
+    181 ms   2.0%  getAttribute @native-dom/runtime/dist/index.script.js:39396
+    174 ms   1.9%  _formControlNames @native-dom/runtime/dist/index.script.js:38477
+    161 ms   1.8%  queueMicrotask @native-dom/runtime/dist/index.script.js:42631
+    146 ms   1.6%  syncFormNamedProperties @native-dom/runtime/dist/index.script.js:18414
+    124 ms   1.4%  #createHTMLElement @native-dom/runtime/dist/index.script.js:36672
+    121 ms   1.4%  dispatchAlongPath @native-dom/runtime/dist/index.script.js:5698
+    119 ms   1.3%  k @native-dom/runtime/dist/code-cache-loader.js:2
+    109 ms   1.2%  #clearTimer @native-dom/runtime/dist/index.script.js:42604
+    107 ms   1.2%  (anon) @native-dom/runtime/dist/index.script.js:11501
+    106 ms   1.2%  #isHTMLElementNamed @native-dom/runtime/dist/index.script.js:36222
+     99 ms   1.1%  _matchesSelectorNoSync @native-dom/runtime/dist/index.script.js:38496
+     94 ms   1.0%  querySelectorAllRange @native-dom/runtime/dist/index.script.js:1492
+     79 ms   0.9%  get signal @native-dom/runtime/dist/index.script.js:30185
+     77 ms   0.9%  _formNamedPropertiesForInsertion @native-dom/runtime/dist/index.script.js:38018
+     74 ms   0.8%  setAttribute @native-dom/runtime/dist/index.script.js:39284
+     74 ms   0.8%  #appendChild @native-dom/runtime/dist/index.script.js:33858
+     72 ms   0.8%  noteSelectionChange @native-dom/runtime/dist/index.script.js:24990
+     71 ms   0.8%  NodeCollection @native-dom/runtime/dist/index.script.js:1591
+     71 ms   0.8%  Window @native-dom/runtime/dist/index.script.js:42514
+     68 ms   0.8%  get value @native-dom/runtime/dist/index.script.js:40806
+     61 ms   0.7%  _invoke @native-dom/runtime/dist/index.script.js:5592
+     60 ms   0.7%  dispatchFromTarget @native-dom/runtime/dist/index.script.js:5682
+     58 ms   0.6%  _wrap @native-dom/runtime/dist/index.script.js:38568
+     56 ms   0.6%  get form @native-dom/runtime/dist/index.script.js:41135
+     55 ms   0.6%  _eventPath @native-dom/runtime/dist/index.script.js:34644
+
+## builtins/native leaves under runtime frames (total 8949 ms)
+    287 ms   3.2%  Script
+     95 ms   1.1%  createCachedData
+     66 ms   0.7%  queueMicrotask
+     56 ms   0.6%  AsyncResource
+     55 ms   0.6%  _propagate
+     48 ms   0.5%  insert
+     40 ms   0.4%  setTimeout
+     39 ms   0.4%  (anon)
+     35 ms   0.4%  Timeout
+     30 ms   0.3%  unenroll
+     22 ms   0.3%  emitInitScript
+     20 ms   0.2%  clearTimeout
+     16 ms   0.2%  enqueueMicrotask
+     15 ms   0.2%  initAsyncResource
+     12 ms   0.1%  read
+     12 ms   0.1%  wrappedFn
+     11 ms   0.1%  emitInitNative
+     11 ms   0.1%  rename
+     10 ms   0.1%  append
+     10 ms   0.1%  getDefaultTriggerAsyncId
+      9 ms   0.1%  getLibuvNow
+      8 ms   0.1%  RegExp: ^(0|[1-9]\d*)$
+      8 ms   0.1%  remove
+      8 ms   0.1%  setInterval
+      7 ms   0.1%  get signal
+      7 ms   0.1%  RegExp: :(?:target|dir\()
+      7 ms   0.1%  AbortSignal
+      7 ms   0.1%  latin1Slice
+      7 ms   0.1%  now
+      6 ms   0.1%  crc32
