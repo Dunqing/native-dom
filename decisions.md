@@ -870,3 +870,6 @@ Answering t641's proposal (results/t641-a1.json, progress.md), the user said: "R
 
 ## 2026-12-15 (UTC, the user): another profiling round
 The user said: "queue another profiling round on more suites". Added t664 (round 2 of t656): suites t656 did not cover (mui-material, lexical, element-plus, vueuse, tldraw-editor, mantine; the worker may adjust). No depends_on: t657 lists packages/runtime/src too, but its image-element code is not a hot path a profile names, so the overlap is directory-level only; t664's brief carries a rebase note.
+
+## 2026-12-15 (UTC, the user): queue the manifest fix
+The user said: "queue the manifest fix". Added t665: classify the 4 HTMLInputElement selectionDirection failures in `pnpm -w compat:happy-dom:upstream` (reported by t656 on a8341a6 and t657 on main), likely from 58eec0ae (deliberate Chromium "forward" off macOS, docs/design/editing.md), as `deliberateDifferences` in tests/compat/happy-dom/manifest.json if confirmed; otherwise blocked with the failing test.

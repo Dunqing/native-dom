@@ -1,0 +1,19 @@
+{
+  "id": "t665",
+  "title": "happy-dom upstream: classify the 4 selectionDirection failures",
+  "depends_on": [],
+  "files": [
+    "tests/compat/happy-dom/manifest.json",
+    "tests/compat/happy-dom/upstream-report.json"
+  ],
+  "brief": "From the user's request (2026-12-15 ~16:06 UTC): \"queue the manifest fix\". Context: `pnpm -w compat:happy-dom:upstream` on main shows 4 unexpected failures, all HTMLInputElement `selectionDirection` tests (reported by t656 on a8341a6 and t657 on main). Likely cause: 58eec0ae \"Read a directionless text selection as \\\"forward\\\" off macOS\", a deliberate Chromium match documented in docs/design/editing.md (~line 22); happy-dom expects \"none\". tests/compat/happy-dom/manifest.json doesn't list them, so per tests/compat/happy-dom/README.md they count as unexpected-fail.\n\nDo: run the happy-dom upstream suite on main (release or debug binding as the suite needs) and confirm the 4 failures. Confirm they come from 58eec0ae (run the area on 58eec0ae^ vs 58eec0ae, or reason from the assertion diffs if building twice is too slow). If each is the deliberate Chromium-off-macOS \"forward\" behavior, add them to `deliberateDifferences` in tests/compat/happy-dom/manifest.json with a reason pointing to docs/design/editing.md (and update upstream-report.json as the README says). If any isn't explained by that, don't classify it: write status \"blocked\" with the failing test, its assertion, and a plan.\nDone: the upstream run reports 0 unexpected failures, landed on main.\nGate: the AGENTS.md gate for a test-data change: at least `pnpm -w fmt`, `pnpm -w check`, and the happy-dom upstream run. No code review needed for a manifest-only change.\nSetup notes: run setup-repo, then use node_modules/.bin since vp isn't on PATH.\nCommit rule: in the same command as each commit, export GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL/GIT_COMMITTER_NAME/GIT_COMMITTER_EMAIL from `git log -1 --author=Dunqing --format=%an` / `--format=%ae` (never type the email); stage paths explicitly; check %an/%cn before push; no attribution lines. Attach Dunqing/dotfiles first (add_repo owner Dunqing, repo dotfiles, access push), run bash <checkout>/bare-script/install-agents.sh claude, register_repo_root. Fix tasks land on main themselves after the gate (decisions.md 2026-12-03 ~20:30).",
+  "model": null,
+  "effort": "medium",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
