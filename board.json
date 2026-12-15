@@ -16,6 +16,7 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
+    "t635",
     "t633",
     "t632",
     "t630",
@@ -423,7 +424,7 @@
     "OPEN RISK before 0.0.11: t630 (3b756e67) landed with the full gate skipped at the user's request ('skip gate', in the worker's session): only fmt/check/docs:links/typecheck passed pre-rebase; full test, build, pack:js:check, test:consumer, release:packages:pack and /code-review not run; 4 main commits (t628 etc.) came in by the rebase unchecked. The coordinator asked the user about a full-gate check of main; unanswered (2026-12-15 ~07:55 UTC).",
     "When t627 lands: raise to the user the deferred Compatibility trigger-design question (A: native-dom dispatch with MONITOR_DISPATCH_TOKEN, B: monitor polls with a token on monitor's side, C: native-dom PR CI calls monitor's Compatibility as a reusable workflow, no token, billed to native-dom's private Actions minutes). The user said ~07:50 'wait for retainer'; the monitor Compatibility CI job session (session_018ogydYtgsySLuSkR5wX24r) holds its 'pr' payload/concurrency change until then. (t627 code has landed; ask now.)",
     "When t627 lands: raise to the user the deferred question whether to run the full gate of main before releasing 0.0.11 (see OPEN RISK above: t630 landed with the gate skipped).",
-    "0.0.11: everything it waited on (t627 code, t630, t631) has landed; held questions for the user: full gate of main before release (t630 skipped most of it; realm.test.ts collection test failing on main), Compatibility trigger design A/B/C, moving t627/t629/t634 measurements to monitor's Benchmark workflow. NOTE for user: three older Claude/Claude commits before a194e341 remain on main (outside the approved re-author scope). Archive t633 (idle since 08:03) and t631 (idle since 08:17) once idle >= 30 min."
+    "0.0.11: everything it waited on (t627 code, t630, t631) has landed; held questions for the user: full gate of main before release (t630 skipped most of it; realm.test.ts collection test failing on main), Compatibility trigger design A/B/C, moving t627/t629/t634 measurements to monitor's Benchmark workflow. NOTE for user: three older Claude/Claude commits before a194e341 remain on main (outside the approved re-author scope). Archive t633 (idle since 08:03) and t631 (idle since 08:17) once idle >= 30 min. UPDATE 2026-12-15 ~08:40 UTC (the user, \"que it now\"): 0.0.11 is HELD until t635 (triage of the 11 new directus/n8n failures) lands or reports; 0.0.11 waits for t635. Tell the user it is clear to release only after t635 reports."
   ],
   "comparison_concurrency": {
     "tasks": "t581 t582 t583 t587-t602 t603-t605",
