@@ -1,14 +1,13 @@
 {
   "task": "t623",
-  "status": "blocked",
+  "status": "landed",
   "sha": null,
   "gate": "not run (no code change)",
-  "summary": "Cause found: d4d8f1d75 'Serialize background layers like Chromium 160' changed getComputedStyle(el).background from Stylo's short form 'rgb(217, 72, 15)' to Chromium's full layer 'rgb(217, 72, 15) none repeat scroll 0% 0% / auto padding-box border-box'. Verified both sides on a release binding: native-core/src/stylo at d4d8f1d75~1 gives the short form, main (c22d906) gives the full form. Real Chromium 158 (Playwright) returns exactly the full form too. jest-dom's toHaveStyle compares the computed value against the specified one ('rgb(217, 72, 15)'), so Mantine's bg tests fail in a real Chromium as well; they pass in jsdom/happy-dom only because those return the specified short form. This is a Chromium match, not a bug.",
-  "question": "Record the 512 Mantine failures (system props 'supports c, bg and opacity props', 'supports style: array of theme functions', and similar toHaveStyle background checks) as a Chromium match in monitor-native-dom's known failures (recommended: AGENTS.md says follow Chromium and record new failures as a Chromium match; needs a monitor-native-dom session, outside this worker's repo scope)? Or deviate from Chromium for the computed background shorthand (revert the computed half of d4d8f1d75, keep the specified-value half), labeled as a compatibility exception in docs/design/browser-profiles.md?",
-  "plan": "If 'record': no native-dom change; a monitor-native-dom task adds the failures as Chromium matches with this cause. If 'deviate': in serialize.rs drop the chromium_background call for computed styles, update the d4d8f1d75 test expectations and add a jest-dom-style regression test, then gate + WPT css/css-backgrounds folders + Mantine rerun vs happy-dom/jsdom.",
+  "summary": "Cause found: d4d8f1d75 'Serialize background layers like Chromium 160' changed getComputedStyle(el).background from Stylo's short form 'rgb(217, 72, 15)' to Chromium's full layer 'rgb(217, 72, 15) none repeat scroll 0% 0% / auto padding-box border-box'. Verified both sides on a release binding: native-core/src/stylo at d4d8f1d75~1 gives the short form, main (c22d906) gives the full form. Real Chromium 158 (Playwright) returns exactly the full form too. jest-dom's toHaveStyle compares the computed value against the specified one ('rgb(217, 72, 15)'), so Mantine's bg tests fail in a real Chromium as well; they pass in jsdom/happy-dom only because those return the specified short form. This is a Chromium match, not a bug. Per the coordinator's update, no behavior change. Verified in the container's Playwright Chromium 158 with the jest-dom setup (inline style on a detached copy gives 'rgb(217, 72, 15)'; computed on the attached element gives the full shorthand), so Chromium agrees with native-dom.",
   "gotchas": [
-    "bench:real suites were not run: the cause was confirmed directly with a 6-line script against packages/runtime/dist and a Playwright check of Chromium, which is enough to attribute the failure.",
-    "native-core binding in /home/user/native-dom is release at main (rebuilt after the bisect check? no: it was last built from d4d8f1d75~1 stylo sources; rebuild with build:native before reuse)."
+    "The /home/user/native-dom binding was last built from d4d8f1d75~1 stylo sources during the bisect check; rebuild with build:native before reuse."
   ],
-  "wip_branch": null
+  "wip_branch": null,
+  "finding": "negative",
+  "known_failures": "Not recorded: known failures live in Dunqing/monitor-native-dom, outside this worker's repo scope. Needs a monitor-native-dom session to record Mantine's toHaveStyle background tests (and mattermost entity_card) as Chromium matches caused by d4d8f1d75."
 }
