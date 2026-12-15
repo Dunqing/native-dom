@@ -938,3 +938,12 @@ The user said: "Yes". It answers "Should I start that review?": an independent r
 
 ## 2026-12-15 ~18:55 UTC (user, in t678's session): comment with reason on every optimization
 The user said: "For all optimizations changes need a comment with reason". Standing: every optimization change carries a code comment stating its reason (mechanism, V8 source reference, and the measurement or commit it rests on) at each optimized site; every optimization fix brief must require it (board.json `brief_rules`).
+
+## 2026-12-15 ~19:25 UTC (user): queue t678's fixes now, before the release
+The user said: "2 now". It answers question (3) (t678's ranked fixes: now or after the release?): queue now, before the release. Queued as t683 (finding 1: node internals monomorphic, three steps) and t684 (finding 2: wrapper factory Map). Each optimization needs a code comment with reason and measurement (2026-12-15 ~18:55 rule).
+
+## 2026-12-15 ~19:25 UTC (user): fix t682's CI nit and docs D1-D4
+The user said: "3 fix". It answers question (1): queued as t685 (wpt.yml merge `!cancelled()`, docs D1-D4; effort low).
+
+## 2026-12-15 ~19:25 UTC (user): cancel t190
+The user said: "4 cancel". It answers question (4): t190 "Release re-prep 0.0.11-next.1" is cancelled (stale, superseded by t679). Its session session_018ogydZDGKxXEMfWdoYXqye is archived; nothing pushed stays unless on main.

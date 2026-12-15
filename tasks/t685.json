@@ -1,0 +1,23 @@
+{
+ "id": "t685",
+ "title": "fix t682 findings: wpt.yml merge after cancel; docs D1-D4",
+ "depends_on": [],
+ "files": [
+  ".github/workflows/wpt.yml",
+  "docs/design/incremental-layout.md",
+  "docs/design/selector-engine.md",
+  "docs/design/performance.md",
+  "docs/design/shadow-dom.md",
+  "docs/getting-started.md"
+ ],
+ "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) and read tasks/t685.json and decisions.md.\n\nFrom the user's \"3 fix\" (decisions.md 2026-12-15): fix t682's findings (results/t682-findings.md on the board branch; read it for the exact lines). Docs and workflow only.\n1. .github/workflows/wpt.yml:231 (merge job): a cancelled WPT run still runs merge because of always(). Change the merge job's `if` to `${{ !cancelled() && needs.plan.result == 'success' }}`. Decide whether the shard uploads keep always() (only if partial timings after a failure are wanted; cancelled runs need none) and say why in the commit message.\n2. D1 docs/design/incremental-layout.md:11: measured-on wording (126f186 and 59b7b5d are not layout changes; the base-ui-solid '<2% CPU' figure has no build): reword to say what was measured on which commit/build, or mark it unmeasured.\n3. D2 docs/design/selector-engine.md:44: \"Until 0cec478\" tense hides that 0cec478 removed the string-selector cache; state it.\n4. D3 docs/design/performance.md:16 vs shadow-dom.md:21 list different events for 2cbd394: keep the list in one place and point the other to it.\n5. D4 docs/getting-started.md:103: state all three worker limits (see docs/design/realm-mode.md \"Worker count\" and t681's cde837f4).\nGate: docs gate (`pnpm -w fmt`, `pnpm -w docs:links`) plus a YAML check of wpt.yml (parse it, e.g. actionlint if present or a YAML load; state which). Land on main as the user (%an/%cn), rebase first. Docs and workflow changes skip /code-review. Files: .github/workflows/wpt.yml and the four docs.",
+ "model": null,
+ "effort": "low",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}
