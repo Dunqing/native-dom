@@ -1,0 +1,10 @@
+{
+  "task": "t631",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8df1a4a370cb127a6cf78ee224b8319bff7aef07",
+  "gate": "none needed; git diff 00717fa7 8df1a4a3 empty; all 11 commits a194e341..tip now Dunqing/Dunqing",
+  "summary": "Re-authored a194e341 and b1089fa7 (Claude/Claude) as Dunqing via commit-tree, keeping original dates/messages and other commits metadata; descendants rewritten. Force-pushed with lease 00717fa7 -> 8df1a4a3. Map: a194e341 -> 4d9d2cce; 80bf6e00 -> 13f89741; 8f6ccb05 -> 008d0224; cfd21304 -> 3349a41b; ebd53012 -> 48724c00; 3b756e67 -> d2bc6d24; 0ef0be36 -> e4ac748f; 131a8ea0 -> c03644fe; b1089fa7 -> 34675852; 69f1b305 -> 8fd5b5a5; 00717fa7 -> 8df1a4a3",
+  "gotchas": "Every commit after a194e341 has a new SHA; running workers (t627, t629) must rebase onto 8df1a4a3.",
+  "wip_branch": null
+}
