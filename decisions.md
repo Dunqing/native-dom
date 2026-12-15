@@ -843,3 +843,6 @@ The coordinator decided to start t657 (img load/error events) and t658 (backgrou
 
 ## 2026-12-15 ~14:40 UTC (the user): queue the Vitest require bug and the remaining realm failures
 The coordinator asked: "Do you want either of these queued?" offering (a) a separate session in the user's Vitest fork for the module.prototype.require bug, like t654 and t655, and (b) a native-dom task for the typed-array, toBe and EditorCanvas failures. The user answered: "go ahead". Added t659 (a) and t660 (b), both depends_on [] (t660 touches realm*.ts other than realm-pool.ts; docs/design/realm-mode.md overlaps t652, so it rebases).
+
+## 2026-12-15 ~14:52 UTC (the user): t658 background shorthand follows Chromium 158
+Question (t658, results/t658-a1.json): keep the Chromium 160 form of the specified `background` shorthand (from d4d8f1d75, initial components omitted) or switch back to Chromium 158's form (keep the components the source gave). The user answered: "back to chromium 158 now." Context: docs/design/architecture.md names Chromium 158 as the reference; d4d8f1d75 "Serialize background layers like Chromium 160" had no recorded reason; native-dom follows the Chromium Playwright ships, not Chromium main. The coordinator relayed this to the t658 worker, which carries out the 158 change in the same session; t658 is `running`.
