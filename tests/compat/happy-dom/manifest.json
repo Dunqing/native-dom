@@ -2442,11 +2442,6 @@
   ],
   "knownGaps": [
     {
-      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
-      "test": "HTMLElement [PropertySymbol.connectNode]() Copies all properties from the unknown element to the new instance.",
-      "reason": "Tests happy-dom's internal unknown-element upgrade through PropertySymbol.connectNode; not investigated."
-    },
-    {
       "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
       "test": "GlobalWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."

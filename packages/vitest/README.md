@@ -140,7 +140,7 @@ Outside browser mode, files using Vitest's built-in `node` environment, includin
 
 Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, run the file alone. Await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the affected test. An unresolved top-level await can keep that wait pending until the test times out.
 
-**Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. In a single Vitest 5.1 project the plugins cap Vitest's automatic choice at four. With multiple projects they leave Vitest's worker counts unchanged. If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
+**Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. When Vitest chooses the count itself, the plugins limit it to the smallest of one less than the CPUs, the machine's performance cores and what memory allows; an explicit count always wins (see [Worker count](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#worker-count)). If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
 
 **Memory.** The [pool checks memory](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#managed-forks) between files. A single worker restarts at 600 MiB RSS or 400 MiB of used heap. Parallel workers can borrow unused capacity from peers, up to 900 MiB RSS or 600 MiB heap. Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
 
