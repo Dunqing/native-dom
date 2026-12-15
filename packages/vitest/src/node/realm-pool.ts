@@ -202,24 +202,56 @@ function implicitWorkers(project: TestProject): boolean {
   if (provided === undefined) return config.maxWorkers == null && root.maxWorkers == null;
   if (!provided) return true;
   // An inline project sharing its declaring config's Vite server reads that
-  // config's resolved options as provided ones, so maxWorkers always is. It's
+  // config's resolved options as provided, so maxWorkers always is. It's
   // implicit if the root's is and no inline project sets one: a nested config
   // file's own count differs from the root's.
   return (
     project.sharedViteServer &&
     root.providedOptions?.maxWorkers === false &&
     config.maxWorkers === root.maxWorkers &&
-    !inlineWorkerCount(root.projects)
+    !inlineSets(root.projects, (test) => test.maxWorkers != null || test.fileParallelism === false)
   );
 }
 
-// Whether an inline project definition sets its own worker count.
-function inlineWorkerCount(projects: unknown): boolean {
+/**
+ * Whether Vitest chose this project's isolate, not the user. An inline project
+ * sharing the root's Vite server reads isolate as provided, like maxWorkers
+ * (see implicitWorkers()): it's implicit if the root's is and no inline
+ * project sets one. A project sharing a nested config file's server keeps
+ * Vitest's: that file's isolate can't be seen.
+ */
+function implicitIsolate(project: TestProject): boolean {
+  const provided = (project.config as ProvidedConfig).providedOptions?.isolate;
+  if (!provided) return true;
+  const root = project.vitest.config as ProvidedConfig;
+  return (
+    project.sharedViteServer &&
+    project.vite === project.vitest.vite &&
+    root.providedOptions?.isolate === false &&
+    !inlineSets(root.projects, (test) => test.isolate != null || test.browser?.isolate != null)
+  );
+}
+
+type InlineTest = {
+  maxWorkers?: unknown;
+  fileParallelism?: unknown;
+  isolate?: unknown;
+  browser?: { isolate?: unknown } | null;
+};
+
+// Whether any inline project definition may set an option, as `sets` checks
+// its test options. Those can't be matched to their resolved project. A
+// function or promise entry can't be read, so it counts as setting it.
+function inlineSets(projects: unknown, sets: (test: InlineTest) => boolean): boolean {
   if (!Array.isArray(projects)) return false;
   return projects.some((entry: unknown) => {
-    const test = (entry as { test?: { maxWorkers?: unknown; fileParallelism?: unknown } } | null)
-      ?.test;
-    return test != null && (test.maxWorkers != null || test.fileParallelism === false);
+    if (
+      typeof entry === "function" ||
+      typeof (entry as { then?: unknown } | null)?.then === "function"
+    )
+      return true;
+    const test = (entry as { test?: InlineTest } | null)?.test;
+    return test != null && sets(test);
   });
 }
 
@@ -236,7 +268,7 @@ export function configureRealmPool(project: TestProject): void {
   const { config, vitest } = project;
   const { providedOptions } = config as ProvidedConfig;
   if (!providedOptions) return;
-  if (!providedOptions.isolate) config.isolate = false;
+  if (implicitIsolate(project)) config.isolate = false;
   // Vitest requires projects in one sequence group to agree on maxWorkers, so
   // limit them together, and only when every one is a realmPool() project
   // whose count Vitest chose. Vitest browser-mode projects keep their own.

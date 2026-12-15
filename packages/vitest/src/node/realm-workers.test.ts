@@ -21,7 +21,10 @@ const { availableParallelism } = await vi.importActual<typeof import("node:os")>
 const vitestDefault = Math.max(availableParallelism() - 1, 1);
 const root = fileURLToPath(new URL("../../test/", import.meta.url));
 
-async function resolve(cli: object, test: Record<string, unknown>) {
+type Pick = (project: TestProject) => object;
+const workers: Pick = ({ name, config }) => ({ name, maxWorkers: config.maxWorkers });
+
+async function resolve(cli: object, test: Record<string, unknown>, pick: Pick = workers) {
   const run = await createVitest(
     "test",
     { root, config: false, watch: false, reporters: [], ...cli },
@@ -31,7 +34,7 @@ async function resolve(cli: object, test: Record<string, unknown>) {
     // Inline projects share the root's Vite server, which marks every option
     // as provided (see implicitWorkers).
     for (const project of run.projects) expect(project.sharedViteServer).toBe(!!test.projects);
-    return run.projects.map(({ name, config }) => ({ name, maxWorkers: config.maxWorkers }));
+    return run.projects.map(pick);
   } finally {
     await run.close();
   }
@@ -156,5 +159,73 @@ describe("realmPool() worker count", () => {
     expect(run([fake()], 7)).toEqual([undefined]);
     // A Vitest browser-mode project on realmPool() keeps its count, and its group's.
     expect(run([fake(), fake(undefined, 0, true)])).toEqual([undefined, undefined]);
+  });
+});
+
+describe("realmPool() isolate", () => {
+  const isolate: Pick = ({ name, config }) => ({ name, isolate: config.isolate });
+  const dom = { test: { name: "dom", environment: "native-dom" } };
+  const other = { test: { name: "other", environment: "native-dom" } };
+
+  test("reuses workers unless the project sets isolate", async () => {
+    expect(await resolve({}, { pool: realmPool() }, isolate)).toEqual([
+      { name: "", isolate: false }
+    ]);
+    expect(await resolve({}, { pool: realmPool(), isolate: true }, isolate)).toEqual([
+      { name: "", isolate: true }
+    ]);
+  });
+
+  // Vitest marks isolate as provided for every shared-server inline project.
+  test("reuses workers in inline projects sharing the root's Vite server", async () => {
+    expect(await resolve({}, { projects: [dom, other] }, isolate)).toEqual([
+      { name: "dom", isolate: false },
+      { name: "other", isolate: false }
+    ]);
+  });
+
+  test("keeps isolate from the command line, the root config or an inline project", async () => {
+    const isolated = [
+      { name: "dom", isolate: true },
+      { name: "other", isolate: true }
+    ];
+    expect(await resolve({ isolate: true }, { projects: [dom, other] }, isolate)).toEqual(isolated);
+    expect(await resolve({}, { isolate: true, projects: [dom, other] }, isolate)).toEqual(isolated);
+    // An inline project's isolate can't be matched to its resolved project, so
+    // every shared-server project keeps Vitest's.
+    const own = { test: { ...other.test, isolate: true } };
+    expect(await resolve({}, { projects: [dom, own] }, isolate)).toEqual(isolated);
+    // Nor can a function entry's.
+    const fn = () => ({ test: { ...other.test } });
+    expect(await resolve({}, { projects: [dom, fn] }, isolate)).toEqual(isolated);
+  });
+
+  // A project sharing a nested config file's server reads that file's
+  // resolved isolate, which can't be told apart from one the file sets.
+  test("keeps isolate in projects sharing a nested config file's server", () => {
+    const rootServer = {};
+    const fake = (vite: object) =>
+      ({
+        name: "nested",
+        sharedViteServer: true,
+        vite,
+        vitest: {
+          vite: rootServer,
+          projects: [],
+          config: { watch: false, projects: ["nested"], providedOptions: { isolate: false } }
+        },
+        config: {
+          pool: "threads",
+          isolate: true,
+          sequence: { groupOrder: 0 },
+          providedOptions: { isolate: true, maxWorkers: true }
+        }
+      }) as unknown as TestProject;
+    const nested = fake({});
+    configureRealmPool(nested);
+    expect(nested.config.isolate).toBe(true);
+    const shared = fake(rootServer);
+    configureRealmPool(shared);
+    expect(shared.config.isolate).toBe(false);
   });
 });
