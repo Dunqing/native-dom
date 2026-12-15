@@ -139,7 +139,7 @@ The CI workflows (`ci.yml` and `codspeed.yml`) are switched off for now, so tier
 | ---- | -------------------------- | --------------------------------------- | ------------------------------------ |
 | 1    | every push to `main`       | `ci.yml` (`screen` job), `codspeed.yml` | a counter CHANGED past the threshold |
 | 2    | nightly                    | `setup-budget.yml`, in this repository  | nothing; alerts                      |
-| 2    | nightly                    | monitor-native-dom                      | nothing; alerts                      |
+| 2    | daily, 04:00 SGT           | monitor-native-dom                      | nothing; alerts                      |
 | 3    | weekly or before a release | a quiet machine, by hand                | nothing; recalibrates the budgets    |
 
 ### Tier 1: the measurement screen

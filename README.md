@@ -103,6 +103,8 @@ Both Vitest plugins default to [`realmPool()`](docs/getting-started.md#realm-mod
 
 In the [Node 26 benchmarks](docs/benchmarks.md#node-mode-real-world-suites) at `eba6ce61c`, happy-dom took 1.15-1.54× as long as native-dom and jsdom took 1.11-2.39× as long with the same worker settings. Only 21 of 42 comparisons had complete, passing runs on matching workloads.
 
+The [benchmark dashboard](https://monitor-native-dom.void.app/) shows every run of [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), which times native-dom's `main` against happy-dom, jsdom and Chromium every day.
+
 Switching native-dom to `realmPool()` reduced median wall time in 10 of 11 Vitest suites and raised peak memory in 10.
 
 [Preact's browser tests](docs/benchmarks.md#browser-mode-vs-chromium) show the trade-off. At `198161fc4`, the same 1,486 tests took 9.84 s in Chromium, 14.08 s on native-dom with isolated threads and 7.78 s with managed forks. Peak memory was 1,067 MB, 658 MB and 1,198 MB respectively.
@@ -123,7 +125,7 @@ The [TypeScript runtime](packages/runtime/README.md) exposes the DOM and handles
 
 - [Getting started](docs/getting-started.md) · [Options and environment variables](docs/options.md) · [Migration guide](docs/migration.md)
 - [Vitest](packages/vitest/README.md) · [Vitest environment alias](packages/vitest-environment/README.md) · [Jest](packages/jest-environment/README.md) · [Standalone runtime](packages/runtime/README.md)
-- [Compatibility](docs/compatibility.md) · [Benchmarks](docs/benchmarks.md) · [Performance tuning](docs/diagnostics.md#performance-tuning) · [Diagnosing performance and memory regressions](docs/diagnostics.md)
+- [Compatibility](docs/compatibility.md) · [Benchmarks](docs/benchmarks.md) · [Benchmark dashboard](https://monitor-native-dom.void.app/) · [Performance tuning](docs/diagnostics.md#performance-tuning) · [Diagnosing performance and memory regressions](docs/diagnostics.md)
 - [Design](docs/design/README.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 - [Setup and migration for coding agents](docs/agents.md) · [llms.txt](llms.txt)
 
