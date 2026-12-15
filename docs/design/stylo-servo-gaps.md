@@ -77,6 +77,7 @@ Limits:
 ## Selectors
 
 - `:host-context()` is not parsed by the `selectors` crate, so rules that use it are dropped.
+- Chromium's `:-webkit-autofill` parses through a [local patch](../../vendor/stylo-0.25.0/servo/selector_parser.rs) (the Servo build had only `:autofill`), as its own pseudo-class so it serializes as written. Like `:autofill`, it never matches. Without it, rules using it were dropped and `CSS.supports("selector(:-webkit-autofill)")` was false, which Vuetify reads to recognize autofill.
 - `:has()` inside `:host()` is rejected as in Chromium 158: the Chromium profile drops such rules and rejects them in `insertRule()` and `selectorText` (`profile/chromium.rs`). `CSS.supports("selector(:host(:has(a)))")` and `@supports selector()` still answer true.
 - `:dir()` is Gecko-only in Stylo's parser, so stylesheet text carries each `:dir(<ident>)` as `:state(--_nd-dir-<ident>)`, matched by the element's directionality (`stylo/dom.rs`, `stylo/dir.rs`). It matches and serializes as in Chromium 158. Gaps:
   - A text or value change under a `dir=auto` element doesn't restyle what `:dir()` matched there.

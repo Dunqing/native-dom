@@ -372,6 +372,8 @@ pub enum NonTSPseudoClass {
     Active,
     AnyLink,
     Autofill,
+    /// Chromium's `:-webkit-autofill`, which it keeps beside `:autofill` (native-dom patch).
+    WebkitAutofill,
     Checked,
     /// The :state` pseudo-class.
     CustomState(CustomState),
@@ -446,6 +448,7 @@ impl ToCss for NonTSPseudoClass {
             Self::Active => ":active",
             Self::AnyLink => ":any-link",
             Self::Autofill => ":autofill",
+            Self::WebkitAutofill => ":-webkit-autofill",
             Self::Checked => ":checked",
             Self::CustomState(ref state) => {
                 dest.write_str(":state(")?;
@@ -497,7 +500,7 @@ impl NonTSPseudoClass {
         match *self {
             Self::Active => ElementState::ACTIVE,
             Self::AnyLink => ElementState::VISITED_OR_UNVISITED,
-            Self::Autofill => ElementState::AUTOFILL,
+            Self::Autofill | Self::WebkitAutofill => ElementState::AUTOFILL,
             Self::Checked => ElementState::CHECKED,
             Self::Default => ElementState::DEFAULT,
             Self::Defined => ElementState::DEFINED,
@@ -622,6 +625,7 @@ impl<'a, 'i> ::selectors::Parser<'i> for SelectorParser<'a> {
             "active" => NonTSPseudoClass::Active,
             "any-link" => NonTSPseudoClass::AnyLink,
             "autofill" => NonTSPseudoClass::Autofill,
+            "-webkit-autofill" => NonTSPseudoClass::WebkitAutofill,
             "checked" => NonTSPseudoClass::Checked,
             "default" => NonTSPseudoClass::Default,
             "defined" => NonTSPseudoClass::Defined,
