@@ -1,0 +1,172 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "element-web": {
+      "dir": "element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "element-web": {
+      "excludedFiles": 0,
+      "nativeDom": 128,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 1
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "element-web",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 476128.071598,
+      "peakPssMB": 1800.9,
+      "peakProcessPssMB": 1746,
+      "anonHugePagesAtPeakPssMB": 30,
+      "pssSamples": 950,
+      "tests": {
+        "passed": 8323,
+        "failed": 1,
+        "skipped": 151,
+        "todo": 0,
+        "total": 8475
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 473910,
+      "transformMs": 124845.24990899193,
+      "setupMs": 343587.3504190037,
+      "importMs": 566107.5138980045,
+      "testsMs": 225896.89225999973,
+      "environmentMs": 50134.65678100014,
+      "nativeDomSetupCount": 697,
+      "nativeDomSetupMs": 4608.997475000173,
+      "nativeDomPopulateGlobalMs": 1393.809220999987,
+      "nativeDomCreateWindowMs": 2323.4027680005966,
+      "nativeDomHostCompatMs": 166.84684900040133,
+      "outputTail": "stderr | src/utils/Image.test.ts > Image > blobIsAnimated > Animated PNG\nImageDecoder not supported or failed to decode image ReferenceError: ImageDecoder is not defined\n    at blobIsAnimated (/tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.ts:60:25)\n    at async /tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.test.ts:95:20\n    at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20\n\nstderr | src/utils/Image.test.ts > Image > blobIsAnimated > Static PNG\nImageDecoder not supported or failed to decode image ReferenceError: ImageDecoder is not defined\n    at blobIsAnimated (/tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.ts:60:25)\n    at async /tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.test.ts:102:20\n    at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20\n\nstderr | src/utils/Image.test.ts > Image > blobIsAnimated > Static PNG\nImageDecoder not supported or failed to decode image ReferenceError: ImageDecoder is not defined\n    at blobIsAnimated (/tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.ts:60:25)\n    at async /tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.test.ts:103:20\n    at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20\n\nstderr | src/utils/Image.test.ts > Image > blobIsAnimated > PNG which cannot be parsed\nImageDecoder not supported or failed to decode image ReferenceError: ImageDecoder is not defined\n    at blobIsAnimated (/tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.ts:60:25)\n    at async /tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.test.ts:108:20\n    at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20\n\nstderr | src/utils/Image.test.ts > Image > blobIsAnimated > PNG which cannot be parsed\nImageDecoder not supported or failed to decode image ReferenceError: ImageDecoder is not defined\n    at blobIsAnimated (/tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.ts:60:25)\n    at async /tmp/native-dom-realworld/element-web/apps/web/src/utils/Image.test.ts:109:20\n    at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20\n\nstderr | src/utils/AutoDiscoveryUtils.test.ts > AutoDiscoveryUtils > authComponentStateForError > should return expected error for the registration page\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/viewmodels/room/timeline/event-tile/MKeyVerificationRequestViewModel.test.tsx > MKeyVerificationRequestViewModel > updates only timestamp when the timestamp changes\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should fall back to camelCase keys when needed\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should only log camelCase warning once per key\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should only log camelCase warning once per key, even with different instances\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\nstderr | src/vector/platform/PWAPlatform.test.ts > PWAPlatform > setNotificationCount > should handle Navigator::setAppBadge rejecting gracefully\nFailed to update PWA app badge Error: \n    at /tmp/native-dom-realworld/element-web/apps/web/src/vector/platform/PWAPlatform.test.ts:51:63\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |unit| src/vector/platform/WebPlatform.test.ts > WebPlatform > should re-render favicon when setting error status\nTypeError: Cannot read properties of undefined (reading 'includes')\n ❯ <instance_members_initializer> src/favicon.ts:231:54\n    229|     private readonly browser = {\n    230|         ff: typeof window.InstallTrigger !== \"undefined\",\n    231|         opera: !!window.opera || navigator.userAgent.includes(\"Opera\"),\n       |                                                      ^\n    232|     };\n    233|\n ❯ new Favicon src/favicon.ts:242:9\n ❯ get favicon src/BasePlatform.ts:501:25\n ❯ src/vector/platform/WebPlatform.test.ts:315:39\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [
+        "src/vector/platform/WebPlatform.test.ts > WebPlatform > should re-render favicon when setting error status"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/element-web-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "element-web\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 476128.071598,
+        "p95": 476128.071598,
+        "min": 476128.071598,
+        "max": 476128.071598
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1800.9,
+        "p95": 1800.9,
+        "min": 1800.9,
+        "max": 1800.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1746,
+        "p95": 1746,
+        "min": 1746,
+        "max": 1746
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 473910,
+        "p95": 473910,
+        "min": 473910,
+        "max": 473910
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 50134.65678100014,
+        "p95": 50134.65678100014,
+        "min": 50134.65678100014,
+        "max": 50134.65678100014
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 124845.24990899193,
+        "p95": 124845.24990899193,
+        "min": 124845.24990899193,
+        "max": 124845.24990899193
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 343587.3504190037,
+        "p95": 343587.3504190037,
+        "min": 343587.3504190037,
+        "max": 343587.3504190037
+      },
+      "importMs": {
+        "count": 1,
+        "median": 566107.5138980045,
+        "p95": 566107.5138980045,
+        "min": 566107.5138980045,
+        "max": 566107.5138980045
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 225896.89225999973,
+        "p95": 225896.89225999973,
+        "min": 225896.89225999973,
+        "max": 225896.89225999973
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 697,
+        "p95": 697,
+        "min": 697,
+        "max": 697
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 4608.997475000173,
+        "p95": 4608.997475000173,
+        "min": 4608.997475000173,
+        "max": 4608.997475000173
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 1393.809220999987,
+        "p95": 1393.809220999987,
+        "min": 1393.809220999987,
+        "max": 1393.809220999987
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 2323.4027680005966,
+        "p95": 2323.4027680005966,
+        "min": 2323.4027680005966,
+        "max": 2323.4027680005966
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 166.84684900040133,
+        "p95": 166.84684900040133,
+        "min": 166.84684900040133,
+        "max": 166.84684900040133
+      }
+    }
+  }
+}

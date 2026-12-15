@@ -1,0 +1,184 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "element-web": {
+      "dir": "element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "element-web": {
+      "excludedFiles": 0,
+      "nativeDom": 128,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 1
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "element-web",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 499264.73558100004,
+      "peakPssMB": 1693.9,
+      "peakProcessPssMB": 1639,
+      "anonHugePagesAtPeakPssMB": 18,
+      "pssSamples": 996,
+      "tests": {
+        "passed": 8313,
+        "failed": 11,
+        "skipped": 151,
+        "todo": 0,
+        "total": 8475
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 497010,
+      "transformMs": 132580.4145189872,
+      "setupMs": 366843.199798,
+      "importMs": 602778.2441800128,
+      "testsMs": 239442.99584800063,
+      "environmentMs": 32177.730767999623,
+      "nativeDomSetupCount": 697,
+      "nativeDomSetupMs": 4890.460641000814,
+      "nativeDomPopulateGlobalMs": 1511.9662570002224,
+      "nativeDomCreateWindowMs": 2459.7754960001107,
+      "nativeDomHostCompatMs": 127.15317599992704,
+      "outputTail": "    229|     private readonly browser = {\n    230|         ff: typeof window.InstallTrigger !== \"undefined\",\n    231|         opera: !!window.opera || navigator.userAgent.includes(\"Opera\"),\n       |                                                      ^\n    232|     };\n    233|\n ❯ new Favicon src/favicon.ts:242:9\n ❯ get favicon src/BasePlatform.ts:501:25\n ❯ src/vector/platform/WebPlatform.test.ts:315:39\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯\n\n FAIL  |unit| src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at -16px if given no previous position\nAssertionError: expected '-24px' to be '-16px' // Object.is equality\n\nExpected: \"-16px\"\nReceived: \"-24px\"\n\n ❯ src/components/views/rooms/ReadReceiptMarker.test.tsx:26:60\n     24|         render(<ReadReceiptMarker fallbackUserId=\"bob\" offset={0} />);\n     25|\n     26|         expect(screen.getByTestId(\"avatar-img\").style.top).toBe(\"-16px…\n       |                                                            ^\n     27|     });\n     28|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯\n\n FAIL  |unit| src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at previous top if given\nAssertionError: expected '92px' to be '100px' // Object.is equality\n\nExpected: \"100px\"\nReceived: \"92px\"\n\n ❯ src/components/views/rooms/ReadReceiptMarker.test.tsx:32:60\n     30|         render(<ReadReceiptMarker fallbackUserId=\"bob\" offset={0} read…\n     31|\n     32|         expect(screen.getByTestId(\"avatar-img\").style.top).toBe(\"100px…\n       |                                                            ^\n     33|     });\n     34|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯\n\n FAIL  |unit| src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should apply new styles after mounted to animate\nAssertionError: expected '92px' to be '100px' // Object.is equality\n\nExpected: \"100px\"\nReceived: \"92px\"\n\n ❯ src/components/views/rooms/ReadReceiptMarker.test.tsx:39:60\n     37|\n     38|         render(<ReadReceiptMarker fallbackUserId=\"bob\" offset={0} read…\n     39|         expect(screen.getByTestId(\"avatar-img\").style.top).toBe(\"100px…\n       |                                                            ^\n     40|\n     41|         vi.runAllTimers();\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯\n\n FAIL  |unit| src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should update readReceiptPosition when unmounted\nAssertionError: expected 8 to be +0 // Object.is equality\n\n- Expected\n+ Received\n\n- 0\n+ 8\n\n ❯ src/components/views/rooms/ReadReceiptMarker.test.tsx:54:25\n     52|         unmount();\n     53|\n     54|         expect(pos.top).toBe(0);\n       |                         ^\n     55|     });\n     56|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/emojipicker/EmojiPickerWithRecents.test.tsx > EmojiPickerWithRecents > resolves keyboard actions using the app's keybindings",
+        "src/components/structures/GenericDropdownMenu.test.tsx > GenericDropdownMenu > should render check icon for checked option",
+        "src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > renders",
+        "src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should join subspace when joining nested room",
+        "src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should take user to view room for unjoined knockable rooms",
+        "src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should allow admins to toggle checkbox on children",
+        "src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at -16px if given no previous position",
+        "src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at previous top if given",
+        "src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should apply new styles after mounted to animate",
+        "src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should update readReceiptPosition when unmounted"
+      ],
+      "acceptedFailures": [
+        "src/vector/platform/WebPlatform.test.ts > WebPlatform > should re-render favicon when setting error status"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/element-web-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "element-web\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 499264.73558100004,
+        "p95": 499264.73558100004,
+        "min": 499264.73558100004,
+        "max": 499264.73558100004
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1693.9,
+        "p95": 1693.9,
+        "min": 1693.9,
+        "max": 1693.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1639,
+        "p95": 1639,
+        "min": 1639,
+        "max": 1639
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 497010,
+        "p95": 497010,
+        "min": 497010,
+        "max": 497010
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 32177.730767999623,
+        "p95": 32177.730767999623,
+        "min": 32177.730767999623,
+        "max": 32177.730767999623
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 132580.4145189872,
+        "p95": 132580.4145189872,
+        "min": 132580.4145189872,
+        "max": 132580.4145189872
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 366843.199798,
+        "p95": 366843.199798,
+        "min": 366843.199798,
+        "max": 366843.199798
+      },
+      "importMs": {
+        "count": 1,
+        "median": 602778.2441800128,
+        "p95": 602778.2441800128,
+        "min": 602778.2441800128,
+        "max": 602778.2441800128
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 239442.99584800063,
+        "p95": 239442.99584800063,
+        "min": 239442.99584800063,
+        "max": 239442.99584800063
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 697,
+        "p95": 697,
+        "min": 697,
+        "max": 697
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 4890.460641000814,
+        "p95": 4890.460641000814,
+        "min": 4890.460641000814,
+        "max": 4890.460641000814
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 1511.9662570002224,
+        "p95": 1511.9662570002224,
+        "min": 1511.9662570002224,
+        "max": 1511.9662570002224
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 2459.7754960001107,
+        "p95": 2459.7754960001107,
+        "min": 2459.7754960001107,
+        "max": 2459.7754960001107
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 127.15317599992704,
+        "p95": 127.15317599992704,
+        "min": 127.15317599992704,
+        "max": 127.15317599992704
+      }
+    }
+  }
+}
