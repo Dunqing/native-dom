@@ -1,0 +1,402 @@
+| suite | layout off: passed/failed/total | layout on: passed/failed/total | known-failure tests off-only / on-only (skipped) | wall s off → on (median) | CPU s off → on (median) | Δwall | ΔCPU |
+|---|---|---|---|---|---|---|---|
+| tanstack-lit-query | 307/0/308 | 307/0/308 | 0 / 0 | 3.9 → 4.6 | 9.7 → 11.1 | +19.4% | +14.9% |
+| svelte | 8661/0/8805 | 8661/0/8805 | 0 / 0 | 37.1 → 39.7 | 92.0 → 98.3 | +6.8% | +6.9% |
+| radix-ui | 1188/0/1204 | 1189/0/1204 | 1 / 0 | 15.1 → 15.4 | 42.6 → 44.3 | +2.0% | +3.9% |
+| react-hook-form | 2005/0/2012 | 2005/0/2012 | 0 / 0 | 10.7 → 10.0 | 28.4 → 27.1 | -6.4% | -4.8% |
+| vueuse | 925/0/932 | 925/0/932 | 0 / 0 | 22.3 → 22.5 | 64.3 → 64.6 | +0.8% | +0.5% |
+| reka-ui-core | 7074/0/7169 | 7027/2/7169 (exit 1,1) | 0 / 39 | 133.5 → 145.8 | 342.2 → 388.5 | +9.2% | +13.5% |
+| nuxt-ui | 3338/3/4498 | 3337/3/4498 | 0 / 1 | 67.8 → 69.1 | 219.4 → 223.9 | +1.9% | +2.0% |
+| element-plus | 2444/1/2611 | 2423/1/2611 | 0 / 40 | 49.6 → 51.5 | 166.8 → 173.1 | +3.7% | +3.8% |
+| tiptap | 2607/0/2619 | 2607/0/2619 | 0 / 0 | 31.6 → 31.0 | 97.4 → 96.1 | -1.9% | -1.3% |
+| lexical | 11547/0/11833 | 11521/26/11833 (exit 1,1) | 0 / 0 | 129.4 → 131.6 | 416.9 → 422.9 | +1.6% | +1.4% |
+| ariakit | 2157/20/2261 (exit 1,1) | 2156/20/2261 (exit 1,1) | 0 / 1 | 548.9 → 542.4 | 802.4 → 776.2 | -1.2% | -3.3% |
+| tldraw-editor | 1185/0/1289 | 1185/0/1289 | 0 / 0 | 11.0 → 10.9 | 33.7 → 33.5 | -0.8% | -0.4% |
+| tldraw-ui | 395/0/396 | 389/1/396 (exit 1,1) | 0 / 4 | 36.9 → 37.1 | 119.1 → 120.1 | +0.6% | +0.8% |
+| mantine | 14839/0/17275 | 14570/269/17275 (exit 1,1) | 0 / 0 | 102.3 → 107.0 | 329.1 → 344.0 | +4.5% | +4.5% |
+| mui-material | 5353/0/6264 | 6072/0/6264 | 722 / 3 | 63.6 → 71.2 | 199.8 → 222.1 | +12.0% | +11.2% |
+| chatwoot | 5568/2/5660 | 5559/11/5660 (exit 1,1) | 0 / 0 | 107.6 → 109.0 | 356.2 → 360.7 | +1.2% | +1.3% |
+| directus | 118865/0/118901 | 118863/2/118901 (exit 1,1) | 0 / 0 | 162.0 → 164.1 | 535.0 → 546.3 | +1.3% | +2.1% |
+| element-web | 8323/1/8475 | 8313/11/8475 (exit 1,1) | 0 / 0 | 481.5 → 488.6 | 1549.3 → 1570.5 | +1.5% | +1.4% |
+| n8n | 27655/1/27845 (exit 1) | 27651/12/27845 (exit 1) | 7 / 0 | 1711.3 → 1670.0 | 5413.4 → 5304.6 | -2.4% | -2.0% |
+| mattermost | 18541/2/18605 | 18536/7/18605 (exit 1) | 0 / 0 | 467.9 → 460.0 | 1469.1 → 1448.1 | -1.7% | -1.4% |
+
+## reka-ui-core
+new with layout on (2):
+  - src/agent/adapters.test.ts > native fields > reads and sets inputs, checkboxes, selects and radios through their events
+  - src/agent/review.test.ts > selection > an option in a disabled optgroup can't be picked
+fail only with layout off (0):
+fail both (0):
+## lexical
+new with layout on (26):
+  - packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > a click on a check list item still goes through toggleChecked()
+  - packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item
+  - packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx > task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item
+  - packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > pointerup followed by a synthesized click does not double-toggle
+  - packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid taps on two different items toggle both within the dedup window
+  - packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)
+  - packages/lexical-list/src/__tests__/unit/checkList.test.tsx > CheckListExtension mobile tap toggle > touch pointerup over the marker area toggles the item
+  - packages/lexical-react/src/__tests__/unit/LexicalTypeaheadMenuPlugin.test.tsx > LexicalTypeaheadMenuPlugin > onClose > calls onClose when the menu hides because its trigger scrolled out of view
+  - packages/lexical/src/__tests__/unit/LexicalSelectionResolveLeafPosition.test.ts > Selection resolution for leaf nodes (resolveLeafPosition) > wrap pattern via DOMRenderExtension override > a caret just before the wrapped line break is scrolled into view by the inner <br>, not the wrapper
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > does not scroll the ancestors of the root sideways
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > ignores a rect above the editor and an empty rect
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > keeps the caret out of the scroll-padding when it does not fit at scrollLeft 0
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals a caret above or below a scroller sideways too
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals a caret below and right of a root that scrolls both ways
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals the caret in a zoomed or scaled scroll container
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > reveals the inline start of a rect wider than the view
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > rounds the scroll position toward the caret
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls nested scroll containers from the caret outward
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls right to left containers with negative scrollLeft
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls the editor root itself sideways
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > scrolls to reveal a caret past the right edge
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in horizontal scroll containers > still scrolls the window vertically, and only vertically
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > ignores scroll-padding on an element that does not scroll
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the bottom
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded in vertical scroll containers > keeps the caret out of the scroll-padding at the top
+  - packages/lexical/src/__tests__/unit/LexicalUtils.test.ts > LexicalUtils tests > scrollIntoViewIfNeeded respects scroll-padding on document element
+fail only with layout off (0):
+fail both (0):
+## ariakit
+new with layout on (0):
+fail only with layout off (0):
+fail both (3):
+  - app/src/sandbox/combobox-group-basic/test.ts > extends the inline completion with Shift+ArrowLeft before replacement
+  - packages/ariakit-test/src/press.test.ts > press ArrowLeft after a no-op ArrowRight extends a selection without a direction
+  - packages/ariakit-test/src/press.test.ts > press ArrowLeft extends a selection without a direction
+## tldraw-ui
+new with layout on (1):
+  - src/test/ui/actionGate.test.tsx > every action gates itself > blocks every action an override disables
+fail only with layout off (0):
+fail both (0):
+## mantine
+new with layout on (269):
+  - packages/@mantine/carousel/src/Carousel.test.tsx > @mantine/carousel/Carousel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/carousel/src/CarouselSlide/CarouselSlide.test.tsx > @mantine/carousel/CarouselSlide > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/AreaChart/AreaChart.test.tsx > @mantine/charts/AreaChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/BarChart/BarChart.test.tsx > @mantine/charts/BarChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/BarsList/BarsList.test.tsx > @mantine/charts/BarsList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/BubbleChart/BubbleChart.test.tsx > @mantine/charts/BubbleChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/BulletChart/BulletChart.test.tsx > @mantine/charts/BulletChart > clamps the value bar within the track
+  - packages/@mantine/charts/src/CandlestickChart/CandlestickChart.test.tsx > @mantine/charts/CandlestickChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/ChartLegend/ChartLegend.test.tsx > @mantine/charts/ChartLegend > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/CompositeChart/CompositeChart.test.tsx > @mantine/charts/CompositeChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/DonutChart/DonutChart.test.tsx > @mantine/charts/DonutChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/FunnelChart/FunnelChart.test.tsx > @mantine/charts/FunnelChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/GaugeChart/GaugeChart.test.tsx > @mantine/charts/GaugeChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/Heatmap/Heatmap.test.tsx > @mantine/core/Heatmap > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/LineChart/LineChart.test.tsx > @mantine/charts/LineChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/MatrixChart/MatrixChart.test.tsx > @mantine/charts/MatrixChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/PieChart/PieChart.test.tsx > @mantine/charts/PieChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/RadarChart/RadarChart.test.tsx > @mantine/charts/RadarChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/RadialBarChart/RadialBarChart.test.tsx > @mantine/core/RadialBarChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/SankeyChart/SankeyChart.test.tsx > @mantine/charts/SankeyChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/ScatterChart/ScatterChart.test.tsx > @mantine/charts/ScatterChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/Sparkline/Sparkline.test.tsx > @mantine/core/Sparkline > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/SunburstChart/SunburstChart.test.tsx > @mantine/charts/SunburstChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/charts/src/WaffleChart/WaffleChart.test.tsx > @mantine/charts/WaffleChart > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/code-highlight/src/CodeHighlight/CodeHighlight.test.tsx > @mantine/code-highlight/CodeHighlight > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/code-highlight/src/CodeHighlightTabs/CodeHighlightTabs.test.tsx > @mantine/code-highlight/CodeHighlightTabs > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/code-highlight/src/Diff/Diff.test.tsx > @mantine/code-highlight/Diff > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Accordion/Accordion.test.tsx > @mantine/core/Accordion > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Accordion/AccordionControl/AccordionControl.test.tsx > @mantine/core/AccordionControl > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Accordion/AccordionItem/AccordionItem.test.tsx > @mantine/core/AccordionItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ActionBar/ActionBar.test.tsx > @mantine/core/ActionBar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ActionIcon/ActionIcon.test.tsx > @mantine/core/ActionIcon > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ActionIcon/ActionIconGroup/ActionIconGroup.test.tsx > @mantine/core/ActionIconGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ActionIcon/ActionIconGroupSection/ActionIconGroupSection.test.tsx > @mantine/core/ActionIconGroupSection > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Affix/Affix.test.tsx > @mantine/core/Affix > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Alert/Alert.test.tsx > @mantine/core/Alert > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AngleSlider/AngleSlider.test.tsx > @mantine/core/AngleSlider > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShell.test.tsx > @mantine/core/AppShell > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellAside/AppShellAside.test.tsx > @mantine/core/AppShellAside > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellFooter/AppShellFooter.test.tsx > @mantine/core/AppShellFooter > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellHeader/AppShellHeader.test.tsx > @mantine/core/AppShellHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellMain/AppShellMain.test.tsx > @mantine/core/AppShellMain > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellNavbar/AppShellNavbar.test.tsx > @mantine/core/AppShellNavbar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AppShell/AppShellSection/AppShellSection.test.tsx > @mantine/core/AppShellSection > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/AspectRatio/AspectRatio.test.tsx > @mantine/core/AspectRatio > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Avatar/Avatar.test.tsx > @mantine/core/Avatar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Avatar/AvatarGroup/AvatarGroup.test.tsx > @mantine/core/AvatarGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/BackgroundImage/BackgroundImage.test.tsx > @mantine/core/BackgroundImage > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Badge/Badge.test.tsx > @mantine/core/Badge > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Blockquote/Blockquote.test.tsx > @mantine/core/Blockquote > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Breadcrumbs/Breadcrumbs.test.tsx > @mantine/core/Breadcrumbs > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Burger/Burger.test.tsx > @mantine/core/Burger > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Button/Button.test.tsx > @mantine/core/Button > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Button/ButtonGroup/ButtonGroup.test.tsx > @mantine/core/ButtonGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Button/ButtonGroupSection/ButtonGroupSection.test.tsx > @mantine/core/ButtonGroupSection > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Card/Card.test.tsx > @mantine/core/Card > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Card/CardSection/CardSection.test.tsx > @mantine/core/CardSection > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Center/Center.test.tsx > @mantine/core/Center > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Checkbox/Checkbox.test.tsx > @mantine/core/Checkbox > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Checkbox/CheckboxCard/CheckboxCard.test.tsx > @mantine/core/CheckboxCard > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Checkbox/CheckboxGroup/CheckboxGroup.test.tsx > @mantine/core/CheckboxGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Checkbox/CheckboxIndicator/CheckboxIndicator.test.tsx > @mantine/core/CheckboxIndicator > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Chip/Chip.test.tsx > @mantine/core/Chip > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/CloseButton/CloseButton.test.tsx > @mantine/core/CloseButton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/CloseButton/CloseButton.test.tsx > @mantine/core/CloseIcon > sets width and height to size prop
+  - packages/@mantine/core/src/components/Collapse/Collapse.test.tsx > @mantine/core/Collapse > expands content that was expanded while hidden by Activity
+  - packages/@mantine/core/src/components/Collapse/Collapse.test.tsx > @mantine/core/Collapse > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ColorPicker/ColorPicker.test.tsx > @mantine/core/ColorPicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ColorSwatch/ColorSwatch.test.tsx > @mantine/core/ColorSwatch > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxChevron/ComboboxChevron.test.tsx > @mantine/core/ComboboxChevron > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxEmpty/ComboboxEmpty.test.tsx > @mantine/core/ComboboxEmpty > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxFooter/ComboboxFooter.test.tsx > @mantine/core/ComboboxFooter > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxGroup/ComboboxGroup.test.tsx > @mantine/core/ComboboxGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxHeader/ComboboxHeader.test.tsx > @mantine/core/ComboboxHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxOption/ComboboxOption.test.tsx > @mantine/core/ComboboxOption > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxOptions/ComboboxOptions.test.tsx > @mantine/core/ComboboxOptions > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Combobox/ComboboxSearch/ComboboxSearch.test.tsx > @mantine/core/ComboboxSearch > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Container/Container.test.tsx > @mantine/core/Container > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/DataList/DataList.test.tsx > @mantine/core/DataList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/DataList/DataListItem/DataListItem.test.tsx > @mantine/core/DataListItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/DataList/DataListItemLabel/DataListItemLabel.test.tsx > @mantine/core/DataListItemLabel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/DataList/DataListItemValue/DataListItemValue.test.tsx > @mantine/core/DataListItemValue > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Dialog/Dialog.test.tsx > @mantine/core/Dialog > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Divider/Divider.test.tsx > @mantine/core/Divider > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/Drawer > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerBody > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerCloseButton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerContent > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerOverlay > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerRoot > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Drawer/Drawer.test.tsx > @mantine/core/DrawerTitle > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/EmptyState/EmptyState.test.tsx > @mantine/core/EmptyState > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Fieldset/Fieldset.test.tsx > @mantine/core/Fieldset > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/FileInput/FileInput.test.tsx > @mantine/core/FileInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Flex/Flex.test.tsx > @mantine/core/Flex > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Grid/Grid.test.tsx > @mantine/core/Grid > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Grid/GridCol/GridCol.test.tsx > @mantine/core/GridCol > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Group/Group.test.tsx > @mantine/core/Group > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Highlight/Highlight.test.tsx > @mantine/core/Highlight > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Image/Image.test.tsx > @mantine/core/Image > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Indicator/Indicator.test.tsx > @mantine/core/Indicator > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Input/Input.test.tsx > @mantine/core/Input > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Input/InputClearButton/InputClearButton.test.tsx > @mantine/core/InputClearButton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Input/InputDescription/InputDescription.test.tsx > @mantine/core/InputDescription > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Input/InputError/InputError.test.tsx > @mantine/core/InputError > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Input/InputWrapper/InputWrapper.test.tsx > @mantine/core/InputWrapper > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/InputBase/InputBase.test.tsx > @mantine/core/InputBase > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/JsonInput/JsonInput.test.tsx > @mantine/core/JsonInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/List/List.test.tsx > @mantine/core/List > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/List/ListItem/ListItem.test.tsx > @mantine/core/ListItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/LoadingOverlay/LoadingOverlay.test.tsx > @mantine/core/LoadingOverlay > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Marquee/Marquee.test.tsx > @mantine/core/Marquee > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/MaskInput/MaskInput.test.tsx > @mantine/core/MaskInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuDivider/MenuDivider.test.tsx > @mantine/core/MenuDivider > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuDropdown/MenuDropdown.test.tsx > @mantine/core/MenuDropdown > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuItem/MenuItem.test.tsx > @mantine/core/MenuItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuLabel/MenuLabel.test.tsx > @mantine/core/MenuLabel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuSubDropdown/MenuSubDropdown.test.tsx > @mantine/core/MenuSubDropdown > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Menu/MenuSubItem/MenuSubItem.test.tsx > @mantine/core/MenuSubItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/Modal > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalBody > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalCloseButton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalContent > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalOverlay > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalRoot > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Modal/Modal.test.tsx > @mantine/core/ModalTitle > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/NativeSelect/NativeSelect.test.tsx > @mantine/core/NativeSelect > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/NavLink/NavLink.test.tsx > @mantine/core/NavLink > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Notification/Notification.test.tsx > @mantine/core/Notification > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/NumberInput/NumberInput.test.tsx > @mantine/core/NumberInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/OverflowList/OverflowList.test.tsx > @mantine/core/OverflowList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Overlay/Overlay.test.tsx > @mantine/core/Overlay > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Pagination/Pagination.test.tsx > @mantine/core/Pagination > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Pagination/PaginationControl/PaginationControl.test.tsx > @mantine/core/PaginationControl > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Pagination/PaginationDots/PaginationDots.test.tsx > @mantine/core/PaginationDots > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Pagination/PaginationRoot/PaginationRoot.test.tsx > @mantine/core/PaginationRoot > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Paper/Paper.test.tsx > @mantine/core/Paper > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/PasswordInput/PasswordInput.test.tsx > @mantine/core/PasswordInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Pill/PillGroup/PillGroup.test.tsx > @mantine/core/PillGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/PillsInput/PillsInput.test.tsx > @mantine/core/PillsInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/PillsInput/PillsInputField/PillsInputField.test.tsx > @mantine/core/PillsInputField > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/PinInput/PinInput.test.tsx > @mantine/core/PinInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Popover/PopoverDropdown/PopoverDropdown.test.tsx > @mantine/core/PopoverDropdown > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Progress/Progress.test.tsx > @mantine/core/Progress > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Progress/ProgressLabel/ProgressLabel.test.tsx > @mantine/core/ProgressLabel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Progress/ProgressRoot/ProgressRoot.test.tsx > @mantine/core/ProgressRoot > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Progress/ProgressSection/ProgressSection.test.tsx > @mantine/core/ProgressSection > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Radio/Radio.test.tsx > @mantine/core/Radio > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Radio/RadioCard/RadioCard.test.tsx > @mantine/core/RadioCard > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Radio/RadioGroup/RadioGroup.test.tsx > @mantine/core/RadioGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Radio/RadioIndicator/RadionIndicator.test.tsx > @mantine/core/RadioIndicator > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Rating/Rating.test.tsx > @mantine/core/Rating > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/RingProgress/RingProgress.test.tsx > @mantine/core/RingProgress > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/RollingNumber/RollingNumber.test.tsx > @mantine/core/RollingNumber > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ScrollArea/ScrollArea.test.tsx > @mantine/core/ScrollArea > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ScrollArea/ScrollArea.test.tsx > @mantine/core/ScrollAreaAutosize > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Scroller/Scroller.test.tsx > @mantine/core/Scroller > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/SegmentedControl/SegmentedControl.test.tsx > @mantine/core/SegmentedControl > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/SemiCircleProgress/SemiCircleProgress.test.tsx > @mantine/core/SemiCircleProgress > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/SimpleGrid/SimpleGrid.test.tsx > @mantine/core/SimpleGrid > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Skeleton/Skeleton.test.tsx > @mantine/core/Skeleton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Slider/RangeSlider/RangeSlider.test.tsx > @mantine/core/RangeSlider > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > automatically calculates precision based on step
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > does not allow to set value greater than max
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > domain prop restricts keyboard navigation
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > keeps keyboard navigation within min and max when domain is wider
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > renders label with current value based on callback
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > respects explicit precision prop
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > supports restrictToMarks prop
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx > @mantine/core/Slider > supports uncontrolled state
+  - packages/@mantine/core/src/components/Space/Space.test.tsx > @mantine/core/Space > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Splitter/Splitter.test.tsx > @mantine/core/Splitter > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Spoiler/Spoiler.test.tsx > @mantine/core/Spoiler > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Stack/Stack.test.tsx > @mantine/core/Stack > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Stepper/Stepper.test.tsx > @mantine/core/Stepper > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Stepper/StepperStep/StepperStep.test.tsx > @mantine/core/StepperStep > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Switch/Switch.test.tsx > @mantine/core/Switch > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Switch/SwitchGroup/SwitchGroup.test.tsx > @mantine/core/SwitchGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableCaption > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableTbody > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableTd > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableTfoot > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableTh > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableThead > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.components.test.tsx > @mantine/core/Table > TableTr > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/Table.test.tsx > @mantine/core/Table > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Table/TableScrollContainer.test.tsx > @mantine/core/TableScrollContainer > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/TableOfContents/TableOfContents.test.tsx > @mantine/core/TableOfContents > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tabs/Tabs.test.tsx > @mantine/core/Tabs > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tabs/TabsList/TabsList.test.tsx > @mantine/core/TabsList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tabs/TabsTab/TabsTab.test.tsx > @mantine/core/TabsTab > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Text/Text.test.tsx > @mantine/core/Text > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/TextInput/TextInput.test.tsx > @mantine/core/TextInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Textarea/Textarea.test.tsx > @mantine/core/Textarea > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/ThemeIcon/ThemeIcon.test.tsx > @mantine/core/ThemeIcon > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Timeline/Timeline.test.tsx > @mantine/core/Timeline > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Timeline/TimelineItem/TimelineItem.test.tsx > @mantine/core/TimelineItem > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Title/Title.test.tsx > @mantine/core/Title > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Toggle/Toggle.test.tsx > @mantine/core/Toggle > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Toolbar/Toolbar.test.tsx > @mantine/core/Toolbar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tour/Tour.test.tsx > @mantine/core/Tour > scrolling > calls scrollIntoView on target element by default
+  - packages/@mantine/core/src/components/Tour/TourBody/TourBody.test.tsx > @mantine/core/TourBody > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tour/TourTitle/TourTitle.test.tsx > @mantine/core/TourTitle > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Tree/Tree.test.tsx > @mantine/core/Tree > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/Typography/Typography.test.tsx > @mantine/core/Typography > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/components/UnstyledButton/UnstyleButton.test.tsx > @mantine/core/UnstyledButton > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/core/src/core/Box/Box.test.tsx > @mantine/core/Box > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/Calendar/Calendar.test.tsx > @mantine/dates/Calendar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/CalendarHeader/CalendarHeader.test.tsx > @mantine/dates/CalendarHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/DatePicker/DatePicker.test.tsx > @mantine/dates/DatePicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/Day/Day.test.tsx > @mantine/dates/Day > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/DecadeLevel/DecadeLevel.test.tsx > @mantine/dates/DecadeLevel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/DecadeLevelGroup/DecadeLevelGroup.test.tsx > @mantine/dates/DecadeLevelGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/InlineDateTimePicker/InlineDateTimePicker.test.tsx > @mantine/dates/InlineDateTimePicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/LevelsGroup/LevelsGroup.test.tsx > @mantine/dates/LevelsGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MaskedDateInput/MaskedDateInput.test.tsx > @mantine/dates/MaskedDateInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MiniCalendar/MiniCalendar.test.tsx > @mantine/dates/MiniCalendar > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/Month/Month.test.tsx > @mantine/dates/Month > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MonthLevel/MonthLevel.test.tsx > @mantine/dates/MonthLevel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MonthLevelGroup/MonthLevelGroup.test.tsx > @mantine/dates/MonthLevelGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MonthPicker/MonthPicker.test.tsx > @mantine/dates/MonthPicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/MonthsList/MonthsList.test.tsx > @mantine/dates/MonthsList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/PickerControl/PickerControl.test.tsx > @mantine/dates/PickerControl > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/QuarterLevel/QuarterLevel.test.tsx > @mantine/dates/QuarterLevel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/QuarterLevelGroup/QuarterLevelGroup.test.tsx > @mantine/dates/QuarterLevelGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/QuarterPicker/QuarterPicker.test.tsx > @mantine/dates/QuarterPicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/QuartersList/QuartersList.test.tsx > @mantine/dates/QuartersList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/TimeGrid/TimeGrid.test.tsx > @mantine/dates/TimeGrid > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/TimeInput/TimeInput.test.tsx > @mantine/dates/TimeInput > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/TimePicker/TimePicker.test.tsx > @mantine/dates/TimePicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/WeekPicker/WeekPicker.test.tsx > @mantine/dates/WeekPicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/WeekdaysRow/WeekdaysRow.test.tsx > @mantine/dates/WeekdaysRow > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/YearLevel/YearLevel.test.tsx > @mantine/dates/YearLevel > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/YearLevelGroup/YearLevelGroup.test.tsx > @mantine/dates/YearLevelGroup > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/YearPicker/YearPicker.test.tsx > @mantine/dates/YearPicker > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dates/src/components/YearsList/YearsList.test.tsx > @mantine/dates/YearsList > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/dropzone/src/Dropzone.test.tsx > @mantine/dropzone/Dropzone > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/hooks/src/use-mouse/use-mouse.test.tsx > @mantine/hook/use-mouse > updates the position
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > animates to the target over the duration
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > keeps custom easing progress between zero and one
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > reaches the target immediately with zero duration
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > reaches the target when a frame exceeds the 1 ms duration
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > reaches the target when a frame exceeds the 25 ms duration
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > starts a full animation after cancel
+  - packages/@mantine/hooks/src/use-scroll-into-view/use-scroll-into-view.test.ts > @mantine/hooks/use-scroll-into-view > starts a full animation when called while one is running
+  - packages/@mantine/hooks/src/use-scroller/use-scroller.test.tsx > @mantine/hooks/use-scroller > tracks scrolling when the container changes (initially visible: false)
+  - packages/@mantine/hooks/src/use-scroller/use-scroller.test.tsx > @mantine/hooks/use-scroller > tracks scrolling when the container changes (initially visible: true)
+  - packages/@mantine/lightbox/src/Lightbox.test.tsx > @mantine/lightbox/Lightbox > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/notifications/src/Notifications.test.tsx > @mantine/core/Notifications > dismisses notification on horizontal scroll swipe while hovered
+  - packages/@mantine/notifications/src/Notifications.test.tsx > @mantine/core/Notifications > re-show while exiting > restores a swipe-dismissed notification when notifications.promise settles while it is exiting
+  - packages/@mantine/notifications/src/Notifications.test.tsx > @mantine/core/Notifications > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/AgendaView/AgendaView.test.tsx > @mantine/schedule/AgendaView > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/CurrentTimeIndicator/CurrentTimeIndicator.test.tsx > @mantine/schedule/CurrentTimeIndicator > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/DayView/DayView.test.tsx > @mantine/schedule/DayView > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/MobileMonthView/MobileMonthView.test.tsx > @mantine/schedule/MobileMonthView > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/Schedule/Schedule.test.tsx > @mantine/schedule/Schedule > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/ScheduleBackgroundEvent/ScheduleBackgroundEvent.test.tsx > @mantine/schedule/ScheduleBackgroundEvent > keeps the style given by the view
+  - packages/@mantine/schedule/src/components/ScheduleBackgroundEvent/ScheduleBackgroundEvent.test.tsx > @mantine/schedule/ScheduleBackgroundEvent > preserves a function style while passing the drag through
+  - packages/@mantine/schedule/src/components/ScheduleBackgroundEvent/ScheduleBackgroundEvent.test.tsx > @mantine/schedule/ScheduleBackgroundEvent > stops capturing pointer events while a drag passes over it
+  - packages/@mantine/schedule/src/components/ScheduleEvent/ScheduleEvent.test.tsx > @mantine/schedule/ScheduleEvent > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/ScheduleHeader/HeaderControl/HeaderControl.test.tsx > @mantine/schedule/HeaderControl > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/ScheduleHeader/ScheduleHeader.test.tsx > @mantine/schedule/ScheduleHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/ScheduleHeader/SheduleHeader.test.tsx > @mantine/schedule/ScheduleHeader > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/ScheduleHeader/ViewSelect/ViewSelect.test.tsx > @mantine/schedule/ViewSelect > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/schedule/src/components/WeekView/WeekView.test.tsx > @mantine/schedule/WeekView > supports system properties > supports p, px, py, pt, pb, pr and pl props
+  - packages/@mantine/spotlight/src/Spotlight.test.tsx > @mantine/core/Spotlight > supports system properties > supports p, px, py, pt, pb, pr and pl props
+fail only with layout off (0):
+fail both (0):
+## chatwoot
+new with layout on (9):
+  - app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > editor events > flags a text range and positions the floating menubar
+  - app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > slash menu > anchors to the right edge in a right-to-left article
+  - app/javascript/dashboard/components/widgets/WootWriter/FullEditor.spec.js > FullEditor > slash menu > opens when a slash starts a block
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > anchors unread scrolling independently of campaign heights below it
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > compensates only for content inserted above the visible message
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not adjust after the anchor is removed
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not double-adjust when browser scroll anchoring already preserved the position
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > does not move the viewport when entries are inserted below it
+  - app/javascript/dashboard/components/widgets/conversation/helpers/specs/campaignScrollAnchor.spec.js > campaign timeline scroll anchor > preserves the deep-linked message when entries are inserted on both sides
+fail only with layout off (0):
+fail both (0):
+## directus
+new with layout on (2):
+  - src/components/v-menu.test.ts > should place menu at "bottom-end" when menu is attached and using rtl
+  - src/components/v-menu.test.ts > should place menu at "bottom-end" when menu is not attached and placement is "bottom-start" and using rtl
+fail only with layout off (0):
+fail both (0):
+## element-web
+new with layout on (10):
+  - src/components/structures/GenericDropdownMenu.test.tsx > GenericDropdownMenu > should render check icon for checked option
+  - src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > renders
+  - src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should allow admins to toggle checkbox on children
+  - src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should join subspace when joining nested room
+  - src/components/structures/SpaceHierarchy.test.tsx > SpaceHierarchy > <SpaceHierarchy /> > should take user to view room for unjoined knockable rooms
+  - src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should apply new styles after mounted to animate
+  - src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at -16px if given no previous position
+  - src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should position at previous top if given
+  - src/components/views/rooms/ReadReceiptMarker.test.tsx > ReadReceiptMarker > should update readReceiptPosition when unmounted
+  - src/emojipicker/EmojiPickerWithRecents.test.tsx > EmojiPickerWithRecents > resolves keyboard actions using the app's keybindings
+fail only with layout off (0):
+fail both (0):
+## n8n
+new with layout on (11):
+  - src/features/agents/__tests__/SessionTimelineChart.spec.ts > SessionTimelineChart > scrolls a selected block into view without adding a selected marker
+  - src/features/agents/__tests__/SessionTimelineTable.spec.ts > SessionTimelineTable > adjusts scrolling for a rendered virtual row above the viewport
+  - src/features/agents/__tests__/SessionTimelineTable.spec.ts > SessionTimelineTable > adjusts scrolling for a rendered virtual row below the viewport
+  - src/features/ndv/runData/components/RunDataJson.test.ts > RunDataJson.vue > renders json values properly
+  - src/features/settings/context/components/SkillSourceFilesView.test.ts > marks the text of a finding in the lines that the user unfolds
+  - src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the closest node if more than one node exist near the coordinate of mousemove event
+  - src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the node which a mousemove event was emitted on
+  - src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit clone event
+  - src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit download event
+  - src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit open event
+  - src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit restore event
+fail only with layout off (0):
+fail both (1):
+  - src/features/ai/instanceAi/__tests__/InstanceAiEmptyView.test.ts > InstanceAiEmptyView > keeps a pasted attachment and text Build me an invoice automation after failure
+## mattermost
+new with layout on (5):
+  - src/components/advanced_text_editor/ai_actions_menu.test.tsx > AIActionsMenu > error handling > should render fallback when an error occurs in a plugin component
+  - src/components/dynamic_virtualized_list/index.test.tsx > DynamicVirtualizedList > does not move when the size observer first reports older items rendered on a scaled display
+  - src/components/dynamic_virtualized_list/index.test.tsx > DynamicVirtualizedList > keeps the visible rows in place when older items are rendered while scrolling up
+  - src/components/file_preview_modal/image_preview.test.tsx > components/view_image/ImagePreview > should size an SVG from the dimensions the server derived
+  - src/components/file_preview_modal/image_preview.test.tsx > components/view_image/ImagePreview > should size an SVG when downloads are disabled
+fail only with layout off (0):
+fail both (0):
