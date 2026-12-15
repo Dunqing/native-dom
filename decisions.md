@@ -879,3 +879,6 @@ Monitor dashboard session session_018ogydZJuf3yLkN118byiQF reported benchmark ru
 
 ## 2026-12-15 (UTC, user): t657's WPT follow-up (NodeList-static-length-getter-tampered-* timing out on dom/nodes)
 The coordinator offered (1) profile why the overridden-length NodeList loop is slow and fix it (recommended), (2) a longer runner timeout for the tampered* files, (3) record them as flaky. The user answered: "1". Queued as t667. Reason: a runner timeout or flaky record would hide a real ~14 s slowness that probably affects real suites.
+
+## 2026-12-15 (UTC, user): WPT long-timeout files
+After t667's negative finding (7006750: the NodeList Proxy cost has no safe fix; options in results/t667-a1.json), the user said: "Set to 30s". Reading (coordinator): files marked `<meta name=timeout content=long>` get 30 s; ordinary files keep 10 s. Context: in Actions every file gets 10 s + 2 s grace, and long files are capped at the same 10 s (wpt.yml:208-210, run.ts:928, worker.ts:37, tests/compat/wpt/README.md:24 and :46). Queued as t668.
