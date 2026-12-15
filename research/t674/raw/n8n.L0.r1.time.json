@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=n8n", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/n8n.L0.r1.json"], "exit": 1, "wallS": 1712.0, "userS": 4667.36, "sysS": 746.09, "cpuS": 5413.45, "maxRssKB": 3005616}

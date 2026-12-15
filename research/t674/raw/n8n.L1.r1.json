@@ -1,0 +1,184 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 5,
+      "nativeDom": 182,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 1669984.4837999998,
+      "peakPssMB": 6962.2,
+      "peakProcessPssMB": 2716.5,
+      "anonHugePagesAtPeakPssMB": 254,
+      "pssSamples": 3331,
+      "tests": {
+        "passed": 27651,
+        "failed": 12,
+        "skipped": 182,
+        "todo": 0,
+        "total": 27845
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 1668390,
+      "transformMs": 810095.3368000007,
+      "setupMs": 564325.820595,
+      "importMs": 2446965.715430006,
+      "testsMs": 926640.2533279998,
+      "environmentMs": 68370.82388000013,
+      "nativeDomSetupCount": 1650,
+      "nativeDomSetupMs": 14732.427577999975,
+      "nativeDomPopulateGlobalMs": 5369.410597000001,
+      "nativeDomCreateWindowMs": 4765.634142999998,
+      "nativeDomHostCompatMs": 239.2125989999997,
+      "outputTail": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).toHaveTextContent()\u001b[22m\n\n\u001b[31mreceived\u001b[39m value must be a Node.\nReceived has type:  Undefined\nReceived has value: \u001b[31mundefined\u001b[39m\n ❯ src/features/settings/context/components/SkillSourceFilesView.test.ts:227:42\n    225|\n    226|  const mark = await view.findByTestId('skill-source-finding-mark');\n    227|  expect(mark.closest('tr')?.children[1]).toHaveTextContent('70');\n       |                                          ^\n    228| });\n    229|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯\n\n FAIL  src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the node which a mousemove event was emitted on\nError: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[39m\u001b[2m).toHaveTextContent()\u001b[22m\n\nExpected element to have text content:\n\u001b[32m  node-1\u001b[39m\nReceived:\n\u001b[31m  no match\u001b[39m\n ❯ src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts:59:42\n     57|   fireEvent.mouseMove(wrapper.getByTestId('canvas'), { clientX: 90, cl…\n     58|   await wrapper.rerender({});\n     59|   expect(wrapper.getByTestId('hovered')).toHaveTextContent('node-1');\n       |                                          ^\n     60|\n     61|   vi.advanceTimersByTime(1000); // Advance timer to circumvent throttl…\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯\n\n FAIL  src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the closest node if more than one node exist near the coordinate of mousemove event\nError: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[39m\u001b[2m).toHaveTextContent()\u001b[22m\n\nExpected element to have text content:\n\u001b[32m  node-2\u001b[39m\nReceived:\n\u001b[31m  node-1\u001b[39m\n ❯ src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts:91:42\n     89|   fireEvent.mouseMove(wrapper.getByTestId('canvas'), { clientX: 100, c…\n     90|   await wrapper.rerender({});\n     91|   expect(wrapper.getByTestId('hovered')).toHaveTextContent('node-2');\n       |                                          ^\n     92|  });\n     93| });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯\n\n FAIL  src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit restore event\n FAIL  src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit clone event\n FAIL  src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit open event\n FAIL  src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit download event\nAssertionError: expected [ Array(1) ] to deeply equal [ [ { index: 2, …(2) } ] ]\n\n- Expected\n+ Received\n\n  [\n    [\n      {\n        \"index\": 2,\n        \"isSelected\": true,\n-       \"offsetTop\": 0,\n+       \"offsetTop\": 8,\n      },\n    ],\n  ]\n\n ❯ src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts:64:29\n     62|\n     63|   expect(queryByText(/Latest saved/)).not.toBeInTheDocument();\n     64|   expect(emitted().mounted).toEqual([[{ index: 2, isSelected: true, of…\n       |                             ^\n     65|  });\n     66|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/features/agents/__tests__/SessionTimelineChart.spec.ts > SessionTimelineChart > scrolls a selected block into view without adding a selected marker",
+        "src/features/agents/__tests__/SessionTimelineTable.spec.ts > SessionTimelineTable > adjusts scrolling for a rendered virtual row above the viewport",
+        "src/features/agents/__tests__/SessionTimelineTable.spec.ts > SessionTimelineTable > adjusts scrolling for a rendered virtual row below the viewport",
+        "src/features/ai/instanceAi/__tests__/InstanceAiEmptyView.test.ts > InstanceAiEmptyView > keeps a pasted attachment and text Build me an invoice automation after failure",
+        "src/features/ndv/runData/components/RunDataJson.test.ts > RunDataJson.vue > renders json values properly",
+        "src/features/settings/context/components/SkillSourceFilesView.test.ts > marks the text of a finding in the lines that the user unfolds",
+        "src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the node which a mousemove event was emitted on",
+        "src/features/workflows/canvas/composables/useCanvasNodeHover.test.ts > useCanvasNodeHover > should return ID of the closest node if more than one node exist near the coordinate of mousemove event",
+        "src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit restore event",
+        "src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit clone event",
+        "src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit open event",
+        "src/features/workflows/workflowHistory/components/WorkflowHistoryListItem.test.ts > WorkflowHistoryListItem > should emit download event"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "n8n\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 1669984.4837999998,
+        "p95": 1669984.4837999998,
+        "min": 1669984.4837999998,
+        "max": 1669984.4837999998
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 6962.2,
+        "p95": 6962.2,
+        "min": 6962.2,
+        "max": 6962.2
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2716.5,
+        "p95": 2716.5,
+        "min": 2716.5,
+        "max": 2716.5
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 1668390,
+        "p95": 1668390,
+        "min": 1668390,
+        "max": 1668390
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 68370.82388000013,
+        "p95": 68370.82388000013,
+        "min": 68370.82388000013,
+        "max": 68370.82388000013
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 810095.3368000007,
+        "p95": 810095.3368000007,
+        "min": 810095.3368000007,
+        "max": 810095.3368000007
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 564325.820595,
+        "p95": 564325.820595,
+        "min": 564325.820595,
+        "max": 564325.820595
+      },
+      "importMs": {
+        "count": 1,
+        "median": 2446965.715430006,
+        "p95": 2446965.715430006,
+        "min": 2446965.715430006,
+        "max": 2446965.715430006
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 926640.2533279998,
+        "p95": 926640.2533279998,
+        "min": 926640.2533279998,
+        "max": 926640.2533279998
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 1650,
+        "p95": 1650,
+        "min": 1650,
+        "max": 1650
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 14732.427577999975,
+        "p95": 14732.427577999975,
+        "min": 14732.427577999975,
+        "max": 14732.427577999975
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 5369.410597000001,
+        "p95": 5369.410597000001,
+        "min": 5369.410597000001,
+        "max": 5369.410597000001
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 4765.634142999998,
+        "p95": 4765.634142999998,
+        "min": 4765.634142999998,
+        "max": 4765.634142999998
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 239.2125989999997,
+        "p95": 239.2125989999997,
+        "min": 239.2125989999997,
+        "max": 239.2125989999997
+      }
+    }
+  }
+}

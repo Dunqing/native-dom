@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=mattermost", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/mattermost.W.json"], "exit": 0, "wallS": 522.96, "userS": 1535.73, "sysS": 143.48, "cpuS": 1679.21, "maxRssKB": 1824064}

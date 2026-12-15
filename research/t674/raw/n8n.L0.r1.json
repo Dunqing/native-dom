@@ -1,0 +1,173 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 5,
+      "nativeDom": 189,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 1711329.662536,
+      "peakPssMB": 7440,
+      "peakProcessPssMB": 2869.6,
+      "anonHugePagesAtPeakPssMB": 258,
+      "pssSamples": 3414,
+      "tests": {
+        "passed": 27655,
+        "failed": 1,
+        "skipped": 189,
+        "todo": 0,
+        "total": 27845
+      },
+      "domVersion": "0.0.11",
+      "durationMs": 1709480,
+      "transformMs": 852305.1005650004,
+      "setupMs": 577183.5295360007,
+      "importMs": 2503455.8929579956,
+      "testsMs": 933867.8259419997,
+      "environmentMs": 69107.9926239999,
+      "nativeDomSetupCount": 1650,
+      "nativeDomSetupMs": 14971.669339000013,
+      "nativeDomPopulateGlobalMs": 5524.177920999989,
+      "nativeDomCreateWindowMs": 4820.727555000001,
+      "nativeDomHostCompatMs": 231.41318700000062,
+      "outputTail": "            \u001b[36m<h1\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"n8n-text size-xlarge bold title title\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[0m\u001b[0m\n              \u001b[36m<svg\u001b[39m\n                \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n                \u001b[33mclass\u001b[39m=\u001b[32m\"n8n-icon titleIcon\"\u001b[39m\n                \u001b[33mdata-icon\u001b[39m=\u001b[32m\"n8n-assistant\"\u001b[39m\n                \u001b[33mfill\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n                \u001b[33mfocusable\u001b[39m=\u001b[32m\"false\"\u001b[39m\n                \u001b[33mheight\u001b[39m=\u001b[32m\"1em\"\u001b[39m\n                \u001b[33mrole\u001b[39m=\u001b[32m\"img\"\u001b[39m\n                \u001b[33mviewBox\u001b[39m=\u001b[32m\"0 0 16 16\"\u001b[39m\n                \u001b[33mwidth\u001b[39m=\u001b[32m\"1em\"\u001b[39m\n                \u001b[33mxmlns\u001b[39m=\u001b[32m\"http://www.w3.org/2000/svg\"\u001b[39m\n              \u001b[36m>\u001b[39m\n                \u001b[36m<path\u001b[39m\n                  \u001b[33md\u001b[39m=\u001b[32m\"m10.25 2 .005.193A3.75 3.75 0 0 0 14 5.75h1.25v4.5H14A3.75 3.75 0 0 0 10.25 14v1.25h-4.5V14a3.75 3.75 0 0 0-3.557-3.745L2 10.25H.75v-4.5H2l.193-.005A3.75 3.75 0 0 0 5.75 2V.75h4.5zm-3.006.25A5.25 5.25 0 0 1 2.25 7.243v1.513a5.25 5.25 0 0 1 4.994 4.994h1.512a5.25 5.25 0 0 1 4.994-4.994V7.243A5.25 5.25 0 0 1 8.756 2.25z\"\u001b[39m\n                \u001b[36m/>\u001b[39m\n              \u001b[36m</svg>\u001b[39m\n              \u001b[0m What do you want to automate?\u001b[0m\n              \u001b[0m\u001b[0m\n            \u001b[36m</h1>\u001b[39m\n          \u001b[36m</div>\u001b[39m\n          \u001b[36m<div\u001b[39m\n            \u001b[33mclass\u001b[39m=\u001b[32m\"centeredInput\"\u001b[39m\n            \u001b[33mdata-test-id\u001b[39m=\u001b[32m\"instance-ai-centered-input\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<div\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"n8n-callout callout warning round notice\"\u001b[39m\n              \u001b[33mdata-test-id\u001b[39m=\u001b[32m\"instance-ai-limited-mode-notice\"\u001b[39m\n              \u001b[33mrole\u001b[39m=\u001b[32m\"alert\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[36m<div\u001b[39m\n                \u001b[33mclass\u001b[39m=\u001b[32m\"messageSection\"\u001b[39m\n              \u001b[36m>\u001b[39m\n                \u001b[36m<div\u001b[39m\n                  \u001b[33mclass\u001b[39m=\u001b[32m\"icon\"\u001b[39m\n                \u001b[36m>\u001b[39m\n                  \u001b[36m<svg\u001b[39m\n                    \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n                    \u001b[33mclass\u001b[39m=\u001b[32m\"n8n-icon\"\u001b[39m\n                    \u001b[33mdata-icon\u001b[39m=\u001b[32m\"triangle-alert\"\u001b[39m\n                    \u001b[33mfill\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n                    \u001b[33mfocusable\u001b[39m=\u001b[32m\"false\"\u001b[39m\n                    \u001b[33mheight\u001b[39m=\u001b[32m\"14px\"\u001b[39m\n                    \u001b[33mrole\u001b[39m=\u001b[32m\"img\"\u001b[39m\n                    \u001b[33mviewBox\u001b[39m=\u001b[32m\"0 0 16 16\"\u001b[39m\n                    \u001b[33mwidth\u001b[39m=\u001b[32m\"14px\"\u001b[39m\n                    \u001b[33mxmlns\u001b[39m=\u001b[32m\"http://www.w3.org/2000/svg\"\u001b[39m\n                  \u001b[36m>\u001b[39m\n                    \u001b[36m<path\u001b[39m\n                      \u001b[33md\u001b[39m=\u001b[32m\"M5.402 2.25c1.155-2 4.04-2 5.196 0l4.763 8.25c1.155 2-.289 4.5-2.598 4.5H3.237C.928 15-.516 12.5.64 10.5zM9.3 3a1.5 1.5 0 0 0-2.6 0l-4.763 8.25a1.5 1.5 0 0 0 1.3 2.25h9.525a1.5 1.5 0 0 0 1.3-2.25zM8.1 9.75a.9.9 0 0 1 .901.9v.2a.9.9 0 0 1-.9.9h-.2a.9.9 0 0 1-.9-.9v-.2a.9.9 0 0 1 .9-.9zm.651-1.5h-1.5v-3h1.5z\"\u001b[39m\n                    \u001b[36m/>\u001b[39m\n                  \u001b[36m</svg>\u001b[39m\n                \u001b[36m</div>\u001b[39m\n                \u001b[36m<span\u001b[39m\n                  \u001b[33mclass\u001b[39m=\u001b[32m\"n8n-text size-small regular text text\"\u001b[39m\n                \u001b[36m>\u001b[39m\n                  \u001b[0m\u001b[0m\n                  \u001b[0m\u001b[0m\n                  \u001b[36m<span\u001b[39m\n                    \u001b[33mclass\u001b[39m=\u001b[32m\"copy\"\u001b[39m\n                  \u001b[36m>\u001b[39m\n                    \u001b[36m<strong>\u001b[39m...\n ❯ Object.getElementError ../../../node_modules/.pnpm/@testing-library+dom@9.3.4/node_modules/@testing-library/dom/dist/config.js:37:19\n ❯ ../../../node_modules/.pnpm/@testing-library+dom@9.3.4/node_modules/@testing-library/dom/dist/query-helpers.js:76:38\n ❯ ../../../node_modules/.pnpm/@testing-library+dom@9.3.4/node_modules/@testing-library/dom/dist/query-helpers.js:52:17\n ❯ ../../../node_modules/.pnpm/@testing-library+dom@9.3.4/node_modules/@testing-library/dom/dist/query-helpers.js:95:19\n ❯ src/features/ai/instanceAi/__tests__/InstanceAiEmptyView.test.ts:1729:11\n    1727|\n    1728|    expect(textbox).toHaveValue(expectedText);\n    1729|    expect(getByRole('img', { name: 'context.png' })).toBeInTheDocument…\n       |           ^\n    1730|    expect(replaceMock).not.toHaveBeenCalled();\n    1731|   },\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/features/ai/instanceAi/__tests__/InstanceAiEmptyView.test.ts > InstanceAiEmptyView > keeps a pasted attachment and text Build me an invoice automation after failure"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "n8n\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 1711329.662536,
+        "p95": 1711329.662536,
+        "min": 1711329.662536,
+        "max": 1711329.662536
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 7440,
+        "p95": 7440,
+        "min": 7440,
+        "max": 7440
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2869.6,
+        "p95": 2869.6,
+        "min": 2869.6,
+        "max": 2869.6
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 1709480,
+        "p95": 1709480,
+        "min": 1709480,
+        "max": 1709480
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 69107.9926239999,
+        "p95": 69107.9926239999,
+        "min": 69107.9926239999,
+        "max": 69107.9926239999
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 852305.1005650004,
+        "p95": 852305.1005650004,
+        "min": 852305.1005650004,
+        "max": 852305.1005650004
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 577183.5295360007,
+        "p95": 577183.5295360007,
+        "min": 577183.5295360007,
+        "max": 577183.5295360007
+      },
+      "importMs": {
+        "count": 1,
+        "median": 2503455.8929579956,
+        "p95": 2503455.8929579956,
+        "min": 2503455.8929579956,
+        "max": 2503455.8929579956
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 933867.8259419997,
+        "p95": 933867.8259419997,
+        "min": 933867.8259419997,
+        "max": 933867.8259419997
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 1650,
+        "p95": 1650,
+        "min": 1650,
+        "max": 1650
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 14971.669339000013,
+        "p95": 14971.669339000013,
+        "min": 14971.669339000013,
+        "max": 14971.669339000013
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 5524.177920999989,
+        "p95": 5524.177920999989,
+        "min": 5524.177920999989,
+        "max": 5524.177920999989
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 4820.727555000001,
+        "p95": 4820.727555000001,
+        "min": 4820.727555000001,
+        "max": 4820.727555000001
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 231.41318700000062,
+        "p95": 231.41318700000062,
+        "min": 231.41318700000062,
+        "max": 231.41318700000062
+      }
+    }
+  }
+}

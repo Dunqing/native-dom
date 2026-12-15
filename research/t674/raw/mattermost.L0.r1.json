@@ -1,0 +1,85 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19142816,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "7fd298f9c34f1a5378f7e5b3c1871c9120d07498",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "mattermost": {
+      "dir": "mattermost",
+      "commit": "6ef31b4bbb7d7d35fe368cd4066e1f5815bb1635",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "mattermost": {
+      "excludedFiles": 1,
+      "nativeDom": 50,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 2
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "mattermost",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 467939.598045,
+      "peakPssMB": 4245.4,
+      "peakProcessPssMB": 1617.3,
+      "anonHugePagesAtPeakPssMB": 48,
+      "pssSamples": 933,
+      "tests": {
+        "passed": 18541,
+        "failed": 2,
+        "skipped": 62,
+        "todo": 0,
+        "total": 18605
+      },
+      "domVersion": "0.0.11",
+      "outputTail": "\n  ● PostAttributesFieldPicker › search › dropping below five fields while a search is active removes the search and its filter\n\n    Unexpected console errors:\n    \t- (error) A component suspended inside an `act` scope, but the `act` call was not awaited. When testing React components that depend on asynchronous data, you must await the result:\n\n      136 |         }\n      137 |\n    > 138 |         throw new Error(message);\n          |               ^\n      139 |     }\n      140 |\n      141 |     warnSpy.mockReset();\n\n      at Object.<anonymous> (src/tests/setup_jest.ts:138:15)\n\nFAIL src/components/apps_form/apps_form_component.test.tsx (7.674 s)\n  ● Console\n\n    console.info\n      Download the React DevTools for a better development experience: https://react.dev/link/react-devtools\n\n      at ../node_modules/react-dom/cjs/react-dom-client.development.js:31148:17\n\n  ● AppsFormComponent › refreshNonce and hidden › should not re-apply a user value to a field that became an action button\n\n    Unexpected console errors:\n    \t- (error) A component suspended inside an `act` scope, but the `act` call was not awaited. When testing React components that depend on asynchronous data, you must await the result:\n\n      136 |         }\n      137 |\n    > 138 |         throw new Error(message);\n          |               ^\n      139 |     }\n      140 |\n      141 |     warnSpy.mockReset();\n\n      at Object.<anonymous> (src/tests/setup_jest.ts:138:15)\n\n\nSummary of all failing tests\nFAIL src/components/post_attributes/post_attributes_field_picker.test.tsx\n  ● PostAttributesFieldPicker › search › dropping below five fields while a search is active removes the search and its filter\n\n    Unexpected console errors:\n    \t- (error) A component suspended inside an `act` scope, but the `act` call was not awaited. When testing React components that depend on asynchronous data, you must await the result:\n\n      136 |         }\n      137 |\n    > 138 |         throw new Error(message);\n          |               ^\n      139 |     }\n      140 |\n      141 |     warnSpy.mockReset();\n\n      at Object.<anonymous> (src/tests/setup_jest.ts:138:15)\n\nFAIL src/components/apps_form/apps_form_component.test.tsx (7.674 s)\n  ● AppsFormComponent › refreshNonce and hidden › should not re-apply a user value to a field that became an action button\n\n    Unexpected console errors:\n    \t- (error) A component suspended inside an `act` scope, but the `act` call was not awaited. When testing React components that depend on asynchronous data, you must await the result:\n\n      136 |         }\n      137 |\n    > 138 |         throw new Error(message);\n          |               ^\n      139 |     }\n      140 |\n      141 |     warnSpy.mockReset();\n\n      at Object.<anonymous> (src/tests/setup_jest.ts:138:15)\n\n\nTest Suites: 2 failed, 3 skipped, 1370 passed, 1372 of 1375 total\nTests:       2 failed, 62 skipped, 18541 passed, 18605 total\nSnapshots:   0 total\nTime:        467.484 s, estimated 512 s\nRan all test suites with tests matching \"^(?!(?:components/SizeAwareImage should apply the style prop to both the placeholder and the real image so their size caps match|isolated frame firewall delivers a message from a frame nested inside the registered frame only to the registered handler|isolated frame firewall delivers a message from a frame nested two levels inside the registered frame only to the registered handler|actions/file_actions uploadFile passes the original error message for non-plugin upload failures|actions/file_actions uploadFile suppresses the inline error on plugin rejection by passing an empty message|ChannelPopout should apply rhs-open class when RHS is open|ChannelPopout should dispatch getChannelStats when channel is available|ChannelPopout should dispatch team bootstrapping actions when team is resolved|ChannelPopout should render ChannelIdentifierRouter and SidebarRight when team is resolved|ChannelPopout should show loading screen when team is not found|ThreadPopout should fetch the team by name when it is not loaded yet|ThreadPopout should not refetch the team when it is already loaded|ThreadPopout should pass correct props to ThreadPane|ThreadPopout should pass correct props to ThreadViewer|ThreadPopout window focus and blur events should set window\\.isActive to false on blur|ThreadPopout window focus and blur events should set window\\.isActive to true and call markThreadAsRead on focus|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Chrome on Mac|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Chrome on Windows|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Desktop app on Mac|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Edge on Mac|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Edge on Windows|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Firefox ESR on Mac|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Firefox ESR on Windows|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Firefox on Mac|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Firefox on Windows|getUserAgentLabel and getPlatformLabel should detect user agent and platform for Safari on Mac|SuggestionBox suggestion list alignment should align the list with the caret for a trigger character|components/view_image/ImagePreview should apply both transform and SVG sizing together|components/view_image/ImagePreview should apply transform when scale is provided and not 1|components/widgets/admin_console/AdminPanel should support expandable collapse via Compass AdminPanel props|components/widgets/admin_console/AdminPanelTogglable when collapsed, expanded modifier is absent so collapse clipping remains|components/widgets/admin_console/AdminPanelTogglable when expanded, collapse uses expanded modifier and keeps collapse-inner for clipping|OptionPropertyRenderer a field that defines no options renders the stored value when the option list is empty|OptionPropertyRenderer a multiselect field falls to the neutral chip for an option with no colour|OptionPropertyRenderer a single-valued field falls to neutral when the option colour is not recognised|OptionPropertyRenderer a single-valued field prefers an option id match over a name match on another option|OptionPropertyRenderer a single-valued field renders the dark_blue option with its colour|OptionPropertyRenderer a single-valued field renders the dark_red option with its colour|OptionPropertyRenderer a single-valued field renders the light_blue option with its colour|OptionPropertyRenderer a single-valued field renders the light_gray option with its colour|ChannelInfoAttributes missing required attributes a pending edit opens the select editor with focus inside it, scrolls to it and is cleared|ClassificationAttribute leaves the channel field out of the read-only list, since its own editable row already represents it|components/login/Login should handle gitlab text and color props|components/login/Login should handle openid text and color props|SendPostOptions blocked reason disables the chevron and shows the reason as its tooltip|SendPostOptions blocked reason leaves the chevron enabled and shows the usual tooltip without a reason|SendPostOptions desktop view schedules the message once and closes the menu when a preset time is selected|SidebarList should scroll to top when team changes|components/Markdown ordered lists should start lists at the correct number and set padding based on the final number|EntityCardView uses FIRST CVSS qualitative colors for the severity chrome)$)\".\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/mattermost-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "mattermost\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 467939.598045,
+        "p95": 467939.598045,
+        "min": 467939.598045,
+        "max": 467939.598045
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 4245.4,
+        "p95": 4245.4,
+        "min": 4245.4,
+        "max": 4245.4
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1617.3,
+        "p95": 1617.3,
+        "min": 1617.3,
+        "max": 1617.3
+      }
+    }
+  }
+}

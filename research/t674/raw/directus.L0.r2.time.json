@@ -1,0 +1,1 @@
+{"cmd": ["pnpm", "-s", "bench:real:raw", "--suite=directus", "--dom=native-dom", "--runs=1", "--warmup=0", "--json=/home/user/wip/research/t674/raw/directus.L0.r2.json"], "exit": 0, "wallS": 159.34, "userS": 444.53, "sysS": 75.62, "cpuS": 520.15, "maxRssKB": 1338188}
