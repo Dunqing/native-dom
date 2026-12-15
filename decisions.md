@@ -908,3 +908,9 @@ The user said: "we can turn all ci now". The coordinator enabled both disabled w
 
 ## 2026-12-15 ~17:45 UTC (user): WPT on every push, cancel old runs
 The user said: "on every push to main. and automaticall cancel the old run if new comes in (apply for all test check actions)". It answers the coordinator's question "Should WPT run nightly or on every push to main?" (wpt.yml is workflow_dispatch only). Coordinator's reading: wpt.yml also runs the full manifest on every push to main (keep workflow_dispatch); every test/check workflow gets a per-workflow-and-ref `concurrency` group with `cancel-in-progress: true` (ci, codspeed, wpt, native-core, monitor-compatibility, setup-budget if it runs on push); NOT release/publish workflows (packages.yml publishing, published-smoke.yml, anything that publishes or tags); mixed workflows cancel only where publishing can't be interrupted. Queued as t676 after t675.
+
+## 2026-12-15 ~17:50 UTC (user): keep the CI measurement screen
+The user said: "Keep the screen". It answers whether the CI measurement screen stays as is (failing on a counter change over 2%), is made report-only, or is removed. It stays as is.
+
+## 2026-12-15 ~17:50 UTC (user): no wait-for-CI step in the worker brief
+The user said: "no". It answers whether the worker brief gets a step to wait for CI after landing. Workers keep reporting at push; board passes check CI on the landed SHAs.
