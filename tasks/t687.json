@@ -1,0 +1,21 @@
+{
+ "id": "t687",
+ "title": "ariakit: 3 new selection-direction failures with layout off on main",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src/html-interaction.ts",
+  "packages/runtime/src/ editing/selection files (only if a fix is needed)",
+  "monitor-native-dom benchmarks/realworld-known-failures/ariakit.json",
+  "monitor-native-dom benchmarks/realworld-known-failures/n8n.json"
+ ],
+ "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) and read tasks/t687.json and decisions.md.\n\nSource: t674 (results/t674-layout.md on the board; raw data on wip/perf-2-t674 research/t674/) found ariakit failing 3 selection-direction tests with layout off on main 7fd298f (unexpected). The user asked to triage this before releasing 0.0.12 (decisions.md 2026-12-15, \"triage ariakit first\"), so the release waits for your verdict.\n\nDo:\n1. Attach Dunqing/monitor-native-dom (add_repo, push) and reproduce on main f529ff3 with its harness (docs/harness.md), UNREDACTED, ariakit with layout off.\n2. Check whether the same tests passed before 58eec0ae (\"Read a directionless text selection as forward off macOS\") and 82d8f8d5 by running ariakit on 58eec0ae^ (bisect if not). Report which commit introduced each failure.\n3. Compare each test's expectation with Chromium 158 off macOS (Playwright, pre-installed; native-dom follows Chromium off macOS per docs/design/editing.md).\n4. Verdict per test: (a) native-dom is wrong: fix it with a regression test (AGENTS.md gate, then /code-review at medium; run WPT html/semantics/forms or the folders reached via wpt.yml, report the run link and commit); land on main as the user (%an/%cn), rebase first. (b) native-dom matches Chromium and the tests assume happy-dom/jsdom's \"none\" or macOS behavior: record them in monitor's benchmarks/realworld-known-failures/ariakit.json as Chromium matches with the reason (push to monitor main as the user, rebase first).\n5. Also check n8n's InstanceAiEmptyView pasted-attachment test (fails with layout off, from t674) the same way, briefly: cause commit, Chromium comparison, verdict, record in n8n.json if a Chromium match.\nFiles: packages/runtime/src/html-interaction.ts and editing/selection files if a fix is needed; monitor benchmarks/realworld-known-failures/ariakit.json and n8n.json.\nIf a fix is an optimization, the code comment with reason rule applies (decisions.md 2026-12-15 ~18:55 UTC).",
+ "model": null,
+ "effort": null,
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}

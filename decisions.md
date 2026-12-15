@@ -947,3 +947,6 @@ The user said: "3 fix". It answers question (1): queued as t685 (wpt.yml merge `
 
 ## 2026-12-15 ~19:25 UTC (user): cancel t190
 The user said: "4 cancel". It answers question (4): t190 "Release re-prep 0.0.11-next.1" is cancelled (stale, superseded by t679). Its session session_018ogydZDGKxXEMfWdoYXqye is archived; nothing pushed stays unless on main.
+
+## 2026-12-15 ~23:35 UTC (user): triage ariakit first
+The user said: "triage ariakit first" (before releasing 0.0.12). Release 0.0.12 waits for t687's verdict on ariakit's 3 selection-direction failures (layout off, main 7fd298f).
