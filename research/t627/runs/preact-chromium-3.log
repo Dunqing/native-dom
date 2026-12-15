@@ -1,0 +1,7 @@
+
+> monitor-native-dom@0.0.0 bench:browser /home/user/monitor-native-dom
+> tsx src/browser-mode.ts -- --project=preact --mode=chromium --playwright-browsers=/opt/pw-browsers
+
+
+preact [chromium]
+  [chromium] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=7.5s log=/home/user/monitor-native-dom/tmp/browser-mode/preact-chromium-1.log

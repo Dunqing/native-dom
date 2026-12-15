@@ -1,0 +1,104 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=n8n --dom=native-dom --env=ND_COMPARE_POOL=realm --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/n8n-base-1.json
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, c22d906e72)
+
+n8n [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/n8n
+  excluded in every environment: src/features/workflows/canvas/components/Canvas.test.ts (pins jsdom in a docblock, which overrides --environment)
+  excluded in every environment: src/features/shared/editors/components/SqlEditor/SQLEditor.test.ts (CodeMirror's mousedown throws without client rects once an undefined var() zeroes the content padding (unhandled error))
+  excluded in every environment: src/features/shared/editors/components/InlineExpressionEditor/ExpressionOutput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  excluded in every environment: src/features/ndv/parameters/components/ParameterInput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  440 known failure entries skipped in every environment
+  8 known failure entries run in place
+[native-dom] run 1: exit=1 passed=27405/27843 failed=4 wall=950.67s peakPss=7162MB peakProcPss=2871MB anonHugeAtPeak=288MB duration=948.87s env=63.52s transform=150.74s setup=302.80s import=1319.75s tests=877.49s ndSetups=1651 ndSetup=8.97s ndPopulate=2.23s rtProfiles=- rtWrappers=-
+       |                  ^
+     15|  });
+     16|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts > CanvasHandlePlus > should render with default props
+Error: Snapshot `CanvasHandlePlus > should render with default props 1` mismatched
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -1,6 +1,6 @@[39m
+[32m- "<div class="canvas-handle-plus container right" data-test-id="canvas-handle-plus-wrapper"><svg class="wrapper right default" style="width: 70px; height: 24px; --canvas-handle-plus-line--color--lightness--light: 0.840; --canvas-handle-plus-line--color--lightness--dark: 0.420;"[7m viewBox="0 0 70 24"[27m>[39m
+[31m+ "<div class="canvas-handle-plus container right" data-test-id="canvas-handle-plus-wrapper"><svg class="wrapper right default"[7m viewBox="0 0 70 24"[27m style="width: 70px; height: 24px; --canvas-handle-plus-line--color--lightness--light: 0.840; --canvas-handle-plus-line--color--lightness--dark: 0.420;">[39m
+[2m      <line class="line" x1="0" y1="12" x2="47" y2="12" stroke-width="2"></line>[22m
+[2m      <g data-test-id="canvas-handle-plus" class="plus clickable" transform="translate(46, 0)">[22m
+[2m        <rect class="clickable" x="2" y="2" width="20" height="20" stroke="light-dark(var(--color--neutral-200), var(--color--neutral-850))" stroke-width="2" rx="4" fill="light-dark(var(--color--neutral-200), var(--color--neutral-850))"></rect><svg x="6" y="6" width="12" height="12" viewBox="0 0 12 12" class="source clickable">[22m
+[2m          <path class="source clickable" fill="currentColor" d="M6.6 5.4h4.75v1.2H6.6v4.75H5.4V6.6H.65V5.4H5.4V.65h1.2z"></path>[22m
+[2m        </svg>[22m
+
+ ❯ src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts:22:18
+     20|   const { html } = renderComponent();
+     21|
+     22|   expect(html()).toMatchSnapshot();
+       |                  ^
+     23|  });
+     24|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 3 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:6:9
+      4| export function assert(condition: unknown, message?: string): asserts …
+      5|  if (!condition) {
+      6|   throw new Error(message ?? 'Assertion failed');
+       |         ^
+      7|  }
+      8| }
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:6:9
+      4| export function assert(condition: unknown, message?: string): asserts …
+      5|  if (!condition) {
+      6|   throw new Error(message ?? 'Assertion failed');
+       |         ^
+      7|  }
+      8| }
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Assertion failed
+ ❯ assert ../../@n8n/utils/src/assert.ts:6:9
+      4| export function assert(condition: unknown, message?: string): asserts …
+      5|  if (!condition) {
+      6|   throw new Error(message ?? 'Assertion failed');
+       |         ^
+      7|  }
+      8| }
+ ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3
+ ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5
+
+This error originated in "src/features/ai/assistant/assistant.store.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+
+4 unexpected failing tests:
+  src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C
+  src/features/ndv/parameters/components/MultipleParameter.test.ts > MultipleParameter > should render correctly
+  src/features/workflows/canvas/components/elements/background/CanvasBackground.test.ts > CanvasBackground > should render the background with the correct gap
+  src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts > CanvasHandlePlus > should render with default props
+full output: /home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log
+JSON report written to /tmp/claude-0/s/606575017539/scratchpad/runs/n8n-base-1.json
+ ELIFECYCLE  Command failed with exit code 1.

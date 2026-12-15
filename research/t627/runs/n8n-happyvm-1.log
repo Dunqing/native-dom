@@ -1,0 +1,34 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts --suite=n8n --dom=happy-dom --pool=vmThreads --known-failures-for=native-dom,happy-dom,jsdom --runs=1 --warmup=0 --json=/tmp/claude-0/s/606575017539/scratchpad/runs/n8n-happyvm-1.json
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, layout off, c22d906e72)
+
+n8n [happy-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/n8n
+  excluded in every environment: src/features/workflows/canvas/components/Canvas.test.ts (pins jsdom in a docblock, which overrides --environment)
+  excluded in every environment: src/features/shared/editors/components/SqlEditor/SQLEditor.test.ts (CodeMirror's mousedown throws without client rects once an undefined var() zeroes the content padding (unhandled error))
+  excluded in every environment: src/features/shared/editors/components/InlineExpressionEditor/ExpressionOutput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  excluded in every environment: src/features/ndv/parameters/components/ParameterInput.test.ts (happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error))
+  440 known failure entries skipped in every environment
+  8 known failure entries run in place
+[happy-dom] run 1: exit=137 passed=- wall=121.45s peakPss=13178MB peakProcPss=13063MB anonHugeAtPeak=584MB duration=- env=- transform=- setup=- import=- tests=- ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+
+ RUN  v5.0.1 /tmp/native-dom-realworld/n8n/packages/frontend/editor-ui
+
+-----------·-------------·····--------------------------------------------------------------············---·-··------··---···················----·--····-··-··--·x------··········-········-·······--·-·······--··································································································································································································································································································································································································································································································································································································································································································································································································································································································
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.mts:28:29). Use `import.meta.dirname` instead
+  - import "../@n8n/design-system/src/icons/lucide/vite" without a file extension (vite.config.mts:12:35). Add the file extension
+  - import "./vite/i18n-locales-hmr-helpers" without a file extension (vite.config.mts:15:48). Add the file extension
+  - import "../../@n8n/constants/src/csp" without a file extension (vite.config.mts:20:40). Add the file extension
+  - ESM syntax in a file loaded as CommonJS (../../@n8n/constants/src/csp.ts:6:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - import "./bucket" without a file extension (../@n8n/design-system/src/icons/lucide/vite.ts:5:46). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+full output: /home/user/monitor-native-dom/tmp/realworld/n8n-happy-dom-1.log
+JSON report written to /tmp/claude-0/s/606575017539/scratchpad/runs/n8n-happyvm-1.json
+ ELIFECYCLE  Command failed with exit code 1.

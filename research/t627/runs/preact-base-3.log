@@ -1,0 +1,8 @@
+
+> monitor-native-dom@0.0.0 bench:browser /home/user/monitor-native-dom
+> tsx src/browser-mode.ts -- --project=preact --mode=native-dom --playwright-browsers=/opt/pw-browsers
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, c22d906e72)
+
+preact [native-dom]
+  [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=9.8s log=/home/user/monitor-native-dom/tmp/browser-mode/preact-native-dom-1.log

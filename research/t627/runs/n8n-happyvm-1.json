@@ -1,0 +1,84 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047832,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "c22d906e72d08c4efec18c1e22c23af2c526a777",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 4,
+      "nativeDom": 183,
+      "byDom": {
+        "happy-dom": 257
+      },
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 137,
+      "wallMs": 121447.41818800001,
+      "peakPssMB": 13177.6,
+      "peakProcessPssMB": 13062.9,
+      "anonHugePagesAtPeakPssMB": 584,
+      "pssSamples": 243,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "domVersion": "20.9.0",
+      "outputTail": "\n RUN  v5.0.1 /tmp/native-dom-realworld/n8n/packages/frontend/editor-ui\n\n-----------·-------------·····--------------------------------------------------------------············---·-··------··---···················----·--····-··-··--·x------··········-········-·······--·-·······--··································································································································································································································································································································································································································································································································································································································································································································································································································································································\n\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vite.config.mts:28:29). Use `import.meta.dirname` instead\n  - import \"../@n8n/design-system/src/icons/lucide/vite\" without a file extension (vite.config.mts:12:35). Add the file extension\n  - import \"./vite/i18n-locales-hmr-helpers\" without a file extension (vite.config.mts:15:48). Add the file extension\n  - import \"../../@n8n/constants/src/csp\" without a file extension (vite.config.mts:20:40). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../@n8n/constants/src/csp.ts:6:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\n  - import \"./bucket\" without a file extension (../@n8n/design-system/src/icons/lucide/vite.ts:5:46). Add the file extension\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\nBrowserslist: browsers data (caniuse-lite) is 9 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/n8n-happy-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "n8n\u0000happy-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 121447.41818800001,
+        "p95": 121447.41818800001,
+        "min": 121447.41818800001,
+        "max": 121447.41818800001
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 13177.6,
+        "p95": 13177.6,
+        "min": 13177.6,
+        "max": 13177.6
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 13062.9,
+        "p95": 13062.9,
+        "min": 13062.9,
+        "max": 13062.9
+      }
+    }
+  }
+}

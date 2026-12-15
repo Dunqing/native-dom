@@ -1,0 +1,178 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19047832,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "c22d906e72d08c4efec18c1e22c23af2c526a777",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 4,
+      "nativeDom": 183,
+      "byDom": {
+        "happy-dom": 257
+      },
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 950673.407639,
+      "peakPssMB": 7161.8,
+      "peakProcessPssMB": 2871.1,
+      "anonHugePagesAtPeakPssMB": 288,
+      "pssSamples": 1895,
+      "tests": {
+        "passed": 27405,
+        "failed": 4,
+        "skipped": 434,
+        "todo": 0,
+        "total": 27843
+      },
+      "domVersion": "0.0.11-next.1",
+      "durationMs": 948870,
+      "transformMs": 150742.95934200005,
+      "setupMs": 302798.81761499983,
+      "importMs": 1319751.5890879985,
+      "testsMs": 877490.1685680005,
+      "environmentMs": 63522.296235999915,
+      "nativeDomSetupCount": 1651,
+      "nativeDomSetupMs": 8969.23605499998,
+      "nativeDomPopulateGlobalMs": 2231.892083999994,
+      "nativeDomCreateWindowMs": 5130.176884000008,
+      "nativeDomHostCompatMs": 241.04449499999558,
+      "outputTail": "       |                  ^\n     15|  });\n     16|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯\n\n FAIL  src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts > CanvasHandlePlus > should render with default props\nError: Snapshot `CanvasHandlePlus > should render with default props 1` mismatched\n\n\u001b[32m- Expected\u001b[39m\n\u001b[31m+ Received\u001b[39m\n\n\u001b[33m@@ -1,6 +1,6 @@\u001b[39m\n\u001b[32m- \"<div class=\"canvas-handle-plus container right\" data-test-id=\"canvas-handle-plus-wrapper\"><svg class=\"wrapper right default\" style=\"width: 70px; height: 24px; --canvas-handle-plus-line--color--lightness--light: 0.840; --canvas-handle-plus-line--color--lightness--dark: 0.420;\"\u001b[7m viewBox=\"0 0 70 24\"\u001b[27m>\u001b[39m\n\u001b[31m+ \"<div class=\"canvas-handle-plus container right\" data-test-id=\"canvas-handle-plus-wrapper\"><svg class=\"wrapper right default\"\u001b[7m viewBox=\"0 0 70 24\"\u001b[27m style=\"width: 70px; height: 24px; --canvas-handle-plus-line--color--lightness--light: 0.840; --canvas-handle-plus-line--color--lightness--dark: 0.420;\">\u001b[39m\n\u001b[2m      <line class=\"line\" x1=\"0\" y1=\"12\" x2=\"47\" y2=\"12\" stroke-width=\"2\"></line>\u001b[22m\n\u001b[2m      <g data-test-id=\"canvas-handle-plus\" class=\"plus clickable\" transform=\"translate(46, 0)\">\u001b[22m\n\u001b[2m        <rect class=\"clickable\" x=\"2\" y=\"2\" width=\"20\" height=\"20\" stroke=\"light-dark(var(--color--neutral-200), var(--color--neutral-850))\" stroke-width=\"2\" rx=\"4\" fill=\"light-dark(var(--color--neutral-200), var(--color--neutral-850))\"></rect><svg x=\"6\" y=\"6\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" class=\"source clickable\">\u001b[22m\n\u001b[2m          <path class=\"source clickable\" fill=\"currentColor\" d=\"M6.6 5.4h4.75v1.2H6.6v4.75H5.4V6.6H.65V5.4H5.4V.65h1.2z\"></path>\u001b[22m\n\u001b[2m        </svg>\u001b[22m\n\n ❯ src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts:22:18\n     20|   const { html } = renderComponent();\n     21|\n     22|   expect(html()).toMatchSnapshot();\n       |                  ^\n     23|  });\n     24|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯\n\n⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯\n\nVitest caught 3 unhandled errors during the test run.\nThis might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:6:9\n      4| export function assert(condition: unknown, message?: string): asserts …\n      5|  if (!condition) {\n      6|   throw new Error(message ?? 'Assertion failed');\n       |         ^\n      7|  }\n      8| }\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:6:9\n      4| export function assert(condition: unknown, message?: string): asserts …\n      5|  if (!condition) {\n      6|   throw new Error(message ?? 'Assertion failed');\n       |         ^\n      7|  }\n      8| }\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n\n⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nError: Assertion failed\n ❯ assert ../../@n8n/utils/src/assert.ts:6:9\n      4| export function assert(condition: unknown, message?: string): asserts …\n      5|  if (!condition) {\n      6|   throw new Error(message ?? 'Assertion failed');\n       |         ^\n      7|  }\n      8| }\n ❯ streamRequest ../@n8n/rest-api-client/src/utils.ts:418:3\n ❯ process.processTicksAndRejections node:internal/process/task_queues:103:5\n\nThis error originated in \"src/features/ai/assistant/assistant.store.test.ts\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n",
+      "unhandledErrors": true,
+      "failedTests": [
+        "src/features/agents/__tests__/useAgentChatStream.test.ts > useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C",
+        "src/features/ndv/parameters/components/MultipleParameter.test.ts > MultipleParameter > should render correctly",
+        "src/features/workflows/canvas/components/elements/background/CanvasBackground.test.ts > CanvasBackground > should render the background with the correct gap",
+        "src/features/workflows/canvas/components/elements/handles/render-types/parts/CanvasHandlePlus.test.ts > CanvasHandlePlus > should render with default props"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/n8n-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "n8n\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 950673.407639,
+        "p95": 950673.407639,
+        "min": 950673.407639,
+        "max": 950673.407639
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 7161.8,
+        "p95": 7161.8,
+        "min": 7161.8,
+        "max": 7161.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2871.1,
+        "p95": 2871.1,
+        "min": 2871.1,
+        "max": 2871.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 948870,
+        "p95": 948870,
+        "min": 948870,
+        "max": 948870
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 63522.296235999915,
+        "p95": 63522.296235999915,
+        "min": 63522.296235999915,
+        "max": 63522.296235999915
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 150742.95934200005,
+        "p95": 150742.95934200005,
+        "min": 150742.95934200005,
+        "max": 150742.95934200005
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 302798.81761499983,
+        "p95": 302798.81761499983,
+        "min": 302798.81761499983,
+        "max": 302798.81761499983
+      },
+      "importMs": {
+        "count": 1,
+        "median": 1319751.5890879985,
+        "p95": 1319751.5890879985,
+        "min": 1319751.5890879985,
+        "max": 1319751.5890879985
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 877490.1685680005,
+        "p95": 877490.1685680005,
+        "min": 877490.1685680005,
+        "max": 877490.1685680005
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 1651,
+        "p95": 1651,
+        "min": 1651,
+        "max": 1651
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 8969.23605499998,
+        "p95": 8969.23605499998,
+        "min": 8969.23605499998,
+        "max": 8969.23605499998
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 2231.892083999994,
+        "p95": 2231.892083999994,
+        "min": 2231.892083999994,
+        "max": 2231.892083999994
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 5130.176884000008,
+        "p95": 5130.176884000008,
+        "min": 5130.176884000008,
+        "max": 5130.176884000008
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 241.04449499999558,
+        "p95": 241.04449499999558,
+        "min": 241.04449499999558,
+        "max": 241.04449499999558
+      }
+    }
+  }
+}
