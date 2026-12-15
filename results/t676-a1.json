@@ -1,0 +1,27 @@
+{
+  "task": "t676",
+  "status": "landed",
+  "sha": "c379cb50bd04af4171e986097b3b1279b329f0b7",
+  "wip_branch": "wip/perf-2-t676",
+  "gate": "pass: pnpm -w fmt, pnpm -w docs:links (542 links, none broken), YAML parse of all 8 workflows (actionlint not installed). No code review: workflow and docs only.",
+  "summary": [
+    "wpt.yml: added push on main (full manifest); keeps workflow_dispatch and its inputs. On push, inputs are empty: FOLDERS='' already means every folder; SHARDS now falls back to '8' (inputs.shards || '8').",
+    "Concurrency per workflow and ref with cancel-in-progress: ci.yml, codspeed.yml, wpt.yml already had it (wpt's group also includes inputs.folders; a push shares the group of a full dispatch on main); added to monitor-compatibility.yml (cancels only its dispatch job, not a Compatibility run already started in monitor-native-dom).",
+    "native-core.yml and packages.yml had cancel-in-progress: true even on release tags; now ${{ !startsWith(github.ref, 'refs/tags/') }}, so publishing runs are never cancelled and dispatched check builds still are. published-smoke.yml (no concurrency) and setup-budget.yml (schedule/manual, cancel-in-progress false) left uncancelable.",
+    "Docs: CONTRIBUTING.md (workflow table, cancellation paragraph, tier text, WPT bullet), AGENTS.md (WPT paragraph: push to main runs the full manifest and can be cancelled by the next landing, so report the branch run), tests/compat/wpt/README.md."
+  ],
+  "wpt_on_push": {
+    "started_by_push": true,
+    "run": "https://github.com/Dunqing/native-dom/actions/runs/49608270214",
+    "commit": "c379cb5",
+    "conclusion": "success",
+    "wall_time": "8m21s (17:54:38Z to 18:02:59Z)",
+    "ci_and_codspeed_on_same_sha": "success"
+  },
+  "cancellation_check": "Not observed live: no second push reached main while these runs were in progress (worker does not push empty commits). Prior evidence for the same mechanism: CI run 49206600771 (430af58) was cancelled by the next push. Board pass should check that the next landing on main cancels an in-progress WPT push run.",
+  "report_json_pass_counts": "The workflow does not assume dispatch-only inputs beyond shards (fixed). Empty folders = all is the run.ts default, so a push runs every folder. The workflow never writes report.json or pass-counts.json into the repo; it uploads the wpt-report artifact and saves timings to the actions cache, same for push and dispatch.",
+  "gotchas": [
+    "vp is not on PATH in this container (vp install exit 127), but node_modules were present so pnpm -w fmt/docs:links ran.",
+    "A WPT push run on main takes ~8.5 min, so landings closer than that cancel the earlier one; AGENTS.md now says to report the branch dispatch run instead."
+  ]
+}
