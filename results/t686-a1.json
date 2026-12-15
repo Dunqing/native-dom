@@ -1,0 +1,14 @@
+{
+ "task": "t686",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "monitor-native-dom 5ffccd14cee3f6e5b2aa02ca99db0e2d4d56d321 (main); no native-dom change",
+ "gate": "No native-dom code change, so the native-dom gate, /code-review and WPT were not run. monitor-native-dom `pnpm check` (fmt, typecheck, tests) passed before the push. With the new entries, 6 of 6 Node 26 runs of the AgentSkillViewer + SettingsSkillsView files pass (native-dom main 7cac727, release binding).",
+ "summary": "Verdict 1 (AgentSkillViewer, part 11): Chromium match, caused by b72e402a. The Mermaid diagram is an <img> with a valid data:image/svg+xml src. Since b72e402a, native-dom loads it and fires load after two host timer tasks. Chromium 158 (Playwright 158.0.8127.88) also fires load (300x150), 1 to 2 setTimeout(0) ticks (about 1 to 5 ms) after insertion. The tests fire load/error by hand and assume the image never loads itself (jsdom/happy-dom inert images), so the real load can end the render first. Rate on main 7cac727, AgentSkillViewer + SettingsSkillsView files only: Node 26 failed 11 of 20 runs, in 4 different tests ('reports a diagram as failed...', 'reports the diagram results of a file one time...', 'ignores a late image error event...', alone or two at a time). The same with b72e402a reverted: 0 of 20. Node 24: 0 of 10 (timer/setImmediate ordering differs). In CI run 49610150164 part 11, the project-pool warmup and the realm warmup failed. Recorded the four tests (including the it.each 'load' variant) as Chromium-correct in monitor benchmarks/realworld-known-failures/n8n.json (5ffccd1). Verdict 2 (SettingsSkillsView 'opens the create modal filled in from a card...', part 12): not image-related and not reproduced. The CI log shows it failed in 1 of 18 part-12 runs, on the realm-aa side round 2 (realmPool), not the project pool. Locally on main 7cac727 with Node 26 it passed: part 12 project pool 4/4, part 12 realmPool 6/6, the file alone with 12 busy loops on 4 cores 5/5 (jsdom 5/5). The test path renders no img. It is the file's first test to pick a card, so it pays for the cold dynamic import of content/coldEmail.ts and five ?raw Markdown files inside testing-library's 1000 ms waitFor; a cold transform under CI load is the likely cause (unverified). No entry recorded; if it recurs, the monitor session should read the unredacted log.",
+ "gotchas": [
+  "Monitor run job logs (gh api repos/Dunqing/monitor-native-dom/actions/jobs/<id>/logs) name the side and round of each failing run even with BENCHMARK_REDACT_OUTPUT=1; the brief's 'project pool' for part 12 was actually realm-aa.",
+  "A single-DOM harness run stops at the first failing run, so --runs=N can't measure a flake rate; loop --runs=1 instead.",
+  "The AgentSkillViewer race shows on Node 26 but not Node 24 locally."
+ ],
+ "wip_branch": null
+}
