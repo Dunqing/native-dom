@@ -132,7 +132,7 @@ The Web Animations API exists, as in Chromium, so code that checks for it takes 
 
 ### Form pseudo-classes and constraints
 
-Selectors accept the form pseudo-classes (`:required`, `:valid`, `:invalid`, `:in-range`, `:placeholder-shown`, `:default`, …) and match them from `validity`, which covers `pattern`, `step`, date `min`/`max`, a value the type rejects and, after a user edit, `minlength`/`maxlength`. A test that expected these selectors to throw, or an input to stay valid, fails as in Chromium. A form is `:invalid` for an invalid control associated through its `form` attribute, and a pattern mismatch's `validationMessage` doesn't append the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
+Selectors accept the form pseudo-classes (`:required`, `:valid`, `:invalid`, `:in-range`, `:placeholder-shown`, `:default`, …) and match them from `validity`, which covers `pattern`, `step`, date `min`/`max`, a value the type rejects and, after a user edit, `minlength`/`maxlength`. A test that expected these selectors to throw, or an input to stay valid, fails as in Chromium. A form is `:invalid` for an invalid control associated through its `form` attribute, and a pattern mismatch's `validationMessage` doesn't append the `title`. `:user-invalid`, `:user-valid`, `:autofill`, `:-webkit-autofill` and `:fullscreen` never match.
 
 `:disabled` and `:enabled` match only form controls and form-associated custom elements (`static formAssociated = true`), as in Chromium, not a `<div disabled>` or a custom element with a `disabled` property. Select those with `[disabled]` or `[aria-disabled="true"]`.
 

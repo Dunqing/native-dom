@@ -2074,6 +2074,8 @@ fn css_supports_follows_what_parses() {
         ("(display: grid) and (line-clamp: 2)", false),
         ("selector(:has(a))", true),
         ("selector(::-webkit-nope)", false),
+        ("selector(:autofill)", true),
+        ("selector(:-webkit-autofill)", true),
         ("resize: both", true),
         ("display: grid; color: red", false),
         ("", false),

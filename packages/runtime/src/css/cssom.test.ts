@@ -213,6 +213,17 @@ it("matches shadow stylesheet selectors anchored at host", () => {
   expect(window.getComputedStyle(nested).height).toBe("30px");
 });
 
+it("parses Chromium's :-webkit-autofill as written, matching nothing", () => {
+  const window = new Window(`<style>input:-webkit-autofill { color: red; }</style><input>`);
+  const rule = window.document.styleSheets[0]!.cssRules[0] as unknown as CSSStyleRule;
+  expect(rule.selectorText).toBe("input:-webkit-autofill");
+  expect(window.CSS.supports("selector(:-webkit-autofill)")).toBe(true);
+  const input = window.document.querySelector("input")!;
+  expect(input.matches(":-webkit-autofill")).toBe(false);
+  expect(window.getComputedStyle(input).color).toBe("rgb(0, 0, 0)");
+  window.close();
+});
+
 it("does not reject selectors based on punctuation inside attributes or Unicode names", () => {
   const window = new Window(`
       <style>
