@@ -1,0 +1,18 @@
+{
+  "id": "t662",
+  "title": "docs: NATIVE_DOM_REALM_ENVIRONMENT in diagnostics.md",
+  "depends_on": [],
+  "files": [
+    "docs/diagnostics.md"
+  ],
+  "brief": "Goal: document the NATIVE_DOM_REALM_ENVIRONMENT warning in docs/diagnostics.md, in the same style as the file's other diagnostics. Why: the user (decisions.md 2026-12-15, \"update diagnostics.md too\") asked for it after t661 landed 3cded53 (realmPool prints one NATIVE_DOM_REALM_ENVIRONMENT warning per run naming files whose docblock asks for happy-dom/jsdom; first ten, then a count) and left diagnostics.md unchanged.\nCover: what triggers it; the exact message shape (read packages/vitest/src/node/realm-pool.ts at 3cded53 and the docs t661 added in docs/design/realm-mode.md; link there rather than restating); what to do (run those files in a non-realm pool, or switch them to the native-dom environment).\nFiles: docs/diagnostics.md only. Avoid docs/design/realm-mode.md: the user's separate isolate session (session_018ogydcMdwo4yMhEwJhH1LK) edits it.\nDone: landed on main. Gate (docs-only, per AGENTS.md): `pnpm -w fmt` and `pnpm -w docs:links`; no code review.\nSkills: none beyond the guide.",
+  "model": null,
+  "effort": "low",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

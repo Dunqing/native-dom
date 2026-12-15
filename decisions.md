@@ -855,3 +855,6 @@ Question (t660, progress.md ~15:00 UTC): realm-only LobeHub failures come from p
 
 ## 2026-12-15 ~15:21 UTC (the user, in t652's session; verified by the coordinator via list_events): session for the shared-server inline-project isolate gap
 The user told t652's session (session_018ogydaQu7GEcvbXvih7mR9): "Start a session for this, don't create a pr yet" about the gap in results/t652-a1.json (inline projects on a shared server keep isolate: true under realmPool). That started session_018ogydcMdwo4yMhEwJhH1LK outside the board: it changes configureRealmPool's isolate check in packages/vitest/src/node/realm-pool.ts, its tests and docs/design/realm-mode.md, and lands on main after the gate and a real-world suite check, with no PR. It is not a board task: do not archive or message it. It overlaps t661's realm-pool.ts; the coordinator warned it and t661.
+
+## 2026-12-15 (UTC, the user): update diagnostics.md too
+The user said: "update diagnostics.md too". Context: t661 landed 3cded53 with the NATIVE_DOM_REALM_ENVIRONMENT warning and left docs/diagnostics.md unchanged. Added t662 (docs only, effort low, first in queue_order); it avoids docs/design/realm-mode.md, which the user's separate isolate session edits.
