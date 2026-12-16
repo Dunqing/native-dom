@@ -1461,7 +1461,8 @@ export class Window extends EventTarget {
     } else if (input.type === "tabFocus") {
       document._noteUserInput("keyboardFocus");
     } else if (input.type === "press") {
-      notePointerPress(document, input.focus, input.target);
+      // Whether the press's focus handlers set the focused control's selection.
+      return notePointerPress(document, input.focus, input.target);
     } else {
       // The user's primary pointerdown and pointerup, for popover and dialog light dismiss.
       lightDismiss(document, input.type, input.target);

@@ -766,6 +766,35 @@ describe("focus fixup", () => {
   });
 });
 
+describe("a press's focus", () => {
+  // The browser-mode shim keeps a selection the focus handlers set, as Chromium 158 does.
+  it("reports whether its handlers set the focused control's selection", () => {
+    const { document } = new Window();
+    document.body.innerHTML = `<button id=b>b</button><input id=i value="hello world">`;
+    const input = document.getElementById("i") as unknown as HTMLInputElement;
+    const button = document.getElementById("b") as unknown as HTMLElement;
+    const press = () =>
+      (document.defaultView as unknown as Record<symbol, (input: object) => unknown>)[
+        Symbol.for("nativeDom.userInput")
+      ]({ type: "press", focus: input, target: input });
+    let handler = () => {};
+    input.addEventListener("focus", () => handler());
+    const results: unknown[] = [];
+    for (const onFocus of [() => {}, () => input.select(), () => button.focus()]) {
+      input.setSelectionRange(0, 11);
+      button.focus();
+      handler = onFocus;
+      results.push(press());
+    }
+    // Already focused: no focus, so nothing to report.
+    handler = () => {};
+    input.focus();
+    handler = () => input.select();
+    results.push(press());
+    expect(results).toEqual([false, true, false, false]);
+  });
+});
+
 describe(":focus-visible", () => {
   const setup = () => {
     const window = new Window();

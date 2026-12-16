@@ -13,6 +13,7 @@ import {
   focusElement,
   isTextSelectionElement,
   notePendingChange,
+  noteSelectionWrite,
   pendingChangeValue
 } from "../html-interaction.js";
 import { designModeDocuments } from "../html-helpers.js";
@@ -126,6 +127,7 @@ export function noteWholeTextSelected(control: Element): void {
 
 /** Script moved a text control's selection: typing after it starts a new undo step. */
 export function noteSelectionMoved(element: Element): void {
+  noteSelectionWrite(element);
   if (editing) {
     return;
   }

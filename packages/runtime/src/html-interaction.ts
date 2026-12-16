@@ -86,32 +86,52 @@ export function noteInputModality(target: Element, event: Event): void {
   }
 }
 
+// The element a press is focusing, and whether script set its selection meanwhile, to the
+// same range included: Chromium 158 keeps a selection that a press's focus handlers set.
+let pressFocusTarget: Element | null = null;
+let pressFocusSelectionSet = false;
+
+/** Script set `control`'s selection (html-element.ts commitSelectionChange). */
+export function noteSelectionWrite(control: Element): void {
+  if (control === pressFocusTarget) pressFocusSelectionSet = true;
+}
+
 /**
  * The default action of the user's primary pointer press, after a mousedown nobody
  * cancelled: Chromium forgets earlier key presses, then focuses the pressed focusable
  * area (`focusTarget`) without a focus ring, or, pressing elsewhere, blurs the focused
- * element.
+ * element. Returns whether the focus's handlers set `focusTarget`'s text selection.
  */
 export function notePointerPress(
   document: Document,
   focusTarget: Element | null,
   pressed?: Node | null
-): void {
+): boolean {
   document._noteUserInput("pointerPress");
   // A press on content that can't take focus is where Tab goes on from.
   if (!focusTarget && pressed?.isConnected) {
     setSequentialFocusStartingPoint(pressed);
   }
   if (focusTarget) {
-    if (document._activeElementRaw() !== focusTarget) {
+    if (document._activeElementRaw() === focusTarget) return false;
+    const outerTarget = pressFocusTarget;
+    const outerSet = pressFocusSelectionSet;
+    pressFocusTarget = focusTarget;
+    pressFocusSelectionSet = false;
+    try {
       focusElement(focusTarget, undefined, true);
+      return pressFocusSelectionSet;
+    } finally {
+      // A press the focus handlers ran keeps the outer press's watch.
+      pressFocusTarget = outerTarget;
+      pressFocusSelectionSet = outerSet || (outerTarget === focusTarget && pressFocusSelectionSet);
     }
-    return;
   }
   const active = document._activeElementRaw();
   if (active && active !== document.body) {
     (active as HTMLElement).blur();
   }
+  return false;
 }
 
 const TEXT_ENTRY_INPUT_TYPES = new Set([

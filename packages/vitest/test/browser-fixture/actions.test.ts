@@ -211,8 +211,9 @@ test("right and middle presses focus", async () => {
     ["t", 6, 11],
     ["t", 11, 11]
   ]);
-  // A selection the control's focus handlers make during a left or right press stays,
-  // wherever the press lands, as in Chromium 158; a collapsed one doesn't.
+  // A selection the control's focus handlers set during a left or right press stays,
+  // wherever the press lands, as in Chromium 158, also when it was already selected (the left
+  // press after the right one); a collapsed one doesn't.
   const selected: unknown[] = [];
   for (const id of ["i", "t"]) {
     const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
