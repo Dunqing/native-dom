@@ -1,0 +1,26 @@
+{
+  "task": "t741",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t741",
+  "gate": "Not run: no code change landed. Benches ran on main 1904e4a (release binding, runtime dist rebuilt), 4-core cloud container, Node 22.23.5.",
+  "summary": {
+    "root_cause": "The added frame cost is the layout flush that #noteStationaryPointerLayout forces at a frame's end (layoutGenerationOf -> layout_flush), not the hit test. Breakdown after a one-element width change, 2,000 plain <div><span> elements (median of 50, breakdown.mjs): flush 3.29 ms = box-tree build 2.37 + Taffy 0.79; hit_geometry fingerprint 0.11; layoutGeneration on a current layout 0.002; elementFromPoint 0.20. At 10,000 elements: flush 12.4 (build 8.5, Taffy 3.4), fingerprint 0.55, hit test 0.77. The box tree is rebuilt from the whole document on every layout (reuse.rs header), so even an incremental relayout costs O(n). On this page the frame goes 1.14 -> 3.31 ms (t718's 31.0 ms was another page; a cold layout here is 10.4 ms).",
+    "conflict": "The brief asks for no forced layout that wouldn't otherwise run while keeping Chromium's timing. Both can't hold. Chromium re-hit-tests in the frame after one whose layout moved a box, and not after pointer-events, visibility or color changes. Chromium lays out every frame, so it knows this for free. native-dom only knows after a layout, and nothing else lays out in a frame of a test that reads no geometry. Counted with patterns.mjs (layouts per iteration, mouse resting vs none): mutation in rAF 0.97 vs 0, mutation in a timer between frames 1.0 vs 0, mutation bursts 40 ms apart 1.0 vs 0. I sketched two timing-keeping variants: checking at the next frame's start instead of the end, and skipping the check while (mutationVersion, renderInputs) are unchanged. Both still lay out once per such frame in all three patterns. They save only the last frame of a sequence and about 0.01-0.06 ms on frames with no change, so I didn't land them. Zero cost without a mouse position or with layout off already holds: one false flag check per mutation, no hook.",
+    "options": [
+      "A. Keep t718 as is: one layout per frame that follows a change while the mouse rests, ~2.2 ms extra at 2,000 simple elements here. t718 measured the seven suites' walls within noise.",
+      "B. Lazy hover: compare the fingerprint only when the layout is already current at a frame's end (a geometry read, observer step or input hit test ran). No forced layout. The hover lags, or never updates, when a test renders under the resting mouse and reads no geometry. That departs from Chromium's timing, so it needs the user's go.",
+      "C. Make the box-tree build incremental in native-core (reuse clean subtrees' boxes instead of rebuilding from the document). This cuts every layout read in every test, not just this frame: build is ~70% of a one-element relayout (2.4 of 3.3 ms at 2,000 elements, 8.5 of 12.4 at 10,000). It's a large native change; verify_full already checks incremental against full layout in debug builds. It would be its own task."
+    ],
+    "recommendation": "A now, plus C as its own task if layout cost matters beyond this frame. B only with the user's approval, since it gives up Chromium timing."
+  },
+  "known_gaps": [
+    "My bench page isn't t718's (unknown), so the 31.0 ms isn't reproduced. The breakdown's proportions are measured; the absolute numbers depend on the page."
+  ],
+  "gotchas": [
+    "A copy of runtime dist outside packages/runtime can't resolve @native-dom/native-core. For an A/B, copy it to packages/runtime/dist-base (excluded via .git/info/exclude).",
+    "Reading window.scrollX/scrollY lays the page out when the viewport is scrolled (Element#reclampScroll -> layoutBoxOf). Any frame-end check that must not lay out can't read them.",
+    "NativeDocument.layoutStats() gives [layouts, build ms, layout ms, reused, built], which counts forced layouts without a profiler."
+  ]
+}
