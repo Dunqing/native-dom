@@ -1,0 +1,32 @@
+{
+  "task": "t778",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9bd788e",
+  "wip_branch": "wip/perf-2-t778 (b7b6ad9: research/t778/FINDINGS.md, scripts, data)",
+  "measured_at_main": "native-dom 269aea4 (base) against the change, screen:side release bindings with alloc-counter (19.1 MB), Linux x64 Firecracker VM with 4 vCPU; Node 22.23.5 (V8 12.4), 24.24.0 (V8 13.6), 26.15.0 (V8 14.6), official builds",
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on 3 successive rebases (f8203bd, 3e852ff, 1b9f3d6); main moved during each run. On the final bases (ac583a7, then 305b3b7: frame origins and TextTrackList, no file overlap) ran pnpm -w check, typecheck, runtime and vitest builds and package tests, then check and typecheck again; CI's workspace job reruns the full gate. pnpm -w compat:happy-dom:upstream: exit 0, no unexpected failure (21 folders pass or expected-fail). /code-review medium: 3 findings, all rejected (see gotchas). No WPT: behavior unchanged.",
+  "summary": "Part 2 landed (9bd788e): a realm's setupVM no longer redoes three worker-constant steps. The native binding's .node path (0.33 ms/realm) and the names the first window tags (175 isInterfaceClass checks, 0.39 ms) go in the realm-shared data (the helper moved to runtime realm-shared.ts), and realm windows share one Window.prototype metadata entry (0.08 ms; the prototype-keyed cache missed in every realm). Per-realm setupVM, interleaved, 200 realms per process: Node 22.23.5 11.21 -> 10.26 ms (paired median -0.64 ms, lower in 15/20 rounds), 24.24.0 12.71 -> 11.60 (10/12), 26.15.0 12.01 -> 10.73 (11/12). Screen: no counter changed. bench:load (times a worker's first setup, which the change doesn't touch): browser 44.3 -> 45.5 ms, node 46.0 -> 43.6 ms, within the ±4-5 ms IQR. Recorded in docs/design/realm-mode.md, Per-file setup. Part 1 (investigation, nothing landed): in Vitest's realm workers (t730's fixture, realmPool, 3 workers, 120 files, 5 interleaved rounds) per-file environmentLoad is 14.0 / 18.7 / 19.4 ms and the runtime factory 5.9-6.2 / 8.5-9.6 / 7.9-9.6 ms on Node 22 / 24 / 26; standalone the same factory is only 1.15-1.3x slower. Microbenchmarks: V8 13.6/14.6 create classes about 2x slower per class (1,600 empty classes 0.47 / 1.05 / 0.78 ms; same with --jitless, so it is V8's C++ runtime, e.g. Runtime_DefineClass) and defineProperty accessors 1.2-1.6x; the dictionary-mode switch (beginPrototypeSetup) still saves 18-26% on every version, so there is no per-version choice. In the workers the excess concentrates in defineStyleAttributes (0.52 / 1.83 / 2.60 ms) and the factory top level (3.35 / 5.42 / 4.54 ms). Ruled out: 11 V8 flags standalone and in workers, GC (less GC time on 24/26), live heap, concurrency, full GC per realm, code cache, internalizing the shared CSS strings, protector invalidation. Why the workers amplify the gap (1.45x against 1.2x) is not found.",
+  "proposed_tasks": [
+    {
+      "what": "Find what Vitest's realm worker adds to the Node 24/26 factory gap: run factory-bench.mjs (wip/perf-2-t778 research/t778/factory-node) inside a realmPool fork with Vitest's module runner and execArgv loaded, removing one at a time until defineStyleAttributes' 24/26 excess falls to the standalone 1.6x",
+      "estimate": "2-3 h",
+      "gain": "unknown until found; at most the 2.3-3.4 ms/file between the worker and standalone factory figures on 24/26",
+      "risk": "none (investigation)"
+    },
+    {
+      "what": "Report the class definition regression to V8 with micro-scale.mjs (1,600 empty classes: 0.47 ms on V8 12.4, 1.05 ms on 13.6, 0.78 ms on 14.6; holds with --jitless)",
+      "estimate": "1-2 h",
+      "gain": "none for native-dom until V8 changes it",
+      "risk": "none"
+    }
+  ],
+  "findings_file": "wip/perf-2-t778:research/t778/FINDINGS.md",
+  "gotchas": [
+    "main moved during 3 full gate runs (about 19 min each); the final push went after a check/typecheck/package-test subset over non-overlapping commits.",
+    "Code review rejected: (1) tag cache could tag a host class: every tagged name is an unconditional `readonly X = X` field of Window (DOMParser an unconditional per-window constructor), set before installInterfaceTags runs in the constructor, and all 175 pass in default and browser-mode realms; (2, 3) cached prototype metadata or binding path from another runtime build: realm.ts loads one runtime script per worker (`loaded ??=`) and keeps the cache in that same module instance, so all realms in a worker run the same build.",
+    "perf is not available in the container (no package, perf_event_paranoid 2) and --prof-process doesn't resolve the official Node binaries' C++ frames; gdb -batch 'thread 1' sampling works (research/t778/factory-node/gdbsample.sh).",
+    "Vitest's realm forks don't inherit NODE_OPTIONS=--cpu-prof; pass it in test.execArgv, and expect missing profiles from forks the pool stops.",
+    "The t730 fixture needs vitest-environment-native-dom built and linked (screen:side doesn't build packages/vitest-environment)."
+  ]
+}
