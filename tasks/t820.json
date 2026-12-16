@@ -1,0 +1,20 @@
+{
+  "id": "t820",
+  "title": "Fix bench:load so its timed window starts from a real worker heap (t810 finding)",
+  "files": [
+    "packages/bench/src/screen/load.ts",
+    "CONTRIBUTING.md",
+    "docs/design/performance.md"
+  ],
+  "depends_on": [],
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t820.json, decisions.md and results/t810-a1.json. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Push work in progress to wip/perf-2-t820; hand off when context grows well past 250k tokens. Write results/t820-a1.json when done.\n\nFix from t810 (findings: research/t810/findings.md on wip/perf-2-t810, c622abe): the Setup budget's +10% is a major GC that now falls inside setup() in bench:load's bare worker, not new setup work; a real Vitest worker doesn't show it. In packages/bench/src/screen/load.ts, have the worker import Vitest's worker-side modules before t0 so the timed window starts from a real worker's heap state. Verify on Node 24 (see t810's gotchas: .node-version with an exact 24.x, /opt/devtools/pick) with bench:load interleaved, release binding, base vs fix; then dispatch the Setup budget workflow on your branch (the baseline is measured in the same run; do NOT change benchmarks/setup-budget.json: that needs the user's OK). Record the reason in CONTRIBUTING.md's Setup budget section or docs/design/performance.md. Run the AGENTS.md gate and land on main.\n\nRULES: Conventional Commit subjects in main's style. Deslop every added or changed line of text before pushing to main. An optimization needs a code comment with mechanism and measurement. No vitest-dev/vitest issues or PRs."
+}
