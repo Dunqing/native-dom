@@ -67,7 +67,10 @@ export interface RealmGcHost {
 }
 
 const MB = 1024 * 1024;
-/** Above this used heap a teardown sends the dispose notification (or the cap). */
+/**
+ * Above this used heap a vm pool's teardown sends the dispose notification (or the cap); a
+ * managed fork collects at any heap size instead.
+ */
 export const releaseHeapBytes = 256 * MB;
 /** The notification waits for this much growth over the live heap. */
 export const releaseMarginBytes = 32 * MB;
@@ -87,8 +90,10 @@ export const markMarginBytes = 48 * MB;
  * Large heaps collect too, by a quarter of the live heap when that is more than 64 MB (Element
  * Web: a 2.4 GB live heap paused 282 ms at 64 MB), and a collection that frees no realm doubles
  * the margin (React Query: graceful-fs chains keep every realm alive). Measurement: Element Web
- * 12/4 workers, peak RSS -1.7%/-2.8%, wall +0.5%/-0.8% and CPU +0.8%/+1.2% vs 6e686c6.
- * Details: docs/design/realm-mode.md, "Effect of the hints".
+ * at 12 workers vs 6e686c6, peak RSS -1.7% [-3.3, +5.3], wall +0.5% [-5.0, +0.6], CPU +0.8%
+ * [-5.4, +1.2]; at 4 workers, RSS -2.8% [-25.6, +27.0], wall -0.8% [-2.0, +0.8], CPU +1.2%
+ * [-0.3, +3.1]: every interval includes zero. Details: docs/design/realm-mode.md, "Effect of
+ * the hints".
  */
 export const collectMarginBytes = 64 * MB;
 /** ... or this fraction of the live heap over it, if more. */
@@ -132,8 +137,9 @@ export class RealmGc {
   // Teardown state, from the worker's first teardown that needed the live heap.
   private teardownObserving = false;
   private releaseLive = 0;
-  // The used heap when the small-heap hint (marking or collection) last ran (or at the first
-  // teardown), until the next major GC, so the teardowns while it takes effect don't run again.
+  // The used heap when the small-heap marking or a managed fork's collection last ran (or at the
+  // first teardown), until the next major GC, so the teardowns while it takes effect don't run
+  // again.
   private markPending = 0;
   private markStarted = false;
   // Whether the small-heap marking started a marking no major GC has ended yet.
