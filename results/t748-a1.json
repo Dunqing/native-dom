@@ -1,0 +1,31 @@
+{
+  "task": "t748",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "4f3047e fix(native-core): serialize numbers, hsl() and flex alignment like Chromium (on 6ef1705)"
+  },
+  "measured_at_main": "Branch 96ce6a4 (same tree as 4f3047e apart from a rebase onto unrelated runtime commits and doc wording). Chromium reference: /opt/pw-browsers chromium-1243, Chrome for Testing 158.0.8127.88. 4-core cloud container, Node 22.23.5.",
+  "verification": {
+    "item2_percentages": "Confirmed on main, then fixed. Specified/inline values now match Chromium 158 for every reported case: 88.28125% -> 88.2812%, 12.34565% -> 12.3456%, 50.00005% -> 50.0001%, 0.000015% -> 1.5e-05%, plus 1234567% -> 1.23457e+06%, 1234565% -> 1.23456e+06% (ties to even), 88.28125px -> 88.2812px, 0.0000015s -> 1.5e-06s, flex-grow 1234567 -> 1.23457e+06. Cause: Stylo prints every float through dtoa-short (shortest decimal form rounded half up, never an exponent), and percentages were multiplied by 100 in f32. Lengths were affected too (88.28125px read 88.2813px), not only percentages.",
+    "item3_hsl": "Confirmed and fixed. Cause: Stylo's hsl_to_rgb/hwb_to_rgb run in f32; hsl(60,75%,60%) red computed via t1 + (t2 - t1) * 1 = 0.8999999 (229.49997 -> 229). Chromium 158 matches Stylo's formula computed in f64 then stored as f32 and rounded as round(f32 * 255): 0 of 49,080 hsl() grid colors and 0 of 49,080 hwb() grid colors differ (f32 Stylo: 288 and 473).",
+    "item7_alignment": "Confirmed and extended: Chromium 158 computes flex-start/flex-end as flow-start/flow-end in all six of justify-content, align-content, justify-items, align-items, justify-self, align-self, with safe/unsafe, and in place-content/place-items/place-self. Specified values keep flex-*. Chromium also parses flow-start/flow-end in all six (specified keeps them), so native-dom now parses them too (Chromium profile only) and computes them to flex-* for layout."
+  },
+  "change": "Vendored dtoa-short 0.3.5 (vendor/dtoa-short-0.3.5, [patch.crates-io]) with a set_chromium switch: %.6g of a double, f32 read back through its shortest decimal form. Vendored Stylo: style::set_chromium switch; chromium_percent shifts the decimal point of a percentage fraction instead of f32 * 100; hsl/hwb in f64; AlignFlags FLOW_START/FLOW_END parsed in the Chromium profile with a manual ToComputedValue mapping them to FLEX_*. native-core: chromium::set_prefs turns both switches on; chromium_number delegates to dtoa-short; patch_chromium rewrites computed flex-* to flow-*. Runtime: layout cssNumber writes %.6g exponents (below 1e-4, from 1e6 up), and usedOrigin accepts exponent percentages (found by /code-review). Firefox profile keeps Stylo's output. Decision and limits recorded in docs/design/browser-profiles.md ('Numbers, colors and alignment keywords') and stylo-servo-gaps.md; NOTICE and THIRD-PARTY-NOTICES updated for the modified dtoa-short.",
+  "limits": [
+    "Sources of 8+ significant digits can differ from Chromium in the last digit (1.5% of 200,000 random eight-digit percentage sources; 0 of 200,000 seven-digit ones).",
+    "Values Chromium stores as float can differ on an exact 7-digit tie: computed opacity: 12.34565% reads 0.123456 (Chromium 0.123457), and specified opacity: 50.00005% now reads 0.5 (Chromium 0.500001; before the change it matched). 2 of these 4 opacity edge cases matched before and 2 match after.",
+    "Computed width/height in the coordinator-style probe without layout report percentages where Chromium reports used px; unrelated to this task."
+  ],
+  "tests": "Rust: stylo::tests::serializes_matrix_numbers_as_chromium (tie cases added), serializes_stylo_numbers_as_chromium (new). Runtime: style-declaration.test.ts 'serializes numbers, hsl() and flex alignment like Chromium 158' (new), runtime-layout.test.ts transform-origin 0.00001% -> 3e-05px (Chromium 158 value). Style probes (packages/bench/style-probes, Chromium 158): 14307/15414 values and 112/126 CSSOM serializations match before and after, 0 values changed.",
+  "gate": "Full AGENTS.md gate plus native-core jobs (clippy, napi release build, runtime build/test, native-core cargo test/build/typecheck:dts/pack --dry-run) and release:packages:pack: 17/17 passed on 849e41e. After rebasing onto 6ef1705 (3 unrelated runtime commits, no shared files): cargo fmt, pnpm -w check, typecheck and test passed (test passed on the second run; the first hit the pre-existing touch-tap flake below).",
+  "wpt": "css-values, css-color and css-align are not in the WPT manifest; css/cssom is the reachable folder. wpt.yml -f folders=css/cssom on 96ce6a4: https://github.com/Dunqing/native-dom/actions/runs/49790094686 success, 1806/2133 subtests, 0 unexpected failures, 1 gained (css/cssom/StyleSheet-properties.html 'Removing a <style> element nulls ownerNode...', unrelated; pass-counts.json not updated). Earlier run on 924aec5: https://github.com/Dunqing/native-dom/actions/runs/49788518414, same counts.",
+  "code_review": "/code-review medium on 924aec5: 3 findings, all fixed: THIRD-PARTY-NOTICES.txt not regenerated after the NOTICE edit; layout usedOrigin rejected exponent percentages (1.5e-05%); computed flow-start/flow-end could not be set back because Stylo didn't parse them (Chromium 158 does).",
+  "gotchas": [
+    "Pre-existing flake: packages/vitest 'nativeDomBrowser() > runs browser-mode tests in process' fails under the full `pnpm -w test` with 'cdp.test.ts: undefined' and 'a touch tap sends pointer, touch, then the tap's mouse events and click: expected [ …(18) ] to deeply equal [ …(16) ]'. Main afbaf17 without this change failed 1 of 3 runs; passes 7/7 when the file runs alone. CI on main has been green.",
+    "style-probes/run.mjs needs CHROMIUM_PATH=/opt/pw-browsers/chromium here: the workspace's Playwright pins chromium_headless_shell-1259, which isn't installed.",
+    "vp fmt checks vendor/ (it isn't in vite.config.ts ignoredPaths), so a newly vendored crate's Cargo.toml and .cargo_vcs_info.json need formatting.",
+    "console.log from runtime vite-plus tests doesn't reach the terminal; write probe output to a file."
+  ],
+  "wip_branch": "wip/perf-2-t748 (4f3047e, landed; can be deleted)"
+}
