@@ -1,0 +1,18 @@
+{
+  "id": "t813",
+  "title": "Review of t812 (run #25 failures fix)",
+  "depends_on": [
+    "t812"
+  ],
+  "files": [],
+  "brief": "Runs only if t812 lands a fix on main (if t812 lands findings or known-failure proposals only, set cancel). Review t812's fix SHAs: reproduce each failure the fix claims to fix on the release binding (monitor-native-dom harness guide, https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md; read-only, do not push to it), run /code-review at medium effort on the diff, check each optimized site has a reason comment, and look for new bugs. Fix clear-cause findings yourself (nits and missing reason comments included) when the fix stays in files you already read and your context is under about half full. No vitest-dev issues/PRs. Step 0: add_repo Dunqing/dotfiles with push access, clone, run install-agents.sh claude, register_repo_root, read ~/.agents/AGENTS.md; it is NOT already set up. Coordinator: session_018ogydb6FxaqLZ75v6xCToS.",
+  "model": null,
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
