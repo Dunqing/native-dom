@@ -1,0 +1,33 @@
+{
+ "status": "landed",
+ "sha": "c7b809a",
+ "gate": "Full AGENTS.md gate passed on main c7b809a (contains 1e61909): fmt 1s, check 94s, docs:links 0s, typecheck 12s, test 181s, build 130s, pack:js:check 10s, test:consumer 38s. Local WPT html/browsers/history on c7b809a (binding from pnpm -w build): 146/401, 98 needs-navigation, 156 real-gap, 1 harness-limitation, 0 unexpected, 183 s; report.json restored. t734's wpt.yml run https://github.com/Dunqing/native-dom/actions/runs/49780468425 checked: success, FOLDERS=html/browsers/history, head 6512368 (branch t734-history-classify, tests/compat/wpt identical to 1e61909), merge log '146/401 subtests pass, 0 unexpected failures'. /code-review medium on 1e61909^..1e61909: no important findings.",
+ "summary": "Review of t734 (1e61909). The t725 must-fix reproduces as fixed for every file it named: allow_prototype_cycle 'same-origin, same-window' subtest, no-browsing-context (29), the 8 ancestorOrigins files, history_{push,replace}state_too_many_calls* , location-prototype-setting-same-origin-domain are realGaps; same-hash.html is harness-limitation by source+message. Counts reproduce locally and in CI (98/156/1 = 255 = 401-146). Audit of the 98 remaining needs-navigation failures (CI report + raw report): 96 time out waiting for a load/navigation or load javascript:/srcdoc/sandboxed/cross-origin documents, but 2 don't navigate: the Location protocol setter changes an http: URL to ftp: (spec: terminate when copyURL's scheme isn't HTTP(S)); Chromium 161 (wpt.fyi 2026-12-16) passes both. So the done condition 'no failure classified needs-navigation unless it needs navigation' is missed by 2 subtests. 005.html reason checked against packages/runtime/src/html/sections.ts (body declares onpopstate on itself, no Window forwarding): accurate. README/manifest text deslop: no filler; one garbled reason (nit).",
+ "findings": [
+  {
+   "severity": "must-fix",
+   "title": "Protocol setter ftp: subtests hidden as needs-navigation",
+   "detail": "location-protocol-setter-non-broken-weird.html 'Set location.protocol to ftp' and location-protocol-setter-non-broken.html 'Set HTTP URL frame location.protocol to ftp' fail with 'expected \"http:\" but got \"ftp:\"' (CI run 49780468425 report, local run on c7b809a). The iframes load /common/blank.html and get an http: URL; the setter then switches the scheme to ftp: instead of stopping (Location protocol setter step: if copyURL's scheme is not an HTTP(S) scheme, terminate). No navigation is involved; Chromium 161 passes both, and the x/data/file/http+x subtests already pass. Fix: two realGaps entries by subtest, reason e.g. 'The protocol setter doesn't stop when the new scheme isn't HTTP(S), so http: becomes ftp:. Chromium passes.'; README split becomes 96 needs-navigation / 158 real-gap / 1 harness-limitation; rerun the folder (wpt.yml -f folders=html/browsers/history)."
+  },
+  {
+   "severity": "should-fix",
+   "title": "window.frameElement gap stays hidden behind needs-navigation",
+   "detail": "location-protocol-setter-sameish.html (4) and location-pathname-setter-question-mark.html (1) fail with \"Cannot set properties of undefined (setting 'onload')\": self[i].frameElement is undefined in native-dom (Chromium has it). The files also wait for an iframe navigation, so needs-navigation is defensible, but per the standing rule (native-dom bugs get fixed) queue a runtime fix for window.frameElement; t734 listed it only as a gotcha."
+  },
+  {
+   "severity": "nit",
+   "title": "Garbled realGaps reason for location-ancestor-origins.sub.html",
+   "detail": "'...so new URL() throws before the tests are defined; the tests read location.ancestorOrigins isn't implemented in cross-origin iframes.' reads as two sentences fused. Suggest: '...before the tests are defined. The tests read location.ancestorOrigins, which isn't implemented, in cross-origin iframes. Chromium passes 9 of 16.' Fix with the must-fix edit. Also README '1 is a module script with top-level `await`' could say '1 failure is in a module script with top-level `await`'."
+  },
+  {
+   "severity": "nit",
+   "title": "1e61909 subject has no Conventional Commit prefix",
+   "detail": "'Classify html/browsers/history failures that don't navigate' landed without a prefix (t734 noted it; main moved to fix(...)/docs: during the task). Not fixable without rewriting main; the follow-up fix commit should use e.g. 'test(wpt):' or whatever prefix main uses for tests/compat changes."
+  }
+ ],
+ "gotchas": [
+  "This container had no vp; setup-repo installed deps with pnpm and every gate script ran with pnpm -w.",
+  "report.json failureSamples is capped per file (3 for history_pushstate_url_rewriting.html out of 12 failures); read tmp/wpt-raw-report.json 'failures' for every subtest name when auditing a bucket.",
+  "wpt.fyi per-file Chromium results: GET /api/runs?product=chrome&label=master&max-count=1, then <results_url minus -summary_v2.json.gz>/<test path> returns that file's subtests as JSON."
+ ]
+}
