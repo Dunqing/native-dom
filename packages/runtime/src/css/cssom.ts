@@ -1440,10 +1440,8 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
   }
 }
 
-// The media features whose result follows the device settings (native-core's media.rs):
-// "pointer" and "hover" also cover any-pointer and any-hover.
-const settingsMediaFeature =
-  /prefers-reduced-motion|prefers-color-scheme|forced-colors|pointer|hover/i;
+// The media features whose result follows the device settings (native-core's media.rs).
+const settingsMediaFeature = /prefers-reduced-motion|prefers-color-scheme|forced-colors/i;
 // Rule kinds (NativeStyleSheet.ruleKind) whose child rules can hold @media rules.
 const mediaParentKinds = new Set([
   "style",

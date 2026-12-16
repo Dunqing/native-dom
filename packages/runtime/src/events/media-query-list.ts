@@ -65,24 +65,6 @@ export class MediaQueryListEvent extends Event {
   }
 }
 
-// The lists someone listens to, by window, for changes other than a resize (browser
-// mode's device emulation). Held only while observed, as the resize listener holds them.
-const observedLists = new WeakMap<Window, Set<MediaQueryList>>();
-let reevaluate: (list: MediaQueryList) => void;
-
-/**
- * Fires `change` on the window's observed media query lists whose result changed, after
- * something other than a resize changed the device (browser mode's `cdp()` emulation).
- */
-export function reportMediaQueryChanges(window: Window): void {
-  const lists = observedLists.get(window);
-  if (lists) {
-    for (const list of [...lists]) {
-      reevaluate(list);
-    }
-  }
-}
-
 export class MediaQueryList extends EventTarget {
   #onchange: ((event: MediaQueryListEvent) => void) | null = null;
   #media = "";
@@ -182,21 +164,10 @@ export class MediaQueryList extends EventTarget {
       this.#matches = this.#currentMatches();
       this.#resizeListener = () => this.#handleResize();
       window.addEventListener("resize", this.#resizeListener);
-      let lists = observedLists.get(window);
-      if (!lists) {
-        lists = new Set();
-        observedLists.set(window, lists);
-      }
-      lists.add(this);
     } else {
       window.removeEventListener("resize", this.#resizeListener!);
       this.#resizeListener = undefined;
-      observedLists.get(window)?.delete(this);
     }
-  }
-
-  static {
-    reevaluate = (list) => list.#handleResize();
   }
 
   #handleResize(): void {

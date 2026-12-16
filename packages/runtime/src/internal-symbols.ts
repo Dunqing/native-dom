@@ -15,8 +15,6 @@ export const USER_WHEEL_SYMBOL = Symbol.for("nativeDom.userWheel");
 export const USER_INPUT_SYMBOL = Symbol.for("nativeDom.userInput");
 /** Dispatches automation's input events as trusted (see Window). */
 export const USER_EVENT_SYMBOL = Symbol.for("nativeDom.userEvent");
-/** Sets the device the browser-mode shim's CDP Emulation methods emulate (see Window). */
-export const EMULATE_DEVICE_SYMBOL = Symbol.for("nativeDom.emulateDevice");
 
 // A node's internal fields. Chromium's nodes have no own enumerable members (a document
 // has only `location`), and code walks nodes with `Object.keys`, for-in and

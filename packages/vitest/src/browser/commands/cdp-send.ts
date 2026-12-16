@@ -9,9 +9,7 @@ import { NeedsBrowserError, nextTask, providerLatency } from "./support.js";
 const SUPPORTED = [
   "Input.dispatchMouseEvent",
   "Input.dispatchTouchEvent",
-  "HeapProfiler.collectGarbage",
-  "Emulation.setEmulatedMedia",
-  "Emulation.setTouchEmulationEnabled"
+  "HeapProfiler.collectGarbage"
 ];
 
 function protocolError(method: string, message: string): Error {
@@ -127,103 +125,6 @@ function collectGarbage() {
   collect!();
 }
 
-/** The runtime's device emulation (window-options.ts DeviceEmulation). */
-interface DeviceEmulation {
-  mediaType?: string;
-  prefersColorScheme?: string;
-  prefersReducedMotion?: string;
-  forcedColors?: string;
-  pointer?: "coarse" | "none";
-  maxTouchPoints?: number;
-}
-
-/** The page's window, and its device emulation as the runtime holds it. */
-function emulationOf(): { window: any; emulation: DeviceEmulation } {
-  const window = (globalThis as any).document?._associatedWindow;
-  const api = window?.[Symbol.for("nativeDom.happyDOM")];
-  if (!api) {
-    throw new NeedsBrowserError("cdp() Emulation methods outside a native-dom window");
-  }
-  return { window, emulation: { ...api.emulation } };
-}
-
-function emulate(window: any, emulation: DeviceEmulation): void {
-  window[Symbol.for("nativeDom.emulateDevice")](emulation);
-}
-
-const isString = (v: unknown): v is string => typeof v === "string";
-
-/** The features setEmulatedMedia applies: the emulation field, then the feature's values. */
-const EMULATED_FEATURES: Record<
-  string,
-  ["prefersColorScheme" | "prefersReducedMotion" | "forcedColors", ...string[]]
-> = {
-  "prefers-color-scheme": ["prefersColorScheme", "light", "dark"],
-  "prefers-reduced-motion": ["prefersReducedMotion", "no-preference", "reduce"],
-  "forced-colors": ["forcedColors", "none", "active"]
-};
-
-/**
- * Emulation.setEmulatedMedia, as Chromium 158 applies it (probed in t767): each call
- * replaces the media type ("" or none for the window's own) and the features. A feature
- * value that names no value of the feature, or a name in another case, sets nothing, and
- * the last entry for a name wins. `forced-colors` keeps its value when `features` is
- * left out, the others reset. Of the features, the runtime follows
- * `prefers-color-scheme`, `prefers-reduced-motion` and `forced-colors`, and the media
- * types `print` and `screen`; other names and types are accepted and ignored.
- */
-function setEmulatedMedia(params: any): void {
-  const method = "Emulation.setEmulatedMedia";
-  const { media, features } = params ?? {};
-  const invalid =
-    (media !== undefined && !isString(media)) ||
-    (features !== undefined &&
-      (!Array.isArray(features) ||
-        !features.every((f) => isString(f?.name) && isString(f?.value))));
-  if (invalid) {
-    throw protocolError(method, "Invalid parameters");
-  }
-  const { window, emulation } = emulationOf();
-  emulation.mediaType = media ?? "";
-  emulation.prefersColorScheme = "";
-  emulation.prefersReducedMotion = "";
-  if (features !== undefined) {
-    emulation.forcedColors = "";
-    for (const { name, value } of features as { name: string; value: string }[]) {
-      const values = EMULATED_FEATURES[name];
-      if (values !== undefined && Object.hasOwn(EMULATED_FEATURES, name)) {
-        emulation[values[0]] = values.includes(value, 1) ? value : "";
-      }
-    }
-  }
-  emulate(window, emulation);
-}
-
-/**
- * Emulation.setTouchEmulationEnabled, as Chromium 158's headless shell applies it (probed
- * in t767): enabled, a coarse pointer that can't hover and `navigator.maxTouchPoints`
- * (default 1); disabled, no pointer at all, the headless shell's own device, also when
- * touch was never enabled. `'ontouchstart' in window` stays as it was, as in Chromium,
- * which decides it when the page loads.
- */
-function setTouchEmulationEnabled(params: any): void {
-  const method = "Emulation.setTouchEmulationEnabled";
-  const { enabled, maxTouchPoints } = params ?? {};
-  if (
-    typeof enabled !== "boolean" ||
-    (maxTouchPoints !== undefined && !Number.isInteger(maxTouchPoints))
-  ) {
-    throw protocolError(method, "Invalid parameters");
-  }
-  if (maxTouchPoints !== undefined && (maxTouchPoints < 1 || maxTouchPoints > 16)) {
-    throw protocolError(method, "Touch points must be between 1 and 16");
-  }
-  const { window, emulation } = emulationOf();
-  emulation.pointer = enabled ? "coarse" : "none";
-  emulation.maxTouchPoints = enabled ? (maxTouchPoints ?? 1) : 0;
-  emulate(window, emulation);
-}
-
 export async function send(method: string, params?: unknown): Promise<unknown> {
   switch (method) {
     case "Input.dispatchMouseEvent":
@@ -241,12 +142,6 @@ export async function send(method: string, params?: unknown): Promise<unknown> {
       // WeakRef, including the sweep's, stay alive until the job ends.
       await nextTask();
       collectGarbage();
-      break;
-    case "Emulation.setEmulatedMedia":
-      setEmulatedMedia(params);
-      break;
-    case "Emulation.setTouchEmulationEnabled":
-      setTouchEmulationEnabled(params);
       break;
     default:
       throw new NeedsBrowserError(

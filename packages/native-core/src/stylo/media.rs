@@ -12,9 +12,7 @@
 //! selectors, comments) is left alone.
 //!
 //! The features that follow the window's device settings (`prefers-reduced-motion`,
-//! `prefers-color-scheme`, `forced-colors`, and `pointer`, `hover`, `any-pointer` and
-//! `any-hover`, which Stylo knows but reads from device fields native-core leaves at
-//! their defaults) match as the thread's settings say when
+//! `prefers-color-scheme`, `forced-colors`) match as the thread's settings say when
 //! the text is parsed, so sheets parsed before the settings change keep the old result.
 //! The others have the constant values of Chromium 158 on a desktop screen.
 
@@ -36,19 +34,11 @@ pub const REDUCE_MOTION: u8 = 1;
 pub const DARK: u8 = 2;
 /// A device setting bit: `forced-colors: active`.
 pub const FORCED_COLORS: u8 = 4;
-/// A device setting bit: the primary pointer is coarse and can't hover (`pointer:
-/// coarse`, `hover: none`, the same for `any-pointer` and `any-hover`), as Chromium 158
-/// reports under CDP's `Emulation.setTouchEmulationEnabled`.
-pub const POINTER_COARSE: u8 = 8;
-/// A device setting bit: no pointer (`pointer: none`, `hover: none`), as headless
-/// Chromium 158 reports after touch emulation is turned off again. Neither pointer bit is
-/// a fine pointer that can hover, the desktop default.
-pub const POINTER_NONE: u8 = 16;
 /// How many combinations of the setting bits there are.
-pub(super) const SETTINGS: usize = 32;
+pub(super) const SETTINGS: usize = 8;
 
 thread_local! {
-    /// The device settings (`REDUCE_MOTION` | `DARK` | `FORCED_COLORS` | a pointer bit) the runtime sets
+    /// The device settings (`REDUCE_MOTION` | `DARK` | `FORCED_COLORS`) the runtime sets
     /// from the window's settings before it parses stylesheets.
     static DEVICE_SETTINGS: Cell<u8> = const { Cell::new(0) };
 }
@@ -83,7 +73,7 @@ enum Values {
 /// the settings (Chromium-specific: a Firefox profile differs in which it supports).
 /// Features Chromium lacks too (`inverted-colors`, `prefers-reduced-data`) stay
 /// unknown, as in Chromium.
-const FEATURES: [(&str, Values); 21] = [
+const FEATURES: [(&str, Values); 17] = [
     (
         "prefers-reduced-motion",
         Values::Keywords(&["no-preference", "reduce"], |s| {
@@ -114,16 +104,6 @@ const FEATURES: [(&str, Values); 21] = [
             }
         }),
     ),
-    (
-        "pointer",
-        Values::Keywords(&["none", "coarse", "fine"], pointer),
-    ),
-    (
-        "any-pointer",
-        Values::Keywords(&["none", "coarse", "fine"], pointer),
-    ),
-    ("hover", Values::Keywords(&["none", "hover"], hover)),
-    ("any-hover", Values::Keywords(&["none", "hover"], hover)),
     (
         "display-mode",
         Values::Keywords(
@@ -175,27 +155,6 @@ const FEATURES: [(&str, Values); 21] = [
     ("horizontal-viewport-segments", Values::Integer(1, true)),
     ("vertical-viewport-segments", Values::Integer(1, true)),
 ];
-
-/// The `pointer` and `any-pointer` value for the settings: emulation leaves one pointer,
-/// so both report it.
-fn pointer(settings: u8) -> &'static str {
-    if settings & POINTER_NONE != 0 {
-        "none"
-    } else if settings & POINTER_COARSE != 0 {
-        "coarse"
-    } else {
-        "fine"
-    }
-}
-
-/// The `hover` and `any-hover` value for the settings.
-fn hover(settings: u8) -> &'static str {
-    if settings & (POINTER_COARSE | POINTER_NONE) != 0 {
-        "none"
-    } else {
-        "hover"
-    }
-}
 
 /// The carriers' values start here; a carrier's value less this is the index of its
 /// feature text in `TEXTS`.
@@ -850,41 +809,6 @@ mod tests {
             ..DESKTOP
         };
         assert!(media_matches("(max-width: 1279px)", narrow));
-    }
-
-    #[test]
-    fn pointer_and_hover_follow_the_pointer_bits() {
-        // Chromium 158 headless: the default, under Emulation.setTouchEmulationEnabled
-        // and after turning it off again.
-        let queries = [
-            "(pointer: fine)",
-            "(pointer: coarse)",
-            "(pointer)",
-            "(any-pointer: coarse)",
-            "(hover: hover)",
-            "(hover)",
-            "(any-hover: none)",
-        ];
-        for (settings, want) in [
-            (0, [true, false, true, false, true, true, false]),
-            (
-                POINTER_COARSE,
-                [false, true, true, true, false, false, true],
-            ),
-            (
-                POINTER_NONE,
-                [false, false, false, false, false, false, true],
-            ),
-        ] {
-            let device = MediaDevice {
-                settings,
-                ..DESKTOP
-            };
-            for (query, want) in queries.iter().zip(want) {
-                assert_eq!(media_matches(query, device), want, "{settings} {query}");
-            }
-        }
-        assert_eq!(media_text("(ANY-HOVER:None)"), "(any-hover: none)");
     }
 
     #[test]

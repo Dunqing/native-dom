@@ -265,7 +265,7 @@ npm and pnpm also install its peer `playwright`, but you don't need to download 
 - Each test file starts at `test.browser.viewport` (Vitest's default is 414×896), as the tester iframe does in Chromium. `page.viewport()` resizes the window.
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not Node `Timeout` objects. The window's `fetch()` then uses a timer-free undici Agent, with no connect, headers or body timeouts and no kept-alive connections, unless your suite installs its own global dispatcher.
 - CSS that a test imports applies to the document. A `<link rel="stylesheet">` whose `href` comes from a `?url` import loads when it names a plain `.css` file Vite serves. A file Vite compiles (`.scss`, `.less`), a CSS module and an `@import` of a package name don't load ([Files Vite serves](https://github.com/Dunqing/native-dom/blob/main/docs/design/resources.md#files-vite-serves)).
-- `cdp()` supports only `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` (both in the tester's client coordinates, without offset or scaling), `HeapProfiler.collectGarbage`, `Emulation.setEmulatedMedia` and `Emulation.setTouchEmulationEnabled`, and emits no events. Emulation lasts until the test file ends.
+- `cdp()` supports only `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` (both in the tester's client coordinates, without offset or scaling) and `HeapProfiler.collectGarbage`, and emits no events.
 - Other CDP methods, screenshots and `toMatchScreenshot()` throw `NeedsBrowserError`.
 
 ### Usage

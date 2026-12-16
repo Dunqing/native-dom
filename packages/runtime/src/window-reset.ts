@@ -5,7 +5,7 @@ import { abortImageLoads } from "./html/image-loading.js";
 import { clearHighlights } from "./css/highlight.js";
 import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
-import { EMULATE_DEVICE_SYMBOL, happyDOMApiOf } from "./internal-symbols.js";
+import { happyDOMApiOf } from "./internal-symbols.js";
 import { invalidateHashChanges, setLocationHref } from "./platform/platform.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
@@ -73,18 +73,12 @@ export function resetWindow(window: Window): WindowPendingTasks {
   window.name = "";
   window.localStorage.clear();
   window.sessionStorage.clear();
-  // Browser mode's CDP emulation belongs to the last file, as a new window has none.
-  // Media query lists whose result this changes fire change, as after the viewport reset.
-  const api = happyDOMApiOf(window)!;
-  if (api.emulation !== null) {
-    window[EMULATE_DEVICE_SYMBOL](null);
-  }
   if (
     window._viewportWidth !== initial.width ||
     window._viewportHeight !== initial.height ||
     window.devicePixelRatio !== 1
   ) {
-    api.setViewport({
+    happyDOMApiOf(window)!.setViewport({
       width: initial.width,
       height: initial.height,
       devicePixelRatio: 1

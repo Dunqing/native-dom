@@ -104,24 +104,6 @@ export interface HappyDOMDetachedWindowAPI {
   waitUntilComplete(): Promise<void>;
   settings: Record<string, unknown>;
   virtualConsolePrinter: VirtualConsolePrinter;
-  /** Browser mode's CDP emulation of the device, or null when there is none. */
-  emulation: DeviceEmulation | null;
-}
-
-/**
- * The device browser mode's `cdp()` emulates (`Emulation.setEmulatedMedia`,
- * `Emulation.setTouchEmulationEnabled`). A non-empty value wins over the same setting in
- * `settings.device`.
- */
-export interface DeviceEmulation {
-  mediaType?: string;
-  prefersColorScheme?: string;
-  prefersReducedMotion?: string;
-  forcedColors?: string;
-  /** A coarse pointer that can't hover (touch emulation), or no pointer at all. */
-  pointer?: "coarse" | "none";
-  /** `navigator.maxTouchPoints`. */
-  maxTouchPoints?: number;
 }
 
 interface HappyDOMWindowLike {
@@ -230,8 +212,7 @@ export function createHappyDOMApi(
       return waitForAsync();
     },
     settings,
-    virtualConsolePrinter,
-    emulation: null
+    virtualConsolePrinter
   };
 }
 
