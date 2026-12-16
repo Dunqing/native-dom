@@ -1,35 +1,39 @@
 {
-  "task": "t698",
-  "attempt": 1,
-  "status": "blocked",
-  "sha": {
-    "main": null,
-    "variant_a": "27ecfe5 on wip/perf-2-t698 (frames at the next 60 Hz vsync on the host timer, timestamp and document timeline pinned to the vsync time, CSS animation ticks deferred to a pending vsync frame; old next-task path kept while global timers are fake)",
-    "variant_b": "835e939 on wip/perf-2-t698-b (A, but a frame requested 16.7 ms or more after the last one runs on the next task)"
-  },
-  "measured_at_main": "Base 692735c (main at start). Release bindings, packed installs (monitor scripts/build-native-dom.sh), monitor 075cd1c, 4-core cloud container, Node v22.23.5.",
-  "gate": "Not run: not landing. Runtime suite on 27ecfe5: 89 files, 1249 tests pass (after updating rendering.test.ts for vsync frames); runtime typecheck passes. WPT run 49722571158 on 27ecfe5 (resize-observer, intersection-observer, dom/events): success. The manifest has no html/webappapis/update-rendering or animation-frames folders.",
-  "summary": {
-    "decision_needed": "The 16.7 ms interval costs material wall time and breaks Vuetify browser-mode tests. Options below; recommendation: option 5 (no runtime change, keep monitor 075cd1c's skip), or option 4 if a no-wait fix is wanted.",
-    "variant_a_paired": "bench:real:paired, 3 rounds + warmup, head/base median [range], A/A: element-plus +1.7% [+1.0, +1.7] A/A +0.5% (2444/2611 both sides); reka-ui-core +25.6% [+19.0, +26.4] A/A +0.4%, slower (base 125.5-127.4 s, head 157.6-161.1 s); radix-ui -2.7% A/A +1.7%, but a new flake; mantine +3.3% A/A -3.5%, within noise; mui-material -1.5% A/A -1.1%, within noise.",
-    "reka_cause": "One file: src/agent/contract.test.ts 116.1 s -> 162.7 s, plus +10 s over the other src/agent tests (per-file JSON reporter, one run per side). Reka's agent.ts settles each action with requestAnimationFrame(() => requestAnimationFrame(finish)): 17-33 ms per action at vsync spacing against about 2 ms before. Chromium would pay the same. Every other file moved by under 0.4 s.",
-    "radix_flake": "password-toggle-field 'should restore the input's selection after toggling' failed 4 of 8 head-side runs, 0 of 4 base. The toggle restores the selection in a rAF, and the test reads it right after user.click, which awaits only zero-delay timeouts; something sets the selection to the end of the value (8) before that rAF runs. Native-dom keeps the selection across type change, blur and focus() (checked), so the reset likely comes from user-event's pointer handling. Not classified as a Chromium match.",
-    "vuetify_browser_mode": "Full browser project, one run each: base 1455/1491 passed, 96.4 s; head 1437/1491, 18 failed, 94.4 s. Failures in VSelect, VAutocomplete and VCombobox (13, 'Unable to find role option'), VTooltip and VWindow: menus open in a rAF, and the tests query right after userEvent.click. Playwright's actionability check waits two animation frames before each action in Chromium; native-dom's browser mode has no stable wait (docs/design/vitest-integration.md 'No stable wait').",
-    "carousel": "'VInfiniteCarousel > runs the loop the other way when reversed', file run alone 15 times per side, default pool: base 1 failure, head 0.",
-    "variant_b": "reka-ui-core warmup 174.7 s vs base 139.7 s, round 1 161.7 vs 125.4 s: same cost as A, since the cost is chained frames. Stopped after that; not measured elsewhere.",
-    "options": [
-      "1. Land A as is: Chromium-like frames; Reka +25.6%, 18 Vuetify browser-mode failures, Radix flake. Not landable without option 2.",
-      "2. A plus a Playwright-like stable wait (same box on two frames) before browser-mode pointer actions: likely fixes the 18 failures; costs 17-33 ms per action, unmeasured, probably large on Vuetify and bits-ui. Reka cost and the Radix flake remain.",
-      "3. Variant B: same Reka cost as A, no gain.",
-      "4. Virtual frame times: frames stay on the next task; frame timestamps and the document timeline advance 16.7 ms per frame, so the WAAPI animation crosses the carousel's rollover without waiting. No wall-time cost expected. The timeline then runs ahead of performance.now() (never true in Chromium) and CSS transitions finish faster in real time. Unmeasured: about half a day to implement and measure on the same suites.",
-      "5. No runtime change; keep monitor 075cd1c's skip of the reversed-loop test (2 of 60 realm runs in t692, 1 of 15 isolated runs here)."
-    ]
-  },
-  "gotchas": [
-    "TaskStop on a background `pnpm bench:real:paired` leaves its vitest children running; they overlapped later runs. Kill them with pkill -f '<install>/suites'.",
-    "The harness keeps a suite log only when a run fails, so it has no per-file times. `--runner-arg=--reporter=json --runner-arg=--outputFile=<path>` on bench:real gives them.",
-    "Paired element-plus runs print `exit 1` on both sides with exit=0 inside: the run-in-place accepted failure makes the runner exit 1. Not a regression.",
-    "wpt.yml manifest has no html/webappapis or animation-frames folders; resize-observer and intersection-observer are the folders that exercise rAF."
-  ],
-  "wip_branch": "wip/perf-2-t698 (27ecfe5, variant A), wip/perf-2-t698-b (835e939, variant B); delete when the decision is made"
+ "task": "t698",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "0b752cb docs(design): record why animation frames stay on the next macrotask (docs-only, stylo-servo-gaps.md \"Animation frames\")",
+  "research": {
+   "variant_a": "27ecfe5 on wip/perf-2-t698",
+   "variant_b": "835e939 on wip/perf-2-t698-b"
+  }
+ },
+ "measured_at_main": "Base 692735c (main at start). Release bindings, packed installs (monitor scripts/build-native-dom.sh), monitor 075cd1c, 4-core cloud container, Node v22.23.5.",
+ "gate": "Docs-only change to main: pnpm -w fmt and pnpm -w docs:links (611 links, none broken) passed on 674dc5d before rebasing. Variant A: runtime suite 1249 tests pass, runtime typecheck passes, WPT run 49722571158 (resize-observer, intersection-observer, dom/events) success.",
+ "summary": {
+  "decision_needed": "Decided: option 5, no runtime change; monitor 075cd1c keeps its reversed-carousel skip.",
+  "variant_a_paired": "bench:real:paired, 3 rounds + warmup, head/base median [range], A/A: element-plus +1.7% [+1.0, +1.7] A/A +0.5% (2444/2611 both sides); reka-ui-core +25.6% [+19.0, +26.4] A/A +0.4%, slower (base 125.5-127.4 s, head 157.6-161.1 s); radix-ui -2.7% A/A +1.7%, but a new flake; mantine +3.3% A/A -3.5%, within noise; mui-material -1.5% A/A -1.1%, within noise.",
+  "reka_cause": "One file: src/agent/contract.test.ts 116.1 s -> 162.7 s, plus +10 s over the other src/agent tests (per-file JSON reporter, one run per side). Reka's agent.ts settles each action with requestAnimationFrame(() => requestAnimationFrame(finish)): 17-33 ms per action at vsync spacing against about 2 ms before. Chromium would pay the same. Every other file moved by under 0.4 s.",
+  "radix_flake": "password-toggle-field 'should restore the input's selection after toggling' failed 4 of 8 head-side runs, 0 of 4 base. The toggle restores the selection in a rAF, and the test reads it right after user.click, which awaits only zero-delay timeouts; something sets the selection to the end of the value (8) before that rAF runs. Native-dom keeps the selection across type change, blur and focus() (checked), so the reset likely comes from user-event's pointer handling. Not classified as a Chromium match.",
+  "vuetify_browser_mode": "Full browser project, one run each: base 1455/1491 passed, 96.4 s; head 1437/1491, 18 failed, 94.4 s. Failures in VSelect, VAutocomplete and VCombobox (13, 'Unable to find role option'), VTooltip and VWindow: menus open in a rAF, and the tests query right after userEvent.click. Playwright's actionability check waits two animation frames before each action in Chromium; native-dom's browser mode has no stable wait (docs/design/vitest-integration.md 'No stable wait').",
+  "carousel": "'VInfiniteCarousel > runs the loop the other way when reversed', file run alone 15 times per side, default pool: base 1 failure, head 0.",
+  "variant_b": "reka-ui-core warmup 174.7 s vs base 139.7 s, round 1 161.7 vs 125.4 s: same cost as A, since the cost is chained frames. Stopped after that; not measured elsewhere.",
+  "options": [
+   "1. Land A as is: Chromium-like frames; Reka +25.6%, 18 Vuetify browser-mode failures, Radix flake. Not landable without option 2.",
+   "2. A plus a Playwright-like stable wait (same box on two frames) before browser-mode pointer actions: likely fixes the 18 failures; costs 17-33 ms per action, unmeasured, probably large on Vuetify and bits-ui. Reka cost and the Radix flake remain.",
+   "3. Variant B: same Reka cost as A, no gain.",
+   "4. Virtual frame times: frames stay on the next task; frame timestamps and the document timeline advance 16.7 ms per frame, so the WAAPI animation crosses the carousel's rollover without waiting. No wall-time cost expected. The timeline then runs ahead of performance.now() (never true in Chromium) and CSS transitions finish faster in real time. Unmeasured: about half a day to implement and measure on the same suites.",
+   "5. No runtime change; keep monitor 075cd1c's skip of the reversed-loop test (2 of 60 realm runs in t692, 1 of 15 isolated runs here)."
+  ]
+ },
+ "gotchas": [
+  "TaskStop on a background `pnpm bench:real:paired` leaves its vitest children running; they overlapped later runs. Kill them with pkill -f '<install>/suites'.",
+  "The harness keeps a suite log only when a run fails, so it has no per-file times. `--runner-arg=--reporter=json --runner-arg=--outputFile=<path>` on bench:real gives them.",
+  "Paired element-plus runs print `exit 1` on both sides with exit=0 inside: the run-in-place accepted failure makes the runner exit 1. Not a regression.",
+  "wpt.yml manifest has no html/webappapis or animation-frames folders; resize-observer and intersection-observer are the folders that exercise rAF."
+ ],
+ "wip_branch": "wip/perf-2-t698 (27ecfe5, variant A) and wip/perf-2-t698-b (835e939, variant B): research only, keep as the 0b752cb doc cites them",
+ "finding": "negative",
+ "reason": "No runtime change, as the user decided (\"No runtime change for t698\"): 16.7 ms frames cost Reka UI +25.6%, 18 Vuetify browser-mode failures and a new Radix flake, and the carousel flake (1 of 15 runs) is too rare to show a gain."
 }
