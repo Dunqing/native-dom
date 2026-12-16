@@ -354,7 +354,15 @@ export class HTMLLinkElement extends HTMLElement {
     const window = this[NODE_DOCUMENT]._associatedWindow;
     const finish = (text: string | null): void => {
       // A closed window's document starts no load, so check before processing below.
-      if (this.#blobLoad !== token || !this.isConnected || window.closed) {
+      if (this.#blobLoad !== token || window.closed) {
+        return;
+      }
+      if (!this.isConnected) {
+        // Removing the link cancelled the load, as in Chromium 158: forget the source, so
+        // inserting the link again starts a new load (no removal steps clear it).
+        this.#blobLoad = null;
+        this.#sheetSource = null;
+        this.#sheetCheckedIn = -1;
         return;
       }
       // An href, rel or type change is processed when the sheet is next read; process it

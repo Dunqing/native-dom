@@ -128,6 +128,21 @@ describe("<link rel=stylesheet>", () => {
     expect(events).toEqual(["load", "load", "load", "error", "load"]);
   });
 
+  it("loads a blob: sheet whose read finished while the link was out of the document", async () => {
+    // Chromium 158: removing the link cancels the load and inserting it again starts a
+    // new one, which fires load once.
+    const { window, link, color, events } = setup();
+    link.href = window.URL.createObjectURL(new window.Blob(["#box { color: red; }"]));
+    window.document.head.append(link);
+    link.remove();
+    await window[HAPPY_DOM_API].waitUntilComplete();
+    expect(events).toEqual([]);
+    window.document.head.append(link);
+    await window[HAPPY_DOM_API].waitUntilComplete();
+    expect(events).toEqual(["load"]);
+    expect(color()).toBe("rgb(255, 0, 0)");
+  });
+
   it("fires error without a sheet for resources it can't read", async () => {
     const { window, link, color, events, task } = setup();
     link.href = "https://example.com/style.css";
