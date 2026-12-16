@@ -2210,6 +2210,14 @@ describe("range geometry and caret positions as in Chromium", () => {
     expect(at(window, 32, 15)).toEqual(["DIV#e", 1]);
     expect(at(window, 40, 15)).toEqual(["DIV#e", 2]);
     expect(at(window, 70, 15)).toEqual(["DIV#e/t2", 1]);
+    // A widget holding only &nbsp; has content: the caret stays beside it, as for W.
+    const nbsp = page(
+      css,
+      "<div contenteditable>a<span contenteditable=false>&nbsp;</span>b</div>"
+    );
+    const space = nbsp.document.querySelector("span")!.getBoundingClientRect();
+    expect(at(nbsp, space.left + space.width / 2, space.top + 8)).toEqual(["DIV", 1]);
+    nbsp.close();
     const root = document.getElementById("h")!.attachShadow({ mode: "open" });
     root.innerHTML = "<b id=sb>shadow text</b>";
     const y = document.getElementById("p")!.getBoundingClientRect().top + 8;

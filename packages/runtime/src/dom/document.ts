@@ -248,7 +248,8 @@ function adjustForEditingBoundary(node: Node, offset: number): [Node, number] {
     const range = new Range(document);
     range.setStart(...start);
     range.setEnd(...end);
-    if (range.toString().trim() !== "") {
+    // Only collapsible whitespace is empty: an island of &nbsp; has content, as in Chromium 158.
+    if (/[^ \t\n\f\r]/.test(range.toString())) {
       return true;
     }
     for (const element of (island as Element).querySelectorAll(ATOMIC_CONTENT)) {
