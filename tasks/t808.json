@@ -15,7 +15,7 @@
   "wip_branch": "wip/perf-2-t808",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "finding": "negative",
   "research_sha": "3139cbe"
 }
