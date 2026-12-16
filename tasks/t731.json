@@ -2,7 +2,7 @@
   "id": "t731",
   "title": "Microbenchmarks on current main",
   "depends_on": [
-    "t718",
+    "t741",
     "t721",
     "t724",
     "t726"

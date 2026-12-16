@@ -2,7 +2,7 @@
   "id": "t729",
   "title": "tldraw-ui own-cost profile",
   "depends_on": [
-    "t718",
+    "t741",
     "t721",
     "t724",
     "t726"

@@ -2,7 +2,7 @@
   "id": "t730",
   "title": "Per-file realm setup cost (~15 ms vs happy-dom 2 ms)",
   "depends_on": [
-    "t718",
+    "t741",
     "t721",
     "t724",
     "t726"

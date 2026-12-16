@@ -2,7 +2,7 @@
   "id": "t728",
   "title": "Lexical: 254-test gap, then profile",
   "depends_on": [
-    "t718",
+    "t741",
     "t721",
     "t724",
     "t726"
