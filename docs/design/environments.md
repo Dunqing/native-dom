@@ -53,6 +53,18 @@ Chromium checks a traversal against the active entry's bounds before applying it
 
 Traversal and `hashchange` run in separate window tasks. Closing the window cancels both. Resetting a reused window keeps timers alive, so it invalidates the old history and any queued fragment events, including a `hashchange` still pending after `popstate`. Both events are fired from those tasks with a microtask checkpoint after each listener (`fireLocationEvent` in `platform/platform.ts`, `dispatchFromTask` in `events/event.ts`), as browsers run one when a callback returns to an empty stack: vue-router's `popstate` listener starts its navigation guards in a microtask, and Vuetify's dialogs listen after it and expect the guard to have started. A `dispatchEvent()` call from script runs no checkpoint between listeners, and neither does a task on a fake clock, which runs inside the test's call that advances it. The environments' windows keep their own timers, so their traversals always get the checkpoints.
 
+## Location and History
+
+`Location` is a Proxy, the only way to give an object the HTML Standard's own [[SetPrototypeOf]] and [[PreventExtensions]]: `Object.setPrototypeOf(location, x)` and `Object.preventExtensions(location)` throw, as in Chromium, and a prototype chain through `location` passes the cycle check. Its private fields sit on the Proxy (`LocationImpl` in `platform/platform.ts`), and a read through it costs about 30 ns more than a plain getter (Node 22, 1e7 reads of `href`: 302 ms against 9 ms), so `document.URL` and the runtime read the URL with `locationHref`.
+
+The rest follows Chromium 158 (Playwright's build), checked against it:
+
+- A fragment navigation pushes a history entry with null state, and `location.replace()` replaces the current one. A fragment the URL already has changes neither the entry nor its state, where the HTML Standard would replace the entry.
+- A removed iframe's window keeps its `Location` and `History`. `Location`'s setters and methods do nothing, and its getters still read the document's URL. Every `History` member throws `SecurityError`. `Window._isDetached()` walks the iframes that own the frame (`_frameOwner`).
+- An `about:blank` or `srcdoc` frame's `window.origin` is its parent's (unless the `sandbox` attribute leaves out `allow-same-origin`), while `location.origin` stays `"null"`. `pushState()` checks a URL against the window's origin.
+- `pushState()` and `replaceState()` have no rate limit. Blink's `NavigationRateLimiter` allows 200 per 10 s, but Playwright 1.66 launches Chromium with `--disable-ipc-flooding-protection`, which turns it off, so Vitest's browser mode has none.
+- `document.domain`'s setter checks the new domain as Chromium does, with its messages, and the getter returns the relaxed domain. Without a public suffix list, only a single-label domain counts as a top-level domain.
+
 ## Window members on the global
 
 A window's operations (`setTimeout`, `matchMedia`, `requestIdleCallback`, ...) are its own configurable properties, as WebIDL's `[Global]` and Chromium have them, so `delete window.requestIdleCallback` removes one. `EventTarget`'s methods stay on `EventTarget.prototype`. Every window defines its operations and its other own accessors (`scrollX`, `origin`, the bar props, ...) from one shared descriptor map. The same functions keep windows on one hidden class, and accessor pairs live in that class, so they cost a window no bytes.

@@ -298,8 +298,7 @@ class LocationImpl extends LocationProxy {
    */
   get ancestorOrigins(): DOMStringList {
     const target = this.#eventTarget;
-    const origins =
-      target === null || this.#detached() ? [] : (target._ancestorOrigins?.() ?? []);
+    const origins = target === null || this.#detached() ? [] : (target._ancestorOrigins?.() ?? []);
     const key = origins.join("\n");
     if (this.#ancestorOrigins === null || key !== this.#ancestorOriginsKey) {
       this.#ancestorOrigins = createDOMStringList(origins);

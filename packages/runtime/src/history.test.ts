@@ -44,7 +44,16 @@ it("makes the window's and document's location and Location's members unforgeabl
       enumerable: true
     });
   }
-  for (const key of ["pathname", "search", "hash", "ancestorOrigins", "assign", "replace", "reload", "toString"]) {
+  for (const key of [
+    "pathname",
+    "search",
+    "hash",
+    "ancestorOrigins",
+    "assign",
+    "replace",
+    "reload",
+    "toString"
+  ]) {
     expect(Object.getOwnPropertyDescriptor(location, key), key).toMatchObject({
       configurable: false,
       enumerable: true
