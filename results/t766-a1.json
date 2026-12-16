@@ -1,0 +1,35 @@
+{
+  "task": "t766",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "d55fd21 fix(runtime): keep animated link sheets in the cascade and load blob: sheets (main ec8036b..d55fd21)",
+    "wip": "wip/perf-2-t766 d55fd21"
+  },
+  "summary": {
+    "item2_first_flush": "Root cause: HTMLLinkElement._processStylesheet called document._noteAnimationText(text) after _replaceText and before `this.#sheet = sheet`. Text mentioning 'animation' or 'transition' makes noteMayAnimate style a never-styled document at once; that pass collected link.sheet via _processStylesheet, which returned early (already checked at this mutation version) with #sheet still null, and the bump had already happened, so the sheet stayed out of the cascade until the next change. Not size-related: `a { animation-name: k } .b { position: absolute }` as a data: link reproduces it (link static, <style> absolute). t751's 'prewarm fixes it' fits: a document already styled skips styleDocumentNow. Fix: note the text before the sheet is created, as a style element's text is (keeps the before-change style for transitions); the sheet's _replaceText bump then makes the next pass collect it.",
+    "item3_blob": "blob: links load asynchronously, as Chromium 158 does (verified there): link.sheet null until the read finishes, sheet and load together; the blob resolves when the load starts (revoke after append still loads); revoked/unknown URL fires error; a type other than empty or text/css loads an empty sheet with load in no-quirks mode and applies in quirks mode; href change before the read finishes fires only the new load. Node's Blob has no synchronous read. Tracked by waitUntilComplete when the window has _trackAsyncTask (it doesn't in Vitest browser mode; guarded like custom element callbacks).",
+    "docs": "docs/design/resources.md: blob: paragraph, the animation-note ordering decision and reason, and the href/rel/type-change known gap.",
+    "tests": "runtime resource-loading.test.ts: animated-sheet regression + blob test (both fail before the fix); vitest browser-fixture/blob-stylesheet.test.ts (failed on 55babe8 with 'window._trackAsyncTask is not a function')."
+  },
+  "gate": "Full AGENTS.md gate (incl. release:packages:pack) passed on 55babe8 (main 698bddd..). Review fix and browser-mode fix after that: lighter recheck (cargo fmt, check, typecheck, runtime + vitest builds and tests) passed on 4c93c42 and 2c335d6 after rebases onto main commits touching none of the changed files; ec8036b (comment-only, realm-leak-warning.ts) rebase: fmt, check, typecheck. No native-core change.",
+  "review": "/code-review medium on the diff: 1 finding (blob read finishing after window close could process a new source on the closed document) fixed by checking closed/isConnected before _processStylesheet. Fix diff self-reviewed (5 lines).",
+  "wpt": "css/cssom, html/semantics/document-metadata (the folders in the manifest; css/css-cascade and the-link-element have no separate entries): https://github.com/Dunqing/native-dom/actions/runs/49840273023 on 27b6420 (runtime identical to d55fd21): 399 files, 1956/2551 subtests, 0 unexpected failures. Earlier run 49836987359 on 55babe8: same counts. pass-counts.json not updated.",
+  "monitor": "monitor-native-dom 0540be6 harness, native-dom 4c93c42 (runtime identical to d55fd21), release binding, native-dom mode, 0 failed in every project. threads / realm: vuetify 1455/1491 (36 skipped), bits-ui 1609/1620, umbraco-ui 1122/1122, bootstrap 1664/1664, preact 1486/1497, vueuse 741/749, base-ui-solid 10169/10644 (475 skipped); same counts in both pools.",
+  "trilium_after": "t751 repros (wip/perf-2-t751 0cccd98) j-nokf, j-prewarm, i2-first-link (3 tests) plus a new blob: ckeditor5.css spec, ckeditor5 49.3.1, Vitest 5.1.2, packed native-dom 4c93c42: 6/6 pass on native-dom browser mode and 6/6 on Chromium 158.0.8127.88. Before: j-nokf failed (t751). Full Trilium ckeditor5 suite not rerun.",
+  "follow_ups": [
+    "Pre-existing, documented as a known gap: an href/rel/type change on a connected link is processed only at the next sheet/style read, so its load/error waits for one; Chromium starts the load at the change. Fixing it adds href/type/title to runAttributeChangeSteps' change-step set (hot path for <a href>/<input type> writes); not done.",
+    "Pre-existing: a data: link with a non-CSS type (e.g. `data:,...`) fires error with no sheet in no-quirks mode; Chromium 158 fires load with an empty sheet (resource-loading.test.ts 'fires error without a sheet...' asserts native-dom's behavior; resources.md says 'refused').",
+    "@import of a blob: URL leaves its sheet empty (imports load synchronously); Chromium 158 loads it asynchronously. Documented.",
+    "A revoked blob: link: Chromium keeps a sheet object (cssRules throws SecurityError); native-dom leaves link.sheet null, as on its other errors.",
+    "An @import'ed sheet's text isn't passed to _noteAnimationText (only the link/style text is); not observed to matter."
+  ],
+  "gotchas": [
+    "The vitest package's browser-mode tests load the runtime's built dist, not its source: rebuild @native-dom/runtime after a rebase or a runtime edit, or they report stale behavior (here: main's new getSelection tests failed until the rebuild).",
+    "In Vitest browser mode document.defaultView lacks the runtime Window's underscored methods (_trackAsyncTask); runtime unit tests with new Window() don't catch it. Cover such paths with a packages/vitest/test/browser-fixture file.",
+    "monitor's bench:browser checks install staleness at each invocation: rebuilding the runtime between the threads and realm runs makes the second refuse ('install is stale').",
+    "t751's prewarm observation was a side effect: the bug needs a never-styled document plus 'animation'/'transition' text in the linked sheet."
+  ],
+  "upstream": "None.",
+  "wip_branch": "wip/perf-2-t766 (d55fd21, same as main; can be deleted)"
+}
