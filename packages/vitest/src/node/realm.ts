@@ -271,8 +271,8 @@ export function installRequireEsmFacade(
     const module = executor.esm.requireEsModuleSync(executor.getModuleInformation(path).url) as {
       namespace: object;
     };
-    // A "module.exports" export is the require() result as is, even another module's namespace.
-    if (module.namespace !== exports) return exports;
+    // A "module.exports" export is the require() result as is, even a module's own namespace.
+    if ("module.exports" in module.namespace) return exports;
     let facade = facades.get(module);
     if (!facade) {
       // Node's facade source (module_wrap.cc, CreateRequiredModuleFacade): live bindings.

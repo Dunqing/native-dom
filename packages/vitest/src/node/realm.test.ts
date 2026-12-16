@@ -346,6 +346,11 @@ describe("realm mode (Vitest's vm pools)", () => {
             join(esm, "es", "result.js"),
             "import * as ns from './generate.js'; export { ns as 'module.exports' }; export default 1;"
           );
+          // Its require() result is its own namespace, as is.
+          writeFileSync(
+            join(esm, "es", "self.js"),
+            "import * as self from './self.js'; export { self as 'module.exports' }; export default 1;"
+          );
           // As @ant-design/icons/lib: Babel's CommonJS output.
           const cjs = join(root, "node_modules", "babel-output");
           mkdirSync(cjs, { recursive: true });
@@ -360,13 +365,14 @@ describe("realm mode (Vitest's vm pools)", () => {
             exports.again = require("esm-files/es/generate");
             exports.named = require("esm-files/es/named");
             exports.own = require("esm-files/es/own");
-            exports.result = require("esm-files/es/result");`
+            exports.result = require("esm-files/es/result");
+            exports.self = require("esm-files/es/self");`
           );
           writeFileSync(
             join(root, "a.test.js"),
             `import { expect, it } from 'vitest';
             import { types } from 'node:util';
-            import { generated, facade, again, named, own, result } from 'babel-output';
+            import { generated, facade, again, named, own, result, self } from 'babel-output';
             it('matches Node', () => {
               expect(generated).toBe('generated');
               expect(types.isModuleNamespaceObject(facade)).toBe(true);
@@ -378,6 +384,7 @@ describe("realm mode (Vitest's vm pools)", () => {
               expect(Object.keys(named)).toEqual(['named']);
               expect(own.__esModule).toBe(false);
               expect(Object.keys(result)).toEqual(['bump', 'count', 'default']);
+              expect(Object.keys(self)).toEqual(['default', 'module.exports']);
             });`
           );
           const run = await startVitest([], {
