@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { HTMLLinkElement, Window } from "../index.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HTMLIFrameElement, HTMLLinkElement, Window } from "../index.js";
+import { servedFileOption, type WindowOptions } from "../window-options.js";
 
 describe("<link rel=stylesheet>", () => {
   const css = (text: string) => `data:text/css,${encodeURIComponent(text)}`;
@@ -74,6 +78,74 @@ describe("<link rel=stylesheet>", () => {
     expect(color()).toBe("rgb(0, 0, 0)");
     await task();
     expect(events).toEqual(["error", "error"]);
+  });
+
+  it("loads .css files a dev server serves on the document's origin, with their imports", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nd-served-"));
+    writeFileSync(join(dir, "a.css"), "@import url(b.css); #box { color: red; }");
+    writeFileSync(join(dir, "b.css"), "#box { background-color: blue; }");
+    writeFileSync(join(dir, "c.scss"), "#box { color: green; }");
+    const asked: string[] = [];
+    // Serves /files/<name> from dir, as Vite serves its root.
+    const servedFile = (url: string) => {
+      asked.push(url);
+      const { pathname } = new URL(url);
+      return pathname.startsWith("/files/") ? join(dir, pathname.slice(7)) : null;
+    };
+    const window = new Window({
+      html: "<!DOCTYPE html><div id=box></div>",
+      url: "http://localhost:3000/",
+      [servedFileOption]: servedFile
+    } as WindowOptions);
+    const box = window.document.getElementById("box")!;
+    const events: string[] = [];
+    const link = (href: string) => {
+      const element = window.document.createElement("link") as HTMLLinkElement;
+      element.rel = "stylesheet";
+      element.href = href;
+      element.onload = () => events.push(`load ${href}`);
+      element.onerror = () => events.push(`error ${href}`);
+      window.document.head.append(element);
+      return element;
+    };
+    try {
+      const sheet = link("/files/a.css?t=1").sheet!;
+      // Synchronously, as data: and file: sheets load.
+      const style = window.getComputedStyle(box);
+      expect([style.color, style.backgroundColor]).toEqual(["rgb(255, 0, 0)", "rgb(0, 0, 255)"]);
+      expect(sheet.href).toBe("http://localhost:3000/files/a.css?t=1");
+      // Other origins aren't asked, and a file the server would compile isn't read.
+      for (const href of ["http://127.0.0.1:3000/files/a.css", "/files/c.scss", "/other/a.css"]) {
+        expect(link(href).sheet).toBe(null);
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      expect(events).toEqual([
+        "load /files/a.css?t=1",
+        "error http://127.0.0.1:3000/files/a.css",
+        "error /files/c.scss",
+        "error /other/a.css"
+      ]);
+      expect(asked).toEqual([
+        "http://localhost:3000/files/a.css?t=1",
+        "http://localhost:3000/files/b.css",
+        "http://localhost:3000/files/c.scss",
+        "http://localhost:3000/other/a.css"
+      ]);
+      // A srcdoc frame, whose origin is opaque, shares the page's server.
+      const frame = window.document.createElement("iframe") as HTMLIFrameElement;
+      frame.srcdoc = "<!DOCTYPE html><div id=box></div>";
+      window.document.body.append(frame);
+      const frameDocument = frame.contentWindow!.document;
+      const frameLink = frameDocument.createElement("link") as HTMLLinkElement;
+      frameLink.rel = "stylesheet";
+      frameLink.href = "http://localhost:3000/files/a.css";
+      frameDocument.head.append(frameLink);
+      const frameBox = frameDocument.getElementById("box")!;
+      expect(frame.contentWindow!.getComputedStyle(frameBox).color).toBe("rgb(255, 0, 0)");
+    } finally {
+      window.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("follows rel, type, media, title and disabled", async () => {

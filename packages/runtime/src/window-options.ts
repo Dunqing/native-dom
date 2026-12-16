@@ -64,6 +64,16 @@ export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTime
  */
 export const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
 
+/**
+ * The internal resolver from a URL on the document's origin to the file a dev server serves
+ * for it, or null. @native-dom/vitest's browser mode passes one built from Vite's root,
+ * public directory and `server.fs.allow`, so `<link>` and `@import` load style sheets Vite
+ * would serve (docs/design/resources.md, "Files a dev server serves").
+ */
+export const servedFileOption = Symbol.for("@native-dom/runtime.servedFile");
+
+export type ServedFileResolver = (url: string) => string | null;
+
 export interface NormalizedWindowOptions {
   browser: "chromium" | "firefox";
   console: typeof globalThis.console;
@@ -75,6 +85,7 @@ export interface NormalizedWindowOptions {
   settings?: WindowOptions["settings"];
   timers: "window" | "node";
   images: boolean;
+  servedFile: ServedFileResolver | null;
   uncaughtErrors: "console" | "host";
   url: string;
   width: number;
@@ -129,10 +140,15 @@ export function normalizeWindowOptions(
     timers:
       (options as Record<symbol, unknown>)[integerTimerIdsOption] === true ? "window" : "node",
     images: (options as Record<symbol, unknown>)[imageLoadingOption] === true,
+    servedFile: servedFileResolverOf((options as Record<symbol, unknown>)[servedFileOption]),
     uncaughtErrors: options.uncaughtErrors === "host" ? "host" : "console",
     url: options.url ?? url,
     width
   };
+}
+
+function servedFileResolverOf(value: unknown): ServedFileResolver | null {
+  return typeof value === "function" ? (value as ServedFileResolver) : null;
 }
 
 function numberOption(value: unknown, fallback: number): number {

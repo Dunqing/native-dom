@@ -252,6 +252,8 @@ export class HTMLIFrameElement extends HTMLElement {
       );
       // A frame's documents lay out like its parent's.
       frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
+      // A frame loads the style sheets the dev server serves, as the page around it does.
+      frame._servedFile = this[NODE_DOCUMENT]._associatedWindow?._servedFile ?? null;
       if (this.#showsInitialAboutBlank()) {
         frame.document._completeInitialAboutBlank();
       }
