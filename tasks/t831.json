@@ -18,6 +18,7 @@
   "blocked_by": null,
   "archived": false,
   "notes": [
-    "2026-12-16 r20 (coordinator request): queued from monitor-native-dom runs #24 and #26; dispatched in the same pass."
+    "2026-12-16 r20 (coordinator request): queued from monitor-native-dom runs #24 and #26; dispatched in the same pass.",
+    "2026-12-16 r20 (23:55 pass): session_018ogydZ9Pfd7mHgG5Uk2W1y running on wip/perf-2-t831, ~95k context. At 23:55 it was editing packages/vitest/src/node/environment.ts: project-pool teardown now closes the window, yields one host setImmediate, then restores globals (realm path stays synchronous); updating index.test.ts callers (lines 153, 484, 1020 need await) and docs/design/vitest-integration.md. No result file yet."
   ]
 }

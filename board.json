@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 9,
   "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "trig_01HwQ2vMeCerh5DukjydNGav",
+  "pending_check": "trig_01Gpo58zUBHxermKdhntZeik",
   "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -580,5 +580,6 @@
     "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16).",
     "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha)."
   ],
-  "pending_check_note": "trig_01HwQ2vMeCerh5DukjydNGav due 2026-12-16T23:55:00Z (set by the r20 pass; not created or deleted by it)."
+  "pending_check_note": "trig_01HwQ2vMeCerh5DukjydNGav due 2026-12-16T23:55:00Z (set by the r20 pass; not created or deleted by it).",
+  "pending_check_due": "2026-12-17T01:00:00Z"
 }
