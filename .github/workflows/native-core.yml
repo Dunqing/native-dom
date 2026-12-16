@@ -1,4 +1,4 @@
-name: Native Core
+name: "Release: native core"
 
 # Release workflow: builds, smoke-tests and publishes the native binding.
 # Its checks run in ci.yml (native-core-release, native-core-package).
@@ -231,7 +231,7 @@ jobs:
           fi
 
   dispatch-packages:
-    name: Start JS Packages
+    name: "Start Release: JS packages"
     needs: publish
     runs-on: ubuntu-latest
     permissions:

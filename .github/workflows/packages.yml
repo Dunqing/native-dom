@@ -1,4 +1,4 @@
-name: JS Packages
+name: "Release: JS packages"
 
 # Release workflow: publishes the JS packages. Their checks run in ci.yml
 # (the workspace job, including its package dry runs).

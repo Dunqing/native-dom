@@ -1,7 +1,7 @@
 // Copies THIRD-PARTY-NOTICES.txt into each platform package in npm/ and lists it in that
 // package's `files`, so the published bindings carry their third-party licenses.
 // `napi create-npm-dirs` rewrites those package.json files with `files` naming only the
-// binary, so the Native Core workflow runs this after it and after `napi artifacts`.
+// binary, so the `Release: native core` workflow runs this after it and after `napi artifacts`.
 
 import { copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
