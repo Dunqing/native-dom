@@ -1997,12 +1997,14 @@
       "reason": "1 of 2 subtests fail; first: TIMEOUT: a style element whose sheet fails to load fires no error event"
     },
     {
-      "file": "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html",
-      "reason": "4 of 16 subtests fail; first: assert_equals: expected \"no event dispatched\" but got \"event dispatched\""
+      "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
+      "subtest": "Submit input element directionality to FormData, if dirname applies.",
+      "reason": "Constructing the entry list adds no dirname entries: new FormData(form) has no \"<dirname>\" = \"ltr\" entry for inputs and textareas with a dirname attribute. Chromium passes."
     },
     {
-      "file": "html/semantics/forms/constraints/form-validation-validate.html",
-      "reason": "1 of 8 subtests fail; first: assert_equals: The invalid event will be fired if the checkValidity or reportValidity method are called. expected 4 but got 6"
+      "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
+      "subtest": "Submit textarea element directionality to FormData.",
+      "reason": "Constructing the entry list adds no dirname entries: new FormData(form) has no \"textarea.dir\" = \"ltr\" entry for a textarea with dirname. Chromium passes."
     },
     {
       "file": "html/semantics/forms/constraints/form-validation-validity-stepMismatch.html",
@@ -2010,7 +2012,7 @@
     },
     {
       "file": "html/semantics/forms/constraints/input-maxlength-emoji.html",
-      "reason": "1 of 1 subtests fail; first: document.execCommand is not a function"
+      "reason": "1 of 1 subtests fail: typing past maxlength cuts the last emoji in half and leaves a lone high surrogate (U+D83D); Chromium drops the whole code point. Chromium passes."
     },
     {
       "file": "html/semantics/forms/customizable-combobox/customizable-combobox-beforefilter.tentative.html",
@@ -2030,11 +2032,11 @@
     },
     {
       "file": "html/semantics/forms/form-control-infrastructure/form-named-items-non-descendant.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"pic\"></img> but got (undefined) undefined"
+      "reason": "4 of 4 subtests fail; first: assert_array_equals: expected property 1 to be undefined but got Element node <input name=\"field\"></input> (expected array [undefined, undefined] got [undefined…"
     },
     {
-      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: input1's form owner must be form2 as per the parsing rules expected Element node <form id=\"form2\"></form> but got null"
+      "file": "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html",
+      "reason": "The form's named getter misses an img the parser associated with a form that isn't its ancestor (<table><form><tr><td><img name=pic>): form.pic is undefined. Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-control-infrastructure/parser-reparented-open-element.html",
@@ -2042,63 +2044,43 @@
     },
     {
       "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
-      "reason": "1 of 6 subtests fail; first: assert_throws_js: Wrong type of submitter function \"() => { new SubmitEvent('foo', { submitter: 'bar' }) }\" did not throw"
+      "reason": "2 of 7 subtests fail: new SubmitEvent('foo', {submitter: 'bar'}) does not throw, and a button with form=\"form\" inside a shadow root never submits because the form attribute is resolved against the document (times out). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-0/constructing-form-data-set.html",
-      "reason": "Form named-property access: form.submit does not return the control named 'submit' (it still returns the method); Chromium returns the control."
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/historical.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"input\", \"input\"] length 2, got [\"input\", \"input\", \"input\", \"input\"] length 4"
+      "reason": "3 of 13 subtests fail: new FormData(form) leaves a hidden _charset_ control empty instead of \"UTF-8\"; form.submit returns the method, not the control named submit (form2.submit.click is not a function); the _charset_ submission subtest reads an iframe (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-0/multipart-formdata.window.js",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/submit-event-shadow-host.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/submit-event.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: Submitter is not set expected null but got Element node <form><button></button></form>"
+      "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-0/text-plain.window.js",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-0/urlencoded2.window.js",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-target/form-target-request-header.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "1 of 1 subtests time out: submits to target=_blank and waits for the new window; the runner opens no browsing context (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-target/rel-base-target.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-target/rel-button-target.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-target/rel-form-target.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/form-submission-target/rel-input-target.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "html/semantics/forms/resetting-a-form/reset-event.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
-    },
-    {
-      "file": "html/semantics/forms/resetting-a-form/reset-form-2.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: option should reset dirtyness to false expected false but got true"
+      "reason": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes."
     },
     {
       "file": "html/semantics/forms/setCustomValidity-normalize-newlines.html",
@@ -2109,44 +2091,24 @@
       "reason": "8 of 71 subtests fail; first: assert_equals: expected (object) null but got (number) 0"
     },
     {
-      "file": "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
-      "reason": "4 of 11 subtests fail; first: assert_equals: expected 0 but got 3"
-    },
-    {
       "file": "html/semantics/forms/the-button-element/button-click-submits-with-commandfor.html",
       "reason": "3 of 6 subtests fail; first: assert_false: submit should not have been dispatched expected false got true"
     },
     {
       "file": "html/semantics/forms/the-button-element/button-events.html",
-      "reason": "2 of 9 subtests fail; first: assert_true: The isTrusted attribute of the submit event should be true. expected true got undefined"
-    },
-    {
-      "file": "html/semantics/forms/the-button-element/button-menu-historical.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: The type property must reflect as its invalid value default of submit expected \"submit\" but got \"menu\""
-    },
-    {
-      "file": "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: mixed case valid expected \"reset\" but got \"submit\""
+      "reason": "1 of 9 subtests fail; first: assert_true: The isTrusted attribute of the submit event should be true. expected true got false Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-button-element/button-type.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: expected \"reset\" but got \"submit\""
-    },
-    {
-      "file": "html/semantics/forms/the-button-element/button-validation.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"submit\" but got \"menu\""
+      "reason": "2 of 5 subtests fail: a button in the auto state with command/commandfor, or inside a <select>, reports type \"submit\" instead of \"button\". Chromium passes the commandfor subtest and fails the <select> one."
     },
     {
       "file": "html/semantics/forms/the-button-element/controls-inside-link-activation.tentative.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: link navigated expected true but got false"
+      "reason": "34 of 49 subtests fail; first: assert_equals: link navigated expected true but got false (activating a link with href=#nav does not change location.hash synchronously). Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-datalist-element/input-list-detached.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <datalist id=\"suggestions\"></datalist> but got null"
-    },
-    {
-      "file": "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: action should equal the correct absolute URL expected \"http://web-platform.test:8000/common/a.html\" but got \"http://web-platform.test:8…"
     },
     {
       "file": "html/semantics/forms/the-form-element/form-attribute-form-owner.html",
@@ -2154,27 +2116,19 @@
     },
     {
       "file": "html/semantics/forms/the-form-element/form-autocomplete.html",
-      "reason": "67 of 67 subtests fail; first: assert_equals: expected \"on\" but got \"\""
+      "reason": "67 of 67 subtests fail; first: assert_equals: expected \"\" but got \"foobar\" (autocomplete is a plain reflection: no keyword canonicalization, and form.autocomplete reflects an invalid value). Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-form-element/form-elements-filter.html",
+      "reason": "A control in a shadow tree with form=\"form2\" resolves the ID against the document, so input.form is the document's <form id=form2>; the HTML Standard looks the ID up in the control's own tree and finds none. Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-form-element/form-elements-interfaces-01.html",
       "reason": "1 of 3 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
-      "file": "html/semantics/forms/the-form-element/form-elements-matches.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
       "file": "html/semantics/forms/the-form-element/form-elements-nameditem-01.html",
       "reason": "1 of 3 subtests fail; first: assert_true: Should get a NodeList expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-form-element/form-elements-sameobject.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected object \"[object Object]\" but got object \"[object Object]\""
-    },
-    {
-      "file": "html/semantics/forms/the-form-element/form-indexed-element-shadow.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: Should have a shadow tree expected true got false"
     },
     {
       "file": "html/semantics/forms/the-form-element/form-indexed-element.html",
@@ -2185,12 +2139,12 @@
       "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"0\", \"1\", \"2\"] length 3, got [\"_document\", \"_id\"] length 2"
     },
     {
-      "file": "html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html",
-      "reason": "18 of 21 subtests fail; first: assert_equals: expected true but got false"
+      "file": "html/semantics/forms/the-form-element/form-nameditem.html",
+      "reason": "Form named properties are own accessor properties added only for names the form does not already have: Object.getOwnPropertyDescriptor(form, name).value is undefined, a control named addEventListener does not override the method, and renamed or removed controls are not kept in a past names map. Chromium passes 4 of the 6 failing subtests (it fails the two expando ones too)."
     },
     {
-      "file": "html/semantics/forms/the-input-element/checkbox.html",
-      "reason": "2 of 6 subtests fail; first: assert_false: click()-initiated click event should not be trusted expected false got undefined"
+      "file": "html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html",
+      "reason": "18 of 21 subtests fail; first: assert_equals: expected true but got false"
     },
     {
       "file": "html/semantics/forms/the-input-element/color-attributes.window.js",
@@ -2198,47 +2152,31 @@
     },
     {
       "file": "html/semantics/forms/the-input-element/color.html",
-      "reason": "13 of 28 subtests fail; first: assert_equals: expected \"#ffffff\" but got \"#000000\""
+      "reason": "9 of 28 subtests fail: input type=color does not parse CSS colors (keywords, rgb(), hsl(), color()) and sanitizes them to #000000. Chromium passes 8 of them (it fails AccentColor too)."
     },
     {
       "file": "html/semantics/forms/the-input-element/color.window.js",
-      "reason": "185 of 196 subtests fail; first: Colors do not match.\nActual:   #000000\nExpected: color(srgb 0 0 0).\nError: assert_array_approx_equals: Numeric parameters are approximately equal. lengths diffe"
+      "reason": "177 of 196 subtests fail: input type=color does not parse CSS colors and has no alpha/colorspace support, so the value is #000000. Chromium fails 172 of these too (alpha/colorspace are not shipped); it passes the 5 limited-srgb without-alpha cases."
     },
     {
       "file": "html/semantics/forms/the-input-element/default-type.html",
       "reason": "4 of 72 subtests fail; first: assert_equals: expected \"text\" but got \"week\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/email-value-idn.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@exämle.com\""
-    },
-    {
       "file": "html/semantics/forms/the-input-element/image-width-height.html",
-      "reason": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0])"
+      "reason": "31 of 32 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0]) Most subtests time out waiting for the image button's load event. Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-input-element/input-type-change-value.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: Invalid color should return a non-empty sanitized value expected \"#000000\" but got \"\""
+      "reason": "2 of 2 subtests fail: changing type to color sets the value dirty flag (value becomes \"#000000\" where the test expects \"\"). Chromium fails these too."
     },
     {
       "file": "html/semantics/forms/the-input-element/input-type-checkbox-switch.window.js",
       "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
-      "reason": "4 of 4 subtests fail; first: assert_throws_js: function \"() => input.valueAsNumber = value\" did not throw"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/maxlength.html",
-      "reason": "1 of 5 subtests fail; first: assert_throws_dom: function \"function() { document.getElementById(\"assign-negative\").maxLength = -5; }\" did not throw"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/minlength.html",
-      "reason": "2 of 5 subtests fail; first: assert_equals: expected -1 but got -5"
-    },
-    {
       "file": "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html",
-      "reason": "4 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\""
+      "reason": "1 of 5 subtests fail outside testdriver: 'Focus the checked radio in the focused radio group.' depends on the first subtest appending a checked radio, which never happens because that subtest stops at testdriver's action_sequence(); it would also need testdriver itself. Not a native-dom bug."
     },
     {
       "file": "html/semantics/forms/the-input-element/radio-form-owner-reset.html",
@@ -2253,18 +2191,6 @@
       "reason": "1 of 1 subtests fail; first: assert_false: expected false got true"
     },
     {
-      "file": "html/semantics/forms/the-input-element/radio.html",
-      "reason": "3 of 12 subtests fail; first: assert_true: input event should be trusted expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/reset.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"foobar\" but got \"barfoo\""
-    },
-    {
-      "file": "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html",
-      "reason": "times out after 2 of 2 subtests pass"
-    },
-    {
       "file": "html/semantics/forms/the-option-element/option-element-constructor.html",
       "reason": "1 of 11 subtests fail; first: assert_false: expected false got true"
     },
@@ -2273,20 +2199,17 @@
       "reason": "3 of 12 subtests fail; first: assert_equals: expected \"\" but got \"label\""
     },
     {
-      "file": "html/semantics/forms/the-option-element/option-selected.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected true but got false"
-    },
-    {
       "file": "html/semantics/forms/the-option-element/option-value.html",
       "reason": "3 of 12 subtests fail; first: assert_equals: expected \"\" but got \"value\""
     },
     {
-      "file": "html/semantics/forms/the-output-element/output.html",
-      "reason": "1 of 2 subtests fail; first: assert_class_string: expected \"[object DOMTokenList]\" but got \"[object String]\""
-    },
-    {
       "file": "html/semantics/forms/the-select-element/common-HTMLOptionsCollection.html",
       "reason": "1 of 8 subtests fail; first: Cannot read properties of undefined (reading 'localName')"
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select-listbox/customizable-select-listbox-keyboard-behavior.optional.html",
+      "subtest": "Base appearance listbox selects should not be focusable.",
+      "reason": "Needs appearance: base-select, which Stylo's Servo build does not have: a base-select <select multiple> and <select size=4> stay focusable. Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/base-appearance-inheritance.html",
@@ -2294,23 +2217,11 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html",
-      "reason": "3 of 3 subtests fail; first: assert_true: Option inside <optgroup disabled><div> should match :disabled expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html",
-      "reason": "4 of 6 subtests fail; first: assert_equals: color after optgroup disabled expected \"rgb(128, 128, 128)\" but got \"rgb(0, 0, 0)\""
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: option1 expected Element node <form id=\"form\"> <select id=\"select1\"> <optgroup></... but got null"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: option inside nested optgroups inside wrapper should not be in option list expected 0 but got 1"
+      "reason": "1 of 3 subtests fail; first: assert_equals: Selectedness setting algorithm should skip disabled wrapped option expected \"enabled\" but got \"disabled-wrapped\" Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/option-list.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: parentSelect.length expected 0 but got 7"
+      "reason": "1 of 1 subtests fail; first: assert_equals: childSelect.length expected 3 but got 4 Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/option-selectedness-wrapper.html",
@@ -2318,7 +2229,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/picker-icon-animation.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: color expected \"rgb(100, 50, 150)\" but got \"rgb(0, 0, 0)\""
+      "reason": "1 of 1 subtests fail; first: assert_equals: color expected \"rgb(100, 50, 150)\" but got \"\" Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/placeholder-label-option-wrapper.html",
@@ -2330,7 +2241,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html",
-      "reason": "10 of 11 subtests fail; first: assert_equals: background-color expected (string) \"rgba(0, 0, 0, 0)\" but got (undefined) undefined"
+      "reason": "8 of 11 subtests fail: needs appearance: base-select, which Stylo's Servo build does not have, so no base-select UA styles apply. Chromium passes 6 of them (it fails the <select> and disabled <select> ones too)."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-button-behaviors.html",
@@ -2345,24 +2256,29 @@
       "reason": "1 of 1 subtests fail; first: missing script ../../../popovers/resources/popover-utils.js"
     },
     {
+      "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html",
+      "subtest": "Options and optgroups have no box while the picker is closed",
+      "reason": "Needs appearance: base-select, which Stylo's Servo build does not have: getComputedStyle(select).appearance is auto. Chromium passes."
+    },
+    {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgba(0, 0, 0, 0)\""
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"\" Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-value-selectedOption.html",
-      "reason": "6 of 11 subtests fail; first: assert_equals: If there is no matching option select should be cleared expected \"\" but got \"three\""
+      "reason": "3 of 11 subtests fail; first: assert_equals: Custom selected value part should be updated when value of select changes expected \"two\" but got \"one\" Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-attribute-change.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: selectedcontent should be updated when reducing the display size to 1. expected \"A\" but got \"\""
+      "reason": "6 of 7 subtests fail; first: assert_equals: selectedcontent should be empty while no option is selected. expected \"\" but got \"A\" Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-cloned-option-is-not-an-option.tentative.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: the nested option is cloned into the selectedcontent element expected 1 but got 0"
+      "reason": "1 of 1 subtests fail: the option the parser clones into <selectedcontent> is counted in select.options. Chromium fails this too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-custom-element-reactions.html",
-      "reason": "6 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [\"connected one clone\"] length 1, got [] length 0"
+      "reason": "5 of 6 subtests fail: <selectedcontent> is never updated after parsing, so no clones are made and their custom element reactions never run. Chromium fails 3 of these too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-insertion-removal.html",
@@ -2370,11 +2286,11 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-movebefore.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: selectedcontent.innerHTML should match selected option at the start of the test. expected \"one\" but got \"\""
+      "reason": "1 of 1 subtests fail; first: assert_false: o1 should be deselected after moving another selected option in. expected false got true Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-mutations.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: test1 expected \"<select>\\n <button>\\n <selectedcontent><span>span</span> three</selectedcontent>\\n </button>\\n <option><span>span</span…"
+      "reason": "8 of 8 subtests fail: the parser's <selectedcontent> cloning produces different MutationObserver records and markup. Chromium fails 3 of these too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-nested-select.html",
@@ -2386,7 +2302,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-option-insertion.html",
-      "reason": "9 of 10 subtests fail; first: assert_equals: selectedcontent should match the selected option at the start of the test. expected \"one\" but got \"\""
+      "reason": "8 of 10 subtests fail: <selectedcontent> is never updated after parsing when options are inserted. Chromium fails 6 of these too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-adoption-agency.html",
@@ -2398,7 +2314,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-script-runs-once.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: selectedcontent should contain the selected option expected (string) \"two\" but got (undefined) undefined"
+      "reason": "1 of 1 subtests fail: a script inside the selected option runs twice (once more from the clone in <selectedcontent>). Chromium fails this too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-csp-strict-dynamic.html",
@@ -2406,15 +2322,60 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-runs-once.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: selectedcontent should contain the rest of the option expected (string) \"two\" but got (undefined) undefined"
+      "reason": "1 of 1 subtests fail: a script inside the selected option runs twice (once more from the clone in <selectedcontent>). Chromium fails this too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html",
-      "reason": "10 of 11 subtests fail; first: assert_equals: Removing the selected option should not update selectedcontent synchronously. expected \"one\" but got \"\""
+      "reason": "10 of 11 subtests fail: <selectedcontent> is never updated after parsing. Chromium fails 9 of these too."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-subtree-mutations.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: selectedcontent should match the selected option at the start of the test. expected \"one\" but got \"\""
+      "reason": "2 of 3 subtests fail; first: assert_equals: selectedcontent should be updated synchronously when selecting another option. expected \"two\" but got \"one\" Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "<seletedcontent> behavior in disconnected <select>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Removing an unselected option when another option became enabled updates <selectedcontent>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Setting HTMLOptionElement.selected = false updates the <selectedcontent>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Setting HTMLOptionElement.selected does not cause a redundant async selectedcontent update.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Setting HTMLOptionElement.selected updates the <selectedcontent>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Setting option.selected = false in a listbox clears the <selectedcontent>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "Setting the option selected attribute updates the <selectedcontent>.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "When there are multiple <selectedcontent> elements, both of them should be kept up to date.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+      "subtest": "form.reset() updates <selectedcontent> when an option has the selected attribute.",
+      "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontentelement-attr.tentative.html",
@@ -2422,7 +2383,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html",
-      "reason": "Selector gap: ':filtered' / ':active-option' are not valid selectors. Chromium 158 rejects ':filtered' too (tentative feature)."
+      "reason": "4 of 7 subtests fail: ':filtered' is not a valid selector (3, Chromium fails these too); the nested dropdown subtest fails at test_driver.click without layout (element click intercepted)."
     },
     {
       "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html",
@@ -2437,20 +2398,24 @@
       "reason": "5 of 5 subtests fail; first: assert_equals: expected \"Second\" but got \"First\""
     },
     {
-      "file": "html/semantics/forms/the-select-element/option-selectedness-script-mutation.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: precondition: second option starts selected expected 1 but got 0"
-    },
-    {
       "file": "html/semantics/forms/the-select-element/select-ask-for-reset.html",
       "reason": "1 of 4 subtests fail; first: assert_true: option should be selected. expected true got false"
     },
     {
+      "file": "html/semantics/forms/the-select-element/select-option-display-inherit.tentative.html",
+      "reason": "An <option style=\"display: inherit\"> inside a <select> computes display to inline-block (inherited from the select); Chromium computes contents. Chromium passes."
+    },
+    {
       "file": "html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js",
-      "reason": "11 of 11 subtests fail; first: assert_equals: expected 1 but got 0"
+      "reason": "3 of 11 subtests fail; first: assert_equals: expected Element node <option>1</option> but got Element node <option selected=\"\">2</option> Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/select-selectedOptions.html",
       "reason": "2 of 10 subtests fail; first: assert_array_equals: expected property 0 to be Element node <option selected=\"\">Two</option> but got Element node <option selected=\"\">One</option> (expected arr"
+    },
+    {
+      "file": "html/semantics/forms/the-select-element/selected-index.html",
+      "reason": "Removing an option from a select with no selected option does not ask for a reset, so selectedIndex stays -1 instead of selecting the first remaining option. Chromium passes."
     },
     {
       "file": "html/semantics/forms/the-select-element/show-picker-disabled.html",
@@ -2459,14 +2424,6 @@
     {
       "file": "html/semantics/forms/the-select-element/show-picker-user-gesture.html",
       "reason": "Missing API: HTMLSelectElement.prototype.showPicker() is undefined; Chromium has it."
-    },
-    {
-      "file": "html/semantics/forms/the-textarea-element/textarea-maxlength.html",
-      "reason": "2 of 5 subtests fail; first: assert_equals: expected -1 but got -5"
-    },
-    {
-      "file": "html/semantics/forms/the-textarea-element/textarea-minlength.html",
-      "reason": "2 of 5 subtests fail; first: assert_equals: expected -1 but got -5"
     },
     {
       "file": "html/semantics/forms/the-textarea-element/wrapping-transformation.window.js",
