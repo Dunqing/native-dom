@@ -16,12 +16,13 @@ for `gh api` reads. Run every pass as a Sonnet subagent in its own fresh clone, 
 ## First pass
 
 Set board.json coordinator/dispatcher/report_session to your id and `handoff` to this file. Delete r20's pending
-check trig_01GbHrmwQRCp9AKcs6vGM59Q (15:04 UTC) if it hasn't fired; set your own ~30 min out with create_trigger
+check (the id in board.json `pending_check`; trig_0119WWWmtPvdPLE8594FRaKb, 15:25 UTC, at 14:58) if it hasn't fired; set your own ~30 min out with create_trigger
 (run_once_at, persistent_session_id = your id): a send_later from a subagent is attributed to the subagent. send_message
 each running worker your id and its item. Tell the monitor session session_018ogydZJuf3yLkN118byiQF your id. Archive r20
 once idle 30 min. Tell the user in one line you took over.
 
-## State at 14:40 UTC (verify on the board)
+## State at 14:40 UTC (stale by now: verify on the board; since then t812 and t728 finished, t814, t802, t805 and
+t818 (in t728's session, vmMemoryLimit fix) started, t814-t819 were added)
 
 Running (9): t728 (Lexical gap, profile; P4 from t729 waits on it), t776 (review of t775; idle with no result since
 14:12, fail at ~15:12 per the idle rule), t778 (realm setup; its Node 24/26 part needs the user's go), t781
