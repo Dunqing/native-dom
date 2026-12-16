@@ -998,3 +998,6 @@ t692 a2 asks (monitor bfac1ff): record VInfiniteCarousel's timing tests ('runs t
 The user said, quoted: "yes, still default" (realmPool stays nativeDom()'s default pool in Node mode).
 The user said, quoted: "Record as flaky" (t692's open question): monitor 1ce48c6 records VInfiniteCarousel 'runs the loop the other way when reversed' as a known failure skipped in every browser mode, since browser-mode known failures lack runInPlace/doms; monitor informed. t692 a3 landed (results/t692-a3.json).
 The user said, quoted: "Queue the follow-up": added t697 (realm-gc follow-up to 86e5f474: back-off reset and stale comments), no dependencies, first in queue_order, started.
+
+## 2026-12-16 ~04:35 UTC: t693 blocked plan, option A
+On t693's blocked plan (results/t693-a1.json, options A/B/C) the user said, quoted: "We need to fix root cause, change order is so risky, is it a vitest bug?". Option A chosen (fix RealmWorker park/resume, the 3 review findings, cancel test); option B rejected. The coordinator asked t693 to answer whether Vitest's queue[0]-only reuse is a bug or by design, with a draft upstream paragraph (not to be posted; issues on hold). t693 set back to running (attempt 1 continues in the same session). Open user question: release 0.0.12 now from 86e5f474 (green), leaving t693/t697 for 0.0.13, or wait.

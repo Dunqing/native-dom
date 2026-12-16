@@ -1,6 +1,6 @@
 {
  "id": "t692",
- "title": "🛠️ native-dom t692 Vuetify browser mode: 34 native-dom-only failures",
+ "title": "\ud83d\udee0\ufe0f native-dom t692 Vuetify browser mode: 34 native-dom-only failures",
  "depends_on": [],
  "files": [
   "packages/runtime/src",
@@ -16,5 +16,5 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false
+ "archived": true
 }
