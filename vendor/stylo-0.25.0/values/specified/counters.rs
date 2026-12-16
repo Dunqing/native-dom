@@ -233,6 +233,11 @@ impl Parse for Content {
         if items.is_empty() {
             return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError));
         }
+        // A `/` needs alternative text after it, as css-content and Chromium require: `"x" /` is
+        // invalid (native-dom patch).
+        if alt_start == Some(items.len()) {
+            return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError));
+        }
         let alt_start = alt_start.unwrap_or(items.len());
         Ok(generics::Content::Items(generics::GenericContentItems {
             items,
