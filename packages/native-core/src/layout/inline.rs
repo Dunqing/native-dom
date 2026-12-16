@@ -83,6 +83,20 @@ const _: () = assert!(std::mem::size_of::<Atom>() == 12);
 #[derive(Default)]
 pub(crate) struct InlineContent {
     pub atoms: Vec<Atom>,
+    /// The line boxes of the last layout that placed the lines, for range geometry and
+    /// caret hit testing ([`super::caret`]), which rebuild everything else. Kept here
+    /// because a line's vertical position depends on every box on it: recomputing it for
+    /// a query would repeat the vertical half of [`compute`]. 12 bytes a line, refilled in
+    /// place (the vector keeps its capacity across relayouts).
+    pub lines: Vec<LineBox>,
+}
+
+/// A line box's vertical extent and baseline, relative to its root's border box.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct LineBox {
+    pub top: f32,
+    pub bottom: f32,
+    pub baseline: f32,
 }
 
 /// The text an atom comes from: a text node and the UTF-16 range of its data, with the style
@@ -831,6 +845,34 @@ fn baseline_shift(style: &ComputedValues, parent: &VMetrics) -> f32 {
     }
 }
 
+/// For range geometry ([`super::text_geometry`]): text in `style` spans from `ascent` above
+/// its baseline to `descent` below, as a span's content area does here and a text
+/// fragment does in Chromium.
+pub(crate) fn text_extent(style: &ComputedValues) -> (f32, f32) {
+    let m = vmetrics(style);
+    (m.ascent, m.descent)
+}
+
+/// The baseline shift [`compute`] gives a span with `style` inside `parent` (the enclosing
+/// span's style, or the root's).
+pub(crate) fn span_shift(style: &ComputedValues, parent: &ComputedValues) -> f32 {
+    baseline_shift(style, &vmetrics(parent))
+}
+
+/// The relative offset of span `b`, with percentages of the root's content width `width`.
+/// [`compute`] also resolves vertical percentages against the available height, which a
+/// query doesn't have: those count as zero here.
+pub(crate) fn span_offset(b: &super::LBox, width: f32) -> Point<f32> {
+    let style = super::tree::BoxStyle::new(b.layout_style(), b.flags);
+    relative_offset(
+        &style,
+        Size {
+            width: Some(width),
+            height: None,
+        },
+    )
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum LineAlign {
     Baseline,
@@ -970,7 +1012,7 @@ pub(crate) fn compute(
     };
 
     // Measure atoms: span edges and atomic inlines depend on the available width.
-    let content = pass.lbox_mut(node).inline.take().expect("inline content");
+    let mut content = pass.lbox_mut(node).inline.take().expect("inline content");
     let mut measured = vec![Measured::default(); content.atoms.len()];
     let percent_basis = child_inputs.parent_size.width;
     for (index, atom) in content.atoms.iter().enumerate() {
@@ -1074,6 +1116,14 @@ pub(crate) fn compute(
     let root_metrics = vmetrics(&root_style);
     let alignment = LineAlignment::new(&root_style, &content.atoms, &measured);
     let perform = run_mode == RunMode::PerformLayout;
+    // Line boxes relative to the content box's top until `line_top` is known.
+    let mut line_boxes = if perform {
+        let mut lines = std::mem::take(&mut content.lines);
+        lines.clear();
+        lines
+    } else {
+        Vec::new()
+    };
 
     let mut y = 0.0;
     let mut first_baseline = None;
@@ -1213,6 +1263,11 @@ pub(crate) fn compute(
         }
 
         if perform {
+            line_boxes.push(LineBox {
+                top: y,
+                bottom: y + height,
+                baseline,
+            });
             // Span fragments: from the span's start (or the line start) to its end (or the
             // line end), moved by the relative offsets of the span and the spans around it.
             let line_end_x = offset + line_w;
@@ -1469,6 +1524,12 @@ pub(crate) fn compute(
                 }
             }
         }
+        for line in &mut line_boxes {
+            line.top += line_top;
+            line.bottom += line_top;
+            line.baseline += line_top;
+        }
+        content.lines = line_boxes;
         // Replace the fragments of the spans (and `<br>` boxes) laid out this pass, relative
         // to the root's border box.
         for atom in &content.atoms {

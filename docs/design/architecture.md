@@ -51,7 +51,8 @@ Browser mode always enables layout. The plain environments default to zero geome
 With layout off, computed CSS still works. Taking sizes from computed styles while leaving positions at zero would give inconsistent geometry. Instead, the runtime follows these rules.
 
 - Element sizes (`offset*`, `client*`, `scroll*`) and bounding boxes ignore computed dimensions and positions. The root's `clientWidth` and `clientHeight` still report the viewport.
-- `getClientRects()` returns one zero rect for a rendered element.
+- `getClientRects()` returns one zero rect for a rendered element. A range's `getClientRects()` is empty, and its `getBoundingClientRect()` is a zero rect.
+- `caretPositionFromPoint()` and `caretRangeFromPoint()` return `null`.
 - `elementFromPoint()` returns `null` and `elementsFromPoint()` returns `[]` so input handlers can handle a miss.
 
 With layout on, geometry follows Chromium: Taffy's `f32` results are snapped to Chromium's 1/64 px layout units ([Layout precision](layout-precision.md)), and a relayout rebuilds only the boxes that changed and reuses Taffy's results for the rest ([Incremental layout](incremental-layout.md)).

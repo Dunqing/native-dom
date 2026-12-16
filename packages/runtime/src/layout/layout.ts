@@ -53,6 +53,32 @@ interface LayoutBinding extends StyloBinding {
     downstream: boolean,
     version: number
   ): number[] | null;
+  layoutTextRects?(id: number, start: number, end: number, version: number): number[] | null;
+  layoutCaretFromPoint?(
+    x: number,
+    y: number,
+    scrollX: number,
+    scrollY: number,
+    designMode: boolean,
+    version: number
+  ): number[] | null;
+  layoutControlCaret?(
+    id: number,
+    text: string,
+    offset: number,
+    multiline: boolean,
+    version: number
+  ): number[] | null;
+  layoutControlOffset?(
+    id: number,
+    text: string,
+    x: number,
+    y: number,
+    scrollX: number,
+    scrollY: number,
+    multiline: boolean,
+    version: number
+  ): number | null;
   styloTransform?(id: number, version: number, width: number, height: number): string | null;
 }
 
@@ -940,6 +966,123 @@ export function lineMoveOf(
         edgeOffset: moved[4]
       }
     : undefined;
+}
+
+/** Whether `node`'s document has native layout, for range geometry. */
+export function hasRangeLayout(node: Node): boolean {
+  return typeof caretNative(node)?.native.binding.layoutTextRects === "function";
+}
+
+/**
+ * The client rects of text node `node`'s characters from UTF-16 offset `start` to `end` (a
+ * caret's zero-width rect when equal), as `[left, top, right, bottom, ...]`. Undefined
+ * without native layout; empty when the text is on no laid-out line.
+ */
+export function textRectsOf(node: Node, start: number, end: number): number[] | undefined {
+  const caret = caretNative(node);
+  const binding = caret?.native.binding;
+  if (!caret || typeof binding?.layoutTextRects !== "function") {
+    return undefined;
+  }
+  const { native, id } = caret;
+  const rects = binding.layoutTextRects(id, start, end, native.version);
+  if (!rects || rects.length === 0) {
+    return [];
+  }
+  // Text in a fixed subtree doesn't move with the document's scroll.
+  const root = node.ownerDocument!.documentElement!;
+  const [dx, dy] = rects[0] === 1 ? [0, 0] : [root.scrollLeft, root.scrollTop];
+  const out: number[] = [];
+  for (let i = 1; i + 3 < rects.length; i += 4) {
+    out.push(rects[i] - dx, rects[i + 1] - dy, rects[i + 2] - dx, rects[i + 3] - dy);
+  }
+  return out;
+}
+
+/**
+ * The caret position under client point (`x`, `y`) in `document`, as native ids: the node,
+ * the offset and the element hit. Null for a point outside the viewport or over nothing;
+ * undefined without native layout.
+ */
+export function caretFromPoint(
+  document: { documentElement: Element | null },
+  x: number,
+  y: number,
+  designMode: boolean
+): { node: number; offset: number; hit: number } | null | undefined {
+  const root = document.documentElement;
+  const native = root ? nativeFor(root) : null;
+  if (!root || !native || typeof native.binding.layoutCaretFromPoint !== "function") {
+    return undefined;
+  }
+  const viewport = viewportSize(root);
+  if (!(x >= 0 && y >= 0 && x < viewport.width && y < viewport.height)) {
+    return null;
+  }
+  const found = native.binding.layoutCaretFromPoint(
+    x,
+    y,
+    root.scrollLeft,
+    root.scrollTop,
+    designMode,
+    native.version
+  );
+  return found && found.length === 3 ? { node: found[0], offset: found[1], hit: found[2] } : null;
+}
+
+/**
+ * The offset in `text` (what text control `control` shows) nearest client point (`x`, `y`),
+ * measured in the control's font; undefined without native layout or a box.
+ */
+export function controlOffsetAt(
+  control: Element,
+  text: string,
+  x: number,
+  y: number,
+  multiline: boolean
+): number | undefined {
+  const native = nativeFor(control);
+  const root = control.ownerDocument?.documentElement;
+  if (!native || !root || typeof native.binding.layoutControlOffset !== "function") {
+    return undefined;
+  }
+  // Points in the control's scrolled text.
+  const offset = native.binding.layoutControlOffset(
+    native.id,
+    text,
+    x + control.scrollLeft,
+    y + control.scrollTop,
+    root.scrollLeft,
+    root.scrollTop,
+    multiline,
+    native.version
+  );
+  return offset === null || offset < 0 ? undefined : offset;
+}
+
+/**
+ * The client rect of the caret at `offset` in `text` (what text control `control` shows), as
+ * `[left, top, right, bottom]`; undefined without native layout or a box.
+ */
+export function controlCaretRect(
+  control: Element,
+  text: string,
+  offset: number,
+  multiline: boolean
+): number[] | undefined {
+  const native = nativeFor(control);
+  const root = control.ownerDocument?.documentElement;
+  const binding = native?.binding;
+  if (!native || !root || typeof binding?.layoutControlCaret !== "function") {
+    return undefined;
+  }
+  const rect = binding.layoutControlCaret(native.id, text, offset, multiline, native.version);
+  if (!rect || rect.length !== 5) {
+    return undefined;
+  }
+  const dx = control.scrollLeft + (rect[0] === 1 ? 0 : root.scrollLeft);
+  const dy = control.scrollTop + (rect[0] === 1 ? 0 : root.scrollTop);
+  return [rect[1] - dx, rect[2] - dy, rect[3] - dx, rect[4] - dy];
 }
 
 /** The document's scrollable overflow size, or undefined without native layout. */

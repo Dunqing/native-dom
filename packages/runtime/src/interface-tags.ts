@@ -42,6 +42,7 @@ export const taggedInterfaceNames: readonly string[] = [
   "CanvasGradient",
   "CanvasPattern",
   "CanvasRenderingContext2D",
+  "CaretPosition",
   "Clipboard",
   "ClipboardItem",
   "CustomElementRegistry",

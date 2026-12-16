@@ -1,6 +1,7 @@
 import { DOMException } from "./errors.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { DOMRect, DOMRectList } from "./layout/geometry.js";
+import { controlCaretRect, hasRangeLayout, textRectsOf } from "./layout/layout.js";
 import { withCustomElementReactions } from "./custom-element-lifecycle.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
@@ -13,7 +14,7 @@ import {
   moveCaret
 } from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
-import { controlSelectedText, isTextControl } from "./editing/editing.js";
+import { controlSelectedText, isTextControl, shownControlText } from "./editing/editing.js";
 import { queueTextControlSelectionChange } from "./html-interaction.js";
 import { selectionText } from "./editing/selection-text.js";
 import type { Document, DocumentFragment, Element, HTMLInputElement, Node } from "./index.js";
@@ -1191,11 +1192,11 @@ export class Range {
   }
 
   getBoundingClientRect(): DOMRect {
-    return new DOMRect();
+    return boundingRect(rangeClientRects(readRangeBoundaries(this)));
   }
 
   getClientRects(): DOMRectList {
-    return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL);
+    return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, rangeClientRects(readRangeBoundaries(this)));
   }
 
   isPointInRange(node: Node, offset = 0): boolean {
@@ -1742,6 +1743,150 @@ interface StaticRangeInit {
 }
 
 /** A range that does not follow DOM mutations; its boundary points are not validated. */
+/**
+ * A range's client rects, as Chromium's `Range::GetBorderAndTextQuads`: the client rects of
+ * each element the range selects whose parent it doesn't, and the rects of the selected
+ * characters of each text node, those in selected elements included (Chromium reports both).
+ * Empty without native layout.
+ */
+function rangeClientRects([startNode, startOffset, endNode, endOffset]: RangePoints): DOMRect[] {
+  if (!hasRangeLayout(startNode)) {
+    return [];
+  }
+  const first = isCharacterData(startNode)
+    ? startNode
+    : (startNode.childNodes[startOffset] ?? nextSkippingChildren(startNode));
+  const pastLast = isCharacterData(endNode)
+    ? nextSkippingChildren(endNode)
+    : (endNode.childNodes[endOffset] ?? nextSkippingChildren(endNode));
+  const selected = new Set<Node>();
+  for (let node: Node | null = first; node && node !== pastLast; node = nextNode(node)) {
+    if (
+      node.nodeType === 1 &&
+      ((node.parentNode && selected.has(node.parentNode)) ||
+        (!node.contains(startNode) && !node.contains(endNode)))
+    ) {
+      selected.add(node);
+    }
+  }
+  const rects: DOMRect[] = [];
+  for (let node: Node | null = first; node && node !== pastLast; node = nextNode(node)) {
+    if (node.nodeType === 1) {
+      if (selected.has(node) && !(node.parentNode && selected.has(node.parentNode))) {
+        rects.push(...(node as unknown as { getClientRects(): DOMRectList }).getClientRects());
+      }
+      continue;
+    }
+    if (!isTextNode(node)) {
+      continue;
+    }
+    const start = node === startNode ? startOffset : 0;
+    const end = node === endNode ? endOffset : (node as unknown as { length: number }).length;
+    const found = textRectsOf(node, start, end);
+    if (!found) {
+      return [];
+    }
+    for (let i = 0; i + 3 < found.length; i += 4) {
+      rects.push(
+        new DOMRect(found[i], found[i + 1], found[i + 2] - found[i], found[i + 3] - found[i + 1])
+      );
+    }
+  }
+  return rects;
+}
+
+/**
+ * The union of `rects`, leaving out empty ones (no width or no height); the first rect when
+ * all are empty, as Chromium's `Range::BoundingRect`.
+ */
+function boundingRect(rects: readonly DOMRect[]): DOMRect {
+  let left = 0;
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let any = false;
+  for (const rect of rects) {
+    if (rect.width <= 0 || rect.height <= 0) {
+      continue;
+    }
+    if (!any) {
+      [left, top, right, bottom] = [rect.left, rect.top, rect.right, rect.bottom];
+      any = true;
+    } else {
+      left = Math.min(left, rect.left);
+      top = Math.min(top, rect.top);
+      right = Math.max(right, rect.right);
+      bottom = Math.max(bottom, rect.bottom);
+    }
+  }
+  if (!any) {
+    const first = rects[0];
+    return first ? new DOMRect(first.x, first.y, first.width, first.height) : new DOMRect();
+  }
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/** The node after `node` in tree order, past its descendants. */
+function nextSkippingChildren(node: Node): Node | null {
+  for (let current: Node | null = node; current; current = current.parentNode) {
+    if (current.nextSibling) {
+      return current.nextSibling;
+    }
+  }
+  return null;
+}
+
+function nextNode(node: Node): Node | null {
+  return node.firstChild ?? nextSkippingChildren(node);
+}
+
+/** A caret position: `document.caretPositionFromPoint()`'s result. */
+export class CaretPosition {
+  readonly #offsetNode: Node;
+  readonly #offset: number;
+
+  constructor(symbol?: symbol, offsetNode?: Node, offset = 0) {
+    if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL || !offsetNode) {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#offsetNode = offsetNode;
+    this.#offset = offset;
+  }
+
+  get offsetNode(): Node {
+    return this.#offsetNode;
+  }
+
+  get offset(): number {
+    return this.#offset;
+  }
+
+  /**
+   * The caret's rect: the collapsed range's bounding rect, or in a text control the caret
+   * at its offset into the shown text, as in Chromium.
+   */
+  getClientRect(): DOMRect | null {
+    const node = this.#offsetNode;
+    if (!node.isConnected) {
+      return null;
+    }
+    if (
+      node.nodeType === 1 &&
+      isTextControl(node as unknown as Parameters<typeof isTextControl>[0])
+    ) {
+      const control = node as unknown as Parameters<typeof shownControlText>[0];
+      const rect = controlCaretRect(
+        control,
+        shownControlText(control),
+        this.#offset,
+        control.localName === "textarea"
+      );
+      return rect ? new DOMRect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]) : null;
+    }
+    return boundingRect(rangeClientRects([node, this.#offset, node, this.#offset]));
+  }
+}
+
 export class StaticRange {
   readonly #startContainer: Node;
   readonly #startOffset: number;

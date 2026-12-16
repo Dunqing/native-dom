@@ -176,6 +176,16 @@ function controlText(control: HTMLInputElement): string {
   return isTextSelectionElement(control) ? control.value : rawText(control);
 }
 
+/** The text a text control shows: a password field's as bullets (U+2022, as Chromium masks it). */
+export function shownControlText(control: HTMLInputElement): string {
+  const text = controlText(control);
+  if (control.localName === "input" && control.type.toLowerCase() === "password") {
+    // One bullet per UTF-16 unit keeps offsets in the value's units.
+    return "\u2022".repeat(text.length);
+  }
+  return text;
+}
+
 /** Whether an editing host is contenteditable="plaintext-only". */
 function isPlaintextOnly(host: HTMLElement): boolean {
   return getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only";

@@ -208,7 +208,7 @@ import {
   runWindowObservationSteps
 } from "../layout/observers.js";
 import { hitGeometryOf, layoutGenerationOf, usedStyleValue } from "../layout/layout.js";
-import { Range, Selection, StaticRange } from "../range.js";
+import { CaretPosition, Range, Selection, StaticRange } from "../range.js";
 import {
   computedStyleFor,
   disposeDocumentRendering,
@@ -1033,6 +1033,7 @@ export class Window extends EventTarget {
   readonly DOMException = DOMException;
   readonly Range = Range;
   readonly StaticRange = StaticRange;
+  readonly CaretPosition = CaretPosition;
   readonly TreeWalker = TreeWalker;
   readonly NodeIterator = NodeIterator;
   readonly ValidityState = ValidityState;

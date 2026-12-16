@@ -99,12 +99,13 @@ import {
 import { asciiLowercase, asciiUppercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
-import { designModeDocuments } from "../html-helpers.js";
+import { designModeDocuments, isContentEditableElement } from "../html-helpers.js";
 import {
   USER_INPUT_SYMBOL,
   NODE_ID,
   LIFETIME_GROUP,
-  RECORDED_NAMESPACE
+  RECORDED_NAMESPACE,
+  ILLEGAL_CONSTRUCTOR_SYMBOL
 } from "../internal-symbols.js";
 import { reflectedKeyword } from "../idl-reflection.js";
 import {
@@ -130,7 +131,9 @@ import {
   formatBlockOf,
   formatCommand,
   formatState,
+  isTextControl,
   selectAll,
+  shownControlText,
   userEdit,
   userHistory
 } from "../editing/editing.js";
@@ -139,7 +142,8 @@ import { setStyleWithCss, usesCss } from "../editing/formatting.js";
 import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
-import { Range, type Selection } from "../range.js";
+import { CaretPosition, Range, type Selection } from "../range.js";
+import { caretFromPoint, controlOffsetAt } from "../layout/layout.js";
 import { flushStyloControls, noteMayAnimate, noteStyleMutation } from "../layout/rendering.js";
 import {
   prepareNativeDocument,
@@ -210,6 +214,63 @@ import {
   Text,
   Window
 } from "../index.js";
+
+// Elements that are content of their own for a caret, without text.
+const ATOMIC_CONTENT =
+  "img, svg, video, canvas, iframe, embed, object, input, textarea, select, button, br, hr";
+
+/**
+ * Chromium's `AdjustForEditingBoundary` for a caret position found under a point: one at the
+ * start of non-editable content in an editable element (an inline widget) moves before that
+ * content, and one at its end after it.
+ */
+function adjustForEditingBoundary(node: Node, offset: number): [Node, number] {
+  const editable = (n: Node | null): boolean => {
+    const element = n && (n.nodeType === 1 ? (n as Element) : n.parentElement);
+    return element !== null && isContentEditableElement(element);
+  };
+  if (editable(node)) {
+    return [node, offset];
+  }
+  // The outermost non-editable element in an editable parent, around the position.
+  let island: Node | null = node.nodeType === 1 ? node : node.parentNode;
+  while (island && island.parentNode && !editable(island.parentNode)) {
+    island = island.parentNode;
+  }
+  const parent = island?.parentNode;
+  if (!island || !parent || island.nodeType !== 1) {
+    return [node, offset];
+  }
+  // Whether the island has content (text or an element with a box of its own, such as an
+  // image) before or after the position.
+  const document = island.ownerDocument as Document;
+  const hasContent = (start: [Node, number], end: [Node, number]): boolean => {
+    const range = new Range(document);
+    range.setStart(...start);
+    range.setEnd(...end);
+    if (range.toString().trim() !== "") {
+      return true;
+    }
+    for (const element of (island as Element).querySelectorAll(ATOMIC_CONTENT)) {
+      if (range.intersectsNode(element) && !range.collapsed) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const length = island.childNodes.length;
+  const after = hasContent([node, offset], [island, length]);
+  const before = hasContent([island, 0], [node, offset]);
+  const index = Array.prototype.indexOf.call(parent.childNodes, island);
+  // Chromium tries the position after first (MostForwardCaretPosition), then before.
+  if (!after) {
+    return [parent, index + 1];
+  }
+  if (!before) {
+    return [parent, index];
+  }
+  return [node, offset];
+}
 
 // The commands queryCommandState and queryCommandValue answer for (besides styleWithCSS).
 const STATE_COMMANDS = new Set([
@@ -2045,6 +2106,96 @@ export class Document extends Node {
 
   elementsFromPoint(x: number, y: number): Element[] {
     return hitElements(this, this, x, y, true);
+  }
+
+  caretPositionFromPoint(
+    x: number,
+    y: number,
+    options?: { shadowRoots?: ShadowRoot[] }
+  ): CaretPosition | null {
+    if (arguments.length < 2) {
+      requireArguments(arguments.length, 2, "caretPositionFromPoint", "Document");
+    }
+    [x, y] = [Number(x), Number(y)];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new TypeError(
+        "Failed to execute 'caretPositionFromPoint' on 'Document': The provided double value is non-finite."
+      );
+    }
+    const found = this.#caretFromPoint(x, y, options?.shadowRoots ?? []);
+    if (!found) {
+      return null;
+    }
+    const { node, offset, hit } = found;
+    // Over a text control: the offset in its value (Chromium 158).
+    if (hit && isTextControl(hit)) {
+      const multiline = hit.localName === "textarea";
+      const at = controlOffsetAt(hit, shownControlText(hit), x, y, multiline);
+      if (at !== undefined) {
+        return new CaretPosition(ILLEGAL_CONSTRUCTOR_SYMBOL, hit, at);
+      }
+    }
+    return new CaretPosition(ILLEGAL_CONSTRUCTOR_SYMBOL, node, offset);
+  }
+
+  // Chromium's legacy API: `long` coordinates, 0 when missing; positions in shadow trees and
+  // text controls are before their hosts.
+  caretRangeFromPoint(x?: number, y?: number): Range | null {
+    const found = this.#caretFromPoint(Number(x) | 0, Number(y) | 0, []);
+    if (!found) {
+      return null;
+    }
+    let { node, offset } = found;
+    const { hit } = found;
+    if (hit && isTextControl(hit) && hit.parentNode) {
+      [node, offset] = [
+        hit.parentNode,
+        Array.prototype.indexOf.call(hit.parentNode.childNodes, hit)
+      ];
+    }
+    const range = new Range(this);
+    range.setStart(node, offset);
+    return range;
+  }
+
+  // The caret position under a client point, moved out of shadow trees other than
+  // `shadowRoots` to before their hosts, with the element hit (retargeted the same way).
+  #caretFromPoint(
+    x: number,
+    y: number,
+    shadowRoots: readonly ShadowRoot[]
+  ): { node: Node; offset: number; hit: Element | null } | null {
+    const found = caretFromPoint(this, x, y, designModeDocuments.has(this));
+    if (!found) {
+      return null;
+    }
+    let [node, offset] = adjustForEditingBoundary(
+      this._wrap(found.node as NodeId) as Node,
+      found.offset
+    );
+    let hit = found.hit ? (this._wrap(found.hit as NodeId) as Element) : null;
+    for (let root = node.getRootNode(); root instanceof ShadowRoot; root = node.getRootNode()) {
+      if (shadowRoots.includes(root)) {
+        break;
+      }
+      const host = root.host;
+      const parent = host.parentNode;
+      if (!parent) {
+        return null;
+      }
+      [node, offset] = [parent, Array.prototype.indexOf.call(parent.childNodes, host)];
+    }
+    for (
+      let root = hit?.getRootNode();
+      hit && root instanceof ShadowRoot;
+      root = hit.getRootNode()
+    ) {
+      if (shadowRoots.includes(root)) {
+        break;
+      }
+      hit = root.host;
+    }
+    return { node, offset, hit };
   }
 
   open(): Document {

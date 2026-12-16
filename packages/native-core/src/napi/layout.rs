@@ -232,6 +232,152 @@ impl NativeDocument {
         }))
     }
 
+    /// For `Range.getClientRects()`: the rects of text node `node_id`'s characters from
+    /// UTF-16 offset `start` to `end` (a caret's zero-width rect when equal), as
+    /// `[fixed, left, top, right, bottom, ...]` relative to the initial containing block,
+    /// `fixed` 1 when the text is in a fixed subtree. Empty when the text is on no laid-out
+    /// line; `null` when styles were never pushed. Nothing is kept: the text's inline
+    /// formatting context is rebuilt and broken into lines again for each call.
+    #[napi]
+    pub fn layout_text_rects(
+        &mut self,
+        node_id: i64,
+        start: u32,
+        end: u32,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(node_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let (Some(engine), Some(styles)) = (self.layout.as_mut(), self.stylo.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(Some(
+            match engine.text_rects(&self.store, styles, id, start, end) {
+                Some((rects, fixed)) => std::iter::once(if fixed { 1.0 } else { 0.0 })
+                    .chain(
+                        rects
+                            .iter()
+                            .flat_map(|r| [r.left, r.top, r.right, r.bottom])
+                            .map(|v| v as f64),
+                    )
+                    .collect(),
+                None => Vec::new(),
+            },
+        ))
+    }
+
+    /// For `caretPositionFromPoint()`: the caret position under the client point, as
+    /// `[node id, offset, id of the element hit]`; `design_mode` makes every element
+    /// editable. Empty when nothing is hit; `null` when
+    /// styles were never pushed.
+    #[napi]
+    pub fn layout_caret_from_point(
+        &mut self,
+        x: f64,
+        y: f64,
+        scroll_x: f64,
+        scroll_y: f64,
+        design_mode: bool,
+        version: f64,
+    ) -> Option<Vec<f64>> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        let (Some(engine), Some(styles)) = (self.layout.as_mut(), self.stylo.as_ref()) else {
+            return None;
+        };
+        let store = &self.store;
+        Some(
+            match engine.caret_from_point(
+                store,
+                styles,
+                (x as f32, y as f32),
+                (scroll_x as f32, scroll_y as f32),
+                design_mode,
+                |node| store.in_inert_subtree(node),
+            ) {
+                Some(((node, offset), hit)) => vec![
+                    encode_node_id(node) as f64,
+                    offset as f64,
+                    encode_node_id(hit) as f64,
+                ],
+                None => Vec::new(),
+            },
+        )
+    }
+
+    /// For `caretPositionFromPoint()` over a text control: the UTF-16 offset in `text` (what
+    /// the control shows) nearest the client point, already moved by the control's scroll
+    /// offset; -1 when the control has no box, `null` when styles were never pushed.
+    #[napi]
+    #[allow(clippy::too_many_arguments)]
+    pub fn layout_control_offset(
+        &mut self,
+        element_id: i64,
+        text: String,
+        x: f64,
+        y: f64,
+        scroll_x: f64,
+        scroll_y: f64,
+        multiline: bool,
+        version: f64,
+    ) -> Result<Option<f64>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let Some(engine) = self.layout.as_ref() else {
+            return Ok(None);
+        };
+        Ok(Some(
+            engine
+                .control_offset(
+                    id,
+                    &text,
+                    (x as f32, y as f32),
+                    (scroll_x as f32, scroll_y as f32),
+                    multiline,
+                )
+                .map_or(-1.0, |o| o as f64),
+        ))
+    }
+
+    /// For `CaretPosition.getClientRect()` in a text control: the caret at UTF-16 offset
+    /// `offset` in `text`, as `[fixed, left, top, right, bottom]` relative to the initial
+    /// containing block, before the control's scroll offset. Empty when the control has no
+    /// box; `null` when styles were never pushed.
+    #[napi]
+    pub fn layout_control_caret(
+        &mut self,
+        element_id: i64,
+        text: String,
+        offset: u32,
+        multiline: bool,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let Some(engine) = self.layout.as_ref() else {
+            return Ok(None);
+        };
+        Ok(Some(
+            match engine.control_caret(id, &text, offset, multiline) {
+                Some((r, fixed)) => vec![
+                    if fixed { 1.0 } else { 0.0 },
+                    r.left as f64,
+                    r.top as f64,
+                    r.right as f64,
+                    r.bottom as f64,
+                ],
+                None => Vec::new(),
+            },
+        ))
+    }
+
     /// The document's scrollable overflow size, `[scrollWidth, scrollHeight]`.
     #[napi]
     pub fn layout_document_size(&mut self, version: f64) -> Vec<f64> {

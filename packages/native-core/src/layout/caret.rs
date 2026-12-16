@@ -35,22 +35,22 @@ pub enum LineMove {
 }
 
 /// What [`Context::point_at`] finds.
-enum Hit {
+pub(super) enum Hit {
     Point(NodeId, u32),
     /// An atomic inline box under the x, and the point before it.
     Atomic(u32, (NodeId, u32)),
 }
 
 /// An inline formatting context rebuilt for a query.
-struct Context {
-    root: u32,
-    atoms: Vec<Atom>,
-    sources: Vec<Option<TextSource>>,
+pub(super) struct Context {
+    pub root: u32,
+    pub atoms: Vec<Atom>,
+    pub sources: Vec<Option<TextSource>>,
     /// The DOM node of each atom: its text node, or its box's element.
-    nodes: Vec<Option<NodeId>>,
-    placed: PlacedLines,
+    pub nodes: Vec<Option<NodeId>>,
+    pub placed: PlacedLines,
     /// The left of the root's content box, relative to the initial containing block.
-    left: f32,
+    pub left: f32,
 }
 
 /// A caret located in a [`Context`].
@@ -282,7 +282,12 @@ impl LayoutEngine {
     /// The inline formatting context roots that can hold the point (`node`, `offset`): the
     /// one around the nearest element with a box, or the anonymous blocks of a block
     /// container.
-    fn candidate_roots(&self, store: &DocumentStore, node: NodeId, offset: u32) -> Vec<u32> {
+    pub(super) fn candidate_roots(
+        &self,
+        store: &DocumentStore,
+        node: NodeId,
+        offset: u32,
+    ) -> Vec<u32> {
         let data = store.node(node).ok();
         // The node the point is before (an element's child), or the text node it is in.
         let start = match data.map(|d| &d.kind) {
@@ -323,7 +328,7 @@ impl LayoutEngine {
         Vec::new()
     }
 
-    fn context(
+    pub(super) fn context(
         &mut self,
         store: &DocumentStore,
         styles: &StyleEngine,
@@ -404,7 +409,7 @@ impl LayoutEngine {
 }
 
 impl Context {
-    fn line_of(&self, atom: usize) -> usize {
+    pub(super) fn line_of(&self, atom: usize) -> usize {
         self.placed
             .lines
             .partition_point(|&(_, end)| end <= atom)
@@ -421,12 +426,12 @@ impl Context {
         })
     }
 
-    fn x_of(&self, k: usize) -> f32 {
+    pub(super) fn x_of(&self, k: usize) -> f32 {
         self.left + self.placed.xs[k]
     }
 
     /// The x after atom `k`.
-    fn end_x_of(&self, k: usize) -> f32 {
+    pub(super) fn end_x_of(&self, k: usize) -> f32 {
         if self.placed.hanging[k] {
             self.x_of(k)
         } else {
@@ -531,7 +536,7 @@ impl Context {
     /// The caret position on line `line` nearest to `x`: a text position before an element
     /// one at the same x, and the later of two text positions (as a hit test finds the box
     /// starting there). A point over an atomic inline is before it.
-    fn point_at(&self, store: &DocumentStore, line: usize, x: f32) -> Option<Hit> {
+    pub(super) fn point_at(&self, store: &DocumentStore, line: usize, x: f32) -> Option<Hit> {
         const EPSILON: f32 = 0.01;
         let (start, end) = self.placed.lines[line];
         // (distance, x, is text, node, offset)
@@ -543,9 +548,12 @@ impl Context {
                 Some((d, bx, t, ..)) => {
                     distance < d - EPSILON
                         || (distance <= d + EPSILON
-                            // At one x, text before an element and the later of two text
-                            // positions; halfway between two, the earlier (Chromium).
-                            && ((text && !t) || (text == t && (cx - bx).abs() <= EPSILON)))
+                            // At one x, text before an element, and of two text positions
+                            // the later unless the point is left of them (it is then in
+                            // the earlier one's text); halfway between two, the earlier
+                            // (Chromium).
+                            && ((text && !t)
+                                || (text == t && (cx - bx).abs() <= EPSILON && x >= cx - EPSILON)))
                 }
             };
             if better {
@@ -631,19 +639,19 @@ impl Context {
 
 /// Whether box `index` is an element box in an inline formatting context: an atomic inline,
 /// or an out-of-flow box whose place is there. Moving from line to line passes over both.
-fn is_atomic_inline(boxes: &[super::LBox], index: u32) -> bool {
+pub(super) fn is_atomic_inline(boxes: &[super::LBox], index: u32) -> bool {
     let b = &boxes[index as usize];
     b.kind == Kind::Element && b.parent != NONE && boxes[b.parent as usize].inline.is_some()
 }
 
 /// The parent of `node` and its index there: the point before it.
-fn place(store: &DocumentStore, node: NodeId) -> Option<(NodeId, u32)> {
+pub(super) fn place(store: &DocumentStore, node: NodeId) -> Option<(NodeId, u32)> {
     let parent = store.node(node).ok()?.parent?;
     Some((parent, child_index(store, node)))
 }
 
 /// The width of `source`'s text from its start to UTF-16 offset `offset`, as rendered.
-fn prefix_advance(text: &str, source: &TextSource, offset: u32) -> f32 {
+pub(super) fn prefix_advance(text: &str, source: &TextSource, offset: u32) -> f32 {
     let (from, to) = (byte_index(text, source.start), byte_index(text, offset));
     if to <= from {
         return 0.0;
@@ -653,7 +661,7 @@ fn prefix_advance(text: &str, source: &TextSource, offset: u32) -> f32 {
 }
 
 /// The byte index of UTF-16 offset `offset` in `text`, clamped to its length.
-fn byte_index(text: &str, offset: u32) -> usize {
+pub(super) fn byte_index(text: &str, offset: u32) -> usize {
     let mut units = 0u32;
     for (index, c) in text.char_indices() {
         if units >= offset {

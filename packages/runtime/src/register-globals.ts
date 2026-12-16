@@ -376,6 +376,7 @@ export const nativeDomGlobalNames = [
   "NodeIterator",
   "Range",
   "StaticRange",
+  "CaretPosition",
   "TreeWalker",
   "ValidityState",
   "HTMLElement",

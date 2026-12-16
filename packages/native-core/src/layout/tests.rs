@@ -1869,6 +1869,55 @@ fn line_moves_keep_the_caret_x() {
     assert!(start.line_start);
 }
 
+/// Range geometry and caret hit testing against Chromium 158 (16px Arial).
+#[test]
+fn text_rects_and_carets_follow_chromium_lines() {
+    let mut doc = layout(
+        "<p id=p style='width: 60px'>aaa bbb ccc</p>",
+        "body { margin: 8px; font: 16px Arial } p { margin: 16px 0 }",
+    );
+    let text = doc.store.node(doc.id("p")).unwrap().first_child.unwrap();
+    let mut rects = |start, end| {
+        let (rects, fixed) = doc
+            .layout
+            .text_rects(&doc.store, &doc.styles, text, start, end)
+            .unwrap();
+        assert!(!fixed);
+        rects
+            .iter()
+            .map(|r| (r.left, r.top, r.right - r.left, r.bottom - r.top))
+            .collect::<Vec<_>>()
+    };
+    // "aaa bbb " / "ccc": the space at the wrap hangs and belongs to neither rect; the
+    // left snaps down and the right up to a layout unit.
+    assert_eq!(
+        rects(0, 11),
+        [(8.0, 16.0, 57.84375, 17.0), (8.0, 34.0, 24.0, 17.0)]
+    );
+    // The hanging space alone touches both lines' text: two zero-width rects.
+    assert_eq!(
+        rects(7, 8),
+        [(65.828125, 16.0, 0.0, 17.0), (8.0, 34.0, 0.0, 17.0)]
+    );
+    assert_eq!(rects(8, 11), [(8.0, 34.0, 24.0, 17.0)]);
+    // A caret before the hanging space stays on its line.
+    assert_eq!(rects(7, 7), [(65.828125, 16.0, 0.0, 17.0)]);
+
+    let mut caret = |x, y| {
+        doc.layout
+            .caret_from_point(&doc.store, &doc.styles, (x, y), (0.0, 0.0), false, |_| {
+                false
+            })
+            .map(|(position, _)| position)
+    };
+    // Above the first line, its start; below the last, its end; else the nearest offset.
+    assert_eq!(caret(50.0, 5.0), Some((text, 0)));
+    assert_eq!(caret(30.0, 40.0), Some((text, 11)));
+    assert_eq!(caret(30.0, 20.0), Some((text, 2)));
+    assert_eq!(caret(31.0, 20.0), Some((text, 3)));
+    assert_eq!(caret(50.0, 300.0), Some((text, 11)));
+}
+
 /// Chromium 158 sizes a select by the labels in its list of options: a drop-down measures
 /// every option, a list box only the ones with a box, and options inside other elements
 /// count as the select's own.

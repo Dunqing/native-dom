@@ -20,6 +20,7 @@ mod replaced;
 mod reuse;
 mod table;
 pub(crate) mod text;
+mod text_geometry;
 mod transform;
 mod tree;
 

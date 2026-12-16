@@ -611,7 +611,7 @@ Unknown options and non-boolean `layout` values throw a `TypeError`. See [accept
 
 ### Without layout
 
-With layout off, geometry reads return zero, `elementFromPoint()` returns `null` and `scrollIntoView()` does nothing. `scrollTo()` stores offsets without clamping them or firing `scroll`. Neither `caretPositionFromPoint()` nor `caretRangeFromPoint()` exists, so editors use their fallback. [Enable layout](#layout-is-off-by-default) for hit testing and scrolling.
+With layout off, geometry reads return zero, `elementFromPoint()` returns `null` and `scrollIntoView()` does nothing. `scrollTo()` stores offsets without clamping them or firing `scroll`. `caretPositionFromPoint()` and `caretRangeFromPoint()` return `null`, so editors use their fallback. [Enable layout](#layout-is-off-by-default) for hit testing and scrolling.
 
 ### Navigation
 

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { HTMLElement, HTMLStyleElement, HTMLTextAreaElement, Window } from "./index.js";
+import {
+  type DOMRect,
+  HTMLElement,
+  HTMLStyleElement,
+  HTMLTextAreaElement,
+  type Node,
+  type ShadowRoot,
+  Window
+} from "./index.js";
 
 function page(css: string, html: string): Window {
   const window = new Window({ width: 800, height: 600, layout: true });
@@ -2034,6 +2042,255 @@ describe("CSS animations a layout read starts", () => {
     await animation!.finished;
     running = false;
     expect(element.getBoundingClientRect().height).toBe(40);
+    window.close();
+  });
+});
+
+// Values from Chromium 158 (t768), 16px Arial, rounded to 1/1000 px.
+describe("range geometry and caret positions as in Chromium", () => {
+  const css = "body { font: 16px Arial; margin: 8px } p { margin: 0 0 10px }";
+  const round = (r: DOMRect) =>
+    [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 1000) / 1000);
+  const range = (window: Window, a: Node, ao: number, b = a, bo = ao) => {
+    const r = window.document.createRange();
+    r.setStart(a, ao);
+    r.setEnd(b, bo);
+    return r;
+  };
+  // A node as `P#id/t<index>` for text, `TAG#id` for an element.
+  const name = (node: Node | null | undefined): string => {
+    if (!node) return String(node);
+    if (node.nodeType !== 3) {
+      const id = (node as unknown as { id?: string }).id;
+      return node.nodeName + (id ? `#${id}` : "");
+    }
+    const parent = node.parentNode!;
+    return `${name(parent)}/t${Array.prototype.indexOf.call(parent.childNodes, node)}`;
+  };
+  const at = (window: Window, x: number, y: number, options?: { shadowRoots?: ShadowRoot[] }) => {
+    const p = window.document.caretPositionFromPoint(x, y, options);
+    return p && [name(p.offsetNode), p.offset];
+  };
+
+  it("gives text rects per line, with selected elements' rects", () => {
+    const window = page(
+      css,
+      "<p id=a>Hello world, this is a test of text.</p>" +
+        "<p id=b>Second <b>bold</b> para<br>after break</p><p id=e></p>"
+    );
+    const { document } = window;
+    const a = document.getElementById("a")!.firstChild!;
+    const b = document.getElementById("b")!;
+    expect([...range(window, a, 2, a, 9).getClientRects()].map(round)).toEqual([
+      [28.453, 8, 46.234, 17]
+    ]);
+    // The <b> and its text are both reported.
+    const across = range(window, a, 30, b.childNodes[2], 3);
+    expect([...across.getClientRects()].map(round)).toEqual([
+      [198.297, 8, 34.688, 17],
+      [8, 36, 58.719, 17],
+      [66.719, 36, 33.766, 17],
+      [66.719, 36, 33.766, 17],
+      [100.484, 36, 22.25, 17]
+    ]);
+    expect(round(across.getBoundingClientRect())).toEqual([8, 8, 224.984, 45]);
+    // A <br>: a zero-width rect.
+    expect([...range(window, b, 2, b, 4).getClientRects()].map(round)).toEqual([
+      [100.484, 36, 36.469, 17],
+      [136.953, 36, 0, 17]
+    ]);
+    // Collapsed: the caret's rect; none in an element.
+    expect(round(range(window, a, 36).getBoundingClientRect())).toEqual([232.969, 8, 0, 17]);
+    expect(range(window, document.getElementById("e")!, 0).getClientRects()).toHaveLength(0);
+    expect(round(range(window, b, 1).getBoundingClientRect())).toEqual([0, 0, 0, 0]);
+    window.close();
+  });
+
+  it("maps collapsed spaces and shifted spans", () => {
+    const window = page(
+      css + " #r { position: relative; top: 5px; left: 3px }",
+      "<p id=p>  a   b  </p><p id=q>a <span id=r>rel <sub id=s>sub</sub></span> z</p>"
+    );
+    const { document } = window;
+    const p = document.getElementById("p")!.firstChild!;
+    const x = (offset: number) => round(range(window, p, offset).getBoundingClientRect())[0];
+    expect([0, 2, 3, 4, 6, 7, 9].map(x)).toEqual([8, 8, 16.891, 21.344, 21.344, 30.234, 30.234]);
+    // Collapsed spaces alone: a zero-width rect.
+    expect([...range(window, p, 7, p, 9).getClientRects()].map(round)).toEqual([
+      [30.234, 8, 0, 17]
+    ]);
+    const r = document.getElementById("r")!.firstChild!;
+    const s = document.getElementById("s")!.firstChild!;
+    expect([...range(window, r, 0, r, 3).getClientRects()].map(round)).toEqual([
+      [24.344, 41, 17.781, 17]
+    ]);
+    expect([...range(window, s, 0, s, 3).getClientRects()].map(round)).toEqual([
+      [46.578, 47.188, 21.5, 15]
+    ]);
+    window.close();
+  });
+
+  it("finds caret positions under points", () => {
+    const window = page(
+      css,
+      "<p id=a>Hello world, this is a test of text.</p>" +
+        "<p id=b>Second <b>bold</b> para<br>after break</p><p id=e></p>" +
+        "<p id=i>ab<img width=40 height=40>cd</p>"
+    );
+    const points = [
+      [20, 15],
+      [100, 10],
+      [400, 10],
+      [0, 0],
+      [300, 30],
+      [60, 40],
+      [200, 60],
+      [50, 52],
+      [-5, 5],
+      [900, 5]
+    ];
+    expect(points.map(([x, y]) => at(window, x, y))).toEqual([
+      ["P#a/t0", 1],
+      ["P#a/t0", 14],
+      ["P#a/t0", 36],
+      // Above a block's first line: its start; below its last: its end.
+      ["P#a/t0", 0],
+      ["P#b/t0", 0],
+      ["P#b/t0", 6],
+      ["P#b/t4", 11],
+      ["P#b/t0", 5],
+      // Outside the viewport.
+      null,
+      null
+    ]);
+    // Over an image: before it on its left half, after it on its right half.
+    const image = window.document.querySelector("img")!.getBoundingClientRect();
+    const middle = image.top + 20;
+    expect(at(window, image.left + 10, middle)).toEqual(["P#i", 1]);
+    expect(at(window, image.left + 30, middle)).toEqual(["P#i", 2]);
+    // Below everything: the end of the last line, past the empty paragraph.
+    expect(at(window, 50, 590)).toEqual(["P#i/t2", 2]);
+    const caret = window.document.caretPositionFromPoint(20, 15)!;
+    expect(Object.prototype.toString.call(caret)).toBe("[object CaretPosition]");
+    expect(round(caret.getClientRect()!)).toEqual([19.547, 8, 0, 17]);
+    const legacy = window.document.caretRangeFromPoint(20, 15)!;
+    expect([name(legacy.startContainer), legacy.startOffset, legacy.collapsed]).toEqual([
+      "P#a/t0",
+      1,
+      true
+    ]);
+    expect(() => window.document.caretPositionFromPoint(Number.NaN, 0)).toThrow(TypeError);
+    window.close();
+  });
+
+  it("keeps carets out of non-editable widgets, shadow trees and text controls", () => {
+    const window = page(
+      css + " .w { display: inline-block; width: 30px; height: 20px }",
+      "<div id=e contenteditable>foo<span class=w contenteditable=false>W</span>bar</div>" +
+        "<p id=p>ab <span id=h></span> cd</p>" +
+        "<p id=f>ab <input id=in value='hello there'> cd</p><textarea>line1\nline2</textarea>"
+    );
+    const { document } = window;
+    // A position at the start of the widget's text is before it, at its end after it.
+    expect(at(window, 32, 15)).toEqual(["DIV#e", 1]);
+    expect(at(window, 40, 15)).toEqual(["DIV#e", 2]);
+    expect(at(window, 70, 15)).toEqual(["DIV#e/t2", 1]);
+    const root = document.getElementById("h")!.attachShadow({ mode: "open" });
+    root.innerHTML = "<b id=sb>shadow text</b>";
+    const y = document.getElementById("p")!.getBoundingClientRect().top + 8;
+    expect(at(window, 40, y)).toEqual(["P#p", 1]);
+    expect(at(window, 40, y, { shadowRoots: [root] })).toEqual(["B#sb/t0", 1]);
+    const input = document.getElementById("in")!.getBoundingClientRect();
+    const iy = input.top + input.height / 2;
+    expect([50, 70, 120].map((x) => at(window, x, iy))).toEqual([
+      ["INPUT#in", 2],
+      ["INPUT#in", 7],
+      ["INPUT#in", 11]
+    ]);
+    const legacy = document.caretRangeFromPoint(70, iy)!;
+    expect([name(legacy.startContainer), legacy.startOffset]).toEqual(["P#f", 1]);
+    const area = document.querySelector("textarea")!.getBoundingClientRect();
+    expect(at(window, area.left + 12, area.top + 25)).toEqual(["TEXTAREA", 7]);
+    window.close();
+    // Below an editable block, from its non-editable parent: before it (left half).
+    const alone = page(
+      "body { font: 16px Arial; margin: 8px } .w { display: inline-block; width: 30px; height: 20px }",
+      "<div id=e contenteditable>foo<span class=w contenteditable=false>W</span>bar</div>"
+    );
+    expect(at(alone, 40, 30)).toEqual(["BODY", 0]);
+    alone.close();
+  });
+
+  it("measures text controls as they show their text", () => {
+    const window = page(
+      "body { font: 16px Arial; margin: 8px } input { width: 150px } #r { text-align: right }",
+      "<input id=a value='hello there'><br><input id=pw type=password value='iiiiWWWW'><br>" +
+        "<input id=r value='42'><br><input id=l value='a long long long long long value here'>" +
+        "<br><textarea id=t rows=2>l1\nline2\nline3 x</textarea>"
+    );
+    const { document } = window;
+    const offsets = (id: string, xs: number[]) => {
+      const box = document.getElementById(id)!.getBoundingClientRect();
+      return xs.map((x) => at(window, box.left + x, box.top + box.height / 2)?.[1]);
+    };
+    expect(offsets("a", [20, 40, 80])).toEqual([2, 7, 11]);
+    // Bullets, 0.35 em each.
+    expect(offsets("pw", [10, 20, 30, 40])).toEqual([1, 3, 6, 8]);
+    expect(offsets("r", [10, 140, 150])).toEqual([0, 0, 1]);
+    document.getElementById("l")!.scrollLeft = 100;
+    expect(offsets("l", [10, 50])).toEqual([13, 20]);
+    const box = document.getElementById("a")!.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(box.left + 40, box.top + 10)!;
+    expect(caret.getClientRect()!.toJSON()).toMatchObject({ y: 11, width: 0, height: 15 });
+    expect(caret.getClientRect()!.x).toBeCloseTo(47.563, 1);
+    const area = document.getElementById("t")!;
+    area.scrollTop = 10;
+    const top = area.getBoundingClientRect();
+    expect(at(window, top.left + 10, top.top + 8)).toEqual(["TEXTAREA#t", 4]);
+    window.close();
+  });
+
+  it("puts carets beside non-editable widgets without text", () => {
+    const window = page(
+      "body { font: 16px Arial; margin: 8px }",
+      "<div contenteditable>a<span contenteditable=false><img width=40 height=40></span>b</div>"
+    );
+    const image = window.document.querySelector("img")!.getBoundingClientRect();
+    expect(at(window, image.left + 5, image.top + 20)).toEqual(["DIV", 1]);
+    expect(at(window, image.left + 35, image.top + 20)).toEqual(["DIV", 2]);
+    window.close();
+  });
+
+  it("follows the document's and scroll containers' scroll offsets", () => {
+    const window = page(
+      css + " body { height: 3000px } p { margin: 0 } #s { height: 40px; overflow: auto }",
+      "<div id=s><p>one</p><p>two</p><p id=c>three</p><p>four</p></div>" +
+        "<p id=b style='margin-top: 700px'>second line here</p>"
+    );
+    const { document } = window;
+    document.getElementById("s")!.scrollTop = 20;
+    const c = document.getElementById("c")!.firstChild!;
+    expect([...range(window, c, 0, c, 3).getClientRects()].map(round)).toEqual([
+      [8, 24, 18.672, 17]
+    ]);
+    expect(at(window, 20, 40)).toEqual(["P#c/t0", 2]);
+    window.scrollTo(0, 600);
+    const b = document.getElementById("b")!.firstChild!;
+    expect(round(range(window, b, 0, b, 6).getBoundingClientRect())).toEqual([8, 148, 51.594, 17]);
+    expect(at(window, 40, 149)).toEqual(["P#b/t0", 4]);
+    window.close();
+  });
+
+  it("has no geometry with layout off", () => {
+    const window = new Window({ width: 800, height: 600 });
+    window.document.body.innerHTML = "<p>text</p>";
+    const text = window.document.querySelector("p")!.firstChild!;
+    expect(range(window, text, 0, text, 2).getClientRects()).toHaveLength(0);
+    const selected = window.document.createRange();
+    selected.selectNode(window.document.querySelector("p")!);
+    expect(selected.getClientRects()).toHaveLength(0);
+    expect(window.document.caretPositionFromPoint(10, 10)).toBe(null);
+    expect(window.document.caretRangeFromPoint(10, 10)).toBe(null);
     window.close();
   });
 });

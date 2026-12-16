@@ -321,7 +321,7 @@ impl LayoutEngine {
 
     /// The client point `point` in the document coordinates of box `index`: boxes in
     /// fixed subtrees stay put when the document scrolls.
-    fn document_point(
+    pub(super) fn document_point(
         &self,
         index: u32,
         point: Point<f32>,

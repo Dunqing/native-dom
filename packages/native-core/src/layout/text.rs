@@ -102,6 +102,10 @@ impl FontMetrics {
                     } else {
                         569
                     }
+                } else if c == '\u{2022}' {
+                    // A bullet is 0.35 em in Arial and Times New Roman (and their Liberation
+                    // metric clones); a password field shows one per character.
+                    717
                 } else if is_wide(c) {
                     2048
                 } else if is_zero_width(c) {
