@@ -984,3 +984,6 @@ The user said (per t690): "i think existing benchmark result can already update 
 
 ## 2026-12-16: queue the realmPool quick start after t693
 The user said, quoted: "queue it after t693", answering the coordinator's proposal to show realmPool in the docs' quick start (the user had asked: "isn't we should change doc to use realmPool?"). Queued as t695 with depends_on t693; it starts when t693 lands and reads t693's result first.
+
+## 2026-12-16: start t695 now
+The user said, quoted: "do it now." right after t695 was queued after t693. Read as: start t695 without waiting for t693. t695's depends_on is cleared, it is first in queue_order, and its brief tells the worker t693 may still change per-project realmPool behavior (rebase and adjust wording if t693 lands first).
