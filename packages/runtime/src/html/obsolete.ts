@@ -2,7 +2,10 @@
 import type { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes } from "../events/event.js";
+import {
+  defineEventHandlerAttributes,
+  defineWindowReflectingEventHandlers
+} from "../events/event.js";
 
 // Obsolete elements that keep their own interfaces (HTML Standard, "Obsolete
 // features"); their reflected attributes come from LEGACY_REFLECTED_ATTRIBUTES.
@@ -12,24 +15,11 @@ export class HTMLFontElement extends HTMLElement {}
 
 export class HTMLFrameSetElement extends HTMLElement {}
 
-// WindowEventHandlers, as on body.
+// The window's event handlers, as on body, and the gamepad ones of its own.
+defineWindowReflectingEventHandlers(HTMLFrameSetElement.prototype);
 defineEventHandlerAttributes(HTMLFrameSetElement.prototype, [
-  "afterprint",
-  "beforeprint",
-  "beforeunload",
-  "hashchange",
-  "languagechange",
-  "message",
-  "messageerror",
-  "offline",
-  "online",
-  "pagehide",
-  "pageshow",
-  "popstate",
-  "rejectionhandled",
-  "storage",
-  "unhandledrejection",
-  "unload"
+  "gamepadconnected",
+  "gamepaddisconnected"
 ]);
 
 export class HTMLFrameElement extends HTMLElement {

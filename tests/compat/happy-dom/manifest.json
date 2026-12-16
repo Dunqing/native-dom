@@ -2693,6 +2693,96 @@
       "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
       "test": "XMLSerializer serializeToString() Serializes a page with document type set to \"HTML 4.01\".",
       "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onafterprint() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onbeforeprint() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onbeforeunload() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onhashchange() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onlanguagechange() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onmessage() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onmessageerror() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onoffline() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set ononline() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpagehide() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpageshow() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpopstate() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onrejectionhandled() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onstorage() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onunhandledrejection() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onunload() Sets the event listener.",
+      "reason": "Body's Window event handlers are the window's, as in Chromium 158: the property sets the window's handler, and the test dispatches the event at a detached body, which doesn't reach the window, so Chromium 158 doesn't run it either."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement get onrejectionhandled() Returns the event listener.",
+      "reason": "Chromium 158 ignores the onrejectionhandled content attribute on body, though the property forwards to the window, so the getter returns null there too."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement get onunhandledrejection() Returns the event listener.",
+      "reason": "Chromium 158 ignores the onunhandledrejection content attribute on body, though the property forwards to the window, so the getter returns null there too."
     }
   ],
   "knownGaps": [

@@ -1866,6 +1866,9 @@ function definesEventHandler(target: object, name: string): boolean {
   result = false;
   const attribute = name.slice(2);
   for (let object: object | null = prototype; object !== null && !result;) {
+    // Body's onfocus is the window's (defineWindowReflectingEventHandlers), so the element
+    // has none of its own, though HTMLElement.prototype defines one.
+    if (windowReflectingPrototypes.has(object) && windowReflectedTypes.has(attribute)) break;
     const lists = definedEventHandlerLists.get(object);
     if (lists !== undefined) {
       for (const list of lists) {
@@ -2590,6 +2593,169 @@ export function defineEventHandlerAttributes(
 }
 
 /**
+ * The event handlers body and frameset elements forward to their document's window: the
+ * HTML Standard's Window-reflecting body element event handler set and WindowEventHandlers.
+ * Chromium 158 keeps ongamepadconnected and ongamepaddisconnected as the element's own
+ * handlers, so sections.ts and obsolete.ts define those two as ordinary ones.
+ */
+export const windowReflectingBodyEventHandlers: readonly string[] = [
+  "blur",
+  "error",
+  "focus",
+  "load",
+  "resize",
+  "scroll",
+  "afterprint",
+  "beforeprint",
+  "beforeunload",
+  "hashchange",
+  "languagechange",
+  "message",
+  "messageerror",
+  "offline",
+  "online",
+  "pagehide",
+  "pageshow",
+  "popstate",
+  "rejectionhandled",
+  "storage",
+  "unhandledrejection",
+  "unload"
+];
+const windowReflectedTypes = new Set(windowReflectingBodyEventHandlers);
+
+/**
+ * Whether a body's or frameset's content attribute for `type` sets the window's handler.
+ * Chromium 158 ignores the onrejectionhandled and onunhandledrejection attributes, and
+ * frameset's onmessageerror (Blink's HTMLBodyElement and HTMLFrameSetElement
+ * ParseAttribute don't list them), though their properties forward.
+ */
+function forwardsAttribute(localName: string | undefined, type: string): boolean {
+  return (
+    windowReflectedTypes.has(type) &&
+    type !== "rejectionhandled" &&
+    type !== "unhandledrejection" &&
+    (type !== "messageerror" || localName === "body")
+  );
+}
+/** Their `on*` names, whose attributes run change steps (dom/element.ts). */
+export const windowReflectingEventHandlerNames: ReadonlySet<string> = new Set(
+  windowReflectingBodyEventHandlers.map((type) => `on${type}`)
+);
+
+/**
+ * Defines body's or frameset's forwarded `on*` properties: they read and set the handler of
+ * the element's document's window, and are null without one (a DOMParser document's body),
+ * as in Chromium 158. Their content attributes are the window's too: see
+ * `reflectingBodyOf`.
+ */
+export function defineWindowReflectingEventHandlers(prototype: object): void {
+  beginPrototypeSetup(prototype);
+  // Body and frameset share one get/set pair per name, as `eventHandlerDescriptor` shares
+  // them across interfaces (per-file setup allocations, docs/design/performance.md).
+  windowReflectingDescriptors ??= windowReflectingBodyEventHandlers.map((attribute) => {
+    const name = `on${attribute}`;
+    return {
+      name,
+      configurable: true,
+      enumerable: true,
+      get(this: EventTargetWithAttributeHandler): unknown {
+        return bodyWindowOf(this)?.[name] ?? null;
+      },
+      set(this: EventTargetWithAttributeHandler, value: unknown): void {
+        const window = bodyWindowOf(this);
+        if (window !== null) window[name] = value;
+      }
+    };
+  });
+  windowReflectingPrototypes.add(prototype);
+  for (const descriptor of windowReflectingDescriptors) {
+    // defineProperty reads only the descriptor fields, so the extra `name` is ignored.
+    Object.defineProperty(prototype, descriptor.name, descriptor);
+  }
+}
+
+let windowReflectingDescriptors: (PropertyDescriptor & { name: string })[] | undefined;
+const windowReflectingPrototypes = new WeakSet<object>();
+
+function bodyWindowOf(element: EventTargetWithAttributeHandler): Record<string, unknown> | null {
+  return ((element[NODE_DOCUMENT] as { defaultView?: unknown } | undefined)?.defaultView ??
+    null) as Record<string, unknown> | null;
+}
+
+/**
+ * The attribute change steps of a body or frameset element's forwarded `on*` attribute set
+ * or removed by script: the window of the element's document gets the attribute's handler,
+ * or none, as the HTML Standard and Chromium 158 do for any body or frameset of the
+ * document, attached or not. A parsed attribute runs no change steps here; the window reads
+ * document.body's when it reads the handler (`reflectingBodyOf`).
+ */
+export function bodyEventHandlerAttributeChanged(element: object, name: string): void {
+  const type = name.slice(2);
+  const target = element as unknown as EventTargetWithAttributeHandler;
+  if (
+    target.namespaceURI !== HTML_NAMESPACE ||
+    (target.localName !== "body" && target.localName !== "frameset") ||
+    !forwardsAttribute(target.localName, type)
+  ) {
+    return;
+  }
+  const window = bodyWindowOf(target);
+  if (window === null) return;
+  const source = getAttributeNSOf(element, null, name);
+  const handler =
+    source === null || source === undefined
+      ? null
+      : compileEventHandler(
+          window as unknown as EventTargetWithAttributeHandler,
+          name,
+          String(source)
+        );
+  eventHandlerDescriptor(type).set!.call(window, handler);
+}
+
+/**
+ * The element whose content attributes are `target`'s handlers for the Window event
+ * handlers body forwards: the document's body element (body or frameset) when `target` is
+ * the document's window. The HTML Standard sets the window's handler when any body or
+ * frameset element of the document changes the attribute; native-dom reads the body
+ * element's when the handler is read, so another body element's attribute doesn't count.
+ */
+function reflectingBodyOf(
+  target: EventTarget,
+  type: string
+): EventTargetWithAttributeHandler | null {
+  if (!windowReflectedTypes.has(type)) return null;
+  const document = (target as { document?: unknown }).document as
+    | {
+        defaultView?: unknown;
+        _associatedWindow?: unknown;
+        body?: EventTargetWithAttributeHandler | null;
+        _mayHaveEventHandlerAttribute?(target: object | null): boolean;
+      }
+    | null
+    | undefined;
+  if (
+    document === null ||
+    typeof document !== "object" ||
+    typeof document._mayHaveEventHandlerAttribute !== "function" ||
+    // The Window, or a test environment's global, which is the document's defaultView there.
+    (document._associatedWindow !== target && document.defaultView !== target) ||
+    !document._mayHaveEventHandlerAttribute(null)
+  ) {
+    return null;
+  }
+  const body = document.body;
+  return body !== null &&
+    body !== undefined &&
+    body.namespaceURI === HTML_NAMESPACE &&
+    (body.localName === "body" || body.localName === "frameset") &&
+    forwardsAttribute(body.localName, type)
+    ? body
+    : null;
+}
+
+/**
  * The event handler of `target` for `type`, as its `on*` property returns it: the one a
  * property set, unless the content attribute changed since, then the attribute's.
  */
@@ -2632,10 +2798,11 @@ function eventHandlerAttributeValue(
   target: EventTargetWithAttributeHandler,
   type: string
 ): string | null {
-  if (
-    !isElementTarget(target) ||
-    target[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
-  ) {
+  if (!isElementTarget(target)) {
+    const body = reflectingBodyOf(target, type);
+    if (body === null) return null;
+    target = body;
+  } else if (target[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false) {
     return null;
   }
   // Through Element's own method, not a page's override (docs/design/internal-state.md), and
@@ -2690,10 +2857,9 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;
   // Most documents have no `on*` attributes; skip the per-target attribute lookup then.
-  if (
-    !isElementTarget(target) ||
-    withAttribute[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
-  ) {
+  if (!isElementTarget(target)) {
+    if (reflectingBodyOf(target, type) === null) return null;
+  } else if (withAttribute[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false) {
     return null;
   }
   const version = mutationVersionForAttributeEventTarget(withAttribute);
@@ -2741,16 +2907,29 @@ const windowScopes = new WeakMap<object, object>();
  * attribute: a function named after the attribute, `function onclick(event) { ... }`, whose
  * scope is the element, its form owner, its document and then the window. As in Chromium,
  * an SVG element's handler names its parameter `evt`. A syntax error is reported to the
- * window and leaves no handler.
+ * window and leaves no handler. A window's handler from body's attribute has only the
+ * window in scope, and its onerror takes the OnErrorEventHandler's five parameters.
  */
 function compileEventHandler(
   target: EventTargetWithAttributeHandler,
   name: string,
   source: string
 ): EventHandler | null {
-  const document = (target.ownerDocument ?? target.document ?? null) as object | null;
-  const window = (document as { defaultView?: unknown } | null)?.defaultView ?? target.window;
-  const parameter = target.namespaceURI === SVG_NAMESPACE ? "evt" : "event";
+  const forWindow = !isElementTarget(target);
+  const document = forWindow
+    ? null
+    : ((target.ownerDocument ?? target.document ?? null) as object | null);
+  // A test environment's global is the document's defaultView, which holds the page's
+  // globals, where the Window object doesn't.
+  const window = forWindow
+    ? (target.document?.defaultView ?? target)
+    : ((document as { defaultView?: unknown } | null)?.defaultView ?? target.window);
+  const parameter =
+    forWindow && name === "onerror"
+      ? "event, source, lineno, colno, error"
+      : target.namespaceURI === SVG_NAMESPACE
+        ? "evt"
+        : "event";
   const form =
     target.namespaceURI === HTML_NAMESPACE &&
     formOwnerScopeElements.has(target.localName ?? "") &&
@@ -2773,7 +2952,10 @@ function compileEventHandler(
         "  }).call(this);\n" +
         "}).call(this);"
     ) as (this: object[], windowScope: object) => EventHandler;
-    return factory.call([document ?? {}, form ?? {}, target], windowScopeFor(window ?? target));
+    return factory.call(
+      [document ?? {}, form ?? {}, forWindow ? {} : target],
+      windowScopeFor(window ?? target)
+    );
   } catch (error) {
     reportException(target, error);
     return null;

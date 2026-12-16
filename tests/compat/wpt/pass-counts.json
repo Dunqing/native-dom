@@ -21186,15 +21186,7 @@
     ]
   },
   "html/browsers/history/the-history-interface/004.html": 4,
-  "html/browsers/history/the-history-interface/005.html": {
-    "pass": [
-      "history.pushState support is needed for this testcase",
-      "window.onpopstate should register a listener for the popstate event"
-    ],
-    "fail": [
-      "<body onpopstate=\"...\"> should register a listener for the popstate event"
-    ]
-  },
+  "html/browsers/history/the-history-interface/005.html": 3,
   "html/browsers/history/the-history-interface/006.html": 6,
   "html/browsers/history/the-history-interface/007.html": {
     "pass": [

@@ -228,18 +228,135 @@ it("exposes body-specific event handler attributes on the body prototype", () =>
     "onrejectionhandled",
     "onstorage",
     "onunhandledrejection",
-    "onunload"
+    "onunload",
+    // The Window-reflecting body element event handlers, which HTMLElement also has.
+    "onblur",
+    "onerror",
+    "onfocus",
+    "onload",
+    "onresize",
+    "onscroll"
   ]) {
     expect(bodyPrototypeNames).toContain(name);
   }
 
+  // They are the window's handlers, as in Chromium 158: an event at body doesn't run them.
   body.onhashchange = (event) => calls.push(event.type);
-  body.setAttribute("ononline", "this.dataset.onlineEvent = event.type");
+  expect((window as unknown as Record<string, unknown>).onhashchange).toBe(body.onhashchange);
+  body.setAttribute("ononline", "this.document.body.dataset.onlineEvent = event.type");
+  body.setAttribute("onfocus", "this.document.body.dataset.focusEvent = event.type");
   body.dispatchEvent(new window.Event("hashchange"));
   body.dispatchEvent(new window.Event("online"));
+  body.dispatchEvent(new window.Event("focus"));
+  expect([calls, body.dataset.onlineEvent, body.dataset.focusEvent]).toEqual([
+    [],
+    undefined,
+    undefined
+  ]);
+  window.dispatchEvent(new window.Event("hashchange"));
+  window.dispatchEvent(new window.Event("online"));
+  window.dispatchEvent(new window.Event("focus"));
+  expect([calls, body.dataset.onlineEvent, body.dataset.focusEvent]).toEqual([
+    ["hashchange"],
+    "online",
+    "focus"
+  ]);
+});
 
-  expect(calls).toEqual(["hashchange"]);
-  expect(body.dataset.onlineEvent).toBe("online");
+it("forwards body's and frameset's Window event handlers to the window, as Chromium 158", async () => {
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  const body = document.body as HTMLBodyElement;
+  const bodyHandlers = body as unknown as Record<string, unknown>;
+  const state = window as unknown as Record<string, unknown>;
+  // The later of the content attribute and the window's property wins.
+  body.setAttribute("onfocus", "first()");
+  expect(String(state.onfocus)).toContain("first()");
+  const handler = () => {};
+  state.onfocus = handler;
+  expect(bodyHandlers.onfocus).toBe(handler);
+  body.setAttribute("onfocus", "second()");
+  expect(String(bodyHandlers.onfocus)).toContain("second()");
+  body.removeAttribute("onfocus");
+  expect([bodyHandlers.onfocus, state.onfocus]).toEqual([null, null]);
+  // The handler has only the window in scope, `this` is the window, and onerror gets the
+  // OnErrorEventHandler's arguments.
+  body.setAttribute("onresize", "scope = [this === window, typeof text]");
+  window.dispatchEvent(new window.Event("resize"));
+  expect(state.scope).toEqual([true, "undefined"]);
+  body.setAttribute("onerror", "errorArguments = [source, lineno, arguments.length]");
+  window.dispatchEvent(new window.ErrorEvent("error", { filename: "f.js", lineno: 3 }));
+  expect(state.errorArguments).toEqual(["f.js", 3, 5]);
+  // <body onpopstate> (WPT 005.html).
+  body.setAttribute("onpopstate", "pops = (window.pops ?? 0) + 1");
+  window.history.pushState(null, "", "#a");
+  window.history.back();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(state.pops).toBe(1);
+  // A frameset element forwards them too; a document without a window has none.
+  const frameset = document.createElement("frameset") as unknown as Record<string, unknown>;
+  frameset.onmessage = handler;
+  expect(state.onmessage).toBe(handler);
+  // Script setting or removing the attribute on any body or frameset of the document sets the
+  // window's handler, as in Chromium 158, a detached one too.
+  const detached = document.createElement("body") as unknown as Record<string, unknown> &
+    HTMLBodyElement;
+  detached.setAttribute("onpagehide", "pagehide = 1");
+  expect([String(state.onpagehide), detached.onpagehide]).toEqual([
+    "function onpagehide(event) {\npagehide = 1\n}",
+    state.onpagehide
+  ]);
+  (detached.onpagehide as (event: Event) => void)(new window.Event("pagehide"));
+  expect(state.pagehide).toBe(1);
+  state.onpagehide = handler;
+  detached.removeAttribute("onpagehide");
+  expect(state.onpagehide).toBeNull();
+  // Chromium 158 keeps the gamepad handlers body's own, and ignores the
+  // onunhandledrejection attribute though its property forwards.
+  detached.ongamepadconnected = handler;
+  expect([state.ongamepadconnected, detached.ongamepadconnected]).toEqual([null, handler]);
+  detached.setAttribute("onunhandledrejection", "rejected()");
+  expect(state.onunhandledrejection).toBeNull();
+  detached.onunhandledrejection = handler;
+  expect(state.onunhandledrejection).toBe(handler);
+  const windowless = document.implementation.createHTMLDocument().body as HTMLBodyElement;
+  const windowlessHandlers = windowless as unknown as Record<string, unknown>;
+  windowless.setAttribute("onload", "loaded()");
+  windowlessHandlers.onblur = handler;
+  expect([windowlessHandlers.onload, windowlessHandlers.onblur, state.onblur]).toEqual([
+    null,
+    null,
+    null
+  ]);
+  // A page's own accessor doesn't stop an element's content attribute handler, as in
+  // Chromium, whose attribute handlers don't depend on the prototype.
+  class OwnHandler extends window.HTMLElement {
+    get onclick(): null {
+      return null;
+    }
+  }
+  window.customElements.define("own-handler", OwnHandler);
+  // Nor does a page's accessor in place of body's forwarded one make it body's own.
+  const bodyPrototype = window.HTMLBodyElement.prototype;
+  const onscroll = Object.getOwnPropertyDescriptor(bodyPrototype, "onscroll")!;
+  Object.defineProperty(bodyPrototype, "onscroll", {
+    configurable: true,
+    get: () => null,
+    set: () => {}
+  });
+  try {
+    body.setAttribute("onscroll", "scrolls = (window.scrolls ?? 0) + 1");
+    body.dispatchEvent(new window.Event("scroll"));
+    window.dispatchEvent(new window.Event("scroll"));
+    expect(state.scrolls).toBe(1);
+  } finally {
+    Object.defineProperty(bodyPrototype, "onscroll", onscroll);
+  }
+  const own = document.createElement("own-handler");
+  own.setAttribute("onclick", "clicked = true");
+  own.click();
+  expect(state.clicked).toBe(true);
+  window.close();
 });
 
 it("exposes element-specific event handler attributes on dedicated prototypes", () => {

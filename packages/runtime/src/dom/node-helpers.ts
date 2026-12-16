@@ -1,6 +1,7 @@
 // Helpers shared by the DOM core classes: name validation, pre-insertion checks, namespace
 // lookups, mutation records and the constants they use.
 import { ariaReferenceAttributeChanged } from "../aria-element-references.js";
+import { bodyEventHandlerAttributeChanged } from "../events/event.js";
 import { getAttributeOf, resetCanvasBitmap } from "../attribute-access.js";
 import { createRequire } from "node:module";
 import { Attr } from "../attribute-nodes.js";
@@ -658,6 +659,9 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
   }
   if (name === "selected" && element.localName === "option") {
     optionSelectedAttributeChanged(element);
+  }
+  if (name.charCodeAt(0) === 111 && name.charCodeAt(1) === 110) {
+    bodyEventHandlerAttributeChanged(element, name);
   }
 }
 

@@ -3353,10 +3353,6 @@
       "reason": "1 of 4 subtests navigates an iframe from the initial about:blank; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     },
     {
-      "file": "html/browsers/history/the-history-interface/005.html",
-      "reason": "<body onpopstate> doesn't set window.onpopstate: native-dom doesn't forward body's Window event handler attributes (onload, onfocus, onpopstate and the rest) to the Window. Chromium does and passes 3 of 3."
-    },
-    {
       "file": "html/browsers/history/the-history-interface/007.html",
       "reason": "Holds the load event with /xhr/resources/delay.py, which the runner doesn't serve (harness error), so onload runs before the history.go(-1) queued during parsing. Chromium passes 8 of 8; whether native-dom passes with the server is unchecked."
     },
