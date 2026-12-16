@@ -1,0 +1,181 @@
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index f07ee08..79f72f6 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -31,6 +31,11 @@ import {
+ } from "@native-dom/runtime/internal";
+ 
+ type Window = WorkerWindow;
++// t730 instrumentation (local only)
++const T730: Record<string, number> = {};
++const t730 = (k: string, t0: number) => { T730[k] = (T730[k] ?? 0) + performance.now() - t0; };
++const t730Emit = () => { const g = ((globalThis as any).__t730 ??= {}); if (process.env.T730_FILE) (process.getBuiltinModule("node:fs") as typeof import("node:fs")).appendFileSync(process.env.T730_FILE, `[t730] ${JSON.stringify({ ...T730, ...g })}\n`); for (const k in T730) delete T730[k]; for (const k in g) delete g[k]; };
++
+ // The runtime the current setup uses: the worker's, or in realm mode (setupVM) the file
+ // realm's own, evaluated in its context.
+ let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
+@@ -522,14 +527,19 @@ export const environment: Environment = {
+   // the worker's compiled script, and its own Window, closed at teardown. The native core is
+   // the worker's.
+   async setupVM(options) {
++    const t730a = performance.now();
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+     // A worker is managed or not for its whole life. A managed fork leaves out the early
+     // marking (docs/design/realm-mode.md#the-memory-hints).
++    let t0 = performance.now();
+     const gc = (realmGc ??= nodeRealmGc(!managed));
+     gc.setup();
++    t730("gcSetup", t0);
++    t0 = performance.now();
+     const nodeVm = managed
+       ? createRealmContext()
+       : await builtinEnvironments.node.setupVM!(options);
++    t730("createContext", t0);
+     const send = managed ? process.send?.bind(process) : undefined;
+     const finish = (global: typeof globalThis) => {
+       gc.teardown(global);
+@@ -558,10 +568,12 @@ export const environment: Environment = {
+       process.emitWarning(leftoverWarning(lines), { code: leftoverCode });
+     };
+     const context = nodeVm.getVmContext();
++    t0 = performance.now();
+     installRealmNamespaces(
+       process.getBuiltinModule("node:vm") as typeof import("node:vm"),
+       context
+     );
++    t730("namespaces", t0);
+     const global = contextGlobal(context);
+     const workerRuntime = rt;
+     let env: { teardown(global: object): unknown };
+@@ -570,10 +582,14 @@ export const environment: Environment = {
+     // worker's and putting that wrapper's saved emit back doesn't drop the worker's.
+     installRejectionHook();
+     try {
++      t0 = performance.now();
+       runtime = await loadRealmRuntime(context);
++      t730("loadRealmRuntime", t0);
+       rt = runtime;
+       realmSetup = true;
++      t0 = performance.now();
+       env = environment.setup(global as never, options) as typeof env;
++      t730("envSetup", t0);
+     } catch (error) {
+       // Vitest doesn't tear down a setup that threw: drop the realm's pending finalization
+       // cells (a callback while Node frees the worker aborts the process) and its VM, as
+@@ -610,18 +626,23 @@ export const environment: Environment = {
+         }
+       }
+     // After native-dom's own setup: only what the file's code adds counts.
++    t0 = performance.now();
+     const detector = (realmLeftovers ??= new RealmLeftovers());
+     detector.start(global);
+     const handles = trackRealmHostHandles(global, runtime);
+     const retention = managed && options?.["@native-dom/vitest/retention"];
+     const report = retention ? watchRealmRetention(global, retention) : undefined;
++    t730("leftoversHandles", t0);
++    t730("setupVMTotal", t730a);
+     return {
+       getVmContext: () => context,
+       async teardown() {
++        const t730b = performance.now();
+         const file = realmFile(global);
+         const path = realmFilePath(global);
+         try {
+           await env.teardown(global);
++          t730("envTeardown", t730b);
+         } finally {
+           try {
+             try {
+@@ -646,11 +667,15 @@ export const environment: Environment = {
+             // After the realm's VM teardown, so less of it is still reachable when the
+             // mark-compact the notification brings starts, and even if the teardown failed.
+             report?.();
++            const t730c = performance.now();
+             finish(global);
++            t730("gcFinish", t730c);
+             // realmPool() sums the files up in its main process (realm-hints.ts), by path.
+             if (managed) {
+               managedRealmLeaks ??= nodeRealmLeaks(realmRetainer, sendLeak) ?? null;
+               managedRealmLeaks?.released(global, path);
++              t730("teardownTotal", t730b);
++              t730Emit();
+             } else {
+               realmLeaks ??= nodeRealmLeaks(realmRetainer) ?? null;
+               realmLeaks?.released(global, file);
+@@ -673,6 +698,7 @@ export const environment: Environment = {
+     const nativeDom = nativeDomOptions(options);
+     checkNativeDomOptions(nativeDom);
+     const createWindowStart = mark(profile);
++    const t730w = performance.now();
+     const document = documentOptions(nativeDom);
+     const window = new r.Window({
+       ...document,
+@@ -690,6 +716,7 @@ export const environment: Environment = {
+     let tester: TesterFrame | undefined;
+     try {
+       profileRecord(profile, "createWindowMs", createWindowStart);
++      t730("newWindow", t730w);
+       // Tests may mock members Chromium makes read-only (docs/design/environments.md, "Test
+       // assignments to read-only members").
+       r.allowTestAssignments(window);
+@@ -705,12 +732,14 @@ export const environment: Environment = {
+         if (original) globalDescriptors.set("Request", original);
+         Reflect.get(window, "Request");
+       }
++      const t730i = performance.now();
+       installed = installWindowGlobals(global, window, {
+         profile,
+         originals: globalDescriptors,
+         keysLeftOff: environmentKeysLeftOff,
+         testerFrame
+       });
++      t730("installWindowGlobals", t730i);
+       if (testerFrame) {
+         tester = r.prepareTesterFrame(window);
+         installTesterGlobals(global, tester, installed.keys, globalDescriptors);
+diff --git a/packages/vitest/src/node/realm.ts b/packages/vitest/src/node/realm.ts
+index f557ca2..aad8079 100644
+--- a/packages/vitest/src/node/realm.ts
++++ b/packages/vitest/src/node/realm.ts
+@@ -293,6 +293,9 @@ function realmRejections(context: Context): {
+ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime> {
+   const { script, scriptUrl, exports, hash, chunks, names, srcChunk, position } =
+     loaded ?? (await load());
++  const t730G = (globalThis as any).__t730 ??= {};
++  const t730 = (k: string, t0: number) => { t730G[k] = (t730G[k] ?? 0) + performance.now() - t0; };
++  let t0 = performance.now();
+   installRealmDOMException(context);
+   installRealmErrors(context);
+   installRealmFinalization(context);
+@@ -306,17 +309,23 @@ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime>
+     configurable: true,
+     value: realmRejections(context)
+   });
++  t730("realmPrelude", t0);
+   let values: unknown[];
+   try {
++    t0 = performance.now();
+     const factory = script.runInContext(context) as (
+       require: typeof createRequire,
+       url: string
+     ) => unknown[];
++    t730("runInContext", t0);
++    t0 = performance.now();
+     values = factory(createRequire, scriptUrl);
++    t730("runtimeFactory", t0);
+   } finally {
+     delete (global as Record<symbol, unknown>)[realmSharedDataKey];
+     delete (global as Record<symbol, unknown>)[realmRejectionsKey];
+   }
++  t0 = performance.now();
+   installRealmImmediates(context);
+   if (values.length !== exports)
+     throw new Error("@native-dom/vitest realm mode: runtime export count mismatch");
+@@ -330,6 +339,7 @@ export async function loadRealmRuntime(context: Context): Promise<RealmRuntime>
+       (chunk.runInContext(context) as (src: unknown) => Record<string, unknown>)(src)
+     );
+   }
++  t730("chunksImmediates", t0);
+   const named: Record<string, unknown> = {};
+   for (const [name, [file, local]] of names) {
+     named[name] =
