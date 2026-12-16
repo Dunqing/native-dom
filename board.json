@@ -5,9 +5,9 @@
  "default_branch": "main",
  "main_at_start": "75111f1",
  "run_limit": 9,
- "dispatcher": "session_018ogydcJjKs3gCNXzb4uehr",
- "pending_check": "trig_01ShnpQA1GYntSV5GbSotZ5Y",
- "report_session": "session_018ogydcJjKs3gCNXzb4uehr",
+ "dispatcher": "session_018ogyda9jHBE3QVcZygcAcz",
+ "pending_check": "trig_01XfhVp27R5GkTSvRD9oqg75",
+ "report_session": "session_018ogyda9jHBE3QVcZygcAcz",
  "standing_approvals": [
   "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
  ],
@@ -472,8 +472,8 @@
  "fix_task_flow": "decisions.md 2026-12-03 ~20:30 (the user's \"A\"), replacing the ~07:05 per-task review rule from the next fix: fix tasks (claude-opus-5-5, effort high) land on main themselves after the AGENTS.md gate (normal landing, Dunqing %an/%cn), not to wip. One batch review (claude-opus-5-5, no effort) per ~3 related landed fixes, depends_on those fixes: checks the combined diff against each done condition, reproduces the fixed bugs, runs the gate once on main, looks for new bugs; no timing unless a fix claims a speed-up. Findings go to the report session as fix questions (standing delegation ~20:15) and become fix tasks. Fixes started before ~20:30 (t225, t279, t280, t284, t287, t289) still land to wip and keep their per-task reviews (t272, t295, t296, t300, t303, t305), which land them as before; running reviews (t294) finish as they are. UPDATE 2026-12-04 ~01:25 (the user's \"A\"): lighter recheck after a rebase: after the worker's full gate has passed, if a rebase onto main brings in only commits that touch none of the worker's changed files, rerun only `cargo fmt --all -- --check`, `pnpm -w check`, `pnpm -w typecheck` and the tests of the packages the worker changed (plus `cargo test -p native_dom_native_core --features layout` if it changed native-core), not the full gate; if the rebase brings in commits touching the same files, rerun the full gate. Batch reviews and later full gates catch cross-fix conflicts. The dispatcher adds this paragraph to every worker prompt it starts. UPDATE 2026-12-04 ~01:42 (report session): fix briefs for runtime DOM API changes name `pnpm -w compat:happy-dom:upstream` (AGENTS.md 'Expensive suites'), run once per task before landing; the dispatcher adds this to every such worker prompt. UPDATE 2026-12-04 ~06:12 (the user's \"Yes\"): fix tasks that change rAF, microtask-checkpoint, timer, observer or scroll timing run the element-plus real-world suite once before landing (AGENTS.md 'Expensive suites', main e6c74dda); the dispatcher names it in such briefs.",
  "worker_model": "claude-opus-5-5",
  "pending_user_items": [],
- "handoff": "wip/perf-2-handoff-r17 e8399e9a; r17 = session_018ogydYdYKGBEh5wPK8Laam (succeeds r16 = session_018ogydcjysB5cFihG6mB2WG)",
- "coordinator": "session_018ogydcJjKs3gCNXzb4uehr",
+ "handoff": "wip/perf-2-handoff-r19 25e2a64; r19 = session_018ogyda9jHBE3QVcZygcAcz (succeeds r18 = session_018ogydcJjKs3gCNXzb4uehr)",
+ "coordinator": "session_018ogyda9jHBE3QVcZygcAcz",
  "pending_pass_work": [
   "After every comparison task (t581, t582, t583, t587-t602) has a result: add a task (opus, depends_on all of them, files packages/vitest/ and docs/) that makes realm mode (vmThreads) nativeDomBrowser()'s default pool; users opt out by setting `pool` themselves (no native-dom option; t585: realm mode is enabled by Vitest's pool vmThreads/vmForks). Condition: realm passes wherever native-dom's default mode passes; fix first or list exceptions in the brief/docs. Source: decisions.md 2026-12-11 ~07:10 UTC; realm stays opt-in until then. t580's sweep is no longer a prerequisite (decisions.md 07:31 UTC); use its result if it has landed.",
   "After t619 reports: the coordinator re-measures the Preact realm-vs-happy-dom-vm gap with t619's result (t617 a2, 1d8836c on wip/perf-2-t617: realm 6.43 s wall / 18.09 s CPU vs happy-dom vm 5.36 / 13.39; per-file setup is only ~1.3 s of the 4.7 s CPU gap) and then proposes the CPU-profile task (realm vs happy-dom on Preact) to the user. No profiling task before t619 reports. Source: decisions.md 2026-12-11 ~11:20 UTC.",

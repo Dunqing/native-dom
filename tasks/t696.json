@@ -1,6 +1,6 @@
 {
  "id": "t696",
- "title": "🛠️ native-dom t696 isolate:false keeps Vitest's pool",
+ "title": "\ud83d\udee0\ufe0f native-dom t696 isolate:false keeps Vitest's pool",
  "depends_on": [
   "t693"
  ],
@@ -21,7 +21,7 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "tags": [
   "worker",
   "native-dom"
