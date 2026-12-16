@@ -8,11 +8,11 @@
  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly and read tasks/t689.json, decisions.md and results/t688-findings.md.\n\nFrom the user's request (decisions.md 2026-12-16): \"adding the 2 notes is one small task\\n\\nDo this\". Add the two docs/migration.md notes t688 flagged (results/t688-findings.md, \"User-visible changes\"). Do NOT fix the x:desc regression from 1f9b70c; it was not requested.\n\n(a) Under \"Notes per library\" (ariakit): since 58eec0a, `selectionDirection` reads \"forward\" for a directionless selection off macOS, as Chromium on Linux/Windows. @ariakit/test's press() lets the first Shift+Arrow pick the direction only when it reads \"none\" (macOS/happy-dom), so 3 press() tests expect macOS values. Cite t687's Chromium 158 check and docs/design/editing.md, and say what a project can do: expect Chromium's values, or run those tests as macOS-specific.\n\n(b) In \"From jsdom\" / \"From happy-dom\": since b72e402, data: and blob: <img> sources fire load/error themselves (docs/design/image-loading.md). Tests that fire load/error by hand, or that assume an image never loads, can race the real event (n8n AgentSkillViewer/InstanceAiEmptyView, t686/t687). What to do: don't fire by hand for data:/blob:, or await the real event.\n\nKeep the doc's style; short. Gate (docs-only): `pnpm -w fmt` and `pnpm -w docs:links`. Land on main: rebase first, commit as the user (check %an/%cn are Dunqing), push (CI runs on push). Report the SHA in the result.\nFiles: docs/migration.md only.",
  "model": null,
  "effort": "low",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydZ7hxxq4n5EkfpxLzr",
  "attempts": 1,
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false
+ "archived": true
 }
