@@ -14,7 +14,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "finding": "negative",
   "note": "Closed by the user's \"yes\" (decisions.md 2026-12-02 ~02:56); no code change."
 }
