@@ -1,0 +1,14 @@
+{
+  "task": "t738",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "wip_branch": null,
+  "gate": "Full AGENTS.md gate passed on main 4566ea5 (includes c7b809a): cargo fmt check 1 s, check 100 s, docs:links 0 s, typecheck 13 s, test 190 s, build 144 s, pack:js:check 10 s, test:consumer 43 s. /code-review medium on c7b809a: 0 findings.",
+  "summary": "t736 (c7b809a) meets its done condition. No findings. Reproduced t723 F1: with c7b809a~1's event.ts the new test 'reads on* content attributes only from elements' fails with 'TypeError: Receiver must be an instance of class Element'; with c7b809a it passes. Probe on the dist built by the gate on 4566ea5, document with on* attributes on a button and an svg: pi.onclick null, pi.dispatchEvent returns true detached and in the tree, a Text node returns true, button.onclick, svg.onclick and an XML-parsed element's onclick are still functions. isElementTarget checks RECORDED_NAMESPACE, a class field of Element (element.ts:307), so every constructed Element has it, including wrappers created by document.ts. rg over packages/*/src finds no other runtime code that duck-types on getAttribute or the other attribute methods. WPT run 49781246351 (dom/events, dom/nodes, domparsing) is completed/success on 28f3fb6, branch wip/perf-2-t736; c7b809a differs from it only in the test's types. Comment and commit text is short and concrete; nothing to deslop. The Proxy known gap t736 lists matches main and Chromium (throws) and needs no task.",
+  "findings": [],
+  "gotchas": [
+    "Running a runtime test file with `pnpm exec vitest run` fails with 'Vitest failed to find the current suite'; use `pnpm exec vp test run <file>` in packages/runtime (its test script).",
+    "vp isn't on PATH in a fresh session until `setup-repo <checkout>` runs."
+  ]
+}
