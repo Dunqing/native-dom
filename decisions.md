@@ -969,3 +969,6 @@ The user said:
 
 ## 2026-12-16 (user): queue agents document
 The user said: "i found that agents documation for people migrate to native dom take too long, can you mind take a look?" then "Queue agents document". Reading: slim docs/agents.md migration flow (pool comparison opt-in, script and table moved out, one flow with migration.md). Queued as t691 (first in queue_order).
+
+## 2026-12-16 (user via monitor session session_018ogydZJuf3yLkN118byiQF): queue t692, t693
+Message from monitor run #22 (49684497892, native-dom 6e686c6586), sent with the user's go-ahead: "Per AGENTS.md (record each new failure as a Chromium match or fix it), queue both without asking" (t692 Vuetify browser mode 34 failures; t693 realmPool per-project workers on Lexical). Both queued first in queue_order, effort high.
