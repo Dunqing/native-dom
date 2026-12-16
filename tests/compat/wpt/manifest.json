@@ -2341,12 +2341,134 @@
       "reason": "2 of 8 subtests fail; first: assert_true: The value must be wrapped. expected true got false"
     },
     {
-      "file": "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html",
-      "reason": "Times out: a loading=lazy image never fires load, as native-dom does not tell which lazy images are in the viewport."
+      "file": "intersection-observer/observer-exceptions.html",
+      "reason": "An invalid rootMargin throws a plain SyntaxError instead of a DOMException SyntaxError; Chromium throws the DOMException. Chromium passes."
     },
     {
-      "file": "intersection-observer/observer-exceptions.html",
-      "reason": "IntersectionObserver constructor validation: an invalid rootMargin throws a plain SyntaxError instead of a DOMException, and an invalid threshold throws RangeError instead of TypeError; Chromium throws the spec's types."
+      "file": "intersection-observer/root-is-table-with-overflow-scroll.html",
+      "subtest": "(harness)",
+      "reason": "The test global has an own `root` property (Node's removed alias, undefined), which shadows the named property for <table id=\"root\">, so the bare `root.getBoundingClientRect()` throws before any test is defined. Chromium resolves `root` to the table and runs the file."
+    },
+    {
+      "file": "intersection-observer/root-margin-scroll-margin-units.html",
+      "reason": "IntersectionObserver rejects absolute units (cm, mm, Q, in, pt, pc) in rootMargin with a SyntaxError instead of converting them to px, and has no scrollMargin option or attribute (observer.scrollMargin is undefined). Chromium passes."
+    },
+    {
+      "file": "intersection-observer/target-in-detached-document.html",
+      "subtest": "First rAF.",
+      "reason": "An IntersectionObserver delivers an initial notification for a target in a createHTMLDocument() document, which has no browsing context to run the update steps; Chromium delivers none until the target is adopted into a rendered document. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/thresholds-frozen-array.html",
+      "reason": "IntersectionObserver.thresholds is a plain mutable array rather than a frozen array. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/3d-transform-flattened-preserve-3d-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/3d-transform-occlusion-2.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/3d-transform-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/3d-transform-overflow-control-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/3d-transform-z-order-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/animated-opacity.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/border-radius-shadow-occlusion-replaced.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/border-radius-shadow-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/border-shape-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/border-shape-overflow-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/box-reflect.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/box-shadow.html",
+      "subtest": "First rAF.",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/delay-test.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/inline-occlusion.html",
+      "subtest": "First rAF.",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/position-relative.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-drop-shadow-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-foreign-object-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-group-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-image-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-reference-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-root-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-shape-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/svg-text-filter-occlusion.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/text-editor-occlusion.html",
+      "subtest": "First rAF.",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/text-shadow.html",
+      "subtest": "First rAF.",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
+    },
+    {
+      "file": "intersection-observer/v2/z-index-changes.html",
+      "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes."
     },
     {
       "file": "screen-orientation/idlharness.window.js",
