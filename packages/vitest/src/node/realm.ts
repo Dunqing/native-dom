@@ -210,7 +210,7 @@ export function installRealmNamespaces(vmModule: typeof import("node:vm"), conte
   });
 }
 
-// Data the runtime computes the same way in every realm (css/style-declaration.ts,
+// Data the runtime computes the same way in every realm (the runtime's realm-shared.ts,
 // realmSharedValue), kept once per worker. A JSON copy made here holds no realm's objects,
 // so the cache keeps no finished file's context alive.
 const realmSharedValues = new Map<string, unknown>();

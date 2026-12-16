@@ -1103,8 +1103,16 @@ interface WindowProtoMetadata {
 // Assumes Window.prototype and its prototype chain keep a stable accessor shape across
 // test files; own properties on each Window instance are still inspected per setup.
 const windowProtoMetadataCache = new WeakMap<object, WindowProtoMetadata>();
+// Every realm has its own Window.prototype, built by the same runtime script before the
+// file's code runs, so realm windows share one entry. It holds only strings, so it keeps no
+// finished realm alive. Walking the chain again took 0.08 ms of each realm's setup (t778,
+// Node 22.23.5, 50 µs CPU profile of setupVM).
+let realmWindowProtoMetadata: WindowProtoMetadata | undefined;
 
 function windowProtoMetadata(window: object): WindowProtoMetadata {
+  if (realmSetup) {
+    return (realmWindowProtoMetadata ??= collectWindowProtoMetadata(window));
+  }
   const rootProto = Object.getPrototypeOf(window) as object | null;
   if (rootProto === null) {
     return { eventHandlerKeys: [], accessors: noKeys };
@@ -1113,6 +1121,13 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
   if (cached !== undefined) {
     return cached;
   }
+  const meta = collectWindowProtoMetadata(window);
+  windowProtoMetadataCache.set(rootProto, meta);
+  return meta;
+}
+
+function collectWindowProtoMetadata(window: object): WindowProtoMetadata {
+  const rootProto = Object.getPrototypeOf(window) as object | null;
   const eventHandlerKeys: string[] = [];
   const accessors = new Set<string>();
   const seenDescriptor = new Set<string>();
@@ -1134,9 +1149,7 @@ function windowProtoMetadata(window: object): WindowProtoMetadata {
       }
     }
   }
-  const meta: WindowProtoMetadata = { eventHandlerKeys, accessors };
-  windowProtoMetadataCache.set(rootProto, meta);
-  return meta;
+  return { eventHandlerKeys, accessors };
 }
 
 function installGlobalEventTarget(

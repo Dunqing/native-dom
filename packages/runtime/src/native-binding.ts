@@ -1,5 +1,6 @@
 // The native-core binding, loaded once for the whole runtime.
 import { createRequire } from "node:module";
+import { realmSharedValue } from "./realm-shared.js";
 
 type NativeCore = typeof import("@native-dom/native-core");
 
@@ -27,8 +28,23 @@ export function platformBinary(): NativeCore | undefined {
   ) {
     return undefined;
   }
+  // A realm takes the path its worker's first realm found. Resolving it again (a resolve, a
+  // stat, a read of /usr/bin/ldd and a second createRequire) took 0.33 ms of each realm's
+  // setup (t778, Node 22.23.5, 50 µs CPU profile of setupVM).
+  const path = realmSharedValue("nativeCoreBinary", platformBinaryPath);
+  if (path === null) return undefined;
+  try {
+    return require(path) as NativeCore;
+  } catch {
+    // The loader tries again and reports the failure in its own words.
+    return undefined;
+  }
+}
+
+/** The absolute path of the `.node` file platformBinary loads, or null to run the loader. */
+function platformBinaryPath(): string | null {
   const targets = platformTargets();
-  if (targets === undefined) return undefined;
+  if (targets === undefined) return null;
   try {
     const { dirname, join } = require("node:path") as typeof import("node:path");
     const { existsSync } = require("node:fs") as typeof import("node:fs");
@@ -36,20 +52,18 @@ export function platformBinary(): NativeCore | undefined {
     const coreRequire = createRequire(entry);
     for (const target of targets) {
       const local = join(dirname(entry), `native_dom_native_core.${target}.node`);
-      if (existsSync(local)) return coreRequire(local) as NativeCore;
-      let binary: string;
+      if (existsSync(local)) return local;
       try {
-        binary = coreRequire.resolve(`@native-dom/native-core-${target}`);
+        return coreRequire.resolve(`@native-dom/native-core-${target}`);
       } catch (error) {
         if ((error as { code?: unknown }).code === "MODULE_NOT_FOUND") continue;
-        return undefined;
+        return null;
       }
-      return coreRequire(binary) as NativeCore;
     }
   } catch {
     // The loader tries again and reports the failure in its own words.
   }
-  return undefined;
+  return null;
 }
 
 /** The targets native-core's loader tries on this platform, in its order. */

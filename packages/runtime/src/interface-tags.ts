@@ -12,6 +12,7 @@
 // per window (DOMParser, DocumentFragment, FileReader, XMLHttpRequest, ...):
 // every window checks those.
 import { EventTarget, noteExposedInterface } from "./events/event.js";
+import { realmSharedValue } from "./realm-shared.js";
 
 /** The interfaces whose prototypes the first window gives a tag. */
 export const taggedInterfaceNames: readonly string[] = [
@@ -399,11 +400,18 @@ export function installInterfaceTags(window: object): void {
   for (const name of exposedEventTargetNames) {
     noteExposedInterface(name);
   }
-  for (const name of taggedInterfaceNames) {
-    const value = own[name];
+  // A realm's first window has the same classes under the same names as the first window of
+  // the worker's first realm (the same runtime script, before any test code), so it tags the
+  // names that one checked. Checking all 175 again took 0.39 ms of each realm's setup (t778,
+  // Node 22.23.5, 50 µs CPU profile of setupVM).
+  const names = realmSharedValue("taggedInterfaceNames", () =>
     // Only the runtime's own class: never a host class a window might take instead.
-    if (isInterfaceClass(name, value)) {
-      Object.defineProperty(value.prototype, Symbol.toStringTag, {
+    taggedInterfaceNames.filter((name) => isInterfaceClass(name, own[name]))
+  );
+  for (const name of names) {
+    const value = own[name];
+    if (typeof value === "function") {
+      Object.defineProperty((value as { prototype: object }).prototype, Symbol.toStringTag, {
         configurable: true,
         value: name
       });
