@@ -1,0 +1,12 @@
+{
+  "task": "t692",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "monitor-native-dom bfac1ff (on b1e82c0); earlier d2adeb2, 43f6323; native-dom unchanged (9624deb)",
+  "repo": "Dunqing/monitor-native-dom",
+  "gate": "monitor pnpm check passed (138/138) before the push and again on the rebased tree. Local CI-like benchmark (pnpm benchmark --project=vuetify --rounds=2, FORCE_COLOR=1 GITHUB_ACTIONS=true, native-dom 9624deb release binding stylo+layout, main and aa installs) completed warmup + 2 timed rounds on all 5 sides: every side 1457/1491 passed, 34 skipped (30 shared + 4 Web Audio); 14 of 15 native-dom runs and all 3 Chromium runs had 0 failures.",
+  "summary": "Added the 30 Vuetify browser tests that fail on Chromium too (Vitest 5.1.2's toHaveTextContent matches the whole text) as one known-failure group skipped in every mode, per the user's approval relayed by r18. All 34 known failures are skipped on native-dom, the A/A copy, realm, realm-aa and Chromium. Vuetify's benchmark now gets through every timed round, but the local run still exited 1: the realm side failed 'VInfiniteCarousel > runs the loop the other way when reversed' once (round 2 of 2; it passed in the other 14 native-dom runs). The test samples an animated element's x across animation frames, so it is timing-dependent; Chromium failed a different VInfiniteCarousel motion test ('with motion > pauses in place...') in 2 of 3 earlier local Chromium runs and in CI run #22. Not added to known failures: outside the approved scope.",
+  "question": "Should VInfiniteCarousel's timing tests ('runs the loop the other way when reversed' on native-dom realm 1/15 runs; 'with motion > pauses in place and keeps its position...' on Chromium) be recorded as flaky known failures in monitor, or investigated as a possible native-dom animation-timing bug first? In CI a native-dom flake in any round stops the benchmark.",
+  "gotchas": "After a rebase on monitor main brings other commits, rerun pnpm check before pushing (done here after the push; the incoming commit only touched dashboard/). Local benchmark: set PLAYWRIGHT_BROWSERS_PATH to $NATIVE_DOM_REALWORLD_ROOT/.playwright-browsers (bench:browser --playwright-browsers creates it) and create the aa install with NATIVE_DOM_REALWORLD_INSTALL=$ROOT/.native-dom-install-aa pnpm bench:real:install.",
+  "wip_branch": null
+}
