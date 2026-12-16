@@ -1,0 +1,144 @@
+{
+  "relations": {
+    "ops": 80000,
+    "nativeCallsTotal": 4,
+    "nativeCallsPerOp": 0.00005,
+    "nativeCalls": {
+      "closestCompiled": 1,
+      "compareDocumentPosition": 1,
+      "contains": 1,
+      "matchesSelectorCompiled": 1
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 16
+  },
+  "relations-varied": {
+    "ops": 80000,
+    "nativeCallsTotal": 40500,
+    "nativeCallsPerOp": 0.50625,
+    "nativeCalls": {
+      "closestCompiled": 250,
+      "compareDocumentPosition": 20000,
+      "contains": 20000,
+      "matchesSelectorCompiled": 250
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 265
+  },
+  "matches-varied": {
+    "ops": 20000,
+    "nativeCallsTotal": 250,
+    "nativeCallsPerOp": 0.0125,
+    "nativeCalls": {
+      "matchesSelectorCompiled": 250
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 265
+  },
+  "closest-varied": {
+    "ops": 20000,
+    "nativeCallsTotal": 250,
+    "nativeCallsPerOp": 0.0125,
+    "nativeCalls": {
+      "closestCompiled": 250
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 265
+  },
+  "contains-varied": {
+    "ops": 20000,
+    "nativeCallsTotal": 20000,
+    "nativeCallsPerOp": 1,
+    "nativeCalls": {
+      "contains": 20000
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 265
+  },
+  "compare-varied": {
+    "ops": 20000,
+    "nativeCallsTotal": 20000,
+    "nativeCallsPerOp": 1,
+    "nativeCalls": {
+      "compareDocumentPosition": 20000
+    },
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 265
+  },
+  "click": {
+    "ops": 1000,
+    "nativeCallsTotal": 4500,
+    "nativeCallsPerOp": 4.5,
+    "nativeCalls": {
+      "elementNamespaceCode": 2000,
+      "formOwnerWithoutFormAttribute": 250,
+      "getAttribute": 250,
+      "hasAttribute": 2000
+    },
+    "operations": {
+      "customElementCheckCalls": 8250
+    },
+    "wrappersCreated": 0,
+    "setupNativeCalls": 272
+  },
+  "click-closest": {
+    "ops": 1000,
+    "nativeCallsTotal": 5000,
+    "nativeCallsPerOp": 5,
+    "nativeCalls": {
+      "closestCompiled": 250,
+      "elementNamespaceCode": 2000,
+      "formOwnerWithoutFormAttribute": 250,
+      "getAttribute": 250,
+      "hasAttribute": 2000,
+      "readNodeMetadata": 250
+    },
+    "operations": {
+      "customElementCheckCalls": 7000
+    },
+    "wrappersCreated": 250,
+    "setupNativeCalls": 272
+  },
+  "mouseevent-construct": {
+    "ops": 1000,
+    "nativeCallsTotal": 0,
+    "nativeCallsPerOp": 0,
+    "nativeCalls": {},
+    "operations": {},
+    "wrappersCreated": 0,
+    "setupNativeCalls": 10
+  },
+  "react-table": {
+    "ops": 1,
+    "nativeCallsTotal": 621,
+    "nativeCallsPerOp": 621,
+    "nativeCalls": {
+      "appendChild": 153,
+      "appendChildWithTextInit": 150,
+      "connectedInsertedNodes": 2,
+      "createElement": 303,
+      "linkChunk": 1,
+      "nodeName": 8,
+      "readNodeMetadata": 2,
+      "removeChild": 1,
+      "setTextContent": 1
+    },
+    "operations": {
+      "appendChild": 303,
+      "createElement": 303,
+      "customElementCheckCalls": 761,
+      "mutationBumps": 455,
+      "observerChecks": 455,
+      "removeChild": 1,
+      "textContentSet": 151
+    },
+    "wrappersCreated": 305,
+    "setupNativeCalls": 10
+  }
+}

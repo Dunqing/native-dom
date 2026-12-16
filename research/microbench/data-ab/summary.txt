@@ -1,0 +1,11 @@
+commit=2405dc8 node=v22.23.5 linux-x64 cpu="Intel(R) Xeon(R) Processor @ 2.30GHz" x4 reps=6 rounds/process=15 warmup=8
+workload | native | native-aa | proto | native-aa/native | proto/native
+relations | 1.976 (25 ns/op) | 1.960 (24 ns/op) | 1.967 (25 ns/op) | 0.99x [0.95-1.05] | 1.00x [0.98-1.06]
+relations-varied | 5.467 (68 ns/op) | 5.391 (67 ns/op) | 3.028 (38 ns/op) | 0.99x [0.95-1.04] | 0.55x [0.53-0.61]
+contains-varied | 1.508 (75 ns/op) | 1.437 (72 ns/op) | 0.682 (34 ns/op) | 0.95x [0.90-1.02] | 0.45x [0.38-0.49]
+compare-varied | 1.809 (90 ns/op) | 1.786 (89 ns/op) | 0.594 (30 ns/op) | 0.99x [0.94-1.05] | 0.33x [0.31-0.36]
+click | 1.895 (1895 ns/op) | 1.898 (1898 ns/op) | 1.483 (1483 ns/op) | 1.00x [0.98-1.05] | 0.78x [0.76-0.82]
+click-closest | 2.274 (2274 ns/op) | 2.293 (2293 ns/op) | 1.889 (1889 ns/op) | 1.01x [0.96-1.04] | 0.83x [0.80-0.84]
+react-table | 4.519 (4519136 ns/op) | 4.480 (4480256 ns/op) | 4.447 (4447197 ns/op) | 0.99x [0.90-1.03] | 0.98x [0.90-1.03]
+setup window+parse mixedHtml: native=0.706ms native-aa=0.777ms proto=0.702ms
+setup empty window: native=0.224ms native-aa=0.237ms proto=0.224ms

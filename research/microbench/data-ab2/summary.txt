@@ -1,0 +1,9 @@
+commit=2405dc8 node=v22.23.5 linux-x64 cpu="Intel(R) Xeon(R) Processor @ 2.30GHz" x4 reps=6 rounds/process=15 warmup=8
+workload | native | native-aa | proto | native-aa/native | proto/native
+click | 1.878 (1878 ns/op) | 1.890 (1890 ns/op) | 1.507 (1507 ns/op) | 1.01x [0.98-1.57] | 0.80x [0.79-0.85]
+click-closest | 2.365 (2365 ns/op) | 2.380 (2380 ns/op) | 1.897 (1897 ns/op) | 1.01x [0.93-1.57] | 0.80x [0.75-0.89]
+react-table | 4.320 (4319755 ns/op) | 4.433 (4432631 ns/op) | 4.425 (4424891 ns/op) | 1.03x [0.95-1.28] | 1.02x [0.97-1.12]
+setup window+parse mixedHtml: native=0.593ms native-aa=0.611ms proto=0.637ms
+setup empty window: native=0.164ms native-aa=0.171ms proto=0.171ms
+
+[exited with code 1]

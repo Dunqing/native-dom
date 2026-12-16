@@ -1,0 +1,14 @@
+commit=2405dc8 node=v22.23.5 linux-x64 cpu="Intel(R) Xeon(R) Processor @ 2.30GHz" x4 reps=6 rounds/process=15 warmup=8
+workload | native | native-aa | happy-dom | jsdom | happy/native | jsdom/native | A/A
+relations | 3.074 (38 ns/op) | 2.921 (37 ns/op) | 18.373 (230 ns/op) | 55.892 (699 ns/op) | 5.98x [5.08-6.85] | 18.18x [17.47-19.10] | 0.95x [0.93-0.99]
+relations-varied | 6.836 (85 ns/op) | 6.748 (84 ns/op) | 16.388 (205 ns/op) | 56.818 (710 ns/op) | 2.40x [2.22-2.56] | 8.31x [7.68-8.74] | 0.99x [0.98-1.02]
+matches-varied | 1.261 (63 ns/op) | 1.165 (58 ns/op) | 3.744 (187 ns/op) | 25.310 (1266 ns/op) | 2.97x [2.97-3.15] | 20.07x [17.49-25.89] | 0.92x [0.91-0.98]
+closest-varied | 1.783 (89 ns/op) | 1.731 (87 ns/op) | 9.622 (481 ns/op) | 37.904 (1895 ns/op) | 5.40x [4.83-6.99] | 21.26x [20.04-22.36] | 0.97x [0.92-1.03]
+contains-varied | 1.697 (85 ns/op) | 1.786 (89 ns/op) | 3.932 (197 ns/op) | 2.905 (145 ns/op) | 2.32x [1.75-2.58] | 1.71x [1.57-1.89] | 1.05x [0.79-1.20]
+compare-varied | 2.267 (113 ns/op) | 2.266 (113 ns/op) | 3.106 (155 ns/op) | 3.379 (169 ns/op) | 1.37x [1.25-1.67] | 1.49x [1.36-1.86] | 1.00x [0.88-1.34]
+click | 5.380 (5380 ns/op) | 5.278 (5278 ns/op) | 13.531 (13531 ns/op) | 9.576 (9576 ns/op) | 2.52x [2.40-2.61] | 1.78x [1.69-1.84] | 0.98x [0.95-1.02]
+click-closest | 3.969 (3969 ns/op) | 3.816 (3816 ns/op) | 9.487 (9487 ns/op) | 11.173 (11173 ns/op) | 2.39x [2.04-3.09] | 2.81x [2.35-3.00] | 0.96x [0.87-1.07]
+mouseevent-construct | 0.383 (383 ns/op) | 0.334 (334 ns/op) | 0.859 (859 ns/op) | 3.754 (3754 ns/op) | 2.24x [1.06-3.41] | 9.80x [7.59-12.29] | 0.87x [0.66-1.39]
+react-table | 4.967 (4966558 ns/op) | 5.033 (5033286 ns/op) | 7.367 (7367094 ns/op) | 6.581 (6580889 ns/op) | 1.48x [1.37-1.56] | 1.33x [1.21-1.53] | 1.01x [0.92-1.05]
+setup window+parse mixedHtml: native=0.819ms native-aa=0.771ms happy-dom=8.723ms jsdom=11.800ms
+setup empty window: native=0.229ms native-aa=0.224ms happy-dom=1.270ms jsdom=4.671ms

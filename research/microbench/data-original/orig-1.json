@@ -1,0 +1,245 @@
+{
+  "kind": "microbench",
+  "timestamp": "2026-12-16T13:22:56.169Z",
+  "commit": "948b665",
+  "node": "v22.23.5",
+  "platform": "linux",
+  "arch": "x64",
+  "config": {
+    "iterations": 100,
+    "mutationIterations": 20,
+    "renderRows": 75
+  },
+  "results": [
+    {
+      "name": "native parse + serialize body",
+      "milliseconds": 54.65556800000013
+    },
+    {
+      "name": "happy-dom parse + serialize body",
+      "milliseconds": 713.8858090000003
+    },
+    {
+      "name": "jsdom parse + serialize body",
+      "milliseconds": 1049.3438100000003
+    },
+    {
+      "name": "native querySelectorAll .item warm/no mutation",
+      "milliseconds": 2.0933109999996304
+    },
+    {
+      "name": "happy-dom querySelectorAll .item warm/no mutation",
+      "milliseconds": 7.022444000000178
+    },
+    {
+      "name": "jsdom querySelectorAll .item warm/no mutation",
+      "milliseconds": 27.056131000000278
+    },
+    {
+      "name": "native querySelectorAll .item after class mutation",
+      "milliseconds": 5.254840999999942
+    },
+    {
+      "name": "happy-dom querySelectorAll .item after class mutation",
+      "milliseconds": 55.48418799999945
+    },
+    {
+      "name": "jsdom querySelectorAll .item after class mutation",
+      "milliseconds": 27.991336000000047
+    },
+    {
+      "name": "native querySelector button first match",
+      "milliseconds": 2.906127999999626
+    },
+    {
+      "name": "happy-dom querySelector button first match",
+      "milliseconds": 7.380544999999984
+    },
+    {
+      "name": "jsdom querySelector button first match",
+      "milliseconds": 33.668494000000464
+    },
+    {
+      "name": "native getElementsByClassName mixed tokens",
+      "milliseconds": 4.214923999999883
+    },
+    {
+      "name": "happy-dom getElementsByClassName mixed tokens",
+      "milliseconds": 10.262810000000172
+    },
+    {
+      "name": "jsdom getElementsByClassName mixed tokens",
+      "milliseconds": 10.911927000000105
+    },
+    {
+      "name": "native matches closest contains relations",
+      "milliseconds": 9.013458000000355
+    },
+    {
+      "name": "happy-dom matches closest contains relations",
+      "milliseconds": 17.084372999999687
+    },
+    {
+      "name": "jsdom matches closest contains relations",
+      "milliseconds": 59.36913999999979
+    },
+    {
+      "name": "native append 250 li",
+      "milliseconds": 28.0321899999999
+    },
+    {
+      "name": "happy-dom append 250 li",
+      "milliseconds": 71.06788299999971
+    },
+    {
+      "name": "jsdom append 250 li",
+      "milliseconds": 103.791561
+    },
+    {
+      "name": "native append DocumentFragment with 250 li",
+      "milliseconds": 27.35961099999986
+    },
+    {
+      "name": "happy-dom append DocumentFragment with 250 li",
+      "milliseconds": 144.17330800000036
+    },
+    {
+      "name": "jsdom append DocumentFragment with 250 li",
+      "milliseconds": 161.7137759999996
+    },
+    {
+      "name": "native insertAdjacentHTML beforeend 250 li",
+      "milliseconds": 36.7551569999996
+    },
+    {
+      "name": "happy-dom insertAdjacentHTML beforeend 250 li",
+      "milliseconds": 192.78620500000034
+    },
+    {
+      "name": "jsdom insertAdjacentHTML beforeend 250 li",
+      "milliseconds": 255.04263199999968
+    },
+    {
+      "name": "native outerHTML replace 100",
+      "milliseconds": 23.266864999999598
+    },
+    {
+      "name": "happy-dom outerHTML replace 100",
+      "milliseconds": 102.63032500000008
+    },
+    {
+      "name": "jsdom outerHTML replace 100",
+      "milliseconds": 165.10541699999976
+    },
+    {
+      "name": "native innerHTML set",
+      "milliseconds": 67.43520799999988
+    },
+    {
+      "name": "happy-dom innerHTML set",
+      "milliseconds": 619.541467
+    },
+    {
+      "name": "jsdom innerHTML set",
+      "milliseconds": 682.5791659999995
+    },
+    {
+      "name": "native textContent read warm/no mutation",
+      "milliseconds": 1.7441509999998743
+    },
+    {
+      "name": "happy-dom textContent read warm/no mutation",
+      "milliseconds": 83.46280699999988
+    },
+    {
+      "name": "jsdom textContent read warm/no mutation",
+      "milliseconds": 56.13379000000077
+    },
+    {
+      "name": "native textContent read after text mutation",
+      "milliseconds": 2.554101000000628
+    },
+    {
+      "name": "happy-dom textContent read after text mutation",
+      "milliseconds": 8.969116000000213
+    },
+    {
+      "name": "jsdom textContent read after text mutation",
+      "milliseconds": 14.115053000000444
+    },
+    {
+      "name": "native delegated click dispatch",
+      "milliseconds": 13.283465999999862
+    },
+    {
+      "name": "happy-dom delegated click dispatch",
+      "milliseconds": 19.92049700000007
+    },
+    {
+      "name": "jsdom delegated click dispatch",
+      "milliseconds": 25.6890370000001
+    },
+    {
+      "name": "native React table render",
+      "milliseconds": 119.82347299999947
+    },
+    {
+      "name": "happy-dom React table render",
+      "milliseconds": 138.269045
+    },
+    {
+      "name": "jsdom React table render",
+      "milliseconds": 130.93689300000005
+    }
+  ],
+  "profiles": {
+    "nativeReactTableRender": {
+      "enabled": true,
+      "nativeCalls": {
+        "appendChild": 3060,
+        "appendChildWithTextInit": 3000,
+        "body": 20,
+        "connectedInsertedNodes": 60,
+        "createElement": 6060,
+        "documentElement": 20,
+        "documentNode": 20,
+        "enableNodeFreeing": 20,
+        "head": 20,
+        "heldChunk": 20,
+        "linkChunk": 20,
+        "nodeName": 160,
+        "parseHtmlDocumentNative": 20,
+        "readNodeMetadata": 40,
+        "removeChild": 20,
+        "setTextContent": 20,
+        "statusChunk": 20,
+        "takeDeclarativeShadowRoots": 20
+      },
+      "operations": {
+        "appendChild": 6060,
+        "createElement": 6060,
+        "customElementCheckCalls": 15220,
+        "mutationBumps": 9100,
+        "observerChecks": 9100,
+        "removeChild": 20,
+        "textContentSet": 3020
+      },
+      "wrappers": {
+        "created": 6120,
+        "cacheHits": 340,
+        "documentHits": 20,
+        "byKind": {
+          "#document": 20,
+          "BODY": 20,
+          "BUTTON": 1500,
+          "DIV": 20,
+          "HTML": 20,
+          "TABLE": 20,
+          "TBODY": 20,
+          "TD": 3000,
+          "TR": 1500
+        }
+      }
+    }
+  }
+}

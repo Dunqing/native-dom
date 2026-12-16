@@ -1,0 +1,68 @@
+diff --git a/packages/runtime/src/dom/document.ts b/packages/runtime/src/dom/document.ts
+index cb47f53..0af7b32 100644
+--- a/packages/runtime/src/dom/document.ts
++++ b/packages/runtime/src/dom/document.ts
+@@ -4365,7 +4365,10 @@ export class Document extends Node {
+     ) {
+       return this.#lastContainsResult;
+     }
+-    const result = this._native.contains(ancestorId, nodeId);
++    // t731 prototype: walk the shared link mirror in JS; an N-API call is ~60 ns here.
++    const result =
++      this._links.isInclusiveAncestor(ancestorId, nodeId) ??
++      this._native.contains(ancestorId, nodeId);
+     this.#lastContainsAncestorId = ancestorId;
+     this.#lastContainsNodeId = nodeId;
+     this.#lastContainsVersion = this.#treeVersion;
+@@ -4381,7 +4384,15 @@ export class Document extends Node {
+     ) {
+       return this.#lastCompareResult;
+     }
+-    const result = this._native.compareDocumentPosition(leftId, rightId);
++    // t731 prototype: ancestor/descendant pairs answered from the link mirror.
++    let result: number;
++    if (this._links.isInclusiveAncestor(rightId, leftId) === true) {
++      result = 8 | 2; // CONTAINS | PRECEDING
++    } else if (this._links.isInclusiveAncestor(leftId, rightId) === true) {
++      result = 16 | 4; // CONTAINED_BY | FOLLOWING
++    } else {
++      result = this._native.compareDocumentPosition(leftId, rightId);
++    }
+     this.#lastCompareLeftId = leftId;
+     this.#lastCompareRightId = rightId;
+     this.#lastCompareVersion = this.#treeVersion;
+diff --git a/packages/runtime/src/dom/element.ts b/packages/runtime/src/dom/element.ts
+index 53d8a7c..3cefe39 100644
+--- a/packages/runtime/src/dom/element.ts
++++ b/packages/runtime/src/dom/element.ts
+@@ -443,8 +443,17 @@ export class Element extends Node {
+     if (recorded !== undefined) {
+       return recorded;
+     }
+-    return this[NODE_DOCUMENT]._namespaceFor(this[NODE_ID]);
++    // t731 prototype: an element's namespace never changes; keep the native answer.
++    // Not in RECORDED_NAMESPACE: that one also marks createElement-made elements for localName.
++    const cached = this.#namespaceCache;
++    if (cached !== undefined) {
++      return cached;
++    }
++    const namespace = this[NODE_DOCUMENT]._namespaceFor(this[NODE_ID]);
++    this.#namespaceCache = namespace;
++    return namespace;
+   }
++  #namespaceCache: string | null | undefined = undefined;
+ 
+   get prefix(): string | null {
+     return this[NODE_DOCUMENT]._prefixFor(this[NODE_ID]);
+@@ -3081,7 +3090,10 @@ function seedCommonAttributeNames(): void {
+     "popover",
+     "open",
+     "inert",
+-    "lang"
++    "lang",
++    // t731 prototype: read on every button click (commandfor / popovertarget activation).
++    "commandfor",
++    "popovertarget"
+   ]) {
+     lowercaseAttributeNames.add(common);
+     validLowercaseAttributeNames.set(common, computeAttrNameMeta(common));

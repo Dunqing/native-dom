@@ -13,8 +13,17 @@ import { JSDOM } from "jsdom";
 import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Window as NativeWindow } from "@native-dom/runtime";
-import { getRuntimeStats, resetRuntimeStats, setRuntimeStatsEnabled } from "@native-dom/runtime/internal";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+// RUNTIME_DIR picks another build of the runtime's dist (an A/B against a copy of the baseline).
+const runtimeDir = process.env.RUNTIME_DIR;
+const runtimeEntry = (file: string, pkg: string) =>
+  runtimeDir ? pathToFileURL(resolve(runtimeDir, file)).href : pkg;
+const { Window: NativeWindow } = await import(runtimeEntry("index.js", "@native-dom/runtime"));
+const { getRuntimeStats, resetRuntimeStats, setRuntimeStatsEnabled } = await import(
+  runtimeEntry("internal.js", "@native-dom/runtime/internal")
+);
 
 type Impl = "native" | "native-aa" | "happy-dom" | "jsdom";
 type AnyWindow = any;
@@ -182,9 +191,21 @@ function constructEvents(window: AnyWindow): () => number {
 }
 
 const GLOBAL_NAMES = [
-  "window", "document", "Node", "Element", "HTMLElement", "HTMLIFrameElement",
-  "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "Document",
-  "DocumentFragment", "Text", "Comment", "Event", "MouseEvent"
+  "window",
+  "document",
+  "Node",
+  "Element",
+  "HTMLElement",
+  "HTMLIFrameElement",
+  "HTMLInputElement",
+  "HTMLSelectElement",
+  "HTMLTextAreaElement",
+  "Document",
+  "DocumentFragment",
+  "Text",
+  "Comment",
+  "Event",
+  "MouseEvent"
 ];
 function installGlobals(window: AnyWindow): void {
   for (const name of GLOBAL_NAMES) {
@@ -305,7 +326,7 @@ function runTimings() {
     for (const w of selected) {
       for (const impl of order) {
         const g0 = performance.now();
-        (globalThis as any).gc?.();
+        if (!args.has("nogc")) (globalThis as any).gc?.();
         const g1 = performance.now();
         const { ms, ops } = sample(w, impl);
         gcMs += g1 - g0;
@@ -317,7 +338,13 @@ function runTimings() {
     }
     if (args.has("progress")) {
       console.error(
-        `round ${round} t=${(performance.now() / 1000).toFixed(1)}s rss=${(process.memoryUsage().rss / 1e6) | 0}MB gc=${gcMs.toFixed(0)}ms top=${Object.entries(wallBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}=${v.toFixed(0)}`).join(",")}`
+        `round ${round} t=${(performance.now() / 1000).toFixed(1)}s rss=${(process.memoryUsage().rss / 1e6) | 0}MB gc=${gcMs.toFixed(0)}ms top=${Object.entries(
+          wallBy
+        )
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([k, v]) => `${k}=${v.toFixed(0)}`)
+          .join(",")}`
       );
     }
     for (const [name, fn] of Object.entries(setupOnly)) {
@@ -380,7 +407,9 @@ function printReport(report: any): void {
         const r = entry[`ratio_${o}_over_native`];
         return `${o}/native=${r.median.toFixed(2)}x [${r.p25.toFixed(2)}-${r.p75.toFixed(2)}]`;
       });
-    console.log(`${name} (ops/sample=${entry.opsPerSample})\n  ${cells.join("\n  ")}\n  ${ratios.join("  ")}`);
+    console.log(
+      `${name} (ops/sample=${entry.opsPerSample})\n  ${cells.join("\n  ")}\n  ${ratios.join("  ")}`
+    );
   }
   for (const [name, entry] of Object.entries<any>(report.setup)) {
     console.log(

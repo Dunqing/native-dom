@@ -1,0 +1,63 @@
+commit=948b665 node=v22.23.5 linux-x64 cpu="Intel(R) Xeon(R) Processor @ 2.30GHz" x4 rounds=30 warmup=6
+relations (ops/sample=80000)
+  native=3.427ms [3.143-3.751] 43ns/op
+  native-aa=3.031ms [2.655-3.458] 38ns/op
+  happy-dom=14.507ms [13.995-14.938] 181ns/op
+  jsdom=85.832ms [72.867-106.286] 1073ns/op
+  happy-dom/native=4.21x [3.35-4.68]  jsdom/native=23.41x [15.68-29.80]  native-aa/native=0.82x [0.65-1.01]
+relations-varied (ops/sample=80000)
+  native=7.392ms [7.123-7.725] 92ns/op
+  native-aa=7.019ms [6.491-7.553] 88ns/op
+  happy-dom=17.208ms [16.754-17.729] 215ns/op
+  jsdom=80.089ms [68.206-96.615] 1001ns/op
+  happy-dom/native=2.32x [2.22-2.42]  jsdom/native=10.36x [8.69-12.60]  native-aa/native=0.96x [0.84-1.04]
+matches-varied (ops/sample=20000)
+  native=1.443ms [1.356-1.532] 72ns/op
+  native-aa=1.073ms [0.977-1.451] 54ns/op
+  happy-dom=3.845ms [3.593-4.155] 192ns/op
+  jsdom=36.917ms [21.876-44.827] 1846ns/op
+  happy-dom/native=2.67x [2.46-3.11]  jsdom/native=23.41x [14.91-28.83]  native-aa/native=0.83x [0.67-0.98]
+closest-varied (ops/sample=20000)
+  native=1.970ms [1.849-2.045] 98ns/op
+  native-aa=1.521ms [1.461-1.788] 76ns/op
+  happy-dom=9.507ms [9.349-10.149] 475ns/op
+  jsdom=58.933ms [45.447-74.127] 2947ns/op
+  happy-dom/native=4.93x [4.66-6.00]  jsdom/native=31.03x [24.19-40.09]  native-aa/native=0.76x [0.73-0.93]
+contains-varied (ops/sample=20000)
+  native=2.312ms [2.141-2.416] 116ns/op
+  native-aa=1.815ms [1.713-2.202] 91ns/op
+  happy-dom=2.030ms [1.844-2.100] 101ns/op
+  jsdom=2.885ms [2.801-3.091] 144ns/op
+  happy-dom/native=0.89x [0.69-0.94]  jsdom/native=1.26x [1.17-1.46]  native-aa/native=0.81x [0.73-0.92]
+compare-varied (ops/sample=20000)
+  native=2.738ms [2.579-2.965] 137ns/op
+  native-aa=2.168ms [2.055-2.580] 108ns/op
+  happy-dom=1.744ms [1.660-1.838] 87ns/op
+  jsdom=3.512ms [3.350-3.690] 176ns/op
+  happy-dom/native=0.63x [0.54-0.70]  jsdom/native=1.27x [1.18-1.35]  native-aa/native=0.77x [0.72-0.92]
+click (ops/sample=1000)
+  native=5.629ms [5.514-5.762] 5629ns/op
+  native-aa=4.700ms [4.089-7.309] 4700ns/op
+  happy-dom=13.302ms [12.984-13.879] 13302ns/op
+  jsdom=9.052ms [8.924-9.399] 9052ns/op
+  happy-dom/native=2.37x [2.31-2.60]  jsdom/native=1.63x [1.56-1.69]  native-aa/native=0.80x [0.71-1.10]
+click-closest (ops/sample=1000)
+  native=6.296ms [5.940-7.257] 6296ns/op
+  native-aa=4.875ms [4.550-5.695] 4875ns/op
+  happy-dom=15.516ms [14.743-16.130] 15516ns/op
+  jsdom=12.922ms [12.005-13.313] 12922ns/op
+  happy-dom/native=2.40x [2.15-2.68]  jsdom/native=1.99x [1.81-2.15]  native-aa/native=0.79x [0.65-0.89]
+mouseevent-construct (ops/sample=1000)
+  native=1.416ms [1.281-1.581] 1416ns/op
+  native-aa=0.300ms [0.249-0.473] 300ns/op
+  happy-dom=1.284ms [1.116-1.452] 1284ns/op
+  jsdom=4.427ms [4.234-5.068] 4427ns/op
+  happy-dom/native=0.86x [0.80-1.00]  jsdom/native=3.12x [2.86-3.63]  native-aa/native=0.22x [0.17-0.27]
+react-table (ops/sample=1)
+  native=5.119ms [4.788-5.577] 5119254ns/op
+  native-aa=5.039ms [4.728-5.510] 5038744ns/op
+  happy-dom=7.143ms [6.640-7.670] 7143479ns/op
+  jsdom=6.889ms [6.465-7.706] 6889235ns/op
+  happy-dom/native=1.39x [1.26-1.57]  jsdom/native=1.36x [1.21-1.43]  native-aa/native=0.99x [0.87-1.08]
+setup window+parse mixedHtml: native=1.147ms native-aa=0.893ms happy-dom=9.144ms jsdom=12.989ms
+setup empty window: native=0.528ms native-aa=0.403ms happy-dom=1.703ms jsdom=7.457ms

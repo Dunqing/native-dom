@@ -1,7 +1,7 @@
 // Runs near-parity.ts with one DOM implementation per process (as a real test worker has),
 // interleaving processes so no side runs on a warmer machine. Two native process series give
 // an A/A control.
-// Usage: node research/microbench/drive.mjs [--reps=6] [--rounds=12] [--warmup=6] [--out=dir]
+// Usage: node research/microbench/drive.mjs [--reps=6] [--rounds=12] [--warmup=6] [--out=dir] [--nogc]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,14 +17,25 @@ const rounds = Number(args.rounds ?? 12);
 const warmup = Number(args.warmup ?? 6);
 const out = args.out ?? "research/microbench/data";
 const extra = args.workloads ? [`--workloads=${args.workloads}`] : [];
+// --nogc: no forced full GC before each sample (steady state). Default forces one.
+if (args.nogc) extra.push("--nogc");
 mkdirSync(out, { recursive: true });
 
-const series = [
-  { label: "native", impl: "native" },
-  { label: "native-aa", impl: "native" },
-  { label: "happy-dom", impl: "happy-dom" },
-  { label: "jsdom", impl: "jsdom" }
-];
+// --ab=<dir>: "native" loads the runtime dist in <dir> (the baseline), "native-aa" loads it
+// too (A/A), and "happy-dom" is replaced by "proto", the working tree's packages/runtime/dist.
+const ab = args.ab;
+const series = ab
+  ? [
+      { label: "native", impl: "native", env: { RUNTIME_DIR: ab } },
+      { label: "native-aa", impl: "native", env: { RUNTIME_DIR: ab } },
+      { label: "proto", impl: "native", env: {} }
+    ]
+  : [
+      { label: "native", impl: "native" },
+      { label: "native-aa", impl: "native" },
+      { label: "happy-dom", impl: "happy-dom" },
+      { label: "jsdom", impl: "jsdom" }
+    ];
 const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim();
 const runs = [];
 for (let rep = 0; rep < reps; rep++) {
@@ -45,7 +56,10 @@ for (let rep = 0; rep < reps; rep++) {
         `--json=${file}`,
         ...extra
       ],
-      { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, BENCH_COMMIT: commit } }
+      {
+        stdio: ["ignore", "ignore", "inherit"],
+        env: { ...process.env, ...s.env, BENCH_COMMIT: commit }
+      }
     );
     runs.push({ label: s.label, rep, data: JSON.parse(readFileSync(file, "utf8")) });
     process.stderr.write(`rep ${rep} ${s.label} done\n`);
@@ -58,7 +72,11 @@ const q = (sorted, p) => {
   const hi = Math.ceil(pos);
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 };
-const med = (v) => q([...v].sort((a, b) => a - b), 0.5);
+const med = (v) =>
+  q(
+    [...v].sort((a, b) => a - b),
+    0.5
+  );
 
 const first = runs[0].data;
 const summary = {
@@ -67,6 +85,7 @@ const summary = {
   platform: first.platform,
   cpu: first.cpu,
   cpus: first.cpus,
+  forcedGcBeforeSample: !args.nogc,
   reps,
   roundsPerProcess: rounds,
   warmupPerProcess: warmup,
@@ -87,7 +106,7 @@ for (const name of Object.keys(first.raw)) {
       n: all.length
     };
   }
-  for (const s of ["happy-dom", "jsdom", "native-aa"]) {
+  for (const s of series.slice(1).map((x) => x.label)) {
     // Ratio of medians, and its spread across reps (per-rep process medians).
     const ratios = [];
     for (let rep = 0; rep < reps; rep++) {
@@ -118,13 +137,16 @@ const f = (v) => v.toFixed(3);
 console.log(
   `commit=${commit} node=${summary.node} ${summary.platform} cpu="${summary.cpu}" x${summary.cpus} reps=${reps} rounds/process=${rounds} warmup=${warmup}`
 );
-console.log("workload | native | native-aa | happy-dom | jsdom | happy/native | jsdom/native | A/A");
+const others = series.slice(1).map((x) => x.label);
+console.log(
+  `workload | ${series.map((x) => x.label).join(" | ")} | ${others.map((o) => `${o}/native`).join(" | ")}`
+);
 for (const [name, e] of Object.entries(summary.workloads)) {
   const cell = (l) => `${f(e[l].median)} (${e[l].nsPerOp.toFixed(0)} ns/op)`;
   const r = (l) =>
     `${e[l].ratioOfMedians.toFixed(2)}x [${e[l].perRepMin.toFixed(2)}-${e[l].perRepMax.toFixed(2)}]`;
   console.log(
-    `${name} | ${cell("native")} | ${cell("native-aa")} | ${cell("happy-dom")} | ${cell("jsdom")} | ${r("happy-dom/native")} | ${r("jsdom/native")} | ${r("native-aa/native")}`
+    `${name} | ${series.map((x) => cell(x.label)).join(" | ")} | ${others.map((o) => r(`${o}/native`)).join(" | ")}`
   );
 }
 for (const [name, e] of Object.entries(summary.setup)) {
