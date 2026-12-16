@@ -850,15 +850,27 @@ export class TreeLinks {
     return !this.#templateContents && this.read(id, LINK_FIRST_CHILD) === null;
   }
 
-  /** Whether `ancestor` is `id` or one of its ancestors; undefined when native must answer. */
-  isInclusiveAncestor(ancestor: number, id: number): boolean | undefined {
-    return this.#isInclusiveAncestor(ancestor, id, false);
+  /**
+   * Whether `ancestor` is `id` or one of its ancestors; undefined when native must answer,
+   * including after `maxNodes` nodes from `id` up.
+   */
+  isInclusiveAncestor(
+    ancestor: number,
+    id: number,
+    maxNodes = MAX_CONNECTED_WALK
+  ): boolean | undefined {
+    return this.#isInclusiveAncestor(ancestor, id, false, maxNodes);
   }
 
-  #isInclusiveAncestor(ancestor: number, id: number, crossHosts: boolean): boolean | undefined {
+  #isInclusiveAncestor(
+    ancestor: number,
+    id: number,
+    crossHosts: boolean,
+    maxNodes = MAX_CONNECTED_WALK
+  ): boolean | undefined {
     const chunks = this.#chunks;
     let current = id;
-    for (let depth = 0; depth < MAX_CONNECTED_WALK; depth++) {
+    for (let depth = 0; depth < maxNodes; depth++) {
       if (current === ancestor) {
         return true;
       }

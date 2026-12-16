@@ -28,7 +28,7 @@ const series = ab
   ? [
       { label: "native", impl: "native", env: { RUNTIME_DIR: ab } },
       { label: "native-aa", impl: "native", env: { RUNTIME_DIR: ab } },
-      { label: "proto", impl: "native", env: {} }
+      { label: "proto", impl: "native", env: args.proto ? { RUNTIME_DIR: args.proto } : {} }
     ]
   : [
       { label: "native", impl: "native" },

@@ -162,17 +162,20 @@ function deepWorkload(kind: "contains-near" | "contains-outside" | "compare-root
 }
 
 /** Each call alone on the varied targets: per-call cost by API. */
-function relationsOne(kind: "matches" | "closest" | "contains" | "compare") {
+function relationsOne(kind: "matches" | "closest" | "contains" | "compare" | "contains-outside") {
   return (window: AnyWindow): (() => number) => {
     const document = window.document;
     const buttons = Array.from(document.querySelectorAll("button")) as any[];
     const app = document.getElementById("app");
+    // An <li> that holds none of the buttons it is asked about (index 1 holds only m1).
+    const other = document.querySelectorAll("li")[1];
     const n = iterations * 200;
     return () => {
       let hits = 0;
       for (let index = 0; index < n; index++) {
-        const button = buttons[index % buttons.length];
-        if (kind === "matches") hits += button.matches("main > ul li.item button") ? 1 : 0;
+        const button = buttons[(index % (buttons.length - 2)) + 2];
+        if (kind === "contains-outside") hits += other.contains(button) ? 0 : 1;
+        else if (kind === "matches") hits += button.matches("main > ul li.item button") ? 1 : 0;
         else if (kind === "closest") hits += button.closest("main") === app ? 1 : 0;
         else if (kind === "contains") hits += app.contains(button) ? 1 : 0;
         else hits += button.compareDocumentPosition(app) & 2 ? 1 : 0;
@@ -311,6 +314,12 @@ const workloads: Workload[] = [
   { name: "closest-varied", body: mixedHtml, setup: relationsOne("closest"), fresh: true },
   { name: "contains-varied", body: mixedHtml, setup: relationsOne("contains"), fresh: true },
   { name: "compare-varied", body: mixedHtml, setup: relationsOne("compare"), fresh: true },
+  {
+    name: "contains-outside",
+    body: mixedHtml,
+    setup: relationsOne("contains-outside"),
+    fresh: true
+  },
   { name: "compare-siblings", body: mixedHtml, setup: compareUnrelated("siblings"), fresh: true },
   { name: "compare-cousins", body: mixedHtml, setup: compareUnrelated("cousins"), fresh: true },
   { name: "deep-contains-near", body: deepHtml, setup: deepWorkload("contains-near"), fresh: true },

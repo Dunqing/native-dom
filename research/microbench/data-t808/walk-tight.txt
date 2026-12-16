@@ -1,0 +1,8 @@
+isInclusiveAncestor, found 2 up              8.8 ns
+tight loop, found 2 up                       7.8 ns
+isInclusiveAncestor, found 6 up              26.9 ns
+tight loop, found 6 up                       17.8 ns
+isInclusiveAncestor, found 11 up             54.9 ns
+tight loop, found 11 up                      35.7 ns
+tight loop, false at depth 34                140.0 ns
+native.contains, false at depth 34           147.8 ns
