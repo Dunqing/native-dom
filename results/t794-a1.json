@@ -1,0 +1,28 @@
+{
+  "task": "t794",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {"main": "883f50b docs: give the tampered NodeList files' GitHub runner times and 60 s timeout (on 6f277b5)"},
+  "reviewed": {"t743": "4393853", "t782": "6f277b5"},
+  "gate": "AGENTS.md gate 8/8 passed on main 6f277b5 (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer). 883f50b is docs-only: pnpm -w fmt and docs:links passed.",
+  "reproduction": "Probe of 18 HTML parser cases, 3 DOMParser documents, toggleAttribute/sheet, and 36 paged-media declarations x 13 properties (style, getComputedStyle, cssText, CSS.supports, enumeration, camelCase, rules, inheritance), run in Playwright Chromium 158.0.8127.88, on a release binding of 6414c59 (pre-fix for both: 4393853's parent) and on main 6f277b5. Pre-fix: every <?t ...?> case was a bogus comment (nodeType 8) and every paged-media declaration was dropped. Main: matches Chromium on all lines except three outside both briefs: toggleAttribute() with no argument (TypeError in Chromium, sets an 'undefined' attribute in native-dom; pre-existing, already in t743's result), -webkit-column-break-* (documented unsupported in stylo-servo-gaps.md) and @page rules (documented dropped in compatibility.md). New cases beyond the fixes' tests also match: <?t?x>, non-ASCII targets, '>' inside quoted data, NUL after '?', PIs in head, p, math, table rows, select, template, frameset, after </html>, break-inside: avoid-column computed page-break-inside '', all: initial/unset, -webkit-print-color-adjust, inheritance of widows/print-color-adjust.",
+  "done_conditions": {
+    "t743": "Met. PI parsing in innerHTML, DOMParser text/html, createContextualFragment and <template> matches Chromium 158; toggleAttribute.length 1; ProcessingInstruction.prototype.sheet getter (null); html-parser sentences dropped from both realGaps reasons and browser-profiles.md; the 4 F4 entries removed. WPT dom/nodes, domparsing, html/syntax run 49788153283 on 9e505c5: success. happy-dom upstream 0 unexpected (5 deliberateDifferences). Reason comments present at each patch site ('native-dom patch'). Docs text deslopped.",
+    "t782": "Met. All nine properties parse and serialize as Chromium 158 (probe above). stylo-servo-gaps.md and compatibility.md updated. WPT css/cssom run 49809772545 on 772077b failed only on the 1 lost subtest the result names; checked here: Chromium 158 fails 'All properties (except 'all') can serialize their initial value (computed)' with grid, page-margin-safety, page-orientation and size=\"\", native-dom main with size=\"\" only, so it is a Chromium match. The column-struct move (memory) has its reason and measurement at the site (232 bytes, size_of_test). Screen and style probes reported unchanged."
+  },
+  "code_review": {
+    "t743": "/code-review medium: 1 finding, refuted: it called removing the tampered-indexOf realGaps entries unsafe because performance.md says they run near a 10 s timeout. The files have a long timeout meta (60 s, tests/compat/wpt/README.md), t723 F4 asked for the removal, and run 49788153283 passed. The stale performance.md sentence it relied on is fixed in 883f50b.",
+    "t782": "/code-review medium: no important findings."
+  },
+  "findings": [
+    {"fix": "t743", "severity": "nit", "status": "fixed in 883f50b", "finding": "docs/design/performance.md said the tampered NodeList files 'stay close to the runner's 10 s timeout' and 'time out on GitHub Actions' slower cores'; they get 60 s and took 10 to 40 s on GitHub runners (runs 49591516126, 49765083273)."},
+    {"fix": "t743", "severity": "nit (pre-existing, not fixed)", "finding": "Quoted from results/t743-a1.json: \"Element.toggleAttribute() with no arguments still sets an 'undefined' attribute rather than throwing as Chromium does (not checked, outside the brief).\" Confirmed in Chromium 158 (TypeError). Likely shared by other Element attribute methods without an argument-count check; a separate fix task if wanted."},
+    {"fix": "t743", "severity": "none", "finding": "Quoted from results/t743-a1.json: \"NOTICE doesn't mention the modified html5ever copy\". Not a gap: html5ever is MIT/Apache-2.0, packages/native-core/THIRD-PARTY-NOTICES.txt lists it with its license text, and each modified site carries a 'native-dom patch' comment (Apache-2.0 4(b))."}
+  ],
+  "new_bugs": "None found in either fix.",
+  "upstream": "None.",
+  "gotchas": [
+    "vp isn't on PATH in this container; pnpm install --frozen-lockfile --prefer-offline works for a second worktree.",
+    "Playwright from /opt/node-tools/node_modules/playwright/index.mjs needs executablePath /opt/pw-browsers/chromium (as t782 noted)."
+  ]
+}
