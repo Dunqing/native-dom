@@ -3,7 +3,8 @@
 // slows down as every major GC marks more, and can run out of memory. Under realmPool() the
 // workers report each such file to the main process, which prints one NATIVE_DOM_REALM_LEAK
 // warning at the end of the run (realm-hints.ts); under vmThreads and vmForks each worker
-// warns for at most three, and without Vitest's reporter list realmPool() does in all. A report
+// warns for at most three, and without Vitest's reporter list realmPool() warns for at most
+// three in all. A report
 // names the likely retainer kind when the leftover detector knows it (realm-leftovers.ts);
 // NATIVE_DOM_VITEST_RETENTION or a heap snapshot finds what holds the realm.
 // docs/design/realm-mode.md "Leak warning" has the thresholds' measurements.
@@ -193,7 +194,8 @@ export function leakSummary(leaks: readonly Leak[], total = leaks.length): strin
     );
   if (total > lines.length) lines.push(`\n  and ${total - lines.length} more`);
   // The retention diagnostic records process and fs references only, so it prints nothing for
-  // a realm held elsewhere, as a pending AbortSignal.any() source held LobeChat's.
+  // a realm held elsewhere, as a pending AbortSignal.any() source held LobeChat's on 0.0.12
+  // (released at teardown since 698bddd).
   const snapshot = leaks.some((leak) => !leak.retainer)
     ? `, which finds process and fs references only; where it prints nothing, take a heap ` +
       `snapshot (${snapshotDocs})`
