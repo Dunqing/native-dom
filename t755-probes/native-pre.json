@@ -1,0 +1,574 @@
+{
+ "probe": {
+  "etOn": 144,
+  "textOnclick": true,
+  "owners": [
+   [
+    "HTMLElement",
+    0
+   ],
+   [
+    "SVGElement",
+    0
+   ],
+   [
+    "MathMLElement",
+    0
+   ],
+   [
+    "Document",
+    6
+   ],
+   [
+    "Element",
+    0
+   ],
+   [
+    "Window",
+    125
+   ]
+  ],
+  "iframeBlank": false,
+  "iframeSrcdoc": false,
+  "imgError": false,
+  "msgSource": "no throw",
+  "msgPortsNull": "no throw",
+  "msgSourceNull": null,
+  "msgSourceWin": true,
+  "patchedAttr": 1,
+  "patchedProp": 11,
+  "ttlAddtrack": false,
+  "ttlChange": false,
+  "bodyOnmessageIn": true,
+  "bodyOnhashchangeIn": true,
+  "divOnmessageIn": true,
+  "lists": {
+   "Window": [
+    "onabort",
+    "onafterprint",
+    "onanimationcancel",
+    "onanimationend",
+    "onanimationiteration",
+    "onanimationstart",
+    "onappinstalled",
+    "onauxclick",
+    "onbeforeinput",
+    "onbeforeinstallprompt",
+    "onbeforematch",
+    "onbeforeprint",
+    "onbeforetoggle",
+    "onbeforeunload",
+    "onbeforexrselect",
+    "onblur",
+    "oncancel",
+    "oncanplay",
+    "oncanplaythrough",
+    "onchange",
+    "onclick",
+    "onclose",
+    "oncommand",
+    "oncontentvisibilityautostatechange",
+    "oncontextlost",
+    "oncontextmenu",
+    "oncontextrestored",
+    "oncuechange",
+    "ondblclick",
+    "ondevicemotion",
+    "ondeviceorientation",
+    "ondeviceorientationabsolute",
+    "ondrag",
+    "ondragend",
+    "ondragenter",
+    "ondragleave",
+    "ondragover",
+    "ondragstart",
+    "ondrop",
+    "ondurationchange",
+    "onemptied",
+    "onended",
+    "onerror",
+    "onfocus",
+    "onformdata",
+    "ongamepadconnected",
+    "ongamepaddisconnected",
+    "ongotpointercapture",
+    "onhashchange",
+    "oninput",
+    "oninvalid",
+    "onkeydown",
+    "onkeypress",
+    "onkeyup",
+    "onlanguagechange",
+    "onload",
+    "onloadeddata",
+    "onloadedmetadata",
+    "onloadstart",
+    "onlostpointercapture",
+    "onmessage",
+    "onmessageerror",
+    "onmousedown",
+    "onmouseenter",
+    "onmouseleave",
+    "onmousemove",
+    "onmouseout",
+    "onmouseover",
+    "onmouseup",
+    "onmousewheel",
+    "onoffline",
+    "ononline",
+    "onpagehide",
+    "onpagereveal",
+    "onpageshow",
+    "onpageswap",
+    "onpause",
+    "onplay",
+    "onplaying",
+    "onpointercancel",
+    "onpointerdown",
+    "onpointerenter",
+    "onpointerleave",
+    "onpointermove",
+    "onpointerout",
+    "onpointerover",
+    "onpointerrawupdate",
+    "onpointerup",
+    "onpopstate",
+    "onprogress",
+    "onratechange",
+    "onrejectionhandled",
+    "onreset",
+    "onresize",
+    "onscroll",
+    "onscrollend",
+    "onscrollsnapchange",
+    "onscrollsnapchanging",
+    "onsearch",
+    "onsecuritypolicyviolation",
+    "onseeked",
+    "onseeking",
+    "onselect",
+    "onselectionchange",
+    "onselectstart",
+    "onslotchange",
+    "onstalled",
+    "onstorage",
+    "onsubmit",
+    "onsuspend",
+    "ontimeupdate",
+    "ontoggle",
+    "ontransitioncancel",
+    "ontransitionend",
+    "ontransitionrun",
+    "ontransitionstart",
+    "onunhandledrejection",
+    "onunload",
+    "onvolumechange",
+    "onwaiting",
+    "onwebkitanimationend",
+    "onwebkitanimationiteration",
+    "onwebkitanimationstart",
+    "onwebkittransitionend",
+    "onwheel"
+   ],
+   "HTMLBodyElement": [
+    "onafterprint",
+    "onbeforeprint",
+    "onbeforeunload",
+    "ongamepadconnected",
+    "ongamepaddisconnected",
+    "onhashchange",
+    "onlanguagechange",
+    "onmessage",
+    "onmessageerror",
+    "onoffline",
+    "ononline",
+    "onpagehide",
+    "onpageshow",
+    "onpopstate",
+    "onrejectionhandled",
+    "onstorage",
+    "onunhandledrejection",
+    "onunload"
+   ],
+   "HTMLDetailsElement": [
+    "ontoggle"
+   ],
+   "HTMLDialogElement": [
+    "oncancel",
+    "onclose"
+   ],
+   "SVGAnimationElement": [
+    "onbegin",
+    "onend",
+    "onrepeat"
+   ],
+   "ShadowRoot": [
+    "onslotchange"
+   ],
+   "HTMLCanvasElement": [
+    "oncontextlost",
+    "oncontextrestored",
+    "onwebglcontextcreationerror",
+    "onwebglcontextlost",
+    "onwebglcontextrestored"
+   ],
+   "HTMLFormElement": [
+    "onformdata",
+    "onreset",
+    "onsubmit"
+   ],
+   "HTMLIFrameElement": [
+    "onerror",
+    "onload"
+   ],
+   "HTMLInputElement": [
+    "oninput",
+    "oninvalid",
+    "onselectionchange"
+   ],
+   "HTMLLinkElement": [
+    "onerror",
+    "onload"
+   ],
+   "HTMLFrameSetElement": [
+    "onafterprint",
+    "onbeforeprint",
+    "onbeforeunload",
+    "onhashchange",
+    "onlanguagechange",
+    "onmessage",
+    "onmessageerror",
+    "onoffline",
+    "ononline",
+    "onpagehide",
+    "onpageshow",
+    "onpopstate",
+    "onrejectionhandled",
+    "onstorage",
+    "onunhandledrejection",
+    "onunload"
+   ],
+   "HTMLScriptElement": [
+    "onerror",
+    "onload"
+   ],
+   "HTMLSelectElement": [
+    "onchange",
+    "oninput"
+   ],
+   "HTMLSlotElement": [
+    "onslotchange"
+   ],
+   "HTMLTextAreaElement": [
+    "oninput",
+    "onselectionchange"
+   ],
+   "HTMLTrackElement": [
+    "oncuechange"
+   ],
+   "Document": [
+    "onfreeze",
+    "onpointerlockchange",
+    "onpointerlockerror",
+    "onprerenderingchange",
+    "onreadystatechange",
+    "onresume"
+   ],
+   "HTMLDocument": [
+    "onfreeze",
+    "onpointerlockchange",
+    "onpointerlockerror",
+    "onprerenderingchange",
+    "onreadystatechange",
+    "onresume"
+   ],
+   "XMLDocument": [
+    "onfreeze",
+    "onpointerlockchange",
+    "onpointerlockerror",
+    "onprerenderingchange",
+    "onreadystatechange",
+    "onresume"
+   ],
+   "VisualViewport": [
+    "onresize",
+    "onscroll",
+    "onscrollend"
+   ],
+   "Animation": [
+    "oncancel",
+    "onfinish",
+    "onremove"
+   ],
+   "MediaQueryList": [
+    "onchange"
+   ],
+   "FontFaceSet": [
+    "onloading",
+    "onloadingdone",
+    "onloadingerror"
+   ]
+  }
+ },
+ "probe2": {
+  "ctorDiv": "true",
+  "ctorET": "true",
+  "ctorProxyWin": "[object Window]",
+  "ctorPortsStr": "2",
+  "ctorPortsArr": "1",
+  "initDiv": "true",
+  "initObj": "[object Object]",
+  "initPortsNull": "throw TypeError: ports is not iterable",
+  "initPortsUndef": "0",
+  "initNoArgs": "x0"
+ },
+ "probe3": {
+  "XMLHttpRequestEventTarget": {
+   "missing": [
+    "onloadend",
+    "ontimeout"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "XMLHttpRequest": {
+   "missing": [
+    "onreadystatechange"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "WebSocket": {
+   "missing": [],
+   "isET": false,
+   "own": 4
+  },
+  "VisualViewport": {
+   "missing": [],
+   "isET": true,
+   "own": 3
+  },
+  "TextTrackList": {
+   "missing": [
+    "onaddtrack",
+    "onremovetrack"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "TextTrackCue": {
+   "missing": [
+    "onenter",
+    "onexit"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "TextTrack": {
+   "missing": [],
+   "isET": true,
+   "own": 0
+  },
+  "ShadowRoot": {
+   "missing": [],
+   "isET": true,
+   "own": 1
+  },
+  "ScreenOrientation": {
+   "missing": [],
+   "isET": true,
+   "own": 0
+  },
+  "Screen": {
+   "missing": [],
+   "isET": true,
+   "own": 0
+  },
+  "SVGElement": {
+   "missing": [
+    "oninstallresult"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "SVGAnimationElement": {
+   "missing": [],
+   "isET": true,
+   "own": 3
+  },
+  "PermissionStatus": {
+   "missing": [],
+   "isET": true,
+   "own": 0
+  },
+  "OffscreenCanvas": {
+   "missing": [
+    "oncontextlost",
+    "oncontextrestored"
+   ],
+   "isET": false,
+   "own": 0
+  },
+  "MessagePort": {
+   "missing": [],
+   "isET": false,
+   "own": 2
+  },
+  "MediaStreamTrack": {
+   "missing": [
+    "oncapturehandlechange",
+    "onmute",
+    "onunmute"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "MediaStream": {
+   "missing": [
+    "onactive",
+    "onaddtrack",
+    "oninactive",
+    "onremovetrack"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "MediaQueryList": {
+   "missing": [],
+   "isET": true,
+   "own": 1
+  },
+  "MathMLElement": {
+   "missing": [
+    "oninstallresult"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "HTMLVideoElement": {
+   "missing": [
+    "onenterpictureinpicture",
+    "onleavepictureinpicture"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "HTMLMediaElement": {
+   "missing": [
+    "onencrypted",
+    "onwaitingforkey"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "HTMLFrameSetElement": {
+   "missing": [],
+   "isET": true,
+   "own": 16
+  },
+  "HTMLElement": {
+   "missing": [
+    "oninstallresult"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "HTMLCanvasElement": {
+   "missing": [
+    "onelementgeometryupdate",
+    "onpaint"
+   ],
+   "isET": true,
+   "own": 5
+  },
+  "HTMLBodyElement": {
+   "missing": [],
+   "isET": true,
+   "own": 18
+  },
+  "FontFaceSet": {
+   "missing": [],
+   "isET": true,
+   "own": 3
+  },
+  "FileReader": {
+   "missing": [
+    "onloadend"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "Element": {
+   "missing": [],
+   "isET": true,
+   "own": 0
+  },
+  "Document": {
+   "missing": [
+    "oninstallresult"
+   ],
+   "isET": true,
+   "own": 6
+  },
+  "BroadcastChannel": {
+   "missing": [],
+   "isET": false,
+   "own": 2
+  },
+  "Animation": {
+   "missing": [],
+   "isET": true,
+   "own": 3
+  },
+  "AbortSignal": {
+   "missing": [],
+   "isET": false,
+   "own": 1
+  },
+  "ScreenDetails": {
+   "missing": [
+    "oncurrentscreenchange",
+    "onscreenschange"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "Clipboard": {
+   "missing": [
+    "onclipboardchange"
+   ],
+   "isET": false,
+   "own": 0
+  },
+  "RemotePlayback": {
+   "missing": [
+    "onconnect",
+    "onconnecting",
+    "ondisconnect"
+   ],
+   "isET": true,
+   "own": 0
+  },
+  "__inst": {
+   "MessagePort": [],
+   "BroadcastChannel": [],
+   "AbortSignal": [],
+   "FileReader": [],
+   "XMLHttpRequest": [],
+   "Worker": "ctor Worker is not defined",
+   "WebSocket": [],
+   "EventSource": "ctor EventSource is not defined",
+   "Notification": "ctor Notification is not defined",
+   "HTMLMediaElement": [
+    "onencrypted",
+    "onwaitingforkey"
+   ],
+   "HTMLVideoElement": [
+    "onenterpictureinpicture",
+    "onleavepictureinpicture"
+   ],
+   "Performance": [],
+   "Screen": []
+  }
+ }
+}

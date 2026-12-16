@@ -1,0 +1,637 @@
+{
+ "webkitRTCPeerConnection": {
+  "missing": [],
+  "isET": true,
+  "own": 11
+ },
+ "webkitMediaStream": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "XMLHttpRequestEventTarget": {
+  "missing": [],
+  "isET": true,
+  "own": 7
+ },
+ "XMLHttpRequest": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Worker": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "WindowControlsOverlay": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "WebSocket": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "VisualViewport": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "TextTrackList": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "TextTrackCue": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "TextTrack": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "TaskSignal": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "SourceBufferList": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "SourceBuffer": {
+  "missing": [],
+  "isET": true,
+  "own": 5
+ },
+ "ShadowRoot": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "ScriptProcessorNode": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "ScreenOrientation": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Screen": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "SVGElement": {
+  "missing": [],
+  "isET": true,
+  "own": 103
+ },
+ "SVGAnimationElement": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "RTCSctpTransport": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "RTCPeerConnection": {
+  "missing": [],
+  "isET": true,
+  "own": 11
+ },
+ "RTCIceTransport": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "RTCDtlsTransport": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "RTCDTMFSender": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PictureInPictureWindow": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PermissionStatus": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Performance": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "OffscreenCanvas": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "OfflineAudioContext": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "NetworkInformation": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "NavigationHistoryEntry": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Navigation": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "MessagePort": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "MediaStreamTrack": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "MediaStream": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "MediaSource": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "MediaRecorder": {
+  "missing": [],
+  "isET": true,
+  "own": 6
+ },
+ "MediaQueryList": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MathMLElement": {
+  "missing": [],
+  "isET": true,
+  "own": 103
+ },
+ "IDBTransaction": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "IDBRequest": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "IDBOpenDBRequest": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "IDBDatabase": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "HTMLVideoElement": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "HTMLMediaElement": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "HTMLFrameSetElement": {
+  "missing": [],
+  "isET": true,
+  "own": 24
+ },
+ "HTMLElement": {
+  "missing": [],
+  "isET": true,
+  "own": 103
+ },
+ "HTMLCanvasElement": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "HTMLBodyElement": {
+  "missing": [],
+  "isET": true,
+  "own": 24
+ },
+ "FontFaceSet": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "FileReader": {
+  "missing": [],
+  "isET": true,
+  "own": 6
+ },
+ "EventSource": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "Element": {
+  "missing": [],
+  "isET": true,
+  "own": 8
+ },
+ "EditContext": {
+  "missing": [],
+  "isET": true,
+  "own": 5
+ },
+ "Document": {
+  "missing": [],
+  "isET": true,
+  "own": 118
+ },
+ "CloseWatcher": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "BroadcastChannel": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "BaseAudioContext": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "AudioWorkletNode": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "AudioScheduledSourceNode": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "AudioContext": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "Animation": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "AbortSignal": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "AudioDecoder": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "AudioEncoder": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "BatteryManager": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "CookieStore": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "CreateMonitor": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "GPUDevice": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "IdleDetector": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MIDIAccess": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MIDIInput": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MIDIPort": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MediaDevices": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "MediaKeySession": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "NavigatorManagedData": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "ScreenDetails": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "Sensor": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "ServiceWorkerRegistration": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "VideoDecoder": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "VideoEncoder": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "VirtualKeyboard": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "CaptureController": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Clipboard": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "ServiceWorker": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "ServiceWorkerContainer": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "DevicePosture": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "DocumentPictureInPicture": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "HID": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "HIDDevice": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "LanguageModel": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PaymentRequest": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "PaymentResponse": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PresentationAvailability": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PresentationConnection": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "PresentationConnectionList": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "PresentationRequest": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "Serial": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "SerialPort": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "USB": {
+  "missing": [],
+  "isET": true,
+  "own": 2
+ },
+ "WakeLockSentinel": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRLightProbe": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRReferenceSpace": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRSession": {
+  "missing": [],
+  "isET": true,
+  "own": 10
+ },
+ "XRSystem": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRCubeLayer": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRCylinderLayer": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XREquirectLayer": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "XRQuadLayer": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "BackgroundFetchRegistration": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "HTMLCameraElement": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "HTMLMicrophoneElement": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "HTMLGeolocationElement": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "HTMLInstallElement": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "HTMLUserMediaElement": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "Notification": {
+  "missing": [],
+  "isET": true,
+  "own": 4
+ },
+ "RTCDataChannel": {
+  "missing": [],
+  "isET": true,
+  "own": 6
+ },
+ "RemotePlayback": {
+  "missing": [],
+  "isET": true,
+  "own": 3
+ },
+ "SharedWorker": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "SpeechRecognition": {
+  "missing": [],
+  "isET": true,
+  "own": 11
+ },
+ "SpeechSynthesis": {
+  "missing": [],
+  "isET": true,
+  "own": 1
+ },
+ "SpeechSynthesisUtterance": {
+  "missing": [],
+  "isET": true,
+  "own": 7
+ },
+ "webkitSpeechRecognition": {
+  "missing": [],
+  "isET": true,
+  "own": 11
+ },
+ "__inst": {
+  "MessagePort": [],
+  "BroadcastChannel": [],
+  "AbortSignal": [],
+  "FileReader": [],
+  "XMLHttpRequest": [],
+  "Worker": [],
+  "WebSocket": [],
+  "EventSource": [],
+  "Notification": [],
+  "HTMLMediaElement": [],
+  "HTMLVideoElement": [],
+  "Performance": [],
+  "Screen": []
+ }
+}
