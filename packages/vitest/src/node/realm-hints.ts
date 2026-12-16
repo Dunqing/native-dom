@@ -1,7 +1,8 @@
-// End-of-run hints from realmPool()'s main process for problems in the project's code or its
-// Node version, not in native-dom: what files left on the workers' shared process and fs
-// (reported by each worker, docs/design/realm-mode.md "Leftover detector"), and test files
-// that failed to load because Node can't require() an ES module in a realm.
+// Hints from realmPool()'s main process for problems in the project's code or its Node
+// version, not in native-dom: what files left on the workers' shared process and fs (reported
+// by each worker, docs/design/realm-mode.md "Leftover detector"), test files that failed to
+// load because Node can't require() an ES module in a realm, and a Node 24 whose V8 crashes
+// in realm mode.
 
 import { relative } from "node:path";
 import type { TestModule, Vitest } from "vitest/node";
@@ -29,6 +30,48 @@ export interface RealmHints {
 export function vmRequiresEsm(version = process.versions.node): boolean {
   const [major = 0, minor = 0] = version.split(".").map(Number);
   return major > 24 || (major === 24 && minor >= 9);
+}
+
+export const sparkplugCode = "NATIVE_DOM_REALM_NODE";
+
+/**
+ * Whether this Node has the V8 baseline-compiler (Sparkplug) GC crash of nodejs/node#62393:
+ * Node 24 before 24.22.0, which backports V8 0b94a9fd23ba (nodejs/node#65753). In the issue,
+ * Node 22.23.1 and 20.20.2 crashed in 0 of 40 and 0 of 50 runs, and a commenter lists Node 25's
+ * and 26's V8 (14.1, 14.6) as containing the fix; one crash report on 26.7.0 is unexplained.
+ */
+export function sparkplugCrash(version = process.versions.node): boolean {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  return major === 24 && minor < 22;
+}
+
+/** Whether the worker flags turn Sparkplug off. V8 takes the last occurrence of a flag. */
+export function sparkplugOff(execArgv: readonly string[]): boolean {
+  for (let i = execArgv.length - 1; i >= 0; i--) {
+    const flag = execArgv[i]!.replaceAll("_", "-");
+    if (flag === "--no-sparkplug" || flag === "--sparkplug=false") return true;
+    if (flag === "--sparkplug" || flag === "--sparkplug=true") return false;
+  }
+  return false;
+}
+
+export function sparkplugWarning(node: string): string {
+  return (
+    `Node ${node} can crash realmPool() workers with SIGSEGV: a V8 bug in the Sparkplug ` +
+    "baseline compiler (https://github.com/nodejs/node/issues/62393), which realm mode hits " +
+    "more often because each file runs the same compiled code in a new vm context. Node " +
+    '24.22.0 has the fix. Until you upgrade, set `test.execArgv: ["--no-sparkplug"]` (Node ' +
+    "rejects the flag in NODE_OPTIONS)."
+  );
+}
+
+let sparkplugWarned = false;
+
+/** Warns once per process when realm workers start without the fix or the workaround. */
+export function warnSparkplug(execArgv: readonly string[], node = process.versions.node): void {
+  if (sparkplugWarned || !sparkplugCrash(node) || sparkplugOff(execArgv)) return;
+  sparkplugWarned = true;
+  process.emitWarning(sparkplugWarning(node), { code: sparkplugCode });
 }
 
 /** A load error that looks like ES module syntax evaluated as CommonJS. */

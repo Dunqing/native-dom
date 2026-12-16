@@ -13,6 +13,7 @@ To try native-dom, switch the environment of one test file or project. What you 
 
 - Vitest 5 or Jest 30. native-dom doesn't support Vitest 4 or earlier, so upgrade an older Vitest first.
 - Node `^22.12.0 || ^24.0.0 || >=26.0.0` (Node 22, 24 and 26).
+- On Node 24, use 24.22.0 or later for [realm mode](#realm-mode). Earlier Node 24 releases have a V8 bug that crashes realm workers with SIGSEGV ([nodejs/node#62393](https://github.com/nodejs/node/issues/62393)). Until you upgrade, set `test.execArgv: ["--no-sparkplug"]` ([Node 24 Sparkplug crash](design/realm-mode.md#node-24-sparkplug-crash)).
 - macOS, Windows or Linux (glibc and musl), on x64 or arm64. Prebuilt bindings install with the packages, so nothing is compiled on install.
 
 ## Install

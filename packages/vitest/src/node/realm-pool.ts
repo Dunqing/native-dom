@@ -14,7 +14,7 @@ import type {
   WorkerRequest,
   WorkerResponse
 } from "vitest/node";
-import { realmHints, type RealmHints } from "./realm-hints.js";
+import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
 import type { Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
@@ -408,7 +408,10 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     this.node = options.environment.name === "node";
     const { config, vitest } = options.project;
     if (otherDomEnvironments.has(options.environment.name)) this.otherDom = otherDomFiles(vitest);
-    if (!this.node) this.hints = realmHints(vitest);
+    if (!this.node) {
+      this.hints = realmHints(vitest);
+      warnSparkplug(options.execArgv);
+    }
     // Vitest cancels running tasks by RPC. Finish the current file, but
     // don't dispatch any remaining files from its batch.
     this.offCancel = vitest.onCancel(() => {
