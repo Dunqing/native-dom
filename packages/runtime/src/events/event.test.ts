@@ -1,6 +1,6 @@
 import { addAbortListener, getEventListeners } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { HTMLElement, HTMLSlotElement, Event as NativeEvent, Window } from "../index.js";
 import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
 import { typeTableGet } from "../type-table.js";
@@ -1956,6 +1956,46 @@ it("defines on* handlers on the GlobalEventHandlers interfaces, not EventTarget 
   await loaded;
   expect(order).toEqual(["onprogress", "listener"]);
   window.close();
+});
+
+it("runs an on* content attribute after a page replaces the prototype's accessor", () => {
+  // zone.js wraps HTMLElement.prototype's on* accessors and jest.spyOn(proto, "onclick", "get")
+  // replaces a getter before the first dispatch. Chromium 158 still runs the content attribute.
+  const window = new Window() as any;
+  const { document } = window;
+  const prototype = window.HTMLElement.prototype;
+  const original = Object.getOwnPropertyDescriptor(prototype, "onclick")!;
+  Object.defineProperty(prototype, "onclick", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return original.get!.call(this);
+    },
+    set(value) {
+      original.set!.call(this, value);
+    }
+  });
+  const getter = vi.spyOn(prototype, "onkeydown", "get");
+  try {
+    document.body.innerHTML = `<button onclick="window.hit++" onkeydown="window.keyed++"></button>`;
+    window.hit = 0;
+    window.keyed = 0;
+    const button = document.body.firstChild;
+    button.click();
+    button.dispatchEvent(new window.KeyboardEvent("keydown"));
+    expect([window.hit, window.keyed]).toEqual([1, 1]);
+
+    // Property handlers set through the replaced accessors run too.
+    button.onclick = () => (window.hit += 10);
+    button.onkeydown = () => (window.keyed += 10);
+    button.click();
+    button.dispatchEvent(new window.KeyboardEvent("keydown"));
+    expect([window.hit, window.keyed, typeof button.onkeydown]).toEqual([11, 11, "function"]);
+  } finally {
+    getter.mockRestore();
+    Object.defineProperty(prototype, "onclick", original);
+    window.close();
+  }
 });
 
 it("marks the events the runtime fires on its own as trusted (Chromium)", async () => {
