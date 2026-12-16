@@ -676,6 +676,22 @@ it("supports legacy event state, listener snapshots, and attachEvent aliases", (
   expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
 });
 
+it("reads on* content attributes only from elements", () => {
+  const window = new Window();
+  const { document } = window;
+  // A ProcessingInstruction has its own getAttribute() but no on* handlers.
+  const pi = document.createProcessingInstruction("t", "a='1' onclick='1'");
+  document.body.innerHTML = "<button onclick='window.clicks = (window.clicks ?? 0) + 1'></button>";
+  const button = document.body.firstChild as unknown as HTMLElement & { onclick: unknown };
+  expect((pi as unknown as { onclick: unknown }).onclick).toBe(null);
+  expect(pi.dispatchEvent(new window.Event("click"))).toBe(true);
+  document.body.append(pi);
+  expect(pi.dispatchEvent(new window.Event("click", { bubbles: true }))).toBe(true);
+  expect(typeof button.onclick).toBe("function");
+  button.dispatchEvent(new window.Event("click"));
+  expect((window as unknown as { clicks: number }).clicks).toBe(1);
+});
+
 it("runs an event handler property in its listener slot", () => {
   const window = new Window();
   const button = window.document.createElement("button") as unknown as HTMLElement & {

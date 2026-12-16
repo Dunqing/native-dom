@@ -1,7 +1,7 @@
 import { beginPrototypeSetup } from "../prototype-setup.js";
 import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
-import { happyDOMApiOf, NODE_DOCUMENT } from "../internal-symbols.js";
+import { happyDOMApiOf, NODE_DOCUMENT, RECORDED_NAMESPACE } from "../internal-symbols.js";
 import type { Window } from "../index.js";
 import { type TypeTable, typeTableDelete, typeTableGet, typeTableWith } from "../type-table.js";
 import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
@@ -1129,7 +1129,6 @@ type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
   [NODE_DOCUMENT]?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
   document?: { defaultView?: unknown };
-  getAttribute?: (name: string) => string | null;
   localName?: string;
   namespaceURI?: string | null;
   ownerDocument?: { defaultView?: unknown };
@@ -2564,13 +2563,22 @@ function eventHandlerOf(target: EventTarget, type: string): EventHandler | null 
   return attributeEventHandlerFor(target, type);
 }
 
+/**
+ * Whether `target` is an Element or a Proxy of one. Every Element has the RECORDED_NAMESPACE
+ * field, and `in` reads it through a Proxy. Not `getAttribute`: a ProcessingInstruction has
+ * one too, and Element's getAttributeNS throws on it.
+ */
+function isElementTarget(target: object): boolean {
+  return RECORDED_NAMESPACE in target;
+}
+
 /** The `on*` content attribute's value for `type`, or null for none or a non-element. */
 function eventHandlerAttributeValue(
   target: EventTargetWithAttributeHandler,
   type: string
 ): string | null {
   if (
-    typeof target.getAttribute !== "function" ||
+    !isElementTarget(target) ||
     target[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
   ) {
     return null;
@@ -2630,7 +2638,7 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
   const withAttribute = target as EventTargetWithAttributeHandler;
   // Most documents have no `on*` attributes; skip the per-target attribute lookup then.
   if (
-    typeof withAttribute.getAttribute !== "function" ||
+    !isElementTarget(target) ||
     withAttribute[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
   ) {
     return null;
