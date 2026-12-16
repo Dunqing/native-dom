@@ -1,0 +1,14 @@
+{
+  "task": "t819",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "10947b6",
+  "reviewed_sha": "deec412",
+  "gate": "AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on a01b54d (on deec412). Rebased onto 306cbc3, which touched none of the changed files; typecheck and config.test.ts (8 tests) passed after the rebase.",
+  "summary": "t818 landed as deec412. Checks: (1) nativeDom() marks only vmThreads/vmForks projects, and only when the root config sets vmMemoryLimit. The plugin sets no limit of its own: t728 F2's fix text ('passes an explicit vmMemoryLimit ... through an environment option') means forwarding the user's explicit limit to workers, so a user value wins trivially. Project level: Vitest 5's vm pools read only the root config (getMemoryLimit(ctx.config, pool)), so a project-level vmMemoryLimit gives no replacement, and the plugin keeps the hints there, which matches. realm-pool.ts:448 reads project before root for its own pool; that's its own budget and isn't affected. (2) setupVM skips the hints only for unmanaged workers with the marker (`!managed && userMemoryLimit(options)`); realmPool() never gets the marker and keeps its hints, as realm-pool.ts:38 keeps per-fork thresholds. (3) realm-mode.md's new section and the code comments match the behavior; the environment.ts comment cites t728's numbers (87.9 -> 83.1 s, 4,371 -> 3,565 MB, 4 interleaved rounds). The README says nothing about the hints, so no user-facing text needed a change. (4) t818's Lexical numbers: release bindings on all three sides (nativeBinding.profile 'release', 19,258,192 bytes; nd-base 883f50b, nd-t818 4663861), order rotated each round over 5 rounds (wip/perf-2-t818:t818/exp4.sh); medians recomputed from summary.txt match the result (88.11 / 80.12 / 78.89 s; 4,318 / 3,577 / 3,199 MB). (5) /code-review medium: one finding, fixed in 10947b6. Vitest treats a falsy vmMemoryLimit (0) as unset and falls back to its default, but the plugin checked `=== undefined`, so `vmMemoryLimit: 0` turned the hints off under the default limit. It now uses the same truthiness check, and config.test.ts has a case for it.",
+  "gotchas": [
+    "In a cloud container the preset git identity is Claude's; commit with GIT_AUTHOR_*/GIT_COMMITTER_* set to Dunqing."
+  ],
+  "wip_branch": "wip/perf-2-t819",
+  "finding": "One review finding (falsy vmMemoryLimit), fixed in 10947b6. No upstream findings beyond t818's."
+}
