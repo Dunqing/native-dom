@@ -1,0 +1,11 @@
+{
+  "task": "t807",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "72bbab3",
+  "gate": "On 72bbab3 (parent 3102aa2), all pass: AGENTS.md gate (cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer) plus the native-core jobs (clippy -D warnings, napi release build, runtime build+test, native-core test, build, typecheck:dts, pack --dry-run) and pnpm -w release:packages:pack. No rebase needed: main had not moved.",
+  "summary": "Comments only. event.ts definedEventHandlerLists comment now ends with the screen result: (runs=3) no counter change against 948b665, import-runtime 6.86 MB allocated, 4.63 MB retained (269aea4). vendor/stylo-0.25.0/color/to_css.rs Scratch doc comment now states the reason: writing a color component allocates no heap string (f8922f5; not measured), so no figure is given. Commit subject: 'docs: state the reasons for two buffers in event handlers and color output'.",
+  "gotchas": [],
+  "wip_branch": "wip/perf-2-t807 (72bbab3, same as main; the user deletes it)",
+  "findings": []
+}
