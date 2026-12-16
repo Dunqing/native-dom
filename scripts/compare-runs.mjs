@@ -2,20 +2,23 @@
 // Records Vitest or Jest runs and compares their JSON reports, for migrating a suite to
 // native-dom (docs/agents.md). Needs Node only; copy it into the project under test.
 //
-//   node compare-runs.mjs run <name> -- <command...>
+//   node compare-runs.mjs run <name> [--cwd <dir>] -- <command...>
 //     Runs the command with --outputFile=.native-dom/<name>.json appended, and saves its
 //     console output (<name>.log), exit code (<name>.exit) and wall time in seconds
-//     (<name>.time). Exits with the command's exit code.
+//     (<name>.time). Exits with the command's exit code. --cwd runs the command in <dir>,
+//     such as a workspace package; the files stay in .native-dom under the current directory.
 //   node compare-runs.mjs compare <before> <after> [--partial]
 //     Prints each test with more failures or skips (FAIL, SKIP) or fewer occurrences
 //     (MISSING, one line for a file that ran none), files that failed without a failed test
 //     grouped by error (SUITE), and whether both runs were clean (exit 0, report success, no
-//     unhandled errors). When a file loses titles and gains new ones (NEW), a RENAMED? line
-//     gives the file's pass/fail/skip counts in both runs and the two lists follow in pairs,
-//     since a runner upgrade can reformat titles: Vitest 5 prints it.each strings without
-//     quotes. --partial compares only the files <after> ran, for a rerun of some
-//     files. Exits 1 on a difference, on more unhandled errors, or when <after> isn't clean
-//     and <before> was.
+//     unhandled errors). Per-test lines are grouped under their file. A title that left a
+//     file is compared with one that joined it when they differ only in it.each formatting:
+//     Vitest 5 prints strings without the quotes Vitest 4 added ('English only' became
+//     English only) and truncates them at a different length. When a file still loses titles
+//     and gains new ones (NEW), a RENAMED? line gives the file's pass/fail/skip counts in
+//     both runs and the two lists follow in pairs. --partial compares only the files
+//     <after> ran, for a rerun of some files. Exits 1 on a difference, on more unhandled
+//     errors, or when <after> isn't clean and <before> was.
 //
 // Set NATIVE_DOM_RUNS_DIR to keep the files somewhere other than .native-dom.
 import { spawnSync } from "node:child_process";
@@ -26,9 +29,15 @@ const dir = resolve(process.env.NATIVE_DOM_RUNS_DIR ?? ".native-dom");
 const [mode, ...args] = process.argv.slice(2);
 
 if (mode === "run") {
-  const [name, separator, command, ...commandArgs] = args;
-  if (!name || separator !== "--" || !command) usage();
-  process.exit(record(name, command, commandArgs));
+  const separator = args.indexOf("--");
+  const [name, ...options] = separator === -1 ? [] : args.slice(0, separator);
+  const [command, ...commandArgs] = args.slice(separator + 1);
+  let cwd;
+  if (options.length === 2 && options[0] === "--cwd") cwd = options[1];
+  else if (options.length === 1 && options[0].startsWith("--cwd=")) cwd = options[0].slice(6);
+  else if (options.length > 0) usage();
+  if (!name || separator === -1 || !command || cwd === "") usage();
+  process.exit(record(name, command, commandArgs, cwd));
 } else if (mode === "compare") {
   const runs = args.filter((arg) => arg !== "--partial");
   if (runs.length !== 2) usage();
@@ -39,17 +48,18 @@ if (mode === "run") {
 
 function usage() {
   console.error(
-    "Usage: node compare-runs.mjs run <name> -- <command...>\n" +
+    "Usage: node compare-runs.mjs run <name> [--cwd <dir>] -- <command...>\n" +
       "       node compare-runs.mjs compare <before> <after> [--partial]"
   );
   process.exit(2);
 }
 
-function record(name, command, commandArgs) {
+function record(name, command, commandArgs, cwd) {
   mkdirSync(dir, { recursive: true });
   const log = openSync(join(dir, `${name}.log`), "w");
   const start = performance.now();
   const result = spawnSync(command, [...commandArgs, `--outputFile=${join(dir, `${name}.json`)}`], {
+    cwd,
     stdio: ["inherit", log, log],
     shell: process.platform === "win32"
   });
@@ -61,6 +71,27 @@ function record(name, command, commandArgs) {
   if (result.error) console.error(result.error.message);
   console.log(`${name}: exit ${code}, ${seconds} s, log ${join(dir, `${name}.log`)}`);
   return code;
+}
+
+// Vitest 4 quoted it.each strings, escaping quotes inside them, and Vitest 5 doesn't
+// ('English only' became English only), so drop quotes that open after a space, bracket,
+// comma, colon or the start, and close before a non-word character. Apostrophes inside
+// words (it's, users') stay.
+function unquote(title) {
+  return title.replace(
+    /(?<=^|[\s([{,:=])(['"`])((?:\\.|(?!\1).)*?)\1(?![\p{L}\p{N}_])/gu,
+    (_, quote, body) => body.replace(/\\(.)/g, "$1")
+  );
+}
+
+// Both versions cut an it.each string at 40 characters and add "…", but Vitest 4 counts
+// its quotes toward the 40, so the text before each "…" may differ in length.
+function sameTitle(a, b) {
+  const left = unquote(a).split("…");
+  const right = unquote(b).split("…");
+  if (left.length !== right.length) return false;
+  if (left.length === 1) return left[0] === right[0];
+  return left.every((part, i) => part.startsWith(right[i]) || right[i].startsWith(part));
 }
 
 function read(run) {
@@ -141,27 +172,41 @@ function compare(beforeName, afterName, partial) {
   }
   if (emptyFiles.size > 10) console.log("MISSING: and", emptyFiles.size - 10, "more files");
   differences += emptyFiles.size;
-  // Titles that left or joined a file, to pair them when both happen (a likely rename).
+  // Per-test lines grouped by file, and titles that left or joined a file, to pair them
+  // when both happen (a reformatted title or a likely rename).
+  const lines = new Map();
   const gone = new Map();
   const added = new Map();
-  const push = (map, file, key) => map.set(file, [...(map.get(file) ?? []), key]);
-  for (const key of new Set([...before.tests.keys(), ...after.tests.keys()])) {
-    if (!inScope(key) || emptyFiles.has(fileOf(key))) continue;
-    const old = before.tests.get(key) ?? empty;
-    const now = after.tests.get(key) ?? empty;
+  const push = (map, file, value) => map.set(file, [...(map.get(file) ?? []), value]);
+  const title = (key) => key.slice(fileOf(key).length + 3);
+  const check = (key, old, now) => {
     const report = (label, from, to) => {
-      console.log(label, from, "->", to, key);
+      push(lines, fileOf(key), `  ${label} ${from} -> ${to} ${title(key)}`);
       differences++;
     };
     if (now.failed > old.failed) report("FAIL", old.failed, now.failed);
     if (now.skipped > old.skipped) report("SKIP", old.skipped, now.skipped);
+    if (now.total > 0 && now.total < old.total) report("MISSING", old.total, now.total);
+  };
+  for (const key of new Set([...before.tests.keys(), ...after.tests.keys()])) {
+    if (!inScope(key) || emptyFiles.has(fileOf(key))) continue;
+    const old = before.tests.get(key) ?? empty;
+    const now = after.tests.get(key) ?? empty;
     if (now.total === 0) push(gone, fileOf(key), key);
-    else if (now.total < old.total) report("MISSING", old.total, now.total);
-    if (old.total === 0) push(added, fileOf(key), key);
+    else if (old.total === 0) push(added, fileOf(key), key);
+    else check(key, old, now);
   }
-  for (const [file, keys] of gone) {
-    const titles = added.get(file) ?? [];
-    if (titles.length > 0) {
+  for (const [file, allKeys] of gone) {
+    let titles = added.get(file) ?? [];
+    // Compare a reformatted title as the same test, under its new title.
+    const keys = allKeys.filter((key) => {
+      const match = titles.find((other) => sameTitle(title(key), title(other)));
+      if (!match) return true;
+      titles = titles.filter((other) => other !== match);
+      check(match, before.tests.get(key), after.tests.get(match));
+      return false;
+    });
+    if (keys.length > 0 && titles.length > 0) {
       const counts = (run) => {
         const { passed, failed, skipped } = run.fileCounts.get(file);
         return `${passed} passed, ${failed} failed, ${skipped} skipped`;
@@ -169,17 +214,19 @@ function compare(beforeName, afterName, partial) {
       const from = counts(before);
       const to = counts(after);
       const change = from === to ? `counts unchanged (${from})` : `counts ${from} -> ${to}`;
-      console.log(`RENAMED? ${file}: ${keys.length} missing, ${titles.length} new, ${change}`);
+      push(lines, file, `  RENAMED? ${keys.length} missing, ${titles.length} new, ${change}`);
     }
     for (let i = 0; i < Math.max(keys.length, titles.length); i++) {
       if (i < keys.length) {
-        console.log("MISSING", before.tests.get(keys[i]).total, "->", 0, keys[i]);
+        push(lines, file, `  MISSING ${before.tests.get(keys[i]).total} -> 0 ${title(keys[i])}`);
         differences++;
       }
-      if (i < titles.length)
-        console.log("NEW", 0, "->", after.tests.get(titles[i]).total, titles[i]);
+      if (i < titles.length && keys.length > 0) {
+        push(lines, file, `  NEW 0 -> ${after.tests.get(titles[i]).total} ${title(titles[i])}`);
+      }
     }
   }
+  for (const [file, fileLines] of lines) console.log(`${file}\n${fileLines.join("\n")}`);
   if (after.errors > before.errors) {
     console.log("UNHANDLED", before.errors, "->", after.errors, "unhandled errors");
     differences++;
