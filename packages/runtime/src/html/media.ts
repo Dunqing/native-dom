@@ -8,6 +8,8 @@ import {
 import { DOMTokenList } from "../attributes.js";
 import { Window } from "../window/window.js";
 import { HTMLElement } from "./html-element.js";
+import type { Document } from "../dom/document.js";
+import { NODE_DOCUMENT } from "../internal-symbols.js";
 import type { DocumentFragment } from "../dom/document-fragment.js";
 import {
   parseNonNegativeInteger,
@@ -92,6 +94,9 @@ export class HTMLMediaElement extends HTMLElement {
   #srcObject: MediaStream | null = null;
   #textTracks: TextTrack[] = [];
   #textTrackList: TextTrackList | null = null;
+  #trackCache: readonly TextTrack[] | null = null;
+  #trackCacheDocument: Document | null = null;
+  #trackCacheVersion = 0;
   #volume = 1;
 
   get buffered(): TimeRanges {
@@ -249,7 +254,19 @@ export class HTMLMediaElement extends HTMLElement {
     ));
   }
 
-  #currentTextTracks(): TextTrack[] {
+  // The list reads this on every index and length access, so the
+  // querySelectorAll runs again only after the tree or addTextTrack() changed
+  // it (docs/design/performance.md, "Keep one live object per node").
+  #currentTextTracks(): readonly TextTrack[] {
+    const document = this[NODE_DOCUMENT];
+    const version = document._treeVersion();
+    if (
+      this.#trackCache !== null &&
+      this.#trackCacheDocument === document &&
+      this.#trackCacheVersion === version
+    ) {
+      return this.#trackCache;
+    }
     const tracks = this.#textTracks.slice();
     for (const element of this.querySelectorAll("track")) {
       const track = element instanceof HTMLTrackElement ? element.track : null;
@@ -257,6 +274,9 @@ export class HTMLMediaElement extends HTMLElement {
         tracks.push(track);
       }
     }
+    this.#trackCache = tracks;
+    this.#trackCacheDocument = document;
+    this.#trackCacheVersion = version;
     return tracks;
   }
 
@@ -374,6 +394,7 @@ export class HTMLMediaElement extends HTMLElement {
     defineSymbolValue(track, LABEL_SYMBOL, String(label));
     defineSymbolValue(track, LANGUAGE_SYMBOL, String(language));
     this.#textTracks.push(track);
+    this.#trackCache = null;
     return track;
   }
 
@@ -727,82 +748,67 @@ export class TextTrack extends EventTarget {
   }
 }
 
-// Whether `value` is a method on `object`'s prototype chain below
-// Object.prototype, as opposed to an accessor's result or an own value.
-function isClassMethod(object: object, property: string | symbol, value: unknown): boolean {
-  for (
-    let prototype = Object.getPrototypeOf(object) as object | null;
-    prototype !== null && prototype !== Object.prototype;
-    prototype = Object.getPrototypeOf(prototype) as object | null
-  ) {
-    const descriptor = Reflect.getOwnPropertyDescriptor(prototype, property);
-    if (descriptor !== undefined) {
-      return descriptor.value === value;
-    }
-  }
-  return false;
-}
+// Each list's target, by its proxy, for the methods that read private fields.
+const textTrackListTargets = new WeakMap<object, TextTrackList>();
 
 export class TextTrackList extends EventTarget {
   [index: number]: TextTrack | undefined;
-  readonly #source: () => TextTrack[];
+  readonly #source: () => readonly TextTrack[];
 
-  get #items(): TextTrack[] {
+  get #items(): readonly TextTrack[] {
     return this.#source();
   }
 
   // One handler for every list: its traps reach the list through `target`.
+  // Methods and accessors run with the proxy as `this`, the object scripts
+  // hold, so event.target, a handler's `this` and the on* handlers, which
+  // EventTarget keeps by `this`, all name the proxy, as in Chromium 158.
   static readonly #handler: ProxyHandler<TextTrackList> = {
-    get(target, property) {
+    get(target, property, receiver) {
       const index = numericProxyIndex(property);
-      if (index !== null) {
-        return target.#items[index];
-      }
-      const value = Reflect.get(target, property, target);
-      // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-      // index and named properties count as own; the class's own methods get
-      // the target, for its private fields. Accessor results, such as an
-      // onchange handler, come back unbound.
-      return typeof value === "function" && isClassMethod(target, property, value)
-        ? value.bind(target)
-        : value;
+      return index !== null ? target.#items[index] : Reflect.get(target, property, receiver);
+    },
+    // The list has no indexed setter: index writes fail, a TypeError in strict
+    // mode, as in Chromium 158. Without this trap they defined an expando.
+    set(target, property, value, receiver) {
+      return numericProxyIndex(property) === null && Reflect.set(target, property, value, receiver);
     },
     has(target, property) {
       const index = numericProxyIndex(property);
       return index !== null ? index < target.#items.length : Reflect.has(target, property);
-    },
-    // Without this trap, setters such as onchange run with the proxy as
-    // `this` and store the handler where the get trap, which reads through
-    // the target, can't find it. The list has no indexed setter, so index
-    // writes fail, a TypeError in strict mode as in Chromium 158.
-    set(target, property, value) {
-      return numericProxyIndex(property) === null && Reflect.set(target, property, value, target);
     },
     ownKeys(target) {
       return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
     },
     getOwnPropertyDescriptor(target, property) {
       const index = numericProxyIndex(property);
-      if (index !== null && index < target.#items.length) {
+      const items = target.#items;
+      if (index !== null && index < items.length) {
         return {
           configurable: true,
           enumerable: true,
-          value: target.#items[index]
+          value: items[index]
         };
       }
       return Reflect.getOwnPropertyDescriptor(target, property);
     }
   };
 
-  constructor(symbol?: symbol, source: () => TextTrack[] = () => []) {
+  constructor(symbol?: symbol, source: () => readonly TextTrack[] = () => []) {
     super();
     assertIllegalConstructor(symbol);
     this.#source = source;
-    return new Proxy(this, TextTrackList.#handler);
+    const proxy = new Proxy(this, TextTrackList.#handler);
+    textTrackListTargets.set(proxy, this);
+    return proxy;
+  }
+
+  static #itemsOf(list: TextTrackList): readonly TextTrack[] {
+    return (textTrackListTargets.get(list) ?? list).#items;
   }
 
   get length(): number {
-    return this.#items.length;
+    return TextTrackList.#itemsOf(this).length;
   }
 
   get [Symbol.toStringTag](): string {
@@ -810,11 +816,11 @@ export class TextTrackList extends EventTarget {
   }
 
   getTrackById(id: string): TextTrack | null {
-    return this.#items.find((track) => track.id === String(id)) ?? null;
+    return TextTrackList.#itemsOf(this).find((track) => track.id === String(id)) ?? null;
   }
 
   [Symbol.iterator](): IterableIterator<TextTrack> {
-    return this.#items[Symbol.iterator]();
+    return TextTrackList.#itemsOf(this)[Symbol.iterator]();
   }
 
   toString(): string {

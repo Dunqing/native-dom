@@ -3,6 +3,7 @@ import {
   type HTMLMediaElement,
   type HTMLSourceElement,
   type HTMLTemplateElement,
+  type HTMLTrackElement,
   Window
 } from "../index.js";
 
@@ -196,20 +197,26 @@ it("stores and runs the TextTrackList's event handlers", () => {
     const video = window.document.createElement("video") as HTMLMediaElement;
     const track = video.addTextTrack("subtitles");
     const list = video.textTracks;
+    const handlers = () => video.textTracks as unknown as Record<string, unknown>;
     for (const type of ["addtrack", "change", "removetrack"]) {
-      const property = `on${type}` as "onchange";
-      const calls: Event[] = [];
-      const handler = (event: Event) => calls.push(event);
-      video.textTracks[property] = handler;
-      expect(video.textTracks[property]).toBe(handler);
+      const property = `on${type}`;
+      const calls: [Event, unknown, unknown][] = [];
+      const handler = function (this: unknown, event: Event) {
+        calls.push([event, event.target, this]);
+      };
+      handlers()[property] = handler;
+      expect(handlers()[property]).toBe(handler);
       const event = new window.Event(type);
       list.dispatchEvent(event);
-      expect(calls).toEqual([event]);
-      list[property] = 5 as never;
-      expect(list[property]).toBeNull();
-      list[property] = handler;
-      list[property] = null;
-      expect(list[property]).toBeNull();
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![0]).toBe(event);
+      expect(calls[0]![1]).toBe(list);
+      expect(calls[0]![2]).toBe(list);
+      handlers()[property] = 5;
+      expect(handlers()[property]).toBeNull();
+      handlers()[property] = handler;
+      handlers()[property] = null;
+      expect(handlers()[property]).toBeNull();
     }
     // Chromium 158 has no indexed setter: strict-mode index writes throw.
     expect(() => (list[0] = track)).toThrow(TypeError);
@@ -220,8 +227,16 @@ it("stores and runs the TextTrackList's event handlers", () => {
     expect(list.hasOwnProperty(0)).toBe(true);
     // [SameObject] and live, as in Chromium 158.
     expect(video.textTracks).toBe(list);
+    expect(list.addEventListener).toBe(list.addEventListener);
     const second = video.addTextTrack("captions");
-    expect([list.length, list[1], [...list]]).toEqual([2, second, [track, second]]);
+    expect(list.length).toBe(2);
+    expect(list[1]).toBe(second);
+    const element = window.document.createElement("track") as HTMLTrackElement;
+    video.append(element);
+    expect([...list]).toEqual([track, second, element.track]);
+    expect(list.getTrackById("")).toBe(track);
+    element.remove();
+    expect(list.length).toBe(2);
   } finally {
     window.close();
   }
