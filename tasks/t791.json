@@ -10,21 +10,22 @@
   "effort": null,
   "status": "landed",
   "session": "session_018ogydYjvmwvKy3fssyyWPg",
-  "attempts": 2,
+  "attempts": 3,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
   "archived": false,
   "landed": {
-    "attempt": 2,
+    "attempt": 3,
     "shas": [
       "65fce80",
-      "56f6ece"
+      "56f6ece",
+      "5d8f8c9"
     ],
-    "main_head": "56f6ece",
+    "main_head": "5d8f8c9",
     "author_committer": "Dunqing/Dunqing",
     "wpt": "run 49844988979 success on 56f6ece (https://github.com/Dunqing/native-dom/actions/runs/49844988979)",
-    "ci": "at check: Plan, Changed paths, Build, WPT shards 1-8 and merge success; Workspace Node 22/24/26, Measurement screen, Benchmarks in progress; a 'Plan' job in run 49842986648 failed (other workflow, not examined)",
+    "ci": "5d8f8c9 at check: Changed paths and Plan success, Native core jobs skipped; Workspace Node 22/24/26, Build, Measurement screen, Benchmarks in progress",
     "prior_shas": [
       "e23f4a0c",
       "628d3d3e",
@@ -32,9 +33,10 @@
       "5398ee55",
       "629917d7"
     ],
-    "preexisting": "compat:happy-dom:upstream fails on main: 6 tests in TextTrackList.test.ts ('this[#source] is not a function'); likely 7aff81d (t805)"
+    "preexisting": "fixed by 5d8f8c9 (TextTrackList upstream failure; compat:happy-dom:upstream passes again)",
+    "fix_cause": "7aff81d made the TextTrackList constructor's second argument a function; happy-dom's tests pass an array; the constructor now takes either"
   },
   "unfixed_findings": [],
-  "status_note": "attempt 2 landed S-1..S-6 (results/t791-a2.json); worker session_018ogydYjvmwvKy3fssyyWPg",
+  "status_note": "attempt 3 landed TextTrackList fix 5d8f8c9 (results/t791-a3.json); worker session_018ogydYjvmwvKy3fssyyWPg",
   "result": null
 }
