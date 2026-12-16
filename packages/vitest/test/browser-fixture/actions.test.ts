@@ -187,6 +187,58 @@ test("right and middle presses focus", async () => {
     ["i", 11, 11],
     ["t", 11, 11]
   ]);
+  // Into a focused control, a right press keeps a selection it lands in, at the end here:
+  // Chromium 158 keeps [0, 11] and [6, 11] and moves [0, 5] to the caret at 11.
+  const kept: unknown[] = [];
+  for (const id of ["i", "t"]) {
+    const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
+    for (const [start, end] of [
+      [0, 11],
+      [6, 11],
+      [0, 5]
+    ]) {
+      control.focus();
+      control.setSelectionRange(start!, end!);
+      await page.elementLocator(control).click({ button: "right" });
+      kept.push([id, control.selectionStart, control.selectionEnd]);
+    }
+  }
+  expect(kept).toEqual([
+    ["i", 0, 11],
+    ["i", 6, 11],
+    ["i", 11, 11],
+    ["t", 0, 11],
+    ["t", 6, 11],
+    ["t", 11, 11]
+  ]);
+  // A selection the control's focus handlers make during a left or right press stays,
+  // wherever the press lands, as in Chromium 158; a collapsed one doesn't.
+  const selected: unknown[] = [];
+  for (const id of ["i", "t"]) {
+    const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
+    for (const [button, start, end] of [
+      ["right", 0, 11],
+      ["left", 0, 11],
+      ["right", 0, 5],
+      ["right", 2, 2]
+    ] as const) {
+      control.onfocus = () => control.setSelectionRange(start, end);
+      document.getElementById("b")!.focus();
+      await page.elementLocator(control).click({ button });
+      selected.push([id, button, control.selectionStart, control.selectionEnd]);
+    }
+    control.onfocus = null;
+  }
+  expect(selected).toEqual([
+    ["i", "right", 0, 11],
+    ["i", "left", 0, 11],
+    ["i", "right", 0, 5],
+    ["i", "right", 11, 11],
+    ["t", "right", 0, 11],
+    ["t", "left", 0, 11],
+    ["t", "right", 0, 5],
+    ["t", "right", 11, 11]
+  ]);
   // Double right and middle presses leave the caret there too: only left ones select a word.
   const field = document.getElementById("i") as HTMLInputElement;
   for (const button of ["right", "middle"] as const) {

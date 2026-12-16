@@ -625,9 +625,29 @@ const isTextControl = (target: Element) =>
   typeof (target as any).setSelectionRange === "function" &&
   typeof (target as any).value === "string";
 
-const hasFocusedSelection = (target: Element) =>
-  target.ownerDocument.activeElement === target &&
-  (target as any).selectionStart !== (target as any).selectionEnd;
+// A text control's selection as [start, end], or null outside one.
+const controlSelection = (target: Element): [number, number] | null =>
+  isTextControl(target) ? [(target as any).selectionStart, (target as any).selectionEnd] : null;
+
+// Whether a press leaves the selection alone instead of moving the caret, as Chromium 158
+// does (docs/design/editing.md). Outside a text control, a right press keeps the page's
+// selection. In one, a left or right press keeps a non-collapsed selection that the focus
+// handlers of a press into an unfocused control set (onfocus="this.select()"), and a right
+// press keeps one it lands in. native-dom's press lands at the end of the value, so that is
+// a selection reaching the end in a control focused before the press.
+function keepsPressSelection(
+  target: Element,
+  button: number,
+  before: [number, number] | null,
+  wasFocused: boolean
+): boolean {
+  const after = controlSelection(target);
+  if (!before || !after) return button === 2;
+  if (button === 1 || after[0] === after[1]) return false;
+  if (target.ownerDocument.activeElement !== target) return false;
+  if (!wasFocused) return after[0] !== before[0] || after[1] !== before[1];
+  return button === 2 && after[1] === (target as any).value.length;
+}
 
 function placeCaret(target: Element, pressCount: number) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
@@ -697,16 +717,15 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const extra = { button, detail: clickCount };
   const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed) {
-    // Chromium focuses on a press of any button, before contextmenu. A right press keeps
-    // the selection it lands in (docs/design/editing.md). In a text control, where the press
-    // lands at the end of the value, a focused control's non-collapsed selection stands in
-    // for that; elsewhere a right press keeps the page's selection.
-    const keepSelection =
-      button === 2 && (!isTextControl(mouseTarget) || hasFocusedSelection(mouseTarget));
+    // Chromium focuses on a press of any button, before contextmenu.
+    const before = controlSelection(mouseTarget);
+    const wasFocused = mouseTarget.ownerDocument.activeElement === mouseTarget;
     if (point.frame) focusForPress(point.frame);
     focusForPress(mouseTarget);
     // Only repeated left presses select a word or everything in Chromium 158.
-    if (!keepSelection) placeCaret(mouseTarget, button === 0 ? clickCount : 1);
+    if (!keepsPressSelection(mouseTarget, button, before, wasFocused)) {
+      placeCaret(mouseTarget, button === 0 ? clickCount : 1);
+    }
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {

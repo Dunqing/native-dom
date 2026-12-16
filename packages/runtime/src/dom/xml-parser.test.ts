@@ -276,7 +276,8 @@ describe("XML parse errors", () => {
       `<!DOCTYPE a [<!ENTITY e "${"x".repeat(1_000_000)}"><!ENTITY f "${"&e;".repeat(9)}">]>` +
       `<a>${"&f;".repeat(references)}</a>`;
     expect(parse(bomb(2)).documentElement.textContent).toHaveLength(18_000_000);
-    // 630,000,000 characters: Chromium 158 returns them, a JavaScript string can't hold them.
+    // 630,000,000 characters: Chromium 158 keeps them in a Text node whose data reads as "";
+    // a JavaScript string can't hold them.
     expect(errorText(parse(bomb(70)))).toBe(`error on line 1 at column 1000254: ${LIMIT}`);
     // The classic billion laughs stops at the expansion depth, as in Chromium.
     let laughs = '<!DOCTYPE lolz [<!ENTITY lol "lol">';
