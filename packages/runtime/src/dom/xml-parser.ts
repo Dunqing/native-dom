@@ -200,7 +200,9 @@ const MAX_ATTRIBUTES = 2 ** 16;
  * V8's String::kMaxLength on 64-bit platforms (v8-primitive.h). A text or attribute value
  * longer than this can't be a JavaScript string, so it ends the parse with the limit error.
  * Chromium keeps going to 2^30 bytes: an entity of 1,000,000 characters referenced 9 times in
- * another one, referenced 70 times (630,000,000 characters), gives Chromium a document in 6.3 s.
+ * another one, referenced 70 times, gives Chromium 158 a Text node whose length is 630,000,000
+ * and whose data reads as "" in JavaScript (9 times: 531,000,000 characters, read in full).
+ * native-dom can't hold such a node's data in a string, so it keeps the error.
  */
 const MAX_STRING_LENGTH = 2 ** 29 - 24;
 const LIMIT_MESSAGE =
