@@ -1,0 +1,33 @@
+{
+  "task": "t751",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": null,
+    "wip": "wip/perf-2-t751 0cccd98 (research/trilium-ckeditor5/: README with classification, repros, run data; c645d96 = experiment, Stylo content alt-text pref, not for main)"
+  },
+  "measured_at_main": "4566ea5, release binding with layout (19,129,456 B), packed and installed from tarballs into a standalone copy of Trilium a85fb8cb65 packages/ckeditor5 + packages/commons (vitest 5.1.2, playwright 1.66.0, ckeditor5 49.2.1, mathlive 0.111.4). Chromium 158.0.8127.88 headless shell (rev 1243 linked as 1259). Node 22.23.5, 4-core cloud container. pool forks, as in the report.",
+  "gate": "Investigation only: nothing pushed to main. No gate, no WPT (n/a).",
+  "summary": {
+    "runs": "Chromium 158: 3,323 pass / 1 fail / 0 skipped, 169 s. native-dom 4566ea5: 2,988 / 93 / 243, 395 s (report had 127 failures on 0.0.12; emoji_mention passes here). + browser resolve conditions + Stylo content alt text + ivya alt-text patch: 3,055 / 51 / 217, 172 s, no pass->fail. + /@fs/ sheets read from disk: 3,165 / 159 / 0, 150 s (the 217 unskipped split ~109 pass / 108 fail, inflated by the first-flush bug).",
+    "a_stylesheets": "native-dom gap (resources.md: http sheets fire error). `?url` gives /@fs/<abs>; Vite's ?direct output equals the file minus the sourceMappingURL comment. Proposal: in browser mode map tester-origin URLs (/@fs/, root, publicDir, within fs.allow) to files and read .css synchronously for links and @import; sheets Vite would transform (Sass, PostCSS plugins) keep firing error, documented. ~100 lines + tests + resources.md section. Fits the in-process/synchronous design.",
+    "b_mathlive": "native-dom bug: nativeDomBrowser() keeps Vitest's Node-mode resolve conditions, Chromium mode uses client conditions; mathlive's `node` export is its SSR build (7 exports, no customElements.define). Fix: client conditions (browser, development|production) in nativeDomBrowser(); dependency-copies already handles divergent deps. Alias alone: math folder 40 failed + 26 skipped -> 6 failed; whole-suite conditions change broke nothing. ~10 lines + test + docs; check monitor browser projects before landing.",
+    "c_collapsible_headings": "native-dom bug + Vitest bug. (1) Stylo Servo build leaves content alt text (`\"x\" / \"\"`) behind layout.css.content.alt-text.enabled; one set_pref! line (c645d96). (2) Vitest's in-page ivya takes ::after content verbatim (no alt text), while Chromium-mode clicks resolve in Playwright 1.66 (parseCSSContentPropertyAsString). Native-dom clicks use ivya. Both together: 11 -> 3 failures. Upstream Vitest issue proposed; native-dom patch of locators.ts possible but patches Vitest internals.",
+    "d_cdp": "documented NeedsBrowserError. setEmulatedMedia maps onto existing device settings (~40 lines); setTouchEmulationEnabled needs Stylo Device pointer capabilities (setters exist, native-dom leaves defaults) + navigator.maxTouchPoints (~100 lines). 2 tests.",
+    "e_geometry": "native-dom gap (layout-precision.md: ranges have no geometry). Range.getBoundingClientRect/getClientRects are stubs (range.ts:1070); caretRangeFromPoint/caretPositionFromPoint missing. Collapsed range [0,0,0,0] vs Chromium [67,0,0,19]. Build on layout/caret.rs (caret_line, line_move) and hit.rs; ~1 worker-day. Overlaps t741.",
+    "other_bugs": "(1) First style flush after a large <link> sheet (ckeditor5.css) leaves it out of the cascade; a style read before linking fixes it (repro j-nokf vs j-prewarm); root cause not found; affects data:/file: links today. (2) Selection.toString() gives 'introa1b' vs Chromium 'intro\\n\\nb' (no display:none text, paragraph breaks). (3) navigator.vibrate missing: 36 table_column_bar tests once sheets load. (4) blob: stylesheet links fire error; Chromium loads them.",
+    "chromium_matches": "None found among native-dom failures."
+  },
+  "decisions_needed": [
+    "Land (b) client resolve conditions in nativeDomBrowser()? (~10 lines; needs the monitor browser-project check)",
+    "Land the Stylo content alt-text pref (c645d96 + test + WPT css-content)? And file the Vitest ivya alt-text issue upstream (exact text needs approval)?",
+    "Implement (a) Vite-served sheets as proposed (~100 lines, resources.md)?",
+    "Fix tasks for: first-flush linked-sheet bug, Selection.toString, navigator.vibrate, blob: sheets; (d) Emulation methods; (e) range geometry after t741"
+  ],
+  "gotchas": [
+    "Playwright 1.66 (Trilium's pin) wants chromium revision 1259; the container has 1243 (Chromium 158). A PLAYWRIGHT_BROWSERS_PATH dir with chromium-1259 / chromium_headless_shell-1259 symlinks to the 1243 dirs runs it.",
+    "Copying Trilium's packages without tsconfig.base.json makes vite:oxc warn on every file; copy it from the repo root.",
+    "getComputedStyle is live: reading it after removing the <link> reports defaults and looks like a cascade bug."
+  ],
+  "wip_branch": "wip/perf-2-t751 (0cccd98; c645d96 is an experiment commit, do not land as is)"
+}
