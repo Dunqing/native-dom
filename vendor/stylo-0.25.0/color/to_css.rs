@@ -118,8 +118,8 @@ fn is_exact_tie(value: f64, exponent: i32) -> bool {
     p >= 0 || 5u64.checked_pow((-p) as u32).is_some_and(|divisor| odd % divisor == 0)
 }
 
-/// A stack buffer for `write_chromium_component`. Its longest text is 14 bytes
-/// (`-0.00000123457`).
+/// A stack buffer for `write_chromium_component`, so writing a color component allocates no
+/// heap string (f8922f5; not measured). Its longest text is 14 bytes (`-0.00000123457`).
 struct Scratch {
     bytes: [u8; 32],
     len: usize,
