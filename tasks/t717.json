@@ -8,7 +8,7 @@
   "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t717.json and decisions.md. Push wip to wip/perf-2-t717 as you go.\n\nTask: add to docs/agents.md, in the compare-runs part of the flow (t711 landed its realm-mode section as 8be9d88; rebase on main first), what t714 changed in scripts/compare-runs.mjs (1c77a73): per-test FAIL/SKIP/MISSING/RENAMED?/NEW lines are grouped under a file header; titles that differ only in it.each quoting or truncation are compared as the same test; `cr run <name> --cwd <dir> -- <command>` runs the command in a workspace package directory (files stay in .native-dom under the current directory). Read the script's usage text first and state only what it does; keep the existing FAIL/SKIP/MISSING bullets correct. Docs-only: gate is pnpm -w fmt and pnpm -w docs:links. Deslop every added line before pushing to main (cut filler, hedges; short concrete sentences). Land on main committing as Dunqing (%an/%cn). Write results/t717-a1.json.",
   "model": "claude-opus-5-5",
   "effort": "low",
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbb6YRaFeNyNZLSUK6",
   "attempts": 1,
   "wip_branch": null,

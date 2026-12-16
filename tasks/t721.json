@@ -1,0 +1,21 @@
+{
+  "id": "t721",
+  "title": "Fix WPT regression: dom/nodes/processing-instruction-attributes.html lost 26 xml-parser subtests",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/dom/xml-parser.ts",
+    "packages/runtime/src/dom/document.ts",
+    "packages/runtime/src/dom/xml-parser.test.ts",
+    "tests/compat/wpt/"
+  ],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t721.json and decisions.md. The project's AGENTS.md is loaded. Push wip to wip/perf-2-t721 as you go; hand off when context grows well past 250k tokens. Full-manifest WPT run 49751700519 on main 69658a3 failed: dom/nodes/processing-instruction-attributes.html lost 26 'source: xml-parser' subtests (Shard 6/8, 'Merge and classify'), found by the t710 review (results/t710-a1.json, not bisected; likely cause 12afe3e = t712, the DOMParser error document, results/t712-a1.json). The WPT run 49756257493 on main 64a7d0f also failed (Shard 1/8 and Merge and classify): read its failing job logs, and the run summary, and say whether it is the same cause or a second one. Bisect, then fix so those subtests pass again while keeping t712's Chromium-matching error document (check against Playwright Chromium). The t712 gotcha says WPT gains from t712 are not recorded in tests/compat/wpt/pass-counts.json: run `--reclassify=<raw report of run 49746958619> --update-pass-counts` per tests/compat/wpt/README.md if it applies. Verify with a WPT workflow run on your branch for dom/nodes and domparsing before landing, and report its link with the commit.\n\nStanding rules (board.json brief_rules and the user's): every optimization needs a code comment at the site stating the reason and the measurement; deslop every added or changed line of text (cut filler, hedges, intensifiers; numbers over adjectives; every claim with figure and source) before every push to main; docs compare native-dom only with happy-dom and jsdom; known failures are only Chromium matches and test-project bugs, native-dom bugs get fixed; where browsers, happy-dom and jsdom disagree, follow Chromium. Land on main after the AGENTS.md gate, committing as Dunqing (%an/%cn), rebasing right before the push. Write results/t721-a1.json.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
