@@ -1835,15 +1835,22 @@ function handlerOutsideSlot(target: EventTarget, type: string): unknown {
     : null;
 }
 
-// Per prototype and `on*` name: whether its chain has the shared event handler accessor.
+// Per prototype and `on*` name: whether its chain defines that event handler.
 const prototypeEventHandlers = new WeakMap<object, Map<string, boolean>>();
+
+// Per prototype: the attribute lists defineEventHandlerAttributes defined on it. The lists are
+// kept, not copied into a set: most are shared constants (globalEventHandlers goes on four
+// prototypes).
+const definedEventHandlerLists = new WeakMap<object, (readonly string[])[]>();
 
 /**
  * Whether `target`'s interface has the event handler `name`, as one of its `on*` accessors
  * (defineEventHandlerAttributes). A content attribute runs only then: Chromium 158 runs no
  * `onmessage` attribute on a div, since only body, frameset and Window have onmessage. The
- * answer is kept per prototype, so a page that later deletes or replaces an accessor doesn't
- * change it, as Chromium's handlers don't depend on the prototype either.
+ * answer comes from the names the runtime defined, not from the accessors now on the chain,
+ * so a page that deletes or replaces an accessor (zone.js wraps HTMLElement.prototype's
+ * on* accessors, jest.spyOn replaces one) doesn't change it: in Chromium 158 a
+ * `<button onclick>` still runs after HTMLElement.prototype.onclick is replaced.
  */
 function definesEventHandler(target: object, name: string): boolean {
   const prototype = Object.getPrototypeOf(target) as object | null;
@@ -1856,15 +1863,18 @@ function definesEventHandler(target: object, name: string): boolean {
     return result;
   }
   result = false;
-  const getter = eventHandlerDescriptors.get(name.slice(2))?.get;
-  if (getter !== undefined) {
-    for (let object: object | null = prototype; object !== null;) {
-      if (Object.getOwnPropertyDescriptor(object, name)?.get === getter) {
-        result = true;
-        break;
+  const attribute = name.slice(2);
+  for (let object: object | null = prototype; object !== null && !result;) {
+    const lists = definedEventHandlerLists.get(object);
+    if (lists !== undefined) {
+      for (const list of lists) {
+        if (list.includes(attribute)) {
+          result = true;
+          break;
+        }
       }
-      object = Object.getPrototypeOf(object) as object | null;
     }
+    object = Object.getPrototypeOf(object) as object | null;
   }
   if (names === undefined) {
     names = new Map();
@@ -2565,6 +2575,12 @@ export function defineEventHandlerAttributes(
   attributes: readonly string[]
 ): void {
   beginPrototypeSetup(prototype);
+  const lists = definedEventHandlerLists.get(prototype);
+  if (lists === undefined) {
+    definedEventHandlerLists.set(prototype, [attributes]);
+  } else {
+    lists.push(attributes);
+  }
   for (const attribute of attributes) {
     const descriptor = eventHandlerDescriptor(attribute);
     // defineProperty reads only the descriptor fields, so the extra `name` is ignored.
