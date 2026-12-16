@@ -1,9 +1,8 @@
 {
   "id": "t804",
-  "title": "Batch review of t801 + t802 (undici lazy load, inline-style block handoff); t803 landed nothing (closed negative)",
+  "title": "Review of t801 (undici lazy load); t802 closed negative with nothing landed (P3 inline-style block handoff), t803 landed nothing (closed negative)",
   "depends_on": [
-    "t801",
-    "t802"
+    "t801"
   ],
   "files": [],
   "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t804.json, decisions.md (2026-12-16 entry \"t729 proposals queued\") and results/t729-a1.json. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t804; hand off when context grows well past 250k tokens. Write results/t804-a1.json when done.\n\nBatch review (board.json fix_task_flow) of t801 (P1 undici lazy load) and t802 (P3 inline-style block handoff); t803 (P2b) was closed as a negative finding and landed nothing. Read their result files for the landed SHAs. Check the combined diff against each done condition in tasks/t801.json and t802.json; reproduce each claimed behavior (undici not loaded after an AbortController read; style attribute byte-identical); run /code-review on each fix's diff and look for new bugs; run the AGENTS.md gate once on main (plus native-core extra checks). No timing unless a fix's result claims a speed-up: then re-check one claim on a release binding with monitor-native-dom's harness (tldraw-ui, radix-ui) and report numbers with the commit. Each finding comes back in your result as a fix to make. Check that every optimized site has a reason comment (mechanism and measurement/commit) and that docs/design/performance.md records the decisions. Commit rule: Dunqing author and committer.",
@@ -15,5 +14,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "t802 closed negative with nothing landed (decisions.md 2026-12-16), so t804 reviews only t801; skip the t802 parts of the brief (inline-style byte-identical check, t802 done conditions, t802 result file)."
 }
