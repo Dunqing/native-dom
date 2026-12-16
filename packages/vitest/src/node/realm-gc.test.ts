@@ -211,6 +211,18 @@ describe("realm mode's GC hints", () => {
     expect(binding.calls).toEqual(["mark:128"]);
   });
 
+  it("starts no early marking once stopped, though its observer keeps running", () => {
+    const binding = fullBinding();
+    const w = worker(binding);
+    w.gc.setup();
+    w.heap.used_heap_size = 200 * MB;
+    w.collect(true);
+    w.gc.stop();
+    w.heap.used_heap_size = 200 * MB * earlyFactor + MB;
+    w.collect(false);
+    expect(binding.calls).toEqual([]);
+  });
+
   it("leaves out the early marking for a managed fork and collects synchronously on a small heap", () => {
     const binding = fullBinding();
     const w = worker(binding, false);

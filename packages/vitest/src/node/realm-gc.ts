@@ -37,6 +37,18 @@
 //
 // "Live heap": the used heap when the last major GC's observer entry arrived.
 
+/**
+ * The internal environment option nativeDom() sets on a Vitest vm-pool project whose user set
+ * `vmMemoryLimit`. Such a worker runs none of these hints (docs/design/realm-mode.md, "The
+ * memory hints").
+ */
+export const vmMemoryLimitOption = "@native-dom/vitest/vmMemoryLimit";
+
+/** Whether a vm-pool worker's environment options (setupVM's argument) carry that option. */
+export function userMemoryLimit(options: unknown): boolean {
+  return (options as Record<string, unknown> | null | undefined)?.[vmMemoryLimitOption] === true;
+}
+
 /** The native-core functions these hints use; each may be missing. */
 export interface RealmGcBinding {
   /** ContextDisposedNotification for `object`'s creation context; false: V8's API not found. */
@@ -163,6 +175,8 @@ export class RealmGc {
   // Early marking state.
   private earlyLive = 0;
   private earlyPending = false;
+  // Set once the worker has seen the user's vmMemoryLimit (stop()).
+  private stopped = false;
   // Pool release state.
   private committedHigh = 0;
   // The managed fork's collections in a row that freed no realm.
@@ -187,7 +201,13 @@ export class RealmGc {
     this.host.observeGc((major) => this.onGc(major));
   }
 
+  /** Ends the hints for the worker's life, early marking included: see vmMemoryLimitOption. */
+  stop(): void {
+    this.stopped = true;
+  }
+
   private onGc(major: boolean): void {
+    if (this.stopped) return;
     try {
       // Without the early marking only a major GC matters, so a scavenge reads no statistics.
       if (!major && !this.earlyMarking) return;

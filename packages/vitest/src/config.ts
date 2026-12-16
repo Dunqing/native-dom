@@ -10,6 +10,7 @@ import {
   realmPool,
   realmPoolName
 } from "./node/realm-pool.js";
+import { vmMemoryLimitOption } from "./node/realm-gc.js";
 
 export { realmPool } from "./node/realm-pool.js";
 
@@ -60,6 +61,7 @@ export function nativeDom(): Plugin {
       // Every project's pool first: configureRealmPool() limits workers only when every project
       // in a sequence group is a realmPool() one, and hooks run project by project.
       for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
+      markVmMemoryLimit(project, vitest);
       if ((project.config.pool as string) !== realmPoolName) {
         if (docblockOnly(project)) watchDocblocks(vitest, project);
         return;
@@ -73,6 +75,21 @@ export function nativeDom(): Plugin {
       addDefaultPool(root);
     }
   };
+}
+
+/**
+ * Tells the workers of a Vitest vm-pool project that the user set `vmMemoryLimit` (Vitest reads
+ * it from the root config), so they leave out realm-gc's memory hints: Vitest then replaces a
+ * worker once its used heap reaches the limit, which the hints would otherwise keep it under.
+ * Vitest doesn't send the limit to its workers. A file with docblock environment options gets
+ * those in place of the config's, and with them the hints.
+ */
+function markVmMemoryLimit(project: TestProject, vitest: Vitest): void {
+  const pool = project.config.pool as string;
+  if ((pool !== "vmThreads" && pool !== "vmForks") || vitest.config.vmMemoryLimit === undefined)
+    return;
+  const options = (project.config.environmentOptions ??= {}) as Record<string, unknown>;
+  options[vmMemoryLimitOption] = true;
 }
 
 /**

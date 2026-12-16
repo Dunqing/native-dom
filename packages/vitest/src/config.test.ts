@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { createVitest } from "vitest/node";
 import { nativeDom, realmPool } from "./config.js";
+import { userMemoryLimit } from "./node/realm-gc.js";
 import { implicitWorkerLimit } from "./node/realm-pool.js";
 
 type Test = {
@@ -94,6 +95,31 @@ describe("nativeDom plugin", () => {
         if (!("maxWorkers" in overrides) && expected.pool !== "threads") {
           expect(config.maxWorkers).toBeLessThanOrEqual(implicitWorkerLimit());
         }
+      } finally {
+        await run.close();
+      }
+    }
+  });
+
+  test("leaves out the memory hints on vm pools where the user set vmMemoryLimit", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const cases = [
+      [{ pool: "vmThreads", vmMemoryLimit: "512MB" }, true],
+      [{ pool: "vmForks", vmMemoryLimit: 0.25 }, true],
+      [{ pool: "vmThreads" }, false],
+      [{ pool: "forks", vmMemoryLimit: "512MB" }, false],
+      [{ vmMemoryLimit: "512MB" }, false]
+    ] as const;
+    for (const [overrides, expected] of cases) {
+      const run = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [], ...overrides },
+        { plugins: [nativeDom()], test: { environment: "native-dom" } }
+      );
+      try {
+        // What the project's workers get as setupVM's options, and so whether they skip the hints.
+        const options = run.projects[0]!.serializedConfig.environmentOptions;
+        expect([overrides, userMemoryLimit(options)]).toEqual([overrides, expected]);
       } finally {
         await run.close();
       }

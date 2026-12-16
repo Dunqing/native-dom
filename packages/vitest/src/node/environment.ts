@@ -13,7 +13,7 @@ import { createRealmContext } from "./realm-context.js";
 import { servedFileResolver } from "./served-files.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
 import { nodeRealmLeaks, realmFile, realmFilePath, type RealmLeaks } from "./realm-leak-warning.js";
-import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
+import { nodeRealmGc, userMemoryLimit, type RealmGc } from "./realm-gc.js";
 import {
   leftoverCode,
   leftoverLine,
@@ -37,6 +37,8 @@ type Window = WorkerWindow;
 let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
 let realmSetup = false;
 let realmGc: RealmGc | undefined;
+// Whether this worker has seen the user's vmMemoryLimit; it then runs no memory hints.
+let userLimit = false;
 // One per mode: a worker is managed or not for its whole life, but realm.test.ts's fixture
 // runs both kinds of realm in one fork.
 let realmLeaks: RealmLeaks | null | undefined;
@@ -595,14 +597,22 @@ export const environment: Environment = {
     const managed = options?.["@native-dom/vitest/realmPool"] === true;
     // A worker is managed or not for its whole life. A managed fork leaves out the early
     // marking (docs/design/realm-mode.md#the-memory-hints).
-    const gc = (realmGc ??= nodeRealmGc(!managed));
-    gc.setup();
+    // With the user's vmMemoryLimit on a Vitest vm pool, no hints: they kept Lexical's workers
+    // under its 512MB limit (teardown heap median 203 MB), so Vitest never replaced them, and
+    // the long-lived workers ran 225 mark-compacts against happy-dom's 72. Without the hints,
+    // 87.9 -> 83.1 s wall and 4,371 -> 3,565 MB peak PSS (t728, Node 26, 4 interleaved rounds).
+    // Kept for the worker's life: a file with docblock options gets those in place of the
+    // config's, without the marker, and mustn't start the early marking's observer again.
+    if (!managed && userMemoryLimit(options)) userLimit = true;
+    if (userLimit) realmGc?.stop();
+    const gc = userLimit ? undefined : (realmGc ??= nodeRealmGc(!managed));
+    gc?.setup();
     const nodeVm = managed
       ? createRealmContext()
       : await builtinEnvironments.node.setupVM!(options);
     const send = managed ? process.send?.bind(process) : undefined;
     const finish = (global: typeof globalThis) => {
-      gc.teardown(global);
+      gc?.teardown(global);
       // The fork's RSS includes native allocations, which Vitest's heap report
       // misses. IPC preserves order with the following testfileFinished.
       if (send && process.connected) {
