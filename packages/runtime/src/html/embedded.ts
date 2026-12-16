@@ -7,7 +7,7 @@ import {
 } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
-import { Window } from "../window/window.js";
+import { constructFrameWindow, Window } from "../window/window.js";
 import { removeNode } from "../dom/node.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
@@ -246,14 +246,15 @@ export class HTMLIFrameElement extends HTMLElement {
     }
     if (!this.#contentWindow) {
       // A missing or empty src navigates to about:blank, not to the base URL `src` reflects.
-      const frame = new Window(
-        this.srcdoc || "",
-        getAttributeOf(this, "src") ? this.src : "about:blank"
+      const parent = this[NODE_DOCUMENT]._associatedWindow;
+      // A frame loads the style sheets the dev server serves, as the page around it does,
+      // including those its srcdoc markup links.
+      const frame = constructFrameWindow(
+        parent?._servedFile ?? null,
+        () => new Window(this.srcdoc || "", getAttributeOf(this, "src") ? this.src : "about:blank")
       );
       // A frame's documents lay out like its parent's.
-      frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
-      // A frame loads the style sheets the dev server serves, as the page around it does.
-      frame._servedFile = this[NODE_DOCUMENT]._associatedWindow?._servedFile ?? null;
+      frame._nativeLayout = parent?._nativeLayout ?? false;
       if (this.#showsInitialAboutBlank()) {
         frame.document._completeInitialAboutBlank();
       }
@@ -333,8 +334,9 @@ export class HTMLIFrameElement extends HTMLElement {
     if (!this.isConnected || this[NODE_DOCUMENT].defaultView === null) {
       return;
     }
-    const frame = new Window("", url);
-    frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
+    const parent = this[NODE_DOCUMENT]._associatedWindow;
+    const frame = constructFrameWindow(parent?._servedFile ?? null, () => new Window("", url));
+    frame._nativeLayout = parent?._nativeLayout ?? false;
     if (!this.#windowFocused) {
       unfocusedDocuments.add(frame.document);
     }

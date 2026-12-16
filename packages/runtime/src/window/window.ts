@@ -1139,7 +1139,9 @@ export class Window extends EventTarget {
     this._nativeLayout = options.layout;
     this.#nodeTimers = options.timers === "node";
     this._loadsImages = options.images;
-    this._servedFile = options.servedFile && sameOriginResolver(options.servedFile, options.url);
+    this._servedFile =
+      frameServedFile ??
+      (options.servedFile && sameOriginResolver(options.servedFile, options.url));
     if (options.uncaughtErrors === "host") {
       reportUncaughtErrorsToHost(this);
     }
@@ -2722,6 +2724,24 @@ defineEventHandlerAttributes(Window.prototype, [
   "webkittransitionend",
   "wheel"
 ]);
+
+// The resolver a frame's window takes from its parent's (constructFrameWindow).
+let frameServedFile: ServedFileResolver | null = null;
+
+/**
+ * Runs `create` with `servedFile` as the resolver of the windows it constructs. A frame's
+ * window parses its srcdoc markup in the constructor, so a `<link>` in that markup needs the
+ * parent's resolver before the constructor returns.
+ */
+export function constructFrameWindow<T>(servedFile: ServedFileResolver | null, create: () => T): T {
+  const previous = frameServedFile;
+  frameServedFile = servedFile;
+  try {
+    return create();
+  } finally {
+    frameServedFile = previous;
+  }
+}
 
 /**
  * The served-file resolver for URLs on the origin of the window's initial URL, the dev server's.

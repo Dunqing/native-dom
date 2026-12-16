@@ -68,7 +68,7 @@ export const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading")
  * The internal resolver from a URL on the document's origin to the file a dev server serves
  * for it, or null. @native-dom/vitest's browser mode passes one built from Vite's root,
  * public directory and `server.fs.allow`, so `<link>` and `@import` load style sheets Vite
- * would serve (docs/design/resources.md, "Files a dev server serves").
+ * would serve (docs/design/resources.md, "Files Vite serves").
  */
 export const servedFileOption = Symbol.for("@native-dom/runtime.servedFile");
 
