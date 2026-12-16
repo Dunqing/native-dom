@@ -1,0 +1,21 @@
+{
+  "task": "t828",
+  "attempt": 1,
+  "status": "landed",
+  "reviewed": "b9f0098 (t827)",
+  "sha": "fd8b9a8",
+  "verdict": "t827's fix is correct and does what it claims. One important edge case from /code-review medium was fixed and landed (see sha). Nothing else remains to fix.",
+  "reproduction": "Release binding, Node 26.15.0, monitor-native-dom harness (bench:real --extended --suite=antd --env=ND_COMPARE_POOL=realm, the 11 files as --runner-arg). Pre-fix daf4918: 11 of 11 files failed at load with 'TypeError: (0 , _generate.default) is not a function', no tests collected. Fix b9f0098: 178 passed of 181, exit 0 (181 = 2008 - 1827).",
+  "full_suites": "On b9f0098 (release binding, Node 26.15.0, no --skip-tests file, so 2011 rather than the benchmark's 2008): antd realmPool 1980 passed of 2011, exit 0; antd project pool 1980 of 2011, exit 0. The two pools collect the same tests. vueuse realmPool 925 passed of 932, exit 0. No NATIVE_DOM_REALM_LEAK or NATIVE_DOM_REALM_LEFTOVER warning in the antd realm run.",
+  "review": "/code-review medium on b9f0098 found 1 important issue. An ES module whose \"module.exports\" export is its own namespace got the __esModule facade, but Node returns that value as is: the wrapper detected the export by comparing identities (module.namespace !== exports), which can't tell this case from a module with no such export. Fixed by testing '\"module.exports\" in module.namespace', with a self.js case added to the regression test. That case fails without the change and passes with it on realmPool and vmThreads (Node 26).",
+  "new_bug_checks": "State between realms: Vitest creates the executor and the context per file (vm chunk runVmTests), so the per-executor wrap, its WeakMap of facades and the captured context belong to one realm. The worker keeps only a WeakSet of executors. The facade's namespace is read through installRealmNamespaces' getter, so it is created in the realm and not in the worker's context (the t557 retention path). Reset cost: one queued microtask per file, and per require(esm) a namespace check and two own-property checks, plus Vitest cache lookups and one SourceTextModule per default-exporting module per realm. Not timed: correctness-only fix, no speed claim. Leak detector (t822): nothing new holds a realm from the worker, and the antd realm run printed no leak or leftover warnings.",
+  "brief_verification": "t827 met its brief: all 11 files pass, antd's realmPool collects the same tests as the project pool, a second realmPool suite ran (tanstack-react-query at e4ce912; this review adds vueuse on b9f0098), the full gate ran, /code-review ran and its findings were fixed, and the decision is in realm-mode.md. Comments and doc text are plain and give reasons. No optimization was claimed, so no measurement comment is needed.",
+  "gate": "Full AGENTS.md gate (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on 68a2e4d (on b9f0098), and again on fd8b9a8 after the rebase onto f505817, which changes packages/vitest/src/node/environment.ts, the environment the regression test loads. The require(esm) test also passed on Node 26 on fd8b9a8 (the gate's Node 22 skips it).",
+  "findings": [],
+  "rejected": [],
+  "nits": [],
+  "proposed_tasks": [],
+  "gotchas": [
+    "The gate runs on Node 22, where the require(esm) regression test is skipped (it needs Node 24.9). Run it on Node 24.9+ yourself: . /opt/nvm/nvm.sh && nvm use 26, then in packages/vitest: pnpm exec vp test run src/node/realm.test.ts -t facade."
+  ]
+}
