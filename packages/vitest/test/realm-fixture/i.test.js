@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { meta } from "./i-source.js";
@@ -36,6 +37,17 @@ it("matches the worker's errors with the realm's Error constructors", async () =
   expect(new TypeError()).not.toBeInstanceOf(RangeError);
   expect({}).not.toBeInstanceOf(Error);
   expect(Object.create(Error.prototype)).toBeInstanceOf(Error);
+});
+
+it("passes the realm's errors to Node APIs that check instanceof Error", async () => {
+  class FileError extends Error {}
+  const warning = new FileError("from the realm");
+  const warned = new Promise((resolve) => process.once("warning", resolve));
+  process.emitWarning(warning);
+  expect(await warned).toBe(warning);
+  const thrown = catching(() => new EventEmitter().emit("error", warning));
+  expect(thrown).toBe(warning);
+  expect(catching(() => process.emitWarning({}))).toHaveProperty("code", "ERR_INVALID_ARG_TYPE");
 });
 
 it("clones a Request as the window's Request", () => {

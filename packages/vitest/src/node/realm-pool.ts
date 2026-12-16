@@ -185,7 +185,7 @@ export function implicitWorkerLimit(): number {
 }
 
 type ProvidedConfig = TestProject["config"] & {
-  providedOptions?: { isolate?: boolean; maxWorkers?: boolean };
+  providedOptions?: { isolate?: boolean; maxWorkers?: boolean; pool?: boolean };
 };
 
 // Vitest's count when nothing sets one, as Vitest 5.0.0-5.0.3 compute it in
@@ -236,6 +236,29 @@ function implicitIsolate(project: TestProject): boolean {
 }
 
 /**
+ * Whether Vitest chose this project's pool, not the user, as implicitIsolate()
+ * reads isolate. An inline project's realmPool() doesn't count as setting one:
+ * that project runs in realm mode either way. Reads the resolved config's
+ * providedOptions, which isn't public (Vitest 5.1.2 records the pool there):
+ * without it, the pool counts as the user's.
+ */
+export function implicitPool(project: TestProject): boolean {
+  const provided = (project.config as ProvidedConfig).providedOptions?.pool;
+  if (provided === undefined) return false;
+  if (!provided) return true;
+  const root = project.vitest.config as ProvidedConfig;
+  return (
+    project.sharedViteServer &&
+    project.vite === project.vitest.vite &&
+    root.providedOptions?.pool === false &&
+    !inlineSets(root.projects, (test) => test.pool != null && poolName(test.pool) !== realmPoolName)
+  );
+}
+
+const poolName = (pool: unknown) =>
+  typeof pool === "string" ? pool : (pool as { name?: unknown } | null)?.name;
+
+/**
  * Whether the user turned this project's isolate off: on the command line, in
  * the root config or in the project's own. A resolved isolate that Vitest
  * filled in isn't the user's, so it doesn't count.
@@ -245,6 +268,7 @@ export function explicitIsolateOff(project: TestProject): boolean {
 }
 
 type InlineTest = {
+  pool?: unknown;
   maxWorkers?: unknown;
   fileParallelism?: unknown;
   isolate?: unknown;

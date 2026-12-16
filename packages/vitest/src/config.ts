@@ -1,11 +1,12 @@
 import { realpathSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
-import type { TestProject } from "vitest/node";
+import type { TestProject, TestSpecification, Vitest } from "vitest/node";
 import {
   configureRealmPool,
   explicitIsolateOff,
+  implicitPool,
   realmPool,
   realmPoolName
 } from "./node/realm-pool.js";
@@ -59,8 +60,11 @@ export function nativeDom(): Plugin {
       // Every project's pool first: configureRealmPool() limits workers only when every project
       // in a sequence group is a realmPool() one, and hooks run project by project.
       for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
-      if ((project.config.pool as string) !== realmPoolName) return;
-      if (explicitIsolateOff(project)) warnOnce("realm", realmIsolateWarning);
+      if ((project.config.pool as string) !== realmPoolName) {
+        if (docblockOnly(project)) watchDocblocks(vitest, project);
+        return;
+      }
+      if (explicitIsolateOff(project)) warnOnce("realm", realmIsolateWarning, isolateCode);
       configureRealmPool(project);
     },
     config(config) {
@@ -124,7 +128,7 @@ function leaveDefaultPool(project: TestProject): boolean {
   config.pool = "forks";
   config.poolRunner = undefined;
   // Files now share a window: without the reset, one file's DOM reaches the next.
-  if (!config.setupFiles.some(isReset)) warnOnce("reset", resetWarning);
+  if (!config.setupFiles.some(isReset)) warnOnce("reset", resetWarning, isolateCode);
   return true;
 }
 
@@ -142,11 +146,84 @@ const realmIsolateWarning =
 const resetWarning =
   'With `isolate: false` and no pool, nativeDom() leaves Vitest\'s "forks" pool, where files in a worker share one window. List "@native-dom/vitest/reset" first in `setupFiles` to empty the document between files.';
 
+const isolateCode = "NATIVE_DOM_REALM_ISOLATE";
+
+/**
+ * Whether files of this project can select native-dom only by docblock: the
+ * project's environment isn't native-dom's and Vitest chose its pool. The
+ * plugin picks realmPool() from the project's environment in its config hook,
+ * before any file is read, so such files run on Vitest's pool. It warns
+ * instead of choosing realmPool() for the project: realmPool() starts a fresh
+ * fork for each node file, and in such a project most files are node files.
+ * See docs/design/realm-mode.md "Environment by docblock".
+ */
+function docblockOnly(project: TestProject): boolean {
+  const { browser, environment } = project.config;
+  return !browser.enabled && !nativeDomEnvironments.has(environment) && implicitPool(project);
+}
+
+type DocblockSpecification = TestSpecification & {
+  _docblock?: { environment?: { name?: string } };
+};
+
+const docblockProjects = new WeakMap<Vitest, Set<TestProject>>();
+const docblockListed = 10;
+
+/**
+ * Warns once, at the end of a run, when files of a docblockOnly() project
+ * selected native-dom. Vitest creates its reporters after configureVitest, so
+ * the reporter goes in the resolved `reporters` list. It reads the environment
+ * Vitest resolved for each file (the specification's `_docblock`, which isn't
+ * public): without it, nothing warns.
+ */
+function watchDocblocks(vitest: Vitest, project: TestProject): void {
+  const known = docblockProjects.get(vitest);
+  if (known) return void known.add(project);
+  const projects = new Set([project]);
+  docblockProjects.set(vitest, projects);
+  let specifications: readonly DocblockSpecification[] = [];
+  (vitest.config.reporters as unknown[]).push({
+    onTestRunStart(started: readonly TestSpecification[]) {
+      specifications = started;
+    },
+    onTestRunEnd() {
+      const paths = specifications
+        .filter(({ project, _docblock }) => {
+          const name = _docblock?.environment?.name;
+          return projects.has(project) && name !== undefined && nativeDomEnvironments.has(name);
+        })
+        .map(({ moduleId }) => moduleId);
+      specifications = [];
+      if (paths.length)
+        warnOnce(
+          "docblock",
+          docblockWarning(paths, vitest.config.root),
+          "NATIVE_DOM_REALM_DOCBLOCK"
+        );
+    }
+  });
+}
+
+export function docblockWarning(paths: readonly string[], root: string): string {
+  const count = paths.length === 1 ? "1 test file selects" : `${paths.length} test files select`;
+  const sorted = [...paths].sort();
+  const listed = sorted.slice(0, docblockListed).map((path) => `\n  ${relative(root, path)}`);
+  if (sorted.length > docblockListed) listed.push(`\n  and ${sorted.length - docblockListed} more`);
+  return (
+    `${count} native-dom with a @vitest-environment comment in a project whose environment ` +
+    "isn't native-dom, so they ran on Vitest's default pool, not in realm mode: nativeDom() " +
+    "chooses realmPool() from the project's environment. For realm mode, give these files a " +
+    'project with `environment: "native-dom"` (realmPool() starts a fresh fork for each node ' +
+    "file, so keep node files in another project), or set the project's `pool`, which also " +
+    `silences this warning:${listed.join("")}`
+  );
+}
+
 const warned = new Set<string>();
 
 // Once per process: each project's configureVitest hook can get here.
-function warnOnce(key: string, message: string): void {
+function warnOnce(key: string, message: string, code: string): void {
   if (warned.has(key)) return;
   warned.add(key);
-  process.emitWarning(message, { code: "NATIVE_DOM_REALM_ISOLATE" });
+  process.emitWarning(message, { code });
 }

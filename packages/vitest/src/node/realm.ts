@@ -648,6 +648,43 @@ function installRealmErrors(context: Context): void {
     errorNames.map((name) => [name, (globalThis as Record<string, unknown>)[name]])
   );
   (errorsScript.runInContext(context) as (hosts: unknown) => void)(hostErrors);
+  const realm = contextGlobal(context) as unknown as Record<string, unknown>;
+  for (const name of errorNames) {
+    const own = realm[name];
+    const host = hostErrors[name];
+    if (typeof own === "function" && typeof host === "function" && own !== host)
+      hostPrototypeOf.set(own.prototype as object, host.prototype as object);
+  }
+  installHostErrors();
+}
+
+// The other direction: the realm's errors pass the worker's `instanceof Error`, as they do on
+// threads, where there is one realm. Node's APIs check it: `process.emitWarning` rejects any
+// other object (ERR_INVALID_ARG_TYPE; eventemitter2 passes it its own Error), and an
+// EventEmitter's unhandled "error" wraps one in ERR_UNHANDLED_ERROR. Keyed by the realm's
+// prototypes, weakly, so a finished realm stays collectable; a value's first mapped prototype
+// decides, so a realm class extending the realm's Error passes the worker's `instanceof Error`.
+const hostPrototypeOf = new WeakMap<object, object>();
+let hostErrorsInstalled = false;
+
+function installHostErrors(): void {
+  if (hostErrorsInstalled) return;
+  hostErrorsInstalled = true;
+  const ordinary = Function.prototype[Symbol.hasInstance];
+  const hasInstance = {
+    [Symbol.hasInstance](this: { prototype: unknown }, value: unknown): boolean {
+      if (ordinary.call(this, value)) return true;
+      if (value === null || (typeof value !== "object" && typeof value !== "function"))
+        return false;
+      for (let proto = Object.getPrototypeOf(value); proto !== null;) {
+        const host = hostPrototypeOf.get(proto);
+        if (host !== undefined) return host === this.prototype || ordinary.call(this, host);
+        proto = Object.getPrototypeOf(proto);
+      }
+      return false;
+    }
+  }[Symbol.hasInstance];
+  Object.defineProperty(Error, Symbol.hasInstance, { configurable: true, value: hasInstance });
 }
 
 export const contextGlobal = (context: Context) =>

@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { createVitest } from "vitest/node";
@@ -184,6 +186,55 @@ describe("nativeDom plugin", () => {
       expect(results[0]!.off![0]).toBe("forks");
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  test("warns once when files select native-dom only by a docblock", async () => {
+    const root = mkdtempSync(
+      join(fileURLToPath(new URL("../test/", import.meta.url)), "docblock-")
+    );
+    // A stand-in environment: the warning depends on the name Vitest resolves, not on a window.
+    const environment = join(root, "node_modules", "vitest-environment-native-dom");
+    mkdirSync(environment, { recursive: true });
+    writeFileSync(join(environment, "package.json"), '{"type":"module","main":"index.js"}');
+    writeFileSync(
+      join(environment, "index.js"),
+      'export default { name: "native-dom", viteEnvironment: "ssr", setup: () => ({ teardown() {} }) };'
+    );
+    const body = 'import { test } from "vitest"; test("t", () => {});';
+    // Split, or Vitest would read this file's own docblock as native-dom.
+    writeFileSync(join(root, "dom.test.js"), `// @vitest-${"environment"} native-dom\n${body}`);
+    writeFileSync(join(root, "node.test.js"), body);
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    const run = async (test: object) => {
+      const vitest = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [] },
+        { plugins: [nativeDom()], test }
+      );
+      try {
+        await vitest.start();
+        return vitest.projects.map(({ config }) => config.pool);
+      } finally {
+        await vitest.close();
+      }
+    };
+    try {
+      // A pool the user sets stays without a warning.
+      expect(await run({ pool: "threads" })).toEqual(["threads"]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(await run({})).toEqual(["forks"]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_DOCBLOCK" });
+      expect(warn.mock.calls[0]![0]).toMatch(
+        /^1 test file selects native-dom .*:\n {2}dom\.test\.js$/s
+      );
+      // Once per process.
+      await run({});
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
