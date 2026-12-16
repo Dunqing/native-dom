@@ -234,6 +234,15 @@ function implicitIsolate(project: TestProject): boolean {
   );
 }
 
+/**
+ * Whether the user turned this project's isolate off: on the command line, in
+ * the root config or in the project's own. A resolved isolate that Vitest
+ * filled in isn't the user's, so it doesn't count.
+ */
+export function explicitIsolateOff(project: TestProject): boolean {
+  return project.config.isolate === false && !implicitIsolate(project);
+}
+
 type InlineTest = {
   maxWorkers?: unknown;
   fileParallelism?: unknown;

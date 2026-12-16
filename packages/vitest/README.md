@@ -60,6 +60,8 @@ See [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/di
 
 With `pool: "forks"` or `"threads"`, `isolate: false` lets files in the same worker share modules and a window. The reset below is for these pools. With [`realmPool()`](#managed-forks), `isolate: false` reuses the process but each DOM file gets a fresh JavaScript context, modules and window. You don't need the reset there.
 
+If a project sets `isolate: false` and no pool, `nativeDom()` leaves Vitest's default pool, `forks`, in place of `realmPool()`, so add the reset; it warns once if you haven't. On three suites, `realmPool()` took 1.09-1.88x the wall time of `forks` with `isolate: false` ([`isolate: false`](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#isolate-false)). If you choose `realmPool()` and `isolate: false` yourself, the plugin keeps it and warns once (`NATIVE_DOM_REALM_ISOLATE`).
+
 Before sharing a window, check that the same tests pass with and without isolation over several runs. Of the suites native-dom measures, only Vuetify's browser-mode suite did, with `pool: "threads"` and the reset. List `@native-dom/vitest/reset` first, so it runs after your setup files' `afterAll` hooks:
 
 ```ts

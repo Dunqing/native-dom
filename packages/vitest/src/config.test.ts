@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createVitest } from "vitest/node";
 import { nativeDom, realmPool } from "./config.js";
 import { implicitWorkerLimit } from "./node/realm-pool.js";
@@ -95,6 +95,95 @@ describe("nativeDom plugin", () => {
       } finally {
         await run.close();
       }
+    }
+  });
+
+  test("leaves Vitest's pool to projects whose user turned isolate off", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    const poolsOf = async (cli: object, test: object) => {
+      const run = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [], ...cli },
+        { plugins: [nativeDom()], test: { environment: "native-dom", ...test } }
+      );
+      try {
+        return run.projects.map(({ config }) => [config.name, config.pool, config.isolate]);
+      } finally {
+        await run.close();
+      }
+    };
+    const reset = fileURLToPath(new URL("./reset.ts", import.meta.url));
+    try {
+      const realm = realmPool().name;
+      expect(await poolsOf({ isolate: false }, { setupFiles: [reset] })).toEqual([
+        ["", "forks", false]
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+      // Without the reset, files would share a window: one warning.
+      expect(await poolsOf({ isolate: false }, {})).toEqual([["", "forks", false]]);
+      expect(await poolsOf({}, { isolate: false })).toEqual([["", "forks", false]]);
+      // Vitest's filled-in isolate: true isn't the user's choice.
+      expect(await poolsOf({}, {})).toEqual([["", realm, false]]);
+      expect(
+        await poolsOf(
+          {},
+          {
+            projects: [
+              { extends: true, test: { name: "off", isolate: false } },
+              { extends: true, test: { name: "on" } }
+            ]
+          }
+        )
+      ).toEqual([
+        ["off", "forks", false],
+        ["on", realm, true]
+      ]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain("@native-dom/vitest/reset");
+      // An explicit realmPool() stays, with one warning.
+      expect(await poolsOf({ isolate: false }, { pool: realmPool() })).toEqual([
+        ["", realm, false]
+      ]);
+      await poolsOf({ isolate: false }, { pool: realmPool() });
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(warn.mock.calls[1]![0]).toContain('pool: "forks"');
+      expect(warn.mock.calls[1]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_ISOLATE" });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("decides every project's pool before limiting realmPool() workers", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const projects = [
+        { extends: true, test: { name: "on" } },
+        { extends: true, test: { name: "off", isolate: false } }
+      ];
+      const results = [];
+      for (const order of [projects, [...projects].reverse()]) {
+        const run = await createVitest(
+          "test",
+          { root, config: false, watch: false, reporters: [] },
+          { plugins: [nativeDom()], test: { environment: "native-dom", projects: order } }
+        );
+        try {
+          const counts = Object.fromEntries(
+            run.projects.map(({ config }) => [config.name, [config.pool, config.maxWorkers]])
+          );
+          results.push(counts);
+        } finally {
+          await run.close();
+        }
+      }
+      // The same counts in either order. Before, "on" first limited both projects and "off"
+      // first limited neither (equal only where implicitWorkerLimit() is Vitest's own count).
+      expect(results[0]).toEqual(results[1]);
+      expect(results[0]!.off![0]).toBe("forks");
+    } finally {
+      warn.mockRestore();
     }
   });
 });
