@@ -1199,6 +1199,7 @@ for (const collection of [DOMStringList, MimeTypeArray, Plugin, PluginArray]) {
 
 interface NavigatorState {
   readonly userAgent: string;
+  readonly maxTouchPoints: () => number;
   readonly permissions: Permissions;
   readonly clipboard: Clipboard;
   readonly mimeTypes: MimeTypeArray;
@@ -1243,12 +1244,18 @@ export class Navigator {
   readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
 
   constructor(
-    init: { userAgent?: string; sendBeacon?: (url: string, data?: BodyInit | null) => boolean } = {}
+    init: {
+      userAgent?: string;
+      sendBeacon?: (url: string, data?: BodyInit | null) => boolean;
+      /** The window's touch points (browser mode's touch emulation), 0 without. */
+      maxTouchPoints?: () => number;
+    } = {}
   ) {
     const permissions = new Permissions();
     const clipboard = new Clipboard(permissions);
     this.#state = {
       userAgent: init.userAgent ?? navigatorProfile.userAgent,
+      maxTouchPoints: init.maxTouchPoints ?? (() => 0),
       permissions,
       clipboard,
       mimeTypes: new MimeTypeArray(),
@@ -1337,7 +1344,9 @@ Object.defineProperties(Navigator.prototype, {
   // A new array per read.
   languages: navigatorAttribute("languages", () => ["en-US", "en"]),
   locks: navigatorAttribute("locks", null),
-  maxTouchPoints: navigatorAttribute("maxTouchPoints", () => 0),
+  maxTouchPoints: navigatorAttribute("maxTouchPoints", (navigator) =>
+    navigatorState(navigator).maxTouchPoints()
+  ),
   mimeTypes: navigatorAttribute("mimeTypes", (navigator) => navigatorState(navigator).mimeTypes),
   onLine: navigatorAttribute("onLine", () => true),
   permissions: navigatorAttribute(

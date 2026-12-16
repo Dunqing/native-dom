@@ -241,6 +241,98 @@ test("HeapProfiler.collectGarbage collects, and other methods throw", async () =
   expect(session.off("Page.loadEventFired", listener)).toBe(session);
 });
 
+test("Emulation.setEmulatedMedia sets the media type and features", async () => {
+  // Chromium 158 headless, through Playwright's CDP session.
+  document.body.innerHTML = `<style>p{color:red}
+    @media (prefers-color-scheme: dark){p{color:blue}}</style>
+    <style media="print">p{font-size:30px}</style><p>x</p>`;
+  const p = document.querySelector("p")!;
+  const matches = (query: string) => matchMedia(query).matches;
+  const changes: boolean[] = [];
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  dark.onchange = (event) => changes.push(event.matches);
+  await expect(
+    send("Emulation.setEmulatedMedia", {
+      media: "PRINT",
+      features: [
+        { name: "prefers-color-scheme", value: "dark" },
+        { name: "prefers-reduced-motion", value: "reduce" },
+        { name: "forced-colors", value: "active" }
+      ]
+    })
+  ).resolves.toEqual({});
+  expect(changes).toEqual([true]);
+  expect(getComputedStyle(p).color).toBe("rgb(0, 0, 255)");
+  expect(getComputedStyle(p).fontSize).toBe("30px");
+  expect([
+    matches("print"),
+    matches("screen"),
+    matches("(prefers-reduced-motion: reduce)")
+  ]).toEqual([true, false, true]);
+  expect(matches("(forced-colors: active)")).toBe(true);
+  // Leaving `features` out resets them, except forced-colors.
+  await send("Emulation.setEmulatedMedia", { media: "" });
+  expect(changes).toEqual([true, false]);
+  expect(getComputedStyle(p).color).toBe("rgb(255, 0, 0)");
+  expect(getComputedStyle(p).fontSize).toBe("16px");
+  expect([matches("print"), matches("(prefers-reduced-motion: reduce)")]).toEqual([false, false]);
+  expect(matches("(forced-colors: active)")).toBe(true);
+  // A value the feature lacks, or a name in another case, sets nothing; the last entry wins.
+  await send("Emulation.setEmulatedMedia", {
+    features: [
+      { name: "prefers-color-scheme", value: "dark" },
+      { name: "prefers-color-scheme", value: "purple" },
+      { name: "PREFERS-REDUCED-MOTION", value: "reduce" }
+    ]
+  });
+  expect([
+    matches("(prefers-color-scheme: dark)"),
+    matches("(prefers-reduced-motion: reduce)"),
+    matches("(forced-colors: active)")
+  ]).toEqual([false, false, false]);
+  await expect(send("Emulation.setEmulatedMedia", { media: 5 })).rejects.toThrow(
+    "Protocol error (Emulation.setEmulatedMedia): Invalid parameters"
+  );
+  await expect(
+    send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme" }] })
+  ).rejects.toThrow("Invalid parameters");
+  await send("Emulation.setEmulatedMedia", {});
+});
+
+test("Emulation.setTouchEmulationEnabled sets the pointer and maxTouchPoints", async () => {
+  // Chromium 158 headless, through Playwright's CDP session.
+  const device = () =>
+    ["(pointer: fine)", "(pointer: coarse)", "(any-pointer: coarse)", "(hover: hover)"]
+      .map((query) => matchMedia(query).matches)
+      .concat(navigator.maxTouchPoints as never);
+  document.body.innerHTML = `<style>p{color:red}
+    @media (hover: none) and (any-pointer: coarse){p{color:blue}}</style><p>x</p>`;
+  const color = () => getComputedStyle(document.querySelector("p")!).color;
+  const changes: boolean[] = [];
+  matchMedia("(hover: none)").addEventListener("change", (event) => changes.push(event.matches));
+  expect(device()).toEqual([true, false, false, true, 0]);
+  expect(color()).toBe("rgb(255, 0, 0)");
+  await expect(send("Emulation.setTouchEmulationEnabled", { enabled: true })).resolves.toEqual({});
+  expect(device()).toEqual([false, true, true, false, 1]);
+  expect(changes).toEqual([true]);
+  expect(color()).toBe("rgb(0, 0, 255)");
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  expect(navigator.maxTouchPoints).toBe(5);
+  // Chromium decides touch event support when the page loads.
+  expect("ontouchstart" in window).toBe(false);
+  await expect(
+    send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 17 })
+  ).rejects.toThrow("Touch points must be between 1 and 16");
+  await expect(send("Emulation.setTouchEmulationEnabled", {})).rejects.toThrow(
+    "Invalid parameters"
+  );
+  // Turned off, the headless shell reports no pointer at all.
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  expect(device()).toEqual([false, false, false, false, 0]);
+  expect(changes).toEqual([true]);
+  expect(color()).toBe("rgb(255, 0, 0)");
+});
+
 test("dragAndDrop presses on the source and releases on the target", async () => {
   document.body.innerHTML = markup;
   const log = record();

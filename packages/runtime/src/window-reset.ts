@@ -6,6 +6,7 @@ import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
 import { invalidateHashChanges, setLocationHref } from "./platform/platform.js";
+import { setDeviceEmulation } from "./layout/rendering.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
 export interface WindowPendingTasks {
@@ -70,12 +71,17 @@ export function resetWindow(window: Window): WindowPendingTasks {
   window.name = "";
   window.localStorage.clear();
   window.sessionStorage.clear();
+  // Browser mode's CDP emulation belongs to the last file, as a new window has none.
+  const api = happyDOMApiOf(window)!;
+  if (api.emulation !== null) {
+    setDeviceEmulation(window, null);
+  }
   if (
     window._viewportWidth !== initial.width ||
     window._viewportHeight !== initial.height ||
     window.devicePixelRatio !== 1
   ) {
-    happyDOMApiOf(window)!.setViewport({
+    api.setViewport({
       width: initial.width,
       height: initial.height,
       devicePixelRatio: 1

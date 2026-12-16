@@ -125,7 +125,11 @@ import {
   pointerHover,
   spaceActivates
 } from "../events/active-state.js";
-import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
+import {
+  MediaQueryList,
+  MediaQueryListEvent,
+  reportMediaQueryChanges
+} from "../events/media-query-list.js";
 import { pointerCaptureChange, type PointerCaptureChange } from "../events/pointer-capture.js";
 import { VisualViewport } from "../layout/visual-viewport.js";
 import {
@@ -176,6 +180,7 @@ import {
 } from "../editing/editing.js";
 import { CommandEvent, lightDismiss, noteUserActivation, ToggleEvent } from "../top-layer.js";
 import {
+  EMULATE_DEVICE_SYMBOL,
   HAPPY_DOM_API,
   USER_EVENT_SYMBOL,
   USER_INPUT_SYMBOL,
@@ -213,6 +218,7 @@ import {
   updateFrameStyle,
   syncStyloMediaSettings,
   mediaDeviceOf,
+  setDeviceEmulation,
   styloMediaMatches,
   styloMediaText
 } from "../layout/rendering.js";
@@ -254,6 +260,7 @@ import {
   createFetchFunction,
   createHappyDOMApi,
   createVirtualConsole,
+  type DeviceEmulation,
   type HappyDOMDetachedWindowAPI,
   normalizeWindowOptions,
   type ServedFileResolver,
@@ -1159,7 +1166,8 @@ export class Window extends EventTarget {
         });
         return true;
       },
-      userAgent: options.navigatorUserAgent
+      userAgent: options.navigatorUserAgent,
+      maxTouchPoints: () => this[HAPPY_DOM_API]?.emulation?.maxTouchPoints ?? 0
     });
     this.screen = new Screen(options.width, options.height);
     this.#location = new Location(options.url, this);
@@ -1376,6 +1384,17 @@ export class Window extends EventTarget {
    */
   [USER_EVENT_SYMBOL](target: EventTarget, event: Event): boolean {
     return target.dispatchEvent(trustedEvent(event));
+  }
+
+  /**
+   * The device the browser-mode package's CDP `Emulation` methods emulate, null for none:
+   * media type and preferences for media queries, pointer type, `navigator.maxTouchPoints`.
+   * Restyles with it and fires `change` on the media query lists whose result it changed,
+   * before returning; Chromium fires them in a later rendering update.
+   */
+  [EMULATE_DEVICE_SYMBOL](emulation: DeviceEmulation | null): void {
+    setDeviceEmulation(this, emulation);
+    reportMediaQueryChanges(this);
   }
 
   /**

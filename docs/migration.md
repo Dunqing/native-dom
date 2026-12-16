@@ -346,7 +346,7 @@ These throw `NeedsBrowserError` or can't match Chromium:
 - Pixels: `page.screenshot()`, `toMatchScreenshot()`, WebGL and pixel-exact rendering.
 - Exact font metrics. Layout uses built-in tables of Chromium's Liberation font widths, close but not exact.
 - Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages, service workers.
-- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage`, and commands that drive the browser directly.
+- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent`, `HeapProfiler.collectGarbage`, `Emulation.setEmulatedMedia` and `Emulation.setTouchEmulationEnabled`, and commands that drive the browser directly.
 
 Keep them on [Chromium](#tests-that-stay-on-a-real-browser).
 

@@ -70,6 +70,7 @@ import {
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
 import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
 import { type TypeTable, typeTableGet, typeTableWith } from "../type-table.js";
+import type { DeviceEmulation } from "../window-options.js";
 import {
   afterMicrotaskCheckpoint,
   hostQueueMicrotask,
@@ -221,29 +222,55 @@ export function resolveStyleLength(element: Element, text: string, basis: number
     : null;
 }
 
+/** The bits of `mediaDeviceOf` native-core takes as its device settings. */
+const MEDIA_SETTINGS = 31;
+/** The bit of `mediaDeviceOf` for the `print` media type. */
+export const MEDIA_PRINT = 32;
+
 /**
  * A window's device as its media queries see it, beyond the viewport: the device settings
  * that the media features Stylo's Servo build lacks follow (1 for
  * `prefers-reduced-motion: reduce`, 2 for `prefers-color-scheme: dark`, 4 for
- * `forced-colors: active`, as native-core takes them), plus 8 for the `print` media type.
+ * `forced-colors: active`, 8 for a coarse pointer that can't hover, 16 for no pointer, as
+ * native-core takes them), plus `MEDIA_PRINT` for the `print` media type. Browser mode's
+ * CDP emulation (`DeviceEmulation`) wins over the window's settings.
  */
 export function mediaDeviceOf(view: unknown): number {
-  const device = happyDOMApiOf(view)?.settings?.device as
-    | {
-        prefersReducedMotion?: unknown;
-        prefersColorScheme?: unknown;
-        forcedColors?: unknown;
-        mediaType?: unknown;
-      }
-    | undefined;
+  const api = happyDOMApiOf(view);
+  const device = api?.settings?.device as DeviceSettings | undefined;
   if (!device) {
     return 0;
+  }
+  const emulation = api!.emulation;
+  if (emulation !== null) {
+    return emulatedMediaDevice(device, emulation);
   }
   return (
     (deviceSettingIs(device.prefersReducedMotion, "reduce") ? 1 : 0) |
     (deviceSettingIs(device.prefersColorScheme, "dark") ? 2 : 0) |
     (deviceSettingIs(device.forcedColors, "active") ? 4 : 0) |
-    (deviceSettingIs(device.mediaType, "print") ? 8 : 0)
+    (deviceSettingIs(device.mediaType, "print") ? MEDIA_PRINT : 0)
+  );
+}
+
+interface DeviceSettings {
+  prefersReducedMotion?: unknown;
+  prefersColorScheme?: unknown;
+  forcedColors?: unknown;
+  mediaType?: unknown;
+}
+
+// Kept out of mediaDeviceOf, which runs on every style flush, so windows without
+// emulation read one more field and no more.
+function emulatedMediaDevice(device: DeviceSettings, emulation: DeviceEmulation): number {
+  return (
+    (deviceSettingIs(emulation.prefersReducedMotion || device.prefersReducedMotion, "reduce")
+      ? 1
+      : 0) |
+    (deviceSettingIs(emulation.prefersColorScheme || device.prefersColorScheme, "dark") ? 2 : 0) |
+    (deviceSettingIs(emulation.forcedColors || device.forcedColors, "active") ? 4 : 0) |
+    (emulation.pointer === "coarse" ? 8 : emulation.pointer === "none" ? 16 : 0) |
+    (deviceSettingIs(emulation.mediaType || device.mediaType, "print") ? MEDIA_PRINT : 0)
   );
 }
 
@@ -265,7 +292,13 @@ export function styloMediaMatches(
   height: number,
   device: number
 ): boolean {
-  return nativeCore.styloMediaMatches(text, width, height, (device & 8) !== 0, device & 7);
+  return nativeCore.styloMediaMatches(
+    text,
+    width,
+    height,
+    (device & MEDIA_PRINT) !== 0,
+    device & MEDIA_SETTINGS
+  );
 }
 
 /** A media query list's text as Chromium serializes it. */
@@ -280,13 +313,31 @@ let styloMediaSettings = 0;
  *  it parses a stylesheet, so the settings apply to the stylesheets parsed after they
  *  change. */
 export function syncStyloMediaSettings(view: unknown): void {
-  const settings = mediaDeviceOf(view) & 7;
+  const settings = mediaDeviceOf(view) & MEDIA_SETTINGS;
   if (settings !== styloMediaSettings) {
     styloMediaSettings = settings;
     nativeCore.styloSetMediaSettings(settings);
     // Sheets parsed before take them when pushed again (styloBindingFor).
     setSheetsParseMediaSettings(settings);
     // Styles computed before, cached by the CSS version, are stale.
+    bumpCssMutationVersion();
+  }
+}
+
+/**
+ * Replaces a window's device emulation (browser mode's `cdp()`) and restyles with it: the
+ * settings as `syncStyloMediaSettings` takes them, and a media type change, which the
+ * sheet caches don't key on (`<style media=print>`), by moving the CSS version.
+ */
+export function setDeviceEmulation(view: unknown, emulation: DeviceEmulation | null): void {
+  const api = happyDOMApiOf(view);
+  if (!api) {
+    return;
+  }
+  const before = mediaDeviceOf(view);
+  api.emulation = emulation;
+  syncStyloMediaSettings(view);
+  if (((before ^ mediaDeviceOf(view)) & MEDIA_PRINT) !== 0) {
     bumpCssMutationVersion();
   }
 }
@@ -1306,7 +1357,7 @@ function documentSheetCaps(element: Element): number {
         ? null
         : (docWithWindow._associatedWindow ?? null);
       if (
-        (mediaDeviceOf(view) & 7) === known.mediaSettings &&
+        (mediaDeviceOf(view) & MEDIA_SETTINGS) === known.mediaSettings &&
         sameNumber(known.width, Math.round(view?._viewportWidth ?? 1024)) &&
         sameNumber(known.height, Math.round(view?._viewportHeight ?? 768))
       ) {
@@ -1511,7 +1562,7 @@ export function sheetlessComputedValue(element: Element, property: string): stri
   }
   if (property === "pointer-events") {
     const document = element.ownerDocument;
-    if (!document || (mediaDeviceOf(document.defaultView) & 8) !== 0) {
+    if (!document || (mediaDeviceOf(document.defaultView) & MEDIA_PRINT) !== 0) {
       return null;
     }
     const caps = documentSheetCaps(element);

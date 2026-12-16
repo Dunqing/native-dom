@@ -3,8 +3,10 @@
 // Input.dispatchTouchEvent go through the provider's pointer and touch input
 // (input/pointer.ts, input/touch.ts) at the element hit at the point, with the events
 // trusted, as Chromium dispatches the input CDP injects; HeapProfiler.collectGarbage runs
-// a full garbage collection. The tester has no offset or scaling, so CDP points
-// are the page's client coordinates. Other methods throw NeedsBrowserError,
+// a full garbage collection; Emulation.setEmulatedMedia and
+// Emulation.setTouchEmulationEnabled set the window's device emulation. The tester has
+// no offset or scaling, so CDP points are the page's client coordinates. Other methods
+// throw NeedsBrowserError,
 // and no CDP events are emitted.
 // The methods are in cdp-send.ts, which the first send loads, so workers that never call
 // cdp() don't fetch the touch input.
