@@ -1,7 +1,7 @@
 // Running connected script elements.
 import { childTextContent } from "./form-controls.js";
 import { HTMLCollection } from "../collections.js";
-import { Event } from "../events/event.js";
+import { Event, trustedEvent } from "../events/event.js";
 import type { NodeId } from "../node-id.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 import { asciiLowercase } from "../element-names.js";
@@ -151,10 +151,10 @@ function runConnectedScript(script: HTMLScriptElement, browser = false): void {
   document._setCurrentScript(script.getRootNode() === document ? script : null);
   try {
     window[evaluateScriptSymbol](text);
-    if (!browser) script.dispatchEvent(new Event("load"));
+    if (!browser) script.dispatchEvent(trustedEvent(new Event("load")));
   } catch (error) {
     if (browser) window.reportError(error);
-    else script.dispatchEvent(new Event("error"));
+    else script.dispatchEvent(trustedEvent(new Event("error")));
   } finally {
     document._setCurrentScript(previous);
   }

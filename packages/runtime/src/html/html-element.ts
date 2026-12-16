@@ -1480,7 +1480,7 @@ export class HTMLElement extends Element {
     if (this.localName !== "form") {
       return;
     }
-    const event = new Event("reset", { bubbles: true, cancelable: true });
+    const event = trustedEvent(new Event("reset", { bubbles: true, cancelable: true }));
     if (!this.dispatchEvent(event)) {
       return;
     }
@@ -1700,7 +1700,7 @@ function queueDetailsToggleEvent(details: Element): void {
     details,
     hostSetTimeout(() => {
       detailsToggleTasks.delete(details);
-      details.dispatchEvent(new Event("toggle"));
+      details.dispatchEvent(trustedEvent(new Event("toggle")));
     }, 0)
   );
 }

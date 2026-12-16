@@ -337,7 +337,7 @@ export class HTMLIFrameElement extends HTMLElement {
       unfocusedDocuments.add(frame.document);
     }
     this.#adoptFrame(frame);
-    this.dispatchEvent(new Event("load"));
+    this.dispatchEvent(trustedEvent(new Event("load")));
   }
 
   /**
@@ -380,7 +380,7 @@ export class HTMLIFrameElement extends HTMLElement {
     this.#contentWindow = null;
     const fireLoad = (): void => {
       if (this.isConnected && this.contentWindow) {
-        this.dispatchEvent(new Event("load"));
+        this.dispatchEvent(trustedEvent(new Event("load")));
       }
     };
     if (this.#showsInitialAboutBlank()) {

@@ -1052,7 +1052,7 @@ export function noteSelectionChange(element: HTMLElement, before: string): void 
   pendingSelectionChanges.add(element);
   hostSetTimeout(() => {
     pendingSelectionChanges.delete(element);
-    element.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    element.dispatchEvent(trustedEvent(new Event("selectionchange", { bubbles: true })));
   }, 0);
 }
 

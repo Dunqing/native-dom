@@ -83,7 +83,8 @@ import {
   defineEventHandlerAttributes,
   Event,
   eventTargetDispatchEvent,
-  type EventTarget
+  type EventTarget,
+  trustedEvent
 } from "../events/event.js";
 import { exitPointerLock, queuePointerLockEvent } from "../events/pointer-lock.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
@@ -606,7 +607,7 @@ export class Document extends Node {
         return;
       }
       this.#readyState = "complete";
-      eventTargetDispatchEvent.call(this, new Event("readystatechange"));
+      eventTargetDispatchEvent.call(this, trustedEvent(new Event("readystatechange")));
     }, 0);
   }
 

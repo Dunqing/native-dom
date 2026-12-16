@@ -1,5 +1,5 @@
 import { setAttributeOf } from "./attribute-access.js";
-import { Event } from "./events/event.js";
+import { Event, trustedEvent } from "./events/event.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 import { finiteReflectedDouble } from "./numeric-elements.js";
@@ -111,7 +111,7 @@ export function mediaNumber(value: unknown, property: string): number {
 }
 
 export function mediaEvent(type: string): Event {
-  return new Event(type, { bubbles: false, cancelable: false });
+  return trustedEvent(new Event(type, { bubbles: false, cancelable: false }));
 }
 
 const VALID_TRACK_KINDS = new Set([

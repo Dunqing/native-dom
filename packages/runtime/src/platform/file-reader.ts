@@ -1,5 +1,5 @@
 import { DOMException } from "../errors.js";
-import { type Event, EventTarget } from "../events/event.js";
+import { type Event, EventTarget, trustedEvent } from "../events/event.js";
 import { ProgressEvent } from "../events/ui-events.js";
 import type { Window } from "../index.js";
 
@@ -46,8 +46,8 @@ export class FileReader extends EventTarget {
     this.readyState = FileReader.DONE;
     this.result = null;
     // Chromium's abort events have no length.
-    this.dispatchEvent(new ProgressEvent("abort"));
-    this.dispatchEvent(new ProgressEvent("loadend"));
+    this.dispatchEvent(trustedEvent(new ProgressEvent("abort")));
+    this.dispatchEvent(trustedEvent(new ProgressEvent("loadend")));
   }
 
   readAsText(blob: Blob): void {
@@ -133,7 +133,7 @@ export class FileReader extends EventTarget {
 }
 
 function progressEvent(type: string, loaded: number, total: number): ProgressEvent {
-  return new ProgressEvent(type, { lengthComputable: true, loaded, total });
+  return trustedEvent(new ProgressEvent(type, { lengthComputable: true, loaded, total }));
 }
 
 function assertBlob(value: unknown, method: string): asserts value is Blob {

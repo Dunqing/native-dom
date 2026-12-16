@@ -126,3 +126,22 @@ it("takes the page color scheme from the first valid meta color-scheme", () => {
   document.head.remove();
   expect(color(root)).toBe(light);
 });
+
+it("fires trusted load events at link and style elements (Chromium)", async () => {
+  const window = new Window();
+  const { document } = window;
+  const link = document.createElement("link") as HTMLLinkElement;
+  link.rel = "stylesheet";
+  link.href = "data:text/css,p{}";
+  const linkLoad = new Promise((resolve) =>
+    link.addEventListener("load", (event) => resolve(event.isTrusted))
+  );
+  const style = document.createElement("style");
+  style.textContent = "p {}";
+  const styleLoad = new Promise((resolve) =>
+    style.addEventListener("load", (event) => resolve(event.isTrusted))
+  );
+  document.head.append(link, style);
+  expect(await Promise.all([linkLoad, styleLoad])).toEqual([true, true]);
+  window.close();
+});

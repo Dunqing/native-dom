@@ -1,5 +1,5 @@
 import { DOMException } from "./errors.js";
-import { Event } from "./events/event.js";
+import { Event, trustedEvent } from "./events/event.js";
 import { DOMRect, DOMRectList } from "./layout/geometry.js";
 import { withCustomElementReactions } from "./custom-element-lifecycle.js";
 import { fragmentFromHtml } from "./html-fragment.js";
@@ -649,7 +649,7 @@ function queueSelectionChange(document: Document): void {
     if (document._associatedWindow?.closed) {
       return;
     }
-    document.dispatchEvent(new Event("selectionchange"));
+    document.dispatchEvent(trustedEvent(new Event("selectionchange")));
   }, 0);
 }
 

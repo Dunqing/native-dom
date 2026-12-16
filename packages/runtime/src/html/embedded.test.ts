@@ -377,3 +377,31 @@ it("rechecks a nested frame removed while entering its parent", () => {
   expect(child.document.hasFocus()).toBe(false);
   expect(middle.document.activeElement).toBe(middle.document.body);
 });
+
+it("fires trusted load events at iframes and load and error events at images (Chromium)", async () => {
+  const window = new Window();
+  const { document } = window;
+  const log: unknown[] = [];
+  const blank = document.createElement("iframe");
+  blank.addEventListener("load", (event) => log.push(["blank", event.isTrusted]));
+  document.body.append(blank);
+  const srcdoc = document.createElement("iframe") as HTMLIFrameElement & { srcdoc: string };
+  srcdoc.srcdoc = "<p>hi</p>";
+  const srcdocLoad = new Promise((resolve) =>
+    srcdoc.addEventListener("load", (event) => resolve(["srcdoc", event.isTrusted]))
+  );
+  document.body.append(srcdoc);
+  log.push(await srcdocLoad);
+  const image = document.createElement("img") as HTMLImageElement;
+  const imageError = new Promise((resolve) =>
+    image.addEventListener("error", (event) => resolve(["img", event.isTrusted]))
+  );
+  image.src = "data:image/png;base64,AAAA";
+  log.push(await imageError);
+  expect(log).toEqual([
+    ["blank", true],
+    ["srcdoc", true],
+    ["img", true]
+  ]);
+  window.close();
+});

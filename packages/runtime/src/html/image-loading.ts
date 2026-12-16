@@ -9,7 +9,7 @@
 import { getAttributeOf, hasAttributeOf } from "../attribute-access.js";
 import { resolveElementUrl } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
-import { Event } from "../events/event.js";
+import { Event, trustedEvent } from "../events/event.js";
 import { require } from "../dom/node-helpers.js";
 import { hostQueueMicrotask, hostScheduleTask } from "../window/host-timers.js";
 import { percentDecode } from "./resource-loading.js";
@@ -512,7 +512,7 @@ function queueImageEvent(
       return;
     }
     settleWaiters(request, type === "load");
-    element.dispatchEvent(new Event(type));
+    element.dispatchEvent(trustedEvent(new Event(type)));
   });
 }
 

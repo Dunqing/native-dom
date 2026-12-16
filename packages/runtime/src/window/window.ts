@@ -1961,11 +1961,13 @@ export class Window extends EventTarget {
       );
     }
 
-    const event = new MessageEvent("message", {
-      data,
-      origin: this.location.origin,
-      source: this
-    });
+    const event = trustedEvent(
+      new MessageEvent("message", {
+        data,
+        origin: this.location.origin,
+        source: this
+      })
+    );
     this.setTimeout(() => this.dispatchEvent(event), 0);
   }
 

@@ -25150,12 +25150,7 @@
       "<textarea></textarea> typing"
     ]
   },
-  "html/semantics/forms/resetting-a-form/reset-event.html": {
-    "pass": [],
-    "fail": [
-      "Test aspects of the reset event"
-    ]
-  },
+  "html/semantics/forms/resetting-a-form/reset-event.html": 1,
   "html/semantics/forms/resetting-a-form/reset-form-2.html": 1,
   "html/semantics/forms/resetting-a-form/reset-form-event-realm.html": {
     "pass": [],
@@ -25325,11 +25320,11 @@
       "Innermost button should submit its form",
       "Switching from type=button to type=reset should reset the form",
       "Switching from type=button to type=submit should submit the form",
+      "The reset event must be fired when click a button in reset status",
       "input type=submit inside a button should be prevent button activation",
       "type=button shouldn't trigger submit or reset events"
     ],
     "fail": [
-      "The reset event must be fired when click a button in reset status",
       "The submit event must be fired when click a button in submit status"
     ]
   },

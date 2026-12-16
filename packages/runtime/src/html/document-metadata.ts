@@ -9,7 +9,7 @@ import { fetchPriorityOf, readLinkedStylesheet } from "./resource-loading.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { bumpCssMutationVersion } from "../css/css-namespace.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
-import { defineEventHandlerAttributes, Event } from "../events/event.js";
+import { defineEventHandlerAttributes, Event, trustedEvent } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { happyDOMApiOf, NODE_DOCUMENT, NODE_ID, CREATION_ORDER } from "../internal-symbols.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
@@ -312,7 +312,7 @@ export class HTMLLinkElement extends HTMLElement {
     const event = text !== null || settings?.handleDisabledFileLoadingAsSuccess ? "load" : "error";
     window.setTimeout(() => {
       if (this.#sheetSource === source && this.isConnected) {
-        this.dispatchEvent(new Event(event));
+        this.dispatchEvent(trustedEvent(new Event(event)));
       }
     }, 0);
   }
@@ -460,7 +460,7 @@ export class HTMLStyleElement extends HTMLElement {
     hostScheduleTask(() => {
       this.#loadQueued = false;
       if (!window.closed && this.isConnected && isCssStyleType(getAttributeOf(this, "type"))) {
-        this.dispatchEvent(new Event("load"));
+        this.dispatchEvent(trustedEvent(new Event("load")));
       }
     });
   }

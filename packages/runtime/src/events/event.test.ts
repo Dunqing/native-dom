@@ -1887,3 +1887,50 @@ it("registers once listeners without touching Error hooks or reading options twi
   expect(calls).toEqual(["once", "listener", "second"]);
   window.close();
 });
+
+it("marks the events the runtime fires on its own as trusted (Chromium)", async () => {
+  const window = new Window() as any;
+  const { document } = window;
+  const trusted: Record<string, boolean> = {};
+  const record = (target: any, type: string, name: string) =>
+    new Promise<void>((resolve) =>
+      target.addEventListener(
+        type,
+        (event: NativeEvent) => {
+          trusted[name] = event.isTrusted;
+          resolve();
+        },
+        { once: true }
+      )
+    );
+  const details = document.createElement("details");
+  document.body.append(details);
+  const form = document.createElement("form");
+  document.body.append(form);
+  const reader = new window.FileReader();
+  const audio = document.createElement("audio");
+  const fired = [
+    record(details, "toggle", "details toggle"),
+    record(form, "reset", "form reset"),
+    record(window, "message", "postMessage"),
+    record(document, "selectionchange", "selectionchange"),
+    record(reader, "load", "FileReader load"),
+    record(audio, "play", "media play")
+  ];
+  details.open = true;
+  form.reset();
+  window.postMessage("x", "*");
+  window.getSelection().selectAllChildren(document.body);
+  reader.readAsText(new window.Blob(["a"]));
+  void audio.play().catch(() => {});
+  await Promise.all(fired);
+  expect(trusted).toEqual({
+    "details toggle": true,
+    "form reset": true,
+    postMessage: true,
+    selectionchange: true,
+    "FileReader load": true,
+    "media play": true
+  });
+  window.close();
+});

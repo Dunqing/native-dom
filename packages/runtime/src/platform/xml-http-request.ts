@@ -1,4 +1,4 @@
-import { Event, EventTarget } from "../events/event.js";
+import { Event, EventTarget, trustedEvent } from "../events/event.js";
 import { ProgressEvent } from "../events/ui-events.js";
 import { Blob } from "./file.js";
 import type { Document, Window } from "../index.js";
@@ -318,7 +318,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
 
   #setReadyState(readyState: number): void {
     this.readyState = readyState;
-    this.dispatchEvent(new Event("readystatechange"));
+    this.dispatchEvent(trustedEvent(new Event("readystatechange")));
   }
 
   #dispatchLoadProgress(type: string, response?: Response): void {
@@ -396,11 +396,13 @@ function bodyLength(body: XMLHttpRequestBody): number {
 }
 
 function progressEvent(type: string, loaded: number, total: number): ProgressEvent {
-  return new ProgressEvent(type, {
-    lengthComputable: total > 0,
-    loaded,
-    total: total > 0 ? total : 0
-  });
+  return trustedEvent(
+    new ProgressEvent(type, {
+      lengthComputable: total > 0,
+      loaded,
+      total: total > 0 ? total : 0
+    })
+  );
 }
 
 function fallbackWindow(): XMLHttpRequestWindow {
