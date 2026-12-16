@@ -9,6 +9,7 @@ import {
   textareasChildrenChanged,
   valueLength
 } from "../html-interaction.js";
+import type { CSSStyleSheet } from "../css/cssom.js";
 import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
 import type { HTMLSlotElement } from "../index.js";
@@ -436,6 +437,13 @@ export class ProcessingInstruction extends CharacterData {
     } else {
       this.removeAttribute(key);
     }
+  }
+
+  // LinkStyle, as on Blink's ProcessingInstruction. native-dom loads no xml-stylesheet, so
+  // this is null; Chromium 158 gives null for a PI in an HTML document and for an
+  // xml-stylesheet PI in a DOMParser XML document, which loads none either.
+  get sheet(): CSSStyleSheet | null {
+    return null;
   }
 }
 

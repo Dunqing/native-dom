@@ -3,7 +3,9 @@ use crate::{DocumentStore, NodeId, StoreError};
 use html5ever::driver::{parse_fragment_for_element, ParseOpts};
 use html5ever::tendril::StrTendril;
 use html5ever::tendril::TendrilSink;
-use html5ever::tokenizer::{BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer};
+use html5ever::tokenizer::{
+    BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+};
 use html5ever::tree_builder::{create_element, QuirksMode, TreeBuilder, TreeBuilderOpts, TreeSink};
 use html5ever::{local_name, ns, Attribute, LocalName, Namespace, QualName};
 
@@ -230,7 +232,13 @@ fn parse_options(scripting: bool, quirks: bool) -> ParseOpts {
             },
             ..Default::default()
         },
-        ..Default::default()
+        tokenizer: TokenizerOpts {
+            // Chromium 158 makes a processing instruction from `<?target data?>`
+            // (`HTMLProcessingInstruction`, stable), where the spec and Firefox make a bogus
+            // comment. A patch in vendor/html5ever-0.40.1 adds the tokenizer states.
+            processing_instructions: crate::browser_profile() == crate::BrowserProfile::Chromium,
+            ..Default::default()
+        },
     }
 }
 

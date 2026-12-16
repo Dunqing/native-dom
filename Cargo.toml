@@ -33,3 +33,6 @@ debug-assertions = false
 stylo = { path = "vendor/stylo-0.25.0" }
 # Chromium's `%.6g` number format behind a switch (docs/design/browser-profiles.md).
 dtoa-short = { path = "vendor/dtoa-short-0.3.5" }
+# Chromium's HTML processing instructions behind a tokenizer option
+# (docs/design/html-parser.md#processing-instructions).
+html5ever = { path = "vendor/html5ever-0.40.1" }

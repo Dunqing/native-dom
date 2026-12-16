@@ -972,3 +972,77 @@ fn html_insertion_fragments_are_freed() {
     store.reclaim_detached();
     assert_eq!(store.live_slot_count(), start);
 }
+
+/// Chromium 158 parses `<?target data?>` in HTML as a processing instruction. Each
+/// expected value is `div.innerHTML` after setting it to the input, in Playwright's
+/// Chromium 158.0.8127.88.
+#[test]
+fn parses_processing_instructions_as_chromium_does() {
+    let cases = [
+        ("<?t a='1'?>", "<?t a='1'?>"),
+        ("<?t?>", "<?t ?>"),
+        ("<?t\n?>", "<?t ?>"),
+        ("<?_x?>", "<?_x ?>"),
+        ("<?t-?>", "<?t- ?>"),
+        ("<?t_9?>", "<?t_9 ?>"),
+        ("<?T X?>", "<?T X?>"),
+        ("<?t data>more", "<?t data?>more"),
+        ("<?t a?b?>", "<?t a?b?>"),
+        ("<?t??>", "<?t ??>"),
+        ("<?t a??>", "<?t a??>"),
+        ("<?t ? >?>", "<?t ? ?>?&gt;"),
+        ("<?t a> b ?>", "<?t a?> b ?&gt;"),
+        ("<?t\ta\x0Cb\r\nc?>", "<?t a\x0Cb\nc?>"),
+        ("<?t a\0b?>", "<?t a\u{FFFD}b?>"),
+        ("<?xmlx a?>", "<?xmlx a?>"),
+        ("<?xml-stylesheetx?>", "<?xml-stylesheetx ?>"),
+        // Reserved or invalid targets stay bogus comments.
+        ("<?xml version='1.0'?>", "<!--?xml version='1.0'?-->"),
+        ("<?XML a?>", "<!--?XML a?-->"),
+        ("<?Xml-Stylesheet a?>", "<!--?Xml-Stylesheet a?-->"),
+        ("<?>", "<!--?-->"),
+        ("<??>", "<!--??-->"),
+        ("<?1x y?>", "<!--?1x y?-->"),
+        ("<? t?>", "<!--? t?-->"),
+        ("<?/t?>", "<!--?/t?-->"),
+        ("<?t-a:b c?>", "<!--?t-a:b c?-->"),
+        ("<?t\0a?>", "<!--?t\u{FFFD}a?-->"),
+        // End of file drops the unfinished instruction.
+        ("x<?", "x"),
+        ("x<?t", "x"),
+        ("x<?t a", "x"),
+        ("x<?t a?", "x"),
+        // Placed where a comment would be.
+        (
+            "<table><?t a?><tr>",
+            "<table><?t a?><tbody><tr></tr></tbody></table>",
+        ),
+        ("<table>x<?t a?>", "x<table><?t a?></table>"),
+        ("<svg><?t a?></svg>", "<svg><?t a?></svg>"),
+        ("<select><?t?></select>", "<select><?t ?></select>"),
+        (
+            "<textarea><?t?></textarea>",
+            "<textarea>&lt;?t?&gt;</textarea>",
+        ),
+    ];
+    for (input, expected) in cases {
+        let store = parse_html_fragment(input, "div").unwrap();
+        assert_eq!(
+            serialize_children(&store, store.document_node()).unwrap(),
+            expected,
+            "{input:?}"
+        );
+    }
+
+    // Chromium 158, DOMParser text/html: processing instructions before the doctype go to
+    // the document without switching it to quirks mode.
+    let store = parse_html_document(
+        "<?a?><!doctype html><?b?><html><?c?><head><?d?></head><?e?><body><?f?></body><?g?></html><?h?>",
+    )
+    .unwrap();
+    assert!(!store.quirks_mode);
+    assert_eq!(
+        serialize_children(&store, store.document_node()).unwrap(),
+        "<?a ?><!DOCTYPE html><?b ?><html><?c ?><head><?d ?></head><?e ?><body><?f ?></body><?g ?></html><?h ?>"
+    );
+}

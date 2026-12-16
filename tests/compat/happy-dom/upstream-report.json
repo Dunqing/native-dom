@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-16T12:02:42.383Z",
+  "generatedAt": "2026-12-16T12:30:36.804Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5020,
-    "expectedFail": 443,
+    "pass": 5015,
+    "expectedFail": 448,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -79,8 +79,8 @@
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 91,
-        "expectedFail": 3,
+        "pass": 88,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -261,8 +261,8 @@
       "files": 1,
       "tests": {
         "total": 19,
-        "pass": 18,
-        "expectedFail": 1,
+        "pass": 16,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -396,19 +396,25 @@
         "count": 6
       },
       {
+        "area": "packages/happy-dom/test/html-parser",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 6
+      },
+      {
         "area": "packages/happy-dom/test/dom",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 3
       },
       {
-        "area": "packages/happy-dom/test/html-parser",
+        "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 3
       },
       {
-        "area": "packages/happy-dom/test/selection",
+        "area": "packages/happy-dom/test/xml-serializer",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 3
@@ -441,12 +447,6 @@
         "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "area": "packages/happy-dom/test/xml-serializer",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 1
       }
     ],
@@ -608,6 +608,12 @@
         "count": 4
       },
       {
+        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 4
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -657,6 +663,12 @@
       },
       {
         "file": "packages/happy-dom/test/selection/Selection.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
+        "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 3
@@ -738,18 +750,6 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/tree-walker/TreeWalker.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 1
       }
     ]
   },
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 322.86 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 336.7 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1328,14 +1328,32 @@
       "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 77,
-        "expectedFail": 1,
+        "pass": 74,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 4,
       "failureSamples": [
+        {
+          "fullName": "HTMLParser parse() Parses an entire HTML page.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<!DOCTYPE html><html><head>\\n\\t\\t\\t<t…' to be '<!DOCTYPE html><html><head>\\n\\t\\t\\t<t…' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLParser parse() Parses a page with document type set to \"HTML 4.01\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' to be '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLParser parse() Parses a page with document type set to \"MathML 1.01\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<!DOCTYPE math SYSTEM \"http://www.w3.…' to be '<!DOCTYPE math SYSTEM \"http://www.w3.…' // Object.is equality"
+        },
         {
           "fullName": "HTMLParser parse() Parses malformed attributes.",
           "status": "expected-fail",
@@ -5074,14 +5092,26 @@
       "status": "expected-fail",
       "tests": {
         "total": 19,
-        "pass": 18,
-        "expectedFail": 1,
+        "pass": 16,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 3,
       "failureSamples": [
+        {
+          "fullName": "XMLSerializer serializeToString() Serializes an entire HTML page.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<!DOCTYPE html><html xmlns=\"http://ww…' to be '<!DOCTYPE html><html xmlns=\"http://ww…' // Object.is equality"
+        },
+        {
+          "fullName": "XMLSerializer serializeToString() Serializes a page with document type set to \"HTML 4.01\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' to be '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' // Object.is equality"
+        },
         {
           "fullName": "XMLSerializer serializeToString() Doesn't escape text in <script> and <style> elements for #1564.",
           "status": "expected-fail",
@@ -5938,7 +5968,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 322.86 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 336.7 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5995,6 +6025,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected true to be false // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses an entire HTML page.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<!DOCTYPE html><html><head>\\n\\t\\t\\t<t…' to be '<!DOCTYPE html><html><head>\\n\\t\\t\\t<t…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses a page with document type set to \"HTML 4.01\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' to be '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses a page with document type set to \"MathML 1.01\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<!DOCTYPE math SYSTEM \"http://www.w3.…' to be '<!DOCTYPE math SYSTEM \"http://www.w3.…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/html-parser",
@@ -8627,6 +8681,22 @@
       "status": "expected-fail",
       "category": "runtime-error",
       "message": "Error: Promise returned by `expect(actual).rejects.toThrow()` was not awaited. This assertion is asynchronous and must be awaited; otherwise, it is not guaranteed to complete before the test finishes:"
+    },
+    {
+      "area": "packages/happy-dom/test/xml-serializer",
+      "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
+      "test": "XMLSerializer serializeToString() Serializes an entire HTML page.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<!DOCTYPE html><html xmlns=\"http://ww…' to be '<!DOCTYPE html><html xmlns=\"http://ww…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/xml-serializer",
+      "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
+      "test": "XMLSerializer serializeToString() Serializes a page with document type set to \"HTML 4.01\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' to be '<!DOCTYPE html PUBLIC \"-//W3C//DTD HT…' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/xml-serializer",

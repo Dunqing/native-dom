@@ -7,7 +7,9 @@ const ignoredPaths = [
   "coverage/**",
   "packages/native-core/npm/**",
   "target/**",
-  "tmp/**"
+  "tmp/**",
+  // Vendored crates stay as published, apart from their labeled patches.
+  "vendor/**"
 ];
 
 export default defineConfig({

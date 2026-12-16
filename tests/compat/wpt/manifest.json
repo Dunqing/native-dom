@@ -1593,18 +1593,6 @@
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
     },
     {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-indexOf-1.html",
-      "reason": "1 of 1 subtests fail; first: worker did not finish"
-    },
-    {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-indexOf-2.html",
-      "reason": "1 of 1 subtests fail; first: worker did not finish"
-    },
-    {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-indexOf-3.html",
-      "reason": "1 of 1 subtests fail; first: worker did not finish"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelector-escapes.html",
       "reason": "20 of 68 subtests fail; first: assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null"
     },
@@ -1773,10 +1761,6 @@
       "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selecto…"
     },
     {
-      "file": "dom/nodes/moveBefore/moveBefore-custom-element-registry.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
-    },
-    {
       "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
       "reason": "2 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
     },
@@ -1830,11 +1814,11 @@
     },
     {
       "file": "dom/nodes/processing-instruction-attributes-clone-and-range.html",
-      "reason": "64 of 136 subtests fail. 40 fail the same way in Chromium 158, which lists parsed attributes in its HashMap's order after cloneNode() and appendData() and moves no live range on an attribute change. The other 24 use the html-parser source: the HTML parser creates a comment for <?t ?>, where Chromium 158 creates a ProcessingInstruction."
+      "reason": "40 of 136 subtests fail, the same way in Chromium 158, which lists parsed attributes in its HashMap's order after cloneNode() and appendData() and moves no live range on an attribute change."
     },
     {
       "file": "dom/nodes/processing-instruction-attributes.html",
-      "reason": "346 of 755 subtests fail. 209 fail the same way in Chromium 158: it doesn't validate values, checks names as attribute local names rather than XML Names, lists parsed attributes in its HashMap's order, escapes values as its serializer does and turns tabs and newlines in parsed values into spaces. The other 137 use the html-parser source: the HTML parser creates a comment for <?t ?>, where Chromium 158 creates a ProcessingInstruction."
+      "reason": "209 of 755 subtests fail, the same way in Chromium 158: it doesn't validate values, checks names as attribute local names rather than XML Names, lists parsed attributes in its HashMap's order, escapes values as its serializer does and turns tabs and newlines in parsed values into spaces."
     },
     {
       "file": "dom/nodes/querySelector-empty-id.html",
@@ -3097,10 +3081,6 @@
       "reason": "Builds its cases with document.write() into the page as it loads, which the runner's page setup doesn't replay."
     },
     {
-      "file": "html/syntax/parsing/Document.getElementsByTagName-foreign-01.html",
-      "reason": "getElementsByTagName() matches SVG elements by their lowercase name (altglyph for altGlyph); Chromium matches the qualified name only."
-    },
-    {
       "file": "html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html",
       "reason": "Page lifecycle: defer scripts and DOMContentLoaded don't run in Chromium's task order; the file times out."
     },
@@ -3135,10 +3115,6 @@
     {
       "file": "html/syntax/parsing/unclosed-svg-script.html",
       "reason": "SVG <script> elements run whether or not the parser saw their end tag; Chromium runs only those closed by an end tag or self-closing."
-    },
-    {
-      "file": "html/syntax/serializing-html-fragments/processing-instructions.html",
-      "reason": "The HTML parser creates a comment for <?target ?>; Chromium 158 creates a ProcessingInstruction."
     },
     {
       "file": "html/syntax/serializing-xml-fragments/outerHTML.html",

@@ -3,7 +3,7 @@ use crate::{DocumentStore, NodeData, NodeId, NodeKind, StoreError};
 use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{ns, Attribute, LocalName, Namespace, QualName};
-use std::cell::{Cell, Ref, RefCell, RefMut};
+use std::cell::{Ref, RefCell, RefMut};
 
 /// Chromium's kMaximumHTMLParserDOMTreeDepth: the open elements past which the parser
 /// attaches new elements to their parent's parent.
@@ -33,8 +33,6 @@ pub(super) struct HtmlSink<'store> {
     element_names: RefCell<Vec<Option<(QualName, u32)>>>,
     template_contents: RefCell<Vec<Option<NodeId>>>,
     mathml_annotation_xml_integration_points: RefCell<Vec<bool>>,
-    ignored_nodes: RefCell<Vec<bool>>,
-    has_ignored_nodes: Cell<bool>,
     error: RefCell<Option<StoreError>>,
     /// Whether this is a fragment parse, which sets no parser form owners (Chromium).
     fragment: bool,
@@ -82,8 +80,6 @@ impl<'store> HtmlSink<'store> {
             element_names: RefCell::new(Vec::new()),
             template_contents: RefCell::new(Vec::new()),
             mathml_annotation_xml_integration_points: RefCell::new(Vec::new()),
-            ignored_nodes: RefCell::new(Vec::new()),
-            has_ignored_nodes: Cell::new(false),
             error: RefCell::new(None),
             fragment: false,
             fragment_declarative_shadow_roots: false,
@@ -136,19 +132,6 @@ impl<'store> HtmlSink<'store> {
                 None
             }
         }
-    }
-
-    fn is_ignored(&self, node: NodeId) -> bool {
-        if !self.has_ignored_nodes.get() {
-            return false;
-        }
-        self.slot(node).is_some_and(|slot| {
-            self.ignored_nodes
-                .borrow()
-                .get(slot)
-                .copied()
-                .unwrap_or(false)
-        })
     }
 
     /// The side-table slot of an element this parse created, or None for nodes that
@@ -217,16 +200,8 @@ impl<'store> HtmlSink<'store> {
         points[slot] = true;
     }
 
-    fn mark_ignored(&self, node: NodeId) {
-        let slot = self.new_node_slot(node);
-        let mut ignored_nodes = self.ignored_nodes.borrow_mut();
-        grow_to_slot(&mut ignored_nodes, slot);
-        ignored_nodes[slot] = true;
-        self.has_ignored_nodes.set(true);
-    }
-
     fn append_text(&self, parent: NodeId, text: StrTendril) {
-        if text.is_empty() || self.is_ignored(parent) {
+        if text.is_empty() {
             return;
         }
 
@@ -257,7 +232,7 @@ impl<'store> HtmlSink<'store> {
     }
 
     fn append_text_before_sibling(&self, sibling: NodeId, text: StrTendril) {
-        if text.is_empty() || self.is_ignored(sibling) {
+        if text.is_empty() {
             return;
         }
 
@@ -318,9 +293,6 @@ impl<'store> HtmlSink<'store> {
     }
 
     fn append_node(&self, parent: NodeId, child: NodeId) {
-        if self.is_ignored(parent) || self.is_ignored(child) {
-            return;
-        }
         // Chromium (HTMLConstructionSite::AttachLater): past kMaximumHTMLParserDOMTreeDepth
         // open elements, an element or comment goes to its parent's parent instead, so
         // markup alone can't build a tree deep enough to overflow the native stack. The
@@ -345,9 +317,6 @@ impl<'store> HtmlSink<'store> {
     }
 
     fn append_node_before_sibling(&self, sibling: NodeId, child: NodeId) {
-        if self.is_ignored(sibling) || self.is_ignored(child) {
-            return;
-        }
         let Some(Some(parent)) = self.read_node(sibling, |node| node.parent) else {
             return;
         };
@@ -586,10 +555,11 @@ impl TreeSink for HtmlSink<'_> {
         self.store_mut().create_comment(&*text)
     }
 
-    fn create_pi(&self, _target: StrTendril, _data: StrTendril) -> Self::Handle {
-        let node = self.store_mut().create_document_fragment();
-        self.mark_ignored(node);
-        node
+    /// Chromium 158 parses `<?target data?>` in HTML (`parse_options` turns this on for the
+    /// Chromium profile).
+    fn create_pi(&self, target: StrTendril, data: StrTendril) -> Self::Handle {
+        self.store_mut()
+            .create_processing_instruction(&*target, &*data)
     }
 
     fn append(&self, parent: &Self::Handle, child: NodeOrText<Self::Handle>) {
@@ -659,9 +629,6 @@ impl TreeSink for HtmlSink<'_> {
     }
 
     fn add_attrs_if_missing(&self, target: &Self::Handle, attrs: Vec<Attribute>) {
-        if self.is_ignored(*target) {
-            return;
-        }
         for attr in attrs {
             let name = attribute_qualified_name(&attr.name);
             let exists = {
@@ -727,9 +694,6 @@ impl TreeSink for HtmlSink<'_> {
     }
 
     fn remove_from_parent(&self, target: &Self::Handle) {
-        if self.is_ignored(*target) {
-            return;
-        }
         if let Some(Some(parent)) = self.read_node(*target, |node| node.parent) {
             let result = self.store_mut().remove_child(parent, *target);
             self.record_result(result);

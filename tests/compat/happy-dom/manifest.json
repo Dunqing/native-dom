@@ -251,7 +251,7 @@
       "path": "packages/happy-dom/test/html-parser",
       "status": "expected-fail",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder; three tests expect happy-dom repaired trees (a table moved out of a <p> or a <caption>, a quote-named attribute dropped), which Chromium does not build."
+      "reason": "Full upstream runner executes this folder; three tests expect happy-dom repaired trees (a table moved out of a <p> or a <caption>, a quote-named attribute dropped), which Chromium does not build, and three expect a bogus comment where Chromium 158 parses a processing instruction."
     },
     {
       "path": "packages/happy-dom/test/html-serializer",
@@ -477,9 +477,9 @@
     },
     {
       "path": "packages/happy-dom/test/xml-serializer",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "post-mvp",
-      "reason": "Standalone xml-serializer folder passes completely: 1 file, 19 tests, 19 passing, 0 expected failures, and 0 out-of-scope."
+      "reason": "Standalone xml-serializer folder: 1 file, 19 tests. Three fail as Chromium 158 behaves: script and style text is escaped, and two pages keep a processing instruction where the test expects a bogus comment. The rest pass."
     }
   ],
   "outOfScope": [],
@@ -2668,6 +2668,31 @@
       "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
       "test": "SVGSVGElement set onunload() Sets the event listener.",
       "reason": "Chromium 158 defines onunload and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses an entire HTML page.",
+      "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses a page with document type set to \"HTML 4.01\".",
+      "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses a page with document type set to \"MathML 1.01\".",
+      "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
+    },
+    {
+      "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
+      "test": "XMLSerializer serializeToString() Serializes an entire HTML page.",
+      "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
+    },
+    {
+      "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
+      "test": "XMLSerializer serializeToString() Serializes a page with document type set to \"HTML 4.01\".",
+      "reason": "The HTML parser makes a ProcessingInstruction from <?processing instruction?>, so the page serializes as <?processing instruction?>, as in Chromium 158 (docs/design/html-parser.md#processing-instructions); the test expects the HTML Standard's bogus comment <!--?processing instruction?-->."
     }
   ],
   "knownGaps": [

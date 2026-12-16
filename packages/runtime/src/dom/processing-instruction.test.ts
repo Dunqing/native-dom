@@ -1,6 +1,6 @@
 // Processing instruction attributes, checked against Chromium 158.0.8127.88 (Playwright).
 import { expect, it } from "vite-plus/test";
-import { Window } from "../index.js";
+import { type HTMLTemplateElement, type ProcessingInstruction, Window } from "../index.js";
 
 function attributesOf(pi: {
   getAttributeNames(): string[];
@@ -120,4 +120,40 @@ it("gives a DOMParser processing instruction its attributes before the error blo
   pi.setAttribute("abc", "2");
   expect(pi.hasAttribute("ABC")).toBe(true);
   expect(pi.getAttribute("abc")).toBe("2");
+});
+
+it("parses <?target data?> in HTML as a processing instruction, as Chromium 158 does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<?t a='1'?><?xml-stylesheet href='a.css'?>";
+  const pi = document.body.firstChild as ProcessingInstruction;
+  expect([pi.nodeType, pi.nodeName, pi.target, pi.data]).toEqual([7, "t", "t", "a='1'"]);
+  expect(pi.getAttribute("a")).toBe("1");
+  // Chromium reserves xml and xml-stylesheet: they stay bogus comments.
+  expect(document.body.lastChild?.nodeType).toBe(8);
+  expect(document.body.innerHTML).toBe("<?t a='1'?><!--?xml-stylesheet href='a.css'?-->");
+
+  const parsed = new window.DOMParser().parseFromString("<?a b?><body><?c?>", "text/html");
+  expect(parsed.firstChild?.nodeType).toBe(7);
+  expect(parsed.body.firstChild?.nodeType).toBe(7);
+  const fragment = document.createRange().createContextualFragment("<?t b?>");
+  expect(fragment.firstChild?.nodeType).toBe(7);
+  const template = document.createElement("template") as HTMLTemplateElement;
+  template.innerHTML = "<?t?>";
+  expect(template.content.firstChild?.nodeType).toBe(7);
+});
+
+it("has a LinkStyle sheet getter that returns null, and toggleAttribute.length 1 on Element", () => {
+  const window = new Window();
+  const descriptor = Object.getOwnPropertyDescriptor(
+    window.ProcessingInstruction.prototype,
+    "sheet"
+  );
+  expect([typeof descriptor?.get, descriptor?.set]).toEqual(["function", undefined]);
+  const parsed = new window.DOMParser().parseFromString(
+    "<?xml-stylesheet href='data:text/css,a{}' type='text/css'?><r/>",
+    "application/xml"
+  );
+  expect((parsed.firstChild as unknown as { sheet: unknown }).sheet).toBeNull();
+  expect(window.Element.prototype.toggleAttribute.length).toBe(1);
 });

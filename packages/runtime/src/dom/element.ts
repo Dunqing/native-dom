@@ -2413,7 +2413,9 @@ export class Element extends Node {
     }
   }
 
-  toggleAttribute(name: string, forced?: boolean): boolean {
+  // The rest parameter keeps toggleAttribute.length at 1, as in Chromium (IDL: optional
+  // boolean force).
+  toggleAttribute(name: string, ...[forced]: [boolean?]): boolean {
     validateAttributeName(name, "toggleAttribute", "Element");
     // IDL optional boolean: any value but undefined converts (toggleAttribute("a", 0) removes).
     const force = forced === undefined ? undefined : Boolean(forced);

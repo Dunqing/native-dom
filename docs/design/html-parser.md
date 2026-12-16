@@ -13,6 +13,17 @@ html5ever 0.40.1 has tree-builder bugs no sink can work around. They are recorde
 - A breakout tag inside `<annotation-xml encoding=text/html><svg>` pops past the annotation-xml.
 - It ignores a `<form>` in table modes inside a template, which Chromium inserts.
 
+## Processing instructions
+
+Chromium 158 parses `<?target data?>` as a ProcessingInstruction (its `HTMLProcessingInstruction` feature has status "stable"). The HTML Standard and Firefox make the bogus comment `<!--?target data?-->`. The Chromium profile follows Chromium. [`vendor/html5ever-0.40.1`](../../vendor/html5ever-0.40.1/src/tokenizer/mod.rs) adds the five tokenizer states of Blink's `html_tokenizer.cc` behind a `processing_instructions` tokenizer option, which `parse_options` in `parser.rs` turns on for that profile. The sink's `create_pi` makes the node.
+
+- The target is an ASCII letter or `_`, then letters, digits, `-` and `_`. Any other character after `<?`, or the target `xml` or `xml-stylesheet` in any case, gives Chromium's bogus comment.
+- The data ends at the first `>`. A `?` right before it is dropped. NUL becomes U+FFFD.
+- End of file drops an unfinished instruction and its `<?`.
+- The tree builder puts a processing instruction where it would put a comment, as Blink's `ProcessProcessingInstruction` does. The patch runs the instruction through html5ever's comment rules with its data, and the insertion creates a ProcessingInstruction with the pending target.
+
+The cases in `parser/tests.rs` are Playwright's Chromium 158.0.8127.88 results for `innerHTML`. `DOMParser` text/html, `createContextualFragment()` and `<template>` give the same nodes there.
+
 ## Fragment parses
 
 A fragment parse (`innerHTML`, `insertAdjacentHTML`, `outerHTML`, `createContextualFragment`) takes the document's quirks mode and sets the parser's form element pointer to the context's nearest inclusive ancestor form, so a nested `<form>` start tag is ignored there, as the fragment parsing algorithm says.
