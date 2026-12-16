@@ -1567,7 +1567,10 @@ export class Window extends EventTarget {
    * page out, as Chromium's does (only a cache check when nothing changed), and compares its
    * hit-test geometry when the layout generation moved. That is at most one layout and one
    * pass over the boxes per frame, and only while browser mode's mouse rests over the page:
-   * MEASUREMENT
+   * on 2,000 elements, a frame after a one-element style change went from 1.17 to 31.0 ms,
+   * the cost of one getBoundingClientRect after that change, and a frame with no change from
+   * 1.09 to 1.10 ms (medians of 5 interleaved runs, release binding). Seven browser-mode
+   * suites kept their wall times within run-to-run noise (t718).
    */
   #noteStationaryPointerLayout(): void {
     const root = this.document.documentElement;
