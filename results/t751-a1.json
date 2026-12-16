@@ -1,13 +1,13 @@
 {
   "task": "t751",
   "attempt": 1,
-  "status": "done",
+  "status": "landed",
   "sha": {
-    "main": null,
-    "wip": "wip/perf-2-t751 0cccd98 (research/trilium-ckeditor5/: README with classification, repros, run data; c645d96 = experiment, Stylo content alt-text pref, not for main)"
+    "main": "0924df3 fix(native-core): parse content alt text; f5f9fb8 fix(vitest): add the browser condition; 2504f2c fix(native-core): report @import URLs as written; 8c62aee feat(vitest): load the style sheets Vite serves in browser mode (main 72bbab3..8c62aee)",
+    "wip": "wip/perf-2-t751 c1be30f (research + Vitest issue draft); wip/perf-2-t751-impl (pre-rebase copy, can be deleted)"
   },
   "measured_at_main": "4566ea5, release binding with layout (19,129,456 B), packed and installed from tarballs into a standalone copy of Trilium a85fb8cb65 packages/ckeditor5 + packages/commons (vitest 5.1.2, playwright 1.66.0, ckeditor5 49.2.1, mathlive 0.111.4). Chromium 158.0.8127.88 headless shell (rev 1243 linked as 1259). Node 22.23.5, 4-core cloud container. pool forks, as in the report.",
-  "gate": "Investigation only: nothing pushed to main. No gate, no WPT (n/a).",
+  "gate": "Full AGENTS.md gate + native-core jobs + release:packages:pack passed on the rebased commits (ffe6150..ed55e36 on 3102aa2); after the last rebase onto 72bbab3 (docs only, no shared files) the lighter recheck passed (fmt, check, typecheck, runtime/vitest/native-core tests). /code-review medium: 6 findings, all fixed or documented (Svelte conditions, ?inline/.module.css, bare @import gap documented, import href as written, frames share the resolver, \"x\" / rejected).",
   "summary": {
     "runs": "Chromium 158: 3,323 pass / 1 fail / 0 skipped, 169 s. native-dom 4566ea5: 2,988 / 93 / 243, 395 s (report had 127 failures on 0.0.12; emoji_mention passes here). + browser resolve conditions + Stylo content alt text + ivya alt-text patch: 3,055 / 51 / 217, 172 s, no pass->fail. + /@fs/ sheets read from disk: 3,165 / 159 / 0, 150 s (the 217 unskipped split ~109 pass / 108 fail, inflated by the first-flush bug).",
     "a_stylesheets": "native-dom gap (resources.md: http sheets fire error). `?url` gives /@fs/<abs>; Vite's ?direct output equals the file minus the sourceMappingURL comment. Proposal: in browser mode map tester-origin URLs (/@fs/, root, publicDir, within fs.allow) to files and read .css synchronously for links and @import; sheets Vite would transform (Sass, PostCSS plugins) keep firing error, documented. ~100 lines + tests + resources.md section. Fits the in-process/synchronous design.",
@@ -19,15 +19,19 @@
     "chromium_matches": "None found among native-dom failures."
   },
   "decisions_needed": [
-    "Land (b) client resolve conditions in nativeDomBrowser()? (~10 lines; needs the monitor browser-project check)",
-    "Land the Stylo content alt-text pref (c645d96 + test + WPT css-content)? And file the Vitest ivya alt-text issue upstream (exact text needs approval)?",
-    "Implement (a) Vite-served sheets as proposed (~100 lines, resources.md)?",
-    "Fix tasks for: first-flush linked-sheet bug, Selection.toString, navigator.vibrate, blob: sheets; (d) Emulation methods; (e) range geometry after t741"
+    "Post the Vitest ivya alt-text issue? Exact text: research/trilium-ckeditor5/vitest-issue-draft.md on wip/perf-2-t751 (needs the user's approval of the text). Until then the 8 collapsible_headings click/hover timeouts remain.",
+    "Coordinator: queue fix tasks for first-flush linked-sheet bug, Selection.toString, navigator.vibrate, blob: sheets, (d) Emulation methods, (e) range geometry after t741."
   ],
   "gotchas": [
     "Playwright 1.66 (Trilium's pin) wants chromium revision 1259; the container has 1243 (Chromium 158). A PLAYWRIGHT_BROWSERS_PATH dir with chromium-1259 / chromium_headless_shell-1259 symlinks to the 1243 dirs runs it.",
     "Copying Trilium's packages without tsconfig.base.json makes vite:oxc warn on every file; copy it from the repo root.",
-    "getComputedStyle is live: reading it after removing the <link> reports defaults and looks like a cascade bug."
+    "getComputedStyle is live: reading it after removing the <link> reports defaults and looks like a cascade bug.",
+    "Rebasing with GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash works for fixups here; reword with GIT_EDITOR=\"cp <msgfile>\".",
+    "A local WPT run of a few folders rewrites tests/compat/wpt/report.json with only those folders; restore it before committing."
   ],
-  "wip_branch": "wip/perf-2-t751 (0cccd98; c645d96 is an experiment commit, do not land as is)"
+  "wip_branch": "wip/perf-2-t751 (0cccd98; c645d96 is an experiment commit, do not land as is)",
+  "approval": "The user in this session, quoted: \"go ahead\" (to the four decisions in decisions_needed); items 1-3 implemented here, item 4 relayed to the coordinator.",
+  "wpt": "Local, release binding, folders css/cssom + html/semantics/document-metadata: 1,938/2,551, 0 unexpected failures; css/cssom/StyleSheet-properties.html +2 subtests (recorded in pass-counts.json in 2504f2c). GitHub run https://github.com/Dunqing/native-dom/actions/runs/49800595710 (bd46ee8, same runtime/native code) stayed queued on 5 of 8 shards for 2+ h; main push run https://github.com/Dunqing/native-dom/actions/runs/49818710344 (8c62aee) queued at landing.",
+  "monitor": "bench:browser native-dom mode, main 1cef0d0 vs branch 299e160: identical on all 7 projects (vuetify 1455/0, bits-ui 1609/0, umbraco-ui 1122/0, bootstrap 1664/0, preact 1486/0, vueuse 750/8 on both, base-ui-solid 10169/0). Dropping node from the conditions (first version) failed 1301/1491 Vuetify tests via @vue/test-utils' node-first exports; landed version keeps node.",
+  "trilium_after": "299e160 (= landed code before rebase): 3158 pass / 166 fail / 0 skipped vs 2988/93/243 at 4566ea5; 0 pass->fail; 35 fixed, 135 unskipped pass, 108 unskipped fail (range geometry, navigator.vibrate, first-flush linked-sheet bug)."
 }
