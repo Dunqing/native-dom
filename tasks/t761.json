@@ -8,11 +8,12 @@
   "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t761.json and decisions.md. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t761; hand off when context grows well past 250k tokens. Write results/t761-a1.json when done.\n\nReview t760 (stationary-pointer flag set only on a new document) per board.json fix_task_flow: read tasks/t760.json and results/t760-a*.json for its landed SHAs and done conditions. Reproduce the Q1 repro (results/t719-a1.json) on main before and after the fix and in real Chromium, check the regression test fails without the fix, run /code-review on the diff and the gate once on main, check that a new file under a resting mouse still hit-tests on its first frame, check the document.ts flag-check figure and comment, and look for new bugs it brought in. Report each finding as a fix to make (must-fix / should-fix / nit). No timing unless the fix claims a speed-up.\n\nStanding rules (quoted from board.json brief_rules / standing_instructions): \"Commit subjects follow main's Conventional Commit style (check git log)\" (fix(runtime):, fix(vitest):, docs:). \"For all optimizations changes need a comment with reason\": every optimization site gets a code comment with the mechanism and the measurement or commit it rests on. \"Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main.\" Chromium wins where browsers, happy-dom and jsdom disagree.\n",
   "model": null,
   "effort": null,
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "merged_into": "t791"
 }

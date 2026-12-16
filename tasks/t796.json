@@ -1,0 +1,20 @@
+{
+  "id": "t796",
+  "title": "Batch review of t764 + t778 + t779 (realm-gc, realm setup)",
+  "depends_on": [
+    "t764",
+    "t778",
+    "t779"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t796.json and decisions.md (2026-12-16 entry on batch reviews). The project's AGENTS.md is loaded. Push wip to wip/perf-2-t796 as you go; hand off when context grows well past 250k tokens. Write results/t796-a1.json when done.\n\nBatch review per board.json fix_task_flow of: t764 (realm-gc: set markStarted on the first large teardown (t744 F1); SHAs and done conditions in tasks/t764.json and results/t764-a*.json; if it landed nothing or only a negative finding, check the measurements and report); t778 (Realm setup: share worker-level constants across realms (t730 option 2); SHAs and done conditions in tasks/t778.json and results/t778-a*.json; if it landed nothing or only a negative finding, check the measurements and report); t779 (Realm setup: skip Vitest's per-file environment resolve (t730 option 3) - measure first; SHAs and done conditions in tasks/t779.json and results/t779-a*.json; if it landed nothing or only a negative finding, check the measurements and report). This replaces the per-fix review tasks t769, t785, t786 (merged, 2026-12-16, the user: \"Make the three merges\"). Check the combined diff against each done condition; reproduce each bug each fix claims to fix on its pre-fix commit (against Chromium 158 where it is a browser claim) and confirm the fix removes it; run /code-review on each fix's diff; run the gate once on main; check optimization reason comments, deslop of added text, and the verification each brief required (WPT run link, browser projects, Node versions, bench screen counters where required). Look for new bugs the fixes brought in. No timing unless a fix claims a speed-up. Quote findings exactly as written in the fix's result files when you restate them. Report each finding as a fix to make, with must-fix versus should-fix versus nit, per fix id.\n\nStanding rules (board.json brief_rules and the user's): every optimization needs a code comment at the site stating the reason and the measurement; deslop every added or changed line of text (cut filler, hedges, intensifiers; numbers over adjectives; every claim with figure and source) before every push to main; docs compare native-dom only with happy-dom and jsdom; known failures are only Chromium matches and test-project bugs, native-dom bugs get fixed; where browsers, happy-dom and jsdom disagree, follow Chromium 158. Land on main only if a review fix is trivial and the AGENTS.md gate passes, committing as Dunqing (%an/%cn), rebasing right before the push; otherwise report it. Write results/t796-a1.json.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
