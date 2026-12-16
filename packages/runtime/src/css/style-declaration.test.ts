@@ -1426,3 +1426,166 @@ it("serializes numbers, hsl() and flex alignment like Chromium 158", () => {
   ]);
   window.close();
 });
+
+// An inline style written while the element is detached reaches the store at insertion
+// from its parsed block (native-core writes the text, Stylo takes the block): every read
+// must match an element given the same text through setAttribute, which Stylo parses.
+it("inserts an inline style written while detached as its text would style it", () => {
+  type Write = [name: string, value: string, priority?: string];
+  const corpus: Write[][] = [
+    [
+      ["position", "absolute"],
+      ["transform", "translate(3px, 2px)"],
+      ["width", "10px"],
+      ["--x", "3"]
+    ],
+    [
+      ["color", "red", "important"],
+      ["margin", "1px 2px"],
+      ["margin-top", "5px"],
+      ["color", "blue"]
+    ],
+    [
+      ["width", "bogus"],
+      ["height", "5px"],
+      ["float", "left"],
+      ["nonsense-property", "1"]
+    ],
+    [
+      ["background", "url(a.png) center / cover no-repeat"],
+      ["cursor", "url(c.cur), auto"]
+    ],
+    [
+      ["--y", "url(x.png)"],
+      ["background-image", "var(--y)"]
+    ],
+    [
+      ["pointer-events", "visiblePainted"],
+      ["stroke-width", "2"],
+      ["stroke-dasharray", "1 2"]
+    ],
+    [
+      ["animation", "spin 1s infinite"],
+      ["transition", "opacity 2s"],
+      ["opacity", "0.5"]
+    ],
+    [
+      ["transform", "scale(2, 2) skew(10deg)"],
+      ["transform-origin", "1px 2px"]
+    ],
+    [
+      ["font", "italic bold 12px/30px Georgia, serif"],
+      ["text-decoration", "underline red"]
+    ],
+    [
+      ["outline", "1px solid"],
+      ["content-visibility", "auto"],
+      ["scrollbar-gutter", "stable"],
+      ["list-style", "square inside"]
+    ],
+    [
+      ["display", "none"],
+      ["z-index", "3"]
+    ],
+    [
+      ["inset", "1px"],
+      ["border", "2px dashed blue", "important"],
+      ["border-left-color", "green"]
+    ],
+    [
+      ["display", "grid"],
+      ["grid-template-areas", '"a b" "c d"'],
+      ["grid-template-columns", "repeat(2, 1fr)"]
+    ],
+    [["--a", "1"], ["--b", " { foo } "], ["width", "calc(var(--a) * 10px)"]]
+  ];
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = "<style>div { color: green; }</style>";
+  const write = (element: HTMLElement, writes: Write[]) => {
+    for (const [name, value, priority = ""] of writes) {
+      element.style.setProperty(name, value, priority);
+    }
+  };
+  for (const [index, writes] of corpus.entries()) {
+    // The text the detached block serializes to, read from a twin.
+    const twin = document.createElement("div");
+    write(twin, writes);
+    const text = twin.style.cssText;
+
+    const element = document.createElement("div");
+    write(element, writes);
+    if (index % 2 === 0) {
+      document.body.append(element);
+    } else {
+      document.body.insertBefore(element, document.body.firstChild);
+    }
+    const parsed = document.createElement("div");
+    parsed.setAttribute("style", text);
+    document.body.append(parsed);
+
+    const computed = window.getComputedStyle(element);
+    const expected = window.getComputedStyle(parsed);
+    for (let i = 0; i < expected.length; i++) {
+      const property = expected.item(i);
+      expect([index, property, computed.getPropertyValue(property)]).toEqual([
+        index,
+        property,
+        expected.getPropertyValue(property)
+      ]);
+    }
+    for (const property of ["--x", "--y", "--a", "--b"]) {
+      expect(computed.getPropertyValue(property)).toBe(expected.getPropertyValue(property));
+    }
+    expect(element.getAttribute("style")).toBe(text);
+    expect(element.style.cssText).toBe(text);
+    expect(element.outerHTML).toBe(parsed.outerHTML);
+    expect((element.cloneNode() as HTMLElement).outerHTML).toBe(parsed.outerHTML);
+  }
+
+  // Writes after insertion, and the records they queue.
+  const element = document.createElement("div");
+  element.style.width = "10px";
+  element.style.setProperty("--x", "1");
+  document.body.append(element);
+  expect(window.getComputedStyle(element).width).toBe("10px");
+  const records: [string | null, string | null][] = [];
+  const observer = new window.MutationObserver((list) => {
+    for (const record of list) {
+      records.push([record.attributeName, record.oldValue]);
+    }
+  });
+  observer.observe(element, { attributes: true, attributeOldValue: true });
+  element.style.width = "20px";
+  expect(window.getComputedStyle(element).width).toBe("20px");
+  element.style.removeProperty("--x");
+  expect(window.getComputedStyle(element).getPropertyValue("--x")).toBe("");
+  observer.takeRecords().forEach((record) => records.push([record.attributeName, record.oldValue]));
+  expect(records).toEqual([
+    ["style", "width: 10px; --x: 1;"],
+    ["style", "width: 20px; --x: 1;"]
+  ]);
+  expect(element.getAttribute("style")).toBe("width: 20px;");
+  observer.disconnect();
+
+  // The attribute set or removed after insertion and before a style flush wins.
+  const replaced = document.createElement("div");
+  replaced.style.height = "7px";
+  document.body.append(replaced);
+  replaced.setAttribute("style", "height: 9px");
+  expect(window.getComputedStyle(replaced).height).toBe("9px");
+  const removed = document.createElement("div");
+  removed.style.height = "7px";
+  document.body.append(removed);
+  removed.removeAttribute("style");
+  expect(window.getComputedStyle(removed).height).toBe("auto");
+  expect(removed.outerHTML).toBe("<div></div>");
+
+  // The style attribute written by an inline style stays last until read, as in Chromium.
+  const ordered = document.createElement("div");
+  ordered.style.color = "red";
+  ordered.id = "o";
+  document.body.append(ordered);
+  ordered.className = "c";
+  expect(ordered.outerHTML).toBe('<div id="o" class="c" style="color: red;"></div>');
+});

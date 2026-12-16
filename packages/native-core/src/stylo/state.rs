@@ -46,8 +46,8 @@ impl std::fmt::Debug for ParsedInlineStyles {
 }
 
 impl ParsedInlineStyles {
-    /// Entries kept at most: elements removed before a style flush leave theirs until
-    /// they are freed.
+    /// Entries kept at most, for a document whose styles aren't flushed: each flush drops
+    /// the entries it didn't take.
     const LIMIT: usize = 4096;
 
     /// Offers `block`, parsed from `text`, for `id`'s next sync. A block whose text has a

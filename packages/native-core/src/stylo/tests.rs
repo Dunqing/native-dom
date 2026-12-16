@@ -3511,3 +3511,48 @@ fn gives_each_replacing_transition_a_new_id() {
     assert_eq!(third[0].2, CssAnimationState::Running);
     assert_eq!(list(&mut engine, &store), third);
 }
+
+/// A block offered for an element's `style` text replaces parsing that text at the next
+/// sync, only while the attribute still holds it; blocks with URLs aren't kept.
+#[test]
+fn takes_offered_inline_style_blocks() {
+    use super::declarations::Declarations;
+    let mut store = parse_html_document("<div id=a></div><div id=b></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let a = store
+        .element_by_id(store.document_node(), "a")
+        .unwrap()
+        .unwrap();
+    let b = store
+        .element_by_id(store.document_node(), "b")
+        .unwrap()
+        .unwrap();
+    let mut declarations = Declarations::new();
+    declarations.set_property("width", "10px", false);
+    // The text says 1px: the width shows which one the engine used.
+    store.set_attribute(a, "style", "width: 1px;").unwrap();
+    store
+        .parsed_inline_styles
+        .offer(a, "width: 1px;".to_owned(), || declarations.to_block());
+    store.set_attribute(b, "style", "width: 1px;").unwrap();
+    store
+        .parsed_inline_styles
+        .offer(b, "width: 1px;".to_owned(), || declarations.to_block());
+    store.set_attribute(b, "style", "width: 2px;").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "width").as_deref(), Some("10px"));
+    assert_eq!(engine.value(&store, b, "width").as_deref(), Some("2px"));
+    assert_eq!(store.parsed_inline_styles.len(), 0);
+
+    let mut url = Declarations::new();
+    url.set_property("background-image", "url(a.png)", false);
+    let text = url.css_text();
+    store
+        .parsed_inline_styles
+        .offer(a, text.clone(), || url.to_block());
+    store
+        .parsed_inline_styles
+        .offer(a, "--x: \\75rl(a.png);".to_owned(), || url.to_block());
+    assert_eq!(store.parsed_inline_styles.len(), 0, "{text}");
+}
