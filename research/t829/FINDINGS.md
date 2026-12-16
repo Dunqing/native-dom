@@ -186,3 +186,41 @@ Item 3 below is already open as vitest-dev/vitest#12322; this session's Element 
 > 3. Keep the transformed module text per worker instead of reading the fs module cache file again for every context.
 >
 > Item 3 alone cut Element Web's wall time by 9% on a vm-forks pool, with the same test counts. Items 1-3 together measured -2 to -7% on TanStack Query and Radix UI. A further question for the team: could the parts of Vitest's runtime that read no context globals (chai, pretty-format, the snapshot client) be evaluated once per worker and passed to each context?
+
+## Addendum: per-realm warm-up of native-dom's code
+
+Question: does each realm run native-dom's DOM code cold, because V8 keeps feedback and optimized code per function per realm? `scripts/warmup-bench.mjs` builds realms as `createRealmContext` does (t778's factory bench) and runs one fixed, test-like DOM workload: markup, about 40 list items with attributes, classes and inline styles, a style sheet, listeners and dispatch, selectors, computed style, layout reads, focus, removal. Four rounds of it per run, in three modes:
+
+- **realm:** a fresh realm per run, as realmPool gives each file;
+- **window:** one realm, a fresh Window per run, so the classes are shared as happy-dom shares them;
+- **same:** one realm and one Window.
+
+Setup: main `daf4918`, release binding (md5 `13b87c7a`), Node 22.23.5, `--no-compilation-cache` as Vitest's vm workers set it. 6 interleaved processes per mode, 60 runs each, the first 10 dropped.
+
+| Mode                                               | Workload ms, median per process        | Median | vs same | Setup ms |
+| -------------------------------------------------- | -------------------------------------- | -----: | ------: | -------: |
+| realm                                              | 14.63, 14.39, 14.11, 13.97, 15.00, 14.36 |  14.38 |    1.93 |     8.68 |
+| realm, workload code warm (made once in the host)  | 14.14, 13.59, 14.18, 14.13, 14.39, 15.05 |  14.16 |    1.90 |     8.67 |
+| window                                             | 7.95, 8.79, 7.96, 8.97, 7.30, 8.95       |   8.37 |    1.12 |     0.37 |
+| window (A/A)                                       | 7.37, 8.71, 8.55, 8.30, 8.28, 8.04       |   8.29 |    1.11 |     0.38 |
+| same                                               | 7.23, 7.62, 7.19, 7.83, 8.25, 7.30       |   7.46 |    1.00 |        - |
+
+- **The cold part is native-dom's code.** A fresh realm runs the same DOM work 1.72x slower than a fresh Window in a reused realm, 6 ms on this workload. Keeping the test code itself warm doesn't change it.
+- **A new Window is not the cost.** It takes 0.4 ms in an existing realm, against 8.7 ms for a new realm, the same as t796's setupVM.
+- **A realm warms slowly.** Repeating the workload inside one realm (`data/warmup-curve`, medians of rows 11-30 over 3 processes):
+
+  | Repetition | 1    | 2    | 3    | 4   | 6   | 8   | 10  | 12  |
+  | ---------- | ---- | ---- | ---- | --- | --- | --- | --- | --- |
+  | realm      | 14.4 | 10.8 | 10.3 | 9.6 | 9.9 | 9.2 | 9.2 | 9.1 |
+  | window     | 7.6  | 6.0  | 6.3  | 6.0 | 6.2 | 6.2 | 6.0 | 6.2 |
+
+  After 12 repetitions a fresh realm is still 1.5x slower, so a test file pays the tax for most of its life, not only its first test.
+- **About 60% is not the optimizing compilers.** With them off (`--no-opt --no-maglev --no-sparkplug`, `data/warmup-interp`), realm 23.0 ms against window 19.4 ms: 3.6 ms of the 6 ms gap remains. That part is per-realm state native-dom's code builds on first use: inline caches and feedback, lazily built tables and caches in the runtime's module scope. The remaining 2.4 ms or so is optimization tiers re-earned per realm.
+
+What it means:
+
+- **Estimated share of real suites.** If native-dom's test-time code ran at the reused realm's speed, its slice of worker CPU would shrink by roughly 35-40%. That slice is 5-21% (P1), so this is about 2-8% of worker CPU. It's an estimate from a synthetic workload, not measured on a suite.
+- **It is native-dom-specific.** happy-dom shares its classes, so it doesn't pay this; Chromium's DOM is C++ and doesn't either. Only native-dom pays it today.
+- **Two levers, both native-dom's own:**
+  - Move per-realm lazy state to the worker. For example, derived tables and parse caches that hold only strings and numbers, through the existing realm-shared data. This attacks the 3.6 ms part without changing the architecture.
+  - Move hot DOM paths (style, layout reads, selector matching, event dispatch) into the shared Rust core, so each realm's JavaScript is thin and less of it starts cold. This also shrinks setupVM, but it is a large refactor with napi crossing costs.
