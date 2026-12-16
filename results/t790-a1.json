@@ -1,0 +1,44 @@
+{
+ "task": "t790",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "e23f4a0",
+   "628d3d3",
+   "97fba81",
+   "5398ee5"
+  ],
+  "wip": "wip/perf-2-t790 5398ee5 (same as main)"
+ },
+ "commits": {
+  "e23f4a0": "fix(vitest): move the page selection into a control that keeps its own (F1)",
+  "628d3d3": "fix(runtime): report a focused text control's selection from getSelection() (N1 + F3)",
+  "97fba81": "fix(vitest): take the layout as the hover baseline when the mouse moves (Part A, t719 Q1; document.ts flag figure)",
+  "5398ee5": "fix(runtime): serialize getSelection().toString() as rendered text (Part B)"
+ },
+ "main_measured": "5398ee5 on 7514ab2 (rebased twice; light recheck after each)",
+ "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on d1155cf, the same tree before the rebases. After rebasing onto 7514ab2: check, docs:links, typecheck, test, build passed (one earlier test run after the first rebase failed once in vitest src/node/realm.test.ts 'lets a disposed realm be collected...', which passed 3/3 alone and in the next full run; main's 9bd788e had just changed realm setup). native-core untouched, so no native-core jobs. /code-review medium on 3102aa2..HEAD: 7 findings, all fixed (comment/PI boundaries, selection inside a hidden ancestor, closed shadow roots, quadratic table cells, hover baseline taken after the first move's handlers, held control after removing the focused control) or documented (copy text/plain now uses the rendered text).",
+ "wpt": "wpt.yml on wip/perf-2-t790, folders selection, dom/ranges, html/semantics/forms, html/interaction/focus: d1155cf (final tree) success https://github.com/Dunqing/native-dom/actions/runs/49828503477; earlier cb13860 https://github.com/Dunqing/native-dom/actions/runs/49825842258 and 3c66370 https://github.com/Dunqing/native-dom/actions/runs/49822742542 also success.",
+ "compat": "pnpm -w compat:happy-dom:upstream passed (rc 0) on d1155cf; selection 67/82 and range 33/34 as before (expected-fail only).",
+ "real_world": "Release binding, monitor-native-dom ed39448 harness. bits-ui (known-failure entry for the tooltip singleton test dropped locally, reverted): d1155cf threads 5/5 runs 1610/1620, 0 failed; realm 5/5 runs 1610/1620, 0 failed (realm run 1 exited 1 on a teardown error, see gotchas). Earlier on 642b61b with entries unchanged: threads 1609/1620 (42.4 s), realm 1609/1620 (38.9 s), 0 failed, as t719. lexical 11547/11833 exit 0 (144 s), tiptap 2607/2619 exit 0 (40 s), layout off, d1155cf.",
+ "summary": {
+  "F1": "A press or tap that kept the selection a control's focus handlers set skipped placing the caret entirely, so getSelection() kept the old page selection. The shim now skips only setSelectionRange. Chromium 158 (Playwright): c 0,11, Range, BODY 2, 'hello world'; native-dom now the same. actions.test.ts and cdp.test.ts check the anchor, type and text; both fail before.",
+  "N1": "Selection now records the text control it is in (focus after its events, a press into the focused control, a selection-API change on the focused control). getSelection() is a caret before the control (or its shadow host) with type and toString() from the control (password as U+2022 bullets, email/number after select()). Clipboard events skip the selection start while it is in an unfocused control (Chromium's paste to a focused button after a copy from an input). Removing the focused control ends it. 16 probed sequences match Chromium 158 (focus, select, setSelectionRange, page selection while focused, blur, refocus, textarea, unfocused control, value set, password, number, email, shadow, removal, remove+reinsert). Runtime test fails before.",
+  "F3": "A tap into a focused control keeps a selection it lands in ([6,11] stays, [0,5] -> 11,11, taps 1 s apart; Chromium treats taps closer together as a double tap). New cdp.test.ts case, passes on Chromium 158, fails before.",
+  "PartA": "Two stale states, not one: (1) starting the watch reset the baseline, so the first frame counted setting it as a change and the next frame re-hit-tested; (2) a layout change before a real move left a recheck pending, while Chromium cancels a pending fake mouse move on a real move. Now the window notes the baseline at install, and each real move refreshes it after its hit test and before its boundary events (so a pointerenter handler's panel under the mouse still gets the hover, as Chromium shows). The realm-path case (file after one that leaves the mouse resting) failed on main 3102aa2 too. test/first-move-fixture runs alone from index.test.ts in the threads pool and in one ordered realm worker; it fails on main and passes on Chromium 158. document.ts flag check: no measurable cost (class toggle on 2,000 elements, 646 ns median with it, 718 ns without, 696 ns A/A, 15 interleaved runs, release binding, measured on c769a82 + Part A); the comment states it.",
+  "PartB": "New editing/selection-text.ts walks the range with computed styles as Chromium's TextIterator for selection toString: collapsed white space, text-transform, newline at block edges and <br>, extra newline after an in-flow <p>, tab between cells (none after a line break), nothing for display:none, visibility:hidden, form controls, options, script/style, closed details, unslotted light children, shadow trees; no newline at the range end; a collapsible space at the end counts when text follows. 64 Chromium 158 cases match in the runtime (no layout); runtime test (20 markup cases + 6 partial/edge) and browser-fixture selection-text.test.ts (passes on Chromium, fails before). Range.toString unchanged. Copy's text/plain now uses it (docs say so; not checked against Chromium's clipboard)."
+ },
+ "not_matched_recorded": [
+  "editing.md: removeAllRanges()/collapseToEnd() while the selection is in a control leave the control's selection alone (Chromium 158 collapses it to 0 / the end); focusing a text control and select() on email/number fire no selectionchange (Chromium fires one at the control).",
+  "Selection.toString: text-transform: capitalize isn't applied."
+ ],
+ "gotchas": [
+  "In packages/vitest/test/browser-fixture/actions.test.ts, 'right and middle presses focus' fails on Chromium 158 at its last assertion (dblClick right/middle expects [11, 11], Chromium gives [21, 21]); pre-existing on 3102aa2, untouched (all assertions before it, including t790's, pass on Chromium).",
+  "bits-ui realm run once ended with 'Realm worker exited during teardown (0)' (packages/vitest/src/node/realm-pool.ts:808) after 1610/1620 passed, 0 failed; 1 of 11 realm runs, while lexical/tiptap setup loaded the machine. Not investigated.",
+  "Tests whose premise is 'first move in the worker' or depends on the previous file's resting mouse can't live in browser-fixture (shared realm workers, unordered); test/first-move-fixture is run from index.test.ts with pool threads, and with maxWorkers 1 + a name-sorting BaseSequencer for an ordered realm worker.",
+  "Chromium probe runner: startVitest with @vitest/browser-playwright playwright({launchOptions:{executablePath:'/opt/pw-browsers/chromium'}}), config:false; console logs from the page didn't reach onConsoleLog, so results came back through a custom browser command (test.browser.commands) writing to a file.",
+  "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json with timing numbers in two messages; revert it."
+ ],
+ "wip_branch": "wip/perf-2-t790 (5398ee5, equal to main; can be deleted)"
+}
