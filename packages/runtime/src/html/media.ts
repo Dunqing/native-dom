@@ -5,6 +5,7 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
+import { arrayIndex } from "../attribute-nodes.js";
 import { DOMTokenList } from "../attributes.js";
 import { Window } from "../window/window.js";
 import { HTMLElement } from "./html-element.js";
@@ -43,7 +44,6 @@ import {
   mediaTimeRange,
   mergePlainObject,
   normalizeTrackKind,
-  numericProxyIndex,
   symbolString
 } from "../media-helpers.js";
 import { RemotePlayback, type TimeRanges } from "../media-primitives.js";
@@ -748,6 +748,13 @@ export class TextTrack extends EventTarget {
   }
 }
 
+// The list's index for an array-index key (below 2^32 - 1), else null;
+// "4294967295" is an ordinary property name, as in WebIDL.
+function trackListIndex(property: string | symbol): number | null {
+  const index = typeof property === "string" ? arrayIndex(property) : -1;
+  return index >= 0 ? index : null;
+}
+
 // Each list's target, by its proxy, for the methods that read private fields.
 const textTrackListTargets = new WeakMap<object, TextTrackList>();
 
@@ -765,23 +772,37 @@ export class TextTrackList extends EventTarget {
   // EventTarget keeps by `this`, all name the proxy, as in Chromium 158.
   static readonly #handler: ProxyHandler<TextTrackList> = {
     get(target, property, receiver) {
-      const index = numericProxyIndex(property);
+      const index = trackListIndex(property);
       return index !== null ? target.#items[index] : Reflect.get(target, property, receiver);
     },
     // The list has no indexed setter: index writes fail, a TypeError in strict
     // mode, as in Chromium 158. Without this trap they defined an expando.
     set(target, property, value, receiver) {
-      return numericProxyIndex(property) === null && Reflect.set(target, property, value, receiver);
+      return trackListIndex(property) === null && Reflect.set(target, property, value, receiver);
+    },
+    // Object.defineProperty() with an index fails too (WebIDL's [[DefineOwnProperty]]);
+    // an index expando would also make ownKeys list that index twice and throw.
+    defineProperty(target, property, descriptor) {
+      return (
+        trackListIndex(property) === null && Reflect.defineProperty(target, property, descriptor)
+      );
+    },
+    // A track at an index can't be deleted (WebIDL's [[Delete]]).
+    deleteProperty(target, property) {
+      const index = trackListIndex(property);
+      return index !== null
+        ? index >= target.#items.length
+        : Reflect.deleteProperty(target, property);
     },
     has(target, property) {
-      const index = numericProxyIndex(property);
+      const index = trackListIndex(property);
       return index !== null ? index < target.#items.length : Reflect.has(target, property);
     },
     ownKeys(target) {
       return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
     },
     getOwnPropertyDescriptor(target, property) {
-      const index = numericProxyIndex(property);
+      const index = trackListIndex(property);
       const items = target.#items;
       if (index !== null && index < items.length) {
         return {
