@@ -953,3 +953,6 @@ The user said: "triage ariakit first" (before releasing 0.0.12). Release 0.0.12 
 
 ## 2026-12-16 (user): audit changes since last audit
 The user said: "Audit changes since last audit". Reading: the last release audit (t679) covered 179e5f4e..19d4b60 and the last independent review (t682) covered cd8b2b4c^..92a04782; main is now 6e686c65. Queued as t688 (started first): review 92a04782..main, refresh the release audit and draft on wip/perf-2-t679-release; no tag, publish, push to main or merge.
+
+## 2026-12-16 (user): add the 2 migration notes
+The user said: "adding the 2 notes is one small task\n\nDo this". Reading: add the two docs/migration.md notes t688 flagged (selectionDirection off macOS; self-firing data:/blob: img load/error). Queued as t689 (first in queue_order, effort low). The x:desc regression fix (t688 finding 1, 1f9b70c) was not requested and stays open.
