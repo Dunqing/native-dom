@@ -1,6 +1,6 @@
 {
  "id": "t695",
- "title": "🛠️ native-dom t695 quick start: realmPool path",
+ "title": "\ud83d\udee0\ufe0f native-dom t695 quick start: realmPool path",
  "depends_on": [],
  "files": [
   "README.md (quick start only)",
@@ -16,5 +16,5 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false
+ "archived": true
 }
