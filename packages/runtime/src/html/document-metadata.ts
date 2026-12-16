@@ -295,7 +295,12 @@ export class HTMLLinkElement extends HTMLElement {
     const url = source.slice(1);
     const text = settings?.disableCSSFileLoading
       ? null
-      : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
+      : readLinkedStylesheet(
+          url,
+          document.URL,
+          document.compatMode === "BackCompat",
+          window._servedFile
+        );
     if (text !== null) {
       // The href goes first: the sheet's @import rules resolve against it.
       const sheet = createOwnedStyleSheet("", this);

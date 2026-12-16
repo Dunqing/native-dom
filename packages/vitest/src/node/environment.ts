@@ -10,6 +10,7 @@ import {
   type RealmRuntime
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
+import { servedFileResolver } from "./served-files.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
 import { nodeRealmLeaks, realmFile, realmFilePath, type RealmLeaks } from "./realm-leak-warning.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
@@ -49,6 +50,7 @@ const realmRetainer = (global: object) => realmLeftovers?.retainer(global);
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
+const servedFileOption = Symbol.for("@native-dom/runtime.servedFile");
 // Taken before any test runs: the global is the window, so a page that sets `self.process`
 // (n8n's TypeScript worker sets `{ env: {} }`) replaces Node's process for the rest of its file.
 const hostProcess = process;
@@ -444,18 +446,19 @@ function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
   return (options as { nativeDom?: NativeDomOptions } | undefined)?.nativeDom;
 }
 
-/**
- * An internal `environmentOptions["@native-dom/vitest/browser"]` flag, which
- * nativeDomBrowser() sets.
- */
+/** The internal `environmentOptions["@native-dom/vitest/browser"]`, which nativeDomBrowser() sets. */
+function browserModeOptions(options: unknown): Record<string, unknown> | undefined {
+  return (options as Record<string, Record<string, unknown> | undefined> | undefined)?.[
+    "@native-dom/vitest/browser"
+  ];
+}
+
+/** An internal browser-mode flag (browserModeOptions). */
 function browserModeFlag(
   options: unknown,
   name: "integerTimerIds" | "images" | "inlineScripts" | "testerFrame"
 ): boolean {
-  const browser = (options as Record<string, Record<string, unknown> | undefined> | undefined)?.[
-    "@native-dom/vitest/browser"
-  ];
-  return browser?.[name] === true;
+  return browserModeOptions(options)?.[name] === true;
 }
 
 /**
@@ -680,6 +683,8 @@ export const environment: Environment = {
       layout: layoutOption(nativeDom),
       [integerTimerIdsOption]: integerTimerIds(options),
       [imageLoadingOption]: imageLoading(options),
+      // Style sheets Vite serves on the tester's origin load in browser mode (served-files.ts).
+      [servedFileOption]: servedFileResolver(browserModeOptions(options)?.servedFiles),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
       uncaughtErrors: "host"
     } as WindowOptions);

@@ -9,6 +9,7 @@ import { HTMLMetaElement } from "../index.js";
 import { require } from "../dom/node-helpers.js";
 import type { Node } from "../dom/node.js";
 import type { Element } from "../dom/element.js";
+import type { ServedFileResolver } from "../window-options.js";
 
 /**
  * Whether changing attribute `name` on `element` can change computed styles: a meta
@@ -44,19 +45,26 @@ setImportedSheetReader((url, root) => {
     | undefined;
   return settings?.disableCSSFileLoading
     ? null
-    : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
+    : readLinkedStylesheet(
+        url,
+        document.URL,
+        document.compatMode === "BackCompat",
+        window._servedFile
+      );
 });
 
 /**
  * The text of a linked style sheet the environment can read without the network:
- * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
- * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
- * extension) is refused. Null when it can't be read; network URLs never are.
+ * a `data:` URL, a `file:` URL in a `file:` document (same origin), or a `.css` file a dev
+ * server serves at a URL on its origin (`servedFile`, browser mode only). Like
+ * Chromium in no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's
+ * `.css` extension) is refused. Null when it can't be read; other network URLs never are.
  */
 export function readLinkedStylesheet(
   url: string,
   documentUrl: string,
-  quirks: boolean
+  quirks: boolean,
+  servedFile: ServedFileResolver | null = null
 ): string | null {
   if (url.startsWith("data:")) {
     const comma = url.indexOf(",");
@@ -78,6 +86,9 @@ export function readLinkedStylesheet(
     }
     return bytes.toString("utf8");
   }
+  if (servedFile !== null && /^https?:/i.test(url)) {
+    return readServedStylesheet(url, servedFile);
+  }
   if (url.startsWith("file:") && documentUrl.startsWith("file:")) {
     if (!quirks && !/\.css$/i.test(new URL(url).pathname)) {
       return null;
@@ -90,6 +101,22 @@ export function readLinkedStylesheet(
     }
   }
   return null;
+}
+
+// A dev server serves the file as written for a `.css` path, whatever the mode: other
+// extensions (Sass, Less, Stylus) are compiled by the server, which isn't asked here.
+function readServedStylesheet(url: string, servedFile: ServedFileResolver): string | null {
+  // The resolver answers only for the dev server's origin (window.ts, sameOriginResolver).
+  const path = servedFile(url);
+  if (path === null || !/\.css$/i.test(path)) {
+    return null;
+  }
+  try {
+    const fs = require("node:fs") as typeof import("node:fs");
+    return fs.readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
 }
 
 export function percentDecode(text: string): Buffer {

@@ -393,6 +393,17 @@ export function nativeDomBrowser(): Plugin {
       // The resolved config Vitest reads its test options from, after every plugin's config hook.
       const test = (config as unknown as { test?: TestOptions }).test;
       if (!test) return;
+      // What Vite serves on the tester's origin, so `<link>` and `@import` load the style sheets
+      // a Chromium tester page would (served-files.ts; docs/design/resources.md).
+      const environmentOptions = (test.environmentOptions ??= {});
+      environmentOptions["@native-dom/vitest/browser"] = {
+        ...(environmentOptions["@native-dom/vitest/browser"] as Record<string, unknown>),
+        servedFiles: {
+          root: config.root,
+          publicDir: config.publicDir || "",
+          allow: [...config.server.fs.allow]
+        }
+      };
       const deps = ((test.server ??= {}).deps ??= {});
       if (deps.inline !== true) {
         dependencyCopies.configure(resolveDifferences(config as ResolvedViteConfig));

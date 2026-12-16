@@ -254,6 +254,7 @@ import {
   createVirtualConsole,
   type HappyDOMDetachedWindowAPI,
   normalizeWindowOptions,
+  type ServedFileResolver,
   type WindowOptions
 } from "../window-options.js";
 import {
@@ -559,6 +560,11 @@ export class Window extends EventTarget {
   readonly #nodeTimers: boolean;
   /** Whether img elements load their sources (window-options.ts, imageLoadingOption). */
   readonly _loadsImages: boolean;
+  /**
+   * Maps a URL on the dev server's origin to the file it serves (window-options.ts,
+   * servedFileOption). Frames and opened windows share their creator's.
+   */
+  _servedFile: ServedFileResolver | null;
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
@@ -1132,6 +1138,7 @@ export class Window extends EventTarget {
     this._nativeLayout = options.layout;
     this.#nodeTimers = options.timers === "node";
     this._loadsImages = options.images;
+    this._servedFile = options.servedFile && sameOriginResolver(options.servedFile, options.url);
     if (options.uncaughtErrors === "host") {
       reportUncaughtErrorsToHost(this);
     }
@@ -1925,6 +1932,7 @@ export class Window extends EventTarget {
       url: resolvedUrl,
       width: parsedFeatures.width ?? this._viewportWidth
     });
+    openedWindow._servedFile = this._servedFile;
     if (normalizedTarget !== "_blank") {
       openedWindow.name = normalizedTarget;
     }
@@ -2708,3 +2716,27 @@ defineEventHandlerAttributes(Window.prototype, [
   "webkittransitionend",
   "wheel"
 ]);
+
+/**
+ * The served-file resolver for URLs on the origin of the window's initial URL, the dev server's.
+ * Frames and opened windows reuse it, so an about:blank or srcdoc frame, whose own origin is
+ * opaque, loads the server's style sheets too.
+ */
+function sameOriginResolver(resolver: ServedFileResolver, url: string): ServedFileResolver | null {
+  let origin: string;
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    return null;
+  }
+  if (origin === "null") {
+    return null;
+  }
+  return (target) => {
+    try {
+      return new URL(target).origin === origin ? resolver(target) : null;
+    } catch {
+      return null;
+    }
+  };
+}
