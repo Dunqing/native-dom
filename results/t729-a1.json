@@ -1,0 +1,42 @@
+{
+ "task": "t729",
+ "attempt": 1,
+ "status": "done",
+ "sha": null,
+ "wip_branch": "wip/perf-2-t729",
+ "wip_sha": "bab229a",
+ "gate": "Not run: investigation, no code change. Measured on native-dom 1cef0d0 (release binding, md5 85981cf5), happy-dom 20.9.0, monitor-native-dom c5ab77a, Node 24.22.3, Linux 4 vCPU. Write-up: research/tldraw-ui/FINDINGS.md on wip/perf-2-t729.",
+ "summary": {
+  "own_cost": "happy/native own cost here: tldraw-ui forks 24.21/17.62 s = 1.37x (env 9.43 vs 1.66 s, DOM CPU 14.78 vs 15.96 s); tldraw-ui vmForks 15.57/18.51 s = 0.84x (env 1.37 vs 1.20 s, DOM CPU 14.20 vs 17.31 s); radix-ui forks 20.98/9.18 s = 2.29x (env 16.84 vs 3.29 s, DOM CPU 4.15 vs 5.89 s). native-dom's DOM CPU is above happy-dom's on all three (1.08x, 1.22x, 1.42x); its lead on forks is env setup alone, and on vmForks happy-dom's setup falls to 1.37 s. The 4x target on tldraw-ui forks needs DOM CPU <= 4.4 s (-73%).",
+  "findings": [
+   "F1 undici per file: packages/vitest/src/node/environment.ts:1214-1235. The first AbortController read from page code reads the host Request descriptor and window.Request (host-globals.ts:93), which compiles Node's undici (30-34 ms cold). react-dom reads typeof AbortController at module scope, so every React file pays it. Stack: get environment.js:1612 > Node lazy getter > requireBuiltin > compileForInternalLoader > undici. tldraw-ui 0.98 s (6.1% of DOM CPU), radix-ui 1.53 s (26%). happy-dom pays 0.",
+   "F2 Whole-document style flushes for one element's answer: runAnimationTick (layout/rendering.ts:2270) 1.04 s, natively stylo_tick_animations > tick_frame > flush 0.82 s; focus() -> isRenderedForFocus (html-interaction.ts:726) skips the sheetless fast path once a page has a <style> and calls computedStyleFor: 0.30 of focus's 0.52 s, 1.2-1.4 ms of wall time per call (444 calls); radix-ui computed-style getter (Presence animationName) 0.58 s, 10%.",
+   "F3 Inline style on a detached element is parsed, serialized and parsed again: _setInlineStyleProperty parses into a Stylo block; appendPendingElementInit (pending-element-init.ts:211) -> _materializePendingStyleCssText serializes cssText (0.45 s) and native-core parses it again as the style attribute; materialize step 0.57 s.",
+   "F4 Per-call JavaScript cost on the mutation path: appendChild 2.48 s (happy 1.05), setAttribute 2.22 (2.77), inline style setters 2.40 (~2.1), createElement(NS) 1.41 (1.35). Rust is 4.4% of worker samples (~5 s, about a third of DOM CPU; native-profiler binding). Per call in the suite (wall): appendChild 18-22 us, createElement 9.4-10.8, setAttribute 3.2-3.9, style.mask= 26-29. Warm single-tag microbenchmark native/happy: createElement 1.40/0.44 us, setAttribute 0.32-0.57/1.9-3.5, appendChild with 4 pending attributes 2.30/0.64, with a pending style 3.33/0.86. Measured multipliers: mixed tags x1.7 (happy x3.2), React expandos __reactFiber$/__reactProps$ x1.44 (happy x1.03), cold first calls x1.7-2.6. Not the cause: deopts (61 in one heavy file), tiering (hot functions reach Maglev/TurboFan), the profiler (x1.08), a Testing Library observer (+0.4 us). About a 3-5x gap is accounted for, the rest unexplained.",
+   "Other suites: radix-ui has the same hot spots, with F1 the largest (26%) and F2's computed-style reads second (10%). tanstack-react-query is expected to have F1 (react-dom), unverified. tanstack-solid-query, tiptap: not profiled. mui-material is no longer a harness suite at c5ab77a. vmForks adds setupVM 0.57 s of realm setup to tldraw-ui's DOM CPU (t730's area)."
+  ],
+  "proposed_fixes": [
+   "P1 (F1) Load undici only when the page uses Request or fetch, not on the first AbortController read. defineProperty over the lazy Request doesn't load it; reading its descriptor does. Open part: restoring it at teardown (skip when the worker ends with the file, or restore only a value that was read). Gain: tldraw-ui 0.98 s (1.37x -> 1.45x), radix-ui 1.53 s (2.29x -> 2.74x), expected in every React suite. Cost: small to medium, environment only.",
+   "P2a (F2) Animation ticks restyle only animating elements (Stylo's animation-only traversal) instead of a document flush. Gain up to 0.8 s on tldraw-ui. Cost: medium to large, native-core.",
+   "P2b (F2) Resolve one element's style and its ancestors' without a document traversal for focus() checks and computed-style reads (as Gecko's lazy style resolution does). Gain 0.3-0.5 s on tldraw-ui, up to 0.58 s on radix-ui. Cost: large, native-core.",
+   "P3 (F3) Hand a pending element's parsed declaration block to native-core at insertion instead of serializing cssText and parsing it again; serialize only when the attribute is read. Gain 0.5-0.9 s on tldraw-ui. Cost: medium.",
+   "P4a (F4) Find why createElement costs 3x happy-dom's warm (1.40 vs 0.44 us) and trim it. Gain 0.3-0.7 s. Cost: medium.",
+   "P4b (F4) Insert a pending element's attributes with one native call instead of one setAttribute napi call each (appendPendingElementInit). Gain 0.2-0.4 s. Cost: small to medium.",
+   "P4c (F4) Find the runtime property loads that turn polymorphic when React adds expandos (--log-ic) and keep that state where expandos don't change its shape. Up to 1-2 s (x1.44 in the microbenchmark). Investigation first.",
+   "Together P1-P4 would cut tldraw-ui's DOM CPU by an estimated 4-6 s, to 10-12 s (about 1.9x happy-dom on forks). The 4x target is out of reach of these fixes: it needs the mutation path's per-call JavaScript cut 3-4x."
+  ]
+ },
+ "known_gaps": [
+  "Measured on Linux 4 vCPU with Node 24.22.3, not the report's macOS run on eba6ce61c; ratios differ (tldraw-ui 1.37x vs 1.67x).",
+  "One profiled run per side for vmForks and radix-ui, two for tldraw-ui forks; no A/A control. The findings rest on profile shares and microbenchmarks, not on timed differences.",
+  "The warm-JIT share inside the suite isn't measured: most tldraw-ui tests fail under --no-isolate.",
+  "API counts from the usage hook are approximate (its wrappers made 13 tests fail) and disagree with NATIVE_DOM_RUNTIME_STATS, so per-call costs use the timing hook's own counts.",
+  "tanstack-react-query, tanstack-solid-query and tiptap weren't profiled."
+ ],
+ "gotchas": [
+  "Running `pnpm exec vitest` in the tldraw checkout triggers a pnpm install with postinstall scripts (pnpm 12). Run `node node_modules/vitest/vitest.mjs` instead; I re-ran `bench:real:setup tldraw --force` afterwards.",
+  "V8 CPU profiles fold napi time into the calling JavaScript frame's self time, so self time of runtime functions includes Rust; split them with the native-profiler binding.",
+  "Under vm pools the realm's setImmediate wrapper (environment.js:350) is at the root of every React scheduler task: group samples by the library frame next to the app's frame, not the outermost library frame.",
+  "Timing or usage preloads in direct Vitest runs need monitor's realworld-cpu-prof-exit.cjs, or the workers are killed before 'exit' handlers run."
+ ]
+}
