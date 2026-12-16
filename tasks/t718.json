@@ -14,7 +14,7 @@
   "model": null,
   "effort": "high",
   "status": "running",
-  "session": null,
+  "session": "session_018ogydYvK7P4C67CCQfVKB1",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The user said \"Queue t718\" (2026-12-16 ~09:00 UTC, relayed by the coordinator); monitor request relayed (decisions.md).",
