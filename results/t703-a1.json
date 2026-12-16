@@ -6,7 +6,7 @@
   "main": "f449ec8",
   "wip": "wip/perf-2-t703 (f449ec8)"
  },
- "gate": "Full AGENTS.md gate passed on 0180ed5's parent diff (rebased on 64a7d0f); after the final test edit, pnpm -w check, typecheck and test passed again on f449ec8. Test-only change: native-core jobs, WPT and real-world suites not applicable. /code-review medium: 2 findings (GC during the added wait; pre-GC under large external memory), both addressed or answered in the diff.",
+ "gate": "Full AGENTS.md gate passed on the first version of the fix (rebased on 64a7d0f); after the final test edit, pnpm -w check, typecheck and test passed again on f449ec8. Test-only change: native-core jobs, WPT and real-world suites not applicable. /code-review medium: 2 findings (GC during the added wait; pre-GC under large external memory), both addressed or answered in the diff.",
  "summary": [
   "Rerun of the failed CI job (run 49729437137 attempt 2, job 153199628863, Workspace Node 24) passed.",
   "Before (11178ec, test file alone in a loop, Linux 4 cores): release binding Node 24.24.0 9/200, Node 26.15.0 21/200, Node 22.23.5 0/200; debug binding Node 24 11/200, Node 26 31/200, Node 22 0/200. Every failure: one of the four realms kept (expected 2 to be 1).",
