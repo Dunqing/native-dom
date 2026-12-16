@@ -3,7 +3,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
-import { esmSyntaxError, requireEsmCode, requireEsmWarning, vmRequiresEsm } from "./realm-hints.js";
+import {
+  esmSyntaxError,
+  requireEsmCode,
+  requireEsmWarning,
+  sparkplugCode,
+  sparkplugCrash,
+  sparkplugOff,
+  vmRequiresEsm,
+  warnSparkplug
+} from "./realm-hints.js";
 import { realmPool } from "./realm-pool.js";
 
 const fixtures = fileURLToPath(new URL("../../test/", import.meta.url));
@@ -24,6 +33,37 @@ describe("realm hints", () => {
     expect(text).toMatch(/^2 test files failed to load .* on Node 22\.23\.5,/);
     expect(text).toContain("docs/migration.md#commonjs-packages-that-require-an-es-module");
     expect(text).toMatch(/:\n {2}a\.test\.ts\n {2}b\.test\.ts$/);
+  });
+
+  it("warns once on a Node 24 with the Sparkplug crash, unless the workers turn it off", async () => {
+    expect(sparkplugCrash("22.23.5")).toBe(false);
+    expect(sparkplugCrash("24.0.0")).toBe(true);
+    expect(sparkplugCrash("24.21.0")).toBe(true);
+    expect(sparkplugCrash("24.22.0")).toBe(false);
+    expect(sparkplugCrash("26.0.0")).toBe(false);
+    expect(sparkplugOff(["--no-sparkplug"])).toBe(true);
+    expect(sparkplugOff(["--no_sparkplug", "--expose-gc"])).toBe(true);
+    expect(sparkplugOff(["--sparkplug=false"])).toBe(true);
+    expect(sparkplugOff(["--no-sparkplug", "--sparkplug"])).toBe(false);
+    expect(sparkplugOff([])).toBe(false);
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on("warning", onWarning);
+    try {
+      warnSparkplug([], "24.22.0");
+      warnSparkplug(["--no-sparkplug"], "24.14.1");
+      warnSparkplug([], "24.14.1");
+      warnSparkplug([], "24.14.1");
+      // Node emits process warnings on the next tick.
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off("warning", onWarning);
+    }
+    expect(warnings).toHaveLength(1);
+    expect((warnings[0] as Error & { code?: string }).code).toBe(sparkplugCode);
+    expect(warnings[0]!.message).toMatch(/^Node 24\.14\.1 can crash realmPool\(\) workers/);
+    expect(warnings[0]!.message).toContain("nodejs/node/issues/62393");
+    expect(warnings[0]!.message).toContain('`test.execArgv: ["--no-sparkplug"]`');
   });
 
   it(
