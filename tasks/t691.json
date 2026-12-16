@@ -1,0 +1,21 @@
+{
+ "id": "t691",
+ "title": "🛠️ native-dom t691 agents.md: lean migration flow",
+ "depends_on": [],
+ "files": [
+  "docs/agents.md",
+  "docs/migration.md",
+  "llms.txt",
+  "scripts/compare-runs.mjs"
+ ],
+ "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly and read tasks/t691.json and decisions.md. The project's AGENTS.md is loaded.\n\nUser request (decisions.md 2026-12-16): \"i found that agents documentation for people migrate to native dom take too long, can you mind take a look?\" then \"Queue agents document\". Goal: slim docs/agents.md (origin/main: 323 lines / 3,534 words) so a coding agent migrates a project faster, without dropping the checks that protect correctness.\n\nTime sinks found: the Vitest worker-pool comparison is mandatory (~L4, ~L270-310 and migration.md's last paragraph: 2 warmups + 3+ alternating timed pairs = ~8 full-suite runs, plus a PID reuse log and peak memory); whole-suite reruns after each fix round (~L245); a ~40-line inline compare_runs script (~L120-165) and a ~35-row classification table (~L190-235) make up ~40% of the text; migration.md's five steps duplicate the flow.\n\nChanges:\n- Make the pool comparison opt-in (only when the user asks about speed or memory; default: keep the plugin's default pool). When run: 1 warm pair + 1-2 timed pairs with a noise caveat; drop the PID log by default.\n- Fix rounds rerun only the failing files; one full run at the end.\n- Move compare_runs to a script in the repo (e.g. scripts/compare-runs.mjs, or packages/bench if that is where scripts live); make it runnable with node, test it on a small JSON, and link it.\n- Move the classification table to docs/migration.md (or link to it there). Move gap reporting and teardown diagnosis to their own short sections or docs.\n- Put a ~10-line core flow at the top. Make migration.md's five steps and agents.md one flow (one links to the other).\n- Add one line on NATIVE_DOM_REALM_LEAK / NATIVE_DOM_REALM_LEFTOVER warnings.\n- Update llms.txt's description of agents.md.\n- Target ~1,300-1,600 words. Keep every check that protects correctness: baseline vs after comparison, classifying each failure against Chromium, not skipping tests silently, reporting gaps.\n\nValidate the slim flow once by following it on a small real project (one of monitor's fast suites, e.g. tanstack-lit-query or react-hook-form; see monitor-native-dom's docs/harness.md, jsdom -> native-dom). Report the wall time and the number of full runs, against the old flow's count (~8 pool-comparison runs plus baseline, after and per-fix-round reruns), in your result summary and, briefly, in the commit message.\n\nFiles: docs/agents.md, docs/migration.md (only the five-steps section, the pool paragraph and the classification table move; t690 is not editing migration.md), llms.txt, the new script. Avoid README.md, docs/getting-started.md, docs/why-native-dom.md, docs/benchmarks.md, docs/compatibility.md (t690 owns them).\n\nDeslop pass (board rule): over every added or changed line before each push to main, cut filler, hedges, intensifiers, marketing tone and restated summaries; short concrete sentences; numbers over adjectives; every claim with a figure and source.\n\nGate: docs gate (`pnpm -w fmt`, `pnpm -w docs:links`; install deps first with `vp install`). If you add a script with a test, the full gate in AGENTS.md applies to that file. Land on main: rebase first, commit as the user (check %an/%cn are Dunqing, set GIT_AUTHOR_*/GIT_COMMITTER_* from your own recent commits), push (CI runs on push). Docs skip /code-review.",
+ "model": null,
+ "effort": null,
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}

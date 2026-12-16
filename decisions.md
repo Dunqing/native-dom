@@ -966,3 +966,6 @@ The user said:
 2. "In the new version we save memory while cost a little performance, that's expected trade off". Reading: present 6e686c6 (GC) and 1c9d82a (worker limit) as a deliberate trade-off.
 3. "And point to monitor?" Reading: approved the "runs the test suites of 20 open-source projects" claim, linking monitor's dashboard and known-failure lists.
 4. "The most important thing is to deslop content before push to main". Added to board.json brief_rules.
+
+## 2026-12-16 (user): queue agents document
+The user said: "i found that agents documation for people migrate to native dom take too long, can you mind take a look?" then "Queue agents document". Reading: slim docs/agents.md migration flow (pool comparison opt-in, script and table moved out, one flow with migration.md). Queued as t691 (first in queue_order).
