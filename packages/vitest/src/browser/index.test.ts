@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -294,6 +294,62 @@ describe("nativeDomBrowser()", () => {
       expect(optimizeDeps.include).toEqual(["from-test", "from-project"]);
     } finally {
       await vitest.close();
+    }
+  });
+
+  it("adds the browser condition to the client environment's", async () => {
+    // Packages with a browser and a Node build: MathLive names "browser" first, @vue/test-utils
+    // "node".
+    const root = mkdtempSync(join(fixture, "..", "browser-conditions-"));
+    writeFileSync(join(root, "x.test.js"), "");
+    const builds = { "browser-first": ["browser", "node"], "node-first": ["node", "browser"] };
+    for (const [name, order] of Object.entries(builds)) {
+      const pkg = join(root, "node_modules", name);
+      mkdirSync(pkg, { recursive: true });
+      const exports = Object.fromEntries(
+        order.map((condition) => [condition, `./${condition}.js`])
+      );
+      writeFileSync(
+        join(pkg, "package.json"),
+        JSON.stringify({ name, type: "module", exports: { ".": exports } })
+      );
+      for (const condition of order) writeFileSync(join(pkg, `${condition}.js`), "export {};");
+    }
+    const resolveIn = async (resolveOptions: Record<string, unknown>) => {
+      const vitest = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [] },
+        { plugins: [nativeDomBrowser()], resolve: resolveOptions }
+      );
+      try {
+        const client = vitest.projects[0]!.vite.environments.client!;
+        const importer = join(root, "x.test.js");
+        const resolved = async (name: string) =>
+          basename((await client.pluginContainer.resolveId(name, importer))?.id ?? "");
+        return [
+          client.config.resolve.conditions,
+          await resolved("browser-first"),
+          await resolved("node-first")
+        ];
+      } finally {
+        await vitest.close();
+      }
+    };
+    try {
+      expect(await resolveIn({})).toEqual([
+        ["node", "development|production", "browser"],
+        "browser.js",
+        "node.js"
+      ]);
+      // A project's or plugin's own conditions stay.
+      expect((await resolveIn({ conditions: ["svelte"] }))[0]).toEqual([
+        "svelte",
+        "node",
+        "development|production",
+        "browser"
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

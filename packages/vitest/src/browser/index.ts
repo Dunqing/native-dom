@@ -88,6 +88,17 @@ const unique = (values: string[]) => [...new Set(values)];
 const toArray = <T>(value: T | T[] | undefined): T[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 
+// Chromium mode resolves test files with Vite's client conditions ("browser"). Outside browser
+// mode Vitest gives every environment Vite's server conditions ("node",
+// "development|production"; getDefaultResolveOptions), so a package whose exports name "browser"
+// before "node" loaded its server build: MathLive's defines no <math-field> (t751). This adds
+// "browser" and keeps "node": Vuetify's tests need @vue/test-utils' "node" build (its exports
+// name "node" first), which dropping "node" replaced with its ESM build, failing 1,301 of 1,491
+// tests (t751). A package that names "node" first keeps its Node build, unlike Chromium mode.
+export function clientConditions(conditions: readonly string[] = []): string[] {
+  return unique([...conditions, "browser"]);
+}
+
 // TODO(vitest): link the upstream issue once it is filed.
 // Temporary workaround for a Vitest 5.1 bug: outside browser mode Vitest resolves with
 // `mainFields: []` and without the "module" condition (getDefaultResolveOptions), and the
@@ -323,6 +334,8 @@ export function nativeDomBrowser(): Plugin {
     // its own copy of the in-process `vitest/browser`.
     configEnvironment(name, config) {
       if (name !== "client") return;
+      const resolveOptions = (config.resolve ??= {});
+      resolveOptions.conditions = clientConditions(resolveOptions.conditions);
       const optimizeDeps = (config.optimizeDeps ??= {});
       const include = optimizeDeps.include ?? [];
       const client = clientOptimizer ?? {};
