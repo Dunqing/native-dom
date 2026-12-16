@@ -1,0 +1,24 @@
+{
+  "task": "t715",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "64a7d0f fix(vitest): focus on right, middle and other mouse presses",
+    "wip": "ab9a19d (wip/perf-2-t715: debug tests, Playwright probes, event logs, CI artifact JSON)"
+  },
+  "measured_at_main": "Chromium and native-dom rounds at 1dc0248 (release binding, layout). Fix verified at 236e782 (bits-ui threads 2/2 and realm 2/2 at 1616/1620, vuetify 1455/1491 and base-ui-solid 10169/10644 with 0 failures). Machine: 4-core Claude Code cloud container, Node v22.23.5, harness 49f15c7.",
+  "gate": "Full AGENTS.md gate (plus release:packages:pack) passed on 236e782 and on 0b71099 after rebases. main moved again during the second run (realm config in packages/vitest, disjoint), so the final rebase to 64a7d0f ran cargo fmt check, pnpm -w check, pnpm -w typecheck and the @native-dom/vitest tests before the push. /code-review at medium: 2 findings (back/forward buttons and CDP clickCount 0), checked against Chromium over CDP and fixed. WPT not run: WPT doesn't go through browser-mode pointer input.",
+  "summary": {
+    "finding": "The bits-ui Measure job fails because the Chromium reference fails tests that assert transient states. link-preview interactOutsideBehavior (11/12 CI rounds), nested context menus (7/12), tooltip tether (7/12) and tooltip controlled (2/12) assert a popup bits-ui closes moments later. The link preview closes when the pointer leaves it, the outer context menu once the nested one opens, and a moved tooltip after its 10 ms outside-press debounce. They pass only when the assertion runs before the removal. native-dom makes the same state changes and passes on timing (its actions take a few ms, Chromium's 50 to 100 ms). tooltip instant-open (11/12) depends on the mouse the previous test left on trigger-2: Chromium sends pointerenter under the stationary mouse at the next render, which starts the 50 ms delayed open. native-dom resets the pointer between tests and doesn't re-hit-test a stationary mouse (documented gap), so its pass doesn't match Chromium. accordion and collapsible beforematch (1/12 each) wait a fixed 10 ms (cause from reading the test, not reproduced).",
+    "native_dom_fix": "Chromium focuses the pressed element (or blurs to the body) on a press of any mouse button whose mousedown isn't cancelled, before contextmenu, and moves the caret for every button except the right one. native-dom focused only on left presses, which showed in the nested context-menu focus sequence. Fixed in packages/vitest/src/browser/input/pointer.ts, with a fixture test checked against Chromium and docs/design/editing.md.",
+    "proposal": "Three knownFailures groups for bits-ui (skipped in every mode), sent to the monitor session session_018ogydZJuf3yLkN118byiQF with exact names and reasons. The monitor session makes the change.",
+    "open": "Stationary-mouse hover (Chromium keeps the mouse across tests and sends boundary events when layout changes under it) is unimplemented in native-dom. Implementing it changes every browser-mode suite and needs a go/no-go."
+  },
+  "gotchas": [
+    "Writing a debug test into the bits-ui checkout while a harness run is going adds it to the next round's file list. Keep debug files out of the checkout during harness rounds and check each round's total (1620).",
+    "bits-ui's console output is hidden in these runs; pass --silent=false to see console.log from browser tests.",
+    "Interrupting pnpm -w check or a napi build leaves packages/.native-core.napi-stage-*, which fails vp check's formatting step. Delete it.",
+    "main moves every few minutes under the coordinator. A 15 min gate can go stale before the push, so rebase right before pushing and rerun what the new commits touch."
+  ],
+  "wip_branch": "wip/perf-2-t715 (ab9a19d, research data only; can be deleted after review)"
+}
