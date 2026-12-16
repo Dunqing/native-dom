@@ -175,3 +175,43 @@ it("serves the custom element HTML fixture from the WPT checkout to native XHR",
   expect(result.harness).toBe("OK");
   expect(result.subtests).toEqual([{ name: "local HTML", status: "PASS" }]);
 });
+
+it("fires DOMContentLoaded and load after the scripts' microtasks and style loads", async () => {
+  writeFileSync(
+    join(wptRoot, "load-order.html"),
+    [
+      "<!doctype html>",
+      "<style>p { color: green }</style>",
+      '<script src="/resources/testharness.js"></script>',
+      '<script src="/resources/testharnessreport.js"></script>',
+      "<script>Promise.resolve().then(() => { self.microtaskRan = true; });</script>",
+      `<script>
+        const between = async_test("microtasks run between scripts");
+        if (self.microtaskRan) between.done();
+        const order = [];
+        document.querySelector("style").addEventListener("load", () => order.push("style"));
+        const ready = async_test("DOMContentLoaded follows the scripts' microtasks, before their timers");
+        setTimeout(() => order.push("timer"));
+        const load = async_test("load follows the style element's load");
+        Promise.resolve().then(() => {
+          document.addEventListener("DOMContentLoaded", () => {
+            if (order.length === 0) ready.done();
+          });
+          window.addEventListener("load", () => {
+            if (order.includes("style")) load.done();
+          });
+        });
+      </script>`
+    ].join("\n")
+  );
+  const { result } = await runWorker("load-order.html", 10000, "native-dom");
+  expect(result.harness).toBe("OK");
+  expect(result.subtests).toEqual([
+    { name: "microtasks run between scripts", status: "PASS" },
+    {
+      name: "DOMContentLoaded follows the scripts' microtasks, before their timers",
+      status: "PASS"
+    },
+    { name: "load follows the style element's load", status: "PASS" }
+  ]);
+});

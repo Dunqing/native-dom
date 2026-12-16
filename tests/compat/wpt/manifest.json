@@ -1679,10 +1679,6 @@
       "reason": "Harness error: the legend's inline onfocus handler cannot see the page's top-level `const t`, because content-attribute handlers resolve every name on the window first. Chromium passes."
     },
     {
-      "file": "html/interaction/focus/processing-model/preventScroll-textarea.html",
-      "reason": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes."
-    },
-    {
       "file": "html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html",
       "subtest": "disconnected frame element .tabIndex should return 0 by default",
       "reason": "A <frame> element's tabIndex defaults to -1; Chromium returns 0, as for iframe. Chromium passes."
@@ -1696,12 +1692,8 @@
       "reason": "autofocus is not implemented: the <area autofocus> is never focused and activeElement stays <body>. Chromium passes."
     },
     {
-      "file": "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html",
-      "reason": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes."
-    },
-    {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-on-stable-document.html",
-      "reason": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so the inserted <input autofocus> is never focused. Chromium passes."
+      "reason": "Autofocus is not implemented, so the inserted <input autofocus> is never focused. Chromium passes."
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/first-reconnected.html",
@@ -1733,7 +1725,7 @@
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html",
-      "reason": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so activeElement.id is ''. Chromium passes."
+      "reason": "Autofocus is not implemented, so activeElement.id is ''. Chromium passes."
     },
     {
       "file": "html/semantics/document-metadata/interactions-of-styling-and-scripting/conditionally-block-rendering-on-link-media-attr.html",
@@ -1862,10 +1854,6 @@
     {
       "file": "html/semantics/document-metadata/the-style-element/style-error-01.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Chromium also fails some (wpt.fyi: 0 of 1 pass)."
-    },
-    {
-      "file": "html/semantics/document-metadata/the-style-element/style_load_event.html",
-      "reason": "The runner dispatches window load right after the page's scripts, before the host task in which native-dom fires the style element's load event, so loadCount is 0 at window.onload. Chromium fires a style's load before window load."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-allowed.html",

@@ -4,6 +4,7 @@
 // test's scripts run in that global in document order.
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as nextTask } from "node:timers/promises";
 import { runInThisContext } from "node:vm";
 import { populateGlobal } from "vitest/runtime";
 import { installWindowGlobals } from "@native-dom/vitest/internal";
@@ -57,6 +58,8 @@ export interface FileResult {
 }
 
 const input = JSON.parse(process.env.WPT_WORKER_INPUT!) as WorkerInput;
+// Captured before the window's globals replace it.
+const hostQueueMicrotask = globalThis.queueMicrotask;
 const statusNames = ["PASS", "FAIL", "TIMEOUT", "NOTRUN", "PRECONDITION_FAILED"];
 const harnessNames = ["OK", "ERROR", "TIMEOUT", "PRECONDITION_FAILED"];
 const harnessTimeoutStatus = harnessNames.indexOf("TIMEOUT");
@@ -195,6 +198,8 @@ for (const script of scripts) {
       reportError(error);
     }
   }
+  // A browser runs a microtask checkpoint after each script.
+  await microtaskCheckpoint();
   if (
     src?.endsWith("/testharness.js") &&
     !scripts.some((s) => s.getAttribute("src")?.endsWith("/testharnessreport.js"))
@@ -203,6 +208,9 @@ for (const script of scripts) {
   }
 }
 
+// Chromium fires DOMContentLoaded as parsing finishes, after the last
+// script's microtasks, and load from a later task. The events stay
+// untrusted: the runtime has no public way to mark an event trusted.
 document.dispatchEvent(
   new (window as unknown as { Event: typeof Event }).Event("DOMContentLoaded", { bubbles: true })
 );
@@ -224,7 +232,18 @@ if (pendingImages.length > 0) {
     )
   );
 }
+// Style elements queue their load event on a zero-delay host timeout while
+// the page is parsed, so it runs before this one.
+await nextTask(0);
 window.dispatchEvent(new (window as unknown as { Event: typeof Event }).Event("load"));
+
+/**
+ * Resolves once the microtasks queued so far, and those they queue, have run.
+ * Node runs its tick queue only once the microtask queue is empty.
+ */
+function microtaskCheckpoint(): Promise<void> {
+  return new Promise((resolve) => hostQueueMicrotask(() => process.nextTick(resolve)));
+}
 
 function hookHarness(): void {
   const addResult = global.add_result_callback as

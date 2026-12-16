@@ -22049,9 +22049,10 @@
   },
   "html/interaction/focus/focus-management/focus-events.html": 2,
   "html/interaction/focus/focus-selection.html": {
-    "pass": [],
+    "pass": [
+      "div has contenteditable=false"
+    ],
     "fail": [
-      "div has contenteditable=false",
       "div has contenteditable=true"
     ]
   },
@@ -23233,12 +23234,12 @@
   },
   "html/interaction/focus/focusreset/focusreset-iframe.tentative.html": {
     "pass": [
+      "Focusing an element in an iframe after a removal in the parent cancels focusreset",
       "Focusing an element in the parent after a removal in the iframe cancels focusreset",
       "Focusing an element in the parent after removing the focused iframe cancels focusreset",
       "Focusing another element in the iframe after a removal in the iframe cancels focusreset"
     ],
     "fail": [
-      "Focusing an element in an iframe after a removal in the parent cancels focusreset",
       "Removing a focused iframe (with its viewport focused) fires focusreset at the parent document",
       "Removing an iframe which contains the focused element fires focusreset at the parent document",
       "Removing the focused element in the parent doesn't fire focusreset at unrelated iframes",
@@ -23347,18 +23348,8 @@
     ]
   },
   "html/interaction/focus/processing-model/legend.html": 1,
-  "html/interaction/focus/processing-model/preventScroll-nested-scroll-elements.html": {
-    "pass": [],
-    "fail": [
-      "focus(options) - preventScroll on nested scroll elements"
-    ]
-  },
-  "html/interaction/focus/processing-model/preventScroll-textarea.html": {
-    "pass": [],
-    "fail": [
-      "preventScroll: true on a textarea element"
-    ]
-  },
+  "html/interaction/focus/processing-model/preventScroll-nested-scroll-elements.html": 1,
+  "html/interaction/focus/processing-model/preventScroll-textarea.html": 1,
   "html/interaction/focus/processing-model/preventScroll.html": {
     "pass": [],
     "fail": [
@@ -23480,12 +23471,7 @@
     ]
   },
   "html/interaction/focus/the-autofocus-attribute/autofocus-in-not-fully-active-document.html": 1,
-  "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html": {
-    "pass": [],
-    "fail": [
-      "If topDocument's focused area is topDocument but has a focused element, autofocus is not processed."
-    ]
-  },
+  "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html": 1,
   "html/interaction/focus/the-autofocus-attribute/autofocus-on-stable-document.html": {
     "pass": [],
     "fail": [
@@ -23569,12 +23555,7 @@
       "Autofocus shouldn't work in cross-origin iframe"
     ]
   },
-  "html/interaction/focus/the-autofocus-attribute/no-sandboxed-automatic-features.html": {
-    "pass": [],
-    "fail": [
-      "If the sandboxed automatic features browsing context flag is set, autofocus in the browsing context should not be handled."
-    ]
-  },
+  "html/interaction/focus/the-autofocus-attribute/no-sandboxed-automatic-features.html": 1,
   "html/interaction/focus/the-autofocus-attribute/not-on-first-task.html": 1,
   "html/interaction/focus/the-autofocus-attribute/queue-non-focusable.html": {
     "pass": [],
@@ -23600,12 +23581,7 @@
       "Non-focusable autofocus element is skipped."
     ]
   },
-  "html/interaction/focus/the-autofocus-attribute/skip-not-fully-active.html": {
-    "pass": [],
-    "fail": [
-      "Autofocus element in not-fully-active document should be skipped while flusing."
-    ]
-  },
+  "html/interaction/focus/the-autofocus-attribute/skip-not-fully-active.html": 1,
   "html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html": {
     "pass": [],
     "fail": [
@@ -24293,12 +24269,7 @@
     ]
   },
   "html/semantics/document-metadata/the-style-element/style_load_async.html": 1,
-  "html/semantics/document-metadata/the-style-element/style_load_event.html": {
-    "pass": [],
-    "fail": [
-      "style load event should fire when textContent changed"
-    ]
-  },
+  "html/semantics/document-metadata/the-style-element/style_load_event.html": 1,
   "html/semantics/document-metadata/the-style-element/style_media_change.html": 2,
   "html/semantics/document-metadata/the-style-element/style_media.html": 1,
   "html/semantics/document-metadata/the-style-element/style_non_matching_media.html": 1,
