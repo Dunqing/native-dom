@@ -1460,3 +1460,4 @@
 - 2026-12-16 (r20): t802 closed as negative at the user's "Close t802 as negative" (finding negative, research a0e70f8 on wip/perf-2-t802; no gain: tldraw-ui 14.73 s vs 15.13 s). Redesign not queued.
 - 2026-12-16 (r20): t791 running again as attempt 2 (user approved sending S-1..S-6 to session_018ogydYjvmwvKy3fssyyWPg; expect results/t791-a2.json).
 - 2026-12-16 16:18 UTC (r20 pass 16:17): no results for running t766, t767, t768, t779, t791 (a2) (all working, ~93-195k ctx); started t817 (session_018ogydb3nssa33iUmhKqyrZ), t820 (session_018ogyda2YCNRj7gX1KBPSkP), t762 (session_018ogydYVFjKw3b1xdVTiRES). 8 running. t821 waits on t820; t793/t796/t797/t801 wait on running deps; t781/t795 blocked on user.
+- 2026-12-16 (r20): pending check set to trig_01XjmDRW6v3HYnR5q23hiUXk firing 2026-12-16T16:48:00Z. t816 and t819 worker sessions archived 2026-12-16 after landing.
