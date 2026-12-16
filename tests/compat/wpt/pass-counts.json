@@ -21673,26 +21673,16 @@
   },
   "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": 1,
   "html/browsers/history/the-location-interface/location-prevent-extensions.html": 2,
-  "html/browsers/history/the-location-interface/location-protocol-setter-non-broken-weird.html": {
-    "pass": [
-      "Set location.protocol to data",
-      "Set location.protocol to file",
-      "Set location.protocol to http+x",
-      "Set location.protocol to x"
-    ],
-    "fail": [
-      "Set location.protocol to ftp"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-protocol-setter-non-broken-weird.html": 5,
   "html/browsers/history/the-location-interface/location-protocol-setter-non-broken.html": {
     "pass": [
       "Set HTTP URL frame location.protocol to data",
       "Set HTTP URL frame location.protocol to file",
+      "Set HTTP URL frame location.protocol to ftp",
       "Set HTTP URL frame location.protocol to http+x",
       "Set HTTP URL frame location.protocol to x"
     ],
     "fail": [
-      "Set HTTP URL frame location.protocol to ftp",
       "Set data URL frame location.protocol to data",
       "Set data URL frame location.protocol to file",
       "Set data URL frame location.protocol to ftp",

@@ -610,6 +610,11 @@ it("throws SyntaxError for a URL that doesn't parse and a protocol that isn't a 
   // Tabs and newlines are dropped, and the value ends at its first ":".
   location.protocol = "\thtt\nps:x";
   expect(location.href).toBe("https://localhost/start");
+  // A scheme other than HTTP(S) navigates nowhere, as in Chromium 158.
+  for (const value of ["ftp", "ws", "file", "about", "foo"]) {
+    location.protocol = value;
+  }
+  expect(location.href).toBe("https://localhost/start");
   window.close();
 });
 

@@ -209,7 +209,17 @@ class LocationImpl extends LocationProxy {
         "SyntaxError"
       );
     }
-    this.#setPart("protocol", protocol);
+    // The HTML Standard's setter, as Chromium 158 does: a URL whose scheme isn't HTTP(S)
+    // after the change (ftp:, file:, or a scheme the URL can't switch to) navigates nowhere.
+    const url = this.#mutableUrl();
+    hostUrlPartSetters.protocol.call(url, protocol);
+    const result = hostUrlProtocol.call(url);
+    if (result !== "http:" && result !== "https:") return;
+    this.#navigate(
+      hostUrlHref.call(url),
+      "Failed to set the 'protocol' property on 'Location'",
+      false
+    );
   }
 
   get host(): string {
