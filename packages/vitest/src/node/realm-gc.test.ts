@@ -279,6 +279,19 @@ describe("realm mode's GC hints", () => {
     expect(binding.calls).toEqual(["dispose:object:false", "collect:2304"]);
   });
 
+  it("starts the small-heap marking after a large first teardown", () => {
+    const binding = fullBinding();
+    const w = worker(binding);
+    w.heap.used_heap_size = 1300 * MB;
+    w.gc.teardown(realmGlobal);
+    expect(binding.calls).toEqual(["dispose:object:false"]);
+    w.heap.used_heap_size = 100 * MB;
+    w.collect(true); // live: 100 MB
+    w.heap.used_heap_size = 100 * MB + markMarginBytes + MB;
+    w.gc.teardown(realmGlobal);
+    expect(binding.calls).toEqual(["dispose:object:false", "mark:128"]);
+  });
+
   it("widens the collection margin after one that frees no realm, and resets after one that does", () => {
     const calls: string[] = [];
     let freed = 0;

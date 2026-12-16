@@ -297,10 +297,10 @@ export class RealmGc {
       this.markRequested = true;
       return;
     }
-    if (collect && !this.markStarted) {
-      // A managed fork's first teardown, but too large to collect: it still sets the baseline,
-      // or the next small teardown would take collect()'s first-teardown branch and skip its
-      // collection.
+    if (!this.markStarted && (collect || this.binding()?.v8StartMarking)) {
+      // The worker's first teardown, but too large for the small-heap hints: it still sets the
+      // baseline, or the next small teardown would take a first-teardown branch and skip its
+      // collection (managed fork) or its marking.
       this.markStarted = true;
       this.markPending = used;
     }
