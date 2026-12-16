@@ -1,0 +1,14 @@
+import { performance } from "node:perf_hooks";
+const { Window } = await import(process.argv[2]);
+const window = new Window({ width: 800, height: 600, layout: true });
+const doc = window.document;
+let html = "";
+for (let i = 0; i < 2000; i++) html += `<div class=c${i % 7}><span>item ${i}</span></div>`;
+let t = performance.now(); doc.body.innerHTML = html; const parse = performance.now() - t;
+t = performance.now(); doc.documentElement.getBoundingClientRect(); const cold = performance.now() - t;
+doc.body.children[1000].style.width = "100px";
+t = performance.now(); doc.documentElement.getBoundingClientRect(); const warm = performance.now() - t;
+doc.body.innerHTML = html;
+t = performance.now(); doc.documentElement.getBoundingClientRect(); const rerender = performance.now() - t;
+console.log({ parse, cold, warm, rerender, stats: doc._native.layoutStats() });
+process.exit(0);
