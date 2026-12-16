@@ -1,0 +1,15 @@
+/tmp/claude-0/s/866242900010/scratchpad/gc/hd.log isolates 154 (>5s lifetime: 18)
+  totals {'Mark-Compact_ms': 1387.7, 'Mark-Compact_n': 72, 'Scavenge_ms': 5940.5, 'Scavenge_n': 1410}
+  mark-compact pauses: n=72 median=12.5 p95=50.0 max=81.4
+  max committed heap per long isolate (MB): [282, 367, 382, 411, 510, 529, 532, 537, 540, 541, 543, 551, 556, 562, 562, 572, 574, 756]
+  mark-compact reasons: [('finalize incremental marking via task; GC in old space reque', 47), ('finalize incremental marking via stack guard; GC in old spac', 23), ('allocation failure; Incremental marking forced finalization', 1), ('external finalize; GC in old space requested', 1)]
+/tmp/claude-0/s/866242900010/scratchpad/gc/nd.log isolates 183 (>5s lifetime: 53)
+  totals {'Mark-Compact_ms': 4744.7, 'Mark-Compact_n': 225, 'Scavenge_ms': 6307.1, 'Scavenge_n': 1282}
+  mark-compact pauses: n=225 median=16.2 p95=56.3 max=90.3
+  max committed heap per long isolate (MB): [10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 21, 26, 27, 30, 31, 31, 32, 33, 36, 37, 68, 69, 359, 431, 441, 461, 655]
+  mark-compact reasons: [('finalize incremental marking via task; GC in old space reque', 206), ('finalize incremental marking via stack guard; GC in old spac', 19)]
+/tmp/claude-0/s/866242900010/scratchpad/gc/ndlim.log isolates 171 (>5s lifetime: 15)
+  totals {'Mark-Compact_ms': 3141.9, 'Mark-Compact_n': 158, 'Scavenge_ms': 6029.3, 'Scavenge_n': 1347}
+  mark-compact pauses: n=158 median=15.2 p95=47.2 max=110.9
+  max committed heap per long isolate (MB): [10, 197, 207, 235, 236, 244, 255, 256, 270, 309, 310, 454, 527, 596, 1192]
+  mark-compact reasons: [('finalize incremental marking via task; GC in old space reque', 124), ('finalize incremental marking via stack guard; GC in old spac', 25), ('external finalize; GC in old space requested', 8), ('allocation failure; GC in old space requested', 1)]

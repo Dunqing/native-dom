@@ -1,0 +1,3 @@
+hd exit=1 wall=91.768664634
+nd exit=1 wall=90.171338892
+ndlim exit=1 wall=86.674989078

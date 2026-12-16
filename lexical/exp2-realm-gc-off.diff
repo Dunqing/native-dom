@@ -1,0 +1,17 @@
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index f07ee08..4fc678d 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -525,7 +525,11 @@ export const environment: Environment = {
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+     // A worker is managed or not for its whole life. A managed fork leaves out the early
+     // marking (docs/design/realm-mode.md#the-memory-hints).
+-    const gc = (realmGc ??= nodeRealmGc(!managed));
++    // t728 experiment only: T728_REALM_GC=off leaves out the vm pools' memory hints.
++    const gc: Pick<RealmGc, "setup" | "teardown"> =
++      !managed && process.env.T728_REALM_GC === "off"
++        ? { setup() {}, teardown() {} }
++        : (realmGc ??= nodeRealmGc(!managed));
+     gc.setup();
+     const nodeVm = managed
+       ? createRealmContext()
