@@ -1,0 +1,18 @@
+{
+  "task": "t818",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "deec412",
+  "gate": "AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on the change rebased onto 9bd788e. The final rebase onto 5398ee5 touched none of the changed files; after it, typecheck and the two changed test files (30 tests) passed. Screen (base 883f50b vs change, 3 runs): 51 rows, all within spread. /code-review medium: one finding fixed (below).",
+  "summary": "On a Vitest vm pool (vmThreads/vmForks), when the user sets vmMemoryLimit, nativeDom() sets the internal environment option @native-dom/vitest/vmMemoryLimit. setupVM then runs no realm-gc memory hints for the rest of that worker's life and stops an early-marking observer already running. Without a user limit nothing changes. realmPool() keeps its hints. The plugin sets no limit of its own: the approved proposal (decisions.md r20) forwards the user's explicit value, so 'a user-set vmMemoryLimit wins' holds trivially. Vitest 5 doesn't send vmMemoryLimit to workers (serializeConfig leaves it out), so this needs the plugin. Re-measured on Lexical b753a6ad with nativeDom() added to the harness config (local edit, not committed: wip/perf-2-t818:t818/t818-lexical-plugin-config.diff). 4-CPU Linux container, Node 26.15.0, release bindings (19 MB, same native code), 5 interleaved rounds: main 883f50b 88.1 s / 4,318 MB peak PSS; change 4663861 (deec412 before rebase) 80.1 s / 3,577 MB, faster in 5 of 5 rounds (-5.7% to -13.1%, median -9.1%); happy-dom 78.9 s / 3,199 MB.",
+  "review_findings_fixed": [
+    "A file with docblock environment options (which replace the config's and drop the marker) could start the early-marking observer for the rest of the worker's life. Fix: the decision is kept per worker, and RealmGc.stop() ends an observer already running (realm-gc.test.ts covers stop())."
+  ],
+  "gotchas": [
+    "The harness's Lexical config doesn't load nativeDom(), so monitor-native-dom's Benchmark won't show this change. Proposal for the monitor session: load the plugin in benchmarks/realworld-configs/lexical (diff on wip/perf-2-t818).",
+    "In packages/vitest, `pnpm exec vitest run <file>` fails on realm-gc.test.ts with \"Cannot read properties of undefined (reading 'config')\", on main too; run single files with `pnpm exec vp test run <file>`.",
+    "A second harness root (NATIVE_DOM_REALWORLD_ROOT=/tmp/ndr-base with lexical symlinked) gives an interleaved base/change comparison without reinstalling between runs."
+  ],
+  "upstream": "Vitest 5 checks vmMemoryLimit against the used heap a worker reports after each file, and doesn't send the limit to workers. A worker-visible limit would let native-dom cover projects without the plugin. No issue filed (rule).",
+  "wip_branch": "wip/perf-2-t818"
+}
