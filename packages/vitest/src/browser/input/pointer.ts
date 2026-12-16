@@ -488,9 +488,9 @@ export function focusForPress(target: Element) {
 const buttonBit = (button: number) =>
   button === 0 ? 1 : button === 1 ? 4 : button === 2 ? 2 : 1 << button;
 
-// After a primary press, the caret goes to the end of the pressed text, as
-// user-event placed it (Chromium places it at the press point, which for
-// Playwright's center point of a short value is the end, and a long value's middle
+// After a press of any button but the right one, the caret goes to the end of the
+// pressed text, as user-event placed it (Chromium places it at the press point, which
+// for Playwright's center point of a short value is the end, and a long value's middle
 // otherwise); a second press selects the word there and a third the whole text, as
 // Chromium does.
 const wordChar = /[\p{L}\p{N}_]/u;
@@ -517,7 +517,9 @@ function lastText(root: Node): Text | null {
 // what's inside them), so a copy button or a toolbar's handler still reads it.
 const keepsSelection = (el: Element) => el.matches("button, select, a[href], area[href]");
 
-function placeCaret(target: Element, clickCount: number) {
+function placeCaret(target: Element, pressCount: number) {
+  // A CDP press without clickCount sends 0, which Chromium treats as a single press.
+  const clickCount = Math.max(pressCount, 1);
   const el = target as any;
   const selection = target.ownerDocument.getSelection?.();
   if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
@@ -582,10 +584,12 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   if (!mouseTarget || inDisabledControl(mouseTarget)) return false;
   const extra = { button, detail: clickCount };
   const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
-  if (mouseAllowed && button === 0) {
+  if (mouseAllowed) {
+    // Chromium focuses on a press of any button, before contextmenu. A right press keeps
+    // the selection it lands in (docs/design/editing.md).
     if (point.frame) focusForPress(point.frame);
     focusForPress(mouseTarget);
-    placeCaret(mouseTarget, clickCount);
+    if (button !== 2) placeCaret(mouseTarget, clickCount);
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {

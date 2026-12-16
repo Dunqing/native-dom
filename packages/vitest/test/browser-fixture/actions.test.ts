@@ -142,6 +142,34 @@ test("a right click sends contextmenu after mousedown and auxclick", async () =>
   expect(log).toEqual(["mousedown2", "contextmenu2", "mouseup2", "auxclick2"]);
 });
 
+// Chromium 158 logs: a right or middle press focuses as a left press does, a right press
+// before contextmenu, and a cancelled mousedown doesn't. A right press keeps the selection.
+test("right and middle presses focus", async () => {
+  document.body.innerHTML = `<div id=menu tabindex=-1>Menu</div><button id=b>B</button>
+    <div id=kept tabindex=0>Kept</div><p id=plain>Plain text</p><input id=i value="hello">`;
+  const log: string[] = [];
+  for (const type of ["mousedown", "focusin", "contextmenu"]) {
+    document.addEventListener(type, (event) => log.push(`${type}:${name(event.target)}`), true);
+  }
+  document.getElementById("kept")!.addEventListener("mousedown", (e) => e.preventDefault());
+  await page.getByText("Menu").click({ button: "right" });
+  expect(log).toEqual(["mousedown:menu", "focusin:menu", "contextmenu:menu"]);
+  await page.getByRole("button").click({ button: "middle" });
+  expect(document.activeElement!.id).toBe("b");
+  await page.getByText("Kept").click({ button: "right" });
+  expect(document.activeElement!.id).toBe("b");
+  await page.getByText("Plain text").click({ button: "right" });
+  expect(document.activeElement).toBe(document.body);
+
+  const input = document.getElementById("i") as HTMLInputElement;
+  input.focus();
+  input.select();
+  await page.getByRole("textbox").click({ button: "right" });
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]);
+  await page.getByRole("textbox").click({ button: "middle" });
+  expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5]);
+});
+
 test("actions time out on elements that can't receive them", async () => {
   document.body.innerHTML = `<button id=none style="display: none">None</button>
     <button id=hidden style="visibility: hidden">Hidden</button>
