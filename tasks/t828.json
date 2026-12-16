@@ -10,10 +10,10 @@
   "effort": null,
   "status": "landed",
   "session": "session_018ogydc6X7RVedCS1g9cDAp",
-  "attempts": 1,
+  "attempts": 2,
   "wip_branch": "wip/perf-2-t828",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
-  "note": "fd8b9a8 on main (results/t828-a1.json); no open findings."
+  "archived": true,
+  "note": "Attempt 1 fd8b9a8 (results/t828-a1.json). Attempt 2 landed 044e8a6 on main (results/t828-a2.json): require(esm) checks in realm.ts use `in` instead of Object.hasOwn. No regression test: Vitest 5.1.2 evaluates a second, complete instance in a require cycle; recorded as an upstream finding, not filed."
 }

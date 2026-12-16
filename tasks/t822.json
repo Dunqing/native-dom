@@ -22,7 +22,7 @@
   "wip_branch": "wip/perf-2-t822",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "notes": [
     "2026-12-16 r20 scope addition (user: \"do it in that session as well\"): NATIVE_DOM_REALM_LEAK is silent by default and fires only on memory pressure or when a retained-size threshold is crossed; the opt-in is kept. The worker records the threshold and its reason in docs/design/realm-mode.md."
   ],
