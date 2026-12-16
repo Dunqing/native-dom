@@ -1,0 +1,29 @@
+{
+ "status": "landed",
+ "sha": "13e3946",
+ "wip_branch": null,
+ "gate": "Full AGENTS.md gate plus release:packages:pack passed on main 13e3946 (fmt 2s, check 141s, docs:links, typecheck 17s, test 266s, build 193s, pack:js:check 15s, test:consumer 51s). Local WPT html/browsers/history on 13e3946 (debug binding): 146/401 subtests, 179 needs-navigation, 76 real-gap, 0 unexpected, 187 s, matching t724. /code-review medium on 202a85b^..13e3946: 1 important finding, confirmed (F1 below).",
+ "summary": "Review of t724 (202a85b F1 docs, 13e3946 F3 WPT history). F1 holds: in nodejs/node tags, v24.21.0's x64 Generate_BaselineOutOfLinePrologue lacks the 0b94a9fd23ba fix (V8_ENABLE_LEAPTIERING guard, no AssertSmi), v24.22.0 has it, and v26.7.0/v26.10.0 (V8 14.6) have it on x64 and arm64; git diff v26.7.0..v26.10.0 -- deps/v8 touches no baseline or builtins-<arch> files. The issue and GHSA-j3v4-xfqw-7r96 match the docs' figures (eezy0 3/4 on 26.7.0, 0/4 with --no-sparkplug; tianjos 26.10.0 6/6 clean; advisory: 'V8 14.1 (Node.js 25) fixed it'). Keeping no Node 26 warning is justified. F3's counts reproduce, but the needs-navigation rule hides non-navigation native-dom gaps (must-fix), and the 76 listed realGaps are native-dom bugs Chromium passes, which the standing rule says get fixed (should-fix).",
+ "findings": [
+  {
+   "severity": "must-fix",
+   "title": "needs-navigation hides native-dom gaps in html/browsers/history",
+   "detail": "The needs-navigation source rule (manifest.json ~line 61) matches any file containing <iframe or location.(href|assign|replace), i.e. nearly every file in the folder, so 179 failures count as navigation, but several don't navigate (local run on 13e3946, report.json failureSamples): allow_prototype_cycle_through_location.sub.html 'same-origin, same-window location cycle' fails with 'Cyclic __proto__ value' (same Location [[SetPrototypeOf]] gap realGaps lists elsewhere); no-browsing-context.window.js (29 subtests): setters on a removed iframe's Location change href instead of staying about:blank (fully-active gap); location-ancestor-origins-new-object.html and the other ancestorOrigins files: location.ancestorOrigins not implemented (Chromium has it); history_{push,replace}state_too_many_calls*.optional.html (10 subtests): no rate limit; location-prototype-setting-same-origin-domain.sub.html: no document.domain setter; same-hash.html: harness error 'await is only valid in async functions' for a <script type=module> top-level await. Fix: give these files realGaps entries (or exceptMessage rules) with accurate reasons, and correct the 179/76 split in tests/compat/wpt/README.md. Done condition from t724's brief ('every failure a Chromium match or a listed gap; nothing silently failing') isn't met."
+  },
+  {
+   "severity": "should-fix",
+   "title": "Fix the Location/History gaps instead of listing them",
+   "detail": "Standing rule: known failures are only Chromium matches and test-project bugs; native-dom bugs get fixed. The 76 realGaps subtests are native-dom bugs Chromium passes, confirmed in packages/runtime/src/platform/platform.ts: #resolveHref (line 294) returns the raw string when HostURL throws, so assign/replace/href don't throw SyntaxError; protocol setter (#setPart) ignores invalid schemes; Location is an ordinary object ([[PreventExtensions]]/[[SetPrototypeOf]]); toString (line 242) has no brand check; History/Location on a non-fully-active document. Queue a runtime fix task (with WPT html/browsers/history and compat:happy-dom:upstream), plus the gaps from the must-fix finding."
+  },
+  {
+   "severity": "nit",
+   "title": "realm-mode.md: Node 26 evidence detail",
+   "detail": "'a reduced Jest case passed on 26.7.0' was a single run (nikzanda notes one pass doesn't show a fix), and stevenpollack's 26.8.1 0/8 is omitted; say 'in its one run' if the paragraph is touched again. No change needed otherwise; deslop check of both changed docs paragraphs and the JSDoc found no filler."
+  }
+ ],
+ "gotchas": [
+  "pnpm -w release:packages:pack at the end of the gate leaves a debug binding; fine for WPT correctness, not for timing.",
+  "report.json failureSamples (per-file samples with classification) is enough to audit a folder's needs-navigation bucket; restore report.json with git checkout afterwards.",
+  "nodejs/node: git init + fetch --filter=blob:none --depth=1 origin tag vX per tag, then git show/diff --name-only, verifies deps/v8 claims in a few minutes."
+ ]
+}
