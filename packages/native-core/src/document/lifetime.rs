@@ -649,6 +649,7 @@ impl DocumentStore {
             self.deferred_style_flags.remove(&id);
         }
         self.unsynced_style_attributes.get_mut().remove(&id);
+        self.parsed_inline_styles.forget(id);
         self.children_stamps.remove(&id);
     }
 

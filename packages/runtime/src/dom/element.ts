@@ -590,6 +590,23 @@ export class Element extends Node {
     rare.style?._syncDirtyStyleToElement(unwrapNativeDocument(document._native), this[NODE_ID]);
   }
 
+  /**
+   * For inserting an element whose inline style was written while it was detached: ends
+   * that pending write and returns the declarations, whose block native-core writes as the
+   * `style` attribute (`_writeStyleAttribute`), or null when there are none.
+   */
+  _takePendingStyle(): CSSStyleDeclaration | null {
+    const rare = this.#rare;
+    if (rare === null) {
+      return null;
+    }
+    if (rare.dirtyStyle) {
+      rare.dirtyStyle = false;
+      this[NODE_DOCUMENT]._unnoteDirtyStyleElement(this, rare.dirtyStyleSlot);
+    }
+    return rare.style;
+  }
+
   _materializePendingStyleCssText(): string | null {
     const rare = this.#rare;
     if (rare === null) {

@@ -41,6 +41,7 @@ pub use media::set_prefers_reduced_motion;
 pub use media::{
     media_matches, media_text, page_color_scheme_is_dark, set_media_settings, MediaDevice,
 };
+pub(crate) use state::ParsedInlineStyles;
 
 use crate::{DocumentStore, ElementNamespace, NodeId};
 use device::NoPainters;

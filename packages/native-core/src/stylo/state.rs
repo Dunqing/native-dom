@@ -7,9 +7,11 @@ use crate::stylo::forms;
 use crate::stylo::hints::{self, HintCache};
 use crate::{DocumentStore, NodeId};
 use html5ever::{local_name, ns, LocalName, Namespace};
+use rustc_hash::FxHashMap;
 use selectors::matching::QuirksMode;
+use std::cell::RefCell;
 use style::attr::{AttrIdentifier, AttrValue};
-use style::properties::declaration_block::parse_style_attribute;
+use style::properties::declaration_block::{parse_style_attribute, PropertyDeclarationBlock};
 use style::servo_arc::Arc;
 use style::shared_lock::SharedRwLock;
 use style::stylesheets::{CssRuleType, UrlExtraData};
@@ -17,27 +19,120 @@ use style::values::GenericAtomIdent;
 use style::Atom;
 use stylo_dom::ElementState;
 
+/// Declaration blocks an inline `CSSStyleDeclaration` already parsed, keyed by element,
+/// with the `style` text written for them (`StyloDeclarations::write_style_attribute`).
+/// The next sync of the element takes its block instead of parsing that text again: on
+/// tldraw-ui, serializing a detached element's style at insertion and parsing it again
+/// cost 0.57 s of 17.62 s (t729, 1cef0d0). An entry counts only while the attribute
+/// still holds its text, so any other write to `style` invalidates it.
+#[derive(Default)]
+pub(crate) struct ParsedInlineStyles {
+    blocks: RefCell<FxHashMap<NodeId, (String, PropertyDeclarationBlock)>>,
+}
+
+/// A copy of a store starts without offered blocks; its syncs parse the text.
+impl Clone for ParsedInlineStyles {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl std::fmt::Debug for ParsedInlineStyles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ParsedInlineStyles")
+            .field("len", &self.blocks.borrow().len())
+            .finish()
+    }
+}
+
+impl ParsedInlineStyles {
+    /// Entries kept at most: elements removed before a style flush leave theirs until
+    /// they are freed.
+    const LIMIT: usize = 4096;
+
+    /// Offers `block`, parsed from `text`, for `id`'s next sync. A block whose text has a
+    /// URL or an escape isn't kept: the CSSOM parses with an `about:blank` base, and the
+    /// attribute resolves URLs against the document's.
+    pub(crate) fn offer(
+        &self,
+        id: NodeId,
+        text: String,
+        block: impl FnOnce() -> PropertyDeclarationBlock,
+    ) {
+        let mut blocks = self.blocks.borrow_mut();
+        if blocks.len() >= Self::LIMIT && !blocks.contains_key(&id) {
+            return;
+        }
+        if text.contains('\\')
+            || contains_ignore_ascii_case(&text, b"url(")
+            || contains_ignore_ascii_case(&text, b"image-set(")
+        {
+            blocks.remove(&id);
+            return;
+        }
+        blocks.insert(id, (text, block()));
+    }
+
+    /// `id`'s offered block when its `style` attribute still holds the text it came from.
+    pub(super) fn take(&self, id: NodeId, text: Option<&str>) -> Option<PropertyDeclarationBlock> {
+        let mut blocks = self.blocks.borrow_mut();
+        if blocks.is_empty() {
+            return None;
+        }
+        let (offered, block) = blocks.remove(&id)?;
+        (Some(offered.as_str()) == text).then_some(block)
+    }
+
+    pub(super) fn clear(&self) {
+        let mut blocks = self.blocks.borrow_mut();
+        if !blocks.is_empty() {
+            blocks.clear();
+        }
+    }
+
+    pub(crate) fn forget(&mut self, id: NodeId) {
+        let blocks = self.blocks.get_mut();
+        if !blocks.is_empty() {
+            blocks.remove(&id);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.blocks.borrow().len()
+    }
+}
+
+fn contains_ignore_ascii_case(text: &str, needle: &[u8]) -> bool {
+    text.as_bytes()
+        .windows(needle.len())
+        .any(|window| window.eq_ignore_ascii_case(needle))
+}
+
 #[inline]
 pub(super) fn apply_attrs(
     sty: &mut StyNode,
     attrs: Vec<(LocalName, String)>,
+    style_block: Option<PropertyDeclarationBlock>,
     cache: &mut HintCache,
     lock: &SharedRwLock,
     url: &UrlExtraData,
     quirks: QuirksMode,
 ) {
     sty.attrs = attrs;
-    derive_from_attrs(sty, None, cache, lock, url, quirks);
+    derive_from_attrs(sty, None, style_block, cache, lock, url, quirks);
 }
 
 /// Recomputes what the engine derives from the synced attributes when `changed` names
 /// them (all of them for `None`): the presentational hints, the id, the classes and the
-/// parsed `style` attribute. Returns whether the element's own hint block and the block a
-/// table gives its cells changed.
+/// parsed `style` attribute, which is `style_block` when one was offered for the current
+/// text (`ParsedInlineStyles`). Returns whether the element's own hint block and the block
+/// a table gives its cells changed.
 #[inline]
 pub(super) fn derive_from_attrs(
     sty: &mut StyNode,
     changed: Option<&[style::LocalName]>,
+    style_block: Option<PropertyDeclarationBlock>,
     cache: &mut HintCache,
     lock: &SharedRwLock,
     url: &UrlExtraData,
@@ -72,13 +167,15 @@ pub(super) fn derive_from_attrs(
     }
     if redo(local_name!("style")) {
         sty.style_attr = sty.attr(&local_name!("style")).map(|value| {
-            let block = parse_style_attribute(
-                &carry_unsupported(value),
-                url,
-                None,
-                quirks,
-                CssRuleType::Style,
-            );
+            let block = style_block.unwrap_or_else(|| {
+                parse_style_attribute(
+                    &carry_unsupported(value),
+                    url,
+                    None,
+                    quirks,
+                    CssRuleType::Style,
+                )
+            });
             Arc::new(lock.wrap(block))
         });
     }

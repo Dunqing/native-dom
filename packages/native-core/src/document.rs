@@ -199,6 +199,9 @@ pub struct DocumentStore {
     /// the attribute is set, removed or read (serialization, `getAttribute("style")`, the
     /// attribute names, cloning), or the element is freed.
     pub(crate) unsynced_style_attributes: RefCell<FxHashSet<NodeId>>,
+    /// Inline style blocks the CSSOM parsed, for the style engine's next sync of their
+    /// elements instead of parsing the `style` text again (see `ParsedInlineStyles`).
+    pub(crate) parsed_inline_styles: crate::stylo::ParsedInlineStyles,
     pub(crate) is_html_document: bool,
     /// Whether the document is in quirks mode, as the HTML parser decides from
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
@@ -476,6 +479,7 @@ impl DocumentStore {
             namespaced_xml_lang: FxHashSet::default(),
             deferred_style_flags: FxHashMap::default(),
             unsynced_style_attributes: RefCell::default(),
+            parsed_inline_styles: Default::default(),
             is_html_document: true,
             quirks_mode: false,
             scripting: true,

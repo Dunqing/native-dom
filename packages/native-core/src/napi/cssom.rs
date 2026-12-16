@@ -349,7 +349,39 @@ impl StyloDeclarations {
         document
             .store
             .sync_deferred_style_attribute(id, &css_text)
-            .map_err(to_napi_error)
+            .map_err(to_napi_error)?;
+        // The style engine takes this block instead of parsing the text again.
+        document
+            .store
+            .parsed_inline_styles
+            .offer(id, css_text, || self.inner.to_block());
+        Ok(())
+    }
+
+    /// `set_attribute(element_id, "style", css_text)` with this block's text serialized in
+    /// Rust, for an element whose inline style was written while it was detached and that
+    /// is being inserted. The style engine's next sync of the element takes a copy of the
+    /// block instead of parsing the text again (`ParsedInlineStyles`). Before this
+    /// (1cef0d0), the runtime read `cssText` into a JS string and passed it back to
+    /// `set_attribute`, and the engine parsed it again: 0.57 s of tldraw-ui's 17.62 s
+    /// (t729).
+    #[napi]
+    pub fn write_style_attribute(
+        &self,
+        document: &mut NativeDocument,
+        element_id: i64,
+    ) -> napi::Result<()> {
+        let id = decode_node_id(element_id)?;
+        let css_text = self.inner.css_text();
+        document
+            .store
+            .set_attribute(id, "style", &css_text)
+            .map_err(to_napi_error)?;
+        document
+            .store
+            .parsed_inline_styles
+            .offer(id, css_text, || self.inner.to_block());
+        Ok(())
     }
 
     /// `remove_property` in one call for an inline style: `[removed value]` when nothing

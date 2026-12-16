@@ -403,9 +403,13 @@ impl StyleEngine {
         if fresh {
             let mut sty = StyNode::new(local, ns);
             sty.containing_shadow = self.containing_shadow_of(store, node.parent);
+            let style_block = store
+                .parsed_inline_styles
+                .take(id, element.attributes.get("style"));
             apply_attrs(
                 &mut sty,
                 attrs,
+                style_block,
                 &mut self.hint_cache,
                 &self.shared.lock,
                 &self.url,
@@ -497,9 +501,17 @@ impl StyleEngine {
                 }
                 // Recompute only what the changed names reach: an unchanged hint block
                 // keeps its `Arc`, so the element needs no restyle for it.
+                let style_block = if style_changed {
+                    store
+                        .parsed_inline_styles
+                        .take(id, element.attributes.get("style"))
+                } else {
+                    None
+                };
                 let (hints_changed, cell_style_changed) = derive_from_attrs(
                     sty,
                     Some(&changed),
+                    style_block,
                     &mut self.hint_cache,
                     &self.shared.lock,
                     &self.url,

@@ -907,6 +907,11 @@ impl Declarations {
         self.write_back();
     }
 
+    /// A copy of the parsed declarations, for an element's style attribute.
+    pub fn to_block(&self) -> PropertyDeclarationBlock {
+        self.block().clone()
+    }
+
     /// The parsed declarations.
     pub(super) fn into_block(mut self) -> PropertyDeclarationBlock {
         self.materialize();

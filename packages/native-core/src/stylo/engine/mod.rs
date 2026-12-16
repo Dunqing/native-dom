@@ -947,6 +947,9 @@ impl StyleEngine {
             }
         }
         self.snapshots.clear();
+        // The synced elements took their blocks; the rest (removed before this flush,
+        // or offered for text that didn't change) would only wait for their slot's free.
+        store.parsed_inline_styles.clear();
         self.apply_pseudo_web_effects();
         self.settle_animations();
         thread_state::exit(ThreadState::LAYOUT);

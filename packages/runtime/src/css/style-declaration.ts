@@ -39,6 +39,8 @@ export interface NativeDeclarations {
   removePropertyIfPresent?(name: string): string | null;
   /** Flushes serialized cssText directly into an element's style attribute in Rust. */
   syncStyleAttribute?(document: unknown, elementId: number): void;
+  /** setAttribute("style", cssText) with cssText serialized in Rust (see the method's doc). */
+  writeStyleAttribute?(document: unknown, elementId: number): void;
   /** removeProperty: [removed value], or [removed value, new cssText] when one was removed. */
   removePropertyCssText(name: string): string[];
   length(): number;
@@ -630,6 +632,21 @@ export class CSSStyleDeclaration {
     } else if (self.#element) {
       self.#element._setStyleAttributeFromDeclaration(self.cssText);
     }
+  }
+
+  /**
+   * Internal: sets the `style` attribute of the element being inserted to this block's
+   * text, written in native-core without a JS string; the style engine then takes the
+   * parsed block instead of parsing the text again. False when the binding can't, and
+   * the caller sets the attribute from `_materializePendingCssText()`.
+   */
+  _writeStyleAttribute(nativeDocument: unknown, elementId: number): boolean {
+    const stylo = CSSStyleDeclaration.#target(this).#stylo();
+    if (stylo && typeof stylo.writeStyleAttribute === "function") {
+      stylo.writeStyleAttribute(nativeDocument, elementId);
+      return true;
+    }
+    return false;
   }
 
   /** Internal: serializes this declaration block once for a deferred pending-init element. */

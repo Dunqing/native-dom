@@ -1,7 +1,9 @@
 import { Element, Node, type Document } from "./index.js";
+import type { CSSStyleDeclaration } from "./css/style-declaration.js";
 import { mayObserveParentlessNode } from "./mutation.js";
 import { NODE_DOCUMENT, NODE_ID, PENDING_INIT } from "./internal-symbols.js";
 import { FLAG_HAS_STYLE_ATTR } from "./tree-links.js";
+import { unwrapNativeDocument } from "./stats.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
@@ -208,35 +210,74 @@ export function pendingElementAttribute(element: Element, name: string): string 
   return index === -1 ? undefined : init.attributeValues[index];
 }
 
+/**
+ * Sets `child`'s pending attributes in the store before its insertion, except the last,
+ * which the insertion call takes; returns that one's index, or -1 when it takes none.
+ * Converting a JavaScript array to a Vec costs napi calls per entry, more than the
+ * setAttribute calls it saves (t282: 5-15% slower per element with 2 to 6 attributes).
+ *
+ * An inline style written while `child` was detached is written by native-core from its
+ * parsed block, in the attribute's place: the style engine then takes a copy of the block
+ * instead of parsing the text again. Reading `cssText` here and passing it to setAttribute
+ * cost 0.57 s of tldraw-ui's 17.62 s (t729, 1cef0d0), the engine's second parse not counted.
+ */
+function setPendingAttributesBeforeInsertion(
+  document: Document,
+  child: Node,
+  init: PendingElementInit,
+  childId: number
+): number {
+  const native = document._native;
+  const { attributeNames, attributeValues } = init;
+  let style: CSSStyleDeclaration | null = null;
+  let styleIndex = -1;
+  if (init.hasDirtyStyle) {
+    init.hasDirtyStyle = false;
+    style = (child as unknown as Element)._takePendingStyle();
+    if (style !== null) {
+      styleIndex = attributeNames.indexOf("style");
+      if (styleIndex === -1) {
+        styleIndex = attributeNames.push("style") - 1;
+        attributeValues.push("");
+      }
+    }
+  }
+  // A style written by native-core can't be the insertion call's attribute.
+  const last = attributeNames.length - 1 === styleIndex ? -1 : attributeNames.length - 1;
+  const end = last === -1 ? attributeNames.length : last;
+  for (let index = 0; index < end; index++) {
+    if (index === styleIndex) {
+      if (!style!._writeStyleAttribute(unwrapNativeDocument(native), childId)) {
+        native.setAttribute(childId, "style", style!._materializePendingCssText());
+      }
+    } else {
+      native.setAttribute(childId, attributeNames[index], attributeValues[index]);
+    }
+  }
+  return last;
+}
+
 export function appendPendingElementInit(parent: Node, child: Node): boolean {
   const init = child[PENDING_INIT];
   if (init === null) {
     return false;
   }
-  if (init.hasDirtyStyle) {
-    materializePendingStyle(child, init);
-  }
-
   const textContent = init.hasTextContent ? init.textContent : undefined;
   const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
+    if (init.hasDirtyStyle) {
+      materializePendingStyle(child, init);
+    }
     return false;
   }
   const native = document._native;
   const { attributeNames, attributeValues } = init;
-  // Converting a JavaScript array to a Vec costs napi calls per entry, more than the
-  // setAttribute calls it saves (t282: 5-15% slower per element with 2 to 6 attributes), so
-  // the insertion takes the last attribute and the text as arguments, after a setAttribute
-  // call for each other attribute.
   const parentId = (parent as unknown as { [NODE_ID]: number })[NODE_ID];
   const childId = (child as unknown as { [NODE_ID]: number })[NODE_ID];
-  const last = attributeNames.length - 1;
+  const last = setPendingAttributesBeforeInsertion(document, child, init, childId);
   if (last === -1) {
     native.appendChildWithTextInit(parentId, childId, textContent);
   } else {
-    for (let index = 0; index < last; index++) {
-      native.setAttribute(childId, attributeNames[index], attributeValues[index]);
-    }
     native.appendChildWithAttributeAndTextInit(
       parentId,
       childId,
@@ -264,11 +305,11 @@ export function insertBeforePendingElementInit(
   if (init === null) {
     return false;
   }
-  if (init.hasDirtyStyle) {
-    materializePendingStyle(child, init);
-  }
   const document = (parent as unknown as { [NODE_DOCUMENT]: Document | null })[NODE_DOCUMENT];
   if (!document) {
+    if (init.hasDirtyStyle) {
+      materializePendingStyle(child, init);
+    }
     return false;
   }
   const native = document._native as typeof document._native & {
@@ -288,6 +329,9 @@ export function insertBeforePendingElementInit(
     ): number;
   };
   if (!native.insertBeforeWithTextInit || !native.insertBeforeWithAttributeAndTextInit) {
+    if (init.hasDirtyStyle) {
+      materializePendingStyle(child, init);
+    }
     return false;
   }
   const textContent = init.hasTextContent ? init.textContent : undefined;
@@ -295,13 +339,10 @@ export function insertBeforePendingElementInit(
   const parentId = (parent as unknown as { [NODE_ID]: number })[NODE_ID];
   const childId = (child as unknown as { [NODE_ID]: number })[NODE_ID];
   const refId = (referenceNode as unknown as { [NODE_ID]: number })[NODE_ID];
-  const last = attributeNames.length - 1;
+  const last = setPendingAttributesBeforeInsertion(document, child, init, childId);
   if (last === -1) {
     native.insertBeforeWithTextInit(parentId, childId, refId, textContent);
   } else {
-    for (let index = 0; index < last; index++) {
-      native.setAttribute(childId, attributeNames[index], attributeValues[index]);
-    }
     native.insertBeforeWithAttributeAndTextInit(
       parentId,
       childId,
