@@ -1,0 +1,246 @@
+diff --git a/packages/native-core/src/napi/style.rs b/packages/native-core/src/napi/style.rs
+index 6cb994d..5ca8866 100644
+--- a/packages/native-core/src/napi/style.rs
++++ b/packages/native-core/src/napi/style.rs
+@@ -486,7 +486,11 @@ impl NativeDocument {
+         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+     ) -> Result<Option<JsString>> {
+         let id = decode_node_id(element_id)?;
+-        let Some((engine, store)) = self.flushed_stylo(version) else {
++        if let Some(e) = self.stylo.as_ref() { let f = e.probe_flags(); crate::stylo::PROBE.with(|p| { let mut p = p.borrow_mut(); if p.reason == 1 { p.flags[f] += 1; } }); }
++        crate::stylo::PROBE.with(|p| p.borrow_mut().target = Some(id));
++        let flushed = self.flushed_stylo(version);
++        crate::stylo::PROBE.with(|p| p.borrow_mut().target = None);
++        let Some((engine, store)) = flushed else {
+             return Ok(None);
+         };
+         Ok(match pseudo.as_deref() {
+@@ -578,7 +582,10 @@ impl NativeDocument {
+         flags: u32,
+     ) -> Result<bool> {
+         let id = decode_node_id(element_id)?;
+-        let Some((engine, store)) = self.flushed_stylo(version) else {
++        crate::stylo::PROBE.with(|p| p.borrow_mut().target = Some(id));
++        let flushed = self.flushed_stylo(version);
++        crate::stylo::PROBE.with(|p| p.borrow_mut().target = None);
++        let Some((engine, store)) = flushed else {
+             return Ok(true);
+         };
+         Ok(engine.check_visibility(store, id, flags & 1 != 0, flags & 2 != 0, flags & 4 != 0))
+@@ -613,6 +620,12 @@ impl NativeDocument {
+         })
+     }
+ 
++    #[napi]
++    pub fn stylo_probe(&self, reason: i32) -> Vec<f64> {
++        crate::stylo::PROBE.with(|p| { let mut p = p.borrow_mut(); if reason >= 0 { p.reason = reason as u8; }
++            let mut v = Vec::new(); for k in 0..4 { v.push(p.n[k] as f64); v.push(p.ns[k] as f64 / 1e6); v.push(p.styled[k] as f64); } for k in 0..8 { v.push(p.flags[k] as f64); } for k in 0..12 { v.push(p.phase[k] as f64 / 1e6); } v })
++    }
++
+     /// Spike: `[flushes, sync ms, traversal ms, restyles, slot assignments]`.
+     #[napi]
+     pub fn stylo_stats(&self) -> Vec<f64> {
+diff --git a/packages/native-core/src/stylo/engine/mod.rs b/packages/native-core/src/stylo/engine/mod.rs
+index 531b111..d2dc67f 100644
+--- a/packages/native-core/src/stylo/engine/mod.rs
++++ b/packages/native-core/src/stylo/engine/mod.rs
+@@ -29,6 +29,32 @@ use style::traversal::DomTraversal;
+ use style::traversal_flags::TraversalFlags;
+ use style::Atom;
+ 
++
++// T803 PROBE (temporary, not landed)
++#[derive(Default)]
++pub struct Probe { pub target: Option<NodeId>, pub reason: u8, pub n: [u64; 4], pub ns: [u64; 4], pub styled: [u64; 4], pub flags: [u64; 8], pub phase: [u64; 12] }
++thread_local! { pub static PH: std::cell::RefCell<(std::time::Instant, [u64; 6])> = std::cell::RefCell::new((std::time::Instant::now(), [0; 6])); pub static PROBE: std::cell::RefCell<Probe> = Default::default(); pub static STYLED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
++impl StyleEngine {
++    pub fn probe_flags(&self) -> usize {
++        (self.animating as usize) | (((self.sheet_capabilities & crate::document::link_mirror::SHEET_CAP_MAY_ANIMATE != 0) as usize) << 1) | ((self.inline_may_animate as usize) << 2)
++    }
++    pub fn probe_chain_clean(&self, store: &DocumentStore, target: NodeId) -> bool {
++        use style::dom::TElement;
++        let Some(entry) = self.entry(target) else { return false };
++        let mut el = Some(SN(entry));
++        while let Some(e) = el {
++            if e.0.el.is_none() { return false; }
++            let Some(data) = e.borrow_data() else { return false };
++            if data.styles.get_primary().is_none() || !data.hint.is_empty() { return false; }
++            if e.has_snapshot() && !e.handled_snapshot() { return false; }
++            let mut sib = selectors::Element::prev_sibling_element(&e);
++            while let Some(s) = sib { if s.has_snapshot() && !s.handled_snapshot() { return false; } sib = selectors::Element::prev_sibling_element(&s); }
++            el = e.traversal_parent();
++        }
++        let _ = store;
++        true
++    }
++}
+ pub(super) mod animation;
+ mod invalidation;
+ mod sync;
+@@ -587,6 +613,16 @@ impl StyleEngine {
+     /// Brings styles up to date with the store: re-syncs the nodes its style log names
+     /// (or the whole document when the log cannot be trusted) and runs Stylo.
+     pub fn flush(&mut self, store: &mut DocumentStore, _version: f64) {
++        let t0 = std::time::Instant::now();
++        STYLED.with(|c| c.set(0));
++        PH.with(|p| *p.borrow_mut() = (t0, [0; 6]));
++        let mut probe_clean: Option<bool> = None;
++        self.flush_inner(store, _version, &mut probe_clean);
++        if let Some(clean) = probe_clean {
++            PROBE.with(|p| { let mut p = p.borrow_mut(); let k = (p.reason as usize) * 2 + (clean as usize); p.n[k] += 1; p.ns[k] += t0.elapsed().as_nanos() as u64; p.styled[k] += STYLED.with(|c| c.get()); if k == 2 || k == 0 { let o = if k == 0 { 6 } else { 0 }; PH.with(|ph| { let ph = ph.borrow(); for i in 0..6 { p.phase[o + i] += ph.1[i]; } }); } });
++        }
++    }
++    fn flush_inner(&mut self, store: &mut DocumentStore, _version: f64, probe_clean: &mut Option<bool>) {
+         // The log's buffer and `change_scratch` swap places each flush, so neither
+         // side allocates once both have grown.
+         let mut changes = std::mem::replace(
+@@ -674,6 +710,7 @@ impl StyleEngine {
+         if std::mem::take(&mut self.restyle_document) {
+             self.restyle_subtree(store, root);
+         }
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[0] = e; });
+         let focus_within = focus_within_set(store);
+         // Slots first: the sync walks flat parents (`mark_ancestors_dirty`), and last
+         // flush's assignment can make them a cycle once a slotted node moved (it can
+@@ -849,6 +886,7 @@ impl StyleEngine {
+                 }
+             }
+         }
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[1] = e; });
+         self.form_cache = forms::FormCache::default();
+         self.focus_within = focus_within;
+         for root in std::mem::take(&mut self.shadow_sheets_changed) {
+@@ -861,10 +899,12 @@ impl StyleEngine {
+                 self.restyle_subtree(store, node);
+             }
+         }
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[2] = e; });
+         self.refresh_entry_links(store);
+         #[cfg(debug_assertions)]
+         self.debug_assert_links_match(store);
+ 
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[3] = e; });
+         self.shared.store.set(store);
+         self.shared.nodes.set(&self.nodes);
+         self.shared.shadow.set(&*self.shadow);
+@@ -881,6 +921,7 @@ impl StyleEngine {
+             self.tick_animations(store);
+         }
+         self.apply_web_effects_before_traversal(store);
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[4] = e; });
+         let traversal_flags = if std::mem::take(&mut self.rules_changed) {
+             TraversalFlags::ForCSSRuleChanges
+         } else {
+@@ -925,6 +966,9 @@ impl StyleEngine {
+                 },
+                 ..self.style_context(guards)
+             };
++            if pass == 0 {
++                if let Some(t) = PROBE.with(|p| p.borrow().target) { *probe_clean = Some(self.probe_chain_clean(store, t)); }
++            }
+             let token = RecalcStyle::pre_traverse(root_el, &context);
+             if token.should_traverse() {
+                 let traversal = RecalcStyle {
+@@ -939,6 +983,7 @@ impl StyleEngine {
+                 style::driver::traverse_dom(&traversal, token, None);
+             }
+         }
++        PH.with(|p| { let mut p = p.borrow_mut(); let e = p.0.elapsed().as_nanos() as u64; p.1[5] = e; });
+         for opaque in self.snapshots.keys() {
+             if let Some(Some(Entry { el: Some(node), .. })) =
+                 self.nodes.get(opaque.0 - 1).map(|e| e.as_deref())
+diff --git a/packages/native-core/src/stylo/mod.rs b/packages/native-core/src/stylo/mod.rs
+index a9552f7..08866d1 100644
+--- a/packages/native-core/src/stylo/mod.rs
++++ b/packages/native-core/src/stylo/mod.rs
+@@ -14,6 +14,7 @@ mod dir;
+ mod dom;
+ mod effects;
+ mod engine;
++pub use engine::PROBE;
+ pub(crate) mod forms;
+ mod hints;
+ mod layout_changes;
+diff --git a/packages/native-core/src/stylo/traversal.rs b/packages/native-core/src/stylo/traversal.rs
+index 138f80e..bc3d3c0 100644
+--- a/packages/native-core/src/stylo/traversal.rs
++++ b/packages/native-core/src/stylo/traversal.rs
+@@ -144,6 +144,7 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+         node: SN<'dom>,
+         note_child: F,
+     ) {
++        if node.as_element().is_some() { crate::stylo::engine::STYLED.with(|c| c.set(c.get() + 1)); }
+         if let Some(el) = node.as_element() {
+             el.sty().traversed.store(self.stamp, Ordering::Relaxed);
+             let mut data = unsafe { el.ensure_data() };
+diff --git a/packages/runtime/src/html-interaction.ts b/packages/runtime/src/html-interaction.ts
+index 717fd5b..9e92bb2 100644
+--- a/packages/runtime/src/html-interaction.ts
++++ b/packages/runtime/src/html-interaction.ts
+@@ -22,6 +22,8 @@ import { queueDocumentSelectionChange } from "./range.js";
+ import { hasManualSlotAssignments } from "./slots.js";
+ import {
+   computedStyleFor,
++  t803CanAnimate,
++  t803Counts,
+   sheetlessIsRendered,
+   styloCheckVisibility,
+   uncontainedDisplays,
+@@ -734,6 +736,8 @@ function isRenderedForFocus(element: Element): boolean {
+       return fast;
+     }
+   }
++  (element.ownerDocument as any)?._native?.styloProbe?.(1);
++  if (element.ownerDocument) { if (t803CanAnimate(element.ownerDocument)) t803Counts.may++; else t803Counts.still++; }
+   const own = computedStyleFor(element);
+   // The same checks as checkVisibility({ visibilityProperty: true }) without layout boxes
+   // (display: contents or a visibility other than visible on it, display: none on it or a
+@@ -743,6 +747,10 @@ function isRenderedForFocus(element: Element): boolean {
+   // it, the walk below follows assignedSlot instead.
+   if (!hasManualSlotAssignments()) {
+     const visible = styloCheckVisibility(own, 1 | 4);
++    const st = (element.ownerDocument as any)?._native?.styloProbe?.(0);
++    if (process.env.T803_PROBE && st) {
++      (globalThis as any).process.getBuiltinModule("fs").writeFileSync(`${process.env.T803_PROBE}/p-${process.pid}-${(globalThis as any).process.getBuiltinModule("worker_threads").threadId}.json`, JSON.stringify([...st, t803Counts.still, t803Counts.may]));
++    }
+     if (visible !== null) {
+       return visible;
+     }
+diff --git a/packages/runtime/src/layout/rendering.ts b/packages/runtime/src/layout/rendering.ts
+index 6c5891f..c86a6a2 100644
+--- a/packages/runtime/src/layout/rendering.ts
++++ b/packages/runtime/src/layout/rendering.ts
+@@ -596,6 +596,12 @@ export function disposeDocumentRendering(document: Document): void {
+     return;
+   }
+   renderingDisposed.add(document);
++  // T803 PROBE
++  if (process.env.T803_PROBE) {
++    const stats = (document._native as unknown as { styloProbe(r: number): number[] }).styloProbe(-1);
++    // eslint-disable-next-line
++    (globalThis as any).process.getBuiltinModule("fs").writeFileSync(`${process.env.T803_PROBE}/p-${process.pid}-${(globalThis as any).process.getBuiltinModule("worker_threads").threadId}.json`, JSON.stringify(stats));
++  }
+   styloSheetInputs.delete(document);
+   styloPushedSheets.delete(document);
+   // The memos are among the few strong references rendering keeps to a document.
+@@ -1592,11 +1598,20 @@ export function elementDisplay(element: Element): string {
+ }
+ 
+ /** getComputedStyle(element, pseudo): `pseudo` is the pseudoElt argument, if any. */
++export const t803Counts = { still: 0, may: 0, gcsStill: 0, gcsMay: 0 };
++export function t803CanAnimate(document: Document): boolean {
++  return !(!document._mayAnimate && !cssomMayAnimate() && (document._links.mayAnimate() === false || engineStill(document)));
++}
++let t803Calls = 0;
+ export function computedStyleFor(
+   element: Element,
+   pseudo?: string,
+   initialProperty = "display"
+ ): CSSStyleDeclaration {
++  if (process.env.T803_PROBE && ++t803Calls % 20 === 0 && element.ownerDocument) {
++    const st = (element.ownerDocument as any)._native?.styloProbe?.(-1);
++    if (st) (globalThis as any).process.getBuiltinModule("fs").writeFileSync(`${process.env.T803_PROBE}/p-${process.pid}-${(globalThis as any).process.getBuiltinModule("worker_threads").threadId}.json`, JSON.stringify([...st, t803Counts.still, t803Counts.may]));
++  }
+   if (styloDirtyControls.size > 0) {
+     flushStyloControls();
+   }
