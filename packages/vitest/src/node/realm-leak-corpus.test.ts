@@ -119,19 +119,22 @@ const retained: Record<string, number[]> = {
 // The leftover warning's lines, by what each pattern leaves on process and fs. The worker-global
 // hook isn't listed: only the leak warning finds it. Sorted.
 const dependency = "leak-patterns";
+// What a dependency's line asks for under realmPool(), which runs a file pinned to the node
+// environment in a fork of its own.
+const pin =
+  "Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a " +
+  `fork of their own; in the others, mock ${dependency} (vi.mock) where they don't use it, or ` +
+  'run them in a project with pool "forks".';
 const expectedLeftovers = [
   `  ${dependency} adds a process "SIGHUP" listener when imported; it stays until the worker ` +
-    `retires. Mock ${dependency} (vi.mock) in tests that don't use it, or run the tests that ` +
-    'import it in a project with pool "forks". (4 files, such as a-signal-exit-3-0.test.js)',
+    `retires. ${pin} (4 files, such as a-signal-exit-3-0.test.js)`,
   `  ${dependency} adds process "exit", "beforeExit", "warning", "message", ` +
     '"removeListener", "nd-custom", Symbol(nd-custom), "rejectionHandled" and ' +
     '"uncaughtExceptionMonitor" listeners when imported; native-dom removed the "rejectionHandled", ' +
-    `"uncaughtExceptionMonitor" ones, the rest stay. Mock ${dependency} (vi.mock) in tests ` +
-    'that don\'t use it, or run the tests that import it in a project with pool "forks". ' +
+    `"uncaughtExceptionMonitor" ones, the rest stay. ${pin} ` +
     "(2 files, such as a-process-events-0.test.js)",
   `  ${dependency} adds process "uncaughtException" and "unhandledRejection" listeners when ` +
-    `imported; native-dom removed them at teardown. Mock ${dependency} (vi.mock) in tests ` +
-    'that don\'t use it, or run the tests that import it in a project with pool "forks". ' +
+    `imported; native-dom removed them at teardown. ${pin} ` +
     "(2 files, such as a-emscripten-0.test.js)",
   "  a file replaces process.cwd, process.chdir, fs.close, fs.closeSync with its own " +
     "functions, which stay until the worker retires. Restore the originals in afterAll, or " +
@@ -176,8 +179,9 @@ class ByName extends BaseSequencer {
 }
 
 // Runs root's files in one realmPool() worker with Vitest's private reporter list hidden from
-// the workers, as a Vitest without it would. realmHints() reads that list.
-async function runUnhinted(root: string) {
+// the workers, as a Vitest without it would. realmHints() reads that list. With `projects`,
+// each runs its directory's files on the same realmPool().
+async function runUnhinted(root: string, projects?: string[]) {
   const pool = realmPool();
   const unhinted: PoolRunnerInitializer = {
     name: pool.name,
@@ -192,22 +196,29 @@ async function runUnhinted(root: string) {
       }
     }
   };
+  const test = {
+    pool: unhinted,
+    isolate: false,
+    execArgv: ["--expose-gc"],
+    environment: source("../index.ts")
+  };
   const run = await startVitest([], {
     root,
     config: false,
     watch: false,
     reporters: [],
-    pool: unhinted,
-    isolate: false,
     maxWorkers: 1,
-    execArgv: ["--expose-gc"],
-    environment: source("../index.ts"),
-    sequence: { sequencer: ByName }
+    sequence: { sequencer: ByName },
+    ...test,
+    projects: projects?.map((name) => ({
+      test: { ...test, name, root: join(root, name) }
+    }))
   });
   await run.close();
   expect(run.state.getUnhandledErrors()).toEqual([]);
   const tasks = run.state.getFiles().flatMap((file) => file.tasks);
   expect(tasks.filter((task) => task.result?.state !== "pass")).toEqual([]);
+  return tasks.length;
   await new Promise((resolve) => setImmediate(resolve));
 }
 
@@ -255,6 +266,18 @@ describe("realm leak corpus", () => {
             );
           }
         }
+        // A file pinned to the node environment runs in a fork of its own under realmPool(), so
+        // the SIGHUP listener it adds stays out of both warnings (LobeChat's xlsx test, which
+        // imports tmp).
+        writeFileSync(
+          join(root, "a-signal-exit-3-node.test.js"),
+          `// @vitest-environment node
+          import { it } from 'vitest';
+          import patterns from 'leak-patterns';
+          it('runs outside the realm worker', () => {
+            patterns['signal-exit-3']();
+          });`
+        );
         writeFileSync(
           join(root, "z-check.test.js"),
           `import { expect, it } from 'vitest';
@@ -303,7 +326,7 @@ describe("realm leak corpus", () => {
           .filter((task) => task.result?.state !== "pass")
           .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
         expect(failures).toEqual([]);
-        expect(tasks).toHaveLength(names.length * rounds + 1 + leakFiles);
+        expect(tasks).toHaveLength(names.length * rounds + 2 + leakFiles);
         // The pool's end-of-run warning names what each pattern left and what to change.
         await new Promise((resolve) => setImmediate(resolve));
         const leftovers = warnings.filter((warning) => warning.code === leftoverCode);
@@ -330,7 +353,7 @@ describe("realm leak corpus", () => {
   );
 
   it(
-    "warns at most leakWarnings times per worker without Vitest's reporter list",
+    "warns at most leakWarnings times per realmPool() without Vitest's reporter list",
     { timeout: 60_000 },
     async () => {
       const root = mkdtempSync(join(fixtures, "leak-unhinted-"));
@@ -338,44 +361,51 @@ describe("realm leak corpus", () => {
       const warnings: { code?: string; message: string }[] = [];
       const onWarning = (warning: Error) => warnings.push(warning);
       process.on("warning", onWarning);
-      // Each file leaves a function on the worker's global, which keeps its realm.
-      const hooked = leakWarnings + 2;
+      // Two projects, each run by a worker of its own, as Vitest starts a new worker when one
+      // recycles. Each file leaves a function on the worker's global, which keeps its realm.
+      const projects = ["a", "b"];
+      const hooked = leakWarnings;
       try {
-        for (let i = 0; i < hooked; i++) {
+        for (const project of projects) {
+          const dir = join(root, project);
+          mkdirSync(dir);
+          for (let i = 0; i < hooked; i++) {
+            writeFileSync(
+              join(dir, `a-hook-${i}.test.js`),
+              `import { it } from 'vitest';
+              import vm from 'node:vm';
+              it('hooks', () => {
+                vm.runInThisContext('globalThis').ndLeakHook${project}${i} = () => {};
+              });`
+            );
+          }
           writeFileSync(
-            join(root, `a-hook-${i}.test.js`),
+            join(dir, "b-gc.test.js"),
             `import { it } from 'vitest';
             import vm from 'node:vm';
-            it('hooks', () => {
-              vm.runInThisContext('globalThis').ndLeakHook${i} = () => {};
+            it('collects', async () => {
+              const host = vm.runInThisContext('globalThis');
+              for (let i = 0; i < ${leakMajorGcs}; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                host.gc();
+              }
             });`
           );
+          for (let i = 0; i < leakFiles; i++) {
+            writeFileSync(
+              join(dir, `c-after-${i}.test.js`),
+              `import { it } from 'vitest';\nit('runs', () => {});`
+            );
+          }
         }
-        writeFileSync(
-          join(root, "b-gc.test.js"),
-          `import { it } from 'vitest';
-          import vm from 'node:vm';
-          it('collects', async () => {
-            const host = vm.runInThisContext('globalThis');
-            for (let i = 0; i < ${leakMajorGcs}; i++) {
-              await new Promise((resolve) => setTimeout(resolve, 10));
-              host.gc();
-            }
-          });`
-        );
-        for (let i = 0; i < leakFiles; i++) {
-          writeFileSync(
-            join(root, `c-after-${i}.test.js`),
-            `import { it } from 'vitest';\nit('runs', () => {});`
-          );
-        }
-        await runUnhinted(root);
-        // All hooked realms are reported; the worker warns for the first leakWarnings of them.
+        const tasks = await runUnhinted(root, projects);
+        expect(tasks).toBe(projects.length * (hooked + 1 + leakFiles));
+        // Both workers' realms are reported; the pool warns for the first leakWarnings of them.
         const leaks = warnings.filter((warning) => warning.code === realmLeakCode);
-        expect(leaks.map((warning) => warning.message.match(/a-hook-\d/)?.[0])).toEqual(
-          Array.from({ length: leakWarnings }, (_, i) => `a-hook-${i}`)
+        expect(leaks).toHaveLength(leakWarnings);
+        expect(leaks.at(-1)!.message).toContain(
+          "Further retained realms under this realmPool() aren't reported"
         );
-        expect(leaks.at(-1)!.message).toContain("Further retained realms in this worker");
       } finally {
         process.off("warning", onWarning);
         process.exitCode = exitCode;

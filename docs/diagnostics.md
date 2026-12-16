@@ -104,14 +104,36 @@ In realm mode a worker runs many files, and a finished file's realm is freed onl
 Three detectors cover what's left:
 
 - **The leftover warning** is always on in realm mode and names what files leave on the worker's shared `process` and `fs`, with the change to make ([below](#listeners-and-patches-left-on-shared-objects)).
-- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. It counts a finished file's realm as retained if it is still in memory three files and three major garbage collections later. Under `realmPool()` the run ends with one `NATIVE_DOM_REALM_LEAK` warning listing those files, leaving out any realm collected later; under `vmThreads` and `vmForks` each worker warns for at most three. When the leftover detector knows what holds a realm, the warning names it, such as `a process "SIGHUP" listener added by signal-exit`, or a function the file left on the worker's global. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
-- **The retention diagnostic** is off by default, works with `realmPool()` only, and finds what holds a realm. Turn it on once the warning or a growing worker points at a file, and run a small selection that includes it:
+- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. It counts a finished file's realm as retained if it is still in memory three files and three major garbage collections later. Under `realmPool()` the run ends with one `NATIVE_DOM_REALM_LEAK` warning listing those files, leaving out any realm collected later; under `vmThreads` and `vmForks` each worker warns for at most three, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. When the leftover detector knows what holds a realm, the warning names it, such as `a process "SIGHUP" listener added by signal-exit`, or a function the file left on the worker's global. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
+- **The retention diagnostic** is off by default, works with `realmPool()` only, and finds the process listeners and the functions on `process` and `fs` that hold a realm. It prints nothing for other holders; a [heap snapshot](#finding-what-holds-a-realm-in-a-heap-snapshot) finds those. Turn it on once the warning or a growing worker points at a file, and run a small selection that includes it:
 
 ```sh
 NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
 ```
 
 Each `[native-dom:realm-retention]` line on stderr names a test file whose realm the worker still referenced at teardown, with the process listeners grouped by where they were registered and the functions left on shared `process` and `fs` objects. The [`@native-dom/vitest` README](../packages/vitest/README.md#finding-references-to-finished-realms) explains each field. Leave it off for normal runs and benchmarks: it captures a stack for every listener added.
+
+#### Finding what holds a realm in a heap snapshot
+
+When the leak warning names a file and the retention diagnostic prints nothing for it, run that file and a snapshot file in one worker:
+
+```js
+// zz-snapshot.test.js
+import { writeHeapSnapshot } from "node:v8";
+import { it } from "vitest";
+
+it("writes a heap snapshot", async () => {
+  // Lets the earlier file's host timers fire.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  console.log(writeHeapSnapshot());
+});
+```
+
+```sh
+pnpm exec vitest run src/suspect.test.ts zz-snapshot.test.js --maxWorkers=1 --no-cache
+```
+
+Without recorded results Vitest runs the larger files first, so `--no-cache` puts the short snapshot file last. Run the snapshot file alone too, load both snapshots in Chrome DevTools' Memory panel and compare the `Window` count in the Summary view: each finished realm still in memory adds one `Window`. On `9bd788e` the snapshot file alone had 4, and 5 and 6 after one and two files that left a function on the worker's global. Select the extra `Window`'s global object and read its Retainers. Writing the snapshot runs a full GC, which doesn't keep a finished realm's maps ([Map retention](design/environments.md#map-retention)), so a realm in the snapshot is held by a reference, not by V8's map retention.
 
 A setup file that adds a process listener or patches a shared object in every file is a common cause in the project itself; [Setup files that add process listeners](migration.md#setup-files-that-add-process-listeners) shows how to register it once instead.
 
@@ -121,7 +143,7 @@ A realm-mode worker shares `process` and `fs` across the files it runs. A proces
 
 ```text
 (node:12345) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. ...:
-  opus-recorder adds process "uncaughtException" and "unhandledRejection" listeners when imported; native-dom removed them at teardown. Mock opus-recorder (vi.mock) in tests that don't use it, or run the tests that import it in a project with pool "forks". (524 files, such as src/viewmodels/room-list/RoomListViewModel.test.ts)
+  opus-recorder adds process "uncaughtException" and "unhandledRejection" listeners when imported; native-dom removed them at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock opus-recorder (vi.mock) where they don't use it, or run them in a project with pool "forks". (524 files, such as src/viewmodels/room-list/RoomListViewModel.test.ts)
 ```
 
 That is Element Web's `apps/web` (`2673d3f7`). On n8n's editor (`0aa1436b`), whose shared setup file adds a filter per file:
@@ -133,7 +155,7 @@ That is Element Web's `apps/web` (`2673d3f7`). On n8n's editor (`0aa1436b`), who
 What each line asks you to change:
 
 - **A project file** (the file and line that called `process.on`, relative to the working directory, so a monorepo package's setup file starts with `../`): register the listener once for the run, or remove it in the setup file's `afterAll` ([Setup files that add process listeners](migration.md#setup-files-that-add-process-listeners)).
-- **A dependency** (a package name): it registers the listener when a file imports it, and in realm mode every file imports it again. Mock it with `vi.mock` in the tests that don't need it, or run the tests that import it in a project with `pool: "forks"`.
+- **A dependency** (a package name): it registers the listener when a file imports it, and in realm mode every file imports it again. Under `realmPool()`, mark the tests that import it and use no DOM with `// @vitest-environment node`: they run in a fork of their own ([Managed forks](../packages/vitest/README.md#managed-forks)). In a LobeChat run, tmp's `exit` listener kept `xlsx/model.test.ts`'s realm; pinned to `node`, the file passed and the warning no longer named it. Mock the dependency with `vi.mock` in the other tests that don't need it, or run them in a project with `pool: "forks"`. Under `vmThreads` and `vmForks` a `node` file runs in the worker too, so the line asks only for the mock or the forks project.
 - **A file replaces** `process.cwd`, `process.chdir`, `process.emit`, `process.reallyExit`, `fs.close` or `fs.closeSync`: restore the original in `afterAll`, or replace it once for the run. graceful-fs and signal-exit do this on import; the line doesn't name the package, since replacing a property leaves no trace of who did it.
 - **A file adds**, with no package or project file: the detector traces 64 listeners per file. Run the [retention diagnostic](#realms-that-stay-alive) to find where.
 

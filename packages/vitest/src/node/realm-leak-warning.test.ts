@@ -7,7 +7,8 @@ import {
   leakMajorGcs,
   leakSummary,
   leakWarnings,
-  realmFile
+  realmFile,
+  snapshotDocs
 } from "./realm-leak-warning.js";
 
 // A worker whose clock and major GC marking starts the test sets, and the reports it gets.
@@ -70,8 +71,16 @@ describe("LeakWarnings", () => {
     expect(warnings).toHaveLength(leakWarnings);
     expect(warnings[0]).toMatch(/^A finished test file's realm is still in memory/);
     expect(warnings[0]).toContain("NATIVE_DOM_VITEST_RETENTION=1");
-    expect(warnings.at(-1)).toContain("aren't reported");
+    expect(warnings.at(-1)).toContain("Further retained realms in this worker aren't reported");
     expect(warner.suppressed).toBe(2);
+  });
+
+  it("names the scope of its limit and the heap snapshot recipe", () => {
+    const warnings: string[] = [];
+    const warner = new LeakWarnings((message) => warnings.push(message), "under this pool");
+    for (let i = 0; i < leakWarnings; i++) warner.leaked("a.test.ts", undefined);
+    expect(warnings[0]).toContain(snapshotDocs);
+    expect(warnings.at(-1)).toContain("Further retained realms under this pool aren't reported");
   });
 });
 
@@ -91,6 +100,15 @@ describe("leakSummary", () => {
     expect(lines).toHaveLength(leakListed + 2);
     expect(lines.at(-1)).toBe("  and 2 more");
     expect(leakSummary(leaks.slice(1, 2))).toMatch(/^1 finished test file's realm stayed/);
+  });
+
+  it("points to the heap snapshot recipe only when a realm has no likely retainer", () => {
+    const held = { file: "a.test.ts", retainer: 'a process "exit" listener' };
+    const unheld = { file: "b.test.ts", retainer: undefined };
+    expect(leakSummary([held])).not.toContain(snapshotDocs);
+    expect(leakSummary([held, unheld]).split("\n")[0]).toContain(
+      `where it prints nothing, take a heap snapshot (${snapshotDocs}):`
+    );
   });
 });
 

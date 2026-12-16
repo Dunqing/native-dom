@@ -2,8 +2,8 @@
 // its whole module graph (tens of MB on a large app), so a suite that leaks one per file
 // slows down as every major GC marks more, and can run out of memory. Under realmPool() the
 // workers report each such file to the main process, which prints one NATIVE_DOM_REALM_LEAK
-// warning at the end of the run (realm-hints.ts); under vmThreads and vmForks, and under
-// realmPool() without Vitest's reporter list, each worker warns for at most three. A report
+// warning at the end of the run (realm-hints.ts); under vmThreads and vmForks each worker
+// warns for at most three, and without Vitest's reporter list realmPool() does in all. A report
 // names the likely retainer kind when the leftover detector knows it (realm-leftovers.ts);
 // NATIVE_DOM_VITEST_RETENTION or a heap snapshot finds what holds the realm.
 // docs/design/realm-mode.md "Leak warning" has the thresholds' measurements.
@@ -39,6 +39,8 @@ export const leakWarnings = 3;
 export const leakListed = 10;
 export const retentionDocs =
   "https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms";
+export const snapshotDocs =
+  "https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot";
 
 interface Finished {
   global: WeakRef<object>;
@@ -110,15 +112,18 @@ export class RealmLeaks {
   }
 }
 
-/** The per-worker warning of vmThreads and vmForks, which have no main-process hook, and of
- * realmPool() without Vitest's reporter list. */
+/** The warning of vmThreads and vmForks, which have no main-process hook, capped per worker,
+ * and of realmPool() without Vitest's reporter list, capped per realmPool(). `scope` names
+ * what the cap covers. */
 export class LeakWarnings {
   #warn: (message: string) => void;
+  #scope: string;
   #warned = 0;
   #suppressed = 0;
 
-  constructor(warn: (message: string) => void) {
+  constructor(warn: (message: string) => void, scope = "in this worker") {
     this.#warn = warn;
+    this.#scope = scope;
   }
 
   leaked(file: string | undefined, retainer: string | undefined) {
@@ -133,14 +138,14 @@ export class LeakWarnings {
       : "";
     const more =
       this.#warned === leakWarnings
-        ? " Further retained realms in this worker aren't reported."
+        ? ` Further retained realms ${this.#scope} aren't reported.`
         : "";
     this.#warn(
       `${name} is still in memory ${leakFiles}+ files and ${leakMajorGcs}+ major GCs after ` +
         "teardown." +
         held +
-        " If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or " +
-        "take a heap snapshot to investigate." +
+        " If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), " +
+        `which finds process and fs references only, or take a heap snapshot (${snapshotDocs}).` +
         more
     );
   }
@@ -181,11 +186,17 @@ export function leakSummary(leaks: readonly Leak[], total = leaks.length): strin
         (retainer ? ` (likely held by ${retainer})` : "")
     );
   if (total > lines.length) lines.push(`\n  and ${total - lines.length} more`);
+  // The retention diagnostic records process and fs references only, so it prints nothing for
+  // a realm held elsewhere, as a pending AbortSignal.any() source held LobeChat's.
+  const snapshot = leaks.some((leak) => !leak.retainer)
+    ? `, which finds process and fs references only; where it prints nothing, take a heap ` +
+      `snapshot (${snapshotDocs})`
+    : "";
   return (
     `${count} in memory through ${leakFiles} later files and ${leakMajorGcs} major GCs, and ` +
     "their workers didn't free them. Each one keeps its module graph until the worker " +
     "retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 " +
-    `(${retentionDocs}):${lines.join("")}`
+    `(${retentionDocs})${snapshot}:${lines.join("")}`
   );
 }
 
