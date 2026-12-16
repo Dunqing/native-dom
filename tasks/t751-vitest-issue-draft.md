@@ -1,3 +1,5 @@
+On hold (user, 2026-12-16): not to be posted.
+
 <!-- Draft for vitest-dev/vitest. Not posted; needs the user's approval of this exact text. -->
 
 # Browser locators ignore CSS `content` alternative text, unlike Playwright

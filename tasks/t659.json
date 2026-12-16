@@ -12,6 +12,6 @@
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "user: approve opening the vitest-dev/vitest PR (plan in results/t659-a1.json), in session_018ogyda7d31m7nDTBgySifU",
+  "blocked_by": "on hold: user 2026-12-16 'don't create a vitest issues/Prs now' (was: user: approve opening the vitest-dev/vitest PR (plan in results/t659-a1.json), in session_018ogyda7d31m7nDTBgySifU)",
   "archived": false
 }

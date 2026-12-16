@@ -13,6 +13,6 @@
   "attempts": 2,
   "wip_branch": "wip/perf-2-t563",
   "approval": null,
-  "blocked_by": null,
+  "blocked_by": "on hold: user 2026-12-16 'don't create a vitest issues/Prs now'",
   "archived": false
 }
