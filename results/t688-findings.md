@@ -66,3 +66,11 @@ All passed: `cargo fmt --check` (1 s), `pnpm -w check` (106 s), `docs:links`, `t
 2. Run `pnpm release` on `main` at `6e686c65` (or the head then, if it has a green CI): bumps the manifests and Cargo.toml, runs the gate, commits `release: native-dom v0.0.12`, pushes it to `main` with tags `native-core-v0.0.12` and `packages-v0.0.12`, which start the Native Core and JS Packages publish workflows to npm.
 3. Release notes: land `CHANGELOG.md` from the draft in the release commit, or paste its 0.0.12 section into the GitHub release (the repo has no CHANGELOG so far; past releases used GitHub release bodies).
 4. Optional before releasing: fix finding 1 (`1f9b70c` parsed `x:desc` context) and add the two migration.md notes.
+
+## Follow-up: fixed in this session (user: "Fix here")
+
+- Finding 1 fixed on main by `7242352`: `createElementNS` records every name with a colon in `element_names`, and the SVG fragment context splits off a prefix only for recorded names. Chromium 158.0.8127.88 check: a parsed `<svg><x:desc>` context parses `<x-a>` as SVG, a created `s:desc` as HTML. (The review's `<p>` example was wrong: `p` is a breakout tag and is HTML in every case.) A regression test in `serialization.test.ts` fails without the fix.
+- The `6e686c6` comment gap fixed by `f5b2335`: the margin constant and `v8CollectGarbage` name V8 14.6 `Heap::HandleExternalMemoryInterrupt` and `external_memory_hard_limit` (src/heap/heap.cc) and the measurement, pointing to realm-mode.md.
+- The migration.md notes landed separately as `2758429` (another session), so this session didn't add its own.
+- Gate on the fix (plus native-core jobs and `release:packages:pack`; release binding rebuilt): all passed. `/code-review` medium on the fix: no findings.
+- Release: run `pnpm release` at main `f5b2335` (or later) once its CI is green; the CHANGELOG draft on `wip/perf-2-t679-release` doesn't list `7242352`/`2758429` yet (a one-line fix entry).
