@@ -1,0 +1,52 @@
+{
+  "task": "t728",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "gate": "not run: investigation, no native-dom change landed (experiment switches stayed in a local worktree; diff on wip/perf-2-t728:lexical/exp-realm-gc-switches-final.diff)",
+  "summary": "Gap: on main afbaf17 (Lexical b753a6ad, Node 22, raw runs without known failures) 254 tests fail only on native-dom. All 257 native-dom failures outside 8 date-dependent tests (which fail in both DOMs) differ only in attribute order (script check of every Expected/Received pair). Chromium 158 gives native-dom's order (Element::SynchronizeAttribute, native-dom 430af58), so these are a Chromium match, already known failures since monitor dedc6cd. The archived eba6ce61c run predates that, which is why native-dom's run was failing and its profile invalid. Wall: on Node >= 24.9 Lexical runs vmThreads with vmMemoryLimit 512MB. native-dom's vm-pool memory hints (realm-gc.ts: 77 early markings, 74 dispose notifications, 64 small-heap markings per run) keep heapUsed at teardown under 512 MB (median 203, max 446), so Vitest never retires native-dom's workers (5 profiled worker threads vs happy-dom's 20). The long-lived workers run 3.1x the mark-compacts (225 vs 72; 4.7 vs 1.4 s main-thread pause) and peak PSS is 1.1 GB higher. Interleaved harness runs (Linux 4 vCPU, Node 26.15.0, release binding): happy-dom 80.9 s / 3,279 MB, native-dom 87.9 s / 4,371 MB, hints off 83.1 s / 3,565 MB (faster in 4/4); second batch 80.8 / 90.9 / 82.1 s (-9.7%, 3/3). Only all hints off helps: early marking off 90.7 s, teardown hints off 89.1 s. On Node 22 (forks) native-dom is faster: 134.8 vs 148.1 s. Residual with hints off: per-file setupVM 9.6 s profiled (runtime script evaluation 4.2 s, Window 1.6 s, installWindowGlobals 1.2 s) against happy-dom's Window 0.5 s. DOM operations about equal (22.2 vs 21.6 s); GC equal. Report: research/lexical/report.md.",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "254-test gap is Chromium-correct attribute order, already known failures",
+      "class": "chromium-match",
+      "evidence": "wip/perf-2-t728:lexical/lex-attrcheck.txt (257 attribute order only, 8 date-dependent), lexical/attr.cjs (Chromium 158.0.8127.88)",
+      "fix": "none in native-dom"
+    },
+    {
+      "id": "F2",
+      "title": "vm-pool memory hints defeat Vitest's vmMemoryLimit recycling",
+      "class": "native-dom performance",
+      "evidence": "wip/perf-2-t728:lexical/exp1, exp2, exp3, gc/summary.txt, hints/hint-log-one-run.txt, cpuprofiles/",
+      "fix": "nativeDom() passes an explicit vmMemoryLimit to vm-pool projects through an environment option; setupVM leaves out nodeRealmGc when it is set",
+      "estimated_gain": "Lexical wall -5.5% (4/4) to -9.7% (3/3), peak PSS -17 to -18%; native-dom then 1.6-2.7% behind happy-dom",
+      "estimated_cost": "about 30 lines in packages/vitest (config.ts, environment.ts), a test, a realm-mode.md paragraph; plugin users only, since Vitest doesn't send vmMemoryLimit to workers"
+    },
+    {
+      "id": "F3",
+      "title": "Residual: per-file realm setup",
+      "class": "native-dom performance",
+      "evidence": "wip/perf-2-t728:lexical/profiles-summary/hints-off-native-dom-setupVM.txt",
+      "fix": "t730 (per-file realm setup cost), same items",
+      "estimated_gain": "the remaining 1.6-2.7% on Lexical",
+      "estimated_cost": "t730's estimate"
+    },
+    {
+      "id": "F4",
+      "title": "Stale known failure in the harness",
+      "class": "harness",
+      "evidence": "the queueMicrotask entry passes on native-dom and happy-dom (lexical/vitest-json-*.json.gz)",
+      "fix": "scope it to doms [\"jsdom\"] in monitor-native-dom benchmarks/realworld-known-failures/lexical.json",
+      "estimated_gain": "one more test compared",
+      "estimated_cost": "one line"
+    }
+  ],
+  "gotchas": [
+    "Lexical's vitest.config.mts picks vmThreads on Node >= 24.9 and forks below, so the sandbox's default Node 22 measures a different pool from the Benchmark workflow (Node 26). Install Node 26 with `. /opt/devtools/lib.sh && pin node 26.15.0` and put /opt/devtools/node-26.15.0/bin first in PATH.",
+    "make-synchronized's lock is Atomics.wait (blocked), but the CPU profiler counts it; leave it out of CPU comparisons.",
+    "Building only the JS packages in a second worktree needs native-core's generated index.js/index.d.ts copied with the .node, or the installed binding fails to load.",
+    "--trace-gc isn't allowed in NODE_OPTIONS; run `node --trace-gc node_modules/vitest/vitest.mjs run ...` (vmThreads workers share the process flags).",
+    "Killing the harness's pnpm leaves its Vitest child running; stop the child PIDs too."
+  ],
+  "wip_branch": "wip/perf-2-t728"
+}
