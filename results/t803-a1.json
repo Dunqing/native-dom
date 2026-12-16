@@ -1,30 +1,32 @@
 {
- "task": "t803",
- "attempt": 1,
- "status": "blocked",
- "sha": null,
- "wip_branch": "wip/perf-2-t803",
- "wip_sha": "822467d",
- "gate": "Not run: nothing landed. Measured on native-dom 0025e8a (release binding, 19,258,824 B), monitor-native-dom 0540be6, Node 24, Linux 4 vCPU, one run per measurement. Write-up, probe and scripts: research/t803/ on wip/perf-2-t803 (822467d).",
- "summary": {
-  "verdict": "P2b's premise fails. On both suites a lazy single-element style read could save at most the deferred traversal, about 0.14 s on tldraw-ui and 0.16 s on radix-ui (not the 0.3-0.58 s estimated), and every hot read runs in a document that may animate, where deferring other elements' restyle changes transition and animation start times and event frames. Nothing implemented or landed.",
-  "tldraw_ui": "focus() slow path: 419 native flushes, 311 ms. 323 had the target or a flat-tree ancestor dirty (299 ms, 28,384 elements styled): sync 135 ms, traversal 138 ms, rest 25 ms. A lazy read still needs the sync. A Chromium/Gecko-style skip (no recalc when the target chain is clean) saves at most 12 ms (96 flushes). All 612 focus reads had SHEET_CAP_MAY_ANIMATE (sheets declare animations or transitions).",
-  "radix_ui": "Computed-style getter (_propertyValue) 654 ms inclusive: computedStyleFor 432 ms = native styloComputedValue 244 ms (about 65% traversal, 30% sync) + styloBindingFor 144 ms (pushDocumentSheets 113 ms, _flushDirtyStyles 63 ms); usedStyleValue 185 ms (sheetlessComputedValue 161 ms). CSS animations were running on 71 of 74 focus reads.",
-  "why_unsafe": "Deferring moves transition/CSS animation creation from the read's flush to a later one. Real clock: a transition's start moves to its first frame (start_pending_transitions); fake timers: it starts at the style change (stylo-servo-gaps.md). A later flush gives other start times and can deliver events in another frame. Which deferred elements could start one is known only from their new styles, the work being deferred.",
-  "options": [
-   "1 (recommended) Close P2b as a negative finding.",
-   "2 Investigate radix-ui's getter costs that a lazy path does not touch: pushDocumentSheets 113 ms on reads (sheets re-collected per read) and sheetlessComputedValue 161 ms in usedStyleValue. Cost: investigation first, then small to medium; runtime JS only.",
-   "3 Investigate per-element sync cost (tldraw-ui focus flushes: 135 ms for about 28k element syncs, about 4.7 us each; inline style parsing suspected, unverified). Cost: investigation first; native-core.",
-   "4 Chromium/Gecko scoped skip (no recalc when the target chain is clean): at most 12 ms on tldraw-ui, not recommended."
-  ]
- },
- "known_gaps": [
-  "One run per measurement, no A/A control; the probe writes per-worker snapshots at reads, so it undercounts (radix native flush: probe 174 ms vs profile 244 ms).",
-  "Chromium 158 behavior was not run; the unsafety argument rests on native-dom's own documented transition timing, not on a Chromium comparison."
- ],
- "gotchas": [
-  "disposeDocumentRendering is not reached at Vitest teardown in the harness, so a probe that dumps there writes nothing; write at the reads instead.",
-  "The engine's flush() takes a sync phase about as long as its traversal on React mounts (tldraw-ui: 135 vs 138 ms), so any lazy-style scheme that still syncs halves its expected gain."
- ],
- "upstream": "None."
+  "task": "t803",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t803",
+  "wip_sha": "822467d",
+  "gate": "Not run: nothing landed. Measured on native-dom 0025e8a (release binding, 19,258,824 B), monitor-native-dom 0540be6, Node 24, Linux 4 vCPU, one run per measurement. Write-up, probe and scripts: research/t803/ on wip/perf-2-t803 (822467d).",
+  "summary": {
+    "verdict": "P2b's premise fails. On both suites a lazy single-element style read could save at most the deferred traversal, about 0.14 s on tldraw-ui and 0.16 s on radix-ui (not the 0.3-0.58 s estimated), and every hot read runs in a document that may animate, where deferring other elements' restyle changes transition and animation start times and event frames. Nothing implemented or landed.",
+    "tldraw_ui": "focus() slow path: 419 native flushes, 311 ms. 323 had the target or a flat-tree ancestor dirty (299 ms, 28,384 elements styled): sync 135 ms, traversal 138 ms, rest 25 ms. A lazy read still needs the sync. A Chromium/Gecko-style skip (no recalc when the target chain is clean) saves at most 12 ms (96 flushes). All 612 focus reads had SHEET_CAP_MAY_ANIMATE (sheets declare animations or transitions).",
+    "radix_ui": "Computed-style getter (_propertyValue) 654 ms inclusive: computedStyleFor 432 ms = native styloComputedValue 244 ms (about 65% traversal, 30% sync) + styloBindingFor 144 ms (pushDocumentSheets 113 ms, _flushDirtyStyles 63 ms); usedStyleValue 185 ms (sheetlessComputedValue 161 ms). CSS animations were running on 71 of 74 focus reads.",
+    "why_unsafe": "Deferring moves transition/CSS animation creation from the read's flush to a later one. Real clock: a transition's start moves to its first frame (start_pending_transitions); fake timers: it starts at the style change (stylo-servo-gaps.md). A later flush gives other start times and can deliver events in another frame. Which deferred elements could start one is known only from their new styles, the work being deferred.",
+    "options": [
+      "1 (recommended) Close P2b as a negative finding.",
+      "2 Investigate radix-ui's getter costs that a lazy path does not touch: pushDocumentSheets 113 ms on reads (sheets re-collected per read) and sheetlessComputedValue 161 ms in usedStyleValue. Cost: investigation first, then small to medium; runtime JS only.",
+      "3 Investigate per-element sync cost (tldraw-ui focus flushes: 135 ms for about 28k element syncs, about 4.7 us each; inline style parsing suspected, unverified). Cost: investigation first; native-core.",
+      "4 Chromium/Gecko scoped skip (no recalc when the target chain is clean): at most 12 ms on tldraw-ui, not recommended."
+    ]
+  },
+  "known_gaps": [
+    "One run per measurement, no A/A control; the probe writes per-worker snapshots at reads, so it undercounts (radix native flush: probe 174 ms vs profile 244 ms).",
+    "Chromium 158 behavior was not run; the unsafety argument rests on native-dom's own documented transition timing, not on a Chromium comparison."
+  ],
+  "gotchas": [
+    "disposeDocumentRendering is not reached at Vitest teardown in the harness, so a probe that dumps there writes nothing; write at the reads instead.",
+    "The engine's flush() takes a sync phase about as long as its traversal on React mounts (tldraw-ui: 135 vs 138 ms), so any lazy-style scheme that still syncs halves its expected gain."
+  ],
+  "upstream": "None.",
+  "finding": "negative",
+  "decision": "User decision 2026-12-16 ~15:35 UTC, relayed by the coordinator: \"Close t803 as negative\""
 }
