@@ -1,0 +1,23 @@
+{
+  "id": "t818",
+  "title": "Pass an explicit vmMemoryLimit to vm-pool projects and skip realm-gc memory hints then (t728 F2)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/config.ts",
+    "packages/vitest/src/config.test.ts",
+    "packages/vitest/src/node/environment.ts",
+    "packages/vitest/src/node/realm-gc.ts",
+    "packages/vitest/src/node/realm-gc.test.ts",
+    "docs/design/realm-mode.md"
+  ],
+  "brief": "Implement t728 F2 as board task t818 (user, 2026-12-16 ~14:55 UTC, r20, quoted: \"Yes, queue the vmMemoryLimit fix\"). Source: results/t728-a1.json and research/lexical/report.md (wip/perf-2-t728 92d173a). Dotfiles: this session (t728's own) already has Dunqing/dotfiles and ~/.agents/AGENTS.md set up; skip step 0. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Clone the board branch (Dunqing/native-dom@coord/perf-2) quietly into its own directory and read tasks/t818.json and decisions.md (the 2026-12-16 r20 vmMemoryLimit entry).\nTASK: nativeDom() passes an explicit vmMemoryLimit to vm-pool projects (vmThreads/vmForks), and setupVM skips the realm-gc memory hints when one is set (~30 lines, plugin users only). A vmMemoryLimit the user sets must win over the plugin's value, and a user-set value also skips the hints. Why: t728 measured on Lexical (Node 26, interleaved) happy-dom 80.9 s, native-dom 87.9 s, hints off 83.1 s; peak PSS 4,371 -> 3,565 MB. Chromium is irrelevant here (Vitest pool behavior).\nFILES: packages/vitest/src/config.ts (nativeDom() pool config) and config.test.ts, packages/vitest/src/node/environment.ts (setupVM, where nodeRealmGc is chosen) and node/realm-gc.ts + realm-gc.test.ts, docs/design/realm-mode.md ('The memory hints', or whichever doc records the realm-gc hints). Read realm-pool.ts line ~38 first: it already treats an explicit vmMemoryLimit as keeping per-fork thresholds; keep the two consistent.\nOVERLAP: t778 (running) targets packages/vitest/src environment.ts and realm-mode.md; t814 (running) and t816 (todo) touch realm-leak code and realm-mode.md. Land one at a time and rebase right before pushing; if the rebase touches your files, rerun the full gate.\nDONE: (1) F2 implemented with a reason comment at the changed site citing t728's numbers above (mechanism plus measurement). (2) A test covering both: plugin default sets vmMemoryLimit and skips hints; a user-set vmMemoryLimit wins. (3) The decision recorded, with its reason, in the realm-gc/realm-mode design doc in the same commit. (4) AGENTS.md gate (packages/vitest changed; run the extra jobs the file lists if you touch other listed paths) plus `pnpm --filter @native-dom/bench screen`; then /code-review at medium on the diff, fix must-fix findings, rerun the gate. (5) Re-measure Lexical with the release binding (`pnpm --filter @native-dom/native-core build:native`, confirm it) after the change: same interleaved method as t728, enough rounds to judge noise; report the numbers with the commit. (6) Land on main with a Conventional Commit subject in main's style (fix(vitest): ...). (7) Write results/t818-a1.json on the board, retitle yourself \u2705 (swap the leading \ud83d\udee0\ufe0f for \u2705), and send_message session_018ogydb6FxaqLZ75v6xCToS \"t818 landed\".\nRULES: Deslop every added or changed line of text before pushing to main (cut filler, hedges, restated summaries; numbers over adjectives; each claim with figure and source). An optimization needs a code comment with the mechanism and measurement. No vitest-dev/vitest issues or PRs; record upstream findings in your result. Push wip to wip/perf-2-t818 as you go; hand off when context grows well past 250k tokens. You fix clear-cause findings yourself when the fix stays in files you already read and your context is under about half full.",
+  "model": null,
+  "effort": "high",
+  "status": "running",
+  "session": "session_018ogydapmYvcJZ2asRddaSy",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
