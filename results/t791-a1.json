@@ -9,7 +9,7 @@
     "5398ee5": "fix(runtime): serialize getSelection().toString() as rendered text (t765 Selection.toString)"
   },
   "landed": {
-    "sha": "ddaa854",
+    "sha": "629917d",
     "subject": "fix(runtime): mask a password's selected text with one bullet per character",
     "finding": "N-1 below"
   },
@@ -22,7 +22,7 @@
     "PartB": "<p>intro</p><div style=display:none>a1</div><p>b</p>: Chromium 'intro\\n\\nb'; native-dom main the same."
   },
   "fails_before_passes_after": "Pre-fix = 7514ab2 sources of packages/runtime/src and packages/vitest/src with main's tests, runtime dist rebuilt from them. Runtime range.test.ts: 2 new tests fail (text-control selection, rendered text). Browser fixtures (vitest src/browser/index.test.ts): fail 'right and middle presses focus' (actions), 'a tap keeps the selection the control's focus handlers set' and 'a tap into a focused control keeps a selection it lands in' (cdp), selection-text.test.ts, and the first-move z-index case. All pass on main 5398ee5 (gate). No test skipped or loosened: the changed expectations only add anchor/type/toString columns.",
-  "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on main 5398ee5, and again on ddaa854 before pushing.",
+  "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on main 5398ee5, and on the fix (fae3f02, same tree before two rebases onto vitest-only commits; lighter recheck fmt, check, typecheck, runtime tests 1345/1345 after each).",
   "code_review": "/code-review medium on 7514ab2..5398ee5: 8 findings; each probed in Chromium 158 and native-dom's runtime (new Window, main build). 6 confirmed (below), 2 rejected: white-space-collapse: preserve-spaces (both give 'a b'); a new Range per focused-control selection change (Chromium also returns a new Range: getRangeAt(0) identity false in both).",
   "findings": [
     {
@@ -83,7 +83,7 @@
       "id": "N-1",
       "severity": "nit",
       "commit": "628d3d3",
-      "status": "fixed in ddaa854",
+      "status": "fixed in 629917d",
       "summary": "Password selection masked one bullet per UTF-16 code unit. Chromium 158: 'a\\u{1F600}' -> 2 bullets; native-dom gave 3. Fixed (count code points); range.test.ts's password value now ends with U+1F600 and expects 7 bullets; fails without the fix."
     },
     {
