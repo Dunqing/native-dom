@@ -19,6 +19,6 @@
       "(b) give native-dom a Chromium-like minimum interval between consecutive animation frames (~16.7 ms, as _scheduleRenderingFrame already does for smooth scrolls): matches Chromium, but adds wall time to every test that awaits frames; needs bench screen + Vuetify/bits-ui/Preact timing before deciding"
     ],
     "recommendation": "(a) now; (b) only as a separately measured task if Chromium-like frame cadence is wanted. docs/migration.md 'Tests that wait two animation frames' already describes this class of test.",
-    "chromium_flake": "VInfiniteCarousel > with motion > pauses in place and keeps its position through a rebuild fails on Chromium only (CI run #22, 2 of 3 local Chromium runs); not investigated, not native-dom's."
+    "chromium_flake": "VInfiniteCarousel > with motion > pauses in place and keeps its position through a rebuild fails on Chromium only (CI run #22; 2 of 6 local Chromium runs, 0 of the 3 in the benchmark); not investigated, not native-dom's."
   }
 }
