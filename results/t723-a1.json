@@ -1,0 +1,63 @@
+{
+ "task": "t723",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "wip_branch": null,
+ "gate": "Full AGENTS.md gate passed once on main 0de62cf: cargo fmt check 2 s, check 110 s, docs:links 1 s, typecheck 13 s, test 185 s, build 129 s, pack:js:check 9 s, test:consumer 39 s. /code-review high on d027b50 + 0de62cf alone (applied to d027b50~1 in a worktree): 2 findings, F1 confirmed, the other downgraded to F4.",
+ "summary": "t721 meets its done condition; t720 meets the cap half only. 1 must-fix, 3 should-fix, 2 nits. t720 (d027b50): the cap works: its regression test passes in the gate (realm-leak-corpus.test.ts). Retractions are still ignored, only documented (F2): two files whose realm a 2.5 s host setTimeout holds, then a file that waits 3.5 s and runs gc(): with the reporter list hidden (t720's own wrapper), realmPool() prints 2 NATIVE_DOM_REALM_LEAK warnings (a-timer-0, a-timer-1); with the reporter list it prints none, as both realms are retracted. Control: the same files holding the realm on the worker's global print the 2-file summary. t721 (0de62cf): the 26 xml-parser subtests pass again and t712's error document is kept. WPT run 49765083273 on 1fd7446 (dom/nodes, domparsing): success, 0 unexpected; its raw report has processing-instruction-attributes.html and the 4 files of F4 passing. The 3 items t721 reported but did not fix are reproduced on 0de62cf and queued as F3, N1 and N2: document.body.innerHTML = \"<?t a='1'?>\" gives nodeType 8, Element.prototype.toggleAttribute.length is 2, and ProcessingInstruction.prototype has no sheet. None has a board task. They lie outside t721's done condition, but the standing rule says native-dom bugs get fixed.",
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "must-fix",
+   "task": "t721",
+   "where": "packages/runtime/src/events/event.ts:2573 (eventHandlerAttributeValue) and :2633 (attributeEventHandlerFor)",
+   "fix": "Both decide that a target is an element with `typeof target.getAttribute !== \"function\"`. ProcessingInstruction now has getAttribute, so they call Element's getAttributeNS on a PI. Test for an element (nodeType === 1 or the internal Element brand) instead. Add a test: in a document with an on* content attribute, pi.onclick is null and pi.dispatchEvent(new Event('click')) returns true. No other runtime code duck-types on getAttribute or the other attribute methods (grep packages/*/src).",
+   "evidence": "Runtime dist built by the gate on 0de62cf: pi = document.createProcessingInstruction('t', \"a='1'\"). Before any on* attribute: pi.onclick is null and dispatchEvent returns true. After document.body.innerHTML = \"<button onclick='1'></button>\", pi.onclick, pi.dispatchEvent(new Event('click')) and the same with the PI in the tree throw 'TypeError: Receiver must be an instance of class Element'. A Text node still returns true. Script: /tmp scratch pi-ev.mjs (not saved)."
+  },
+  {
+   "id": "F2",
+   "severity": "should-fix",
+   "task": "t720",
+   "where": "packages/vitest/src/node/realm-pool.ts ~line 670 (the nativeDomRealmLeak branch without hints)",
+   "fix": "Honor retractions when Vitest's reporter list is unreachable: keep each RealmWorker's unretracted reports by id, delete one when its `collected` message arrives, and pass what is left through LeakWarnings (at most leakWarnings = 3) when the worker stops or the pool closes. Then drop the 'a retraction can't take back a printed warning' sentences from docs/design/realm-mode.md and realm-pool.ts. Regression test: the unhinted wrapper from realm-leak-corpus.test.ts, 2 files whose realm a 2.5 s host setTimeout holds, the gc file, the 3 after files, and a file that waits 3.5 s then calls gc(); expect no NATIVE_DOM_REALM_LEAK warning. The existing 5-hooked-realm test still expects 3.",
+   "evidence": "t710's F2 named two problems: no cap, and retractions ignored. d027b50 fixed the cap. For retractions it only documents the gap ('A later retraction can't take a warning back'). Reproduced on 0de62cf (probe above): unhinted path 2 warnings, hinted path 0, control 1 summary naming 2 files. Should-fix rather than must-fix: this path is taken only when Vitest's private reporter list is unreachable."
+  },
+  {
+   "id": "F3",
+   "severity": "should-fix",
+   "task": "t721 (reported, not fixed)",
+   "where": "the HTML tokenizer's '<?' handling (bogus comment) in packages/runtime",
+   "fix": "Queue a fix task: create a ProcessingInstruction from '<?target data?>' in the HTML parser as Chromium 158 does, then drop the html-parser-source sentences from the two realGaps reasons in tests/compat/wpt/manifest.json and from docs/design/browser-profiles.md. Run WPT dom/nodes, domparsing and html/syntax: by t721's count, 161 processing-instruction-attributes subtests and html/syntax/serializing-html-fragments/processing-instructions.html depend on it. Check innerHTML, DOMParser text/html and createContextualFragment against Playwright Chromium.",
+   "evidence": "document.body.innerHTML = \"<?t a='1'?>\" gives firstChild.nodeType 8 on 0de62cf. No board task covers it (grep tasks/*.json)."
+  },
+  {
+   "id": "F4",
+   "severity": "should-fix",
+   "task": "t721",
+   "where": "tests/compat/wpt/manifest.json realGaps (lines ~1590-1600 and ~1770)",
+   "fix": "0de62cf's pass-counts.json update records dom/nodes/NodeList-static-length-getter-tampered-indexOf-1/-2/-3.html (1 pass each) and dom/nodes/moveBefore/moveBefore-custom-element-registry.html (4) as fully passing, but their realGaps entries still say 'worker did not finish' and '4 of 4 subtests fail'. tests/compat/wpt/README.md says to remove an entry once its file passes, so remove the 4 entries. The indexOf files took 39.9 s, 34.2 s and 31.0 s of the 65 s limit (long timeout 60 s + 5 s), so a slower shard could fail them; if one does, it is a native-dom speed bug, not a reason to restore the entry.",
+   "evidence": "The raw report of WPT run 49765083273 (1fd7446) has all 4 files with harness OK and every subtest passing. /code-review read the new records as wrong. That is not confirmed: the CI run passes them, so only the stale manifest remains."
+  },
+  {
+   "id": "N1",
+   "severity": "nit",
+   "task": "t721 (reported, not fixed)",
+   "where": "Element.prototype.toggleAttribute",
+   "fix": "Set its length to 1 (IDL: toggleAttribute(DOMString qualifiedName, optional boolean force)), as Chromium has and as t721 did for ProcessingInstruction.",
+   "evidence": "On 0de62cf, Element.prototype.toggleAttribute.length is 2 and ProcessingInstruction.prototype.toggleAttribute.length is 1."
+  },
+  {
+   "id": "N2",
+   "severity": "nit",
+   "task": "t721 (reported, not fixed)",
+   "where": "ProcessingInstruction",
+   "fix": "Add the LinkStyle `sheet` getter that Blink's ProcessingInstruction has, returning null where native-dom loads no xml-stylesheet. Check its value for an xml-stylesheet PI in an XML document against Chromium first.",
+   "evidence": "'sheet' in ProcessingInstruction.prototype is false on 0de62cf."
+  }
+ ],
+ "gotchas": [
+  "A probe that copies a realm-leak-corpus.test.ts case into packages/vitest/src/node and runs `vp test run <file>` from packages/vitest reproduces leak-warning behavior in about 5 s once the gate has built the runtime and vitest packages. console.error from the outer test shows up there; write results to a file to be safe.",
+  "/code-review on a batch of landed commits: apply `git diff X~1 X` of each to a worktree at the first one's parent, so commits in between are left out."
+ ]
+}
