@@ -1057,3 +1057,7 @@ Decision: t718 added (effort high, first in queue_order) with guardrails (hit-te
 ## 2026-12-16 ~09:15 UTC: t710 should-fix findings (F1, F3)
 The coordinator asked: "Should I queue one task for F1 and F3?" The user answered, quoted: "Queue the should-fix task".
 Decision: t724 added (Node 26 Sparkplug docs/warning, WPT html/browsers/history folder; effort medium) with review t725 per fix_task_flow.
+
+## 2026-12-16 ~09:30 UTC: t722 should-fix findings (F1-F4)
+The coordinator asked: "Should I queue one task for all four?" The user answered, quoted: "Queue should-fix task".
+Decision: t726 added (F1 XML parser limits, F2 WPT pass counts, F3 NATIVE_DOM_REALM_DOCBLOCK docs, F4 right-press caret; effort high, no dependencies) with review t727 per fix_task_flow. N1 (nit) not queued separately; optional in t726.
