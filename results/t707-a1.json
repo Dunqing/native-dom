@@ -1,0 +1,24 @@
+{
+  "task": "t707",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "landed_commits": [],
+  "gate": "not run: no code change landed (finding only). Repro ran on main 674dc5d with a release build from pnpm -w build.",
+  "summary": "Feedback item 3 row 3 is a Chromium match, not a native-dom gap. With React 19.3.1 and @testing-library/react 16.3.3, `el.value = 'b'; fireEvent.change(el)` calls no onChange for textarea and input in native-dom (main 674dc5d), jsdom 31.3.0, happy-dom 21.0.4 and Chromium 158.0.8127.88 (Vitest 5.1.2 browser mode, Playwright). For select it calls onChange in all four, because React tracks only input and textarea values. `fireEvent.change(el, { target: { value: 'b' } })` calls onChange for all three controls in all four environments. The regression the reporter saw comes from 0.0.10 diverging from browsers: there `HTMLTextAreaElement.prototype` had no `value` accessor, so React installed no value tracker and every change event reached onChange, and the `{ target: { value } }` form threw 'The given element does not have a value setter'. Landed nothing.",
+  "finding": {
+    "for": "t706 doc row (migration guide failure table)",
+    "row": "`textarea.value = v` then `fireEvent.change(textarea)` no longer reaches React `onChange`: Chromium behavior. React's value tracker wraps the instance's `value` setter, records v, and drops the change event as unchanged. native-dom 0.0.10 had no `value` accessor on `HTMLTextAreaElement.prototype`, so React tracked nothing. Fix the test: `fireEvent.change(textarea, { target: { value: v } })` (sets the value through the prototype setter) or `userEvent.type`. Checked in Chromium 158 (Playwright chromium-1243), jsdom 31.3.0 and happy-dom 21.0.4: all match native-dom 0.0.12. input behaves the same; select is untracked by React and fires onChange either way.",
+    "evidence": {
+      "repro_branch": "wip/perf-2-t707 at 74910f26: packages/bench/t707-repro/{repro.test.tsx,vitest.config.ts,out-0.0.12.log,out-0.0.10.log}",
+      "native_dom_0_0_12_and_others": "textarea/input: calls=[], trackerInstalled=true, prototype value get+set present; select: calls=['b'], trackerInstalled=false; target.value form: calls=['b'] for all. Identical in native-dom, jsdom, happy-dom, chromium projects.",
+      "native_dom_0_0_10": "Vitest 4.1.12, vitest-environment-native-dom 0.0.10: textarea calls=['b'], trackerInstalled=false, protoHasValue=false; target.value form throws 'The given element does not have a value setter'. input and select same as 0.0.12."
+    }
+  },
+  "gotchas": [
+    "In this container Playwright's default chromium_headless_shell-1259 is missing; pass launchOptions.executablePath '/opt/pw-browsers/chromium' to playwright() for Vitest browser mode.",
+    "A scratch project outside the workspace config can point `environment` at the absolute path of packages/vitest-environment/dist/index.js; the bare name 'native-dom' does not resolve from packages/bench.",
+    "npm 'Cannot read properties of null (reading edgesOut)' in a scratch dir under the scratchpad: use pnpm add --ignore-workspace."
+  ],
+  "wip_branch": "wip/perf-2-t707 (evidence only, not for landing; user deletes)"
+}
