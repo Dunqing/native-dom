@@ -11,12 +11,7 @@ import {
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
-import {
-  nodeRealmLeakWarning,
-  realmFile,
-  realmFilePath,
-  type RealmLeakWarning
-} from "./realm-leak-warning.js";
+import { nodeRealmLeaks, realmFile, realmFilePath, type RealmLeaks } from "./realm-leak-warning.js";
 import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
 import {
   leftoverCode,
@@ -41,7 +36,7 @@ type Window = WorkerWindow;
 let rt: RealmRuntime = { ...workerInternal, Window: WorkerWindow };
 let realmSetup = false;
 let realmGc: RealmGc | undefined;
-let realmLeaks: RealmLeakWarning | null | undefined;
+let realmLeaks: RealmLeaks | null | undefined;
 let realmLeftovers: RealmLeftovers | undefined;
 // Leftover sources this worker already warned about, outside realmPool().
 const leftoversWarned = new Set<string>();
@@ -56,6 +51,10 @@ const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
 const hostProcess = process;
 const { getCallSites } = hostProcess.getBuiltinModule("node:util") as typeof import("node:util");
 const { relative } = hostProcess.getBuiltinModule("node:path") as typeof import("node:path");
+// Module level, as realmRetainer is: a managed worker's leak reports, for the main process.
+const sendLeak = (leak: object) => {
+  if (hostProcess.connected) hostProcess.send?.({ nativeDomRealmLeak: leak });
+};
 
 const hostCompatKeys = [
   "AbortController",
@@ -645,10 +644,9 @@ export const environment: Environment = {
             // mark-compact the notification brings starts, and even if the teardown failed.
             report?.();
             finish(global);
-            if (realmLeaks === undefined) {
-              realmLeaks = nodeRealmLeakWarning(realmRetainer) ?? null;
-            }
-            realmLeaks?.released(global, file);
+            // realmPool() sums the files up in its main process (realm-hints.ts), by path.
+            realmLeaks ??= nodeRealmLeaks(realmRetainer, managed ? sendLeak : undefined) ?? null;
+            realmLeaks?.released(global, managed ? path : file);
           }
         }
       }

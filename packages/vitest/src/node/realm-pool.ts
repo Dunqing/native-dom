@@ -640,6 +640,17 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       this.hints?.leftovers(file, leftovers);
       return;
     }
+    if (typeof data === "object" && data && "nativeDomRealmLeak" in data) {
+      const { file, retainer, collected } = data.nativeDomRealmLeak as {
+        file?: string;
+        retainer?: string;
+        collected?: true;
+      };
+      if (!file) return;
+      if (collected) this.hints?.collected(file);
+      else this.hints?.leaked(file, retainer);
+      return;
+    }
     const response = data as WorkerResponse;
     if (response?.__vitest_worker_response__) {
       if (response.type === "stopped" && !this.replacement) clearTimeout(this.timer);
