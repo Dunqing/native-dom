@@ -1,0 +1,17 @@
+{
+  "task": "t812",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": null,
+    "research": "3eb701b (wip/perf-2-t812: research/t812/findings.md, proposed-known-failures.json, chromium-message-event-source.cjs)"
+  },
+  "measured_at_main": "6f277b5, release binding 19,258,824 B, installed with bench:real:install; element-web 2673d3f7, mattermost 6ef31b4b",
+  "gate": "No product code changed, so the AGENTS.md gate wasn't run, and neither was /code-review. The research commit is only on the wip branch.",
+  "summary": "All three run #25 failures have one cause, and native-dom now matches Chromium. 6ef1705a makes new MessageEvent('message', {source}) throw a TypeError when source is a plain object, and each failing test passes a mock window object: element-web PdfViewer (26 tests, through the test's receive() helper), mattermost popouts (11) and the isolated frame firewall's closed-source case (1). bench:real:raw on the release binding reproduced all 38 failures, each with \"Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'.\" Chromium 158.0.8127.88 throws the same message for the same mocks and accepts window, null and an iframe's contentWindow. 3467229b (pushState) isn't involved. With the 38 tests skipped, both runs exit 0. Proposed known-failure entries (one group per suite, no runInPlace) are in research/t812/proposed-known-failures.json and weren't pushed to monitor-native-dom. The monitor session (session_018ogydZJuf3yLkN118byiQF) has the results. No fix landed, so review t813 can be cancelled.",
+  "gotchas": [
+    "--runner-arg=<path> limits bench:real:raw to some test files; it works for Jest (mattermost) and Vitest (element-web).",
+    "element-web bench:real:setup took about 7 minutes cold in a cloud container; mattermost's npm ci took about 4."
+  ],
+  "wip_branch": "wip/perf-2-t812"
+}
