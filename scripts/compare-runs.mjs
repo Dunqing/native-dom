@@ -10,7 +10,10 @@
 //     Prints each test with more failures or skips (FAIL, SKIP) or fewer occurrences
 //     (MISSING, one line for a file that ran none), files that failed without a failed test
 //     grouped by error (SUITE), and whether both runs were clean (exit 0, report success, no
-//     unhandled errors). --partial compares only the files <after> ran, for a rerun of some
+//     unhandled errors). When a file loses titles and gains new ones (NEW), a RENAMED? line
+//     gives the file's pass/fail/skip counts in both runs and the two lists follow in pairs,
+//     since a runner upgrade can reformat titles: Vitest 5 prints it.each strings without
+//     quotes. --partial compares only the files <after> ran, for a rerun of some
 //     files. Exits 1 on a difference, on more unhandled errors, or when <after> isn't clean
 //     and <before> was.
 //
@@ -71,6 +74,7 @@ function read(run) {
   }
   const report = JSON.parse(readFileSync(file("json"), "utf8"));
   const files = new Map();
+  const fileCounts = new Map();
   const tests = new Map();
   const suiteErrors = new Map();
   let total = 0;
@@ -83,12 +87,22 @@ function read(run) {
       const message = lines.filter(Boolean).slice(0, 2).join(" ") || `see ${file("log")}`;
       suiteErrors.set(message, [...(suiteErrors.get(message) ?? []), result.name]);
     }
+    // A file run by several projects has one entry per project; add them up, as for tests.
+    const fileCount = fileCounts.get(result.name) ?? { passed: 0, failed: 0, skipped: 0 };
+    fileCounts.set(result.name, fileCount);
     for (const test of result.assertionResults) {
+      if (test.status === "passed") fileCount.passed++;
       const key = `${result.name} > ${test.fullName}`;
       const counts = tests.get(key) ?? { total: 0, failed: 0, skipped: 0 };
       counts.total++;
-      if (test.status === "failed") counts.failed++;
-      if (["pending", "skipped", "todo", "disabled"].includes(test.status)) counts.skipped++;
+      if (test.status === "failed") {
+        counts.failed++;
+        fileCount.failed++;
+      }
+      if (["pending", "skipped", "todo", "disabled"].includes(test.status)) {
+        counts.skipped++;
+        fileCount.skipped++;
+      }
       tests.set(key, counts);
     }
   }
@@ -99,7 +113,7 @@ function read(run) {
   const clean = exit === "0" && report.success && errors.length === 0;
   const notes = [...errors, ...(clean ? [] : ["(not clean)"])];
   console.log(`${run}: exit ${exit}, ${report.testResults.length} files, ${total} tests`, ...notes);
-  return { files, tests, clean, errors: errors.length };
+  return { files, fileCounts, tests, clean, errors: errors.length };
 }
 
 function compare(beforeName, afterName, partial) {
@@ -127,6 +141,10 @@ function compare(beforeName, afterName, partial) {
   }
   if (emptyFiles.size > 10) console.log("MISSING: and", emptyFiles.size - 10, "more files");
   differences += emptyFiles.size;
+  // Titles that left or joined a file, to pair them when both happen (a likely rename).
+  const gone = new Map();
+  const added = new Map();
+  const push = (map, file, key) => map.set(file, [...(map.get(file) ?? []), key]);
   for (const key of new Set([...before.tests.keys(), ...after.tests.keys()])) {
     if (!inScope(key) || emptyFiles.has(fileOf(key))) continue;
     const old = before.tests.get(key) ?? empty;
@@ -137,7 +155,30 @@ function compare(beforeName, afterName, partial) {
     };
     if (now.failed > old.failed) report("FAIL", old.failed, now.failed);
     if (now.skipped > old.skipped) report("SKIP", old.skipped, now.skipped);
-    if (now.total < old.total) report("MISSING", old.total, now.total);
+    if (now.total === 0) push(gone, fileOf(key), key);
+    else if (now.total < old.total) report("MISSING", old.total, now.total);
+    if (old.total === 0) push(added, fileOf(key), key);
+  }
+  for (const [file, keys] of gone) {
+    const titles = added.get(file) ?? [];
+    if (titles.length > 0) {
+      const counts = (run) => {
+        const { passed, failed, skipped } = run.fileCounts.get(file);
+        return `${passed} passed, ${failed} failed, ${skipped} skipped`;
+      };
+      const from = counts(before);
+      const to = counts(after);
+      const change = from === to ? `counts unchanged (${from})` : `counts ${from} -> ${to}`;
+      console.log(`RENAMED? ${file}: ${keys.length} missing, ${titles.length} new, ${change}`);
+    }
+    for (let i = 0; i < Math.max(keys.length, titles.length); i++) {
+      if (i < keys.length) {
+        console.log("MISSING", before.tests.get(keys[i]).total, "->", 0, keys[i]);
+        differences++;
+      }
+      if (i < titles.length)
+        console.log("NEW", 0, "->", after.tests.get(titles[i]).total, titles[i]);
+    }
   }
   if (after.errors > before.errors) {
     console.log("UNHANDLED", before.errors, "->", after.errors, "unhandled errors");
