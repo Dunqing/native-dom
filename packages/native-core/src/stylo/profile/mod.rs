@@ -58,6 +58,7 @@ pub(in crate::stylo) fn init_prefs() {
         stylo_static_prefs::set_pref!("layout.css.writing-mode.text-orientation.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-overflow.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.hyphens.enabled", true);
+        stylo_static_prefs::set_pref!("layout.css.content.alt-text.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-underline-position.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-combine-upright.enabled", true);
