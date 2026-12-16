@@ -1,0 +1,63 @@
+{
+ "task": "t757",
+ "attempt": 1,
+ "status": "landed",
+ "reviewed": {
+  "task": "t753",
+  "sha": [
+   "49e82de",
+   "3c8d00c",
+   "1cef0d0"
+  ]
+ },
+ "main_measured": "4f3047e",
+ "gate": "Full AGENTS.md gate on main 4f3047e passed: cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. /code-review medium on 49e82de^..1cef0d0: 1 finding, confirmed (F1). WPT not needed: no WPT folder reaches the browser-mode press shim (as t753 noted). No optimization in the diff, so no reason comment applies.",
+ "repro": [
+  "Chromium 158.0.8127.88 (Playwright, presses at x=100 of a 200px control holding 'hello world', past the text; input and textarea agree everywhere). S1, focused control, right press: [0,5]->11,11, [0,11]->0,11, [6,11]->6,11, [3,8]->11,11. S2, button focused, onfocus handler: select() right/left -> 0,11, middle -> 11,11; setSelectionRange(0,5) right/left -> 0,5; setSelectionRange(2,2) -> 11,11; a body focusin listener calling select() -> 0,11; tap with onfocus select() -> 0,11.",
+  "native-dom pre-fix (49e82de^ files for pointer.ts, html-interaction.ts, editing.ts, window.ts): S1 keeps [0,5] and [3,8] (bug), and every S2 handler case gives 11,11 (bug). On main 4f3047e, every case above matches Chromium. Both bugs are fixed.",
+  "XML (S3/N1): Chromium 158, 1M x 9 x N entity document. N=59 parses in 5.5 s into one Text node of 531,000,000 chars, with data, textContent and XMLSerializer all full. N=70 parses in 6.2 s with no parsererror: Text length 630,000,000 and substringData works, while data, textContent and XMLSerializer give ''. The docs, comment and test text match.",
+  "realm-gc nits 2 and 3: the JSDoc and the else-branch comment now say what the nits asked for. Comment only, no code change."
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "must-fix",
+   "new": true,
+   "file": "packages/vitest/src/browser/input/pointer.ts:726 (press), :830 (tap)",
+   "summary": "When keepsPressSelection keeps a selection that focus handlers set, placeCaret is skipped as a whole, including its selection.collapse(parent, index), so document.getSelection() keeps the page selection from before the press.",
+   "repro": "<p id=t>page text</p><input id=c value='hello world' onfocus='this.select()'>. Focus a button, getSelection().selectAllChildren(t), then a left press, right press or tap on c. Chromium 158: c 0,11, getSelection() type Range, anchor BODY offset 2, toString 'hello world'. native-dom main 4f3047e: c 0,11, but getSelection() is Range, anchor P offset 0, toString 'page text'. Pre-fix: Caret, BODY 2, ''.",
+   "fix": "When the control's selection is kept, still collapse the page selection before the control. Skip only setSelectionRange. Split placeCaret, or add a keepControlSelection flag. Add the getSelection() anchor check to the actions.test.ts and cdp.test.ts cases."
+  },
+  {
+   "id": "F2",
+   "severity": "should-fix",
+   "new": false,
+   "file": "packages/vitest/test/browser-fixture/cdp.test.ts ('a tap keeps the selection the control's focus handlers set'), docs/design/editing.md (press bullet), the pointer.ts keepsPressSelection comment",
+   "summary": "The tap test's second case and editing.md's 'A selection set before the press is replaced by the caret.' claim Chromium 158 behaviour that Chromium doesn't have for that sequence. Chromium 158 restores a selection that was set while the control had focus, if focus then moved to something that takes no selection (a button, or blur()). A right press or tap that lands in that selection then keeps it. Only a selection set on a control that was never focused (or after it lost the page selection) collapses.",
+   "repro": "Chromium 158: c.focus(); c.setSelectionRange(0,11) (or 6,11); b.focus(); right press or tap at the end -> kept (0,11 / 6,11). Left press -> 11,11. Never focused: setSelectionRange(0,11); right/tap -> 11,11. Blurred into another input (o.focus()) or a page selection made after the blur -> 11,11. The cdp test's second iteration is exactly the focused-then-blurred sequence: Chromium gives 0,11, and the test expects 11,11 and labels it Chromium 158. native-dom gives 11,11 before and after t753, so the behaviour isn't a regression; the assertion and the docs are wrong.",
+   "fix": "Either match Chromium: keep the control's selection on a right press or tap when it reaches the press point (the value's end) and the page selection is still at the control (getSelection() collapsed before it, which placeCaret leaves after setSelectionRange) and wasn't moved since. Or at least correct editing.md and the test comment, change the cdp test to set the selection on a never-focused control, and add the focused-then-blurred case as a Chromium-labelled known difference."
+  },
+  {
+   "id": "F3",
+   "severity": "should-fix",
+   "new": false,
+   "file": "packages/vitest/src/browser/input/pointer.ts keepsPressSelection (tap passes button 0)",
+   "summary": "Chromium 158 treats a touch tap into a focused text control like a right press: it keeps a selection the tap lands in. native-dom's tap places the caret.",
+   "repro": "Chromium 158: c.focus(); c.setSelectionRange(6,11); tap at the value's end -> 6,11. [0,5] -> 11,11. native-dom main and pre-fix -> 11,11 for both.",
+   "fix": "Pass a 'keeps a landed-in selection' flag from tap() as for button 2 (selection[1] === value.length when wasFocused), and add the case to cdp.test.ts. Record it in editing.md's press bullet."
+  },
+  {
+   "id": "N1",
+   "severity": "nit",
+   "new": false,
+   "file": "packages/vitest/src/browser/input/pointer.ts placeCaret",
+   "summary": "When a text control is focused with a selection, Chromium's getSelection().toString() returns the control's selected text ('hello world'), and its type is Range. native-dom reports a Caret with toString '' (pre-fix, and after a fix for F1). This is pre-existing and outside t753. Record it in editing.md, or fix it together with F1.",
+   "repro": "See F1: Chromium Range/'hello world', native-dom pre-fix Caret/''."
+  }
+ ],
+ "deslop": "The added docs and comment lines are concrete and carry figures and sources (Chromium 158, Node versions, t732). The only problem is the inaccurate sentence in F2. editing.md's new press sentence is long (about 90 words) and could be split when F2 corrects it.",
+ "declined_by_t753": "t753's declined iframe finding (focusForPress(point.frame) runs the control's handlers while the frame element is the watch target) was not checked in Chromium here. It stays a rare-case note.",
+ "notes": [
+  "Repro scripts (Playwright for Chromium 158, and a temporary fixture test for native-dom) are in this worker's scratchpad only. The cases are restated in findings[].repro."
+ ]
+}
