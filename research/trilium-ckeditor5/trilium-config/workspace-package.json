@@ -1,0 +1,23 @@
+{
+  "name": "tri-repro",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "vitest": "5.1.2",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.66.0",
+    "katex": "0.19.1",
+    "bootstrap": "5.3.9",
+    "@popperjs/core": "2.11.8",
+    "preact": "11.3.0",
+    "@types/node": "24.19.4",
+    "@native-dom/vitest": "file:/home/user/ndpack/native-dom-vitest-0.0.12.tgz"
+  },
+  "pnpm": {
+    "overrides": {
+      "@native-dom/runtime": "file:/home/user/ndpack/native-dom-runtime-0.0.12.tgz",
+      "@native-dom/native-core": "file:/home/user/ndpack/native-dom-native-core-0.0.12.tgz"
+    }
+  }
+}

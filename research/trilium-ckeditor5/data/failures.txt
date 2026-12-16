@@ -1,0 +1,93 @@
+collapsible_list_items.spec.ts | toggles when the rendered arrow is clicked at its real on-screen posit | AssertionError: expected undefined to be true // Object.is equality
+collapsible_list_items.spec.ts | fills the arrow into a circle while the pointer is on it | AssertionError: expected false to be true // Object.is equality
+collapsible_list_items.spec.ts | toggles a to-do list item when its gutter arrow is clicked | AssertionError: expected undefined to be true // Object.is equality
+drag_out_of_editor.spec.ts | moves the text into a text box outside the editor | AssertionError: expected 'New note' to contain 'dragged'
+hidden_blocks.spec.ts | checks the up and down arrows on the first and last line of a block on | AssertionError: expected true to be false // Object.is equality
+hidden_blocks.spec.ts | drags a collapsed section whole with the handle, which stays collapsed | AssertionError: expected 'intro, ▸Beta, (b1), Gamma, c1' to be 'intro, ▸Beta, (b1), Gamma, c1, ▸Alpha…' // Object.is equality
+hidden_blocks.spec.ts | drops a block below a collapsed heading after its section, which expan | AssertionError: expected 'intro, ▸Alpha, (a1), (a2), ▸Beta, (b1…' to be 'intro, Alpha, a1, a2, c1, ▸Beta, (b1)…' // Object.is equality
+hidden_blocks.spec.ts | drops a collapsed section below a collapsed heading after its section | AssertionError: expected 'intro, Alpha, a1, a2, Gamma, c1' to be 'intro, ▸Alpha, (a1), (a2), ▸Beta, (b1…' // Object.is equality
+hidden_blocks.spec.ts | drags the section of a heading selected whole, without the handle | AssertionError: expected 'intro, ▸Beta, (b1), Gamma, c1' to be 'intro, ▸Beta, (b1), Gamma, c1, ▸Alpha…' // Object.is equality
+hidden_editor_balloons.spec.ts | hides the link toolbar while the editor is hidden (#5742) | AssertionError: expected true to be false // Object.is equality
+hidden_editor_balloons.spec.ts | hides a balloon the host renders into while the editor is hidden | AssertionError: expected true to be false // Object.is equality
+inline_widget_caret.spec.ts | moves down from the start of a widget over its middle line to its end | AssertionError: expected 4 to be 3 // Object.is equality
+inline_widget_caret.spec.ts | moves up from the text after a widget over its middle line to its star | AssertionError: expected 4 to be 3 // Object.is equality
+inline_widget_caret.spec.ts | moves down to the edge between two widgets | AssertionError: expected 3 to be 2 // Object.is equality
+inline_widget_caret.spec.ts | stops on each paragraph of a widget, down and up | AssertionError: expected [ [ 2, +0 ], [ 3, +0 ], [ 4, 1 ] ] to deeply equal [ [ 2, 1 ], [ 3, 1 ], [ 4, 1 ] ]
+inline_widget_caret.spec.ts | enters a wrapped widget on its last line, and leaves it from its first | AssertionError: expected [ [ 2, +0 ], [ 2, 1 ], [ 1, 1 ], …(1) ] to deeply equal [ [ 2, 1 ], [ 3, 1 ], [ 2, 1 ], …(1) ]
+inline_widget_caret.spec.ts | goes on from the edge between two widgets to the line after it | AssertionError: expected 1 to be 2 // Object.is equality
+inline_widget_caret.spec.ts | moves over the middle line of a widget, and on from the line after it | AssertionError: expected 4 to be 3 // Object.is equality
+inline_widget_caret.spec.ts | goes after the widget, or before it from above its last line | AssertionError: expected [ 1, +0 ] to deeply equal [ 1, 1 ]
+inline_widget_caret.spec.ts | stays after a click, outside widgets of this editor, or in a range | AssertionError: expected [ +0, 2 ] to deeply equal [ +0, 3 ]
+scrollable_bar.spec.ts | stops a hold at the edge or a canceled pointer, and holds the main but | AssertionError: expected 171 to be 172 // Object.is equality
+table_distribute_columns.spec.ts | measures right-to-left content | AssertionError: expected [] to have a length of 3 but got +0
+table_sticky_header.spec.ts | keeps the header rows in view and measures them again when they change | AssertionError: expected -200 to be close to +0, received difference is 200, but expected 0.5
+theme/lists.spec.ts | moves the items of a list in a centered or right-aligned cell with the | AssertionError: expected 0 to be less than -20
+theme/lists.spec.ts | moves list items aligned with the alignment button with their text | AssertionError: expected -213.546875 to be greater than or equal to 0
+theme/lists.spec.ts | moves aligned list items in saved content shown outside the editor | AssertionError: expected -213.546875 to be greater than or equal to 0
+theme/tables.spec.ts | fills the width of the content unless resized, on screen and in print | NeedsBrowserError: [native-dom] cdp().send("Emulation.setEmulatedMedia") (native-dom runs only Input.dispatchMouseEvent, Input.dispatchTouchEvent, Hea
+block_reference/block_reference_read_only.spec.ts | scrolls the root of a page that has no scrolling element | AssertionError: expected <html><head>…(1)</head>
+collapsible/edge_cases.spec.ts | leaves a wrapped title to the browser while the caret is below its fir | AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+collapsible/enter_and_arrow.spec.ts | jumps into the body of an expanded collapsible | AssertionError: expected false to be true // Object.is equality
+collapsible/enter_and_arrow.spec.ts | skips past a collapsed collapsible to the block after it | AssertionError: expected '<details><summary>Title[]</summary><p…' to be '<details><summary>Title</summary><par…' // Object.is equality
+collapsible/open_state.spec.ts | keeps the arrow's aria-expanded in sync | TestTimeoutError: Test timed out in 15000ms.
+collapsible_headings/collapsible_headings_read_only.spec.ts | toggles a heading on a click on its arrow only, and keeps the saved st | TimeoutError: locator.click: Timeout 14896ms exceeded.
+collapsible_headings/collapsible_headings_read_only.spec.ts | hides a section inside a block quote | TimeoutError: locator.click: Timeout 14897ms exceeded.
+collapsible_headings/collapsible_headings_read_only.spec.ts | lights the arrow under the pointer, for headings with blocks under the | TimeoutError: locator.hover: Timeout 14898ms exceeded.
+collapsible_headings/collapsible_headings_read_only.spec.ts | leaves the hidden text out of a copy | AssertionError: expected 'introAa1Subs1ListedcellEBb1Quotedq1no…' not to contain 'a1'
+collapsible_headings/collapsible_headings_read_only.spec.ts | stops answering the pointer and the keyboard once disposed | TimeoutError: locator.click: Timeout 14898ms exceeded.
+collapsible_headings/collapsible_headings_read_only.spec.ts | finds the arrow right after the text with the heading styles without a | AssertionError: plain: expected false to be true // Object.is equality
+collapsible_headings/collapsible_headings_ui.spec.ts | toggles a heading on a press on its arrow, and leaves the caret where  | TimeoutError: locator.click: Timeout 14891ms exceeded.
+collapsible_headings/collapsible_headings_ui.spec.ts | leaves a press on the text or on a heading without a section to the ed | TimeoutError: locator.click: Timeout 14898ms exceeded.
+collapsible_headings/collapsible_headings_ui.spec.ts | shows the arrow of the heading under the pointer, and fills it on the  | TimeoutError: locator.hover: Timeout 14899ms exceeded.
+collapsible_headings/collapsible_headings_ui.spec.ts | keeps hidden arrows out of hit tests, and arrows out of heading names | AssertionError: expected '""' to match / \/ ""$/ ""$
+collapsible_headings/collapsible_headings_ui.spec.ts | takes a press right after the text with the plain heading style | TimeoutError: locator.click: Timeout 14898ms exceeded.
+content_embed/content_embed_caret.spec.ts | enters with Up and Down only from the line next to the embed | AssertionError: expected true to be false // Object.is equality
+content_embed/content_embed_caret.spec.ts | enters with Up from a line that ends with an image of no size | Error: The editor stylesheet did not load.
+content_embed/content_embed_caret.spec.ts | leaves by Up and Down from the first and the last line | AssertionError: expected 'end' to be null // Object.is equality
+content_embed/content_embed_caret.spec.ts | measures the lines of a wrapped paragraph | AssertionError: expected 'end' to be null // Object.is equality
+format_painter/format_painter_ui.spec.ts | paints onto a real click's selection, not the one it replaced | AssertionError: expected +0 to be 1 // Object.is equality
+format_painter/format_painter_ui.spec.ts | paints onto a real drag-selection | AssertionError: expected +0 to be 1 // Object.is equality
+math/main_form_view.spec.ts | puts the math field first in its focus cycle, also after a rebuild | AssertionError: expected null not to be null
+math/main_form_view.spec.ts | shares the height of a resized form evenly between its two fields | AssertionError: expected null not to be null
+math/main_form_view.spec.ts | grows the math field to fit a tall formula | AssertionError: expected null not to be null
+math/math_command.spec.ts | opens the form above the equation only when it does not fit below | AssertionError: expected 'arrow_nw' to match /^arrow_s/
+math/math_input_view.spec.ts | styles the menu of a field given its value before MathLive loads | AssertionError: expected undefined to be truthy
+math/math_input_view.spec.ts | renders a LaTeX textarea, a label and a MathLive container | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | mounts a math-field and announces it | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme space the menu rows, but not the grid cells or dividers | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme draw the color swatches | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme draw the menu headings | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme place and color the checkmarks of menu rows, but not of s | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme style its rows, headings and checkmarks | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | lets a theme draw its color swatches, but not space its matrix cells | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | anchors the tooltips of the toggles to them, out of the scrolling fiel | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | sizes the math field like the LaTeX textarea and stretches it to its c | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | localizes MathLive in the editor UI language rather than the browser o | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | leaves the language of MathLive alone when destroyed before MathLive l | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | turns off the keypress sounds of MathLive | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | accepts custom MathLive inline shortcuts from a document event | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | pushes a model value into both the textarea and the math field | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | treats a null value as empty | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | pushes a textarea edit into the model | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | rebuilds the math field when the textarea is cleared | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | pushes a math field edit into the textarea and the model | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | clears the model when the math field is emptied | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | accepts a textarea edit while no math field is mounted | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | leaves the math field alone when the textarea already agrees with it | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | leaves the textarea alone when the math field already agrees with it | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | does not touch the math field when the model value already matches | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | reuses an existing math field rather than building a second one | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | propagates to the textarea and the math field | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | moves focus to the LaTeX textarea on Tab | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | swallows Shift+Tab without moving focus | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | ignores other keys | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | refocuses the math field when the keyboard geometry changes while visi | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | does nothing on geometry change while hidden | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | hides the keyboard on request and detaches its listener on destroy | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | focuses the math field through the view and its focusable wrapper | AssertionError: expected null not to be null
+math/math_input_view.spec.ts | focuses the textarea through its own view | AssertionError: expected null not to be null
+math/math_input_view_unavailable.spec.ts | shows a notice in place of the math field and keeps the LaTeX field wo | AssertionError: expected '' to be 'Math editor unavailable' // Object.is equality
+resizable_widgets/resizable_widgets.spec.ts | shows grips on the edges too on a touch screen | NeedsBrowserError: [native-dom] cdp().send("Emulation.setTouchEmulationEnabled") (native-dom runs only Input.dispatchMouseEvent, Input.dispatchTouchEv
+vim/vim_adapter.spec.ts | moves by lines on the screen in a wrapped paragraph | AssertionError: expected 1 to be +0 // Object.is equality
+vim/vim_edges.spec.ts | finds the caret with caretRangeFromPoint, and nothing outside the wind | AssertionError: expected 0 to be greater than 0
+vim/vim_shell.spec.ts | loads the modules of Vim mode only once it is turned on | AssertionError: expected [] to deeply equal [ 'vim' ]
