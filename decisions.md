@@ -959,3 +959,10 @@ The user said: "adding the 2 notes is one small task\n\nDo this". Reading: add t
 
 ## 2026-12-16 (user): docs polish, advantages first
 The user said: "I'd like to polish docs, what native advantages are now?" and then "Can we start now, and update number later?" Reading: start the docs polish now on the current numbers; when monitor's full benchmark run 49684497892 (Dunqing/monitor-native-dom, queued 2026-12-16 00:33Z, head a85fb1f6) finishes, update the figures in a second step. Queued as t690 (first in queue_order).
+
+## 2026-12-16 ~01:40 UTC (user): docs polish rules
+The user said:
+1. "Don't need to show a lower than yesterday, what we compare is for other competitors, and native dom doesn't share publicly yet." Reading: docs compare native-dom with happy-dom and jsdom only; no day-over-day comparison.
+2. "In the new version we save memory while cost a little performance, that's expected trade off". Reading: present 6e686c6 (GC) and 1c9d82a (worker limit) as a deliberate trade-off.
+3. "And point to monitor?" Reading: approved the "runs the test suites of 20 open-source projects" claim, linking monitor's dashboard and known-failure lists.
+4. "The most important thing is to deslop content before push to main". Added to board.json brief_rules.
