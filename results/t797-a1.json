@@ -1,0 +1,45 @@
+{
+  "task": "t797",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "native-dom b206c2f..daf4918: b1b539c fix(native-core): keep line boxes of reused inline roots; c8a972f fix(runtime): treat an nbsp-only non-editable widget as content; e85948f test(runtime): wait for the traversal's hashchange task; daf4918 fix(runtime): move the document's own selection when a text control takes focus",
+    "monitor-native-dom": "b097b6d Known failures: antd's Tree align snapshots read flow-start, as Chromium 158 does",
+    "wip": "wip/perf-2-t797 (pre-rebase copies of the same commits; can be deleted)"
+  },
+  "history_test_failure": "Flake, not t768. dac9be8 touches no history, location or timer code. The test waits a fixed 10 ms after history.back(); the traversal task (setTimeout 0) queues hashchange as a second setTimeout 0. A loop stall of 10 ms or more after the wait timer is created runs the wait before the second task: a 20 ms busy loop at that point reproduces CI run 49855406490's diff exactly (log ends at 'popstate handler'). e85948f waits for waitUntilComplete() and keeps the stall in the test.",
+  "monitor_regressions": {
+    "mattermost utils.test.tsx (7 getSuggestionBoxAlgn tests)": "Not t758/t768. The tests replace document.getSelection with a plain object, then call textarea.focus(); moveSelectionIntoTextControl (628d3d3/65fce80) read the public getSelection() and called a private-field method on the mock: 'TypeError: Receiver must be an instance of class Selection'. Fixed in daf4918 (WeakMap of each document's Selection, regression test in range.test.ts). Harness (monitor 0540be6, release binding, utils + apps_form_component + post_attributes_field_picker): main 93abc14 9 failed / 142 passed, 7 unexpected; 11cab9f (daf4918's code) 2 failed / 149 passed, 0 unexpected.",
+    "mattermost apps_form_component / post_attributes_field_picker (2 tests)": "Already monitor known failures (Chromium match, 'removing the focused element during React's commit fires blur...', runInPlace); unchanged before and after.",
+    "antd checkable-align-debug.test.tsx (6 tests)": "Chromium match, not layout: computed align-self reads flow-start where the jsdom-recorded snapshot has flex-start; Chromium 158.0.8127.88 returns flow-start (and 'flow-start flow-end' for place-content). native-dom does since 4f3047e. Recorded in monitor-native-dom b097b6d; antd file run then exits 0 (6 skipped as known)."
+  },
+  "gate": "Full AGENTS.md gate on main 767e200: 8/8 passed. Full gate + native-core jobs + release:packages:pack (16/16) on 78a35d8 (93abc14 + first three fixes; rebase brought native-core and history.test.ts changes, so full rerun). daf4918 after rebase onto b206c2f (vitest-only incoming): cargo fmt, pnpm -w check, typecheck, runtime 1365/1365, compat:happy-dom:upstream 5015 pass / 448 expected-fail / 0 unexpected.",
+  "t758": {
+    "code_review": "/code-review medium on 948b665: no important findings.",
+    "done_conditions": "Met: box-tree reuse, verify_full extended to box fields, tests for the listed cases, design decision in docs/design/incremental-layout.md, reason comment with figures at the move site (build.rs). Final-code WPT run 49799473925 (e3db305) completed: success (it was still queued at landing).",
+    "timing_spot_check": "t741 breakdown.mjs width change, release bindings 4393853 (parent) vs 948b665, 5 interleaved runs, median of 50 changes each, 4-core container, Node 22.23.5: flush 1.96 -> 0.92 ms, build 1.41 -> 0.40 ms at 2,000 elements; flush 10.57 -> 4.98 ms, build 7.56 -> 2.24 ms at 10,000. Consistent with t758's 2.17 -> 1.14 and 9.73 -> 4.36.",
+    "findings": [
+      {"severity": "must-fix (fixed, b1b539c; t758 x t768 interaction)", "finding": "carry_over moves the Taffy cache of a rebuilt-but-clean box but not inline.lines (added by t768), and the cache hit skips inline::compute, so the paragraph's line boxes stay empty: after span.textContent = 'x' (same text) in <p>hello <span>x</span> world</p>, range rects of the paragraph's text were [] and caretPositionFromPoint gave (P, 0). Regression test in runtime-layout.test.ts fails before, passes after."},
+      {"severity": "nit", "finding": "incremental-layout.md says the screen's layout probe fell 24%; results/t758-a1.json says -26%."}
+    ]
+  },
+  "t768": {
+    "code_review": "/code-review medium on dac9be8: 8 findings; checked below. Chromium checks with Playwright chromium-1243 (158.0.8127.88).",
+    "repro": "CKEditor repro and Chromium probe numbers are in results/t768-a1.json; the probes re-run here (nbsp widget, rtl input, svg, document range) were against Chromium 158 directly.",
+    "verification": "WPT run 49847545789 (48e7feb) success; browser projects and screen as reported in results/t768-a1.json; Node versions: CI Node 22/24 green, Node 26 failure was the flake above.",
+    "findings": [
+      {"severity": "should-fix (fixed, c8a972f)", "finding": "adjustForEditingBoundary used String#trim, which strips U+00A0: <div contenteditable>a<span contenteditable=false>&nbsp;</span>b</div> gave (DIV, 2) at the widget's middle, Chromium 158 (DIV, 1). Regression test added."},
+      {"severity": "should-fix (open, known gap unless a real suite hits it)", "finding": "A range whose start container is the Document (selectNodeContents(document)) gives 0 client rects and a zero bounding rect: hasRangeLayout goes through node.ownerDocument, null for a Document. Chromium 158: 2 rects, bounding 800x600."},
+      {"severity": "should-fix (open, known gap unless a real suite hits it)", "finding": "<input dir=rtl value=abc style='width:200px'>: caretPositionFromPoint at right-5 / left+10 gives offsets 3 / 1; Chromium 158 gives 0 / 3. Control::align maps Start to the left whatever the direction."},
+      {"severity": "should-check (unverified)", "finding": "Range rects call layout_text_rects once per text node, each rebuilding and line-breaking the whole inline formatting context: quadratic in text nodes per paragraph. No real-suite timing measured."},
+      {"severity": "nit (unverified)", "finding": "text_geometry.rs atom_rect reads stored lines by the re-broken context's line index without checking the line count, unlike position_in_lines."},
+      {"severity": "nit (unverified)", "finding": "caret.rs point_at's new tie-break (x >= cx - EPSILON) also applies to Selection.modify line moves: of two DOM-equivalent text positions at one x, a goal x left of them now picks the earlier node. Existing line-move tests pass."},
+      {"severity": "refuted", "finding": "SVG inside contenteditable: native-dom (DIV,1) matches Chromium 158."}
+    ]
+  },
+  "gotchas": [
+    "monitor-native-dom harness: --runner-arg=<file> limits a suite to files; with the known-failure list, the run exits 0 even though the raw log shows the known tests as failed or skipped.",
+    "Monitor's CI artifacts (suite-*.json) hold only failing test names, no assertion messages: run the files locally to see the error."
+  ],
+  "wip_branch": "wip/perf-2-t797"
+}
