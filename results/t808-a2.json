@@ -1,9 +1,12 @@
 {
   "task": "t808",
   "attempt": 2,
-  "status": "blocked",
+  "status": "landed",
   "finding": "negative",
-  "sha": { "main": null, "wip": "3139cbe on wip/perf-2-t808 (bounded walk experiment + research/microbench/README-t808.md)" },
+  "sha": {
+    "main": null,
+    "wip": "3139cbe on wip/perf-2-t808 (bounded walk experiment + research/microbench/README-t808.md)"
+  },
   "wip_branch": "wip/perf-2-t808",
   "measured_at_main": "main 3102aa2 runtime dist against the same tree with _contains walking at most 4 or 6 nodes (compareDocumentPosition back to main's). Release binding 19158912 B, md5 a7d9673450fb6e16f1ad48f7b6ffd61b. 4-vCPU cloud container, Intel Xeon @ 2.30 GHz, Linux x64, Node v22.23.5. One side per process, 6 interleaved reps x 15 samples, no forced GC, A/A 0.97-1.03x.",
   "gate": "Not run: nothing lands. WPT dom/nodes passed on attempt 1's 19c48cf (run 49818070058); the bounded walk wasn't sent to WPT.",
@@ -11,10 +14,12 @@
     "user_choice": "The user, after attempt 1's options, in this session: \"Try bounded walk\" (option 2: #1 only, walk capped).",
     "ab": "main -> limit 4 / limit 6: contains with the container 3 levels up 69 -> 29 / 28 ns; container 4 levels up a 16-25 deep target 68 -> 87 (1.29x) / 28 ns; contains false for a shallow target 76 -> 95 (1.25x) / 106 ns (1.39x); contains false for a 16-25 deep target (click outside) 129-132 -> 147 (1.14x) / 160 ns (1.21x); relations over 250 targets 0.82x both; compareDocumentPosition siblings unchanged.",
     "cause": "Each limit gains about 40 ns when the container is within it and costs 18-30 ns when it isn't. The walk costs 4.6-5 ns per node (isInclusiveAncestor); a tighter loop over the mirror's chunks costs about 3.2 ns, and at depth 34 took 140 ns against native's 148, so no JS walk beats native by much on long chains and option 3's premise (about 2 ns per step) doesn't hold.",
-    "recommendation": "Land nothing from t731 #1/#2 and close t808 as negative. Click-outside handlers make contains misses on every click, so the miss cost is common."
+    "recommendation": "Land nothing from t731 #1/#2 and close t808 as negative. Click-outside handlers make contains misses on every click, so the miss cost is common.",
+    "decision": "The user, in this session: \"Close as negative\". Nothing from t731 #1/#2 goes to main; t808 is closed with finding negative."
   },
   "gotchas": [
     "A bounded JS walk before a native call only pays when most calls end inside the bound; measure the misses too.",
     "isInclusiveAncestor costs about 5 ns per node; a tight loop with one chunk lookup per chunk change about 3.2 ns (research/microbench/walk-tight.ts)."
-  ]
+  ],
+  "cleanup": "Branches for the user to delete: wip/perf-2-t808, wip/perf-2-t731 (research and data only)."
 }
