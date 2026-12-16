@@ -15,6 +15,44 @@
 use crate::color::ColorComponents;
 use crate::values::normalize;
 
+// native-dom patch: Chromium converts HSL and HWB to sRGB in double precision and stores
+// the result as float. The f32 conversion below can land just under a half and round the
+// other way when serialized as 8-bit: `hsl(60, 75%, 60%)` gives red 0.8999999 (229.49997,
+// `229`) where Chromium 158 gets 0.9 (229.5, `230`). The f64 formula matched all 49,080
+// values of an hsl() and of an hwb() grid in Chromium 158; f32 missed 288 and 473.
+// Used when `crate::set_chromium` is on.
+
+/// `hsl_to_rgb` in f64 (native-dom patch, see above).
+fn hsl_to_rgb_f64(hue: f64, saturation: f64, lightness: f64) -> [f64; 3] {
+    fn hue_to_rgb(t1: f64, t2: f64, hue: f64) -> f64 {
+        let hue = hue - 360. * (hue / 360.).floor();
+
+        if hue * 6.0 < 360.0 {
+            t1 + (t2 - t1) * hue / 60.0
+        } else if hue * 2.0 < 360.0 {
+            t2
+        } else if hue * 3.0 < 720.0 {
+            t1 + (t2 - t1) * (240.0 - hue) / 60.0
+        } else {
+            t1
+        }
+    }
+
+    let saturation = saturation / 100.0;
+    let lightness = lightness / 100.0;
+    let t2 = if lightness <= 0.5 {
+        lightness * (saturation + 1.0)
+    } else {
+        lightness + saturation - lightness * saturation
+    };
+    let t1 = lightness * 2.0 - t2;
+    [
+        hue_to_rgb(t1, t2, hue + 120.0),
+        hue_to_rgb(t1, t2, hue),
+        hue_to_rgb(t1, t2, hue - 120.0),
+    ]
+}
+
 type Transform = euclid::default::Transform3D<f32>;
 type Vector = euclid::default::Vector3D<f32>;
 
@@ -68,6 +106,10 @@ pub fn hsl_to_rgb(from: &ColorComponents) -> ColorComponents {
 
     // Convert missing components to 0.0.
     let ColorComponents(hue, saturation, lightness) = from.map(normalize);
+    if crate::is_chromium() {
+        let [r, g, b] = hsl_to_rgb_f64(hue.into(), saturation.into(), lightness.into());
+        return ColorComponents(r as f32, g as f32, b as f32);
+    }
     let saturation = saturation / 100.0;
     let lightness = lightness / 100.0;
 
@@ -114,6 +156,18 @@ pub fn rgb_to_hsl(from: &ColorComponents) -> ColorComponents {
 pub fn hwb_to_rgb(from: &ColorComponents) -> ColorComponents {
     // Convert missing components to 0.0.
     let ColorComponents(hue, whiteness, blackness) = from.map(normalize);
+
+    if crate::is_chromium() {
+        let whiteness = f64::from(whiteness) / 100.0;
+        let blackness = f64::from(blackness) / 100.0;
+        if whiteness + blackness >= 1.0 {
+            let gray = (whiteness / (whiteness + blackness)) as f32;
+            return ColorComponents(gray, gray, gray);
+        }
+        let x = 1.0 - whiteness - blackness;
+        let [r, g, b] = hsl_to_rgb_f64(hue.into(), 100.0, 50.0).map(|v| v * x + whiteness);
+        return ColorComponents(r as f32, g as f32, b as f32);
+    }
 
     let whiteness = whiteness / 100.0;
     let blackness = blackness / 100.0;

@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 compact_str = "0.10"
 cssparser = "0.38"
+dtoa-short = "0.3.5"
 precomputed-hash = "0.1"
 selectors = "0.43"
 html5ever = "0.40.1"

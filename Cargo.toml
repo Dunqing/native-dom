@@ -31,3 +31,5 @@ debug-assertions = false
 # Local Servo fixes pending upstream support. See docs/design/stylo-servo-gaps.md.
 [patch.crates-io]
 stylo = { path = "vendor/stylo-0.25.0" }
+# Chromium's `%.6g` number format behind a switch (docs/design/browser-profiles.md).
+dtoa-short = { path = "vendor/dtoa-short-0.3.5" }

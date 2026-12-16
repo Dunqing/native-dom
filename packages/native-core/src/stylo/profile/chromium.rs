@@ -14,6 +14,11 @@ pub(super) fn set_prefs() {
     stylo_static_prefs::set_pref!("layout.css.scroll-driven-animations.enabled", true);
     stylo_static_prefs::set_pref!("layout.css.corner-shape.enabled", true);
     stylo_static_prefs::set_pref!("layout.css.flexbox-balance.enabled", true);
+    // Chromium's `%.6g` numbers (vendored dtoa-short), and its percentages and f64
+    // HSL/HWB conversion (vendored Stylo). See browser-profiles.md, "Numbers, colors and
+    // alignment keywords".
+    dtoa_short::set_chromium(true);
+    style::set_chromium(true);
 }
 
 /// The computed `transform` as Chromium serializes it: one `matrix()`, or `matrix3d()`
@@ -139,35 +144,14 @@ pub(in crate::stylo) fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
     degrees.to_radians().sin_cos()
 }
 
-/// A number as Chromium serializes matrix components: C's `%.6g`, six significant
-/// digits with trailing zeros removed, and an exponent below 1e-4 or from 1e6 up
-/// (`1.74533e-09`, `1.23457e+06`).
+/// A number as Chromium serializes CSS numbers: C's `%.6g`, six significant digits with
+/// trailing zeros removed, and an exponent below 1e-4 or from 1e6 up (`1.74533e-09`,
+/// `1.23457e+06`). The vendored dtoa-short writes it, and writes every number Stylo
+/// serializes the same way in the Chromium profile.
 pub(in crate::stylo) fn chromium_number(value: f64) -> String {
-    if value == 0.0 || !value.is_finite() {
-        return "0".to_owned();
-    }
-    // The exponent after rounding to six significant digits.
-    let scientific = format!("{value:.5e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let trim = |text: &str| -> String {
-        if text.contains('.') {
-            text.trim_end_matches('0').trim_end_matches('.').to_owned()
-        } else {
-            text.to_owned()
-        }
-    };
-    if !(-4..6).contains(&exponent) {
-        let sign = if exponent < 0 { '-' } else { '+' };
-        return format!("{}e{sign}{:02}", trim(mantissa), exponent.abs());
-    }
-    let decimals = (5 - exponent) as usize;
-    let text = trim(&format!("{value:.decimals$}"));
-    if text == "-0" {
-        "0".to_owned()
-    } else {
-        text
-    }
+    let mut text = String::new();
+    let _ = dtoa_short::write_chromium(&mut text, value);
+    text
 }
 
 /// Chromium serializes every resolved background component, including defaults.
@@ -236,6 +220,16 @@ pub(in crate::stylo) fn patch_chromium(name: &str, css: String) -> String {
             Some(keyword) => format!("-webkit-{keyword}"),
             None => css,
         },
+        // Chromium 158 computes `flex-start` and `flex-end` as `flow-start` and `flow-end`
+        // in the alignment properties, `safe` and `unsafe` forms included; specified
+        // values keep them. Stylo computes them as specified, as the spec does.
+        "justify-content" | "align-content" | "justify-items" | "align-items" | "justify-self"
+        | "align-self" | "place-content" | "place-items" | "place-self"
+            if css.contains("flex-") =>
+        {
+            css.replace("flex-start", "flow-start")
+                .replace("flex-end", "flow-end")
+        }
         _ => css,
     }
 }

@@ -17,12 +17,35 @@ fn serializes_matrix_numbers_as_chromium() {
         (0.00001234, "1.234e-05"),
         (1.7453292519943295e-9, "1.74533e-09"),
         (-0.000001, "-1e-06"),
+        // Exact ties round to even, as Chromium 158 writes `88.28125%` and `1234565%`.
+        (88.28125, "88.2812"),
+        (1.234375, "1.23438"),
+        (1234565.0, "1.23456e+06"),
     ] {
         assert_eq!(chromium_number(value), text, "{value}");
     }
     assert_eq!(sin_cos_degrees(90.0), (1.0, 0.0));
     assert_eq!(sin_cos_degrees(-90.0), (-1.0, 0.0));
     assert_eq!(sin_cos_degrees(450.0), (1.0, 0.0));
+}
+
+#[test]
+fn serializes_stylo_numbers_as_chromium() {
+    use cssparser::ToCss;
+    // The Chromium profile switches the vendored dtoa-short to `%.6g`.
+    super::profile::init_prefs();
+    // Stylo's f32 read back as the double Chromium parses, then `%.6g` (Chromium 158).
+    for (value, text) in [
+        (88.28125f32, "88.2812"),
+        (12.34565, "12.3456"),
+        (50.00005, "50.0001"),
+        (0.000015, "1.5e-05"),
+        (1234567.0, "1.23457e+06"),
+        (0.0001, "0.0001"),
+        (-2.5, "-2.5"),
+    ] {
+        assert_eq!(value.to_css_string(), text, "{value}");
+    }
 }
 
 const CSS: &str = "

@@ -565,6 +565,10 @@ pub fn serialize_percentage<W>(value: CSSFloat, dest: &mut CssWriter<W>) -> fmt:
 where
     W: Write,
 {
+    if let Some(percent) = chromium_percent(value) {
+        ::cssparser::ToCss::to_css(&percent, dest)?;
+        return dest.write_char('%');
+    }
     serialize_specified_dimension(value * 100., "%", /* was_calc = */ false, dest)
 }
 
@@ -573,8 +577,33 @@ pub fn serialize_normalized_percentage<W>(value: CSSFloat, dest: &mut CssWriter<
 where
     W: Write,
 {
+    if let Some(percent) = chromium_percent(value) {
+        ::cssparser::ToCss::to_css(&percent, dest)?;
+        return dest.write_char('%');
+    }
     (value * 100.).to_css(dest)?;
     dest.write_char('%')
+}
+
+/// native-dom patch: the percentage Chromium parsed, as a double. Stylo keeps `50.00005%`
+/// as the f32 fraction 0.5000005 (0.500000477), and `* 100.` in f32 gives 50.000046,
+/// which Chromium's `%.6g` writes as `50`; Chromium keeps the double 50.00005 and writes
+/// `50.0001`. Moving the decimal point of the fraction's shortest form (`5.000005e-1` to
+/// `5.000005e1`) and reading that as a double gives Chromium's value for every source
+/// with up to seven significant digits (200,000 random samples; f32 `* 100.` missed
+/// 1,231 of them). Only in the Chromium profile (`crate::set_chromium`).
+fn chromium_percent(value: CSSFloat) -> Option<f64> {
+    if !crate::is_chromium() || !value.is_finite() {
+        return None;
+    }
+    // The shortest form fits: `-1.2345678e-38` is 14 bytes.
+    let mut buf = arrayvec::ArrayString::<32>::new();
+    write!(buf, "{:e}", value).ok()?;
+    let (mantissa, exponent) = buf.split_once('e')?;
+    let exponent: i32 = exponent.parse().ok()?;
+    let mut shifted = arrayvec::ArrayString::<48>::new();
+    write!(shifted, "{}e{}", mantissa, exponent + 2).ok()?;
+    shifted.parse().ok()
 }
 
 /// Reify a percentage.

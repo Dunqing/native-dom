@@ -8,6 +8,7 @@
 
 use crate::derives::*;
 use crate::parser::{Parse, ParserContext};
+use crate::values::computed::{Context, ToComputedValue};
 use cssparser::Parser;
 use std::fmt::{self, Write};
 use style_traits::{CssWriter, KeywordsCollectFn, ParseError, SpecifiedValueInfo, ToCss};
@@ -22,7 +23,6 @@ use style_traits::{CssWriter, KeywordsCollectFn, ParseError, SpecifiedValueInfo,
     MallocSizeOf,
     PartialEq,
     Serialize,
-    ToComputedValue,
     ToResolvedValue,
     ToShmem,
 )]
@@ -67,6 +67,10 @@ bitflags! {
         const SPACE_EVENLY = 16;
         /// `anchor-center`
         const ANCHOR_CENTER = 17;
+        /// 'flow-start' (native-dom patch, Chromium profile only)
+        const FLOW_START = 18;
+        /// 'flow-end' (native-dom patch, Chromium profile only)
+        const FLOW_END = 19;
 
         // Additional flags stored in the upper bits:
         /// 'legacy' (mutually exclusive w. SAFE & UNSAFE)
@@ -102,6 +106,28 @@ impl AlignFlags {
     }
 }
 
+// native-dom patch: Chromium 158 parses `flow-start` and `flow-end` in the alignment
+// properties, keeps them in specified values, and computes `flex-start` and `flex-end`
+// as them (native-dom rewrites the computed text in `patch_chromium`). They compute to
+// `flex-start` and `flex-end` here, so layout and the rest of Stylo see only those.
+impl ToComputedValue for AlignFlags {
+    type ComputedValue = Self;
+
+    #[inline]
+    fn to_computed_value(&self, _: &Context) -> Self {
+        match self.value() {
+            AlignFlags::FLOW_START => self.with_value(AlignFlags::FLEX_START),
+            AlignFlags::FLOW_END => self.with_value(AlignFlags::FLEX_END),
+            _ => *self,
+        }
+    }
+
+    #[inline]
+    fn from_computed_value(computed: &Self) -> Self {
+        *computed
+    }
+}
+
 impl ToCss for AlignFlags {
     fn to_css<W>(&self, dest: &mut CssWriter<W>) -> fmt::Result
     where
@@ -131,6 +157,8 @@ impl ToCss for AlignFlags {
             AlignFlags::END => "end",
             AlignFlags::FLEX_START => "flex-start",
             AlignFlags::FLEX_END => "flex-end",
+            AlignFlags::FLOW_START => "flow-start",
+            AlignFlags::FLOW_END => "flow-end",
             AlignFlags::CENTER => "center",
             AlignFlags::LEFT => "left",
             AlignFlags::RIGHT => "right",
@@ -262,6 +290,8 @@ impl ContentDistribution {
             "end" => AlignFlags::END,
             "flex-start" => AlignFlags::FLEX_START,
             "flex-end" => AlignFlags::FLEX_END,
+            "flow-start" if crate::is_chromium() => AlignFlags::FLOW_START,
+            "flow-end" if crate::is_chromium() => AlignFlags::FLOW_END,
             "center" => AlignFlags::CENTER,
             "left" if axis == AxisDirection::Inline => AlignFlags::LEFT,
             "right" if axis == AxisDirection::Inline => AlignFlags::RIGHT,
@@ -642,6 +672,8 @@ fn parse_self_position(
         "end" => AlignFlags::END,
         "flex-start" => AlignFlags::FLEX_START,
         "flex-end" => AlignFlags::FLEX_END,
+        "flow-start" if crate::is_chromium() => AlignFlags::FLOW_START,
+        "flow-end" if crate::is_chromium() => AlignFlags::FLOW_END,
         "center" => AlignFlags::CENTER,
         "self-start" => AlignFlags::SELF_START,
         "self-end" => AlignFlags::SELF_END,

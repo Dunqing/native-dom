@@ -455,6 +455,7 @@ describe("getComputedStyle", () => {
       "body { margin: 8px }",
       `<div id=c style="width: 300px; height: 40px; padding: 10px; margin: 0 auto; transform-origin: 25% 0; perspective-origin: 50% 50%"></div>` +
         `<div id=p style="padding: 5%"></div>` +
+        `<div id=e style="width: 300px; height: 40px; transform-origin: 0.00001% 50%"></div>` +
         `<div id=v style="writing-mode: vertical-rl; width: 50px; height: 100px; margin-block: 10%"></div>` +
         `<div id=i style="position: relative; inset: 10px auto auto 1px; height: 20px"></div>` +
         `<span id=s style="margin: 0 auto">x</span>`
@@ -473,6 +474,8 @@ describe("getComputedStyle", () => {
         "perspective-origin"
       ])
     ).toEqual(["0px 232px", "232px", "232px", "300px", "40px", "80px 0px", "160px 30px"]);
+    // A percentage Chromium writes with an exponent (`1e-05%`) still resolves.
+    expect(read("e", ["transform-origin"])).toEqual(["3e-05px 20px"]);
     expect(read("p", ["padding", "padding-block", "padding-inline-end"])).toEqual([
       "39.1875px",
       "39.1875px",

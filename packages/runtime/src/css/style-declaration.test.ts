@@ -1303,3 +1303,79 @@ it("preserves deferred inline styles across unrelated attributes, batch insertio
     expect(cssFloatDesc?.set).toBe(floatDesc?.set);
   }
 });
+
+it("serializes numbers, hsl() and flex alignment like Chromium 158", () => {
+  const window = new Window();
+  const { document } = window;
+  const element = document.body.appendChild(document.createElement("div"));
+  const { style } = element;
+  const computed = window.getComputedStyle(element);
+  // `%.6g` of the double Chromium parses: ties to even, an exponent below 1e-4 or
+  // from 1e6 up.
+  for (const [value, expected] of [
+    ["88.28125%", "88.2812%"],
+    ["12.34565%", "12.3456%"],
+    ["50.00005%", "50.0001%"],
+    ["0.000015%", "1.5e-05%"],
+    ["1234567%", "1.23457e+06%"],
+    ["88.28125px", "88.2812px"],
+    ["1.234375px", "1.23438px"]
+  ]) {
+    style.width = value;
+    expect(style.width, value).toBe(expected);
+  }
+  style.cssText = "transition-duration: 0.0000015s; flex-grow: 1234567";
+  expect(style.cssText).toBe("transition-duration: 1.5e-06s; flex-grow: 1.23457e+06;");
+  // No transition for the colors below.
+  style.cssText = "";
+  // Chromium converts hsl() and hwb() in double precision: red is exactly 229.5 here.
+  for (const [value, expected] of [
+    ["hsl(60,75%,60%)", "rgb(230, 230, 77)"],
+    ["hsl(180 75% 60%)", "rgb(77, 230, 230)"],
+    ["hsl(300,75%,60%,0.5)", "rgba(230, 77, 230, 0.5)"],
+    ["hsl(-30, 0%, 70%)", "rgb(179, 179, 179)"],
+    ["hwb(330 10% 10%)", "rgb(230, 26, 128)"]
+  ]) {
+    style.color = value;
+    expect(style.color, value).toBe(expected);
+    expect(computed.color, value).toBe(expected);
+  }
+  // Computed `flex-start` and `flex-end` read `flow-start` and `flow-end`; specified
+  // values keep them.
+  style.cssText =
+    "justify-content: flex-start; align-items: safe flex-end; align-content: flex-end; " +
+    "justify-items: flex-start; align-self: unsafe flex-start; justify-self: flex-end";
+  expect(style.getPropertyValue("align-items")).toBe("safe flex-end");
+  const read = (...names: string[]) => names.map((name) => computed.getPropertyValue(name));
+  expect(
+    read(
+      "justify-content",
+      "align-items",
+      "align-content",
+      "justify-items",
+      "align-self",
+      "justify-self"
+    )
+  ).toEqual([
+    "flow-start",
+    "safe flow-end",
+    "flow-end",
+    "flow-start",
+    "unsafe flow-start",
+    "flow-end"
+  ]);
+  style.cssText = "place-content: flex-start flex-end; place-items: flex-end";
+  expect(read("place-content", "place-items")).toEqual(["flow-start flow-end", "flow-end"]);
+  // Chromium parses `flow-start` and `flow-end` too, and keeps them in specified values.
+  style.cssText =
+    "align-items: flow-end; justify-content: safe flow-start; justify-self: flow-start";
+  expect(style.cssText).toBe(
+    "align-items: flow-end; justify-content: safe flow-start; justify-self: flow-start;"
+  );
+  expect(read("align-items", "justify-content", "justify-self")).toEqual([
+    "flow-end",
+    "safe flow-start",
+    "flow-start"
+  ]);
+  window.close();
+});

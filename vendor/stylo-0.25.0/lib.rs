@@ -348,3 +348,19 @@ where
 
 // TODO(emilio): Measure and see if we're wasting a lot of memory on Vec /
 // SmallVec, and if so consider shrinking those as well.
+
+// native-dom patch: arithmetic where Chromium's results differ from Stylo's, for
+// native-dom's Chromium browser profile (HSL and HWB conversion in `color::convert`,
+// percentage serialization in `values`). Firefox, whose engine Stylo is, keeps Stylo's.
+static CHROMIUM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Switches to Chromium's arithmetic (native-dom patch). One profile serves the whole
+/// process, so this is set once, before any style is parsed.
+pub fn set_chromium(enabled: bool) {
+    CHROMIUM.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn is_chromium() -> bool {
+    CHROMIUM.load(std::sync::atomic::Ordering::Relaxed)
+}

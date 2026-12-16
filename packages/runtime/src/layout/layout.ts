@@ -401,6 +401,8 @@ class StoredLayoutBox implements LayoutBox {
 }
 
 const fixedLength = /^-?[\d.]+(?:e[+-]?\d+)?px$/;
+// Chromium's `%.6g` writes an exponent below 1e-4 and from 1e6 up (`1.5e-05%`).
+const fixedPercentage = /^-?[\d.]+(?:e[+-]?\d+)?%$/;
 
 const usedValueProperties = new Set([
   "width",
@@ -604,8 +606,8 @@ function usedOrigin(element: Element, property: string): string | null {
     if (part === undefined) {
       return null;
     }
-    const number = Number.parseFloat(part);
-    if (part.endsWith("%") && String(number) + "%" === part) {
+    if (fixedPercentage.test(part)) {
+      const number = Number.parseFloat(part);
       return `${cssNumber(((number / 100) * size) / box.zoom)}px`;
     }
     return fixedLength.test(part) ? part : null;
@@ -845,15 +847,23 @@ function layoutUnits(value: number): number {
   return Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64;
 }
 
-/** A number as Chromium serializes a CSS value: at most six significant digits, ties to even. */
+/** A number as Chromium serializes a CSS value: `%.6g`, six significant digits, ties to even. */
 function cssNumber(value: number): string {
   if (value === 0) {
     return "0";
   }
   const scale = 10 ** (5 - Math.floor(Math.log10(Math.abs(value))));
   const scaled = value * scale;
-  const rounded = Math.abs(scaled % 1) === 0.5 ? 2 * Math.round(scaled / 2) : Math.round(scaled);
-  return String(rounded / scale);
+  const rounded =
+    (Math.abs(scaled % 1) === 0.5 ? 2 * Math.round(scaled / 2) : Math.round(scaled)) / scale;
+  // `%.6g` writes an exponent below 1e-4 and from 1e6 up, with at least two digits
+  // (`3e-05`); `String` only below 1e-6 and from 1e21 up.
+  const magnitude = Math.abs(rounded);
+  if (magnitude >= 1e-4 && magnitude < 1e6) {
+    return String(rounded);
+  }
+  const [mantissa, power] = rounded.toExponential().split("e");
+  return `${mantissa}e${power[0]}${power.slice(1).padStart(2, "0")}`;
 }
 
 /** The border boxes of `element`'s fragments, `[left, top, right, bottom, ...]`. */

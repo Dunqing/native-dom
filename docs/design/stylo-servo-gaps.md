@@ -88,6 +88,10 @@ Limits:
 - `:user-valid` and `:user-invalid` parse but never match, since no control records user interaction. Not implemented.
 - `::highlight()`, `::spelling-error`, `::grammar-error`, `::view-transition*`, `::checkmark`, `::picker-icon` and `::picker()` don't exist in the Servo build: their rules are dropped and getComputedStyle with them returns an empty declaration.
 
+## Chromium arithmetic
+
+Local patches to the [vendored Stylo](../../vendor/stylo-0.25.0/lib.rs) and a [vendored dtoa-short](../../vendor/dtoa-short-0.3.5/src/lib.rs) write numbers as Chromium's `%.6g`, keep percentages to the precision Chromium parses, convert `hsl()` and `hwb()` in f64, and parse `flow-start` and `flow-end`. The Chromium profile turns them on; [browser profiles](browser-profiles.md#numbers-colors-and-alignment-keywords) has the measurements.
+
 ## Servo prefs
 
 Stylo's Servo build puts many properties Chromium ships behind Servo prefs, off by default. `init_prefs` (`stylo/mod.rs`) turns on the ones Stylo parses, computes and serializes as Chromium does:
