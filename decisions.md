@@ -1004,3 +1004,6 @@ On t693's blocked plan (results/t693-a1.json, options A/B/C) the user said, quot
 
 ## 2026-12-16 ~04:50 UTC: animation-frame timing (t698), relayed
 Relayed by the monitor dashboard session session_018ogydZJuf3yLkN118byiQF "at the user's request" (not the user's own words): queue a native-dom task so requestAnimationFrame spaces frames like a browser (~16.7 ms) instead of one per macrotask (~1.7 ms). Queued as t698, started. Monitor 075cd1c now skips both Vuetify carousel tests in every mode (replacing 4dc5890's runInPlace entries). The worker tells the monitor session on landing so it can remove the reversed-loop skip.
+
+## 2026-12-16 ~05:05 UTC: release 0.0.12 includes t696
+The user: "What status now, going to release a version", then "Can we get 696 ship now". Reading: release 0.0.12 including t696 (isolate:false keeps Vitest's pool); t697 and t698 go to 0.0.13. Queued t699 (release worker): prepares notes now, waits for t696 to land and green CI/WPT/CodSpeed, then blocks with the exact release plan for the user to approve in its session.
