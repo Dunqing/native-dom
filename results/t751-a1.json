@@ -1,7 +1,7 @@
 {
   "task": "t751",
   "attempt": 1,
-  "status": "landed",
+  "status": "done",
   "sha": {
     "main": null,
     "wip": "wip/perf-2-t751 0cccd98 (research/trilium-ckeditor5/: README with classification, repros, run data; c645d96 = experiment, Stylo content alt-text pref, not for main)"
