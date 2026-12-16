@@ -1,0 +1,14 @@
+{
+ "task": "t690",
+ "status": "landed",
+ "sha": [
+  "660e630",
+  "6ad46fe",
+  "9624deb",
+  "b2740c2"
+ ],
+ "gate": "pnpm -w fmt and pnpm -w docs:links pass on each commit (docs-only)",
+ "summary": "README, getting-started, why-native-dom lead with the problem/thesis, real-project suites (26 projects; 212,539 Node + 16,798 browser tests passed in run 49610150164) and figures with sources. At the user's request ('existing benchmark result can already update docs'), step 2 used the latest published full run 49610150164 (c379cb5) instead of waiting for 49684497892: happy-dom 1.19x / jsdom 1.52x median wall (16/15 suites), own cost 2.64x/5.55x, peak PSS 0.95x/0.85x; realmPool 1.47x faster at 1.62x memory; browser mode less memory than Chromium on all 4 projects in both pools, managed forks faster on 3. Losses stated: Lexical (time, own cost, memory), Svelte/React Hook Form ties, tldraw-editor memory vs happy-dom, Svelte memory vs jsdom. WPT refreshed to 111,370/126,684 (87.9%) from main run 49681309606 at 6e686c6.",
+ "gotchas": "Run 49684497892 was still in progress (68/90 jobs) at landing; its numbers aren't in the docs. Figures carry <!-- refresh: ... --> markers. Ariakit isn't in monitor's current run set. 'on every change' was written as 'every 6 hours' (monitor's schedule). Preact 'about half the memory' doesn't hold with managed forks; both pools are stated.",
+ "wip_branch": "wip/perf-2-t690"
+}
