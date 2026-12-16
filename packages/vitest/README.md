@@ -24,7 +24,7 @@ export default defineConfig({
 
 Without the plugin, set `test.environment: "native-dom"`; Vitest then keeps its default pool, `forks`. Vitest resolves `"native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both.
 
-Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. `Request` resolves relative URLs against the page's URL, as `fetch` does.
+Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. Outside [realm mode](#realm-mode), `Request` is Node's: it resolves relative URLs against the page's URL only when that URL is http(s). On a `file:` or `about:blank` page, `new Request("/x")` throws while `fetch("/x")` resolves.
 
 ## Young generation
 
@@ -83,7 +83,7 @@ When files share a window and modules, the reset leaves these sources of interfe
 - Setup files, which Vitest runs again for every file, as under jsdom and happy-dom. A global a setup file defines with `Object.defineProperty` must be `configurable: true`, or the second file throws `Cannot redefine property`. Otherwise define it only when it is missing.
 - Hooks a module registers when it loads, which run for the first file only. Register Testing Library adapters' `afterEach(cleanup)`, `vitest-browser-svelte`'s cleanup and mock servers' `beforeAll(() => server.listen())` again in a setup file.
 - State in library and helper modules: caches, singletons, stores, and the listeners, observers and timers they created.
-- Mocks in shared modules and values assigned to globals. Set `clearMocks`, `mockReset` or `restoreMocks`, and use `vi.stubGlobal` with `unstubGlobals` and `vi.stubEnv` with `unstubEnvs`. Vitest restores `vi.spyOn` spies, but not patches made by assignment.
+- Mocks in shared modules and values assigned to globals. Teardown restores the globals the window installs, but not `Request`, `Headers` or `Response`, which stay Node's: a value a file assigns to one of them reaches the next file. Set `clearMocks`, `mockReset` or `restoreMocks`, and use `vi.stubGlobal` with `unstubGlobals` and `vi.stubEnv` with `unstubEnvs`. Vitest restores `vi.spyOn` spies, but not patches made by assignment.
 - Pending work outside the window, such as Node timers, sockets and child processes, which Vitest's `detectAsyncLeaks` reports.
 - The time zone with `pool: "threads"`, which runs workers in one process: vueuse's `useDateFormat` tests failed there and passed in forked workers.
 
