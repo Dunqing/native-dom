@@ -773,6 +773,13 @@ export class TextTrackList extends EventTarget {
     set(target, property, value, receiver) {
       return numericProxyIndex(property) === null && Reflect.set(target, property, value, receiver);
     },
+    // Object.defineProperty() with an index fails too (WebIDL's [[DefineOwnProperty]]);
+    // an index expando would also make ownKeys list that index twice and throw.
+    defineProperty(target, property, descriptor) {
+      return (
+        numericProxyIndex(property) === null && Reflect.defineProperty(target, property, descriptor)
+      );
+    },
     has(target, property) {
       const index = numericProxyIndex(property);
       return index !== null ? index < target.#items.length : Reflect.has(target, property);

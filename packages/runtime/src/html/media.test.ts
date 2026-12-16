@@ -221,6 +221,8 @@ it("stores and runs the TextTrackList's event handlers", () => {
     // Chromium 158 has no indexed setter: strict-mode index writes throw.
     expect(() => (list[0] = track)).toThrow(TypeError);
     expect(() => (list[1] = track)).toThrow(TypeError);
+    expect(() => Object.defineProperty(list, "0", { value: 1 })).toThrow(TypeError);
+    expect(Object.keys(list)).toEqual(["0"]);
     expect(list.length).toBe(1);
     expect(list[0]).toBe(track);
     expect(Object.hasOwn(list, "1")).toBe(false);
