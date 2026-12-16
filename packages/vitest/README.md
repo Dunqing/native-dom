@@ -21,7 +21,7 @@ export default defineConfig({
 });
 ```
 
-Vitest resolves `environment: "native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both.
+Vitest resolves `environment: "native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both. For faster runs, add `plugins: [nativeDom()]` from `@native-dom/vitest/config`: with no pool set it selects [`realmPool()`](#managed-forks), which uses more memory ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#node-mode-real-world-suites)).
 
 Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. `Request` resolves relative URLs against the page's URL, as `fetch` does.
 

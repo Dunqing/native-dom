@@ -59,7 +59,7 @@ export default defineConfig({
 
 An unknown or misspelled option throws a `TypeError` that names the closest one.
 
-The optional [`nativeDom()` plugin](../packages/vitest/README.md) enables [realm mode](#realm-mode) when you haven't chosen a pool. For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
+The [`nativeDom()` plugin](../packages/vitest/README.md) (`plugins: [nativeDom()]`) enables [realm mode](#realm-mode) when you haven't chosen a pool. It runs faster and uses more memory: VueUse went from 23.0 s to 8.1 s, and peak memory was a median 1.62× higher across 14 suites ([benchmarks](benchmarks.md#node-mode-real-world-suites)). For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
 
 ## Jest
 

@@ -50,6 +50,23 @@ export default defineConfig({
 });
 ```
 
+For faster runs, add the `nativeDom()` plugin. With no pool set, it selects `realmPool()`, which reuses worker processes and gives each file a fresh realm:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDom()],
+  test: {
+    environment: "native-dom"
+  }
+});
+```
+
+The trade-off is memory. Against happy-dom on each project's own pool, `realmPool()` ran TanStack React Query, Solid Query and Radix UI 1.60-1.91× faster (monitor run 49684497892, `6e686c6`). Against native-dom on the project's pool, VueUse went from 23.0 s to 8.1 s and peak memory was a median 1.62× higher across 14 suites ([benchmarks](docs/benchmarks.md#node-mode-real-world-suites)). [Realm mode](docs/getting-started.md#realm-mode) lists the caveats: leftover-state warnings, files marked `@vitest-environment happy-dom` or `jsdom`, and [`require(esm)` on Node < 24.9](docs/migration.md#commonjs-packages-that-require-an-es-module).
+
 With a linear 200 ms fade, the opacity should be `0.5` after 100 ms. The two style reads establish the initial value and start the transition.
 
 ```ts
