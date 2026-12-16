@@ -1043,12 +1043,15 @@ impl DocumentStore {
     }
 
     /// Records `qualified_name` as `id`'s name, as given to `createElementNS`, when the
-    /// stored lowercase name doesn't spell it.
+    /// stored lowercase name doesn't spell it, or when it has a colon: the store can't tell
+    /// a created `s:desc` (prefix `s`) from a parsed `<s:desc>` (no prefix) otherwise.
     pub(crate) fn set_element_name(&mut self, id: NodeId, qualified_name: &str) {
         let Ok(NodeKind::Element(element)) = self.node(id).map(|node| &node.kind) else {
             return;
         };
-        if crate::serializer::default_tag_name(element) != qualified_name {
+        if qualified_name.contains(':')
+            || crate::serializer::default_tag_name(element) != qualified_name
+        {
             self.element_names
                 .insert(id, CompactString::from(qualified_name));
         }

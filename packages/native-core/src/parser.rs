@@ -322,10 +322,14 @@ impl FragmentContext {
                     None,
                     ns!(svg),
                     // The local name: what follows a created element's prefix, up to the
-                    // first colon (`s:foreignObject`).
-                    LocalName::from({
-                        let name = store.element_tag_name(node, element);
-                        name.split_once(':').map_or(name, |(_, local)| local)
+                    // first colon (`s:foreignObject`). Only a created name has a prefix,
+                    // and every created name with a colon is in `element_names`; a parsed
+                    // `<x:desc>` has no prefix, so its whole name is the local name.
+                    LocalName::from(match store.element_names.get(&node) {
+                        Some(name) => name
+                            .split_once(':')
+                            .map_or(name.as_str(), |(_, local)| local),
+                        None => crate::serializer::default_tag_name(element),
                     }),
                 ),
                 Vec::new(),

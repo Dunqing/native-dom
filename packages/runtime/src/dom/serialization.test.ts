@@ -125,5 +125,18 @@ it("keeps the case of element names created outside HTML (Chromium)", () => {
   expect(
     [prefixed, lowercase, colon].map((element) => element.firstElementChild?.namespaceURI)
   ).toEqual(["http://www.w3.org/1999/xhtml", svg, svg]);
+  // A parsed element has no prefix: `x:desc` is its whole local name, not the `desc`
+  // integration point, while a created lowercase `s:desc` is one.
+  const svgHost = document.createElement("div");
+  svgHost.innerHTML = "<svg><x:desc></x:desc></svg>";
+  const parsed = svgHost.querySelector("svg")!.firstElementChild!;
+  parsed.innerHTML = "<x-a></x-a>";
+  const created = document.createElementNS(svg, "s:desc");
+  created.innerHTML = "<x-a></x-a>";
+  expect(parsed.localName).toBe("x:desc");
+  expect([parsed, created].map((element) => element.firstElementChild?.namespaceURI)).toEqual([
+    svg,
+    "http://www.w3.org/1999/xhtml"
+  ]);
   window.close();
 });
