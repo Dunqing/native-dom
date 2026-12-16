@@ -215,12 +215,17 @@ Setup: main `daf4918`, release binding (md5 `13b87c7a`), Node 22.23.5, `--no-com
   | window     | 7.6  | 6.0  | 6.3  | 6.0 | 6.2 | 6.2 | 6.0 | 6.2 |
 
   After 12 repetitions a fresh realm is still 1.5x slower, so a test file pays the tax for most of its life, not only its first test.
-- **About 60% is not the optimizing compilers.** With them off (`--no-opt --no-maglev --no-sparkplug`, `data/warmup-interp`), realm 23.0 ms against window 19.4 ms: 3.6 ms of the 6 ms gap remains. That part is per-realm state native-dom's code builds on first use: inline caches and feedback, lazily built tables and caches in the runtime's module scope. The remaining 2.4 ms or so is optimization tiers re-earned per realm.
+- **The gap is V8 warming up in each realm, not native-dom's caches.** `scripts/gap-diff.mjs` diffs the workload's per-function CPU (50 µs samples, 60 runs per mode) between realm and window mode; the groups are in `data/gap/gap-groups.txt`.
+  - **Interpreter only** (`--no-opt --no-maglev --no-sparkplug`): the gap is 5.0 ms per run. 4.4 ms of it is spread over nearly every runtime function, each 5-40% slower. That is V8's per-function inline caches and feedback, which start empty in each realm, since each realm has its own closure of every runtime function. Only 0.6 ms sits in functions whose time is mostly extra, like caches rebuilt per realm; the largest is `compileAndCacheSelector`, 0.08 ms per run.
+  - **Default tiers:** the gap is 6.3 ms. 2.8 ms is concentrated in hot constructors and setters (`Element`, `Node`, `CSSStyleDeclaration`, `setAttribute`, `MouseEvent`), which run optimized in a reused realm and unoptimized in a fresh one.
+  - **So:** moving per-realm caches and tables to the worker would save about 0.1-0.6 ms of the 6 ms. Not worth a task.
 
 What it means:
 
 - **Estimated share of real suites.** If native-dom's test-time code ran at the reused realm's speed, its slice of worker CPU would shrink by roughly 35-40%. That slice is 5-21% (P1), so this is about 2-8% of worker CPU. It's an estimate from a synthetic workload, not measured on a suite.
 - **It is native-dom-specific.** happy-dom shares its classes, so it doesn't pay this; Chromium's DOM is C++ and doesn't either. Only native-dom pays it today.
-- **Two levers, both native-dom's own:**
-  - Move per-realm lazy state to the worker. For example, derived tables and parse caches that hold only strings and numbers, through the existing realm-shared data. This attacks the 3.6 ms part without changing the architecture.
-  - Move hot DOM paths (style, layout reads, selector matching, event dispatch) into the shared Rust core, so each realm's JavaScript is thin and less of it starts cold. This also shrinks setupVM, but it is a large refactor with napi crossing costs.
+- **Only lever: run less per-realm JavaScript on hot paths.** V8 offers no way to share feedback or optimized code between closures of different realms. Two designs fit:
+  - **Shared Rust core.** Move hot DOM paths (style, layout reads, selector matching, event dispatch) into it. Rust is never cold, and setupVM shrinks too. The calls across napi have to be coarse.
+  - **Shared JavaScript implementation, per-realm bindings,** as Blink splits C++ from its bindings. The DOM implementation is evaluated once in the worker and stays warm across files; each realm gets only thin interface classes that forward to it. Values a test can see (arrays, plain objects, exceptions) must still be made in the file's realm, so the boundary has to be strict.
+
+  Both are large refactors of the runtime's structure. The estimated payoff is the 2-8% of worker CPU above, plus part of setupVM.

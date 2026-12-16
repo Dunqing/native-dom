@@ -1,0 +1,121 @@
+workload ms/run: realm 31.95 window 26.95 gap 4.99
+gap 5.00 ms/run; cache-like JS functions 0.59; native leaves (GC, runtime, IC misses, napi) -0.01; spread JS 4.42
+cache-like JS:
+  0.082 of 0.090  compileAndCacheSelector index.script.js:1494
+  0.070 of 0.110  focusElement index.script.js:26865
+  0.042 of 0.067  writeSlot index.script.js:26691
+  0.033 of 0.041  get type index.script.js:51623
+  0.031 of 0.041  blurRemovedFocus index.script.js:27067
+  0.030 of 0.030  #scheduleFrameTask index.script.js:46110
+  0.029 of 0.041  hasAttribute index.script.js:42675
+  0.029 of 0.039  get parentNode index.script.js:33347
+  0.024 of 0.040  hasMutationObservers index.script.js:15132
+  0.022 of 0.035  get namespaceURI index.script.js:41738
+  0.022 of 0.028  _localNameFor index.script.js:41223
+  0.022 of 0.026  closeUnterminatedSelector index.script.js:8320
+  0.021 of 0.035  noteInputModality index.script.js:26781
+  0.021 of 0.025  get _internalType index.script.js:5033
+  0.020 of 0.028  isShadowIncludingInclusiveAncestor$1 index.script.js:8371
+  0.019 of 0.023  _resolveEventPathEntryNamed index.script.js:34359
+  0.018 of 0.026  formNamedPropertyDescriptor index.script.js:18887
+  0.018 of 0.024  focusVisibleFor index.script.js:26841
+  0.017 of 0.025  get value index.script.js:43744
+  0.016 of 0.024  get index.script.js:6409
+native leaves:
+  0.004 of 0.004  RegExp: [\t\n\f\r ] <- validatedToken index.script.js:1133
+  0.002 of 0.002  enqueueMicrotask <- #scheduleFlush index.script.js:8579
+  0.002 of 0.002  RegExp: style <- selectorSyncFlags index.script.js:38806
+  0.002 of 0.002  RegExp: ^(margin|padding)-(inline|block)-(start|end)$ <- logicalBoxProperty index.script.js:13163
+  0.002 of 0.002  RegExp: [\r\n] <- sanitizeInputValue index.script.js:23836
+  0.002 of 0.002  RegExp: [[("'] <- closeUnterminatedSelector index.script.js:8320
+  0.002 of 0.002  RegExp: <img <- loadParsedImages index.script.js:22194
+  -0.002 of 0.000  getLibuvNow <- queueTextControlSelectionChange index.script.js:27428
+  -0.002 of 0.000  getLibuvNow <- hostScheduleTask index.script.js:4832
+  -0.007 of 0.011  now <- Event index.script.js:4910
+workload ms/run: realm 18.83 window 12.55 gap 6.29
+gap 6.29 ms/run; cache-like JS functions 2.78; native leaves (GC, runtime, IC misses, napi) 0.01; spread JS 3.49
+cache-like JS:
+  0.141 of 0.225  Element index.script.js:41631
+  0.127 of 0.159  setAttribute index.script.js:42220
+  0.127 of 0.143  CSSStyleDeclaration index.script.js:2549
+  0.096 of 0.142  Node index.script.js:33203
+  0.079 of 0.083  asciiLowercase index.script.js:4384
+  0.076 of 0.089  isInertAnimationPropertyValue index.script.js:43169
+  0.073 of 0.109  _values index.script.js:1685
+  0.073 of 0.079  compileAndCacheSelector index.script.js:1494
+  0.068 of 0.108  MouseEvent index.script.js:17114
+  0.067 of 0.106  documentSheetCaps index.script.js:12051
+  0.065 of 0.067  Node index.script.js:33174
+  0.063 of 0.103  get style index.script.js:42001
+  0.060 of 0.086  _setTextContent index.script.js:33301
+  0.058 of 0.068  pinAll index.script.js:8525
+  0.053 of 0.077  getComputedStyle index.script.js:45948
+  0.050 of 0.076  setPendingElementAttribute index.script.js:15848
+  0.050 of 0.065  _querySelectorAllResult index.script.js:41320
+  0.048 of 0.072  _syncSelectorTargetForStyle index.script.js:40108
+  0.045 of 0.061  sheetlessLocalValue index.script.js:12116
+  0.045 of 0.049  #addInsertedFormNamedProperties index.script.js:34414
+  0.045 of 0.045  _styloInit index.script.js:11692
+  0.039 of 0.065  _querySelector index.script.js:41341
+  0.038 of 0.040  pendingElementInitFor index.script.js:15766
+  0.036 of 0.057  handlerOutsideSlot index.script.js:5947
+  0.036 of 0.049  querySelectorAll index.script.js:42932
+  0.035 of 0.056  #remember index.script.js:40483
+  0.035 of 0.050  #noteInsertedNode index.script.js:34501
+  0.033 of 0.043  isRenderedForFocus index.script.js:27191
+  0.031 of 0.044  get index.script.js:2494
+  0.031 of 0.039  setAttributeOf index.script.js:32
+  0.031 of 0.037  syncStyloMediaSettings index.script.js:11503
+  0.030 of 0.045  get localName index.script.js:41734
+  0.030 of 0.043  _materializePendingCssText index.script.js:2798
+  0.030 of 0.040  set index.script.js:36850
+  0.030 of 0.034  layoutEnabled index.script.js:12829
+  0.029 of 0.039  formNamedPropertyDescriptor index.script.js:18887
+  0.027 of 0.027  normalizeSelectorForMethod index.script.js:16432
+  0.026 of 0.038  matches index.script.js:42785
+  0.026 of 0.036  PointerEvent index.script.js:17313
+  0.026 of 0.034  setStyleAttribute index.script.js:2745
+  0.026 of 0.028  closeUnterminatedSelector index.script.js:8320
+  0.026 of 0.026  Range index.script.js:25922
+  0.025 of 0.040  querySelector index.script.js:42920
+  0.025 of 0.036  _setActiveElement index.script.js:40034
+  0.025 of 0.033  ComputedDeclarationProxy index.script.js:2521
+  0.024 of 0.039  isDisabledFormElement index.script.js:18677
+  0.024 of 0.036  readSlot index.script.js:26675
+  0.024 of 0.032  has index.script.js:44384
+  0.024 of 0.028  (anon) index.script.js:11683
+  0.024 of 0.028  #scheduleFrameTask index.script.js:46110
+  0.024 of 0.026  (anon) index.script.js:3883
+  0.022 of 0.033  NodeCollection index.script.js:1581
+  0.021 of 0.032  hasActivationBehavior index.script.js:18477
+  0.021 of 0.031  _mayHaveEventHandlerAttribute index.script.js:40397
+  0.021 of 0.025  hasAttribute index.script.js:42675
+  0.021 of 0.025  (anon) index.script.js:17100
+  0.021 of 0.021  #wrapperFor index.script.js:40427
+  0.020 of 0.032  runAttributeChangeSteps index.script.js:16512
+  0.020 of 0.032  blurRemovedFocusInChildren index.script.js:27120
+  0.020 of 0.030  getBoundingClientRect index.script.js:42165
+  0.019 of 0.029  setTimeout node:timers:133
+  0.019 of 0.027  Range index.script.js:25935
+  0.018 of 0.030  set value index.script.js:43765
+  0.018 of 0.028  _syncSelectorFocusForStyle index.script.js:40047
+  0.018 of 0.024  _existingWrapper index.script.js:40386
+  0.018 of 0.024  (anon) index.script.js:12039
+  0.016 of 0.024  #write index.script.js:26006
+  0.016 of 0.021  sanitizeInputValue index.script.js:23836
+  0.015 of 0.022  selectorSyncFlags index.script.js:38806
+  0.015 of 0.021  (anon) index.script.js:1565
+  0.014 of 0.023  #isHTMLElementNamed index.script.js:39051
+  0.014 of 0.022  Timeout timers:174
+  0.014 of 0.021  styloAnimationTime index.script.js:12254
+native leaves:
+  0.010 of 0.020  now <- Event index.script.js:4910
+  0.004 of 0.010  parse <- #mutableUrl index.script.js:7391
+  0.002 of 0.004  RegExp: <img <- loadParsedImages index.script.js:22194
+  0.002 of 0.002  enqueueMicrotask <- #scheduleFlush index.script.js:8579
+  0.002 of 0.002  RegExp: [[("'] <- closeUnterminatedSelector index.script.js:8320
+  -0.000 of 0.002  getLibuvNow <- queueTextControlSelectionChange index.script.js:27428
+  0.000 of 0.002  getLibuvNow <- hostScheduleTask index.script.js:4832
+  -0.002 of 0.002  enqueueMicrotask <- (anon) index.script.js:11448
+  -0.002 of 0.002  RegExp: ^(margin|padding)-(inline|block)-(start|end)$ <- logicalBoxProperty index.script.js:13163
+  -0.002 of 0.000  RegExp: [\t\n\f\r ] <- validatedToken index.script.js:1133

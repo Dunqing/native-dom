@@ -12,6 +12,11 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
+import inspector from "node:inspector";
+import { writeFileSync } from "node:fs";
+// PROF=<file>: CPU profile of the whole process (50 µs), written at the end.
+const prof = process.env.PROF && new inspector.Session();
+if (prof) { prof.connect(); prof.post("Profiler.enable"); prof.post("Profiler.setSamplingInterval", { interval: 50 }); prof.post("Profiler.start"); }
 
 const [dist, mode, runsArg, repsArg] = process.argv.slice(2);
 const runs = Number(runsArg ?? 30);
@@ -123,4 +128,5 @@ for (let r = 0; r < runs; r++) {
   if (mode === "realm") { keep.push(shared.context); if (keep.length > 3) keep.shift(); }
   if (r % 10 === 9) globalThis.gc?.();
 }
+if (prof) prof.post("Profiler.stop", (e, r) => writeFileSync(process.env.PROF, JSON.stringify(r.profile)));
 console.log(JSON.stringify({ node: process.version, mode, wl: process.env.WL ?? "realm", runs, reps, setupMs: setupMs.map((x) => +x.toFixed(2)), times: times.map((row) => row.map((x) => +x.toFixed(2))) }));
