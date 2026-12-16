@@ -184,8 +184,7 @@ import {
   SVG_NAMESPACE,
   validateAndExtractElementName,
   validateAttributeName,
-  requireArguments,
-  XML_NAMESPACE
+  requireArguments
 } from "./node-helpers.js";
 import { parseXmlIntoDocument } from "./xml-parser.js";
 import { chromiumEditingCommands } from "../window/window-support.js";
@@ -2428,14 +2427,9 @@ export class Document extends Node {
 
   _replaceWithXml(xml: string, contentType = "application/xml"): void {
     this.#resetDocumentForReplacement(contentType);
-    const root =
-      parseXmlIntoDocument(this, xml) ?? this.createElementNS(XML_NAMESPACE, "parsererror");
-    if (!root.parentNode) {
-      this._appendChild(root);
-    }
-    this.#documentElementId = root._nativeId;
-    this.#headId = root._nativeId;
-    this.#bodyId = root._nativeId;
+    parseXmlIntoDocument(this, xml);
+    // The document element, head and body follow from the parsed tree (#refreshTreeRoots).
+    this.#treeRootsVersion = -1;
   }
 
   /** Empties the document: no children, no document element, head or body. */

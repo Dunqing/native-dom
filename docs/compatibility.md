@@ -64,6 +64,7 @@ Suites moving from jsdom or happy-dom hit these most:
 - **`:focus-visible` ignores dispatched pointer events,** as Chromium 158 does: untrusted pointer and mouse events don't count as pointer input.
 - **Touch follows desktop Chromium.** There are no `ontouch*` handlers, and `TouchEvent` and `maxTouchPoints` are as on desktop Chromium 158.
 - **Computed styles resolve** `rem`, `calc()` and `var()`, colors read back as `rgb()`, shorthands fold, and an element outside a document has no computed style. Snapshots and `toHaveStyle()` expectations recorded under jsdom or happy-dom can differ.
+- **Malformed XML in `DOMParser`** gives Chromium 158's error document: the nodes parsed before the first error and an XHTML `<parsererror>` with the message and position Chromium reports (`error on line 1 at column 49: …`). The block goes first in the root element. Without a root element, or with an SVG root, it goes in the `<body>` of a new XHTML `<html>`, and the SVG root moves after it. jsdom 31.3.0 returns a document whose root is a `<parsererror>` in Firefox's namespace, and happy-dom 21.0.4 puts the block inside an SVG root.
 - **Navigation changes only the URL.** Setting `location.href`, `assign()` or `replace()` to a URL updates it without loading another document, as happy-dom does, instead of throwing. Only loading another document is unsupported.
 
 ## CSS

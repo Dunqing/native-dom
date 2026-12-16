@@ -113,15 +113,175 @@ it("preserves qualified XML names on import, adoption, and serialization", () =>
   expect(children?.item(1)?.namespaceURI).toBeNull();
 });
 
-it("reports unbound XML prefixes without keeping a partially parsed tree", () => {
+describe("XML parse errors", () => {
+  // Expected values were read from Chromium 158.0.8127.88 (Playwright), which parses XML with
+  // the xml-rs crate and stops at the first error.
+  const HTML = "http://www.w3.org/1999/xhtml";
+  const SVG = "http://www.w3.org/2000/svg";
+  const parse = (source: string, type = "application/xml") =>
+    new new Window().DOMParser().parseFromString(source, type as DOMParserSupportedType);
+  const errorText = (document: ReturnType<typeof parse>) =>
+    document.getElementsByTagNameNS(HTML, "parsererror")[0]?.children[1].textContent ?? null;
+  // The tree as names, with text as JSON and the error block's contents left out.
+  const outline = (node: { childNodes: ArrayLike<unknown> }): string =>
+    Array.from(node.childNodes as ArrayLike<Element | Text>, (child) =>
+      child.nodeType === 3
+        ? JSON.stringify(child.nodeValue)
+        : child.nodeName === "parsererror" || child.childNodes.length === 0
+          ? child.nodeName
+          : `${child.nodeName}(${outline(child)})`
+    ).join(",");
+
+  it("wraps an SVG root in an XHTML document with the error block in its body", () => {
+    const source = `<svg xmlns="${SVG}"><g></svg>`;
+    for (const type of ["image/svg+xml", "application/xml", "text/xml", "application/xhtml+xml"]) {
+      const document = parse(source, type);
+      expect(document.contentType).toBe(type);
+      const html = document.documentElement;
+      expect([html.localName, html.namespaceURI, html.prefix]).toEqual(["html", HTML, null]);
+      expect([...html.children].map((child) => child.localName)).toEqual(["head", "body"]);
+      expect(document.head.innerHTML).toBe(
+        "<style>html, body { height: 100% } parsererror + svg { width: 100%; height: 100% }</style>"
+      );
+      const [block, svg] = document.body.children;
+      expect([block.localName, block.namespaceURI]).toEqual(["parsererror", HTML]);
+      expect(block.getAttribute("style")).toBe(
+        "display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black"
+      );
+      expect(
+        [...block.children].map((child) => [child.localName, child.namespaceURI, child.textContent])
+      ).toEqual([
+        ["h3", HTML, "This page contains the following errors:"],
+        [
+          "div",
+          HTML,
+          "error on line 1 at column 49: Unexpected closing tag: {http://www.w3.org/2000/svg}svg != {http://www.w3.org/2000/svg}g"
+        ],
+        ["h3", HTML, "Below is a rendering of the page up to the first error."]
+      ]);
+      expect(block.children[1].getAttribute("style")).toBe("font-family:monospace;font-size:12px");
+      // The nodes parsed before the error stay.
+      expect([svg.localName, svg.namespaceURI, svg.getAttribute("xmlns")]).toEqual([
+        "svg",
+        SVG,
+        SVG
+      ]);
+      expect(svg.innerHTML).toBe("<g></g>");
+    }
+  });
+
+  it("puts the error block first in any other root, or in a new XHTML body without one", () => {
+    const xhtml = parse(`<html xmlns="${HTML}"><body><p></body></html>`, "application/xhtml+xml");
+    expect([...xhtml.documentElement.children].map((child) => child.localName)).toEqual([
+      "parsererror",
+      "body"
+    ]);
+    expect(xhtml.body.innerHTML).toBe("<p></p>");
+
+    const plain = parse("<a><b></a>", "text/xml");
+    expect([...plain.documentElement.children].map((child) => child.localName)).toEqual([
+      "parsererror",
+      "b"
+    ]);
+    expect([plain.head, plain.body]).toEqual([null, null]);
+
+    for (const [source, message] of [
+      ["", "error on line 1 at column 1: Unexpected end of stream: no root element found"],
+      ["not xml", "error on line 1 at column 1: Unexpected characters outside the root element: n"],
+      ["<a:b/>", "error on line 1 at column 5: Element a:b prefix is unbound"]
+    ]) {
+      const document = parse(source, "image/svg+xml");
+      expect(outline(document)).toBe("html(body(parsererror))");
+      expect([document.documentElement.namespaceURI, document.body.namespaceURI]).toEqual([
+        HTML,
+        HTML
+      ]);
+      expect(errorText(document)).toBe(message);
+    }
+    // Nodes before the missing root stay in front of the new html element.
+    expect(outline(parse("<!--c-->\n<a b='1' b='2'/>"))).toBe("#comment,html(body(parsererror))");
+  });
+
+  it("reports the first error with xml-rs's message and position", () => {
+    for (const [source, message] of [
+      ["<root><p:item/></root>", "error on line 1 at column 14: Element p:item prefix is unbound"],
+      [
+        '<root><item p:attr="value"/></root>',
+        "error on line 1 at column 13: Attribute p:attr prefix is unbound"
+      ],
+      ["<a/>\n<b/>", "error on line 2 at column 1: Unexpected token: <"],
+      ["<a>&nbsp;</a>", "error on line 1 at column 9: Unexpected entity: nbsp"],
+      ["<a>x & y</a>", "error on line 1 at column 7: Unexpected token inside entity:  "],
+      ["<a b=c/>", "error on line 1 at column 6: Unexpected token: c"],
+      [
+        "<a><b>",
+        "error on line 1 at column 7: Unexpected end of stream: still inside the root element"
+      ],
+      // CRLF is one line break, and columns count code points.
+      ["<a>t<b>\r\n😀é</c>", "error on line 2 at column 6: Unexpected closing tag: c != b"],
+      // Chromium reads the UTF-8 message as Latin-1.
+      ["<a><é:b/></a>", "error on line 1 at column 8: Element Ã©:b prefix is unbound"]
+    ]) {
+      expect(errorText(parse(source))).toBe(message);
+    }
+    expect(errorText(parse("<p>x</p>", "image/svg+xml"))).toBeNull();
+  });
+
+  it("keeps text reported right before the error as an empty text node", () => {
+    expect(outline(parse("<a>t<b>\r\n😀é</c>"))).toBe('a(parsererror,"t",b(""))');
+    // Text cut off by an error inside it, or by the end of the markup, makes no node.
+    expect(outline(parse("<a>x & y</a>"))).toBe("a(parsererror)");
+    expect(outline(parse("<a><b>text"))).toBe("a(parsererror,b)");
+  });
+
+  it("stops parameter entities from expanding a value past 1,000,000 characters", () => {
+    // Each parameter entity repeats the one before 10 times.
+    const nested = (levels: number) => {
+      let dtd = '<!ENTITY % a0 "xxxxxxxxxx">';
+      for (let level = 1; level < levels; level++) {
+        dtd += `<!ENTITY % a${level} "${`%a${level - 1};`.repeat(10)}">`;
+      }
+      return `<!DOCTYPE r [${dtd}<!ENTITY e "%a${levels - 1};">]><r>&e;</r>`;
+    };
+    // 10^6 characters expand, as in Chromium.
+    expect(parse(nested(6)).documentElement.textContent).toHaveLength(1_000_000);
+    // Chromium keeps expanding past that; 10 levels would be 10^10 characters.
+    expect(errorText(parse(nested(10)))).toMatch(/: Entity too big$/);
+  });
+});
+
+it("parses well-formed XML as Chromium's xml-rs parser does", () => {
+  // Expected values were read from Chromium 158.0.8127.88.
   const window = new Window();
   const parser = new window.DOMParser();
-  for (const source of ["<root><p:item/></root>", '<root><item p:attr="value"/></root>']) {
-    const document = parser.parseFromString(source, "application/xml");
-    expect(document.documentElement.localName).toBe("parsererror");
-    expect(document.children.length).toBe(1);
-    expect(document.querySelector("root")).toBeNull();
-  }
+  const document = parser.parseFromString(
+    '<?xml version="1.0"?>\n<!DOCTYPE r PUBLIC "-//p" "s.dtd" [<!ENTITY m "<b>t</b>">]>' +
+      '<r c="2" xmlns:z="urn:z" a="x\ty&#10;z" xmlns="urn:d"><?pi   data  ?>&m;\r\n&#65;&amp;</r>',
+    "application/xml"
+  );
+  expect([document.doctype?.name, document.doctype?.publicId, document.doctype?.systemId]).toEqual([
+    "r",
+    "-//p",
+    "s.dtd"
+  ]);
+  const root = document.documentElement;
+  // Namespace declarations come first, by prefix; whitespace in values becomes a space.
+  expect([...root.attributes].map((attribute) => [attribute.name, attribute.value])).toEqual([
+    ["xmlns", "urn:d"],
+    ["xmlns:z", "urn:z"],
+    ["c", "2"],
+    ["a", "x y\nz"]
+  ]);
+  // An entity's markup is parsed in place; a PI's data starts after the whitespace.
+  expect([...root.childNodes].map((node) => [node.nodeName, node.nodeValue])).toEqual([
+    ["pi", "data  "],
+    ["b", null],
+    ["#text", "\nA&"]
+  ]);
+  expect([root.querySelector("b")?.namespaceURI, root.querySelector("b")?.textContent]).toEqual([
+    "urn:d",
+    "t"
+  ]);
 });
 
 it("creates CDATA sections in XML documents as Chromium does", () => {
