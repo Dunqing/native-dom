@@ -16,5 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "CDP part (b69af13) reverted by user decision 2026-12-16, see t826"
 }
