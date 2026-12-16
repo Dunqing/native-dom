@@ -16,7 +16,7 @@ The `browser` option's type includes `"firefox"`, but passing it throws "not sup
 
 ### web-platform-tests
 
-On the full selection (3,011 files) at `2ea2d75`, with layout off, native-dom passes 111,043 of 126,684 subtests (87.7%), with 0 unexpected failures. Two generated folders, `dom/ranges` and `selection`, hold about 78,800 of those subtests. A full run takes about 27 minutes on 4 cores.
+On the full selection (3,011 files) in [main's WPT run](https://github.com/Dunqing/native-dom/actions/runs/49681309606) at `6e686c6`, with layout off, native-dom passes 111,370 of 126,684 subtests (87.9%), with 0 unexpected failures. Two generated folders, `dom/ranges` and `selection`, hold about 78,800 of those subtests. A full run takes about 27 minutes on 4 cores.
 
 "0 unexpected" means every failure is classified, not that there are none. Each failing subtest is a `real-gap` (a native-dom gap, listed with a reason), `needs-layout`, `needs-navigation` (iframes, workers, other browsing contexts) or `harness-limitation` (testdriver.js input, module scripts). A recorded passing subtest that stops passing or running counts as unexpected whatever its category.
 

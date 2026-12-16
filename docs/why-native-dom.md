@@ -1,13 +1,13 @@
 # Why native-dom
 
-native-dom runs DOM tests faster than happy-dom and jsdom, closer to Chromium, and can run Vitest browser-mode tests in Node. [Try it on one Vitest file](getting-started.md#vitest).
+native-dom spends less time in the DOM than happy-dom and jsdom, passes more web-platform tests, and runs Vitest browser-mode tests in Node. The figures below come from [benchmarks](benchmarks.md) and [compatibility](compatibility.md). [Try it on one Vitest file](getting-started.md#vitest).
 
 ## What it does better
 
 - **Speed.** In the [daily run on 2026-12-15](benchmarks.md#node-mode-real-world-suites) (native-dom `a3a93b0`, Node 26.13.1), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long, across 12 real-world suites each, on each project's own worker settings. <!-- refresh: benchmarks.md, monitor run 49435621420 -->
 - **DOM cost.** Environment setup plus DOM work cost 1.67-5.34× as much in happy-dom and 1.99-12.17× in jsdom ([full run at `eba6ce61c`](benchmarks.md#where-the-time-goes)). Per-file setup takes about 75 ms, against about 316 ms and 898 ms (`38230ac`). <!-- refresh: benchmarks.md, monitor run 49318076056 -->
 - **Memory.** Supabase Studio's [3,107 tests](benchmarks.md#supabase-studio) peaked at 1,456 MB against jsdom's 2,033 MB, and finished in 399 s against 651 s (`0f0b83f`).
-- **Standards.** [web-platform-tests](compatibility.md#web-platform-tests): 87.7% of 126,684 subtests pass, with every failure classified (`2ea2d75`). In the last three-DOM comparison, 88.3% against jsdom's 79.9% and happy-dom's 11.0%. happy-dom's own tests: 5,066 of 5,463 pass, and the rest follow Chromium on purpose or are known gaps (`943376a`). <!-- refresh: compatibility.md, WPT on main -->
+- **Standards.** [web-platform-tests](compatibility.md#web-platform-tests): 87.9% of 126,684 subtests pass, with every failure classified (`6e686c6`). In the last three-DOM comparison, 88.3% against jsdom's 79.9% and happy-dom's 11.0%. happy-dom's own tests: 5,066 of 5,463 pass, and the rest follow Chromium on purpose or are known gaps (`943376a`). <!-- refresh: compatibility.md, WPT on main -->
 - **Styles and layout.** [Stylo computes styles](#computed-styles-and-hit-testing), and [Taffy lays out boxes](getting-started.md#layout) when you turn layout on, for geometry, hit testing and scrolling.
 - **Animations under fake timers.** Vitest and Jest fake timers drive [CSS transitions and animations](#animation-timing).
 - **Browser mode in Node.** [`nativeDomBrowser()`](getting-started.md#vitest-browser-mode) runs `page`, locators and `userEvent` without a browser. On [four projects](benchmarks.md#browser-mode-vs-chromium), managed forks finished sooner than Chromium on all four. <!-- refresh: benchmarks.md, monitor runs 49318076056 and 49333323119 -->
@@ -54,7 +54,7 @@ Both `nativeDom()` and `nativeDomBrowser()` select `realmPool()` unless you set 
 
 In [browser mode](benchmarks.md#browser-mode-vs-chromium), the pool decides the trade-off. Managed forks finished sooner than Chromium on all four projects, with more peak memory on Preact and Umbraco.UI and less on Bootstrap and VueUse. Isolated threads used less memory than Chromium on all four, but were slower on three. On Preact's 1,486 tests, isolated threads took 14.08 s at 658 MB, managed forks 7.78 s at 1,198 MB, and Chromium 9.84 s at 1,067 MB (`198161fc4`). <!-- refresh: benchmarks.md, monitor run 49333323119 -->
 
-Managed forks [collect finished realms](design/realm-mode.md#effect-of-the-hints) at file boundaries. On Umbraco.UI and VueUse browser tests, that cut peak RSS 15-18% at 12 workers and 30-34% at 4 workers, for at most 3% more wall time (M4 Max, against managed forks without the collection hints).
+Managed forks [collect finished realms](design/realm-mode.md#effect-of-the-hints) at file boundaries. On Umbraco.UI and VueUse browser tests, that cut peak RSS 15-18% at 12 workers and 30-34% at 4 workers, for at most 3% more wall time (M4 Max, against managed forks without the collection hints). The collection pauses the worker between files, so it trades that time for memory on purpose.
 
 ## Migration
 
