@@ -1340,6 +1340,29 @@ it("serializes numbers, hsl() and flex alignment like Chromium 158", () => {
     expect(style.color, value).toBe(expected);
     expect(computed.color, value).toBe(expected);
   }
+  // Color-function components and alpha use another format: the float value, ties away
+  // from zero, fixed notation from 1e-6 up to below 1e6, and an exponent that keeps its zeros.
+  for (const [value, expected] of [
+    ["color(srgb 0.000015 0 0)", "color(srgb 0.000015 0 0)"],
+    ["color(srgb 0.8828125 -0.8828125 0)", "color(srgb 0.882813 -0.882813 0)"],
+    ["color(srgb 0.1234565 0 0)", "color(srgb 0.123457 0 0)"],
+    ["color(srgb 1e-7 0.00000099 0.000001)", "color(srgb 1.00000e-7 9.90000e-7 0.000001)"],
+    ["color(srgb 1234567 999999.5 123456.5)", "color(srgb 1.23457e+6 1.00000e+6 123457)"],
+    ["color(srgb -0 0 0 / 0.8828125)", "color(srgb 0 0 0 / 0.882813)"],
+    ["color(display-p3 0 0 0 / 1e-7)", "color(display-p3 0 0 0 / 1.00000e-7)"],
+    ["lab(0.000015 0 0)", "lab(0.000015 0 0)"],
+    ["lch(50.0000015 0.000015 359.8828125)", "lch(50 0.000015 359.883)"],
+    ["oklab(0.8828125 -0.8828125 0.000001)", "oklab(0.882813 -0.882813 0.000001)"],
+    ["oklch(0.5 0.000015 0)", "oklch(0.5 0.000015 0)"],
+    ["oklch(0.5 1234567 0)", "oklch(0.5 1.23457e+6 0)"],
+    ["color(srgb 100000 120000 0)", "color(srgb 100000 120000 0)"],
+    ["hsl(120.8828125 none 50.8828125% / 0.8828125)", "hsl(120.883 none 50.8828% / 0.882813)"],
+    ["hwb(none 10.8828125% 0.000015% / 1e-7)", "hwb(none 10.8828% 0.000015% / 1.00000e-7)"]
+  ]) {
+    style.color = value;
+    expect(style.color, value).toBe(expected);
+    expect(computed.color, value).toBe(expected);
+  }
   // Computed `flex-start` and `flex-end` read `flow-start` and `flow-end`; specified
   // values keep them.
   style.cssText =
