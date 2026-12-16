@@ -14,6 +14,7 @@ import {
 } from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
 import { controlSelectedText, isTextControl } from "./editing/editing.js";
+import { selectionText } from "./editing/selection-text.js";
 import type { Document, DocumentFragment, Element, HTMLInputElement, Node } from "./index.js";
 import { hostSetTimeout } from "./window/host-timers.js";
 
@@ -402,7 +403,7 @@ export class Selection {
     if (control) {
       return controlSelectedText(control);
     }
-    return this.#range ? this.#range.toString() : "";
+    return this.#range ? selectionText(this.#range) : "";
   }
 
   // Moves the selection into a text control: a caret before the control, or before the

@@ -269,6 +269,70 @@ it("reports the selection of the text control it is in, as Chromium does", async
   ]);
 });
 
+// Each case selects the children of #c; the results are Chromium 158's (t790).
+it("serializes the selection as rendered text, as Chromium does", () => {
+  const cases: [string, string][] = [
+    ['<p>intro</p><p style="display:none">a1</p><p>b</p>', "intro\n\nb"],
+    ["<div>a</div><div>b</div>", "a\nb"],
+    ["a<br>b", "a\nb"],
+    ["<p>  hello   world  </p>", "hello world"],
+    ["<span> a </span> <span> b </span>", "a b"],
+    ['<p>a<span style="visibility:hidden">X</span>b</p>', "ab"],
+    ["<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>", "a\tb\nc\td"],
+    ["<pre>a  b\n c</pre>", "a  b\n c"],
+    ["<h1>T</h1><p>x</p>", "T\nx"],
+    ["a<script>var x</script><style>p{}</style>b", "ab"],
+    ['<p style="text-transform:uppercase">ab</p>', "AB"],
+    ['<div style="display:flex"><span>a</span><span>b</span></div>', "a\nb"],
+    ["a<select><option>o1</option></select>b<textarea>t</textarea>c", "abc"],
+    ["<details><summary>S</summary>D</details>", "S"],
+    ['<p>a</p><p style="position:absolute">b</p><p>c</p>', "a\n\nb\nc"],
+    ["<p>a<br></p><p>b</p>", "a\n\nb"],
+    ["x<p>a</p>y", "x\na\n\ny"],
+    ["<label>L <input value=x></label> z", "L  z"],
+    ["\n  <div>a</div>\n  <div>b</div>\n", "a\nb"],
+    [
+      "<table><tr><td>a</td><td><table><tr><td>x</td><td>y</td></tr></table></td><td>b</td></tr></table>",
+      "a\t\nx\ty\nb"
+    ]
+  ];
+  const window = new Window();
+  const { document } = window;
+  const selection = window.getSelection()!;
+  const results = cases.map(([html]) => {
+    document.body.innerHTML = `<div id=c>${html}</div>`;
+    selection.selectAllChildren(document.getElementById("c")!);
+    return selection.toString();
+  });
+  expect(results).toEqual(cases.map(([, text]) => text));
+  // The range's own text stays the text data.
+  expect(selection.getRangeAt(0).toString()).toBe("axyb");
+
+  document.body.innerHTML = "<p id=a>  hello   world  </p><p id=b>bold</p>";
+  const text = document.getElementById("a")!.firstChild!;
+  const partial: string[] = [];
+  // A collapsible space is rendered when text follows on its line, even past the range.
+  selection.setBaseAndExtent(text, 0, text, 9);
+  partial.push(selection.toString());
+  selection.setBaseAndExtent(text, 4, document.getElementById("b")!.firstChild!, 2);
+  partial.push(selection.toString());
+  // A line break at the range's end is left out, unless the range starts in the block.
+  selection.setBaseAndExtent(document.getElementById("a")!, 1, document.getElementById("b")!, 0);
+  partial.push(selection.toString());
+  // A boundary in a comment, a selection inside a hidden subtree, a closed shadow root.
+  document.body.innerHTML = "<p id=a>a<!--xx-->b</p><div style='display:none'><p id=x>x</p></div>";
+  const comment = document.getElementById("a")!.childNodes[1]!;
+  selection.setBaseAndExtent(document.getElementById("a")!.firstChild!, 0, comment, 1);
+  partial.push(selection.toString());
+  selection.selectAllChildren(document.getElementById("x")!);
+  partial.push(selection.toString());
+  document.body.innerHTML = "<div id=c><div id=h>Hello</div></div>";
+  document.getElementById("h")!.attachShadow({ mode: "closed" }).innerHTML = "<slot></slot>";
+  selection.selectAllChildren(document.getElementById("c")!);
+  partial.push(selection.toString());
+  expect(partial).toEqual(["hello ", "llo world\n\nbo", "\n", "a", "", "Hello"]);
+});
+
 describe("live ranges", () => {
   function points(range: {
     startContainer: unknown;
