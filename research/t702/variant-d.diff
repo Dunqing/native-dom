@@ -1,0 +1,13 @@
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 6d8e22b..ce9f82e 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -243,7 +243,7 @@ export class RealmGc {
+     const heap = this.host.heap();
+     const used = heap.used_heap_size;
+     const collect = this.earlyMarking ? undefined : this.binding()?.v8CollectGarbage;
+-    if (collect) {
++    if (collect && used < releaseHeapBytes) {
+       this.collect(collect, heap);
+       return;
+     }
