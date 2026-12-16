@@ -2362,10 +2362,6 @@
       "reason": "1 of 3 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: document.execCommand is not a function\""
-    },
-    {
       "file": "selection/idlharness.window.js",
       "reason": "1 of 1 subtests fail; first: missing script /resources/WebIDLParser.js The sparse checkout leaves out resources/WebIDLParser.js."
     },
@@ -2391,7 +2387,7 @@
     },
     {
       "file": "selection/selection-content-visibility-hidden.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Text with content-visibility: hidden should not be selected expected \"\" but got \"This is hidden text.\\n\\n \\n promise_test(async t => {…"
+      "reason": "Fails only in the runner: testharness.js output stays on, so selecting the body picks up its 'Running, 0 complete, 1 remain' log text. wptrunner turns output off; native-dom already leaves out the content-visibility: hidden text."
     },
     {
       "file": "selection/selection-modify-across-minimum-table.html",
@@ -2419,43 +2415,27 @@
     },
     {
       "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
-      "reason": "4 of 4 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
-    },
-    {
-      "file": "selection/shadow-dom/cross-shadow-boundary-extend.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'querySelector')"
+      "reason": "4 of 4 subtests fail: the runner loads no ?mode= variant, so attachShadow({mode: null}) throws. Chromium fails these too."
     },
     {
       "file": "selection/shadow-dom/selection-at-nodes-not-part-of-flattened-tree.html",
       "reason": "5 of 16 subtests fail; first: assert_false: expected false got true"
     },
     {
-      "file": "selection/shadow-dom/tentative/Range-isPointInRange.html",
-      "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
       "file": "selection/shadow-dom/tentative/Selection-anchor-focus-rescoping.tentative.html",
       "reason": "16 of 21 subtests fail: anchorNode/focusNode are not rescoped out of shadow trees; Chromium does not rescope them either (selection-api#361). First: assert_false: anchorNode Text node \"Open shadow text\" is in a shadow tree expected false got true"
     },
     {
-      "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'setBaseAndExtent' on 'Selection': parameter 1 is not of type 'Node'."
-    },
-    {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
-      "reason": "4 of 6 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
+      "reason": "4 of 6 subtests fail: the runner loads no ?mode= variant, so attachShadow({mode: null}) throws. Chromium passes (it runs the variants)."
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
-      "file": "selection/shadow-dom/tentative/Selection-isCollapsed.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
+      "reason": "1 of 1 subtests fail: getRangeAt(0) does not throw for a selection that crosses shadow boundaries. Chromium fails it too."
     },
     {
       "file": "selection/toString-user-select-none.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: Basic user-select: none content should be excluded expected \"ac\" but got \"\\n abc\\n \""
+      "reason": "3 of 3 subtests fail: Selection.toString() keeps user-select: none text; Chromium leaves it out. Chromium passes."
     },
     {
       "file": "domparsing/all-stream-methods-with-trusted-types-no-policy.html",
