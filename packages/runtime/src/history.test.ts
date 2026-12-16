@@ -779,6 +779,42 @@ it("puts a frame with srcdoc and src at about:srcdoc, with its parent's origin",
   window.close();
 });
 
+it("moves a frame to about:srcdoc when src is set after a srcdoc attribute", () => {
+  // Chromium 158 navigates to about:srcdoc when the attribute is set. native-dom notices
+  // only on the src setter, which then rebuilds the frame instead of keeping the old src.
+  const window = new Window({ url: "http://example.com/" });
+  const iframe = window.document.createElement("iframe") as HTMLIFrameElement;
+  iframe.src = "https://a.test/";
+  window.document.body.append(iframe);
+  expect(iframe.contentWindow!.location.href).toBe("https://a.test/");
+  iframe.setAttribute("srcdoc", "<p>x</p>");
+  iframe.src = "https://b.test/";
+  expect([iframe.contentWindow!.location.href, iframe.contentWindow!.origin]).toEqual([
+    "about:srcdoc",
+    "http://example.com"
+  ]);
+  window.close();
+});
+
+it("adds entries in an about:blank document that src navigated to", async () => {
+  // Chromium 158: only the initial about:blank document replaces; src="about:blank" set on a
+  // connected iframe loads a new one, whose fragment navigations add entries.
+  const window = new Window({ url: "http://example.com/" });
+  const iframe = window.document.createElement("iframe") as HTMLIFrameElement;
+  window.document.body.append(iframe);
+  iframe.contentWindow!.location.hash = "#initial";
+  iframe.src = "about:blank";
+  const frame = iframe.contentWindow!;
+  frame.location.hash = "#a";
+  expect(frame.history.length).toBe(2);
+  // Removing and inserting the iframe again gives it a new initial about:blank document.
+  iframe.remove();
+  window.document.body.append(iframe);
+  iframe.contentWindow!.location.hash = "#b";
+  expect(iframe.contentWindow!.history.length).toBe(1);
+  window.close();
+});
+
 it("matches sandbox tokens ASCII case-insensitively for the frame's origin", () => {
   const window = new Window({ url: "http://example.com/" });
   const { document } = window;

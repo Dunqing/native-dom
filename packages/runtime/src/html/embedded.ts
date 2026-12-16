@@ -149,11 +149,16 @@ export function prepareTesterFrame(window: Window) {
   };
 }
 
+/** Frame windows created at about:srcdoc (HTMLIFrameElement's src setter). */
+const srcdocWindows = new WeakSet<Window>();
+
 export class HTMLIFrameElement extends HTMLElement {
   declare onerror: ((event: Event) => unknown) | null;
   declare onload: ((event: Event) => unknown) | null;
 
   #contentWindow: Window | null = null;
+  /** Whether src was set since insertion, so an about:blank frame isn't the initial one. */
+  #navigatedSinceInsertion = false;
   #windowFocused = false;
   #sandbox: DOMTokenList | null = null;
 
@@ -203,9 +208,15 @@ export class HTMLIFrameElement extends HTMLElement {
 
   set src(value: string) {
     setAttributeOf(this, "src", String(value));
-    // srcdoc wins over src, so the frame stays at about:srcdoc (HTML, "process the iframe
-    // attributes").
-    if (!hasAttributeOf(this, "srcdoc")) this.#contentWindow = null;
+    if (this.isConnected) this.#navigatedSinceInsertion = true;
+    // srcdoc wins over src, so a frame at about:srcdoc stays there, as in Chromium 158 (HTML,
+    // "process the iframe attributes"). A srcdoc attribute set with setAttribute() left the
+    // frame at its old src, so that frame is rebuilt at about:srcdoc.
+    const keepsSrcdoc =
+      this.#contentWindow !== null &&
+      srcdocWindows.has(this.#contentWindow) &&
+      hasAttributeOf(this, "srcdoc");
+    if (!keepsSrcdoc) this.#contentWindow = null;
   }
 
   get sandbox(): DOMTokenList {
@@ -267,7 +278,11 @@ export class HTMLIFrameElement extends HTMLElement {
       frame._nativeLayout = parent?._nativeLayout ?? false;
       if (this.#showsInitialAboutBlank()) {
         frame.document._completeInitialAboutBlank();
+        // Setting src navigates to a new about:blank document, which isn't the initial one,
+        // so its fragment navigations add entries, as in Chromium 158.
+        if (this.#navigatedSinceInsertion) frame.document._endInitialAboutBlank();
       }
+      if (url === "about:srcdoc") srcdocWindows.add(frame);
       if (!this.#windowFocused) {
         unfocusedDocuments.add(frame.document);
       }
@@ -392,6 +407,7 @@ export class HTMLIFrameElement extends HTMLElement {
       return;
     }
     this.#contentWindow = null;
+    this.#navigatedSinceInsertion = false;
     const fireLoad = (): void => {
       if (this.isConnected && this.contentWindow) {
         this.dispatchEvent(trustedEvent(new Event("load")));

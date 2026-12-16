@@ -2472,11 +2472,7 @@ function replaceableSetter(name: string): (this: object, value: unknown) => void
 
 const windowStatus = new WeakMap<Window, string>();
 
-/**
- * The elements of the window's document-tree child navigables, in tree order: its document's
- * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
- * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
- */
+/** Whether the window's URL is one whose document takes its creator's origin. */
 function hasCreatorOrigin(window: Window): boolean {
   return inheritsCreatorOrigin(locationHref(window.location));
 }
@@ -2487,6 +2483,11 @@ function frameParent(owner: HTMLIFrameElement): Window | null {
   return document.defaultView === null ? null : document._associatedWindow;
 }
 
+/**
+ * The elements of the window's document-tree child navigables, in tree order: its document's
+ * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
+ * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
+ */
 function childFrameElements(window: Window): ArrayLike<HTMLIFrameElement> {
   return window.document.querySelectorAll(
     "iframe"
