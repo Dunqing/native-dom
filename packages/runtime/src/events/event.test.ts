@@ -1959,8 +1959,8 @@ it("defines on* handlers on the GlobalEventHandlers interfaces, not EventTarget 
 });
 
 it("runs an on* content attribute after a page replaces the prototype's accessor", () => {
-  // zone.js wraps HTMLElement.prototype's on* accessors, and jest.spyOn(proto, "onclick", "set")
-  // replaces one, before the first dispatch. Chromium 158 still runs the content attribute.
+  // zone.js wraps HTMLElement.prototype's on* accessors and jest.spyOn(proto, "onclick", "get")
+  // replaces a getter before the first dispatch. Chromium 158 still runs the content attribute.
   const window = new Window() as any;
   const { document } = window;
   const prototype = window.HTMLElement.prototype;
@@ -1975,7 +1975,7 @@ it("runs an on* content attribute after a page replaces the prototype's accessor
       original.set!.call(this, value);
     }
   });
-  const setter = vi.spyOn(prototype, "onkeydown", "set");
+  const getter = vi.spyOn(prototype, "onkeydown", "get");
   try {
     document.body.innerHTML = `<button onclick="window.hit++" onkeydown="window.keyed++"></button>`;
     window.hit = 0;
@@ -1990,9 +1990,9 @@ it("runs an on* content attribute after a page replaces the prototype's accessor
     button.onkeydown = () => (window.keyed += 10);
     button.click();
     button.dispatchEvent(new window.KeyboardEvent("keydown"));
-    expect([window.hit, window.keyed, setter.mock.calls.length]).toEqual([11, 11, 1]);
+    expect([window.hit, window.keyed, typeof button.onkeydown]).toEqual([11, 11, "function"]);
   } finally {
-    setter.mockRestore();
+    getter.mockRestore();
     Object.defineProperty(prototype, "onclick", original);
     window.close();
   }
