@@ -13,7 +13,8 @@ import {
   moveCaret
 } from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
-import type { Document, DocumentFragment, Node } from "./index.js";
+import { controlSelectedText, isTextControl } from "./editing/editing.js";
+import type { Document, DocumentFragment, Element, HTMLInputElement, Node } from "./index.js";
 import { hostSetTimeout } from "./window/host-timers.js";
 
 const ATTRIBUTE_NODE = 2;
@@ -46,6 +47,48 @@ let rangeWillMove: (
   node: Node,
   offset: number
 ) => void;
+let moveIntoTextControl: (selection: Selection, control: HTMLInputElement) => void;
+let heldTextControl: (selection: Selection) => HTMLInputElement | null;
+let releaseTextControl: (selection: Selection) => void;
+
+/**
+ * The focused element is being removed: if the selection is in that text control, it ends
+ * there, so putting the control back doesn't bring the control's selection back.
+ */
+export function releaseSelectionFromTextControl(control: Element): void {
+  const selection = control.ownerDocument?.getSelection();
+  if (selection && heldTextControl(selection) === control) {
+    releaseTextControl(selection);
+  }
+}
+
+/** The text control `selection` is in (see Selection's #textControl), or null. */
+export function selectionTextControl(selection: Selection): HTMLInputElement | null {
+  return heldTextControl(selection);
+}
+
+/**
+ * Moves the window's selection into `control` when it is a text control (Chromium moves it
+ * there when the control takes focus, on a press into it, and when script sets the focused
+ * control's selection).
+ */
+export function moveSelectionIntoTextControl(control: Element): void {
+  if (!isTextControl(control)) {
+    return;
+  }
+  const selection = control.ownerDocument?.getSelection();
+  if (selection) {
+    moveIntoTextControl(selection, control);
+  }
+}
+
+// `node`, or the outermost shadow host holding it: its place in the document's tree.
+function documentTreeNode(node: Node): Node {
+  for (let root = node.getRootNode(); isShadowRoot(root); root = node.getRootNode()) {
+    node = root.host;
+  }
+  return node;
+}
 
 export class Selection {
   readonly #ownerDocument: Document;
@@ -68,6 +111,14 @@ export class Selection {
   #lineX: number | null = null;
   // The focus that x belongs to: a mutation that moves the focus drops the x.
   #lineXFocus: [Node | null, number] = [null, 0];
+  // The text control the selection is in. Chromium keeps the selection of a focused text
+  // control inside the control, and getSelection() then reports a caret before the control in
+  // the document's tree, with the control's selected text and the type that text gives.
+  // Cleared when the selection moves.
+  #textControl: HTMLInputElement | null = null;
+  // Set while the selection moves into a text control: Chromium fires that move's
+  // selectionchange at the control only.
+  #movingIntoControl = false;
 
   constructor(ownerDocument: Document) {
     this.#ownerDocument = ownerDocument;
@@ -136,6 +187,10 @@ export class Selection {
   get type(): string {
     if (!this.#range) {
       return "None";
+    }
+    const control = this.#heldTextControl();
+    if (control) {
+      return controlSelectedText(control) ? "Range" : "Caret";
     }
     return this.#range.collapsed ? "Caret" : "Range";
   }
@@ -343,7 +398,40 @@ export class Selection {
   }
 
   toString(): string {
+    const control = this.#heldTextControl();
+    if (control) {
+      return controlSelectedText(control);
+    }
     return this.#range ? this.#range.toString() : "";
+  }
+
+  // Moves the selection into a text control: a caret before the control, or before the
+  // shadow host that holds it, as in Chromium.
+  #moveIntoTextControl(control: HTMLInputElement): void {
+    const node = documentTreeNode(control);
+    const parent = node.parentNode;
+    if (!parent || !belongsToDocument(parent, this.#ownerDocument)) {
+      return;
+    }
+    this.#movingIntoControl = true;
+    try {
+      this.#collapseAt(parent, nodeIndex(node));
+    } finally {
+      this.#movingIntoControl = false;
+    }
+    this.#textControl = control;
+  }
+
+  // The text control the selection is in, unless the control has left the place before it
+  // where the selection's caret is (removed or moved).
+  #heldTextControl(): HTMLInputElement | null {
+    const control = this.#textControl;
+    if (!control || !this.#range?.collapsed || !control.isConnected) {
+      return null;
+    }
+    const node = documentTreeNode(control);
+    const [container, offset] = readRangeBoundaries(this.#range);
+    return node.parentNode === container && nodeIndex(node) === offset ? control : null;
   }
 
   // Moves the focus, or the caret, by a granularity, as Chromium does; see
@@ -525,6 +613,7 @@ export class Selection {
     if (range !== this.#range) {
       return;
     }
+    this.#textControl = null;
     if (!belongsToDocument(node, this.#ownerDocument)) {
       this.#associateRange(null);
       return;
@@ -576,6 +665,11 @@ export class Selection {
   static {
     rangeWillMove = (selection, range, isStart, node, offset) =>
       selection.#rangeWillMove(range, isStart, node, offset);
+    moveIntoTextControl = (selection, control) => selection.#moveIntoTextControl(control);
+    heldTextControl = (selection) => selection.#heldTextControl();
+    releaseTextControl = (selection) => {
+      selection.#textControl = null;
+    };
   }
 
   #associateRange(
@@ -587,6 +681,7 @@ export class Selection {
     const oldDirection = this.#direction;
     const hadComposed = this.#composedStart !== null;
     const linePoints = this.#lineX === null ? null : this.#anchorAndFocus();
+    this.#textControl = null;
     this.#range = range;
     this.#direction = range ? direction : SELECTION_DIRECTION_DIRECTIONLESS;
     if (!range) {
@@ -606,7 +701,11 @@ export class Selection {
         setRangeSelection(range, this);
       }
     }
-    if (oldRange === range || pendingSelectionChanges.has(this.#ownerDocument)) {
+    if (
+      this.#movingIntoControl ||
+      oldRange === range ||
+      pendingSelectionChanges.has(this.#ownerDocument)
+    ) {
       return;
     }
     if (

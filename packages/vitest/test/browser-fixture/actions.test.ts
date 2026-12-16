@@ -214,7 +214,8 @@ test("right and middle presses focus", async () => {
   // A selection the control's focus handlers set during a left or right press stays,
   // wherever the press lands, as in Chromium 158, also when it was already selected (the left
   // press after the right one); a collapsed one doesn't. Either way the page's selection
-  // moves to the control: Chromium's getSelection() is then collapsed before it.
+  // moves to the control: Chromium's getSelection() is then a caret before it, with the
+  // control's selected text and the type that text gives.
   const selected: unknown[] = [];
   for (const id of ["i", "t"]) {
     const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
@@ -228,29 +229,29 @@ test("right and middle presses focus", async () => {
       document.getElementById("b")!.focus();
       getSelection()!.selectAllChildren(document.getElementById("b")!);
       await page.elementLocator(control).click({ button });
-      const { anchorNode, anchorOffset } = getSelection()!;
+      const { anchorNode, anchorOffset, type } = getSelection()!;
       selected.push([id, button, control.selectionStart, control.selectionEnd]);
-      selected.push([name(anchorNode), anchorOffset]);
+      selected.push([name(anchorNode), anchorOffset, type, getSelection()!.toString()]);
     }
     control.onfocus = null;
   }
   expect(selected).toEqual([
     ["i", "right", 0, 11],
-    ["body", 1],
+    ["body", 1, "Range", "hello world"],
     ["i", "left", 0, 11],
-    ["body", 1],
+    ["body", 1, "Range", "hello world"],
     ["i", "right", 0, 5],
-    ["body", 1],
+    ["body", 1, "Range", "hello"],
     ["i", "right", 11, 11],
-    ["body", 1],
+    ["body", 1, "Caret", ""],
     ["t", "right", 0, 11],
-    ["body", 3],
+    ["body", 3, "Range", "hello world"],
     ["t", "left", 0, 11],
-    ["body", 3],
+    ["body", 3, "Range", "hello world"],
     ["t", "right", 0, 5],
-    ["body", 3],
+    ["body", 3, "Range", "hello"],
     ["t", "right", 11, 11],
-    ["body", 3]
+    ["body", 3, "Caret", ""]
   ]);
   // Double right and middle presses leave the caret there too: only left ones select a word.
   const field = document.getElementById("i") as HTMLInputElement;

@@ -136,16 +136,41 @@ test("a tap keeps the selection the control's focus handlers set", async () => {
     getSelection()!.selectAllChildren(document.getElementById("b")!);
     await touch("touchStart", [{ x: 150, y: 60 }]);
     await touch("touchEnd", []);
-    const { anchorNode, anchorOffset } = getSelection()!;
+    const { anchorNode, anchorOffset, type } = getSelection()!;
     results.push([document.activeElement!.id, input.selectionStart, input.selectionEnd]);
     // The page's selection moves to the input, also when the input keeps its own.
-    results.push([anchorNode!.nodeName, anchorOffset]);
+    results.push([anchorNode!.nodeName, anchorOffset, type, getSelection()!.toString()]);
   }
   expect(results).toEqual([
     ["i", 0, 11],
-    ["BODY", 2],
+    ["BODY", 2, "Range", "hello world"],
     ["i", 11, 11],
-    ["BODY", 2]
+    ["BODY", 2, "Caret", ""]
+  ]);
+});
+
+// Chromium 158: a tap into a focused text control keeps a selection it lands in (the end of
+// the value here), as a right press does, and otherwise puts the caret at the tap. Taps a
+// second apart, so Chromium doesn't take two for a double tap.
+test("a tap into a focused control keeps a selection it lands in", async () => {
+  const results: unknown[] = [];
+  for (const [start, end] of [
+    [6, 11],
+    [0, 5]
+  ]) {
+    document.body.innerHTML = `<input id=i value="hello world"
+      style="position:absolute;left:50px;top:50px;width:200px">`;
+    const input = document.getElementById("i") as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(start!, end!);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await touch("touchStart", [{ x: 150, y: 60 }]);
+    await touch("touchEnd", []);
+    results.push([input.selectionStart, input.selectionEnd, getSelection()!.toString()]);
+  }
+  expect(results).toEqual([
+    [6, 11, "world"],
+    [11, 11, ""]
   ]);
 });
 

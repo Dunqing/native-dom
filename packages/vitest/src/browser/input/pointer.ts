@@ -634,45 +634,40 @@ const controlSelection = (target: Element): [number, number] | null =>
 // (docs/design/editing.md). Outside a text control, a right press keeps the page's
 // selection. In one, a left or right press or a tap keeps a non-collapsed selection that the
 // focus handlers of a press into an unfocused control set (onfocus="this.select()"), and a right
-// press keeps one it lands in. native-dom's press lands at the end of the value, so that is
-// a selection reaching the end in a control focused before the press.
+// press or a tap (`tap`) keeps one it lands in. native-dom's press lands at the end of the
+// value, so that is a selection reaching the end in a control focused before the press.
 function keepsPressSelection(
   target: Element,
   button: number,
   wasFocused: boolean,
-  selectionSet: boolean
+  selectionSet: boolean,
+  tap = false
 ): boolean {
   const selection = controlSelection(target);
   if (!selection) return button === 2;
   if (button === 1 || selection[0] === selection[1]) return false;
   if (target.ownerDocument.activeElement !== target) return false;
   if (!wasFocused) return selectionSet;
-  return button === 2 && selection[1] === (target as any).value.length;
+  return (button === 2 || tap) && selection[1] === (target as any).value.length;
 }
 
-// With `keep` (keepsPressSelection), a text control keeps its selection, but the page's
-// selection still moves into it, as Chromium 158's does.
+// With `keep` (keepsPressSelection), a text control keeps its selection. The page's selection
+// moves into the control either way: the press's focus (or, already focused, the press
+// itself) moves it there in the runtime, as in Chromium 158.
 function placeCaret(target: Element, pressCount: number, keep: boolean) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
   const clickCount = Math.max(pressCount, 1);
   const el = target as any;
   const selection = target.ownerDocument.getSelection?.();
   if (isTextControl(target)) {
-    if (target.ownerDocument.activeElement !== el) return;
+    if (keep || target.ownerDocument.activeElement !== el) return;
     const value: string = el.value;
     const end = value.length;
     const start = clickCount % 3 === 0 ? 0 : clickCount % 3 === 2 ? wordStart(value, end) : end;
     try {
-      if (!keep) el.setSelectionRange(start, end);
+      el.setSelectionRange(start, end);
     } catch {
-      // Input types without a selection (checkbox, number, email...) keep the page's.
-      return;
-    }
-    // The page's selection moves into the text control: Chromium's getSelection() is
-    // then collapsed before it, in its parent.
-    const parent = el.parentNode;
-    if (selection && parent) {
-      selection.collapse(parent, Array.prototype.indexOf.call(parent.childNodes, el));
+      // Input types without a selection (checkbox, number, email...) keep theirs.
     }
     return;
   }
@@ -828,7 +823,7 @@ export function tap(
     if (allowed) {
       const wasFocused = target.ownerDocument.activeElement === target;
       const selectionSet = focusForPress(target);
-      placeCaret(target, 1, keepsPressSelection(target, 0, wasFocused, selectionSet));
+      placeCaret(target, 1, keepsPressSelection(target, 0, wasFocused, selectionSet, true));
     }
     buttonsDown &= ~1;
     fire(target, "mouseup", init(point, extra), false);

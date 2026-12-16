@@ -101,6 +101,7 @@ import {
   exposedSelectionDirection
 } from "../html-interaction.js";
 import { noteSelectionMoved, noteWholeTextSelected } from "../editing/editing.js";
+import { moveSelectionIntoTextControl } from "../range.js";
 import {
   afterKeydown,
   buttonCommand,
@@ -203,6 +204,10 @@ function commitSelectionChange(
   length: number
 ): void {
   state.selectionValueLength = length;
+  // Setting a focused control's selection moves the page's selection into it, as in Chromium.
+  if (element.ownerDocument?._activeElementRaw() === element) {
+    moveSelectionIntoTextControl(element);
+  }
   noteSelectionMoved(element);
   noteSelectionChange(element, before);
   noteSelectEvent(element, before);

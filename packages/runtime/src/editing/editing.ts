@@ -17,6 +17,7 @@ import {
   pendingChangeValue
 } from "../html-interaction.js";
 import { designModeDocuments } from "../html-helpers.js";
+import { selectionTextControl } from "../range.js";
 import { getHTMLElementState, htmlElementState } from "../html-state.js";
 import { sanitizeInputValue } from "../input-values.js";
 import { DataTransfer } from "../platform/platform.js";
@@ -138,7 +139,7 @@ export function noteSelectionMoved(element: Element): void {
   }
 }
 
-function isTextControl(element: Element): element is HTMLInputElement {
+export function isTextControl(element: Element): element is HTMLInputElement {
   if (element.namespaceURI !== HTML_NAMESPACE) {
     return false;
   }
@@ -149,6 +150,22 @@ function isTextControl(element: Element): element is HTMLInputElement {
     element.localName === "input" &&
     TEXT_INPUT_TYPES.has((element as HTMLInputElement).type.toLowerCase())
   );
+}
+
+/**
+ * The text of a text control's selection, as Chromium 158's getSelection().toString() reads it
+ * while the selection is in the control: a password field's as bullets, and an email or
+ * number field's whole text after select(), else nothing (native-dom keeps no selection there).
+ */
+export function controlSelectedText(control: HTMLInputElement): string {
+  if (!isTextSelectionElement(control)) {
+    return wholeTextSelected.has(control) ? rawText(control) : "";
+  }
+  const length = (control.selectionEnd ?? 0) - (control.selectionStart ?? 0);
+  if (control.localName === "input" && control.type.toLowerCase() === "password") {
+    return "\u2022".repeat(length);
+  }
+  return control.value.slice(control.selectionStart ?? 0, control.selectionEnd ?? 0);
 }
 
 /** The text the user edits in a text control: its value, or an email or number field's raw text. */
@@ -1481,7 +1498,9 @@ function clipboardEventTarget(
     return control;
   }
   const selection = document.getSelection();
-  if (selection?.rangeCount) {
+  // A selection in a text control that lost focus leaves the event to the focused element,
+  // as Chromium 158's paste into a focused button after a copy from an input shows.
+  if (selection?.rangeCount && !selectionTextControl(selection)) {
     const start = selection.getRangeAt(0).startContainer;
     const element = start.nodeType === 1 ? (start as Element) : start.parentElement;
     if (element?.isConnected) {

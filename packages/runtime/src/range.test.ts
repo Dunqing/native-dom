@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type Element, HTMLElement, Text, Window } from "./index.js";
+import {
+  type Element,
+  HTMLElement,
+  type HTMLInputElement,
+  type HTMLTextAreaElement,
+  Text,
+  Window
+} from "./index.js";
 
 it("ignores nodes outside the document in selection changes, as Chromium does", () => {
   const window = new Window();
@@ -180,6 +187,86 @@ it("supports basic document ranges", () => {
   expect(range.endOffset).toBe(1);
   range.collapse(true);
   expect(range.collapsed).toBe(true);
+});
+
+// Chromium 158 keeps a focused text control's selection inside the control: getSelection()
+// is a caret before the control (before its shadow host), with the control's selected text.
+it("reports the selection of the text control it is in, as Chromium does", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<p>page text</p><input value='hello world'><textarea>hello world</textarea>" +
+    "<input type=password value=secret><input type=number value=42><div></div>";
+  const [input, password, number] = document.querySelectorAll(
+    "input"
+  ) as unknown as HTMLInputElement[];
+  const textarea = document.querySelector("textarea") as unknown as HTMLTextAreaElement;
+  const shadow = document.querySelector("div")!.attachShadow({ mode: "open" });
+  shadow.innerHTML = "<input value='shadow val'>";
+  const selection = window.getSelection()!;
+  const events: string[] = [];
+  document.addEventListener(
+    "selectionchange",
+    (e) => events.push((e.target as Element).localName ?? "document"),
+    true
+  );
+  const read = () => [
+    selection.type,
+    (selection.anchorNode as Element).localName,
+    selection.anchorOffset,
+    selection.isCollapsed,
+    selection.toString()
+  ];
+  const states: unknown[] = [];
+  selection.selectAllChildren(document.querySelector("p")!);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  events.length = 0;
+  input!.focus();
+  states.push(read());
+  input!.select();
+  states.push(read());
+  input!.setSelectionRange(2, 5);
+  states.push(read());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Only the control's own selectionchange, not one for the page's selection moving.
+  expect(events).toEqual(["input"]);
+  selection.selectAllChildren(document.querySelector("p")!);
+  states.push(read());
+  input!.setSelectionRange(1, 4);
+  input!.blur();
+  states.push(read());
+  textarea.select();
+  states.push(read());
+  // An unfocused control's selection doesn't move the page's.
+  input!.setSelectionRange(0, 3);
+  states.push(read());
+  password!.select();
+  states.push(read());
+  number!.select();
+  states.push(read());
+  (shadow.querySelector("input") as unknown as HTMLInputElement).select();
+  states.push(read());
+  input!.select();
+  const next = input!.nextSibling;
+  input!.remove();
+  states.push(read());
+  // Put back in place, the control doesn't take the selection back.
+  document.body.insertBefore(input!, next);
+  states.push(read());
+  expect(states).toEqual([
+    ["Caret", "body", 1, true, ""],
+    ["Range", "body", 1, true, "hello world"],
+    ["Range", "body", 1, true, "llo"],
+    ["Range", "p", 0, false, "page text"],
+    ["Range", "body", 1, true, "ell"],
+    ["Range", "body", 2, true, "hello world"],
+    ["Range", "body", 2, true, "hello world"],
+    ["Range", "body", 3, true, "\u2022".repeat(6)],
+    ["Range", "body", 4, true, "42"],
+    ["Range", "body", 5, true, "shadow val"],
+    ["Caret", "body", 1, true, ""],
+    ["Caret", "body", 1, true, ""]
+  ]);
 });
 
 describe("live ranges", () => {

@@ -18,7 +18,11 @@ import {
   Text,
   type Document
 } from "./index.js";
-import { queueDocumentSelectionChange } from "./range.js";
+import {
+  moveSelectionIntoTextControl,
+  queueDocumentSelectionChange,
+  releaseSelectionFromTextControl
+} from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
 import {
   computedStyleFor,
@@ -113,7 +117,10 @@ export function notePointerPress(
     setSequentialFocusStartingPoint(pressed);
   }
   if (focusTarget) {
-    if (document._activeElementRaw() === focusTarget) return false;
+    if (document._activeElementRaw() === focusTarget) {
+      moveSelectionIntoTextControl(focusTarget);
+      return false;
+    }
     const outerTarget = pressFocusTarget;
     const outerSet = pressFocusSelectionSet;
     pressFocusTarget = focusTarget;
@@ -326,6 +333,11 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
       })
     )
   );
+  // Chromium restores a focused text control's selection after the focus events, moving the
+  // page's selection into the control.
+  if (document._activeElementRaw() === element) {
+    moveSelectionIntoTextControl(element);
+  }
   updateStyleAfterFocus(document);
 }
 
@@ -548,6 +560,7 @@ export function blurRemovedFocus(node: Node): boolean {
   }
   // Tab goes on from where the focused element was.
   setSequentialFocusStartingPoint(documentActiveElement(node as Element), true);
+  releaseSelectionFromTextControl(focused);
   blurFocusedElement(focused, null, true);
   return true;
 }
@@ -638,6 +651,7 @@ export function blurRemovedFocusInChildren(parent: Node): void {
   // The child of `parent` the focused element is in; `parent`'s own shadow tree stays.
   for (let current: Node | null = focused; current;) {
     if (current.parentNode === parent) {
+      releaseSelectionFromTextControl(focused);
       blurFocusedElement(focused, null, true);
       return;
     }
