@@ -261,11 +261,10 @@ export function installRequireEsmFacade(
   executor.cjs.requireEsm = (path) => {
     // An object when isModuleNamespaceObject() holds, which isn't a type guard.
     const exports = requireEsm(path) as object;
-    if (
-      !isModuleNamespaceObject(exports) ||
-      !Object.hasOwn(exports, "default") ||
-      Object.hasOwn(exports, "__esModule")
-    )
+    // `in` doesn't read the binding, as Object.hasOwn() does on a namespace, which throws for an
+    // export a module still evaluating hasn't initialized. Vitest 5.1.2 only returns evaluated
+    // modules here; a namespace's prototype is null, so `in` sees own exports only.
+    if (!isModuleNamespaceObject(exports) || !("default" in exports) || "__esModule" in exports)
       return exports;
     // The module require() just evaluated, from Vitest's module cache.
     const module = executor.esm.requireEsModuleSync(executor.getModuleInformation(path).url) as {
