@@ -14,6 +14,7 @@ Compare the same tests before and after the change. See [Performance tuning](#pe
 | Jest workers grow from file to file          | The screen's `jest-file-cycle` probe ([Files kept alive](#files-kept-alive-in-jest-and-reused-workers))         |
 | Much of the time is garbage collection       | [Garbage collection](#garbage-collection)                                                                       |
 | A `NATIVE_DOM_REALM_ENVIRONMENT` warning     | [happy-dom or jsdom files in realmPool()](#happy-dom-or-jsdom-files-in-realmpool)                               |
+| A `NATIVE_DOM_REALM_DOCBLOCK` warning        | [native-dom files outside realm mode](#native-dom-files-outside-realm-mode)                                     |
 
 ## Telling a change from noise
 
@@ -163,6 +164,18 @@ In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time gro
 ```
 
 Paths are relative to the project root. It lists the first ten files, then `and N more`. The warning doesn't mean a file failed. If one of the listed files fails only under `realmPool()`, give it native-dom's environment, or move it to a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT`. Why `realmPool()` keeps these files in a realm: [Other DOM environments](design/realm-mode.md#other-dom-environments).
+
+## native-dom files outside realm mode
+
+`nativeDom()` chooses `realmPool()` from a project's `environment`, before Vitest reads the test files. In a project whose environment isn't native-dom's and that sets no `pool`, a file that selects native-dom with a `// @vitest-environment native-dom` comment runs on Vitest's default pool, `forks`, outside realm mode. At the end of a run with any such file, the plugin prints one Node warning with code `NATIVE_DOM_REALM_DOCBLOCK`:
+
+```text
+(node:12345) [NATIVE_DOM_REALM_DOCBLOCK] Warning: 2 test files select native-dom with a @vitest-environment comment in a project whose environment isn't native-dom, so they ran on Vitest's default pool, not in realm mode: nativeDom() chooses realmPool() from the project's environment. For realm mode, give these files a project with `environment: "native-dom"` (realmPool() starts a fresh fork for each node file, so keep node files in another project), or set the project's `pool`, which also silences this warning:
+  src/a.test.ts
+  src/b.test.ts
+```
+
+Paths are relative to the project root. It lists the first ten files, then `and N more`. The files ran on native-dom; only the pool differs. For realm mode, move them to a project with `environment: "native-dom"` and keep the node files in another project. To keep them on `forks`, set the project's `pool`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_DOCBLOCK`. Why the plugin warns instead of choosing `realmPool()`: [Environment by docblock](design/realm-mode.md#environment-by-docblock).
 
 ## Performance tuning
 
