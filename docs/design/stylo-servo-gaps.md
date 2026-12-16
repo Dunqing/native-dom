@@ -179,6 +179,7 @@ Browsers restyle at every frame; native-dom runs a frame (16 ms after it is sche
 - While the global timers are fake (`@sinonjs/fake-timers`, as in Vitest), a frame due to a style change with nothing running is on the host's timer, so `vi.getTimerCount()` doesn't count it, as Chromium's frames never run on a fake clock. Frames for running animations, transitions and pending plays stay on the global `setTimeout`, so fake timers drive them.
 - Frames continue while transitions or finite animations run only while something observes them: an animation or transition event listener or handler in the document, or `getAnimations()`. React documents are always observed.
 - A style read that first pushes sheets that may animate, or a document that becomes observed, gets a frame only if something already needs one.
+- A geometry read samples running animations and transitions at the current time, as a computed-style read does (`syncAnimationClockForFlush`). It used to keep the values of the last frame that restyled, so a height read right after a 300 ms animation's `finished` gave 39.95 of 40 px once something had read layout during the animation (t718).
 
 Limits:
 

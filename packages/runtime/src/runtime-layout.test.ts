@@ -1964,4 +1964,25 @@ describe("CSS animations a layout read starts", () => {
     });
     expect(states).toEqual(Object.keys(reads).map((name) => `${name}: running`));
   });
+  // t718: after a layout read in a frame during the animation, the read after `finished`
+  // kept that frame's height. Chromium 158 gives the final height.
+  it("are sampled now by a later layout read", async () => {
+    const window = page(
+      "@keyframes grow { from { height: 0 } } div { height: 40px; animation: grow 300ms linear }",
+      "<div></div>"
+    );
+    const element = window.document.querySelector("div") as HTMLElement;
+    const [animation] = element.getAnimations();
+    let running = true;
+    const read = () => {
+      if (!running) return;
+      element.getBoundingClientRect();
+      window.requestAnimationFrame(read);
+    };
+    window.requestAnimationFrame(read);
+    await animation!.finished;
+    running = false;
+    expect(element.getBoundingClientRect().height).toBe(40);
+    window.close();
+  });
 });
