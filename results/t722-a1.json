@@ -1,0 +1,47 @@
+{
+ "task": "t722",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "wip_branch": "wip/perf-2-t722 (8d2e1b9: research/t722 probe scripts and outputs)",
+ "gate": "Full AGENTS.md gate passed once on main 64a7d0f: cargo fmt check 2 s, check 99 s, docs:links, typecheck 13 s, test 173 s, build 120 s, pack:js:check 10 s, test:consumer 38 s, release:packages:pack. /code-review medium on 12afe3e+89cbbd1f+64a7d0f: 1 finding (F1).",
+ "summary": "t712, t713 and t715 meet their done conditions; 3 should-fix items and 1 nit, no must-fix. Reproduced on main 64a7d0f (gate build, Node 22, Playwright Chromium 158.0.8127.88). t712: 46 malformed and edge-case documents (mismatched and unclosed tags, &nbsp;, second root, text outside the root, svg root, internal-subset entities, CDATA, comments, PIs, prefixes, CRLF, lone surrogates, bad XML declarations) x 4 MIME types: 184/184 give the same tree (node types, namespaces, names, attributes, data) as Chromium, error text included (research/t722/xml-cases.js). The classic billion-laughs document gives Chromium's 'Entity too big' error document. 435 KB SVG timing not rerun (no speed-up claimed). t713: realm-fixture i.test.js passes on vmThreads, vmForks and realmPool(); with installHostErrors() disabled the same 3 runs fail with ERR_INVALID_ARG_TYPE ('Received an instance of FileError'). Through the Vitest 5.1.2 CLI, a project with nativeDom(), no environment, 12 docblock native-dom files and 1 node file prints one NATIVE_DOM_REALM_DOCBLOCK warning listing 10 files and 'and 2 more'; --pool=threads and a project-level pool silence it; an inline project without an environment warns. t715: CDP presses (right, middle, back, forward) on 6 targets (tabindex=-1 div, button, div whose mousedown is cancelled, plain text, focused input with its text selected, contenteditable): the mousedown, focusout, focusin, contextmenu, mouseup and auxclick sequence and activeElement match Chromium in 24/24. Input selections differ in 4: the caret at the end instead of the press point for middle, back and forward on the input (the documented gap in docs/design/editing.md), and N1.",
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "should-fix",
+   "task": "t712",
+   "where": "packages/runtime/src/dom/xml-parser.ts (Lexer.reparse ~line 276, text buffer appends)",
+   "fix": "Port the xml-rs 1.4.0 limits the TS port left out: max_data_length 1<<30 (UTF-8 bytes of one text, comment, PI or doctype buffer), max_name_length 1<<18 and max_attributes 1<<16 (reader/config.rs defaults). Each check site, such as reader/parser/outside_tag.rs:34, ends with SyntaxError::ExceededConfiguredLimit: 'This document is larger/more complex than allowed by the parser's configuration'. Also end with that error when a text would pass V8's maximum string length (about 2^29 code units) and record that as a gap. Feed replacement text without the per-character number[] in reparse(): 90M expanded characters take 12.2 s and 3.2 GB RSS against 0.9 s in Chromium. Add a test with a 1M-character entity fanned out 9 times and referenced many times.",
+   "evidence": "Entity e of 1,000,000 characters, f = 9 x &e;, then <a> with 70 &f; references (a 1.0 MB input, 630M characters expanded): native-dom aborts the worker with 'JavaScript heap out of memory' after 149 s at --max-old-space-size=12000. Chromium returns a document in 6.3 s. With 1,000 references Chromium stops at 8.7 s with the ExceededConfiguredLimit error document. Smaller cases: 100k x 9 x 100 refs: native-dom 12.2 s, 3.2 GB; Chromium 0.9 s; 1M x 9 x 20: 30.6 s, 6.4 GB against 1.7 s. The classic 10-level billion laughs already matches ('Entity too big'), so only crafted documents reach this. Should-fix rather than must-fix: the expansion is new in t712 (the old parser didn't expand entities) and needs a crafted input. Scripts: research/t722/{bomb.js,nd-bomb.mjs,chr-bomb.js}."
+  },
+  {
+   "id": "F2",
+   "severity": "should-fix",
+   "task": "t712",
+   "where": "tests/compat/wpt/pass-counts.json",
+   "fix": "Record t712's WPT gains: run `pnpm --filter @native-dom/bench wpt -- --folders=domparsing --reclassify=<raw report of run 49746958619> --update-pass-counts`, or rerun domparsing locally on main, so the 19 gained subtests can't regress unnoticed (the worker's gotcha).",
+   "evidence": "On main 64a7d0f, pass-counts.json still lists 16 'DOMParser: <parsererror> element added on error, ...' subtests of domparsing/DOMParser-parseFromString-xml-parsererror.html under fail. Its last change is f572df1, before t712."
+  },
+  {
+   "id": "F3",
+   "severity": "should-fix",
+   "task": "t713",
+   "where": "docs/diagnostics.md symptom table and sections; docs/getting-started.md ~line 115",
+   "fix": "Add a NATIVE_DOM_REALM_DOCBLOCK row to the diagnostics symptom table, next to NATIVE_DOM_REALM_ENVIRONMENT, with a short section: the cause and the two fixes the warning names (a project with environment: \"native-dom\" for those files, or a pool for the project), linking docs/design/realm-mode.md#environment-by-docblock. Mention it in getting-started.md where realm mode is chosen from the environment. The t713 worker listed this as not done (outside its files).",
+   "evidence": "grep on main 64a7d0f: diagnostics.md covers NATIVE_DOM_REALM_ENVIRONMENT and NATIVE_DOM_REALM_LEFTOVER; no doc outside design/realm-mode.md names NATIVE_DOM_REALM_DOCBLOCK."
+  },
+  {
+   "id": "N1",
+   "severity": "nit",
+   "task": "t715",
+   "where": "packages/vitest/src/browser/input/pointer.ts press()",
+   "fix": "Find out why Chromium collapses a focused input's selection on a middle press whose mousedown is cancelled, then match it or record it as a gap in docs/design/editing.md. Linux primary-selection handling is a guess; no cause was investigated.",
+   "evidence": "Input #i focused with its text selected [0,5]; a CDP middle press on another element whose mousedown handler calls preventDefault(): in Chromium 158 #i stays focused and its selection becomes [0,0]. native-dom keeps [0,5]. Right, back and forward presses keep [0,5] in both. Before 64a7d0f native-dom also kept it, so this is not a regression. research/t722/chromium.out and nd715.json."
+  }
+ ],
+ "gotchas": [
+  "Browser-fixture tests print nothing from console.log through startVitest with the default reporter; write probe output with node:fs from the test.",
+  "The t712 worker's 145 targeted cases and 16,000 mutated documents were not saved on wip/perf-2-t712; research/t722/xml-cases.js is a reusable 184-case Chromium diff (node xml-chr.js, then node xml-nd.mjs against packages/runtime/dist)."
+ ]
+}
