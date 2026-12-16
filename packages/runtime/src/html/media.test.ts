@@ -4,6 +4,7 @@ import {
   type HTMLSourceElement,
   type HTMLTemplateElement,
   type HTMLTrackElement,
+  type TextTrackList,
   Window
 } from "../index.js";
 
@@ -187,6 +188,24 @@ it("does not announce data for truncated, empty or revoked blobs", async () => {
     expect(events).toEqual([]);
   } finally {
     for (const url of urls) window.URL.revokeObjectURL(url);
+    window.close();
+  }
+});
+
+// happy-dom's TextTrackList tests construct the list from an array of tracks.
+it("constructs a TextTrackList from an array of tracks", () => {
+  const window = new Window();
+  try {
+    const symbol = Symbol.for("illegalConstructor");
+    const Constructor = window.TextTrackList as unknown as new (
+      symbol: symbol,
+      tracks: unknown[]
+    ) => TextTrackList;
+    const tracks = [new window.TextTrack(symbol as never), new window.TextTrack(symbol as never)];
+    const list = new Constructor(symbol, tracks);
+    expect([list.length, list[0], list[1]]).toEqual([2, tracks[0], tracks[1]]);
+    expect(new Constructor(symbol, []).length).toBe(0);
+  } finally {
     window.close();
   }
 });

@@ -815,10 +815,12 @@ export class TextTrackList extends EventTarget {
     }
   };
 
-  constructor(symbol?: symbol, source: () => readonly TextTrack[] = () => []) {
+  // `tracks` is a media element's live track source, or an array of tracks: happy-dom's
+  // TextTrackList takes (illegalConstructor, items), and its tests construct one so.
+  constructor(symbol?: symbol, tracks: (() => readonly TextTrack[]) | readonly TextTrack[] = []) {
     super();
     assertIllegalConstructor(symbol);
-    this.#source = source;
+    this.#source = typeof tracks === "function" ? tracks : () => tracks;
     const proxy = new Proxy(this, TextTrackList.#handler);
     textTrackListTargets.set(proxy, this);
     return proxy;
