@@ -298,13 +298,21 @@ export function userClick(target: HTMLElement): void {
   }
 }
 
+// The event interfaces as the file started. Chromium's input doesn't read the page's
+// globals, which a test may replace (Bootstrap's swipe tests set window.PointerEvent to
+// null while the resting mouse can still get boundary events).
+const PointerEventInterface = w.PointerEvent;
+const MouseEventInterface = w.MouseEvent;
+
 function fire(
   target: EventTarget,
   type: string,
   eventInit: Record<string, unknown>,
   pointer: boolean
 ) {
-  const Ctor = pointer ? w.PointerEvent : w.MouseEvent;
+  const Ctor = pointer
+    ? (PointerEventInterface ?? w.PointerEvent)
+    : (MouseEventInterface ?? w.MouseEvent);
   return dispatchInput(target, new Ctor(type, eventInit));
 }
 
