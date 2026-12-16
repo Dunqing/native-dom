@@ -1,0 +1,40 @@
+{
+ "suite": "element-web",
+ "round": 0,
+ "warmup": true,
+ "position": 3,
+ "order": [
+  "c",
+  "c2",
+  "d",
+  "b",
+  "a"
+ ],
+ "variant": "b",
+ "exit": 1,
+ "elapsedS": 357.95655155181885,
+ "wallMs": 357501.051046,
+ "cpuS": 1302.801731,
+ "maxRssKB": 1274892,
+ "peakPssMB": 2896,
+ "peakProcessPssMB": 1166.4,
+ "tests": {
+  "passed": 8322,
+  "failed": 1,
+  "skipped": 152,
+  "todo": 0,
+  "total": 8475
+ },
+ "failedTests": [
+  "src/stores/room-list-v3/skip-list/RoomSkipList.test.ts > RoomSkipList > Inserting a room only compares it against a few rooms per level"
+ ],
+ "acceptedFailures": [],
+ "unhandledErrors": false,
+ "realmLeakWarnings": 19,
+ "realmLeakCapped": true,
+ "timeouts": 1,
+ "vmForkStarts": 7,
+ "nodeForkStarts": 0,
+ "exitCode": 1,
+ "finished": "08:12:09"
+}

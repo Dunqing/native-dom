@@ -1,0 +1,38 @@
+{
+ "suite": "element-web",
+ "round": 3,
+ "warmup": false,
+ "position": 4,
+ "order": [
+  "d",
+  "a",
+  "c",
+  "b",
+  "c2"
+ ],
+ "variant": "c2",
+ "exit": 0,
+ "elapsedS": 303.5080554485321,
+ "wallMs": 303087.550483,
+ "cpuS": 1123.4998130000001,
+ "maxRssKB": 1197680,
+ "peakPssMB": 2707.4,
+ "peakProcessPssMB": 1104.1,
+ "tests": {
+  "passed": 8323,
+  "failed": 0,
+  "skipped": 152,
+  "todo": 0,
+  "total": 8475
+ },
+ "failedTests": [],
+ "acceptedFailures": [],
+ "unhandledErrors": false,
+ "realmLeakWarnings": 11,
+ "realmLeakCapped": true,
+ "timeouts": null,
+ "vmForkStarts": 7,
+ "nodeForkStarts": 0,
+ "exitCode": 0,
+ "finished": "09:29:58"
+}
