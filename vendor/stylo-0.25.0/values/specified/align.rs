@@ -107,9 +107,11 @@ impl AlignFlags {
 }
 
 // native-dom patch: Chromium 158 parses `flow-start` and `flow-end` in the alignment
-// properties, keeps them in specified values, and computes `flex-start` and `flex-end`
-// as them (native-dom rewrites the computed text in `patch_chromium`). They compute to
-// `flex-start` and `flex-end` here, so layout and the rest of Stylo see only those.
+// properties, keeps them in specified values, lays them out as `flex-start` and `flex-end`,
+// and computes `flex-start` and `flex-end` as them (native-dom rewrites the computed text
+// in `patch_chromium`). They compute to `flex-start` and `flex-end` here, so layout and the
+// rest of Stylo see only those. The value types below call this by hand: stylo_derive
+// derives `ToComputedValue` for a non-generic type as a copy, which would skip it.
 impl ToComputedValue for AlignFlags {
     type ComputedValue = Self;
 
@@ -127,6 +129,32 @@ impl ToComputedValue for AlignFlags {
         *computed
     }
 }
+
+/// `ToComputedValue` for an alignment value type through the `AlignFlags` impl above
+/// (native-dom patch).
+macro_rules! align_flags_to_computed_value {
+    ($ty:ident, $field:tt) => {
+        impl ToComputedValue for $ty {
+            type ComputedValue = Self;
+
+            #[inline]
+            fn to_computed_value(&self, context: &Context) -> Self {
+                let mut computed = *self;
+                computed.$field = self.$field.to_computed_value(context);
+                computed
+            }
+
+            #[inline]
+            fn from_computed_value(computed: &Self) -> Self {
+                *computed
+            }
+        }
+    };
+}
+
+align_flags_to_computed_value!(ContentDistribution, primary);
+align_flags_to_computed_value!(SelfAlignment, 0);
+align_flags_to_computed_value!(ItemPlacement, 0);
 
 impl ToCss for AlignFlags {
     fn to_css<W>(&self, dest: &mut CssWriter<W>) -> fmt::Result
@@ -199,7 +227,6 @@ pub enum AxisDirection {
     MallocSizeOf,
     PartialEq,
     Serialize,
-    ToComputedValue,
     ToCss,
     ToResolvedValue,
     ToShmem,
@@ -328,7 +355,6 @@ impl SpecifiedValueInfo for ContentDistribution {
     MallocSizeOf,
     PartialEq,
     Serialize,
-    ToComputedValue,
     ToCss,
     ToResolvedValue,
     ToShmem,
@@ -458,7 +484,6 @@ impl SpecifiedValueInfo for SelfAlignment {
     MallocSizeOf,
     PartialEq,
     Serialize,
-    ToComputedValue,
     ToCss,
     ToResolvedValue,
     ToShmem,

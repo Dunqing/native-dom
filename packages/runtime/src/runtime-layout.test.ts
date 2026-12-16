@@ -199,6 +199,54 @@ describe("native layout", () => {
     ]);
   });
 
+  // Chromium 158 lays out `flow-start` and `flow-end` as `flex-start` and `flex-end` in every
+  // alignment property; the reversed flex containers put `flex-start` at the far edge, so
+  // they tell it from `start`. The numbers are Chromium 158's, item 20x10 in a 200x100 box.
+  it("lays out flow-start and flow-end as flex-start and flex-end", () => {
+    const grid = "display: grid; grid-template: 100px / 200px";
+    const tracks = "display: grid; grid-template: 10px / 20px";
+    const cases: [box: string, property: string, start: number[], end: number[]][] = [
+      ["display: flex", "justify-content", [0, 0], [180, 0]],
+      ["display: flex; flex-direction: row-reverse", "justify-content", [180, 0], [0, 0]],
+      ["display: flex", "align-items", [0, 0], [0, 90]],
+      ["display: flex; flex-wrap: wrap-reverse", "align-items", [0, 90], [0, 0]],
+      ["display: flex; flex-wrap: wrap-reverse", "align-self", [0, 90], [0, 0]],
+      ["display: flex; flex-wrap: wrap", "align-content", [0, 0], [0, 90]],
+      ["display: flex; flex-wrap: wrap-reverse", "align-content", [0, 90], [0, 0]],
+      [grid, "justify-items", [0, 0], [180, 0]],
+      [`${grid}; justify-items: center`, "justify-self", [0, 0], [180, 0]],
+      [grid, "align-items", [0, 0], [0, 90]],
+      [`${grid}; align-items: center`, "align-self", [0, 0], [0, 90]],
+      [grid, "place-items", [0, 0], [180, 90]],
+      [tracks, "justify-content", [0, 0], [180, 0]],
+      [tracks, "align-content", [0, 0], [0, 90]]
+    ];
+    const window = page(
+      ".box { position: absolute; left: 0; top: 0; width: 200px; height: 100px }",
+      ""
+    );
+    const { document } = window;
+    for (const [box, property, start, end] of cases) {
+      for (const [edge, expected] of [
+        ["start", start],
+        ["end", end]
+      ] as const) {
+        for (const overflow of ["", "safe ", "unsafe "]) {
+          for (const keyword of ["flex", "flow"]) {
+            const value = `${overflow}${keyword}-${edge}`;
+            const target = property.endsWith("-self") ? "item" : "box";
+            document.body.innerHTML =
+              `<div class=box style="${box}${target === "box" ? `; ${property}: ${value}` : ""}">` +
+              `<div style="width: 20px; height: 10px${target === "item" ? `; ${property}: ${value}` : ""}"></div></div>`;
+            const rect = document.querySelector(".box > div")!.getBoundingClientRect();
+            expect([rect.left, rect.top], `${box}; ${property}: ${value}`).toEqual(expected);
+          }
+        }
+      }
+    }
+    window.close();
+  });
+
   it("follows mutations and style changes", () => {
     const window = page(
       "body { margin: 0 } .wide { width: 50px }",
