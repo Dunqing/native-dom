@@ -1,0 +1,4 @@
+{"status":"landed","sha":"0f2cd91","gate":"pnpm -w fmt pass; pnpm -w docs:links pass (610 links, none broken)",
+"summary":"Added 'Suites that assume their DOM' to docs/migration.md: name checks (MUI isJsdom, vite-plugin-solid/Ariakit), pinned @vitest-environment docblock (n8n Canvas.test.ts, links NATIVE_DOM_REALM_ENVIRONMENT), assertions on another DOM's output (Lexical, Ariakit validationMessage, Vuetify toHaveTextContent), gaps/timing (n8n window.location, Chatwoot global document, VInfiniteCarousel). Links existing sections instead of repeating; no link to t698.",
+"gotchas":"Dropped unverifiable figures: '~200 MUI tests', '5,226 vs 4,640 passed', and the computedStyleSupportsPseudoElements chai plugin detail are not in monitor's checkout. Canvas.test.ts verified by name in monitor docs/harness.md, not full path.",
+"wip_branch":null,"question":null,"plan":null,"finding":null}
