@@ -18,7 +18,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": "waiting on the user's choice of option (results/t702-a1.json: keep / gate to macOS / revert the large-heap part keeping the back-off)",
-  "archived": false,
+  "archived": true,
   "tags": [
     "worker",
     "native-dom"
