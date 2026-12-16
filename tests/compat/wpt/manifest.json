@@ -2836,19 +2836,19 @@
     },
     {
       "file": "html/syntax/charset/meta-http-equiv-attribute-order.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "reason": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes."
     },
     {
       "file": "html/syntax/charset/meta-http-equiv-double-quotes.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "reason": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes."
     },
     {
       "file": "html/syntax/charset/meta-http-equiv-no-quotes.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "reason": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes."
     },
     {
       "file": "html/syntax/charset/meta-http-equiv-single-quotes.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "reason": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes."
     },
     {
       "file": "html/syntax/charset/xhr.html",
@@ -2879,12 +2879,76 @@
       "reason": "Loads its cases into iframes built by script (the html5lib harness), which native-dom does not do."
     },
     {
-      "file": "html/syntax/parsing/meta-inhead-insertion-mode.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "file": "html/syntax/parsing/inhead-noscript-head.html",
+      "reason": "A srcdoc iframe sandboxed without allow-scripts is parsed with scripting enabled, so <noscript> content in head becomes text; Chromium parses it with scripting disabled and gets a <style> element. Chromium passes."
     },
     {
-      "file": "html/syntax/parsing/Object-prototype-names.html",
-      "reason": "An XML document's createElement() with an Object.prototype property name returns an Element whose constructor isn't Element.prototype's."
+      "file": "html/syntax/parsing/insert-into-nonempty-document.html",
+      "reason": "document.write() after document.open() parses each first write as a whole document: \"<!DOCTYPE html>\" alone also creates html/head/body, and it replaces a doctype or element child script appended after open() instead of dropping the parser's doctype or html element. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/meta-inhead-insertion-mode.html",
+      "reason": "document.characterSet returns the <meta charset> label as written (\"iso-8859-15\") instead of the encoding's name (\"ISO-8859-15\"). Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Appending parser text to an existing Text node inside <textarea> uses replace data and updates its raw value",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Comment appended to Document in 'after after body' flushes pending whitespace into <body> first",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Comment appended to Document in 'after after frameset' flushes pending whitespace into <html> first",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Contiguous character tokens (including character references and bogus tag-like sequences) coalesce into a single Text node without characterData MutationRecords",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Foster-parented table text runs flush before table tokens and append to the Text node before the table via replace data",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Ignored U+0000 NULL character tokens do not flush pending text, whereas ignored non-character tokens do",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Ignored end tags flush pending text and subsequent runs append via replace data (queueing one characterData MutationRecord per run)",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Separate document.write() calls flush pending text and append via replace data",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Stray DOCTYPE token in body flushes pending text before being ignored",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Whitespace run in 'after after body' coalesces into a single flush",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Whitespace run in 'after after frameset' coalesces into a single Text insertion",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
+    },
+    {
+      "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+      "subtest": "Whitespace run in 'after body' coalesces into a single flush",
+      "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes."
     },
     {
       "file": "html/syntax/parsing/the-end.html",
@@ -2896,7 +2960,7 @@
     },
     {
       "file": "html/syntax/serializing-xml-fragments/outerHTML.html",
-      "reason": "XML serialization gaps: namespace prefixes on attributes and the xmlns declarations XMLSerializer and an XML document's outerHTML write differ from Chromium."
+      "reason": "outerHTML of an XHTML element created in an XML document (createDocument) is serialized as HTML: no xmlns=\"http://www.w3.org/1999/xhtml\" and void elements as \"<br>\" instead of \"<br xmlns=... />\". Chromium passes."
     },
     {
       "file": "shadow-dom/declarative/declarative-after-attachshadow.html",
