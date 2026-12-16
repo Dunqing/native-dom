@@ -87,11 +87,12 @@ The members are an explicit list in `register-globals.ts` (`testAssignableMember
 
 ## The global of shared interfaces
 
-Every window shares the runtime's interface objects, where a browser makes them per realm, so an operation can't tell which window's global it belongs to. Three places where Chromium relies on the realm use the test environment's window instead:
+Every window shares the runtime's interface objects, where a browser makes them per realm, so an operation can't tell which window's global it belongs to. Four places where Chromium relies on the realm use the test environment's window instead:
 
 - An `EventTarget` method called with an undefined or null `this` (a detached `document.body.removeEventListener`) runs on the global object, as WebIDL's operations do. The global is the latest window created with `uncaughtErrors: "host"`, which every test environment uses. Without one, the call throws Chromium's "Illegal invocation" TypeError.
 - Under `@native-dom/jest-environment`, `DOMException` is Node's, whose prototype inherits from the worker's `Error.prototype`, not the test file's. Setup points it at the file's `Error.prototype`, as a browser's inherits from its window's, so `new DOMException() instanceof Error` holds in a test. Teardown puts the worker's back, so the prototype doesn't keep the file's context alive.
 - An exception thrown by a listener of a target with no window of its own (a plain or subclassed `EventTarget`, a node of a document without a browsing context) is reported, as Chromium reports it at the listener's global. It becomes an `error` event at the global `document`'s window, else at the window whose globals a test environment installed, else at the newest open window with a browsing context. With none, Node sees it as uncaught, as with Node's own `EventTarget`. Either way the dispatch goes on to the next listener.
+- `CSS.highlights` is the `HighlightRegistry` of the global `document`'s window, else of the window whose globals a test environment installed, else of the newest open window, since every window shares the `CSS` object (`css/highlight.ts`). Chromium keeps a registry per window. One registry per runtime would carry a test file's highlights into the next file's window. With every window closed, each read returns a new empty registry, so nothing keeps a closed document's ranges.
 
 Realm mode gives each file its own runtime instance, and with it its own interfaces ([Realm mode](realm-mode.md)).
 

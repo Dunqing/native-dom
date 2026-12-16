@@ -102,7 +102,7 @@ Limits:
 - Vendor pseudo-elements such as `::-webkit-scrollbar` don't parse, so their rules are dropped.
 - `::part()` rules are kept but never match: the `part`/`exportparts` lookups in `stylo/dom.rs` are stubs. Not implemented.
 - `:user-valid` and `:user-invalid` parse but never match, since no control records user interaction. Not implemented.
-- `::highlight()`, `::spelling-error`, `::grammar-error`, `::view-transition*`, `::checkmark`, `::picker-icon` and `::picker()` don't exist in the Servo build: their rules are dropped and getComputedStyle with them returns an empty declaration.
+- `::highlight()`, `::spelling-error`, `::grammar-error`, `::view-transition*`, `::checkmark`, `::picker-icon` and `::picker()` don't exist in the Servo build: their rules are dropped and getComputedStyle with them returns an empty declaration. `Highlight` and `CSS.highlights` exist and store highlights, but nothing styles their ranges.
 
 ## Chromium arithmetic
 

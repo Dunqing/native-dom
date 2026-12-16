@@ -1,3 +1,4 @@
+import type { HighlightRegistry } from "./highlight.js";
 import { cssUnitFactory } from "./typed-om.js";
 
 /** native-core's `styloSupports`: `CSS.supports()` as Stylo's `@supports` answers it. */
@@ -9,8 +10,18 @@ export function enableStyloSupports(
   styloSupports = supports;
 }
 
+/** highlight.ts's lookup of the active window's registry, set as it loads (an import here would be a cycle). */
+let highlightRegistry: (() => HighlightRegistry) | null = null;
+
+export function setHighlightRegistryResolver(resolver: () => HighlightRegistry): void {
+  highlightRegistry = resolver;
+}
+
 export const CSS = {
   escape: cssEscape,
+  get highlights(): HighlightRegistry {
+    return highlightRegistry!();
+  },
   supports(...args: [conditionText: string] | [property: string, value: string]): boolean {
     const count: number = args.length;
     if (count === 0) {

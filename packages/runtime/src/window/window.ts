@@ -48,6 +48,7 @@ import {
   XMLSerializer
 } from "../document-io.js";
 import { FontFace, FontFaceSet } from "../css/font-loading.js";
+import { Highlight, HighlightRegistry } from "../css/highlight.js";
 import {
   AbstractRange,
   BarProp,
@@ -2550,6 +2551,8 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
       External,
       FontFace,
       FontFaceSet,
+      Highlight,
+      HighlightRegistry,
       TouchList,
       TrustedHTML,
       TrustedScript,

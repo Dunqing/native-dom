@@ -1886,7 +1886,11 @@
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-highlight.html",
-      "reason": "8 of 8 subtests fail; first: Cannot read properties of undefined (reading 'clear')"
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it."
+    },
+    {
+      "file": "dom/ranges/tentative/OpaqueRange-highlightsFromPoint.html",
+      "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. highlightsFromPoint() also needs range geometry, which native-dom doesn't compute."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-interactive-basic.html",
