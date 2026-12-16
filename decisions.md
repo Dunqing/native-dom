@@ -993,3 +993,8 @@ The user said, quoted: "Queue the isolate change". It follows the user's earlier
 
 ## 2026-12-16 ~03:15 UTC: t692 a2 open question (flaky VInfiniteCarousel)
 t692 a2 asks (monitor bfac1ff): record VInfiniteCarousel's timing tests ('runs the loop the other way when reversed', native-dom realm 1/15 runs; 'with motion > pauses in place and keeps its position...', Chromium) as flaky known failures (runInPlace) in monitor, or investigate a native-dom animation-timing bug first. Left open for the user; t692's worker not archived.
+
+## 2026-12-16 ~03:40 UTC: realmPool default, flaky carousel, realm-gc follow-up
+The user said, quoted: "yes, still default" (realmPool stays nativeDom()'s default pool in Node mode).
+The user said, quoted: "Record as flaky" (t692's open question): monitor 1ce48c6 records VInfiniteCarousel 'runs the loop the other way when reversed' as a known failure skipped in every browser mode, since browser-mode known failures lack runInPlace/doms; monitor informed. t692 a3 landed (results/t692-a3.json).
+The user said, quoted: "Queue the follow-up": added t697 (realm-gc follow-up to 86e5f474: back-off reset and stale comments), no dependencies, first in queue_order, started.
