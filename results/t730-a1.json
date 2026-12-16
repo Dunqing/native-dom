@@ -1,0 +1,100 @@
+{
+  "task": "t730",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t730 (531bfcf: research/realm-setup/FINDINGS.md, scripts, phase timings, CPU profiles, patches)",
+  "research_sha": "531bfcf",
+  "measured_at_main": "native-dom 1cef0d0 (local, release binding 19.1 MB, Linux x64 4 vCPU, Node 22.23.5; one comparison on Node 24.22.3), monitor-native-dom c5ab77a; CI figures from Benchmark run 49730904575 on 674dc5dcf (GitHub runner, Node 26.13.1). eba6ce61c's artifacts are gone.",
+  "gate": "Investigation only: no runtime, docs or harness change landed. The phase timings come from a local instrumented build (patches/t730-timing-instrumentation.diff, about 30 performance.now() marks per file, reverted). The harness fix was tested by reanalyzing kept profiles, not landed.",
+  "summary": "Own cost stays flat under realmPool mainly because monitor-native-dom double-counts realm setup. realmPool halves the environment part (CI: mui-material 11.3-12.5 to 5.0-5.6 s, Element Plus 10.4-10.7 to 3.9-4.2 s), and the profiled domCpuMs rises (mui 18.8-19.7 to 20.0-22.4 s, EP 10.2-10.6 to 13.5-15.6 s). The harness opens its setup window on setupBaseEnvironment/loadEnvironment samples. In vm pools, Vitest's runVmTests calls environment.setupVM after loadEnvironment, and a cached loadEnvironment takes about 0.12 ms of CPU per file, so the window never opens. setupVM's CPU (runtime factory, new Window, installWindowGlobals) then lands in domCpuMs while Vitest's environmentLoad already counts it. On local Element Plus, adding setupVM to the window's start frames moves realm domCpuMs from 14.56/12.97 s to 12.22/10.80 s, with forks unchanged at 13.11/13.16 s. Own cost then falls about 30% under realmPool (20.4 to 14.4 s) instead of staying flat. On a DOM-heavy fixture, realm DOM CPU outside setup equals forks'. CI's remaining 1-3 s domCpu excess on EP did not reproduce on Node 22. Per-file setup, as medians: native-dom setupVM takes 9.2-10.2 ms (fixture) and 13.2 ms (EP) on Node 22. Of that, the runtime factory is 4.6-6.3 ms, new Window 2.1-2.7, installWindowGlobals 0.9-1.2 and the vm context with prelude 0.6-0.7. Vitest's environmentLoad adds about 4-5 ms more on EP (19.2 ms mean), mostly waiting rather than CPU. The factory builds 418 interfaces with 7,898 prototype keys per realm, with no single hot spot. Compilation is not the cost: the script compiles once per worker and runInContext takes 0.08-0.27 ms. On Node 24.22.3 the factory is 1.6x slower than on 22.23.5 (7.9 against 5.0 ms). The 'happy-dom 2 ms' only holds in Vitest's vm pools, where happy-dom shares its classes (1.3 ms/file in the fixture). The benchmark runs happy-dom on forks at 220-230 ms/file of env on mui, so native-dom realm already has the lowest env of every side. DOM CPU is 77-80% of realm own cost on CI, so setup cuts alone can't reach the 4x target.",
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "harness bug (monitor-native-dom)",
+      "evidence": "src/realworld-own-cost.ts environmentSetupFunctions; vitest 5.1.2 dist/chunks/vm.DNr3Eju_.js:1223-1242; reanalysis of profiles/ep-prof-realm-1 and the -3 run with patches/monitor-own-cost-setupVM.diff",
+      "effect": "realm domCpuMs double-counts per-file setup: 2.2-2.3 s of 13.0-14.6 s on local Element Plus (about 13-14 ms/file)"
+    },
+    {
+      "id": "F2",
+      "kind": "breakdown",
+      "evidence": "data/ep-realm-phase-timings.log, data/timing-realm-*.log, profiles/fixture-profiles.tar.xz",
+      "effect": "setupVM 13.2 ms/file median on EP (Node 22): factory 6.3, Window 2.7, globals 1.2, context 0.7; teardown 0.7 (outside environmentLoad)"
+    },
+    {
+      "id": "F3",
+      "kind": "V8/Node version",
+      "evidence": "data/timing-realm-n22.log and n24.log (351 warm files each, sequential runs); prof-fine against prof-fine24",
+      "effect": "runtime factory 7.9 ms on Node 24.22.3 against 5.0 ms on 22.23.5; the slowdown is spread across the factory (defineStyleAttributes 2.8x)"
+    },
+    {
+      "id": "F4",
+      "kind": "Vitest",
+      "evidence": "vitest 5.1.2 init.dGO4K2C0.js:72-80; EP environmentLoad 19.2 ms mean against setupVM 14.9 ms mean, with 0.12 ms/file CPU under loadEnvironment",
+      "effect": "about 4-5 ms/file of environmentMs is Vitest waiting (likely the per-file rpc.resolve); inferred, not instrumented"
+    }
+  ],
+  "options": [
+    {
+      "id": 1,
+      "what": "monitor-native-dom: add setupVM to environmentSetupFunctions (one line) plus a harness.md sentence",
+      "gain": "realm domCpuMs falls by the double-counted setup: 2.2-2.3 s on local EP, likely 2.5-3 s each on CI mui/EP (unverified)",
+      "cost": "one line plus one doc sentence and a test",
+      "risk": "low; the dashboard's realm and vm-pool rows get a step in their trends"
+    },
+    {
+      "id": 2,
+      "what": "runtime: move worker-constant per-realm work into the realm-shared data (binding path, first-window interface-tag scan, installer descriptor prep); objects stay per realm",
+      "gain": "0.5-1 ms/file (5-8% of setupVM), 0.1-0.2 s per suite",
+      "cost": "small",
+      "risk": "low"
+    },
+    {
+      "id": 3,
+      "what": "realmPool: skip Vitest's per-file environment rpc.resolve (absolute environment path for the child), or upstream a per-worker cache",
+      "gain": "up to about 4 ms/file of environmentMs, 0.7-0.8 s per suite (unverified)",
+      "cost": "instrument loadEnvironment first",
+      "risk": "medium (environment identity, docblock handling)"
+    },
+    {
+      "id": 4,
+      "what": "investigate the factory slowdown on Node 24/26 (dictionary-mode prototype defineProperty, class definition), then choose per V8 version",
+      "gain": "up to about 3 ms/file on Node 24; unknown on 26",
+      "cost": "about half a day",
+      "risk": "none for the investigation"
+    },
+    {
+      "id": 5,
+      "what": "lazy install of accessors (t617, rejected before)",
+      "gain": "-3 ms/file, 0.5-0.6 s per suite once option 1 lands",
+      "cost": "medium",
+      "risk": "medium; not recommended"
+    },
+    {
+      "id": 6,
+      "what": "share prototypes across realms (happy-dom's vm-pool model)",
+      "gain": "6-8 ms/file",
+      "cost": "large",
+      "risk": "high: drops per-file isolation (realm-mode.md, 'Why a realm per file'); not recommended"
+    },
+    {
+      "id": 7,
+      "what": "V8 context snapshot or more code caching",
+      "gain": "none available",
+      "cost": "-",
+      "risk": "Node's vm can't make a context from a snapshot; the script already compiles once per worker"
+    }
+  ],
+  "question": "Option 1 makes realmPool's own cost show its saving (local Element Plus about -30% instead of flat). It changes monitor-native-dom's own-cost metric for the realm and vm-pool rows. Should it land in monitor-native-dom? Should options 2, 3 and 4 be queued as tasks?",
+  "known_gaps": [
+    "CI's remaining 1-3 s realm domCpu excess on EP was not reproduced (local Node 22); Node 26 was not available locally",
+    "option 3's 4 ms is inferred from the environmentLoad-setupVM gap, not instrumented",
+    "Node 22 and 24 runs were sequential, not interleaved"
+  ],
+  "gotchas": [
+    "The harness swallows worker stderr: write instrumentation to a file (T730_FILE) instead",
+    "A fixture that links @native-dom/vitest from the workspace gets empty URLs for setupVM and loadRealmRuntime frames (Vite's module runner evaluates it), so harness frame matching needs a packed install",
+    "realmPool's harness side uses its own install copy (suites/realm-<suite>), so reanalyzing its profiles needs that copy's library dirs",
+    "vitest-environment-native-dom needs its own build (dist) before a fixture can use environment: 'native-dom'"
+  ]
+}
