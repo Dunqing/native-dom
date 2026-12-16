@@ -261,3 +261,35 @@ it("supports common event constructors", () => {
   expect(transition.pseudoElement).toBe("::after");
   expect(calls).toEqual(["keydown:true"]);
 });
+
+it("accepts only a window or a MessagePort as a MessageEvent's source (Chromium)", () => {
+  const window = new Window() as any;
+  const { port1 } = new MessageChannel();
+  const thrown = (create: () => unknown): string | null => {
+    try {
+      create();
+      return null;
+    } catch (error) {
+      return (error as Error).constructor.name;
+    }
+  };
+  expect([
+    thrown(() => new window.MessageEvent("message", { source: {} })),
+    thrown(() => new window.MessageEvent("message", { source: window.document.body })),
+    thrown(() => new window.MessageEvent("message", { ports: [{}] })),
+    thrown(() => new window.MessageEvent("message", { ports: null })),
+    thrown(() => new window.MessageEvent("x").initMessageEvent("m", false, false, null, "", "", {}))
+  ]).toEqual(["TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]);
+  // A failed initMessageEvent() leaves the event as it was.
+  const initialized = new window.MessageEvent("x", { data: 1 });
+  expect(thrown(() => initialized.initMessageEvent("m", true, false, 2, "", "", null, [{}]))).toBe(
+    "TypeError"
+  );
+  expect([initialized.type, initialized.bubbles, initialized.data]).toEqual(["x", false, 1]);
+  const withPort = new window.MessageEvent("message", { source: port1, ports: [port1] });
+  expect([withPort.source, withPort.ports]).toEqual([port1, [port1]]);
+  expect(new window.MessageEvent("message", { source: undefined }).source).toBeNull();
+  expect(new window.MessageEvent("message", { source: window }).source).toBe(window);
+  port1.close();
+  window.close();
+});

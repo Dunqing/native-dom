@@ -14,7 +14,7 @@ import type {
   StorageEventInit,
   TransitionEventInit
 } from "./event-init.js";
-import { Event, requireArgument } from "./event.js";
+import { Event, isWindowLike, requireArgument } from "./event.js";
 
 export class CustomEvent<T = unknown> extends Event {
   #detail: T | null;
@@ -281,6 +281,50 @@ export class PopStateEvent extends Event {
   }
 }
 
+function constructMessageEventError(member: string, type: string): string {
+  return `Failed to construct 'MessageEvent': Failed to read the '${member}' property from 'MessageEventInit': Failed to convert value to '${type}'.`;
+}
+
+/**
+ * MessageEventInit's `source`, a `(WindowProxy or MessagePort or ServiceWorker)?`: null for
+ * undefined or null, else a window or a MessagePort (this runtime has no ServiceWorker).
+ * Chromium 158 throws a TypeError for any other object, a Proxy of a window included.
+ */
+function messageSource(value: unknown, message: string): Window | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (isWindowLike(value) || isMessagePort(value)) {
+    return value as Window;
+  }
+  throw new TypeError(message);
+}
+
+/** MessageEventInit's `ports`, a `sequence<MessagePort>`. */
+function messagePorts(value: unknown, message: string): unknown[] {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    typeof (value as { [Symbol.iterator]?: unknown })[Symbol.iterator] !== "function"
+  ) {
+    throw new TypeError(message);
+  }
+  const ports = [...(value as Iterable<unknown>)];
+  for (const port of ports) {
+    if (!isMessagePort(port)) {
+      throw new TypeError(message);
+    }
+  }
+  return ports;
+}
+
+// The host's MessagePort, the one MessageChannel creates (host-globals.ts).
+const hostMessagePort = (globalThis as { MessagePort?: Function }).MessagePort;
+
+function isMessagePort(value: unknown): boolean {
+  return hostMessagePort !== undefined && value instanceof hostMessagePort;
+}
+
 export class MessageEvent<T = unknown> extends Event {
   #data: T | null;
   #lastEventId: string;
@@ -294,11 +338,20 @@ export class MessageEvent<T = unknown> extends Event {
     this.#data = Object.prototype.hasOwnProperty.call(options, "data")
       ? (options as { data: T }).data
       : null;
-    this.#origin = String(options.origin ?? "");
+    // Web IDL reads the members in lexicographic order.
     this.#lastEventId = String(options.lastEventId ?? "");
-    this.#source = options.source ?? null;
+    this.#origin = String(options.origin ?? "");
+    const ports = options.ports;
     // A frozen array, the same object on every read, as in Chromium.
-    this.#ports = Object.freeze(options.ports ? [...options.ports] : []);
+    this.#ports = Object.freeze(
+      ports === undefined
+        ? []
+        : messagePorts(ports, constructMessageEventError("ports", "MessagePort"))
+    );
+    this.#source = messageSource(
+      options.source,
+      constructMessageEventError("source", "EventTarget")
+    );
   }
 
   get data(): T | null {
@@ -331,12 +384,23 @@ export class MessageEvent<T = unknown> extends Event {
     source: Window | null = null,
     ports: readonly unknown[] = []
   ): void {
+    // Web IDL converts every argument before the method runs: a bad one changes nothing.
+    const convertedOrigin = String(origin);
+    const convertedLastEventId = String(lastEventId);
+    const convertedSource = messageSource(
+      source,
+      "Failed to execute 'initMessageEvent' on 'MessageEvent': parameter 7 is not of type 'EventTarget'."
+    );
+    const convertedPorts = messagePorts(
+      ports,
+      "Failed to execute 'initMessageEvent' on 'MessageEvent': parameter 8 is not of type 'MessagePort'."
+    );
     this.initEvent(type, bubbles, cancelable);
     this.#data = data;
-    this.#origin = String(origin);
-    this.#lastEventId = String(lastEventId);
-    this.#source = source;
-    this.#ports = Object.freeze([...ports]);
+    this.#origin = convertedOrigin;
+    this.#lastEventId = convertedLastEventId;
+    this.#source = convertedSource;
+    this.#ports = Object.freeze(convertedPorts);
   }
 
   /** The sender's user activation: none for a message sent here. */
