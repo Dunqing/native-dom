@@ -241,6 +241,7 @@ import {
   ScreenDetailed,
   ScreenDetails,
   ScreenOrientation,
+  inheritsCreatorOrigin,
   setClipboardEntries,
   Storage,
   URL
@@ -595,7 +596,7 @@ export class Window extends EventTarget {
   readonly opener: Window | null = null;
   /** The iframe showing this window, for a frame an iframe made; null for a top-level one. */
   _frameOwner: HTMLIFrameElement | null = null;
-  /** Whether this frame's about:blank or about:srcdoc document has its parent's origin. */
+  /** Whether this frame's about:blank, about:srcdoc or blob: document has its parent's origin. */
   _inheritsOrigin = false;
   name = "";
   readonly history: History;
@@ -2027,7 +2028,18 @@ export class Window extends EventTarget {
     if (owner === null) return false;
     if (!owner.isConnected || !owner._showsFrameDocument(this.#document)) return true;
     const parent = frameParent(owner);
-    return parent === null || parent._isDetached();
+    // A frame in a closed window is gone too: Chromium 158's History then throws.
+    return parent === null || parent.closed || parent._isDetached();
+  }
+
+  /** Whether the document is its frame's initial about:blank one (Location and History). */
+  _hasInitialAboutBlank(): boolean {
+    return this.#document._isInitialAboutBlank();
+  }
+
+  /** Location's navigation to another document ends it. */
+  _endInitialAboutBlank(): void {
+    this.#document._endInitialAboutBlank();
   }
 
   /** The origins of the windows this frame is nested in, innermost first (ancestorOrigins). */
@@ -2050,7 +2062,7 @@ export class Window extends EventTarget {
   get frameElement(): HTMLIFrameElement | null {
     const owner = this._frameOwner;
     if (owner === null || this._isDetached()) return null;
-    if (this._inheritsOrigin && isAboutUrl(this)) return owner;
+    if (this._inheritsOrigin && hasCreatorOrigin(this)) return owner;
     const origin = this.origin;
     return origin === "null" || origin !== frameParent(owner)?.origin ? null : owner;
   }
@@ -2428,8 +2440,8 @@ const windowStatus = new WeakMap<Window, string>();
  * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
  * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
  */
-function isAboutUrl(window: Window): boolean {
-  return locationHref(window.location).startsWith("about:");
+function hasCreatorOrigin(window: Window): boolean {
+  return inheritsCreatorOrigin(locationHref(window.location));
 }
 
 /** The window whose document holds `owner`, or null for a document without one. */
@@ -2489,11 +2501,11 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
     configurable: true,
     enumerable: true,
     get(this: Window) {
-      // An about:blank or about:srcdoc frame's document has its parent's origin (HTML,
-      // "determining the origin"), while its URL's origin, location.origin, is opaque.
+      // An about:blank, about:srcdoc or host blob: frame's document has its parent's origin
+      // (inheritsCreatorOrigin), while its URL's origin, location.origin, is opaque.
       // native-dom keeps the parent's document when its URL changes, so this reads the
       // parent's origin now, as ancestorOrigins does.
-      if (this._inheritsOrigin && isAboutUrl(this)) {
+      if (this._inheritsOrigin && hasCreatorOrigin(this)) {
         const parent = frameParent(this._frameOwner!);
         if (parent !== null) return parent.origin;
       }

@@ -3377,11 +3377,6 @@
       "reason": "3 of 4 subtests: pushState has no rate limit. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },
     {
-      "file": "html/browsers/history/the-history-interface/history_pushstate_url_rewriting.html",
-      "subtest": "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)?newsearch should not work",
-      "reason": "URL.createObjectURL returns Node's blob:nodedata: URLs, whose origin is opaque, so the blob: frame's document has an opaque origin, which Chromium lets change its query. Chromium's blob: URL carries the page's origin (blob:http://...), and pushState throws SecurityError."
-    },
-    {
       "file": "html/browsers/history/the-history-interface/history_replacestate_too_many_calls.optional.html",
       "reason": "replaceState has no rate limit, so it never stops changing the URL. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },

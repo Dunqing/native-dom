@@ -148,7 +148,7 @@ import {
   recordWrapperCreated,
   runtimeStats
 } from "../stats.js";
-import { type Location, locationHref, URL } from "../platform/platform.js";
+import { inheritsCreatorOrigin, type Location, locationHref, URL } from "../platform/platform.js";
 import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
 import { titleTextContent } from "../title-text.js";
@@ -539,6 +539,7 @@ export class Document extends Node {
   #openedForWriting = false;
   #currentScript: HTMLScriptElement | null = null;
   #readyState: "interactive" | "complete" = "interactive";
+  #initialAboutBlank = false;
   #contentType = "text/html";
 
   /**
@@ -800,12 +801,12 @@ export class Document extends Node {
   }
 
   /**
-   * The host of the document's origin. An about:blank or about:srcdoc frame that has its
-   * parent's origin has the parent document's domain, relaxed or not.
+   * The host of the document's origin. An about:blank, about:srcdoc or blob: frame that has
+   * its parent's origin has the parent document's domain, relaxed or not.
    */
   #urlHost(): string {
     const url = this.URL;
-    if (url.startsWith("about:") && this._urlOverride === null && this.defaultView !== null) {
+    if (inheritsCreatorOrigin(url) && this._urlOverride === null && this.defaultView !== null) {
       const window = this._associatedWindow;
       const owner = window._inheritsOrigin ? window._frameOwner : null;
       return owner === null ? "" : owner.ownerDocument!.domain;
@@ -2087,6 +2088,8 @@ export class Document extends Node {
    * would (mutation records, ranges). The removed nodes keep their wrappers and ids.
    */
   #openForWriting(): void {
+    // document.open() ends the initial about:blank state (HTML, "document open steps").
+    this.#initialAboutBlank = false;
     const destroy = Symbol.for("destroy");
     type Erasable = { [destroy]?: () => void };
     for (const chunk of this.#wrappers) {
@@ -2451,6 +2454,20 @@ export class Document extends Node {
    */
   _completeInitialAboutBlank(): void {
     this.#readyState = "complete";
+    this.#initialAboutBlank = true;
+  }
+
+  /** Whether this is an iframe's initial about:blank document (`_completeInitialAboutBlank`). */
+  _isInitialAboutBlank(): boolean {
+    return this.#initialAboutBlank;
+  }
+
+  /**
+   * Ends the initial about:blank state when script navigates the window to another
+   * document, which native-dom shows by changing this document's URL (Location).
+   */
+  _endInitialAboutBlank(): void {
+    this.#initialAboutBlank = false;
   }
 
   /**

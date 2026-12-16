@@ -8,6 +8,8 @@ import {
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
 import { constructFrameWindow, Window } from "../window/window.js";
+import { inheritsCreatorOrigin } from "../platform/platform.js";
+import { asciiLowercase } from "../element-names.js";
 import { removeNode } from "../dom/node.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
@@ -201,7 +203,9 @@ export class HTMLIFrameElement extends HTMLElement {
 
   set src(value: string) {
     setAttributeOf(this, "src", String(value));
-    this.#contentWindow = null;
+    // srcdoc wins over src, so the frame stays at about:srcdoc (HTML, "process the iframe
+    // attributes").
+    if (!hasAttributeOf(this, "srcdoc")) this.#contentWindow = null;
   }
 
   get sandbox(): DOMTokenList {
@@ -245,13 +249,19 @@ export class HTMLIFrameElement extends HTMLElement {
       return null;
     }
     if (!this.#contentWindow) {
-      // A missing or empty src navigates to about:blank, not to the base URL `src` reflects.
+      // A srcdoc attribute wins over src, even an empty one, as in Chromium 158. A missing or
+      // empty src navigates to about:blank, not to the base URL `src` reflects.
+      const url = hasAttributeOf(this, "srcdoc")
+        ? "about:srcdoc"
+        : getAttributeOf(this, "src")
+          ? this.src
+          : "about:blank";
       const parent = this[NODE_DOCUMENT]._associatedWindow;
       // A frame loads the style sheets the dev server serves, as the page around it does,
       // including those its srcdoc markup links.
       const frame = constructFrameWindow(
         parent?._servedFile ?? null,
-        () => new Window(this.srcdoc || "", getAttributeOf(this, "src") ? this.src : "about:blank")
+        () => new Window(this.srcdoc, url)
       );
       // A frame's documents lay out like its parent's.
       frame._nativeLayout = parent?._nativeLayout ?? false;
@@ -345,16 +355,16 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   /**
-   * Makes `frame` this iframe's window. A frame that starts at about:blank or about:srcdoc
-   * has the parent document's origin, unless the sandbox attribute leaves out
+   * Makes `frame` this iframe's window. A frame that starts at about:blank, about:srcdoc or
+   * a host blob: URL has the parent document's origin, unless the sandbox attribute leaves out
    * allow-same-origin.
    */
   #adoptFrame(frame: Window): void {
     frameOwners.set(frame.document, this);
     frame._frameOwner = this;
     frame._inheritsOrigin =
-      frame.location.href.startsWith("about:") &&
-      (!hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin"));
+      inheritsCreatorOrigin(frame.location.href) &&
+      allowsSameOrigin(getAttributeOf(this, "sandbox"));
     this.#contentWindow = frame;
   }
 
@@ -405,6 +415,19 @@ export class HTMLIFrameElement extends HTMLElement {
 }
 
 defineEventHandlerAttributes(HTMLIFrameElement.prototype, ["error", "load"]);
+
+/**
+ * Whether a sandbox attribute value (null for none) keeps the frame's origin: its tokens
+ * match ASCII case-insensitively (HTML, "parse a sandboxing directive"), unlike
+ * DOMTokenList's contains().
+ */
+function allowsSameOrigin(sandbox: string | null): boolean {
+  if (sandbox === null) return true;
+  for (const token of sandbox.split(/[\t\n\f\r ]+/)) {
+    if (asciiLowercase(token) === "allow-same-origin") return true;
+  }
+  return false;
+}
 
 export class HTMLImageElement extends HTMLElement {
   get alt(): string {
