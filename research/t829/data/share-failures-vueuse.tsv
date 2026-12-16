@@ -1,0 +1,103 @@
+3	 packages/core/computedInject/index.browser.test.ts > computedInject > should be computedRef
+3	 packages/core/computedInject/index.browser.test.ts > computedInject > should pass oldValue to computed getter
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > attrs
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > hyphen props
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > nested
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > props
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > should work
+3	 packages/core/createReusableTemplate/index.browser.test.ts > createReusableTemplate > slots
+3	 packages/core/createTemplatePromise/index.browser.test.ts > createTemplatePromise > should work
+3	 packages/core/onClickOutside/index.browser.test.ts > onClickOutside > allow the value of target to be a getter
+3	 packages/core/onClickOutside/index.browser.test.ts > onClickOutside > should detect iframe inside nested shadow DOM with detectIframe option
+3	 packages/core/onClickOutside/index.browser.test.ts > onClickOutside > should detect iframe inside shadow DOM with detectIframe option
+3	 packages/core/onClickOutside/index.browser.test.ts > onClickOutside > should work with ignored element
+3	 packages/core/unrefElement/index.browser.test.ts > unrefElement > return a placeholder DOM node (an empty text node) if it is a Vue instance empty text node if it is a Vue instance with multiple root elements
+3	 packages/core/unrefElement/index.browser.test.ts > unrefElement > return a text node if it is a Vue instance with only text
+3	 packages/core/unrefElement/index.browser.test.ts > unrefElement > return the element if it is an element ref
+3	 packages/core/unrefElement/index.browser.test.ts > unrefElement > return the root element if it is a Vue instance
+3	 packages/core/useAnimate/index.browser.test.ts > useAnimate > browser should support useAnimate
+3	 packages/core/useAnimate/index.browser.test.ts > useAnimate > should apply the persist and playbackRate options
+3	 packages/core/useAnimate/index.browser.test.ts > useAnimate > should be running
+3	 packages/core/useAnimate/index.browser.test.ts > useAnimate > should not automatically start the animation when shown if `immediate` is false
+3	 packages/core/useAnimate/index.browser.test.ts > useAnimate > should support keyframes refs
+3	 packages/core/useBluetooth/index.browser.test.ts > useBluetooth > should not accumulate gattserverdisconnected listeners across device changes
+3	 packages/core/useBluetooth/index.browser.test.ts > useBluetooth > should update server and connection state after connecting
+3	 packages/core/useCssSupports/index.browser.test.ts > useCssSupports > should correctly support existing features
+3	 packages/core/useCssSupports/index.browser.test.ts > useCssSupports > should not treat conditionText as prop when options is set and value is undefined
+3	 packages/core/useCssSupports/index.browser.test.ts > useCssSupports > should reactively update if condition, prop or value changes
+3	 packages/core/useCssSupports/index.browser.test.ts > useCssSupports > should use prop + value instead of condition if value is explicitly undefined
+3	 packages/core/useCurrentElement/index.browser.test.ts > useCurrentElement > should return the root element from the current component
+3	 packages/core/useCurrentElement/index.browser.test.ts > useCurrentElement > should return the root element from the passed component
+3	 packages/core/useDark/index.browser.test.ts > useDark > component
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > autoScroll > should NOT auto-scroll when dragging outside the margin
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > autoScroll > should auto-scroll both axes when dragging in the bottom-right corner
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > autoScroll > should auto-scroll horizontally when dragging near right edge
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > autoScroll > should auto-scroll vertically when dragging near bottom edge
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > autoScroll > should respect custom scroll speed configuration
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > core functionality > should handle component integration
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > drag behavior > should disabled dragging behaviour
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > drag behavior > should respect axis constraints during drag operations
+3	 packages/core/useDraggable/index.browser.test.ts > useDraggable > drag behavior > should support dragging behavior to the correct position
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should have reactive values
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should not reset values to 0 if el is unmounted with options.reset set to false
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should not update immediate with options.immediate set to false
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should reset values to 0 if el is unmounted
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should respect padding and margin
+3	 packages/core/useElementBounding/index.browser.test.ts > useElementBounding > should return width and height of element
+3	 packages/core/useElementOverflow/index.browser.test.ts > useElementOverflow > should ignore svg elements on mounted
+3	 packages/core/useElementOverflow/index.browser.test.ts > useElementOverflow > should update and call onUpdated from mutation observer
+3	 packages/core/useElementOverflow/index.browser.test.ts > useElementOverflow > should update and call onUpdated from resize observer
+3	 packages/core/useElementOverflow/index.browser.test.ts > useElementOverflow > should work with component
+3	 packages/core/useElementSize/directive.browser.test.ts > vElementSize > should call the handler once with border-box dimensions
+3	 packages/core/useElementSize/directive.browser.test.ts > vElementSize > should call the handler once with content-box dimensions
+3	 packages/core/useElementSize/index.browser.test.ts > useElementSize > should keep the size measured on mount when the template ref is set
+3	 packages/core/useElementSize/index.browser.test.ts > useElementSize > should not report a negative size for a hidden element with padding
+3	 packages/core/useEventBus/index.browser.test.ts > useEventBus > setup unmount off
+3	 packages/core/useInfiniteScroll/index.browser.test.ts > useInfiniteScroll > basic usage
+3	 packages/core/useInfiniteScroll/index.browser.test.ts > useInfiniteScroll > should not call loadMore when canLoadMore returns false
+3	 packages/core/useMouse/demo.browser.test.ts > useMouse Demo > should render
+3	 packages/core/useNow/index.browser.test.ts > useNow > should work with component
+3	 packages/core/useParentElement/index.browser.test.ts > useParentElement > should accept ref
+3	 packages/core/useParentElement/index.browser.test.ts > useParentElement > should work without ref
+3	 packages/core/usePointerLock/demo.browser.test.ts > usePointerLock Demo > should not throw error when click or hover
+3	 packages/core/usePointerLock/demo.browser.test.ts > usePointerLock Demo > should render
+3	 packages/core/useResizeObserver/directive.browser.test.ts > vResizeObserver > given no options > should be defined
+3	 packages/core/useResizeObserver/directive.browser.test.ts > vResizeObserver > given options > should be defined
+3	 packages/core/useSSRWidth/index.browser.test.ts > useSSRWidth > should provide the set value through provide
+3	 packages/core/useSSRWidth/index.browser.test.ts > useSSRWidth > should provide the set value through provide locally
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should add script tag
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should re-use the same src for multiple loads
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should remove script tag on unload call
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should remove script tag on unload call after multiple loads
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should remove script tag on unmount
+3	 packages/core/useScriptTag/index.browser.test.ts > useScriptTag > should support custom attributes
+3	 packages/core/useScroll/directive.browser.test.ts > vScroll > given no options > should be defined
+3	 packages/core/useScroll/directive.browser.test.ts > vScroll > given no options > should clear directive when component is unmounted
+3	 packages/core/useScroll/directive.browser.test.ts > vScroll > given options > should be defined
+3	 packages/core/useScroll/directive.browser.test.ts > vScroll > given options > should clear directive when component is unmounted
+3	 packages/core/useScroll/index.browser.test.ts > useScroll > observe DOM mutations when observe is enabled > should detect boundary changes when child element is added or removed
+3	 packages/core/useScroll/index.browser.test.ts > useScroll > observe DOM mutations when observe is enabled > should detect boundary changes when child element size is modified
+3	 packages/core/useScroll/index.browser.test.ts > useScroll > should correctly detect leftArrived and rightArrived states when reaching the X-axis boundaries
+3	 packages/core/useScroll/index.browser.test.ts > useScroll > should correctly detect topArrived and bottomArrived states when reaching the Y-axis boundaries
+3	 packages/core/useScrollLock/directive.browser.test.ts > vScrollLock > should be defined
+3	 packages/core/useScrollLock/index.browser.test.ts > useScrollLock > automatically unlocks on component unmount
+3	 packages/core/useTemplateRefsList/index.browser.test.ts > useTemplateRefsList > call child component methods
+3	 packages/core/useTemplateRefsList/index.browser.test.ts > useTemplateRefsList > ref all 3 divs
+3	 packages/core/useTemplateRefsList/index.browser.test.ts > useTemplateRefsList > v-for source update
+3	 packages/core/useTitle/index.browser.test.ts > useTitle > options params > restoreOnUnmount > should be new value if restoreOnUnmount is false
+3	 packages/core/useTitle/index.browser.test.ts > useTitle > options params > restoreOnUnmount > should be restored if restoreOnUnmount has return value
+3	 packages/core/useTitle/index.browser.test.ts > useTitle > options params > restoreOnUnmount > should be restored if title not modified and restoreOnUnmount return null
+3	 packages/core/useWakeLock/index.browser.test.ts > useWakeLock Browser > should automatically release wake lock when component unmounts
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > accepts component refs
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > option > should get option in sortable
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > option > should set option in sortable
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > should accept selectors as el
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > should initialize Sortable
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > start > can recreate sortable after being stopped
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > stop > should destroy instance
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > string selector regression > attaches Sortable when start() is called after the target appears
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > string selector regression > attaches Sortable when stop()+start() is called after the target appears
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > string selector regression > re-queries the DOM on every start() when the target is replaced
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > watchElement > should NOT auto-reinitialize when element changes with watchElement: false
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > watchElement > should auto-reinitialize when element changes with watchElement: true
+3	 packages/integrations/useSortable/index.browser.test.ts > useSortable > watchElement > should work with conditional rendering using watchElement: true

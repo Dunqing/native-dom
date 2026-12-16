@@ -1,0 +1,156 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19298200,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "daf4918fb1cd5a845e37fdf987e34e2040651b1a",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "vueuse": {
+      "dir": "vueuse-browser",
+      "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "vueuse": {
+      "excludedFiles": 2,
+      "nativeDom": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "vueuse",
+      "mode": "native-dom",
+      "pool": "realm",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 6818.090144,
+      "peakPssMB": 634.5,
+      "peakProcessPssMB": 191.6,
+      "anonHugePagesAtPeakPssMB": 42,
+      "pssSamples": 14,
+      "tests": {
+        "passed": 741,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 7,
+        "total": 749
+      },
+      "failedTests": [],
+      "workload": {
+        "digest": "76abcda88596388389713e2d176c8a34c5cf3369912894cc1bc6d10c03810299",
+        "count": 749,
+        "pools": [
+          "native-dom-vm-forks"
+        ],
+        "domPools": [
+          "native-dom-vm-forks"
+        ],
+        "domIsolate": [
+          false
+        ],
+        "files": {
+          "packages/core/computedAsync/index.browser.test.ts": "8a5df7cc7b0e",
+          "packages/core/computedInject/index.browser.test.ts": "7d96c8491a0b",
+          "packages/core/createReusableTemplate/index.browser.test.ts": "307e31084c19",
+          "packages/core/createTemplatePromise/index.browser.test.ts": "ca6d39795b82",
+          "packages/core/createUnrefFn/index.browser.test.ts": "a60865ccc050",
+          "packages/core/onClickOutside/index.browser.test.ts": "c4a2a4e3418f",
+          "packages/core/onElementRemoval/index.browser.test.ts": "f028e1e2e5bf",
+          "packages/core/onKeyStroke/index.browser.test.ts": "fcf094b67f61",
+          "packages/core/onStartTyping/index.browser.test.ts": "d95ef2872698",
+          "packages/core/unrefElement/index.browser.test.ts": "cf4d2bff56b1",
+          "packages/core/useActiveElement/index.browser.test.ts": "a52cfb3d03c7",
+          "packages/core/useAnimate/index.browser.test.ts": "e1beb46b8e22",
+          "packages/core/useAsyncQueue/index.browser.test.ts": "3570ec545658",
+          "packages/core/useBase64/index.browser.test.ts": "0ea9b9bae22c",
+          "packages/core/useBattery/index.browser.test.ts": "d329b8179d3a",
+          "packages/core/useBluetooth/index.browser.test.ts": "21def1d7cdd4",
+          "packages/core/useBreakpoints/index.browser.test.ts": "c8337db48ef2",
+          "packages/core/useCached/index.browser.test.ts": "b0e939f7e73e",
+          "packages/core/useClipboard/index.browser.test.ts": "1e9c0762b7a0",
+          "packages/core/useCloned/index.browser.test.ts": "0588f6546601",
+          "packages/core/useColorMode/index.browser.test.ts": "1538a9d1611c",
+          "packages/core/useConfirmDialog/index.browser.test.ts": "e086e5ab3a11",
+          "packages/core/useCountdown/index.browser.test.ts": "367974df6953",
+          "packages/core/useCssSupports/index.browser.test.ts": "b0e5357073db",
+          "packages/core/useCurrentElement/index.browser.test.ts": "27a273ee0c1e",
+          "packages/core/useCycleList/index.browser.test.ts": "c17c53d13340",
+          "packages/core/useDark/index.browser.test.ts": "7710ac02a154",
+          "packages/core/useDebouncedRefHistory/index.browser.test.ts": "af8abf8ca32e",
+          "packages/core/useDraggable/index.browser.test.ts": "272ecf933e69",
+          "packages/core/useElementBounding/index.browser.test.ts": "c125a0b97acd",
+          "packages/core/useElementOverflow/index.browser.test.ts": "b5ec24101759",
+          "packages/core/useElementSize/directive.browser.test.ts": "477aaebecde1",
+          "packages/core/useElementSize/index.browser.test.ts": "4eef23461612",
+          "packages/core/useElementVisibility/index.browser.test.ts": "9d2a2908992d",
+          "packages/core/useEventBus/index.browser.test.ts": "9aad7968ce8f",
+          "packages/core/useEventListener/index.browser.test.ts": "827291e31dbc",
+          "packages/core/useEventSource/index.browser.test.ts": "831da639b050",
+          "packages/core/useFavicon/index.browser.test.ts": "a1c565a4a0aa",
+          "packages/core/useFileDialog/index.browser.test.ts": "c5505b1bf0c1",
+          "packages/core/useFocus/index.browser.test.ts": "48ce3df985ee",
+          "packages/core/useGamepad/index.browser.test.ts": "74de0a732715",
+          "packages/core/useIdle/index.browser.test.ts": "d034cc231988",
+          "packages/core/useInfiniteScroll/index.browser.test.ts": "ccf92954004a",
+          "packages/core/useIntersectionObserver/index.browser.test.ts": "5d0cc70872a3",
+          "packages/core/useLiveAnnouncer/index.browser.test.ts": "20f4ed574b08",
+          "packages/core/useMagicKeys/index.browser.test.ts": "bd9c266e61af",
+          "packages/core/useManualRefHistory/index.browser.test.ts": "105953cf804d",
+          "packages/core/useMediaQuery/index.browser.test.ts": "e7e54bc74ab0",
+          "packages/core/useMemoize/index.browser.test.ts": "e158d7ebd528",
+          "packages/core/useMouse/demo.browser.test.ts": "dea9c248b845",
+          "packages/core/useMouseInElement/index.browser.test.ts": "7ed24934d656",
+          "packages/core/useMousePressed/index.browser.test.ts": "c7b10c92a366",
+          "packages/core/useMutationObserver/index.browser.test.ts": "685b7b4385ca",
+          "packages/core/useNavigatorLanguage/index.browser.test.ts": "1a16e6b626b9",
+          "packages/core/useNow/index.browser.test.ts": "b4a8eacfc746",
+          "packages/core/useOffsetPagination/index.browser.test.ts": "5d27d959a2f1",
+          "packages/core/useParentElement/index.browser.test.ts": "c285769ab854",
+          "packages/core/usePointerLock/demo.browser.test.ts": "7686194682fb",
+          "packages/core/usePointerSwipe/index.browser.test.ts": "c020f164eeea",
+          "packages/core/usePrevious/index.browser.test.ts": "76cbfe1a9820",
+          "packages/core/useRafFn/index.browser.test.ts": "bf6a6bf2f410",
+          "packages/core/useRefHistory/index.browser.test.ts": "c337d7fddce6",
+          "packages/core/useResizeObserver/directive.browser.test.ts": "3b5b10e0939f",
+          "packages/core/useResizeObserver/index.browser.test.ts": "f7820de73b47",
+          "packages/core/useSSRWidth/index.browser.test.ts": "790bb2c32dd8",
+          "packages/core/useScriptTag/index.browser.test.ts": "839175e9f3cb",
+          "packages/core/useScroll/directive.browser.test.ts": "d610ce551d3d",
+          "packages/core/useScroll/index.browser.test.ts": "93cbad16f551",
+          "packages/core/useScrollLock/directive.browser.test.ts": "662de1638796",
+          "packages/core/useScrollLock/index.browser.test.ts": "1fd446c0fa34",
+          "packages/core/useSorted/index.browser.test.ts": "82d6e4def528",
+          "packages/core/useSpeechRecognition/index.browser.test.ts": "a6a731fa5feb",
+          "packages/core/useStepper/index.browser.test.ts": "a3fb91680481",
+          "packages/core/useStorage/index.browser.test.ts": "8dd697980fe2",
+          "packages/core/useStorageAsync/index.browser.test.ts": "34fd296ba055",
+          "packages/core/useTemplateRefsList/index.browser.test.ts": "f3156a262bd5",
+          "packages/core/useTextSelection/index.browser.test.ts": "698c9658686d",
+          "packages/core/useThrottledRefHistory/index.browser.test.ts": "33697185ce19",
+          "packages/core/useTimeAgo/index.browser.test.ts": "615f23bdd352",
+          "packages/core/useTimeAgoIntl/index.browser.test.ts": "61c44bc09a23",
+          "packages/core/useTimeoutPoll/index.browser.test.ts": "d51bc3d6ee2a",
+          "packages/core/useTimestamp/index.browser.test.ts": "784a133f4d6e",
+          "packages/core/useTitle/index.browser.test.ts": "83645ec59c19",
+          "packages/core/useTransition/index.browser.test.ts": "9744a64cdbcb",
+          "packages/core/useVModel/index.browser.test.ts": "1410d1159e26",
+          "packages/core/useVModels/index.browser.test.ts": "cc6f91ed014c",
+          "packages/core/useWakeLock/index.browser.test.ts": "8b61ffd3a7f9",
+          "packages/core/useWindowScroll/index.browser.test.ts": "86c8a54910a4",
+          "packages/core/useWindowSize/index.browser.test.ts": "1471fcf0e0f1",
+          "packages/integrations/useSortable/index.browser.test.ts": "187bd9407dea"
+        }
+      },
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/vueuse-native-dom-realm-1.log"
+    }
+  ]
+}

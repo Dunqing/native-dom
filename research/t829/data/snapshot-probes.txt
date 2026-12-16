@@ -1,0 +1,17 @@
+# P3(b) probes, Node v22.23.5, 2026-12-16
+## snap-addon
+require(addon) at build time failed: MODULE_NOT_FOUND Cannot find module '/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node'. 
+## snap-process-dlopen
+dlopen ok at build time, exports 18
+global handle not serialized: 0x56e06ce29f9: [JS_EXTERNAL_OBJECT_TYPE] in OldSpace
+ - map: 0x2b5a94881141 <Map[32](HOLEY_ELEMENTS)> [FastProperties]
+ - prototype: 0x36a4b3540099 <null>
+## snap-vm
+(node:23065) Warning: It's not yet fully verified whether built-in module "node:vm" works in user snapshot builder scripts.
+It may still work in some cases, but in other cases certain run-time states may be out-of-sync after snapshot deserialization.
+To request support for the module, use the Node.js issue tracker: https://github.com/nodejs/node/issues
+(Use `node --trace-warnings ...` to show where the warning was created)
+vm context created at build time
+
+  #  /opt/devtools/node-system/bin/node[23065]: EnvSerializeInfo node::Environment::Serialize(SnapshotCreator *) at ../src/env.cc:1965
+  #  Assertion failed: (contexts_.size()) == (1)

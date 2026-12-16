@@ -1,0 +1,94 @@
+{
+ "totalMs": 16055,
+ "busyMs": 11084,
+ "categories": {
+  "idle": {
+   "ms": 4971,
+   "pctBusy": null
+  },
+  "gc": {
+   "ms": 1807,
+   "pctBusy": 16.3
+  },
+  "vitest runner/rpc other": {
+   "ms": 1660,
+   "pctBusy": 15
+  },
+  "setupVM (environment)": {
+   "ms": 1377,
+   "pctBusy": 12.4
+  },
+  "native-dom (test time)": {
+   "ms": 1097,
+   "pctBusy": 9.9
+  },
+  "eval vitest runtime": {
+   "ms": 1020,
+   "pctBusy": 9.2
+  },
+  "test runner (vitest)": {
+   "ms": 933,
+   "pctBusy": 8.4
+  },
+  "loader: compile/link": {
+   "ms": 707,
+   "pctBusy": 6.4
+  },
+  "project/test code (test time)": {
+   "ms": 645,
+   "pctBusy": 5.8
+  },
+  "loader: fetch/read": {
+   "ms": 642,
+   "pctBusy": 5.8
+  },
+  "eval native-dom runtime": {
+   "ms": 339,
+   "pctBusy": 3.1
+  },
+  "node internals other": {
+   "ms": 334,
+   "pctBusy": 3
+  },
+  "teardown": {
+   "ms": 225,
+   "pctBusy": 2
+  },
+  "eval project modules": {
+   "ms": 117,
+   "pctBusy": 1.1
+  },
+  "program": {
+   "ms": 53,
+   "pctBusy": 0.5
+  },
+  "eval project modules: loader (fetch/link/compile)": {
+   "ms": 26,
+   "pctBusy": 0.2
+  },
+  "eval deps: loader (fetch/link/compile)": {
+   "ms": 25,
+   "pctBusy": 0.2
+  },
+  "eval setup files": {
+   "ms": 24,
+   "pctBusy": 0.2
+  },
+  "eval vitest runtime: loader (fetch/link/compile)": {
+   "ms": 20,
+   "pctBusy": 0.2
+  },
+  "eval native-dom runtime: loader (fetch/link/compile)": {
+   "ms": 17,
+   "pctBusy": 0.1
+  },
+  "eval deps": {
+   "ms": 13,
+   "pctBusy": 0.1
+  },
+  "deps (test time)": {
+   "ms": 5,
+   "pctBusy": 0
+  }
+ }
+}
