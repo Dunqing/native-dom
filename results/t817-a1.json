@@ -1,0 +1,22 @@
+{
+  "task": "t817",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ec8036b",
+  "reviewed": "t816 landed as 306cbc3 (results/t816-a1.json)",
+  "gate": "pass: cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack on 02aa055 (base 629917d); rebased onto 56f6ece as ec8036b (comment-only change)",
+  "code_review": "/code-review medium on 306cbc3: no important findings",
+  "items": {
+    "a": "Matches brief: threshold unchanged (3 files, 3 major GCs), so no re-measurement. The 126-file run (0 reports in 6 runs; 18/18 leaks found in 6/6 runs, 9bd788e) is recorded the same way in the commit message and realm-mode.md.",
+    "b": "Matches brief: without the reporter list, realmPool() workers share one LeakWarnings cap of 3, reset on onTestsRerun; the message says 'under this realmPool()'. README and diagnostics.md say vm pools cap per worker and Vitest replaces a worker at vmMemoryLimit.",
+    "c": "Matches brief: README, diagnostics.md and realm-mode.md say the retention diagnostic covers process listeners and process/fs functions only. leakSummary adds the heap-snapshot link when a listed realm has no retainer, and the per-worker text always links it. The recipe fits environments.md#map-retention (a snapshot's full GC doesn't retain maps). The recipe has no GC-forcing follower files; writeHeapSnapshot's full GC stands in for them.",
+    "d": "Matches brief: leftoverLine(nodeForks=true) is passed only from realm-hints.ts (realmPool()); environment.ts (vm pools) keeps the default, the old advice. The corpus has a node-pinned SIGHUP file. The code is in realm-leftovers.ts, not realm-hints.ts as the brief said."
+  },
+  "fixes_landed": [
+    "ec8036b docs: realm-leak-warning.ts leakSummary reason comment cited AbortSignal.any() as a live holder; 698bddd releases it, so it now says that was 0.0.12. Header comment 'realmPool() does in all' now says it warns for at most three in all."
+  ],
+  "docs_consistency": "README 'Realm leak warning' and 'Finding references to finished realms', diagnostics.md (detectors, snapshot recipe, dependency advice), realm-mode.md and the warning texts agree; no filler found beyond the two comments fixed.",
+  "fixes_to_make": [],
+  "upstream": "none",
+  "wip_branch": "wip/perf-2-t817 (02aa055, same change before rebase; can be deleted)"
+}
