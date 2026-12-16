@@ -2584,31 +2584,15 @@
     },
     {
       "file": "domparsing/createContextualFragment.html",
-      "reason": "createContextualFragment() with no argument doesn't throw a TypeError."
+      "reason": "createContextualFragment() with no argument doesn't throw a TypeError, and scripts from the fragment don't run when appended (native-dom runs no inserted scripts)."
     },
     {
       "file": "domparsing/DOMParser-parseFromString-encoding.html",
-      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+      "reason": "A DOMParser document takes document.characterSet from its own <meta charset> (\"latin2\") instead of always being UTF-8. Chromium passes."
     },
     {
       "file": "domparsing/DOMParser-parseFromString-html.html",
       "reason": "DOMParser.parseFromString() accepts an unsupported type instead of throwing a TypeError."
-    },
-    {
-      "file": "domparsing/DOMParser-parseFromString-xml-doctype.html",
-      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
-    },
-    {
-      "file": "domparsing/DOMParser-parseFromString-xml-internal-subset.html",
-      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
-    },
-    {
-      "file": "domparsing/DOMParser-parseFromString-xml-parsererror.html",
-      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
-    },
-    {
-      "file": "domparsing/DOMParser-parseFromString-xml-scripting-support-disabled.html",
-      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
     },
     {
       "file": "domparsing/DOMParser-parseFromString-xml.html",
@@ -2624,7 +2608,7 @@
     },
     {
       "file": "domparsing/html-unsafe-external-scripts-async.html",
-      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+      "reason": "Missing API: the positional *HTMLUnsafe() methods are not implemented (12), and scripts from setHTMLUnsafe({runScripts: true}) have async false instead of true (3)."
     },
     {
       "file": "domparsing/innerhtml-mxss.sub.html",
@@ -2632,7 +2616,7 @@
     },
     {
       "file": "domparsing/parsed-document-origin.window.js",
-      "reason": "Missing API: Document.parseHTML() and Document.parseHTMLUnsafe() are not implemented; Chromium has parseHTMLUnsafe()."
+      "reason": "Documents from Document.parseHTMLUnsafe(), createDocument() and createHTMLDocument() have an empty document.domain instead of the creating document's; DOMParser documents get it right. Document.parseHTML() is not implemented. Chromium passes."
     },
     {
       "file": "domparsing/positional-html-into-script-safe.html",
@@ -2640,15 +2624,15 @@
     },
     {
       "file": "domparsing/positional-methods-with-parser-options.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/positional-methods-with-trusted-types-no-createParserOptions.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/positional-methods-with-trusted-types.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/positional-methods.html",
@@ -2676,7 +2660,7 @@
     },
     {
       "file": "domparsing/stream-html-abort-unblocks-rendering.html",
-      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+      "reason": "The setup asserts it runs from <head> before <body> exists; the runner parses the whole page before running scripts, so the harness errors (the streaming methods are missing too)."
     },
     {
       "file": "domparsing/stream-html-custom-element-sanitizer.html",
@@ -2744,15 +2728,15 @@
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-adopt.tentative.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-createParserOptions-order.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-error-in-policy.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-from-non-tt.tentative.html",
@@ -2760,11 +2744,11 @@
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-no-createParserOptions.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-pass-trusted.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-report-only.html",
@@ -2776,15 +2760,15 @@
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-runScripts-can-be-turned-on.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-runScripts-off.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html-with-trusted-types-sanitizer.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+      "reason": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions."
     },
     {
       "file": "domparsing/stream-html.html",
@@ -2820,15 +2804,11 @@
     },
     {
       "file": "domparsing/unclosed-script-already-started.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is not implemented; Chromium has it."
+      "reason": "The control subtest needs setHTMLUnsafe({runScripts: true}) to run a <script>; native-dom never runs inserted scripts."
     },
     {
       "file": "domparsing/unsafe-and-trusted-types-external-scripts-async.html",
-      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented; Chromium has it."
-    },
-    {
-      "file": "domparsing/xmldomparser.html",
-      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+      "reason": "Scripts inserted by setHTMLUnsafe() with runScripts turned on (here by a Trusted Types default policy) have async false instead of true (7), and the positional *HTMLUnsafe() methods are missing (5)."
     },
     {
       "file": "domparsing/XMLSerializer-serializeToString.html",
