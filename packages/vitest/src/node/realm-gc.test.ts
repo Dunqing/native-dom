@@ -504,7 +504,7 @@ describe("realm mode's GC hints", () => {
     expect(() => managed.gc.teardown(realmGlobal)).not.toThrow();
   });
 
-  it("frees finished realm contexts synchronously through the built binding", () => {
+  it("frees finished realm contexts synchronously through the built binding", async () => {
     // Runs in a worker vitest started without V8 flags; Node 26 turns off V8's 32 GiB report
     // size check unless the user passes --external-memory-max-reasonable-size.
     const require = createRequire(createRequire(import.meta.url).resolve("@native-dom/runtime"));
@@ -527,11 +527,18 @@ describe("realm mode's GC hints", () => {
       );
       // In a function of its own, so no temporary of the test's frame keeps the last realm alive.
       function createFinishedRealms() {
-        for (let i = 0; i < 4; i++) {
-          vm.runInContext("globalThis.data = new Array(1e5).fill({})", vm.createContext({}));
-        }
+        for (let i = 0; i < 4; i++) vm.createContext({});
       }
+      // A full GC first, so no incremental marking V8 started earlier can end during the wait
+      // below and free the realms before the collection does. With this worker's small
+      // external memory the report runs one, as the collection's own report does.
+      binding.v8CollectGarbage!(Math.ceil(v8.getHeapStatistics().heap_size_limit / (2 * MB)) + 256);
       createFinishedRealms();
+      // A worker collects realms that finished in earlier tasks. On Node 24 and 26 a full GC
+      // can keep a realm created in the current task until that task ends: collected in the
+      // same task, one realm survived in 9 of 200 runs on Node 24 and 21 of 200 on Node 26;
+      // collected in a later task, in none of 200 on each (t703).
+      await new Promise((resolve) => setImmediate(resolve));
       const before = v8.getHeapStatistics().number_of_native_contexts;
       gc.teardown({});
       used += margin + MB;
