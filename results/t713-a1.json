@@ -1,0 +1,15 @@
+{
+  "task": "t713",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "89cbbd1f",
+  "wip_branch": "wip/perf-2-t713",
+  "gate": "Full AGENTS.md gate passed on the pre-rebase commit (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack). Rebase brought only 69658a37 (docs/agents.md, no overlap); reran cargo fmt --check, pnpm -w check, pnpm -w typecheck, @native-dom/vitest test (13 files, 167 tests) on 89cbbd1f: all pass. /code-review medium: no important findings.",
+  "summary": "Part A(a): no change needed. Native-dom realms already get the host's Symbol.dispose/asyncDispose on Node 22 (installRealmDisposeSymbols in realm.ts, tested by test/realm-fixture/g.test.ts). The reporter's 'Symbol.dispose is not defined' came from Vitest's own vmForks running the node environment, with no native-dom realm, which the 08:10 decision excludes. Part A(b): fixed. The worker's Error gets a Symbol.hasInstance that also accepts realm errors (realm built-in error prototypes mapped to host prototypes in a WeakMap), so process.emitWarning and EventEmitter's unhandled 'error' accept realm errors, including a realm subclass, and keep their identity. New fixture test in realm-fixture/i.test.js passes on vmThreads, vmForks and realmPool(). Without the fix it fails with ERR_INVALID_ARG_TYPE. The leak corpus still passes. Part B: confirmed by a run that nativeDom() leaves a root with no environment and a '@vitest-environment native-dom' file on 'forks' with no warning. It now warns once per process (NATIVE_DOM_REALM_DOCBLOCK) at run end, listing such files, when Vitest chose the project's pool (providedOptions.pool, same inline-project rule as isolate). It warns rather than selecting realmPool() because realmPool() forks per node file and docblock-only projects are mostly node; the reasoning and the reporter's figures are in docs/design/realm-mode.md 'Environment by docblock'. Test in config.test.ts uses a stub vitest-environment-native-dom package.",
+  "gotchas": [
+    "Vitest's docblock parser reads '@vitest-environment X' even inside a string literal in a test file; split the string in tests that write fixtures.",
+    "Vitest creates reporters after configureVitest, so a plugin must push its reporter onto vitest.config.reporters (resolved config), not vitest.reporters.",
+    "The per-file environment is only on the private TestSpecification._docblock (Vitest 5.1.2).",
+    "Not done (outside this task's files): docs/getting-started.md line ~115 and the docs/diagnostics.md symptom table don't mention NATIVE_DOM_REALM_DOCBLOCK yet."
+  ]
+}
