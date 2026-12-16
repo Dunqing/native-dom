@@ -1,0 +1,48 @@
+{
+  "task": "t754",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "reviewed": "4f3047e fix(native-core): serialize numbers, hsl() and flex alignment like Chromium (t748)",
+    "main_at_review": "4f3047e"
+  },
+  "gate": "Full AGENTS.md gate + native-core jobs (clippy, napi release build, runtime build/test, native-core cargo test/build/typecheck:dts/pack --dry-run) + release:packages:pack on main 4f3047e: 17/17 passed (pnpm -w test 276 s, first run, no flake).",
+  "summary": "All three reported items are fixed on 4f3047e against Chromium 158.0.8127.88 (/opt/pw-browsers/chromium), checked with a probe on pre-fix 6ef1705 (own target dir), 4f3047e and Chromium: percentages 88.28125%/12.34565%/50.00005%/0.000015% (inline and computed), lengths, times, flex-grow, calc(), @keyframes/@media text; hsl(60|180|300,75%,60%) inline and computed now rgb(230,230,77) etc.; flex-start/flex-end compute as flow-start/flow-end in all six longhands and place-* (safe/unsafe too), and flow-start/flow-end parse. Of 158 probe values, 120 went from wrong to Chromium's; 8 went from Chromium's to wrong (below). /code-review medium found 1 issue, confirmed and widened by a layout probe: flow-start/flow-end parse but layout ignores them (must-fix 1). Runtime cssNumber: 0 of 200,000 random values wrote more than 6 significant digits. WPT run 49790094686 (css/cssom, 96ce6a4) verified: completed/success. No optimization claims, so no reason comments or bench screen were due. Author and committer are Dunqing. Docs deslop is fine, apart from two claims the findings make false ('every CSS number', 'which layout reads').",
+  "findings": [
+    {
+      "severity": "must-fix",
+      "title": "flow-start/flow-end parse but lay out as start in every alignment property",
+      "detail": "With layout on, each of justify-content, align-content, align-items, align-self, justify-items, justify-self and place-items set to flow-end (or safe flow-end) puts the 20px item at the start (left 0 / top 0). Chromium 158 and native-dom's own flex-end put it at the end (left 180 / top 90 in a 200x100 box). Before t748 flow-* was invalid and dropped, so the cascaded value applied. Now it overrides that value and lays out wrong. Real pages reach this whenever code copies getComputedStyle(el).justifyContent (now 'flow-end' for flex-end) into another element's style. Cause: stylo_derive 0.25.0 to_computed_value.rs:71 derives ToComputedValue for a non-generic type as Clone, so the new `impl ToComputedValue for AlignFlags` (vendor/stylo-0.25.0/values/specified/align.rs:113) is never called by ContentDistribution, SelfAlignment, ItemPlacement or JustifyItems (computed/align.rs:62 copies *self). FLOW_START/FLOW_END reach stylo_taffy's convert.rs, which maps unknown flags to None, and native-core layout/fieldset.rs:148.",
+      "fix": "Hand-write ToComputedValue for ContentDistribution, SelfAlignment and ItemPlacement (drop the derive), and map FLOW_* in specified::JustifyItems::to_computed_value's non-legacy branch, all through the AlignFlags mapping. Add a layout regression test: flow-end equals flex-end in flex (justify-content, align-items, align-self, align-content) and grid (justify-items, justify-self, place-items), safe included. Fix the doc sentence in browser-profiles.md ('computes them to flex-start and flex-end, which layout reads'), which is false today."
+    },
+    {
+      "severity": "should-fix",
+      "title": "Color-function components now use %.6g; Chromium uses another format",
+      "detail": "Chromium 158 serializes color()/lab()/lch()/oklab()/oklch() components from float values with six significant digits, exact float ties rounded up, fixed notation down to 1e-6, and exponents written as '1.00000e-7' / '1.23457e+6' (zeros kept, no padding). Examples, Chromium vs 4f3047e (inline and computed alike): color(srgb 0.000015 ...) 0.000015 vs 1.5e-05; 0.8828125 -> 0.882813 vs 0.882812; 0.1234565 -> 0.123457 vs 0.123456; 1e-7 -> 1.00000e-7 vs 1e-07; 1234567 -> 1.23457e+6 vs 1.23457e+06; oklch/oklab/lab 0.000015 -> 0.000015 vs 1.5e-05. Pre-fix 6ef1705 matched all of these except 1e-7 (1e-7) and 1234567 (1234570), so 6 probe values regressed. The browser-profiles.md claim 'Chromium writes every CSS number as %.6g' is false for colors.",
+      "fix": "In the Chromium profile, write color-function components through a separate formatter (the component's f32 widened exactly to f64, six significant digits, exponent below 1e-6 and from 1e6 up in the '1.00000e-7' form), and leave every other number on %.6g. Add the examples above as tests (each Chromium 158 value) and correct the doc sentence."
+    },
+    {
+      "severity": "nit",
+      "title": "Computed 7-digit percentages read the double where Chromium stores float",
+      "detail": "Computed width: 50.00005% reads 50.0001% on 4f3047e; Chromium 158 reads 50% (its computed Length is float: 50.0000496). 6ef1705 matched. This is the same mechanism as the recorded opacity limit (computed opacity: 12.34565% reads 0.123456 vs 0.123457), but browser-profiles.md only names ties and opacity.",
+      "fix": "Either round chromium_percent's double to f32 for computed values (Stylo's serialize_percentage doesn't know specified from computed, so this needs a computed-value path), or add the computed length-percentage case to the documented limits."
+    },
+    {
+      "severity": "nit",
+      "title": "Comment line in vendored dtoa-short overflows the wrap width",
+      "detail": "vendor/dtoa-short-0.3.5/src/lib.rs:64 ('significant digits (and for most seven-digit ones), so reading it back as a double gives Chromium's') runs to about 120 columns; the surrounding comment wraps at 90.",
+      "fix": "Rewrap the comment."
+    }
+  ],
+  "pre_existing": [
+    "Computed font-size rounds to Stylo's 1/60 px app units: 12.34565px reads 12.35px (Chromium 12.3456px) before and after t748; 88.28125% of 16px reads 14.1167px on 4f3047e and 14.1333px on 6ef1705 (Chromium 14.125px). Not caused by t748.",
+    "getComputedStyle(transform) on a display:none element: Chromium 158 returns 'none', native-dom returns the matrix (before and after)."
+  ],
+  "gotchas": [
+    "stylo_derive's ToComputedValue derive on a non-generic type is a plain Clone (to_computed_value.rs:71), so a field type's custom ToComputedValue never runs inside derived containers. Patch the container types.",
+    "Serialization probes can't show whether a computed alignment value was mapped, because patch_chromium rewrites both flex-* and flow-* to the same text. Check layout positions with Window({layout: true}).",
+    "Probe scripts (Chromium vs pre-fix vs main, text and layout) are in this session's scratchpad only; the cases are listed in the findings."
+  ],
+  "wpt": "Not rerun (review). t748's run https://github.com/Dunqing/native-dom/actions/runs/49790094686 checked: completed, success, head 96ce6a4 (wip/perf-2-t748).",
+  "wip_branch": null
+}
