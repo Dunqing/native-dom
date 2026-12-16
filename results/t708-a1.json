@@ -1,0 +1,15 @@
+{
+  "task": "t708",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3a2bc1e815272fdf3ecb488610d22e3e076755f3",
+  "gate": "Full gate on 4053cc5 (pre-format amend): cargo fmt, docs:links, typecheck, test, build, pack:js:check, test:consumer passed; pnpm -w check failed on formatting of compare-runs.mjs, fixed with fmt:fix and check rerun green. After rebase onto 0b752cb (docs-only, untouched file): cargo fmt --check, pnpm -w check, pnpm -w typecheck passed. No package tests: scripts/ has none.",
+  "summary": "compare-runs.mjs compare: when a file loses test titles and gains new ones, prints 'RENAMED? <file>: N missing, M new, counts unchanged (P passed, F failed, S skipped)' (or 'counts A -> B'), then each MISSING line paired with a NEW line. Still counts as a difference (exit 1), since a rename can't be told apart from a lost test with certainty. Per-file counts add up entries a report lists more than once (one per Vitest project). Tested on fixtures: it.each quote rename (counts unchanged), rename with a new failure (counts changed), a partial duplicate loss (plain MISSING 2 -> 1), a lost test with no new title (plain MISSING), and an identical compare (exit 0).",
+  "review": "/code-review medium: one important finding (per-file counts reset per report entry, wrong when a file runs in several projects); fixed by accumulating. The fix diff is one line: I checked it myself and ran it on the fixtures, with no second review pass. No known gaps.",
+  "docs_note_for_t706": "docs/agents.md 'Compare the runs' bullet list should add: '**RENAMED?**, **NEW**: a file lost titles and gained new ones; the line gives the file's pass/fail/skip counts in both runs and the MISSING and NEW titles follow in pairs. Unchanged counts usually mean the runner reformatted titles, as Vitest 5 does for it.each strings.'",
+  "gotchas": [
+    "pnpm -w check also checks formatting of scripts/*.mjs; run pnpm -w fmt:fix after editing scripts.",
+    "A force-push of the wip branch after rebasing was denied by the auto-mode classifier; wip/perf-2-t708 still holds the pre-rebase commit 4053cc5 (superseded, safe to delete)."
+  ],
+  "wip_branch": "wip/perf-2-t708"
+}
