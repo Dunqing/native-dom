@@ -1,0 +1,17 @@
+{
+ "task": "t687",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "6c7da9b8a0889d35b27c97a618813d78ce186c53",
+ "sha_repo": "Dunqing/monitor-native-dom main (87c759e ariakit.json, 6c7da9b n8n.json); no native-dom change",
+ "gate": "No native-dom code change, so no native-dom gate or /code-review. monitor-native-dom: pnpm fmt and pnpm test pass. Harness runs (release binding stylo+layout, layout off, BENCHMARK_REDACT_OUTPUT unset): ariakit full run on main f529ff3 failed exactly the 3 tests (2157 passed, 17 accepted); with the new entry, press.test.ts + combobox-group-basic/test.ts pass on f529ff3. n8n InstanceAiEmptyView.test.ts on f529ff3 with the entry: 65/67 passed, 2 skipped, exit 0.",
+ "summary": "Verdict (b) for all: Chromium matches, recorded in monitor's known failures. ariakit (3 tests: combobox-group-basic 'extends the inline completion with Shift+ArrowLeft before replacement', press.test.ts 'press ArrowLeft extends a selection without a direction' and '...after a no-op ArrowRight...'): introduced by native-dom 58eec0ae (58eec0ae^ 18d7f52 passes both files 34/35 with no failures; 58eec0ae fails the 3; 82d8f8d5 only edits a native-dom test). @ariakit/test's press() lets the first Shift+Arrow choose the direction when selectionDirection is 'none' (macOS/happy-dom). Chromium 158.0.8127.88 on Linux (Playwright keyboard): setSelectionRange(1,5,'none') reads 'forward' and gives 'aXe'/'aXe'/'apXe', exactly the values native-dom now produces (tests expect 'X'/'X'/'aX'). n8n InstanceAiEmptyView 'keeps a pasted attachment and text Build me an invoice automation after failure': introduced by native-dom b72e402a (b72e402a^ passes 67/67), not layout (fails with layout on too, alone in the file). The pasted File holds bytes 'image' as image/png; its blob: preview fires error and N8nAttachment drops the <img> (hasPreviewError) the test queries. Chromium 158 fires that error ~9 ms after src is set; the test spends ~50-65 ms between paste and its last assertion; native-dom fires it 55-290 ms after paste, so the outcome is timing-dependent (fails in full file, passes alone). Both cases of the it.each recorded (the 'A new prompt' case passes on native-dom only because the error lands late).",
+ "gotchas": [
+  "Running a suite's Vitest directly needs the per-suite install copy's environment (/tmp/native-dom-realworld/.native-dom-install/suites/<suite>/node_modules/@native-dom/vitest/dist/index.js); the top-level install copy can't resolve 'vitest'.",
+  "n8n's test console output is swallowed in harness and direct runs; append to a file via process.getBuiltinModule('fs') to debug.",
+  "--runner-arg=<test file path> runs one file through the harness (with known failures applied), ~15 s for n8n's file vs ~29 min for the suite.",
+  "native-dom fires a blob: image's error 55-290 ms after src is set on a loaded worker, Chromium ~9 ms; slower-than-Chromium image events can hide Chromium-same failures (possible follow-up, not a correctness bug found here)."
+ ],
+ "wip_branch": null,
+ "local_worktrees_to_ignore": "/home/user/nd-before, nd-at, nd-img (local only)"
+}
