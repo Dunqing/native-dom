@@ -85,16 +85,8 @@
       "reason": "4 of 4 subtests fail; first: assert_own_property: expected property symbol \"Symbol(Symbol.toStringTag)\" missing"
     },
     {
-      "file": "css/cssom/CSS-supports.html",
-      "reason": "1 of 11 subtests fail; first: assert_false: Property names with leading/trailing spaces should return false expected false got true"
-    },
-    {
-      "file": "css/cssom/CSSConditionRule-conditionText.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected (string) \"not all\" but got (number) 1"
-    },
-    {
       "file": "css/cssom/CSSContainerRule.tentative.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: containerName expected (string) \"name\" but got (undefined) undefined"
+      "reason": "2 of 2 subtests fail; first: Failed to parse the rule '@container name (min-width: 100px) {}'."
     },
     {
       "file": "css/cssom/CSSCounterStyleRule.html",
@@ -102,27 +94,11 @@
     },
     {
       "file": "css/cssom/CSSFontFeatureValuesRule.html",
-      "reason": "7 of 8 subtests fail; first: Failed to parse the rule ' @font-feature-values test_family { @annotation { the_first: 6; } @styleset { yo: 7; del: 4; di: 10 9 4 5; } } '."
-    },
-    {
-      "file": "css/cssom/CSSKeyframeRule-keyText-edge-cases.html",
-      "reason": "11 of 14 subtests fail; first: assert_true: expected throw or no change, got keyText=150%, threw=false expected true got false"
-    },
-    {
-      "file": "css/cssom/CSSKeyframeRule-keyText.html",
-      "reason": "5 of 11 subtests fail; first: assert_equals: expected \"0%\" but got \"from\""
+      "reason": "7 of 8 subtests fail; first: Cannot read properties of undefined (reading 'size')"
     },
     {
       "file": "css/cssom/CSSKeyframeRule.html",
       "reason": "1 of 2 subtests fail; first: assert_equals: margin-left expected (string) \"50%\" but got (undefined) undefined"
-    },
-    {
-      "file": "css/cssom/CSSKeyframesRule-appendRule-invalid.html",
-      "reason": "3 of 4 subtests fail; first: assert_equals: Trailing garbage after keyframe should be rejected expected 0 but got 1"
-    },
-    {
-      "file": "css/cssom/CSSKeyframesRule-appendRule-multiple.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"0%\" but got \"from\""
     },
     {
       "file": "css/cssom/CSSKeyframesRule-deleteRule-detach.html",
@@ -130,83 +106,91 @@
     },
     {
       "file": "css/cssom/CSSKeyframesRule-indexed-getter.html",
-      "reason": "3 of 6 subtests fail; first: assert_equals: expected (number) 2 but got (undefined) undefined"
+      "reason": "2 of 6 subtests fail; first: Cannot read properties of undefined (reading 'keyText')"
     },
     {
       "file": "css/cssom/CSSKeyframesRule.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: CSSKeyframesRule findRule function expected \"0% { top: 50px; }\" but got \"0% { top: 0px; }\""
-    },
-    {
-      "file": "css/cssom/CSSNamespaceRule.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'prefix')"
+      "reason": "2 of 3 subtests fail; first: assert_equals: CSSKeyframesRule cssText attribute with CSS-wide keyword name expected \"@keyframes\\\"initial\\\"{}\" but got \"@keyframesinitial{}\""
     },
     {
       "file": "css/cssom/CSSRule-type.html",
-      "reason": "5 of 14 subtests fail; first: CSSNamespaceRule is not defined"
-    },
-    {
-      "file": "css/cssom/CSSRuleList.html",
-      "reason": "1 of 1 subtests fail; first: ruleList.item is not a function"
+      "reason": "3 of 14 subtests fail; first: CSSPageRule is not defined"
     },
     {
       "file": "css/cssom/CSSStyleDeclaration-indexed-properties.html",
       "reason": "1 of 6 subtests fail; first: assert_equals: expected 2 but got 0"
     },
     {
-      "file": "css/cssom/CSSStyleDeclaration-iterator.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "css/cssom/CSSStyleRule-set-selectorText.html",
-      "reason": "2 of 82 subtests fail; first: assert_equals: expected \".style0\" but got \"\""
+      "reason": "2 of 82 subtests fail; first: assert_equals: expected \"::first-line\" but got \".style0\""
     },
     {
       "file": "css/cssom/CSSStyleRule.html",
-      "reason": "9 of 10 subtests fail; first: assert_equals: expected (number) 1 but got (undefined) undefined"
+      "reason": "8 of 10 subtests fail; first: assert_idl_attribute: property \"type\" found on object expected in prototype chain"
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-baseURL.html",
-      "reason": "new CSSStyleSheet({baseURL}) with an invalid base URL does not throw NotAllowedError; Chromium 158 fails it too."
+      "reason": "Relative url() values compute as written (docs/design/stylo-servo-gaps.md), so the two baseURL subtests fail, and an invalid baseURL doesn't throw NotAllowedError. Chromium 159 fails all three too."
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
-      "reason": "1 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 4 subtests fail; first: promise_test: Unhandled rejection with value: object \"[object Event]\""
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "3 of 3 subtests fail; first: Test timed out"
     },
     {
-      "file": "css/cssom/CSSStyleSheet.html",
-      "reason": "5 of 17 subtests fail; first: assert_throws_js: function \"function() { styleSheet.insertRule() }\" threw object \"SyntaxError: Failed to parse the rule 'undefined'.\" (\"SyntaxError\") …"
+      "file": "css/cssom/CSSStyleSheet-constructable.html",
+      "subtest": "Adopting a shadow host will empty adoptedStyleSheets if adopting to a different document",
+      "reason": "Adopting a shadow host into another document keeps its shadow root's adoptedStyleSheets; Chromium empties them. Chromium passes."
+    },
+    {
+      "file": "css/cssom/CSSStyleSheet-constructable.html",
+      "subtest": "Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document",
+      "reason": "Adopting an ancestor of a shadow host into another document keeps the shadow root's adoptedStyleSheets; Chromium empties them. Chromium passes."
+    },
+    {
+      "file": "css/cssom/CSSStyleSheet-constructable.html",
+      "subtest": "Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules",
+      "reason": "A relative url() in a constructed sheet computes as written (url(\"example.png\")) instead of against the document's base URL (docs/design/stylo-servo-gaps.md). Chromium passes."
+    },
+    {
+      "file": "css/cssom/CSSStyleSheet-constructable.html",
+      "subtest": "Stylesheets constructed on the main Document cannot be used in iframes",
+      "reason": "Setting a document's adoptedStyleSheets to a sheet constructed in another document doesn't throw NotAllowedError; Chromium checks the constructor document. Chromium passes."
+    },
+    {
+      "file": "css/cssom/CSSStyleSheet-template-adoption.html",
+      "reason": "Template contents share the main document (docs/design/custom-elements.md), so appending a host to template.content doesn't adopt it; Chromium moves it to the template's inert document. Chromium passes."
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-002.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
+      "reason": "1 of 1 subtests fail; first: Test timed out"
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-003.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got undefined"
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\""
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-004.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\""
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-005.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "1 of 1 subtests fail; first: Test timed out"
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-007.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\""
     },
     {
       "file": "css/cssom/HTMLLinkElement-load-event-002.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 2 subtests fail; first: Test timed out"
     },
     {
       "file": "css/cssom/HTMLLinkElement-load-event.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Should expose the sheet to the OM before running script expected 1 but got 0"
+      "reason": "1 of 1 subtests fail; first: assert_equals: Should expose both sheets to the OM before running second script expected 2 but got 1"
     },
     {
       "file": "css/cssom/HTMLStyleElement-load-event.html",
@@ -214,7 +198,7 @@
     },
     {
       "file": "css/cssom/MediaList-parsing.html",
-      "reason": "7 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"SCREEN\""
+      "reason": "2 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"screen, screen\""
     },
     {
       "file": "css/cssom/MediaList.html",
@@ -222,19 +206,15 @@
     },
     {
       "file": "css/cssom/StyleSheet-properties.html",
-      "reason": "18 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined"
-    },
-    {
-      "file": "css/cssom/StyleSheetList.html",
-      "reason": "1 of 1 subtests fail; first: styleSheets.item is not a function"
+      "reason": "13 of 35 subtests fail; first: Cannot read properties of null (reading 'type')"
     },
     {
       "file": "css/cssom/base-uri.html",
-      "reason": "3 of 3 subtests fail; first: assert_true: url(something.png) expected true got false"
+      "reason": "3 of 3 subtests fail; first: assert_true: url(\"something.png\") expected true got false"
     },
     {
       "file": "css/cssom/caretPositionFromPoint-audioVideo.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
+      "reason": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes."
     },
     {
       "file": "css/cssom/caretPositionFromPoint-in-flex-container.html",
@@ -250,7 +230,7 @@
     },
     {
       "file": "css/cssom/caretPositionFromPoint.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
+      "reason": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes."
     },
     {
       "file": "css/cssom/caretRangeFromPoint-replace-document.tentative.html",
@@ -274,15 +254,7 @@
     },
     {
       "file": "css/cssom/css-style-attr-decl-block.html",
-      "reason": "2 of 7 subtests fail; first: assert_equals: style attribute after removing property from CSS declaration block expected (string) \"\" but got (object) null"
-    },
-    {
-      "file": "css/cssom/css-style-declaration-modifications.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness ERROR (TypeError: styleElement.sheet.cssRules.item is not a function)"
-    },
-    {
-      "file": "css/cssom/css-style-reparse.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"0px\" but got \"42px\""
+      "reason": "2 of 7 subtests fail; first: assert_not_equals: getComputedStyle(elem).backgroundImage after setting background-image got disallowed value \"url(\\\"./\\\")\""
     },
     {
       "file": "css/cssom/cssimportrule-sheet-identity.html",
@@ -290,15 +262,15 @@
     },
     {
       "file": "css/cssom/cssimportrule.html",
-      "reason": "4 of 12 subtests fail: CSSRule constants and parentRule/parentStyleSheet are own properties rather than prototype accessors, href/supportsText readonly checks follow, and Stylo drops the @page rule"
+      "reason": "3 of 12 subtests fail: CSSRule constants and parentRule/parentStyleSheet are own properties rather than prototype accessors, and Stylo drops the @page rule."
     },
     {
       "file": "css/cssom/cssom-fontfacerule-constructors.html",
-      "reason": "2 of 2 subtests fail; first: validRules.item is not a function"
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"[object CSSFontFaceDescriptors]\" but got \"[object CSSStyleDeclaration]\". Chromium fails these too."
     },
     {
       "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
-      "reason": "1 of 1 subtests fail; first: TypeError: style is not iterable. \"All properties (except 'all') can serialize their initial value (computed)\" fails in Chromium 158 too: `size` computes to \"\", which CSS.supports() rejects."
+      "reason": "5 of 11 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [[\"animation\", \"initial initial ...\"]]. \"All properties (except 'all') can serialize their initial value (computed)\" fails in Chromium too: `size` computes to \"\"."
     },
     {
       "file": "css/cssom/cssom-pagerule.html",
@@ -309,28 +281,20 @@
       "reason": "1 of 7 subtests fail; first: Cannot read properties of undefined (reading 'type')"
     },
     {
-      "file": "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"all: inherit;\" but got \"width: 100px; all: inherit; height: inherit;\""
+      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"all: inherit; direction: inherit; unicode-bidi: inherit;\" but got \"all: inherit; direction: inherit; unicode-bidi: inherit; scroll-marg. Chromium fails these too."
     },
     {
       "file": "css/cssom/cssstyledeclaration-custom-properties.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Should be after all the non-custom properties expected \"--foo\" but got \"display\""
+      "reason": "1 of 1 subtests fail; first: assert_equals: Should show up in .length expected 348 but got 347"
     },
     {
       "file": "css/cssom/cssstyledeclaration-nested.html",
-      "reason": "1 of 1 subtests fail; first: CSSNestedDeclarations is not defined"
+      "reason": "1 of 1 subtests fail; first: assert_equals: Parent should be green now expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
       "file": "css/cssom/cssstyledeclaration-registered-custom-properties.html",
       "reason": "2 of 2 subtests fail; first: assert_not_equals: got disallowed value -1"
-    },
-    {
-      "file": "css/cssom/cssstyledeclaration-setter-declarations.html",
-      "reason": "4 of 4 subtests fail; first: block is not iterable"
     },
     {
       "file": "css/cssom/escape.html",
@@ -338,27 +302,19 @@
     },
     {
       "file": "css/cssom/flex-serialization.html",
-      "reason": "1 of 5 subtests fail; first: assert_in_array: value \"flex: 0;\" not in array [\"flex: 0px;\", \"flex: 0 1 0px;\"]"
+      "reason": "1 of 5 subtests fail; first: assert_in_array: value \"flex: 0 1 0%;\" not in array [\"flex: 0px;\", \"flex: 0 1 0px;\"]. Chromium fails these too."
     },
     {
       "file": "css/cssom/font-family-serialization-001.html",
-      "reason": "18 of 27 subtests fail; first: assert_equals: expected \"Twisty Tie\" but got \"'Twisty Tie'\""
+      "reason": "9 of 27 subtests fail; first: assert_equals: expected \"generic(fangsong)\" but got \"\\\"Times New Roman\\\"\". Chromium fails these too."
     },
     {
       "file": "css/cssom/font-variant-shorthand-serialization.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: font-variant-ligatures was set expected (string) \"normal\" but got (undefined) undefined"
-    },
-    {
-      "file": "css/cssom/functional-values-comma.html",
-      "reason": "1 of 7 subtests fail; first: assert_equals: expected \"rgb(255, 255, 255)\" but got \"rgb(255,255,255)\""
+      "reason": "1 of 7 subtests fail; first: assert_equals: font-variant-ligatures was set expected \"\" but got \"normal\". Chromium fails these too."
     },
     {
       "file": "css/cssom/getComputedStyle-calc.html",
       "reason": "1 of 5 subtests fail; first: assert_not_equals: Does not match specified value got disallowed value \"calc(100% - 40px)\""
-    },
-    {
-      "file": "css/cssom/getComputedStyle-getter-v-properties.tentative.html",
-      "reason": "7 of 10 subtests fail; first: assert_true: getComputedStyle attribute expected true got false"
     },
     {
       "file": "css/cssom/getComputedStyle-insets-grid.html",
@@ -374,19 +330,15 @@
     },
     {
       "file": "css/cssom/getComputedStyle-insets-relpos-inline.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'ready')"
+      "reason": "4 of 4 subtests fail; first: assert_equals: expected \"140px\" but got \"auto\""
     },
     {
       "file": "css/cssom/getComputedStyle-layout-dependent-removed-ib-sibling.html",
       "reason": "1 of 1 subtests fail; first: assert_true: Should return the used value for width expected true got false"
     },
     {
-      "file": "css/cssom/getComputedStyle-logical-enumeration.html",
-      "reason": "1 of 1 subtests fail; first: getComputedStyle is not a function or its return value is not iterable"
-    },
-    {
       "file": "css/cssom/getComputedStyle-property-order.html",
-      "reason": "1 of 1 subtests fail; first: getComputedStyle is not a function or its return value is not iterable"
+      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"align-content\" but got \"-webkit-text-fill-color\" (expected array [\"align-content\", \"align-items\", \"align-self\",..."
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo-checkmark.html",
@@ -402,15 +354,15 @@
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo-with-argument.html",
-      "reason": "5 of 22 subtests fail; first: assert_equals: expected 0 but got 3"
+      "reason": "5 of 22 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo.html",
-      "reason": "13 of 28 subtests fail; first: assert_equals: expected \"50px\" but got \"50%\". 'pseudo-element argument is ignored (due to no colon)' fails by following Chromium, which still reads before, after, first-letter and first-line without a colon (docs/design/browser-profiles.md)."
+      "reason": "13 of 28 subtests fail; first: assert_equals: expected \"100px\" but got \"50%\". 'pseudo-element argument is ignored (due to no colon)' fails by following Chromium, which still reads before, after, first-letter and first-line without a colon (docs/design/browser-profiles.md)."
     },
     {
       "file": "css/cssom/getComputedStyle-resolved-min-size-auto.html",
-      "reason": "16 of 16 subtests fail; first: assert_equals: block-box: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected (string) \"0px\" but got (undefine…"
+      "reason": "4 of 16 subtests fail; first: assert_equals: display-none-valid-aspect-ratio: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected \"0px\" but got \"auto\""
     },
     {
       "file": "css/cssom/getComputedStyle-ruby-width-height.html",
@@ -421,24 +373,8 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"250px\" but got \"50%\""
     },
     {
-      "file": "css/cssom/grouping-rule-no-nested-declarations.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: Should have one nested @media rule expected 1 but got 0"
-    },
-    {
       "file": "css/cssom/insertRule-charset-no-index.html",
       "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'cssRules')"
-    },
-    {
-      "file": "css/cssom/insertRule-import-no-index.html",
-      "reason": "1 of 2 subtests fail; first: sheet.cssRules.item is not a function (cssRules is an Array, not a CSSRuleList)"
-    },
-    {
-      "file": "css/cssom/insertRule-namespace-after-import.html",
-      "reason": "2 of 2 subtests fail; first: CSSNamespaceRule is not defined"
-    },
-    {
-      "file": "css/cssom/insertRule-no-index.html",
-      "reason": "2 of 2 subtests fail; first: sheet.cssRules.item is not a function"
     },
     {
       "file": "css/cssom/link-element-stylesheet-title.html",
@@ -446,15 +382,15 @@
     },
     {
       "file": "css/cssom/medialist-appendmedium-parse-single-and-dedup.html",
-      "reason": "2 of 3 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')"
+      "reason": "2 of 3 subtests fail; first: assert_equals: comma-separated list must not append anything expected 0 but got 1"
     },
     {
       "file": "css/cssom/medialist-deletemedium-parse-and-remove-all.html",
-      "reason": "2 of 2 subtests fail; first: Cannot set properties of undefined (setting 'mediaText')"
+      "reason": "2 of 2 subtests fail; first: The medium was not found."
     },
     {
       "file": "css/cssom/medialist-interfaces-002.html",
-      "reason": "1 of 3 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')"
+      "reason": "1 of 3 subtests fail; first: assert_throws_js: function \"function() { media_list.deleteMedium(); }\" threw object \"NotFoundError: The medium was not found.\" (\"NotFoundError\") expected instan..."
     },
     {
       "file": "css/cssom/page-descriptors.html",
@@ -465,20 +401,12 @@
       "reason": "2 of 2 subtests fail; first: assert_equals: Should be a page rule expected 6 but got 7"
     },
     {
-      "file": "css/cssom/serialize-all-longhands.html",
-      "reason": "2 of 2 subtests fail; first: style is not iterable"
-    },
-    {
       "file": "css/cssom/serialize-media-rule.html",
-      "reason": "10 of 12 subtests fail; first: Failed to parse the rule '@media {}'."
+      "reason": "10 of 12 subtests fail; first: assert_equals: expected \"@media  {\\n}\" but got \"@media  {\\n\\n}\""
     },
     {
       "file": "css/cssom/serialize-values.html",
-      "reason": "25 of 697 subtests fail; first: assert_equals: background-image raw inline style declaration expected \"url(\\\"http://localhost/\\\")\" but got \"url(http://localhost/)\""
-    },
-    {
-      "file": "css/cssom/setproperty-null-undefined.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected \"white\" but got \"\""
+      "reason": "6 of 697 subtests fail; first: assert_equals: alignment-baseline raw inline style declaration expected \"alphabetic\" but got \"\""
     },
     {
       "file": "css/cssom/shorthand-values.html",
@@ -486,23 +414,15 @@
     },
     {
       "file": "css/cssom/style-attr-stray-braces.tentative.html",
-      "reason": "6 of 16 subtests fail; first: assert_equals: expected \"\" but got \"}color: red;\""
-    },
-    {
-      "file": "css/cssom/style-background-repeat.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"\" but got \"null\""
+      "reason": "6 of 16 subtests fail; first: assert_equals: expected \"\" but got \"color: red;\""
     },
     {
       "file": "css/cssom/style-set-property.html",
-      "reason": "6 of 21 subtests fail; first: assert_equals: expected \"green\" but got \"\""
+      "reason": "2 of 21 subtests fail; first: assert_throws_js: function \"() => {     div.style.opacity = Symbol(\"1\");   }\" did not throw"
     },
     {
       "file": "css/cssom/style-sheet-interfaces-001.html",
-      "reason": "5 of 7 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "css/cssom/style-sheet-interfaces-002.html",
-      "reason": "1 of 2 subtests fail; first: sheet.cssRules.item is not a function"
+      "reason": "4 of 7 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "css/cssom/stylesheet-same-origin.sub.html",
@@ -514,11 +434,11 @@
     },
     {
       "file": "css/cssom/ttwf-cssom-doc-ext-load-tree-order.html",
-      "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "5 of 6 subtests fail; first: assert_equals: styleSheets.length is incorrect: expected 5 but got 1"
     },
     {
       "file": "css/cssom/HTMLLinkElement-disabled-001.html",
-      "reason": "1 of 2 subtests fail; first: TIMEOUT: a stylesheet link whose disabled attribute is removed loads its data: URL sheet without a load event"
+      "reason": "1 of 2 subtests fail; first: Test timed out"
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/semantics.html",
