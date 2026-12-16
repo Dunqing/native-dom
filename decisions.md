@@ -1087,3 +1087,11 @@ A (FormData) and E (khroma) are dropped unless the reporter sends a reproduction
 
 ## 2026-12-16 ~11:30 UTC: t735 must-fix folded into t742 (r19 pass)
 t735's must-fix, quoted: "2 protocol-setter ftp subtests still hidden as needs-navigation; Chromium passes" (results/t735-a1.json: "Protocol setter ftp: subtests hidden as needs-navigation"). It is in t742's folder and files, so it is appended to tasks/t742.json as an added requirement and t742 was sent one message; no separate task.
+
+## 2026-12-16 ~12:00 UTC: t741 decision (r19 pass)
+t741's options (results/t741-a1.json, main 1904e4a, release binding): the extra frame cost is the layout flush forced at a frame's end, 3.29 ms at 2,000 elements (box-tree build 2.37, Taffy 0.79) and 12.4 ms at 10,000 (build 8.5, Taffy 3.4); hit-test fingerprint 0.11 / 0.55 ms, elementFromPoint 0.20 / 0.77 ms.
+- A. Keep t718 as is: one layout per frame that follows a change while the mouse rests, ~2.2 ms extra at 2,000 simple elements; t718 measured the seven suites' walls within noise.
+- B. Lazy hover: check only when the layout is already current at a frame's end. No forced layout, but it drops Chromium's timing (the hover lags or never updates when a test renders under the resting mouse and reads no geometry).
+- C. Incremental box-tree build in native-core (reuse clean subtrees' boxes): build is ~70% of a one-element relayout, and it speeds every layout read, not only this frame. Its own task.
+The coordinator recommended A plus C. The user answered, quoted: "Keep t718's cost and queue the incremental box-tree build".
+Decision: t741 done, "A (keep), C queued", landing nothing. Queued t758 (C, effort high) and its review t759 (depends_on t758). t728-t731: t741 was their last open dependency; t721, t724, t726 had landed, but the run was at the limit (9 running), so they stay todo.
