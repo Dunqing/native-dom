@@ -75,12 +75,15 @@ describe("LeakWarnings", () => {
     expect(warner.suppressed).toBe(2);
   });
 
-  it("names the scope of its limit and the heap snapshot recipe", () => {
+  it("names its limit's scope and the heap snapshot recipe, and counts again after reset()", () => {
     const warnings: string[] = [];
     const warner = new LeakWarnings((message) => warnings.push(message), "under this pool");
     for (let i = 0; i < leakWarnings; i++) warner.leaked("a.test.ts", undefined);
     expect(warnings[0]).toContain(snapshotDocs);
     expect(warnings.at(-1)).toContain("Further retained realms under this pool aren't reported");
+    warner.reset();
+    warner.leaked("b.test.ts", undefined);
+    expect(warnings).toHaveLength(leakWarnings + 1);
   });
 });
 

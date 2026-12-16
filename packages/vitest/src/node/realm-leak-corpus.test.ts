@@ -218,8 +218,8 @@ async function runUnhinted(root: string, projects?: string[]) {
   expect(run.state.getUnhandledErrors()).toEqual([]);
   const tasks = run.state.getFiles().flatMap((file) => file.tasks);
   expect(tasks.filter((task) => task.result?.state !== "pass")).toEqual([]);
-  return tasks.length;
   await new Promise((resolve) => setImmediate(resolve));
+  return tasks.length;
 }
 
 describe("realm leak corpus", () => {

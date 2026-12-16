@@ -94,9 +94,17 @@ export function realmPool(): PoolRunnerInitializer {
     (message) => process.emitWarning(message, { code: realmLeakCode }),
     "under this realmPool()"
   );
+  let rerunHooked = false;
   return {
     name: realmPoolName,
-    createPoolWorker: (options) => new RealmWorker(options, retiring, budget, leakWarnings)
+    createPoolWorker: (options) => {
+      // A watch-mode rerun warns again, up to the same cap.
+      if (!rerunHooked) {
+        rerunHooked = true;
+        options.project.vitest.onTestsRerun(() => leakWarnings.reset());
+      }
+      return new RealmWorker(options, retiring, budget, leakWarnings);
+    }
   };
 }
 

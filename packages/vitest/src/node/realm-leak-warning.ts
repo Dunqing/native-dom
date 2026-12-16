@@ -150,6 +150,12 @@ export class LeakWarnings {
     );
   }
 
+  /** Starts the count again, for a watch-mode rerun. */
+  reset() {
+    this.#warned = 0;
+    this.#suppressed = 0;
+  }
+
   /** Reports still counted after the limit, for tests. */
   get suppressed() {
     return this.#suppressed;
