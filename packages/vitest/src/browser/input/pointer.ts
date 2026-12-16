@@ -33,10 +33,13 @@ let hovered: Element | null = null;
 // The hovered element and its flat-tree ancestors when it was hovered: once it's removed,
 // the nearest of them still connected counts as hovered.
 let hoveredChain: Element[] = [];
-// Where the mouse rests. Chromium keeps it across tests and test files (each file's tester
-// frame is hit-tested under it), and hit-tests again when what is under it changes
-// (stationaryPointerEvents).
-let position: Point | null = null;
+// Where the mouse rests. Chromium keeps it across tests and test files, and hit-tests again
+// when what is under it changes (stationaryPointerEvents). A Vitest browser session runs its
+// files one after another in one page, as a worker runs them here, and each file evaluates
+// this module again, so the position is kept on the worker's `process`.
+const POSITION_KEY = Symbol.for("@native-dom/vitest/mouse-position");
+const host: Record<symbol, Point | undefined> = (globalThis as any).process ?? {};
+let position: Point | null = host[POSITION_KEY] ?? null;
 // The window whose frames run stationaryPointerEvents.
 let watchedWindow: object | null = null;
 // The pointerdown target, for the click.
@@ -90,12 +93,22 @@ export function resetPointer() {
  */
 export function enterNewDocument() {
   resetPointer();
-  clearHover();
+  // An earlier file's hover, which this evaluation of the module may not know.
+  setHover(null);
+  hovered = null;
+  hoveredChain = [];
   // A watch an earlier file left on this window, perhaps from another evaluation of this
   // module, goes with that file's state.
   userInputHook()?.({ type: "stationaryPointer", update: null });
   watchedWindow = null;
   watchStationaryPointer();
+  // The new frame's first frames hover what is under the mouse before the file's tests
+  // run, so their first update counts from it (Chromium 158 under Vitest).
+  const doc = w.document;
+  if (position && watchedWindow && !lockedTarget()) {
+    const hit = deepElementFromPoint(doc, position.x, position.y);
+    if (hit) enter(hit, position);
+  }
 }
 
 /** The last press's target, kept after its release (Chromium's mouse press node). */
@@ -490,6 +503,7 @@ function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generat
   }
   let at = yield* enterEvents(target, point, mouseOnly);
   position = point;
+  host[POSITION_KEY] = { x: point.x, y: point.y };
   watchStationaryPointer();
   const movement = movementTo(point);
   const hit = frameHit(at, point);
