@@ -1,0 +1,16 @@
+{
+ "task": "t694",
+ "status": "landed",
+ "finding": "research",
+ "sha": "a2075bc",
+ "wip_branch": "wip/perf-2-t694",
+ "gate": "no change for main; prototypes are env-gated and off by default (T694_REALM_GC, T694_COLLECT_MB in realm-gc.ts; Vitest loader patch via research/t694/prototypes/patch-vitest.py). Every measured run passed the same tests per suite (54 + 45 + 15 round runs).",
+ "summary": "results/t694-research.md. Machine: 4-CPU container, Node 22.23.5, monitor c0d90cd, native-dom 9624deb + env-gated prototypes, release binding, 3 workers, 3 interleaved rounds. realmPool wall vs happy-dom isolate:false: React Query 1.77x (4.38 vs 2.47 s, PSS 1034 vs 624 MB), Solid Query 1.12x, Radix UI 1.06x. native-dom with Vitest's own --no-isolate (forks): 0.94x / 1.03x / 0.95x of happy-dom off, all tests pass. Realm CPU on React Query (12.6 s vs 5.8 s busy): per-file re-evaluation of the setup-file graph, Vitest's loader repeating require.resolve (1.40 s, Node trySelf package.json walk 0.78 s), fetchModule re-reads (1.05 s), code-cache store compares (0.28 s), GC 2.36 s. Vitest loader prototypes (resolve cache, no store on cached script, shared text): React Query wall/CPU -7%, Radix/Solid -2%. GC hints off: React Query -13% wall, +8% PSS; Radix +41% PSS. Both: React Query 3.43 s (1.39x happy-off). Memory: React Query realms are retained for the worker's life by graceful-fs's process.cwd chain (jest expect via @testing-library/react-render-stream; NATIVE_DOM_REALM_LEFTOVER names it); breaking it + 16 MB collect margin: -16% PSS; floor with a GC per file ~820 MB vs ~600 happy-off. 16 MB margin on Radix: 644 MB (below happy-off 702) for +15% CPU. Snapshot/clone not feasible (snapshot builder resolves only builtins). Recommendation: keep realm per file; answer to honouring isolate:false as a shared realm is no (forks + isolate:false already gives happy-off speed); propose the three loader fixes to Vitest (needs the user's OK on text); decide the collect margin separately on the broader suites; leave graceful-fs to the suite.",
+ "gotchas": [
+  "Vitest stops fork workers with SIGTERM, so --cpu-prof never writes their profiles; research/t694/scripts/cpu-prof-preload.cjs profiles in process and writes on SIGTERM.",
+  "The harness refuses an install whose files changed, so native-dom prototypes need a source change, a package build (without native-core) and bench:real:install --native-dom; suite Vitest dists are hard-linked by pnpm, so patch-vitest.py writes and renames (and --revert restores; reverted after the runs).",
+  "v8.getHeapStatistics().number_of_native_contexts sampled from a preload (research/t694/scripts/heap-preload.cjs) shows realms alive per fork; with --expose-gc and T694_FORCE_GC=1 it separates retained realms from ones waiting for a GC.",
+  "A non-writable process.cwd/chdir stops Vitest forks at startup (strict-mode assignment); the probe uses accessors instead.",
+  "t693 had not landed (main b2740c2); these single-project suites weren't re-measured on it."
+ ]
+}
