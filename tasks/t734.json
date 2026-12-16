@@ -15,5 +15,5 @@
   "wip_branch": null,
   "approval": "The user asked (r19 request, 2026-12-16) to queue t725's must-fix as t734; t725's should-fix is NOT queued.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
