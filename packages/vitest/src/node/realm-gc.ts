@@ -315,6 +315,10 @@ export function nodeRealmGc(earlyMarking = true): RealmGc {
 }
 
 function loadNativeCoreGc(): RealmGcBinding | null {
+  // t694 prototype (research only): T694_REALM_GC=off turns every hint off, to measure what the
+  // managed fork's synchronous small-heap collection and the other hints cost in CPU against
+  // what they save in peak PSS on TanStack Query and Radix UI (results/t694-research.md).
+  if (process.env.T694_REALM_GC === "off") return null;
   try {
     const { createRequire } = process.getBuiltinModule(
       "node:module"
