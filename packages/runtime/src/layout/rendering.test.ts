@@ -50,7 +50,7 @@ it("runs idle callbacks after animation frames with a deadline", async () => {
   expect(calls).not.toContain("after close");
 });
 
-it("runs animation frames on the next task with frame semantics", async () => {
+it("runs animation frames at 60 Hz vsync times with frame semantics", async () => {
   const window = new Window();
   const calls: Array<[string, number]> = [];
   let nested = 0;
@@ -72,17 +72,25 @@ it("runs animation frames on the next task with frame semantics", async () => {
   const errors: unknown[] = [];
   window.addEventListener("error", (event) => errors.push((event as unknown as ErrorEvent).error));
 
-  // The frame task was queued first, so it has run once this one runs.
+  // A timeout set after the frames were requested runs before the frame, which waits for
+  // the next vsync, as in Chromium.
   await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toEqual([]);
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
   expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error"]);
   const frameTime = calls[0][1];
   expect(calls.every(([, time]) => time === frameTime)).toBe(true);
+  // The frame time is a vsync time, no later than the clock.
+  const vsync = 1000 / 60;
+  expect(Math.abs(frameTime / vsync - Math.round(frameTime / vsync))).toBeLessThan(1e-6);
+  expect(frameTime).toBeLessThanOrEqual(window.performance.now());
   expect(errors).toHaveLength(1);
 
   window.cancelAnimationFrame(nested);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
   expect(calls.map(([name]) => name)).toEqual(["first", "second", "after-error", "nested"]);
-  expect(calls[3][1]).toBeGreaterThanOrEqual(frameTime);
+  // The next frame is at least one vsync interval later.
+  expect(calls[3][1] - frameTime).toBeGreaterThanOrEqual(vsync - 1e-6);
 
   // Timer handles are Node's Timeout objects by default, and clear the timer they name.
   const fired: string[] = [];
@@ -115,8 +123,7 @@ it("runs animation frames on the next task with frame semantics", async () => {
     order.push("frame");
     window.requestAnimationFrame(() => order.push("second frame"));
   });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 40));
   expect(order).toEqual(["timeout", "frame", "second frame"]);
 
   // Also when a frame was already scheduled for rendering work before the timeout was
@@ -126,8 +133,7 @@ it("runs animation frames on the next task with frame semantics", async () => {
   new window.ResizeObserver(() => {}).observe(window.document.body);
   window.setTimeout(() => order.push("timeout"), 0);
   window.requestAnimationFrame(() => order.push("frame"));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 20));
   expect(order).toEqual(["timeout", "frame"]);
 
   // Nothing runs once the window is closed.

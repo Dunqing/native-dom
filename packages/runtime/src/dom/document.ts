@@ -460,8 +460,11 @@ export class Document extends Node {
     presented: number;
     frame: number | null;
   } | null;
-  /** Internal: true while a rendering step holds the document timeline pinned. */
-  declare _framePinned: boolean;
+  /**
+   * Internal: true while a rendering step holds the document timeline pinned, or the
+   * `performance.now()` vsync time the step's frame is aligned to; false otherwise.
+   */
+  declare _framePinned: boolean | number;
   /** Element namespaces; null for elements in no namespace. */
   #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();

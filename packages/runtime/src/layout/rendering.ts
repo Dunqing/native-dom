@@ -1874,11 +1874,12 @@ let taskSerialQueued = false;
  * Holds the document timeline at the current time until `releaseDocumentTime`, for one
  * rendering step: as in Chromium 158, the CSS animation tick, its events and every
  * animation frame callback of a step see one time, however long they run, so animations
- * that callbacks start in one frame start together. Callers release it at frame end and
- * on window close.
+ * that callbacks start in one frame start together. With `vsync` (a `performance.now()`
+ * time), the step takes that time instead of the current one. Callers release it at frame
+ * end and on window close.
  */
-export function pinDocumentTime(document: Document): void {
-  document._framePinned = true;
+export function pinDocumentTime(document: Document, vsync?: number): void {
+  document._framePinned = vsync ?? true;
 }
 
 /** Releases the time a rendering step pinned. */
@@ -1914,9 +1915,16 @@ function documentTime(document: Document): number {
   if (clock.frame !== null) {
     return clock.frame;
   }
-  if (document._framePinned) {
-    clock.frame = clock.time;
-    return clock.time;
+  const pinned = document._framePinned;
+  if (pinned !== false) {
+    // A frame aligned to a vsync time (window.ts requestAnimationFrame) starts at that time,
+    // which is earlier than the clock by the frame task's lateness, as Chromium's frame time
+    // is the vsync's. The timeline never goes back past a time it already gave out.
+    clock.frame =
+      pinned === true
+        ? clock.time
+        : Math.max(clock.time - Math.max(0, source - pinned), clock.presented, clock.taskTime);
+    return clock.frame;
   }
   const now = clock.time;
   if (!taskSerialQueued) {
@@ -2212,10 +2220,24 @@ function scheduleAnimationTick(document: Document, due = false, onHost = false):
     if (animationTickTokens.get(document) !== token) {
       return;
     }
+    // A window's animation frame waiting for the next vsync runs this tick in its rendering
+    // step (runAnimationFrameSteps), before its callbacks, as Chromium sends animation
+    // events in each frame's step.
+    if (
+      (document.defaultView as { _hasVsyncFrame?(): boolean } | null)?._hasVsyncFrame?.() ===
+      true
+    ) {
+      return;
+    }
     cancelAnimationTick(document);
     runAnimationTick(document, () => releaseDocumentTime(document), setTimer === hostSetTimeout);
   }, frameDelay) as unknown as { unref?(): void };
   timer?.unref?.();
+}
+
+/** Whether a CSS animation frame waits for its timer or a window's animation frame. */
+export function hasPendingAnimationTick(document: Document): boolean {
+  return animationTicks.has(document);
 }
 
 /** The pending frame timer, if any, runs nothing. */

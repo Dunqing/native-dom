@@ -206,6 +206,7 @@ import { Range, Selection, StaticRange } from "../range.js";
 import {
   computedStyleFor,
   disposeDocumentRendering,
+  hasPendingAnimationTick,
   pinDocumentTime,
   releaseDocumentTime,
   runAnimationFrameSteps,
@@ -465,6 +466,7 @@ import {
   idleClearTimeout,
   idleScheduleTask,
   idleSetTimeout,
+  isFakeTimer,
   isHostTimerCall,
   type TimerHandle,
   timerId
@@ -503,6 +505,10 @@ import { structuredClone } from "./structured-clone.js";
 // getComputedStyle's declarations read computed styles and used values from here.
 enableComputedDeclarations(computedStyleFor, usedStyleValue);
 
+// Chromium's frame interval on a 60 Hz display, in ms. Animation frames run at multiples of
+// it on the window's performance.now() clock (requestAnimationFrame).
+const VSYNC_INTERVAL = 1000 / 60;
+
 // The arguments of a callback that takes none; the spread call never exposes the array.
 const NO_ARGUMENTS: readonly unknown[] = [];
 
@@ -522,6 +528,8 @@ export class Window extends EventTarget {
    * no frame is pending or it waits for a delay (a smooth scroll's next step).
    */
   #frameTaskTimeoutCount = -1;
+  /** The vsync time (`performance.now()`) the pending frame runs at, or null when off the grid. */
+  #frameVsync: number | null = null;
   /** How many timeouts this window has set, to order frames after earlier timeouts. */
   #timeoutCount = 0;
   #idleCallbackHandle = 0;
@@ -1277,10 +1285,11 @@ export class Window extends EventTarget {
     });
   }
 
-  // There is no display to wait for, so a frame runs on the next macrotask
-  // instead of after 16 ms. Frames keep their semantics: every callback
-  // requested before a frame starts runs in it with one shared timestamp, and
-  // callbacks requested during a frame wait for the next one.
+  // Frames run at Chromium's 60 Hz vsync times (VSYNC_INTERVAL): every callback requested
+  // before a frame starts runs in it with the frame's vsync time, and callbacks requested
+  // during a frame wait for the next vsync, at least 16.7 ms later. While the global timers
+  // are fake (a test that left requestAnimationFrame unfaked), a frame runs on the next
+  // macrotask at the timeline's time, as before.
   requestAnimationFrame(callback: (time: number) => void): number {
     if (typeof callback !== "function") {
       throw new TypeError(
@@ -1292,6 +1301,16 @@ export class Window extends EventTarget {
       return id;
     }
     this.#animationFrames.set(id, callback);
+    if (!isFakeTimer(globalThis.setTimeout)) {
+      // A frame already scheduled off the vsync grid, for rendering work (observations,
+      // scroll events), moves to the next vsync, so callbacks still run at most once per
+      // vsync interval.
+      if (this.#cancelAnimationFrameTask === null || this.#frameVsync === null) {
+        this.#cancelAnimationFrameTask?.();
+        this.#scheduleVsyncFrame();
+      }
+      return id;
+    }
     // A frame already scheduled for rendering work (observations, scroll events) before
     // the page set a timeout would run ahead of it. Chromium runs a timeout set before
     // requestAnimationFrame first, so the frame moves behind it.
@@ -1457,6 +1476,7 @@ export class Window extends EventTarget {
     const handle = hostSetTimeout(() => this.#runAnimationFrame(), delay);
     this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
     this.#frameTaskTimeoutCount = -1;
+    this.#frameVsync = null;
   }
 
   /** Runs runFocusFixup for `document` at the end of the next rendering step. */
@@ -1468,10 +1488,30 @@ export class Window extends EventTarget {
     this._scheduleRenderingFrame();
   }
 
+  /** Whether a frame waits for the next vsync, to run CSS animation ticks due before it. */
+  _hasVsyncFrame(): boolean {
+    return this.#frameVsync !== null && this.#cancelAnimationFrameTask !== null;
+  }
+
   /** Schedules the next frame on the next macrotask. */
   #scheduleFrameTask(): void {
     this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
     this.#frameTaskTimeoutCount = this.#timeoutCount;
+    this.#frameVsync = null;
+  }
+
+  /**
+   * Schedules the next frame at the next vsync time after now, on the host's timer. Timeouts
+   * set before it with a shorter delay run first, as in Chromium.
+   */
+  #scheduleVsyncFrame(): void {
+    const now = this.performance.now();
+    const vsync = (Math.floor(now / VSYNC_INTERVAL) + 1) * VSYNC_INTERVAL;
+    // Node's timers count whole milliseconds, so round the delay up.
+    const handle = hostSetTimeout(() => this.#runAnimationFrame(), Math.ceil(vsync - now));
+    this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
+    this.#frameTaskTimeoutCount = -1;
+    this.#frameVsync = vsync;
   }
 
   cancelAnimationFrame(id: number): void {
@@ -1484,7 +1524,9 @@ export class Window extends EventTarget {
       this.#cancelAnimationFrameTask &&
       !hasPendingScrollWork(this) &&
       !hasPendingObservationSteps(this) &&
-      this.#focusFixups.size === 0
+      this.#focusFixups.size === 0 &&
+      // A CSS animation tick deferred to this frame (_hasVsyncFrame) still needs it.
+      !(this.#frameVsync !== null && hasPendingAnimationTick(this.document))
     ) {
       this.#cancelAnimationFrameTask();
       this.#cancelAnimationFrameTask = null;
@@ -1493,11 +1535,20 @@ export class Window extends EventTarget {
 
   #runAnimationFrame(): void {
     this.#cancelAnimationFrameTask = null;
+    let vsync = this.#frameVsync;
+    this.#frameVsync = null;
     if (this.#closed) {
       return;
     }
+    if (vsync !== null) {
+      // A frame that runs late, after a long task, takes the last vsync before it runs.
+      vsync = Math.max(
+        vsync,
+        Math.floor(this.performance.now() / VSYNC_INTERVAL) * VSYNC_INTERVAL
+      );
+    }
     // The step's callbacks all see its time, as in Chromium 158.
-    pinDocumentTime(this.document);
+    pinDocumentTime(this.document, vsync ?? undefined);
     let handedOff = false;
     try {
       // The scroll steps of the rendering update run before the frame's callbacks.
