@@ -1,0 +1,75 @@
+{
+  "sides": [
+    {
+      "label": "good",
+      "root": "/home/user/sides/good",
+      "commit": "d79bb92"
+    },
+    {
+      "label": "bad",
+      "root": "/home/user/sides/bad",
+      "commit": "269aea4"
+    },
+    {
+      "label": "good2",
+      "root": "/home/user/sides/good",
+      "commit": "d79bb92"
+    }
+  ],
+  "rounds": 100,
+  "node": "v24.24.0",
+  "modes": {
+    "browser": {
+      "good": {
+        "importMs": 68.24520799999846,
+        "setupMs": 12.83827100000235,
+        "totalMs": 80.47515399999975,
+        "totalP25Ms": 71.22433000000092,
+        "totalP75Ms": 89.63053400000354,
+        "samples": 100
+      },
+      "bad": {
+        "importMs": 65.72528499999862,
+        "setupMs": 16.42139600000064,
+        "totalMs": 81.88912650000202,
+        "totalP25Ms": 73.54574700000012,
+        "totalP75Ms": 92.29489399999875,
+        "samples": 100
+      },
+      "good2": {
+        "importMs": 69.71229150000079,
+        "setupMs": 13.086534500000653,
+        "totalMs": 83.25089699999808,
+        "totalP25Ms": 72.53495199999998,
+        "totalP75Ms": 88.80499400000008,
+        "samples": 100
+      }
+    },
+    "node": {
+      "good": {
+        "importMs": 64.94215199999962,
+        "setupMs": 12.080639999996492,
+        "totalMs": 76.90890999999829,
+        "totalP25Ms": 66.53017600000021,
+        "totalP75Ms": 84.39384399999835,
+        "samples": 100
+      },
+      "bad": {
+        "importMs": 66.23265600000013,
+        "setupMs": 15.860334500008321,
+        "totalMs": 81.23601550000603,
+        "totalP25Ms": 71.68424599999707,
+        "totalP75Ms": 90.87788400000136,
+        "samples": 100
+      },
+      "good2": {
+        "importMs": 66.00469449999946,
+        "setupMs": 12.233189000002312,
+        "totalMs": 78.54156150000199,
+        "totalP25Ms": 66.23506699999416,
+        "totalP75Ms": 86.03480399999535,
+        "samples": 100
+      }
+    }
+  }
+}

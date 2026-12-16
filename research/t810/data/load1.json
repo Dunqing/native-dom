@@ -1,0 +1,117 @@
+{
+  "sides": [
+    {
+      "label": "good",
+      "root": "/home/user/sides/good",
+      "commit": "d79bb92"
+    },
+    {
+      "label": "p98",
+      "root": "/home/user/sides/p98",
+      "commit": "5c20a96"
+    },
+    {
+      "label": "c98",
+      "root": "/home/user/sides/c98",
+      "commit": "98f4d03"
+    },
+    {
+      "label": "bad",
+      "root": "/home/user/sides/bad",
+      "commit": "269aea4"
+    },
+    {
+      "label": "main",
+      "root": "/home/user/sides/main",
+      "commit": "8c62aee"
+    }
+  ],
+  "rounds": 40,
+  "node": "v22.23.5",
+  "modes": {
+    "browser": {
+      "good": {
+        "importMs": 68.24608349999914,
+        "setupMs": 9.793229500000052,
+        "totalMs": 78.0991765,
+        "totalP25Ms": 66.14663499999733,
+        "totalP75Ms": 83.24817099999927,
+        "samples": 40
+      },
+      "p98": {
+        "importMs": 67.74559150000027,
+        "setupMs": 9.612755500000276,
+        "totalMs": 77.24242250000043,
+        "totalP25Ms": 71.02680800000053,
+        "totalP75Ms": 81.81562399999893,
+        "samples": 40
+      },
+      "c98": {
+        "importMs": 71.77588999999989,
+        "setupMs": 10.192332999998143,
+        "totalMs": 81.67076850000012,
+        "totalP25Ms": 73.33564699999988,
+        "totalP75Ms": 84.55646699999852,
+        "samples": 40
+      },
+      "bad": {
+        "importMs": 63.13573650000035,
+        "setupMs": 9.552520500000355,
+        "totalMs": 73.0977455000002,
+        "totalP25Ms": 69.50507900000048,
+        "totalP75Ms": 78.63140999999814,
+        "samples": 40
+      },
+      "main": {
+        "importMs": 67.28360249999969,
+        "setupMs": 9.909027499999866,
+        "totalMs": 77.54531450000104,
+        "totalP25Ms": 69.34336499999972,
+        "totalP75Ms": 81.39878499999986,
+        "samples": 40
+      }
+    },
+    "node": {
+      "good": {
+        "importMs": 66.39905049999834,
+        "setupMs": 9.373662500000137,
+        "totalMs": 75.90499400000044,
+        "totalP25Ms": 67.59307699999772,
+        "totalP75Ms": 82.11475000000064,
+        "samples": 40
+      },
+      "p98": {
+        "importMs": 63.099637999999686,
+        "setupMs": 9.37904950000302,
+        "totalMs": 70.9156135000012,
+        "totalP25Ms": 64.90521699999954,
+        "totalP75Ms": 78.45721700000286,
+        "samples": 40
+      },
+      "c98": {
+        "importMs": 66.05350200000066,
+        "setupMs": 9.507916500002466,
+        "totalMs": 75.74986800000079,
+        "totalP25Ms": 66.4431689999983,
+        "totalP75Ms": 85.39628000000084,
+        "samples": 40
+      },
+      "bad": {
+        "importMs": 64.05409849999705,
+        "setupMs": 9.27531949999684,
+        "totalMs": 73.63595749999877,
+        "totalP25Ms": 67.01381200000469,
+        "totalP75Ms": 82.19325600000593,
+        "samples": 40
+      },
+      "main": {
+        "importMs": 64.29086900000038,
+        "setupMs": 9.514844000001176,
+        "totalMs": 73.68418650000058,
+        "totalP25Ms": 68.18236600000091,
+        "totalP75Ms": 78.86027199999808,
+        "samples": 40
+      }
+    }
+  }
+}
