@@ -29,7 +29,7 @@ session_018ogydZJuf3yLkN118byiQF. Archive r20 once idle. Tell the user in one li
 
 ## Release 0.0.13 (waiting on the user)
 
-- Audit report: /tmp/claude-0/s/635294300216/scratchpad/release-audit-report.md in r20's container (lost when it
+- Audit report: RELEASE-AUDIT-0.0.13.md on this branch (with draft release notes;
   goes; key points here). Last release v0.0.12 at 478486e0 (05:32 UTC); 115 commits since. 0.0.13 recommended (no
   peer/engines/exports changes). `pnpm release:unified:check` passed on 99480e2d (notices current).
 - Behavior changes for the notes: nativeDom() defaults environment "native-dom" (+ realmPool() on extending inline
