@@ -1,0 +1,82 @@
+lib cpu ms 30508 of 309789
+     7205 ms  setupVM:1186
+     2221 ms  insertBefore:34385
+     2203 ms  createElement:38528
+     1614 ms  set:2464
+      984 ms  append:34282
+      909 ms  addEventListener:5555
+      678 ms  get:2460
+      639 ms  (anon):1
+      633 ms  setAttribute:41161
+      628 ms  appendChild:34171
+      574 ms  observe:15027
+      555 ms  get activeElement:38474
+      479 ms  set textContent:33986
+      451 ms  removeChild:34482
+      451 ms  construct:63
+      443 ms  getAttribute:41273
+      432 ms  setProperty:2705
+      428 ms  teardown:1257
+      362 ms  set:18047
+      360 ms  dispatchEvent:5626
+      347 ms  removeEventListener:5607
+      343 ms  hasAttribute:41616
+      323 ms  get firstChild:34093
+      314 ms  createTextNode:38639
+      289 ms  setBaseAndExtent:23703
+      280 ms  fireAbort:30379
+      265 ms  get lastChild:34103
+      264 ms  get style:40942
+      254 ms  removeAttribute:41761
+      252 ms  querySelectorAll:41873
+      239 ms  get body:38092
+      237 ms  disconnect:15060
+      233 ms  Event:4904
+      209 ms  addEventListener:30403
+      189 ms  get innerHTML:40795
+      182 ms  focus:43147
+      178 ms  parseFromString:19617
+      178 ms  getRootNode:34760
+      167 ms  replaceChild:34536
+      156 ms  querySelector:41861
+by entry+caller:
+     7198 ms  setupVM:1186  <- :(root)
+     1909 ms  insertBefore:34385  <- LexicalDOMSlot.ts:insertChild
+     1017 ms  set:2464  <- LexicalEditor.ts:setRootElement
+      568 ms  observe:15027  <- LexicalUpdates.ts:$commitPendingUpdatesImpl
+      527 ms  (anon):1  <- node:vm:runInContext
+      499 ms  addEventListener:5555  <- registerEventListener.ts:registerEventListener
+      478 ms  append:34282  <- index.ts:$appendNodesToHTML
+      463 ms  createElement:38528  <- LexicalTextNode.ts:createDOM
+      434 ms  get activeElement:38474  <- LexicalUtils.ts:getActiveElementDeep
+      416 ms  getAttribute:41273  <- LexicalUtils.ts:removeEmptyDOMAttribute
+      382 ms  createElement:38528  <- LexicalParagraphNode.ts:createDOM
+      360 ms  set:18047  <- LexicalReconciler.ts:$setElementDirection
+      339 ms  set textContent:33986  <- LexicalEditor.ts:resetEditor
+      330 ms  addEventListener:5555  <- react-dom-client.development.js:addTrappedEventListener
+      327 ms  append:34282  <- LexicalReconcilerMovedNodes.test.ts:createDOM
+      309 ms  createTextNode:38639  <- LexicalTextNode.ts:$setTextContent
+      297 ms  insertBefore:34385  <- LexicalDOMSlot.ts:insertManagedLineBreak
+      291 ms  setProperty:2705  <- LexicalReconciler.ts:setElementIndent
+      283 ms  setBaseAndExtent:23703  <- LexicalSelection.ts:setDOMSelectionBaseAndExtent
+      279 ms  fireAbort:30379  <- event_target:(anon)
+      273 ms  setAttribute:41161  <- LexicalReconciler.ts:$createNode
+      264 ms  removeChild:34482  <- LexicalReconciler.ts:$destroyNode
+      251 ms  get lastChild:34103  <- LexicalDOMSlot.ts:getDecoratorBoundaryAnchor
+      239 ms  construct:63  <- LexicalBuilder.ts:registerEditor
+      233 ms  Event:4904  <- index.js:_PluginEvent
+      224 ms  removeEventListener:5607  <- LexicalEvents.ts:removeRootElementEvents
+      216 ms  teardown:1257  <- :(root)
+      212 ms  disconnect:15060  <- LexicalUpdates.ts:$commitPendingUpdatesImpl
+      212 ms  teardown:1257  <- vm.W4G5WMTl.js:(anon)
+      209 ms  addEventListener:30403  <- run.C5UmxDPh.js:(anon)
+      202 ms  dispatchEvent:5626  <- index.js:addMethod
+      187 ms  removeAttribute:41761  <- LexicalReconciler.ts:$setElementDirection
+      186 ms  createElement:38528  <- index.tsx:createDOM
+      185 ms  set:2464  <- index.ts:applyVisuallyHidden
+      176 ms  set:2464  <- LexicalTableCellNode.ts:exportDOM
+      168 ms  hasAttribute:41616  <- LexicalDOMSlot.ts:isSlotContainerDOM
+      155 ms  get:2460  <- LexicalEditor.ts:setRootElement
+      155 ms  get:2460  <- LexicalUtils.ts:scrollIntoViewIfNeeded
+      152 ms  appendChild:34171  <- react-dom-client.development.js:insertOrAppendPlacementNodeIntoContainer
+      152 ms  hasAttribute:41616  <- LexicalDOMSlot.ts:isDecoratorBoundaryAnchorDOM

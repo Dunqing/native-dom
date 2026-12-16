@@ -1,0 +1,97 @@
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index f07ee08..4fc678d 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -525,7 +525,11 @@ export const environment: Environment = {
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+     // A worker is managed or not for its whole life. A managed fork leaves out the early
+     // marking (docs/design/realm-mode.md#the-memory-hints).
+-    const gc = (realmGc ??= nodeRealmGc(!managed));
++    // t728 experiment only: T728_REALM_GC=off leaves out the vm pools' memory hints.
++    const gc: Pick<RealmGc, "setup" | "teardown"> =
++      !managed && process.env.T728_REALM_GC === "off"
++        ? { setup() {}, teardown() {} }
++        : (realmGc ??= nodeRealmGc(!managed));
+     gc.setup();
+     const nodeVm = managed
+       ? createRealmContext()
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 7902265..144d560 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -143,6 +143,17 @@ function canReport(heap: RealmGcHeap): boolean {
+ }
+ 
+ /** One worker's hints. Every method swallows errors: a hint never fails a test. */
++// t728 experiment only: T728_REALM_GC_LOG=1 logs each hint; T728_REALM_GC=noearly|noteardown|nopool
++// leaves one out.
++const t728Mode = process.env.T728_REALM_GC ?? "";
++const t728Log = (kind: string, used: number): void => {
++  if (!process.env.T728_REALM_GC_LOG) return;
++  (process.getBuiltinModule("node:fs") as typeof import("node:fs")).appendFileSync(
++    process.env.T728_REALM_GC_LOG,
++    `[t728-gc] ${process.pid}:${process.getBuiltinModule("node:worker_threads").threadId} ${kind} used=${Math.round(used / 1048576)} ${kind === "teardown" ? JSON.stringify(process.memoryUsage()) : ""}\n`
++  );
++};
++
+ export class RealmGc {
+   private readonly host: RealmGcHost;
+   private loaded: RealmGcBinding | null | undefined;
+@@ -214,6 +225,8 @@ export class RealmGc {
+         !canReport(heap)
+       )
+         return;
++      if (t728Mode === "noearly" || t728Mode === "quiet") return;
++      t728Log("early", used);
+       start(markReportMegabytes);
+       this.earlyPending = true;
+     } catch {
+@@ -234,13 +247,14 @@ export class RealmGc {
+ 
+   /** After a realm's teardown; `global` is the finished realm's global object. */
+   teardown(global: object): void {
++    t728Log("teardown", this.host.heap().used_heap_size);
+     try {
+-      this.release(global);
++      if (t728Mode !== "noteardown" && t728Mode !== "quiet") this.release(global);
+     } catch {
+       // A hint.
+     }
+     try {
+-      this.releasePool();
++      if (t728Mode !== "nopool" && t728Mode !== "quiet") this.releasePool();
+     } catch {
+       // A hint.
+     }
+@@ -272,6 +286,7 @@ export class RealmGc {
+       }
+       if (!canReport(heap)) return;
+       if (used < Math.max(this.releaseLive, this.markPending) + markMarginBytes) return;
++      t728Log("small-mark", used);
+       binding.v8StartMarking(markReportMegabytes);
+       this.markPending = used;
+       this.markRequested = true;
+@@ -288,6 +303,7 @@ export class RealmGc {
+     let notified = false;
+     if (binding.v8DisposeContext) {
+       try {
++        t728Log("dispose", heap.used_heap_size);
+         notified = binding.v8DisposeContext(global, false);
+       } catch {
+         // As false.
+@@ -353,6 +369,7 @@ export class RealmGc {
+     if (!binding.v8StartMarking || this.capPending) return;
+     const used = heap.used_heap_size;
+     if (used < capFactor * this.releaseLive || !canReport(heap)) return;
++    t728Log("cap", used);
+     binding.v8StartMarking(markReportMegabytes);
+     this.capPending = used;
+   }
+@@ -369,6 +386,7 @@ export class RealmGc {
+       this.capPending
+     )
+       return;
++    t728Log("pressure", total);
+     if (!this.binding()?.v8MemoryPressure?.()) return;
+     this.committedHigh = total;
+   }

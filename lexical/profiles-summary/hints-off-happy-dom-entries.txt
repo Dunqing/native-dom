@@ -1,0 +1,82 @@
+lib cpu ms 21573 of 300188
+     2200 ms  insertBefore:327
+     1915 ms  get display:2026
+     1752 ms  createElement:1283
+      848 ms  setAttribute:579
+      745 ms  disconnect:99
+      667 ms  observe:29
+      649 ms  setProperty:3652
+      648 ms  set userSelect:3481
+      578 ms  set textContent:324
+      522 ms  matches:837
+      520 ms  removeChild:314
+      512 ms  querySelector:872
+      507 ms  Window:26
+      486 ms  set dir:651
+      478 ms  set border:1441
+      440 ms  querySelectorAll:863
+      420 ms  get innerHTML:338
+      365 ms  set whiteSpace:3511
+      357 ms  appendChild:302
+      352 ms  abort:15
+      324 ms  parseFromString:18
+      290 ms  dispatchEvent:91
+      287 ms  append:501
+      281 ms  replaceChild:340
+      248 ms  createTextNode:1371
+      245 ms  addEventListener:33
+      229 ms  setBaseAndExtent:394
+      216 ms  hasAttribute:693
+      209 ms  get activeElement:989
+      203 ms  set width:3523
+      175 ms  set contentEditable:395
+      173 ms  set textAlign:3283
+      151 ms  remove:469
+      129 ms  removeEventListener:64
+      128 ms  set wordBreak:3535
+      115 ms  AbortController:143
+      108 ms  set verticalAlign:3499
+       97 ms  removeAttribute:719
+       93 ms  (anon):1
+       91 ms  set margin:2509
+by entry+caller:
+     2075 ms  insertBefore:327  <- LexicalDOMSlot.ts:insertChild
+     1902 ms  get display:2026  <- LexicalEditor.ts:setRootElement
+      652 ms  observe:29  <- LexicalUpdates.ts:$commitPendingUpdatesImpl
+      647 ms  set userSelect:3481  <- LexicalEditor.ts:setRootElement
+      604 ms  disconnect:99  <- LexicalUpdates.ts:$commitPendingUpdatesImpl
+      507 ms  set textContent:324  <- LexicalEditor.ts:resetEditor
+      493 ms  Window:26  <- :(root)
+      486 ms  set dir:651  <- LexicalReconciler.ts:$setElementDirection
+      452 ms  matches:837  <- index.js:getCandidatesIteratively
+      436 ms  createElement:1283  <- LexicalTextNode.ts:createDOM
+      410 ms  setAttribute:579  <- LexicalReconciler.ts:$createNode
+      396 ms  removeChild:314  <- LexicalReconciler.ts:$destroyNode
+      372 ms  setProperty:3652  <- LexicalReconciler.ts:setElementIndent
+      343 ms  abort:15  <- LexicalBuilder.ts:cleanups
+      320 ms  get innerHTML:338  <- LexicalReconcilerMovedNodes.test.ts:check
+      308 ms  createElement:1283  <- LexicalParagraphNode.ts:createDOM
+      299 ms  set border:1441  <- LexicalTableCellNode.ts:exportDOM
+      245 ms  createTextNode:1371  <- LexicalTextNode.ts:$setTextContent
+      227 ms  set whiteSpace:3511  <- LexicalEditor.ts:setRootElement
+      225 ms  setBaseAndExtent:394  <- LexicalSelection.ts:setDOMSelectionBaseAndExtent
+      216 ms  querySelectorAll:863  <- LexicalDOMSlot.ts:removeManagedLineBreak
+      203 ms  querySelector:872  <- LexicalTableNode.ts:getDOMSlot
+      185 ms  setProperty:3652  <- LexicalReconciler.ts:setTextAlign
+      171 ms  set textAlign:3283  <- LexicalTableCellNode.ts:exportDOM
+      168 ms  createElement:1283  <- index.tsx:createDOM
+      167 ms  set border:1441  <- index.ts:applyVisuallyHidden
+      167 ms  get activeElement:989  <- LexicalUtils.ts:getActiveElementDeep
+      167 ms  dispatchEvent:91  <- index.js:addMethod
+      156 ms  replaceChild:340  <- LexicalReconciler.ts:$reconcileNode
+      149 ms  set width:3523  <- LexicalTableCellNode.ts:exportDOM
+      142 ms  append:501  <- index.ts:$appendNodesToHTML
+      128 ms  set wordBreak:3535  <- LexicalEditor.ts:setRootElement
+      127 ms  createElement:1283  <- LexicalDOMSlot.ts:insertManagedLineBreak
+      124 ms  replaceChild:340  <- LexicalReconciler.ts:$reconcileChildren
+      123 ms  querySelectorAll:863  <- LexicalTableNode.ts:after
+      120 ms  disconnect:99  <- LexicalEditor.ts:resetEditor
+      117 ms  insertBefore:327  <- LexicalDOMSlot.ts:insertManagedLineBreak
+      113 ms  querySelector:872  <- LexicalTableNode.ts:$updateColgroup
+      110 ms  setAttribute:579  <- LexicalDOMSlot.ts:insertManagedLineBreak
+      109 ms  addEventListener:33  <- registerEventListener.ts:registerEventListener

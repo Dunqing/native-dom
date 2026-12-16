@@ -1,0 +1,47 @@
+setupVM inclusive 9592 ms
+     4227 ms  loadRealmRuntime:165 > (anon):1
+     1556 ms  setup:1295 > Window:44769
+     1187 ms  setup:1295 > installWindowGlobals:1472
+      504 ms  loadRealmRuntime:165 > runInContext:141
+      470 ms  createContext:226
+      237 ms  populateNodeGlobals:1488 > get MIMEParams:0
+      194 ms  setupVM:1506 > populateNodeGlobals:1488
+      172 ms  (self)
+      122 ms  setup:1295 > emitProfile:1813
+      110 ms  loadRealmRuntime:165
+      105 ms  setup:1295 > get:33274
+       85 ms  setup:1295 > allowTestAssignments:507
+       79 ms  loadRealmRuntime:165 > installRealmDOMException:424
+       69 ms  createContext:226 > makeContext:0
+       63 ms  loadRealmRuntime:165 > installRealmImmediates:338
+       60 ms  runInContext:291 > createScript:269
+       53 ms  loadRealmRuntime:165 > installRealmErrors:459
+       45 ms  setupVM:1506 > importModuleDynamicallyCallback:265
+       44 ms  setup:1295
+       33 ms  loadRealmRuntime:165 > load:23
+       23 ms  importModuleDynamicallyCallback:265 > defaultImportModuleDynamicallyForModule:214
+       19 ms  loadRealmRuntime:165 > installRealmFinalization:333
+       17 ms  contextGlobal:492 > runInContext:291
+       14 ms  setupVM:1506
+       13 ms  trackRealmHostHandles:56 > wrap:60
+self:
+     2346 ms  (anon) index.script.js:1
+      634 ms  defineStyleAttributes index.script.js:2986
+      547 ms  Window index.script.js:44217
+      470 ms  createContext node:vm:226
+      300 ms  Window index.script.js:44769
+      248 ms  (anon) environment-3f85fdfa.js:1606
+      236 ms  defineEventHandlerAttributes index.script.js:6357
+      179 ms  installIndexedCollectionAccessors index.script.js:17521
+      165 ms  isInterfaceClass index.script.js:32861
+      142 ms  installWindowGlobals environment-3f85fdfa.js:1472
+      135 ms  installSVGElementAccessors index.script.js:46969
+      130 ms  installInterfaceTags index.script.js:32845
+      120 ms  setupVM index.D4dXTzh9.js:1506
+      113 ms  populateWindowGlobals environment-3f85fdfa.js:1589
+      111 ms  compileForInternalLoader realm:425
+      110 ms  __require undici:5
+      110 ms  loadRealmRuntime environment-3f85fdfa.js:165
+      102 ms  define index.script.js:33266
+      100 ms  Script node:vm:86
+       96 ms  installGlobalEventTarget environment-3f85fdfa.js:1556
