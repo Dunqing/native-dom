@@ -1,0 +1,8 @@
+21322a21323,21329
+>   // t751 experiment: Vite's /@fs/ URLs on the tester origin read from disk.
+>   if (/^http:\/\/localhost:3000\/@fs\//.test(url)) {
+>     const path = decodeURIComponent(new URL(url).pathname.slice(4));
+>     if (!/\.css$/i.test(path)) return null;
+>     try { return require("node:fs").readFileSync(path, "utf8"); } catch { return null; }
+>   }
+> 
