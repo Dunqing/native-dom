@@ -86,8 +86,21 @@ describe("native-dom Vitest environment", () => {
           .Event
       );
       expect(loaded()).toEqual([]);
-      // undici loads now, after setup replaced Event: Node dispatches undici's
-      // MessageEvent with its own EventTarget, so that event must extend Node's Event.
+      // react-dom reads AbortController at import and makes a controller per root: that
+      // leaves undici unloaded. So do the signal APIs and the page's own reads of them.
+      const controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]);
+      expect(controller.signal).toBeInstanceOf(AbortSignal);
+      expect(signal).toBeInstanceOf(AbortSignal);
+      controller.abort("why");
+      expect([signal.aborted, signal.reason]).toEqual([true, "why"]);
+      expect(typeof fetch).toBe("function");
+      expect(loaded()).toEqual([]);
+      // The first fetch loads undici, after setup replaced Event.
+      expect(await (await fetch("data:,ok")).text()).toBe("ok");
+      expect(loaded()).not.toEqual([]);
+      // Node dispatches undici's MessageEvent with its own EventTarget, so that event must
+      // extend Node's Event.
       const sender = new BroadcastChannel("native-dom-lazy-globals");
       const receiver = new BroadcastChannel("native-dom-lazy-globals");
       const message = await new Promise<unknown>((resolve) => {
@@ -101,31 +114,33 @@ describe("native-dom Vitest environment", () => {
         (document as unknown as { _associatedWindow: Record<string, unknown> })._associatedWindow
           .Event
       );
-      // Node's Request resolves relative URLs against the page, as the window's does.
-      expect(new Request("/api?x=1").url).toBe("http://localhost:3000/api?x=1");
-      // The global is the window, so a page's `self.process = { env: {} }` (n8n's TypeScript
-      // worker) replaces Node's process. The first page read of AbortController still works.
-      const host = globalThis as { process: unknown };
-      const hostProcess = host.process;
-      try {
-        host.process = { env: {} };
-        expect(new AbortController().signal.aborted).toBe(false);
-      } finally {
-        host.process = hostProcess;
-      }
+      // In a cold worker the page keeps Node's Request, with undici's abort order (the
+      // window's Request would have loaded undici on the first AbortController read). It
+      // resolves relative URLs against the page, as the window's does.
       const window = (document as unknown as { _associatedWindow: Record<string, unknown> })
         ._associatedWindow;
-      expect(Request).toBe(window.Request);
+      expect(Request).not.toBe(window.Request);
+      expect(new Request("/api?x=1").url).toBe("http://localhost:3000/api?x=1");
+      const source = new AbortController();
+      const request = new Request("/api", { signal: source.signal });
+      const log: string[] = [];
+      source.signal.addEventListener("abort", () => log.push(`source: ${request.signal.aborted}`));
+      request.signal.addEventListener("abort", () => log.push("request"));
+      source.abort();
+      expect(log).toEqual(["request", "source: true"]);
       expect(FormData).toBe(window.FormData);
     } finally {
       result.teardown(globalThis);
     }
   });
 
-  it("exposes dependent request signals in the test global and restores the host", () => {
+  it("keeps Node's Request once undici has loaded, as in a cold worker", () => {
+    // The test above loaded undici in this worker. A later file gets the same Request and
+    // abort order as the first file of a worker.
     const original = Request;
     const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
     try {
+      expect(Request).toBe(original);
       const controller = new AbortController();
       const { signal } = controller;
       const request = new Request("/api", { signal });
@@ -133,7 +148,7 @@ describe("native-dom Vitest environment", () => {
       signal.addEventListener("abort", () => log.push(`source: ${request.signal.aborted}`));
       request.signal.addEventListener("abort", () => log.push("request"));
       controller.abort("why");
-      expect(log).toEqual(["source: true", "request"]);
+      expect(log).toEqual(["request", "source: true"]);
     } finally {
       result.teardown(globalThis);
     }
