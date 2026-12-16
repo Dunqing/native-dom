@@ -21,6 +21,8 @@ pnpm -w pack:js:check
 pnpm -w test:consumer
 ```
 
+After rebasing onto a `main` that moved, rerun the full gate only if the rebase had conflicts, or the incoming commits touch your files, files they import, `packages/native-core`, `Cargo.toml`, `Cargo.lock` or the workspace configuration files. Otherwise rerun `pnpm -w typecheck` and the tests of the packages you changed, then push: the `workspace` job reruns the full gate on `main`, and whoever pushed last fixes a combination that breaks it.
+
 Install the dependencies first (`vp install`, see [Setup](CONTRIBUTING.md#setup)). Without them every `pnpm -w` script fails. For a docs-only change, the gate is `pnpm -w fmt` and `pnpm -w docs:links`. They check Markdown formatting and the docs' relative links and heading anchors without rebuilding the native binding. `pnpm -w fmt` only checks, Markdown and TypeScript alike. Fix with `pnpm -w fmt:fix`.
 
 The workspace configuration files are `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` and `vite.config.ts`. When a change touches `packages/native-core/**`, `Cargo.toml`, `Cargo.lock` or those files, also run what the `native-core-release` and `native-core-package` jobs in `ci.yml` run:
