@@ -1,0 +1,14 @@
+{
+  "task": "t805",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7aff81d",
+  "wip_branch": "wip/perf-2-t805",
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on 62548b0 (same tree as 7aff81d before rebase): runtime 1337/1337, other suites 187, 31, 180, 84 passed. Rebase brought in 0025e8a, d9820b8, 883f50b, which touch none of media.ts/media.test.ts; lighter recheck on 7aff81d (cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests 1337/1337) passed. /code-review medium: round 1 four findings (3 fixed, 1 pre-existing out of scope), round 2 none.",
+  "summary": "F2 had two causes, not one: (1) video.textTracks built a new TextTrackList on every access, so even with a set trap `video.textTracks.onchange = fn; video.textTracks.onchange` was null; Chromium 158 returns the same object (checked). (2) The proxy's get trap bound every function value to the target, so a stored handler read back as a bound copy, and setters ran on the proxy while getters ran on the target (EventTarget keys on* handlers by `this` in a WeakMap). Fix in packages/runtime/src/html/media.ts: the getter keeps one live list per element; the element caches the track array per document _treeVersion() and resets it in addTextTrack(); traps pass the proxy as receiver and no longer bind, so methods, accessors, event.target and a handler's `this` all see the list scripts hold; length/getTrackById/iterator reach private fields through a proxy->target WeakMap; a set trap rejects index writes (TypeError in strict mode, Chromium 158: list[0]=x and list[5]=x both throw). Regression test in media.test.ts fails before (handler reads back null / list identity) and passes after: set, read back, fire with event.target and this === list, non-callable -> null, null reset for onaddtrack/onchange/onremovetrack, plus index writes, hasOwnProperty, [SameObject], liveness with addTextTrack and a <track> child. AudioTrackList/VideoTrackList don't exist in native-dom (video.audioTracks is undefined in Chromium 158 too); svg/values.ts uses the same bind-everything get trap but its lists aren't EventTargets, so no handler defect there.",
+  "gotchas": [
+    "Pre-existing, not fixed: numericProxyIndex (media-helpers.ts) treats integer strings >= 2^32-1 as indices, so list['4294967295'] = 1 throws in strict mode where Chromium stores an expando; shared by other proxies, out of t805's files.",
+    "The auto-mode classifier refused a force-push of the wip branch; WIP went up as a second commit and was squashed locally before landing.",
+    "`vp` isn't on PATH in this container; use `pnpm exec vp test run <file>` inside a package."
+  ]
+}
