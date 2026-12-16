@@ -116,7 +116,7 @@ const blobSource = /^[\x00-\x20]*blob:/i;
 let resolveObjectURL: typeof import("node:buffer").resolveObjectURL | undefined;
 
 // The host's object for a blob: URL (URL.createObjectURL is the host's, platform.ts).
-function resolveBlob(url: string): Blob | undefined {
+export function resolveBlob(url: string): Blob | undefined {
   resolveObjectURL ??= (require("node:buffer") as typeof import("node:buffer")).resolveObjectURL;
   try {
     return resolveObjectURL(url) as Blob | undefined;

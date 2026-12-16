@@ -5,7 +5,7 @@ import { nodeTextContent } from "../dom/node.js";
 import { DOMTokenList } from "../attributes.js";
 import { hostScheduleTask } from "../window/host-timers.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
-import { fetchPriorityOf, readLinkedStylesheet } from "./resource-loading.js";
+import { fetchPriorityOf, readBlobStylesheet, readLinkedStylesheet } from "./resource-loading.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { bumpCssMutationVersion } from "../css/css-namespace.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
@@ -123,6 +123,8 @@ export class HTMLLinkElement extends HTMLElement {
   // mutation version last checked, and the disabled attribute then.
   #sheet: CSSStyleSheet | null = null;
   #sheetSource: string | null = null;
+  /** The blob: read in progress (#loadBlobStylesheet); a newer load or source replaces it. */
+  #blobLoad: object | null = null;
   /** The checked document's `_serial`, so an adopted link doesn't keep its old document. */
   #sheetCheckedIn = -1;
   #sheetCheckedAt = -1;
@@ -251,7 +253,8 @@ export class HTMLLinkElement extends HTMLElement {
    * `rel="stylesheet"` link is connected or its href, rel or type changes: the old sheet
    * goes, the new resource loads, and load or error fires in a task. Only resources the
    * environment can read without the network load (see `readLinkedStylesheet`), and
-   * synchronously, so styles don't wait for the event. Runs when the link is inserted
+   * synchronously, so styles don't wait for the event; a blob: sheet is read
+   * asynchronously (#loadBlobStylesheet). Runs when the link is inserted
    * and whenever its sheet is read (the document's sheets are collected for styles).
    */
   _processStylesheet(): void {
@@ -283,6 +286,7 @@ export class HTMLLinkElement extends HTMLElement {
     }
     this.#sheetSource = source;
     this.#sheetDisabledAttribute = disabledAttribute;
+    this.#blobLoad = null;
     this.#sheet?._setOwnerNode(null);
     this.#sheet = null;
     if (source === null) {
@@ -293,26 +297,19 @@ export class HTMLLinkElement extends HTMLElement {
       | { disableCSSFileLoading?: boolean; handleDisabledFileLoadingAsSuccess?: boolean }
       | undefined;
     const url = source.slice(1);
+    const quirks = document.compatMode === "BackCompat";
+    if (!settings?.disableCSSFileLoading && url.startsWith("blob:")) {
+      const read = readBlobStylesheet(url, quirks);
+      if (read !== null) {
+        this.#loadBlobStylesheet(read, url, source);
+        return;
+      }
+    }
     const text = settings?.disableCSSFileLoading
       ? null
-      : readLinkedStylesheet(
-          url,
-          document.URL,
-          document.compatMode === "BackCompat",
-          window._servedFile
-        );
+      : readLinkedStylesheet(url, document.URL, quirks, window._servedFile);
     if (text !== null) {
-      // The href goes first: the sheet's @import rules resolve against it.
-      const sheet = createOwnedStyleSheet("", this);
-      sheet.href = url;
-      sheet._replaceText(text);
-      document._noteAnimationText(text);
-      if (source[0] === "a") {
-        // Chromium disables an alternate style sheet until script enables it.
-        sheet._markAlternate();
-        sheet.disabled = true;
-      }
-      this.#sheet = sheet;
+      this.#installSheet(url, source, text);
     }
     const event = text !== null || settings?.handleDisabledFileLoadingAsSuccess ? "load" : "error";
     window.setTimeout(() => {
@@ -320,6 +317,69 @@ export class HTMLLinkElement extends HTMLElement {
         this.dispatchEvent(trustedEvent(new Event(event)));
       }
     }, 0);
+  }
+
+  /** Makes `text` the link's sheet, loaded from `url` for `source` (#stylesheetSource). */
+  #installSheet(url: string, source: string, text: string): void {
+    // Before the sheet exists, as a style element's text is noted before its sheet is
+    // parsed: text that mentions an animation or transition styles a never-styled
+    // document now (noteMayAnimate), so the sheet's changes have a style to transition
+    // from. That pass reads this link's sheet as null (_processStylesheet returns early
+    // at this version); _replaceText's version bump below makes the next pass collect
+    // it. Noted after the bump, the pass recorded the sheet list without the sheet, and
+    // the sheet stayed out of the cascade until the next change (Trilium's ckeditor5.css).
+    this[NODE_DOCUMENT]._noteAnimationText(text);
+    // The href goes first: the sheet's @import rules resolve against it.
+    const sheet = createOwnedStyleSheet("", this);
+    sheet.href = url;
+    sheet._replaceText(text);
+    if (source[0] === "a") {
+      // Chromium disables an alternate style sheet until script enables it.
+      sheet._markAlternate();
+      sheet.disabled = true;
+    }
+    this.#sheet = sheet;
+  }
+
+  /**
+   * A blob: sheet loads as in Chromium 158: the URL was resolved when the load started (a
+   * revoke after that doesn't stop it), the link has no sheet until the read finishes, and
+   * the sheet and load come together. Node's Blob has no synchronous read, so this is
+   * the one linked sheet that waits for its event. A change of source meanwhile (or the
+   * window closing) drops the read without an event, as Chromium cancels the load.
+   */
+  #loadBlobStylesheet(read: Promise<string>, url: string, source: string): void {
+    const token = {};
+    this.#blobLoad = token;
+    const window = this[NODE_DOCUMENT]._associatedWindow;
+    const finish = (text: string | null): void => {
+      // A closed window's document starts no load, so check before processing below.
+      if (this.#blobLoad !== token || !this.isConnected || window.closed) {
+        return;
+      }
+      // An href, rel or type change is processed when the sheet is next read; process it
+      // now, so a load the change replaced ends here (it clears #blobLoad).
+      this._processStylesheet();
+      if (this.#blobLoad !== token) {
+        return;
+      }
+      this.#blobLoad = null;
+      if (text !== null) {
+        this.#installSheet(url, source, text);
+        if (this.#sheetDisabledAttribute) {
+          this.#sheet!.disabled = true;
+        }
+      }
+      this.dispatchEvent(trustedEvent(new Event(text !== null ? "load" : "error")));
+    };
+    const loaded = read.then(finish, () => finish(null));
+    // So waitUntilComplete() waits for it. In Vitest's browser mode the document's window
+    // can lack _trackAsyncTask (calling defaultView's threw there), so check, as custom
+    // element callbacks do (custom-element-lifecycle.ts).
+    const trackAsyncTask = window._trackAsyncTask as unknown;
+    if (typeof trackAsyncTask === "function") {
+      trackAsyncTask.call(window, loaded);
+    }
   }
 
   /**

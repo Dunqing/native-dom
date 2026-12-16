@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HTMLIFrameElement, HTMLLinkElement, Window } from "../index.js";
+import { HAPPY_DOM_API } from "../internal-symbols.js";
 import { servedFileOption, type WindowOptions } from "../window-options.js";
 
 describe("<link rel=stylesheet>", () => {
@@ -63,6 +64,68 @@ describe("<link rel=stylesheet>", () => {
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<link rel=stylesheet href="${css("span { color: blue; }")}"><span></span>`;
     expect(window.getComputedStyle(root.querySelector("span")!).color).toBe("rgb(0, 0, 255)");
+  });
+
+  it("applies a sheet that mentions an animation in a document never styled", () => {
+    // Noting the animation styles the document while the link is loading; the sheet then
+    // stayed out of the cascade (Trilium's ckeditor5.css). Chromium 158 applies it.
+    const { window, link, color } = setup();
+    link.href = css("a { animation-name: k } #box { color: red; }");
+    window.document.head.append(link);
+    expect(color()).toBe("rgb(255, 0, 0)");
+  });
+
+  it("loads blob: sheets asynchronously, as Chromium 158 does", async () => {
+    const { window, link, color, events } = setup();
+    const blobUrl = (text: string, type = "text/css") =>
+      window.URL.createObjectURL(new window.Blob([text], { type }));
+    const loaded = () =>
+      new Promise((resolve) => {
+        link.onload = link.onerror = (event) => {
+          events.push(event.type);
+          resolve(event.type);
+        };
+      });
+    // The URL resolves when the load starts: revoking it after that doesn't stop the load.
+    const url = blobUrl("#box { color: red; }");
+    link.href = url;
+    let event = loaded();
+    window.document.head.append(link);
+    window.URL.revokeObjectURL(url);
+    expect(link.sheet).toBe(null);
+    expect(color()).toBe("rgb(0, 0, 0)");
+    expect(await event).toBe("load");
+    expect(link.sheet!.href).toBe(url);
+    expect(color()).toBe("rgb(255, 0, 0)");
+
+    // An empty type loads as text/css, another type as an empty sheet (no-quirks mode).
+    // An href change starts its load when the sheet is next read (link.sheet here).
+    event = loaded();
+    link.href = blobUrl("#box { color: blue; }", "");
+    expect(link.sheet).toBe(null);
+    expect(await event).toBe("load");
+    expect(color()).toBe("rgb(0, 0, 255)");
+    event = loaded();
+    link.href = blobUrl("#box { color: green; }", "text/plain");
+    expect(link.sheet).toBe(null);
+    expect(await event).toBe("load");
+    expect(link.sheet!.cssRules).toHaveLength(0);
+    expect(color()).toBe("rgb(0, 0, 0)");
+
+    // A revoked URL fires error; a load the href replaced fires nothing.
+    event = loaded();
+    link.href = url;
+    expect(link.sheet).toBe(null);
+    expect(await event).toBe("error");
+    expect(link.sheet).toBe(null);
+    event = loaded();
+    link.href = blobUrl("#box { color: red; }");
+    expect(link.sheet).toBe(null);
+    link.href = blobUrl("#box { color: green; }");
+    expect(await event).toBe("load");
+    expect(color()).toBe("rgb(0, 128, 0)");
+    await window[HAPPY_DOM_API].waitUntilComplete();
+    expect(events).toEqual(["load", "load", "load", "error", "load"]);
   });
 
   it("fires error without a sheet for resources it can't read", async () => {

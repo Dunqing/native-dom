@@ -7,6 +7,7 @@ import { happyDOMApiOf } from "../internal-symbols.js";
 import { URL } from "../platform/platform.js";
 import { HTMLMetaElement } from "../index.js";
 import { require } from "../dom/node-helpers.js";
+import { resolveBlob } from "./image-loading.js";
 import type { Node } from "../dom/node.js";
 import type { Element } from "../dom/element.js";
 import type { ServedFileResolver } from "../window-options.js";
@@ -101,6 +102,25 @@ export function readLinkedStylesheet(
     }
   }
   return null;
+}
+
+/**
+ * The text of a `blob:` link's sheet, read from the host's registry (URL.createObjectURL is
+ * the host's, platform.ts), or null when the URL names no blob (revoked, unknown, or the
+ * fallback's blob:native-dom: URL): Chromium 158 fires error then. Like Chromium, a blob
+ * whose type is neither empty nor text/css loads as an empty sheet in no-quirks mode.
+ * Blob.text() decodes UTF-8 and drops a byte order mark.
+ */
+export function readBlobStylesheet(url: string, quirks: boolean): Promise<string> | null {
+  const blob = resolveBlob(url);
+  if (blob === undefined) {
+    return null;
+  }
+  const essence = blob.type.split(";")[0]!.trim().toLowerCase();
+  if (!quirks && essence !== "" && essence !== "text/css") {
+    return Promise.resolve("");
+  }
+  return blob.text();
 }
 
 // A dev server serves the file as written for a `.css` path, whatever the mode: other
