@@ -1,0 +1,16 @@
+{
+  "task": "t709",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5c1d89d",
+  "gate": "Full AGENTS.md gate passed (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) plus release:packages:pack on the pre-rebase tree. After rebasing onto main 3467229 (which changed realm-gc.ts in 11178ec): cargo fmt check, check, docs:links, typecheck, pnpm -w test passed; the final rebase onto 12afe3e touched none of the changed files. realm-leak-corpus.test.ts passed 12/12 with four runs at once. /code-review medium: 3 findings, all fixed (per-realm ids so a watch-mode retraction can't cancel a later run's report; fileless reports kept; warn at once when the pool has no reporter hook). A 4th bug found by the gate (a fork running managed and unmanaged realms shared one detector) fixed with one detector per mode.",
+  "summary": "The warnings were GC-timing false positives. The old check counted 2 major GCs by observer delivery, so the full GC inside the realm's own teardown (delivered a task later) and GCs whose incremental marking began before the teardown counted as later GCs. One realmPool() worker, 120 files whose realms are all releasable: the old check (1dc0248) warned for 6, all collected later. Now each major GC is dated by its marking start (kind-8 entry, else its own start) and the check needs 3 such GCs after teardown; a releasable realm survived up to 2 (likely V8 map retention, --retain-maps-for-n-gc=2). New check: 0 reports in 3x120 files; a per-file function on the worker's global reported in 9/10 files (10th was last). Under realmPool() workers send reports over IPC, plus a retraction via FinalizationRegistry if the realm is collected later; realm-hints prints one NATIVE_DOM_REALM_LEAK at the end of the run listing up to 10 files with likely retainers and the retention diagnostic link. vmThreads/vmForks keep per-worker warnings (max 3). Docs: realm-mode.md 'Leak warning' section, README and diagnostics.md updated.",
+  "finding": "Retraction verified: with a 2.5 s host timer holding every 7th realm, reports were retracted as timers fired; the summary named only the 3 still pending at run end. The leak corpus now asserts the summary lists exactly its 8 retained realms and none of the 12 releasable ones.",
+  "gotchas": "Files outside the task's list were needed: environment.ts (IPC send), realm-pool.ts (message), realm-hints.ts (+test), realm-leak-warning.test.ts, packages/vitest/README.md, docs/diagnostics.md. A closure made in setupVM keeps the first realm alive, so the IPC sender is module-level. realm.test.ts's collect fixture runs managed and unmanaged realms in one fork, so module-level per-worker state must be per mode. Vitest's vp is at $HOME/.vite-plus/bin and inner startVitest runs hide console output: log to a file.",
+  "known_gaps": [
+    "Not run on the reporters' suites (Loopline, migration-2) or monitor-native-dom real-world suites; measured on a synthetic 120-file suite and the leak corpus.",
+    "Map retention as the cause of 2-GC survival is inferred from the count, not traced in V8.",
+    "A realm from run N's last files is first checked in run N+1 (watch mode) and then appears in run N+1's summary."
+  ],
+  "wip_branch": "wip/perf-2-t709"
+}
