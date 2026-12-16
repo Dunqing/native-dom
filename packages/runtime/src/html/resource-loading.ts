@@ -57,9 +57,10 @@ setImportedSheetReader((url, root) => {
 /**
  * The text of a linked style sheet the environment can read without the network:
  * a `data:` URL, a `file:` URL in a `file:` document (same origin), or a `.css` file a dev
- * server serves at a URL on its origin (`servedFile`, browser mode only). Like
- * Chromium in no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's
- * `.css` extension) is refused. Null when it can't be read; other network URLs never are.
+ * server serves at a URL on its origin (`servedFile`, browser mode only). As in Chromium
+ * 158's no-quirks mode, a `data:` URL whose type isn't text/css is an empty sheet, and a
+ * file without the `.css` extension is refused. Null when it can't be read; other network
+ * URLs never are.
  */
 export function readLinkedStylesheet(
   url: string,
@@ -77,7 +78,8 @@ export function readLinkedStylesheet(
       .split(";")
       .map((part) => part.trim().toLowerCase());
     if (!quirks && meta[0] !== "text/css") {
-      return null;
+      // Chromium 158 fires load with an empty sheet (`data:,...`, `data:text/plain,...`).
+      return "";
     }
     const bytes = percentDecode(url.slice(comma + 1));
     if (meta.includes("base64")) {

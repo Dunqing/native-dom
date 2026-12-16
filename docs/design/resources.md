@@ -11,7 +11,7 @@ What loads, synchronously:
 - `data:` URLs.
 - `file:` URLs in a `file:` document (same origin).
 - In browser mode, `.css` files Vite serves on the document's origin (see [Files Vite serves](#files-vite-serves)).
-- As in Chromium's no-quirks mode, a resource that isn't CSS (a `data:` URL without `text/css`, a file without a `.css` extension) is refused.
+- As in Chromium 158's no-quirks mode, a `data:` URL without `text/css` loads an empty sheet. A file without a `.css` extension is refused.
 
 A `blob:` URL from `URL.createObjectURL` loads asynchronously, as in Chromium 158: `link.sheet` is `null` until the blob is read, then the sheet applies and `load` fires in the same task. Node's `Blob` has no synchronous read. The URL resolves when the load starts, so revoking it afterwards doesn't stop the load; a revoked or unknown URL fires `error`. In no-quirks mode a blob whose type is neither empty nor `text/css` loads as an empty sheet, as in Chromium. An `@import` of a `blob:` URL leaves its sheet empty, since imports load synchronously; Chromium loads it.
 

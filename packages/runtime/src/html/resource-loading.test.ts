@@ -150,12 +150,13 @@ describe("<link rel=stylesheet>", () => {
     expect(link.sheet).toBe(null);
     await task();
     expect(events).toEqual(["error"]);
-    // As in Chromium's no-quirks mode, a resource that isn't text/css is refused.
+    // As in Chromium 158's no-quirks mode, a data: URL that isn't text/css loads an empty
+    // sheet.
     link.href = "data:,%23box%20%7B%20color%3A%20red%3B%20%7D";
-    expect(link.sheet).toBe(null);
+    expect(link.sheet!.cssRules).toHaveLength(0);
     expect(color()).toBe("rgb(0, 0, 0)");
     await task();
-    expect(events).toEqual(["error", "error"]);
+    expect(events).toEqual(["error", "load"]);
   });
 
   it("loads .css files a dev server serves on the document's origin, with their imports", async () => {
