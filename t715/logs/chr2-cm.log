@@ -1,0 +1,45 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+stdout | src/tests/zzdebug/cm.browser.test.ts > should open nested context menus
+DBG PASS should open nested context menus
+2 added __vitest_38__
+2 added trigger
+2 added trigger
+3 pointerover __vitest_0__ rel=__vitest_0__ @122.13999938964844,88.5
+41 pointerover trigger rel=__vitest_0__ @207,9
+41 pointerenter __vitest_38__ rel=__vitest_0__ @207,9
+41 pointerenter trigger rel=__vitest_0__ @207,9
+42 pointerdown trigger rel=null @207,9
+42 focusin trigger rel=null @undefined,undefined
+42 contextmenu trigger rel=null @207,9
+46 attr trigger data-state=open
+46 added content
+46 added nested-trigger
+47 pointerup trigger rel=null @207,9
+51 focusin content rel=trigger @undefined,undefined
+108 pointerleave trigger rel=nested-trigger @223.2100067138672,18
+108 pointerleave __vitest_38__ rel=nested-trigger @223.2100067138672,18
+108 pointerover nested-trigger rel=trigger @223.2100067138672,18
+108 pointerenter content rel=trigger @223.2100067138672,18
+108 pointerenter nested-trigger rel=trigger @223.2100067138672,18
+108 focusin nested-trigger rel=content @undefined,undefined
+109 pointerdown nested-trigger rel=null @223.2100067138672,18
+110 contextmenu nested-trigger rel=null @223,18
+112 attr nested-trigger data-state=open
+112 added nested-content
+113 pointerup nested-trigger rel=null @223.2100067138672,18
+117 focusin nested-content rel=nested-trigger @undefined,undefined
+120 focusin trigger rel=nested-content @undefined,undefined
+121 attr trigger data-state=closed
+121 attr content data-state=closed
+133 removed content
+133 removed nested-trigger
+133 removed nested-content
+158 pointerover __vitest_0__ rel=__vitest_0__ @223.2100067138672,18
+
+ Test Files  1 passed (1)
+      Tests  44 passed (44)
+   Start at  07:58:08
+   Duration  10.02s (tests 72%, import 21%, worker 6%, setup 1%)
+

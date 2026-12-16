@@ -1,0 +1,205 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+7:35:17 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+ ❯ |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts (73 tests | 2 failed) 22200ms
+   × singleton: controlled mode should support programmatic trigger changes 5102ms
+   × singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window 4987ms
+
+ Test Files  1 failed | 54 passed (55)
+      Tests  2 failed | 1614 passed | 4 skipped (1620)
+   Start at  07:35:16
+   Duration  44.35s (tests 74%, import 22%, worker 4%)
+
+
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: controlled mode should support programmatic trigger changes
+VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "One"
+  - button "Two"
+  - button "Open Trigger 1"
+  - button "Open Trigger 2"
+  - button "Set null trigger"
+  - button "Close"
+  - text: false trigger-2 outside
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mdata-testid[39m=[32m"main"[39m
+    [36m>[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [36m<button[39m
+        [33mdata-delay-duration[39m=[32m"0"[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger-1"[39m
+        [33mdata-tooltip-trigger[39m=[32m""[39m
+        [33mid[39m=[32m"trigger-1"[39m
+        [33mtabindex[39m=[32m"0"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mOne[0m
+        [90m<!---->[39m
+      [36m</button>[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [36m<button[39m
+        [33mdata-delay-duration[39m=[32m"0"[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger-2"[39m
+        [33mdata-tooltip-trigger[39m=[32m""[39m
+        [33mid[39m=[32m"trigger-2"[39m
+        [33mtabindex[39m=[32m"0"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mTwo[0m
+        [90m<!---->[39m
+      [36m</button>[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"open-trigger-1"[39m
+      [36m>[39m
+        [0mOpen Trigger 1[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"open-trigger-2"[39m
+      [36m>[39m
+        [0mOpen Trigger 2[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"set-null-trigger"[39m
+      [36m>[39m
+        [0mSet null trigger[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"close"[39m
+      [36m>[39m
+        [0mClose[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"open-binding"[39m
+      [36m>[39m
+        [0mfalse[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"trigger-binding"[39m
+      [36m>[39m
+        [0mtrigger-2[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"outside"[39m
+      [36m>[39m
+        [0moutside[0m
+      [36m</div>[39m
+    [36m</main>[39m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--controlled-mode-should-support-programmatic-trigger-changes.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:537:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                          start  duration  location
+  svelte.render              page                              +8ms         -  src/tests/tooltip/tooltip.browser.test.ts:529:8
+  click                      getByTestId('open-trigger-1')     +8ms      65ms  src/tests/tooltip/tooltip.browser.test.ts:531:43
+  toBeInTheDocument          getByTestId('content')           +73ms       0ms  src/tests/browser-utils.ts:86:15
+  toMatchTextContent         getByTestId('payload')           +73ms       0ms  src/tests/tooltip/tooltip.browser.test.ts:533:15
+  toMatchTextContent         getByTestId('trigger-binding')   +73ms       0ms  src/tests/tooltip/tooltip.browser.test.ts:534:15
+  click                      getByTestId('open-trigger-2')    +73ms      98ms  src/tests/tooltip/tooltip.browser.test.ts:536:43
+  toBeInTheDocument [ERROR]  getByTestId('content')          +171ms    4731ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window
+Error: [2mexpect([22m[31melement[39m[2m).toHaveAttribute([22m[32m[32m"data-state"[32m[39m[2m, [22m[32m[32m"delayed-open"[32m[39m[2m) // element.getAttribute("data-state") === "delayed-open"[22m
+
+Expected the element to have attribute:
+[32m  data-state="delayed-open"[39m
+Received:
+[31m  data-state="instant-open"[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--should-use-instant-open-state--no-enter-animation--when-sliding-between-triggers-within-skipDelayDuration-window.png
+
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:700:52
+    698|  await t.trigger1.hover();
+    699|  await expectExists(page.getByTestId("content"));
+    700|  await expect.element(page.getByTestId("content")).toHaveAttribute("da…
+       |                                                    ^
+    701|
+    702|  await t.trigger2.hover();
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                     locator                   start  duration  location
+  svelte.render            page                       +2ms         -  src/tests/tooltip/tooltip.browser.test.ts:52:8
+  hover                    getByTestId('trigger-1')   +2ms      70ms  src/tests/tooltip/tooltip.browser.test.ts:698:19
+  toBeInTheDocument        getByTestId('content')    +73ms       0ms  src/tests/browser-utils.ts:86:15
+  toHaveAttribute [ERROR]  getByTestId('content')    +74ms    4828ms  src/tests/tooltip/tooltip.browser.test.ts:700:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

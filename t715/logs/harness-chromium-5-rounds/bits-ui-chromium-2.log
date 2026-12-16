@@ -1,0 +1,192 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+7:36:03 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+ ❯ |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts (73 tests | 1 failed) 17106ms
+   × singleton: should support imperative tether open/close 5049ms
+
+ Test Files  1 failed | 54 passed (55)
+      Tests  1 failed | 1615 passed | 4 skipped (1620)
+   Start at  07:36:02
+   Duration  43.40s (tests 71%, import 24%, worker 4%)
+
+
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: should support imperative tether open/close
+VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "Top"
+  - button "Bottom"
+  - button "Disabled" [disabled]
+  - button "Open top"
+  - button "Open bottom"
+  - button "Close tether"
+  - text: false trigger-bottom outside
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mdata-testid[39m=[32m"main"[39m
+    [36m>[39m
+      [90m<!---->[39m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"detached-top"[39m
+      [36m>[39m
+        [90m<!---->[39m
+        [36m<button[39m
+          [33mdata-delay-duration[39m=[32m"0"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mdata-testid[39m=[32m"trigger-top"[39m
+          [33mdata-tooltip-trigger[39m=[32m""[39m
+          [33mid[39m=[32m"trigger-top"[39m
+          [33mtabindex[39m=[32m"0"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mTop[0m
+          [90m<!---->[39m
+        [36m</button>[39m
+        [0m[0m
+        [90m<!---->[39m
+      [36m</div>[39m
+      [0m [0m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"detached-bottom"[39m
+      [36m>[39m
+        [90m<!---->[39m
+        [36m<button[39m
+          [33mdata-delay-duration[39m=[32m"0"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mdata-testid[39m=[32m"trigger-bottom"[39m
+          [33mdata-tooltip-trigger[39m=[32m""[39m
+          [33mid[39m=[32m"trigger-bottom"[39m
+          [33mtabindex[39m=[32m"0"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mBottom[0m
+          [90m<!---->[39m
+        [36m</button>[39m
+        [0m[0m
+        [90m<!---->[39m
+        [0m [0m
+        [90m<!---->[39m
+        [36m<button[39m
+          [33mdata-delay-duration[39m=[32m"0"[39m
+          [33mdata-disabled[39m=[32m""[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mdata-testid[39m=[32m"trigger-disabled"[39m
+          [33mdata-tooltip-trigger[39m=[32m""[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mid[39m=[32m"trigger-disabled"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mDisabled[0m
+          [90m<!---->[39m
+        [36m</button>[39m
+        [0m[0m
+        [90m<!---->[39m
+      [36m</div>[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"tether-open-top"[39m
+      [36m>[39m
+        [0mOpen top[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"tether-open-bottom"[39m
+      [36m>[39m
+        [0mOpen bottom[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"tether-close"[39m
+      [36m>[39m
+        [0mClose tether[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"open-binding"[39m
+      [36m>[39m
+        [0mfalse[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"trigger-binding"[39m
+      [36m>[39m
+        [0mtrigger-bottom[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"outside"[39m
+      [36m>[39m
+        [0moutside[0m
+      [36m</div>[39m
+    [36m</main>[39m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--should-support-imperative-tether-open-close.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:508:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                             start  duration  location
+  svelte.render              page                                 +6ms         -  src/tests/tooltip/tooltip.browser.test.ts:500:8
+  click                      getByTestId('tether-open-top')       +6ms      72ms  src/tests/tooltip/tooltip.browser.test.ts:502:44
+  toBeInTheDocument          getByTestId('content')              +77ms       0ms  src/tests/browser-utils.ts:86:15
+  toMatchTextContent         getByTestId('payload')              +78ms       0ms  src/tests/tooltip/tooltip.browser.test.ts:504:15
+  toMatchTextContent         getByTestId('open-binding')         +78ms       0ms  src/tests/tooltip/tooltip.browser.test.ts:505:15
+  click                      getByTestId('tether-open-bottom')   +78ms      85ms  src/tests/tooltip/tooltip.browser.test.ts:507:47
+  toBeInTheDocument [ERROR]  getByTestId('content')             +163ms    4744ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

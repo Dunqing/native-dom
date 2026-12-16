@@ -1,0 +1,15 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+7:37:33 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+
+ Test Files  55 passed (55)
+      Tests  1616 passed | 4 skipped (1620)
+   Start at  07:37:33
+   Duration  46.34s (tests 71%, import 24%, worker 4%)
+
+
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png

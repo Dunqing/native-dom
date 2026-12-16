@@ -1,0 +1,349 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+8:45:56 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+stdout | src/tests/zzdebug/tt.browser.test.ts > singleton: should support imperative tether open/close
+DBG PASS singleton: should support imperative tet
+3 added __vitest_42__
+3 added main
+3 added detached-top
+3 added trigger-top
+3 added detached-bottom
+3 added trigger-bottom
+3 added trigger-disabled
+3 added tether-open-top
+3 added tether-open-bottom
+3 added tether-close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+3 added main
+3 added detached-top
+3 added trigger-top
+3 added detached-bottom
+3 added trigger-bottom
+3 added trigger-disabled
+3 added tether-open-top
+3 added tether-open-bottom
+3 added tether-close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+6 pointerover detached-top rel=__vitest_0__ @68.38999938964844,10.5
+6 pointerenter __vitest_42__ rel=__vitest_0__ @68.38999938964844,10.5
+6 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+6 pointerenter detached-top rel=__vitest_0__ @68.38999938964844,10.5
+68 pointerleave detached-top rel=tether-open-top @35.41999816894531,52.5
+68 pointerover tether-open-top rel=detached-top @35.41999816894531,52.5
+68 pointerenter tether-open-top rel=detached-top @35.41999816894531,52.5
+69 pointerdown tether-open-top rel=null @35.41999816894531,52.5
+69 focusin tether-open-top rel=null @undefined,undefined
+69 pointerup tether-open-top rel=null @35.41999816894531,52.5
+69 click tether-open-top rel=null @35,52
+73 attr trigger-top data-state=instant-open
+73 added content
+73 added payload
+132 pointerleave tether-open-top rel=tether-open-bottom @121.37000274658203,52.5
+132 pointerover tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+132 pointerenter tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+132 pointerdown tether-open-bottom rel=null @121.37000274658203,52.5
+132 focusin tether-open-bottom rel=tether-open-top @undefined,undefined
+133 pointerup tether-open-bottom rel=null @121.37000274658203,52.5
+133 click tether-open-bottom rel=null @121,52
+134 attr trigger-top data-state=closed
+134 attr trigger-bottom data-state=instant-open
+145 attr content data-state=closed
+145 attr trigger-bottom data-state=closed
+154 removed content
+154 removed payload
+221 pointerleave tether-open-bottom rel=tether-close @215.83999633789062,52.5
+221 pointerover tether-close rel=tether-open-bottom @215.83999633789062,52.5
+221 pointerenter tether-close rel=tether-open-bottom @215.83999633789062,52.5
+222 pointerdown tether-close rel=null @215.83999633789062,52.5
+222 focusin tether-close rel=tether-open-bottom @undefined,undefined
+222 pointerup tether-close rel=null @215.83999633789062,52.5
+222 click tether-close rel=null @215,52
+stdout | src/tests/zzdebug/tt.browser.test.ts > singleton forceMount: should keep mounted content and update payload
+DBG FAIL singleton: controlled mode should suppor VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "One"
+  - button "Two"
+  - button "Open Trigger 1"
+  - button "Open Trigger 2"
+  - bu
+3 added __vitest_44__
+3 added main
+3 added trigger-1
+3 added trigger-2
+3 added open-trigger-1
+3 added open-trigger-2
+3 added set-null-trigger
+3 added close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+3 added main
+3 added trigger-1
+3 added trigger-2
+3 added open-trigger-1
+3 added open-trigger-2
+3 added set-null-trigger
+3 added close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+5 pointerover main rel=__vitest_0__ @96.16999816894531,31.5
+5 pointerenter __vitest_44__ rel=__vitest_0__ @96.16999816894531,31.5
+5 pointerenter main rel=__vitest_0__ @96.16999816894531,31.5
+61 pointerover open-trigger-1 rel=main @142.10000610351562,10.5
+61 pointerenter open-trigger-1 rel=main @142.10000610351562,10.5
+62 pointerdown open-trigger-1 rel=null @142.10000610351562,10.5
+62 focusin open-trigger-1 rel=null @undefined,undefined
+62 pointerup open-trigger-1 rel=null @142.10000610351562,10.5
+62 click open-trigger-1 rel=null @142,10
+67 added content
+67 added payload
+67 attr trigger-1 data-state=instant-open
+140 pointerleave open-trigger-1 rel=open-trigger-2 @251.00999450683594,10.5
+140 pointerover open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+140 pointerenter open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+141 pointerdown open-trigger-2 rel=null @251.00999450683594,10.5
+142 focusin open-trigger-2 rel=open-trigger-1 @undefined,undefined
+143 pointerup open-trigger-2 rel=null @251.00999450683594,10.5
+143 click open-trigger-2 rel=null @251,10
+145 attr trigger-1 data-state=closed
+145 attr trigger-2 data-state=instant-open
+156 attr trigger-2 data-state=closed
+156 attr content data-state=closed
+158 removed content
+158 removed payload
+5197 removed __vitest_44__
+5197 removed main
+5197 removed trigger-1
+5197 removed trigger-2
+5197 removed open-trigger-1
+5197 removed open-trigger-2
+5197 removed set-null-trigger
+5197 removed close
+5197 removed open-binding
+5197 removed trigger-binding
+5197 removed outside
+5201 added __vitest_45__
+5201 added main
+5201 added trigger-1
+5201 added trigger-2
+5201 added open-binding
+5201 added trigger-binding
+5201 added outside
+5201 added main
+5201 added trigger-1
+5201 added trigger-2
+5201 added open-binding
+5201 added trigger-binding
+5201 added outside
+5201 added content-node
+5201 added payload
+5202 pointerover main rel=__vitest_0__ @251.00999450683594,10.5
+5202 pointerenter __vitest_45__ rel=__vitest_0__ @251.00999450683594,10.5
+5202 pointerenter main rel=__vitest_0__ @251.00999450683594,10.5
+ ❯ |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts (73 tests | 1 failed) 18225ms
+   × singleton: controlled mode should support programmatic trigger changes 5146ms
+ ❯ |browser (chromium)| src/tests/zzdebug/tt.browser.test.ts (73 tests | 1 failed) 18791ms
+   × singleton: controlled mode should support programmatic trigger changes 5197ms
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: controlled mode should support programmatic trigger changes
+VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "One"
+  - button "Two"
+  - button "Open Trigger 1"
+  - button "Open Trigger 2"
+  - button "Set null trigger"
+  - button "Close"
+  - text: false trigger-2 outside
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mdata-testid[39m=[32m"main"[39m
+    [36m>[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [36m<button[39m
+        [33mdata-delay-duration[39m=[32m"0"[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger-1"[39m
+        [33mdata-tooltip-trigger[39m=[32m""[39m
+        [33mid[39m=[32m"trigger-1"[39m
+        [33mtabindex[39m=[32m"0"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mOne[0m
+        [90m<!---->[39m
+      [36m</button>[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [36m<button[39m
+        [33mdata-delay-duration[39m=[32m"0"[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger-2"[39m
+        [33mdata-tooltip-trigger[39m=[32m""[39m
+        [33mid[39m=[32m"trigger-2"[39m
+        [33mtabindex[39m=[32m"0"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mTwo[0m
+        [90m<!---->[39m
+      [36m</button>[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"open-trigger-1"[39m
+      [36m>[39m
+        [0mOpen Trigger 1[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"open-trigger-2"[39m
+      [36m>[39m
+        [0mOpen Trigger 2[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"set-null-trigger"[39m
+      [36m>[39m
+        [0mSet null trigger[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"close"[39m
+      [36m>[39m
+        [0mClose[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"open-binding"[39m
+      [36m>[39m
+        [0mfalse[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"trigger-binding"[39m
+      [36m>[39m
+        [0mtrigger-2[0m
+      [36m</div>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mdata-testid[39m=[32m"outside"[39m
+      [36m>[39m
+        [0moutside[0m
+      [36m</div>[39m
+    [36m</main>[39m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--controlled-mode-should-support-programmatic-trigger-changes.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:537:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                          start  duration  location
+  svelte.render              page                              +2ms         -  src/tests/tooltip/tooltip.browser.test.ts:529:8
+  click                      getByTestId('open-trigger-1')     +2ms      89ms  src/tests/tooltip/tooltip.browser.test.ts:531:43
+  toBeInTheDocument          getByTestId('content')           +91ms       1ms  src/tests/browser-utils.ts:86:15
+  toMatchTextContent         getByTestId('payload')           +92ms       1ms  src/tests/tooltip/tooltip.browser.test.ts:533:15
+  toMatchTextContent         getByTestId('trigger-binding')   +92ms       0ms  src/tests/tooltip/tooltip.browser.test.ts:534:15
+  click                      getByTestId('open-trigger-2')    +93ms      87ms  src/tests/tooltip/tooltip.browser.test.ts:536:43
+  toBeInTheDocument [ERROR]  getByTestId('content')          +180ms    4723ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |browser (chromium)| src/tests/zzdebug/tt.browser.test.ts > singleton: controlled mode should support programmatic trigger changes
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tt.browser.test.ts/singleton--controlled-mode-should-support-programmatic-trigger-changes.png
+
+ ❯ src/tests/zzdebug/tt.browser.test.ts:533:1
+    531| });
+    532|
+    533| it("singleton: controlled mode should support programmatic trigger cha…
+       | ^
+    534|  const __l = startLog();
+    535|  try {
+
+
+Trace:
+  step                       locator                          start  duration  location
+  svelte.render              page                              +4ms         -  src/tests/zzdebug/tt.browser.test.ts:536:8
+  click                      getByTestId('open-trigger-1')     +4ms      76ms  src/tests/zzdebug/tt.browser.test.ts:538:43
+  toBeInTheDocument          getByTestId('content')           +80ms       1ms  src/tests/browser-utils.ts:86:15
+  toMatchTextContent         getByTestId('payload')           +81ms       0ms  src/tests/zzdebug/tt.browser.test.ts:540:15
+  toMatchTextContent         getByTestId('trigger-binding')   +81ms       0ms  src/tests/zzdebug/tt.browser.test.ts:541:15
+  click                      getByTestId('open-trigger-2')    +81ms      79ms  src/tests/zzdebug/tt.browser.test.ts:543:43
+  toBeInTheDocument [ERROR]  getByTestId('content')          +160ms    4746ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 54 passed (56)
+      Tests  2 failed | 1689 passed | 2 skipped (1693)
+   Start at  08:45:55
+   Duration  53.08s (tests 72%, import 24%, worker 4%)
+

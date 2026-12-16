@@ -1,0 +1,368 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+8:46:50 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+stdout | src/tests/zzdebug/tt.browser.test.ts > singleton: should close when hovering a detached disabled trigger
+DBG FAIL singleton: should support imperative tet VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "Top"
+  - button "Bottom"
+  - button "Disabled" [disabled]
+  - button "Open top"
+  - 
+3 added __vitest_42__
+3 added main
+3 added detached-top
+3 added trigger-top
+3 added detached-bottom
+3 added trigger-bottom
+3 added trigger-disabled
+3 added tether-open-top
+3 added tether-open-bottom
+3 added tether-close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+3 added main
+3 added detached-top
+3 added trigger-top
+3 added detached-bottom
+3 added trigger-bottom
+3 added trigger-disabled
+3 added tether-open-top
+3 added tether-open-bottom
+3 added tether-close
+3 added open-binding
+3 added trigger-binding
+3 added outside
+10 pointerover detached-top rel=__vitest_0__ @68.38999938964844,10.5
+10 pointerenter __vitest_42__ rel=__vitest_0__ @68.38999938964844,10.5
+11 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+11 pointerenter detached-top rel=__vitest_0__ @68.38999938964844,10.5
+62 pointerleave detached-top rel=tether-open-top @35.41999816894531,52.5
+62 pointerover tether-open-top rel=detached-top @35.41999816894531,52.5
+62 pointerenter tether-open-top rel=detached-top @35.41999816894531,52.5
+64 pointerdown tether-open-top rel=null @35.41999816894531,52.5
+64 focusin tether-open-top rel=null @undefined,undefined
+65 pointerup tether-open-top rel=null @35.41999816894531,52.5
+65 click tether-open-top rel=null @35,52
+68 attr trigger-top data-state=instant-open
+69 added content
+69 added payload
+150 pointerleave tether-open-top rel=tether-open-bottom @121.37000274658203,52.5
+150 pointerover tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+150 pointerenter tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+151 pointerdown tether-open-bottom rel=null @121.37000274658203,52.5
+152 focusin tether-open-bottom rel=tether-open-top @undefined,undefined
+153 pointerup tether-open-bottom rel=null @121.37000274658203,52.5
+154 click tether-open-bottom rel=null @121,52
+162 attr trigger-top data-state=closed
+162 attr trigger-bottom data-state=instant-open
+175 attr content data-state=closed
+175 attr trigger-bottom data-state=closed
+178 removed content
+178 removed payload
+5126 removed __vitest_42__
+5126 removed main
+5126 removed detached-top
+5126 removed trigger-top
+5126 removed detached-bottom
+5126 removed trigger-bottom
+5126 removed trigger-disabled
+5126 removed tether-open-top
+5126 removed tether-open-bottom
+5126 removed tether-close
+5126 removed open-binding
+5126 removed trigger-binding
+5126 removed outside
+5129 added __vitest_43__
+5129 added main
+5129 added detached-top
+5129 added trigger-top
+5129 added detached-bottom
+5129 added trigger-bottom
+5129 added trigger-disabled
+5129 added tether-open-top
+5129 added tether-open-bottom
+5129 added tether-close
+5129 added open-binding
+5129 added trigger-binding
+5129 added outside
+5129 added main
+5129 added detached-top
+5129 added trigger-top
+5129 added detached-bottom
+5129 added trigger-bottom
+5129 added trigger-disabled
+5129 added tether-open-top
+5129 added tether-open-bottom
+5129 added tether-close
+5129 added open-binding
+5129 added trigger-binding
+5129 added outside
+5143 pointerover tether-open-bottom rel=__vitest_0__ @121.37000274658203,52.5
+5143 pointerenter __vitest_43__ rel=__vitest_0__ @121.37000274658203,52.5
+5143 pointerenter main rel=__vitest_0__ @121.37000274658203,52.5
+5143 pointerenter tether-open-bottom rel=__vitest_0__ @121.37000274658203,52.5
+5192 pointerleave tether-open-bottom rel=trigger-top @18.75,10.5
+5192 pointerover trigger-top rel=tether-open-bottom @18.75,10.5
+5192 pointerenter detached-top rel=tether-open-bottom @18.75,10.5
+5192 pointerenter trigger-top rel=tether-open-bottom @18.75,10.5
+5193 attr trigger-top data-state=instant-open
+5193 added content
+5193 added payload
+stdout | src/tests/zzdebug/tt.browser.test.ts > singleton: controlled mode should support programmatic trigger changes
+DBG PASS singleton: controlled mode should suppor
+4 added __vitest_44__
+4 added main
+4 added trigger-1
+4 added trigger-2
+4 added open-trigger-1
+4 added open-trigger-2
+4 added set-null-trigger
+4 added close
+4 added open-binding
+4 added trigger-binding
+4 added outside
+4 added main
+4 added trigger-1
+4 added trigger-2
+4 added open-trigger-1
+4 added open-trigger-2
+4 added set-null-trigger
+4 added close
+4 added open-binding
+4 added trigger-binding
+4 added outside
+12 pointerover main rel=__vitest_0__ @96.16999816894531,31.5
+12 pointerenter __vitest_44__ rel=__vitest_0__ @96.16999816894531,31.5
+12 pointerenter main rel=__vitest_0__ @96.16999816894531,31.5
+54 pointerover open-trigger-1 rel=main @142.10000610351562,10.5
+54 pointerenter open-trigger-1 rel=main @142.10000610351562,10.5
+55 pointerdown open-trigger-1 rel=null @142.10000610351562,10.5
+55 focusin open-trigger-1 rel=null @undefined,undefined
+55 pointerup open-trigger-1 rel=null @142.10000610351562,10.5
+55 click open-trigger-1 rel=null @142,10
+57 added content
+57 added payload
+57 attr trigger-1 data-state=instant-open
+108 pointerleave open-trigger-1 rel=open-trigger-2 @251.00999450683594,10.5
+108 pointerover open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+108 pointerenter open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+108 pointerdown open-trigger-2 rel=null @251.00999450683594,10.5
+108 focusin open-trigger-2 rel=open-trigger-1 @undefined,undefined
+109 pointerup open-trigger-2 rel=null @251.00999450683594,10.5
+109 click open-trigger-2 rel=null @251,10
+110 attr trigger-1 data-state=closed
+110 attr trigger-2 data-state=instant-open
+119 attr trigger-2 data-state=closed
+119 attr content data-state=closed
+129 removed content
+129 removed payload
+158 pointerleave open-trigger-2 rel=set-null-trigger @358.42999267578125,10.5
+158 pointerover set-null-trigger rel=open-trigger-2 @358.42999267578125,10.5
+158 pointerenter set-null-trigger rel=open-trigger-2 @358.42999267578125,10.5
+158 pointerdown set-null-trigger rel=null @358.42999267578125,10.5
+158 focusin set-null-trigger rel=open-trigger-2 @undefined,undefined
+159 pointerup set-null-trigger rel=null @358.42999267578125,10.5
+159 click set-null-trigger rel=null @358,10
+204 pointerleave set-null-trigger rel=close @25.030000686645508,31.5
+204 pointerover close rel=set-null-trigger @25.030000686645508,31.5
+204 pointerenter close rel=set-null-trigger @25.030000686645508,31.5
+204 pointerdown close rel=null @25.030000686645508,31.5
+204 focusin close rel=set-null-trigger @undefined,undefined
+205 pointerup close rel=null @25.030000686645508,31.5
+205 click close rel=null @25,31
+ ❯ |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts (73 tests | 1 failed) 18254ms
+   × singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window 5027ms
+ ❯ |browser (chromium)| src/tests/zzdebug/tt.browser.test.ts (73 tests | 1 failed) 18830ms
+   × singleton: should support imperative tether open/close 5128ms
+ ❯ |browser (chromium)| src/tests/link-preview/link-preview.browser.test.ts (21 tests | 1 failed) 10587ms
+   × should respect the `interactOutsideBehavior` prop 5160ms
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/link-preview/link-preview.browser.test.ts > should respect the `interactOutsideBehavior` prop
+VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "@sveltejs"
+  - button "false"
+  - text: outside
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mdata-testid[39m=[32m"main"[39m
+    [36m>[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [36m<a[39m
+        [33maria-expanded[39m=[32m"false"[39m
+        [33maria-haspopup[39m=[32m"dialog"[39m
+        [33mdata-link-preview-trigger[39m=[32m""[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger"[39m
+        [33mhref[39m=[32m"https://github.com/sveltejs"[39m
+        [33mid[39m=[32m"bits-c40"[39m
+        [33mrel[39m=[32m"noreferrer noopener"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mtarget[39m=[32m"_blank"[39m
+      [36m>[39m
+        [0m@sveltejs[0m
+        [90m<!---->[39m
+      [36m</a>[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"binding"[39m
+      [36m>[39m
+        [0mfalse[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mclass[39m=[32m"ml-48"[39m
+        [33mdata-testid[39m=[32m"outside"[39m
+      [36m>[39m
+        [0moutside[0m
+      [36m</div>[39m
+    [36m</main>[39m
+    [0m [0m
+    [36m<div[39m
+      [33mdata-testid[39m=[32m"portal-target"[39m
+      [33mid[39m=[32m"portal-target"[39m
+    [36m/>[39m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/link-preview.browser.test.ts/should-respect-the--interactOutsideBehavior--prop.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/link-preview/link-preview.browser.test.ts:160:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                  start  duration  location
+  svelte.render              page                      +7ms         -  src/tests/link-preview/link-preview.browser.test.ts:17:18
+  hover                      getByTestId('trigger')    +9ms     116ms  src/tests/link-preview/link-preview.browser.test.ts:25:18
+  toBeInTheDocument          getByTestId('content')  +126ms       0ms  src/tests/browser-utils.ts:86:15
+  click                      getByTestId('content')  +126ms      64ms  src/tests/link-preview/link-preview.browser.test.ts:157:36
+  click                      getByTestId('outside')  +190ms      27ms  src/tests/link-preview/link-preview.browser.test.ts:159:16
+  toBeInTheDocument [ERROR]  getByTestId('content')  +217ms    4689ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window
+Error: [2mexpect([22m[31melement[39m[2m).toHaveAttribute([22m[32m[32m"data-state"[32m[39m[2m, [22m[32m[32m"delayed-open"[32m[39m[2m) // element.getAttribute("data-state") === "delayed-open"[22m
+
+Expected the element to have attribute:
+[32m  data-state="delayed-open"[39m
+Received:
+[31m  data-state="instant-open"[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--should-use-instant-open-state--no-enter-animation--when-sliding-between-triggers-within-skipDelayDuration-window.png
+
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:700:52
+    698|  await t.trigger1.hover();
+    699|  await expectExists(page.getByTestId("content"));
+    700|  await expect.element(page.getByTestId("content")).toHaveAttribute("da…
+       |                                                    ^
+    701|
+    702|  await t.trigger2.hover();
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                     locator                    start  duration  location
+  svelte.render            page                        +3ms         -  src/tests/tooltip/tooltip.browser.test.ts:52:8
+  hover                    getByTestId('trigger-1')    +3ms     125ms  src/tests/tooltip/tooltip.browser.test.ts:698:19
+  toBeInTheDocument        getByTestId('content')    +128ms       0ms  src/tests/browser-utils.ts:86:15
+  toHaveAttribute [ERROR]  getByTestId('content')    +128ms    4773ms  src/tests/tooltip/tooltip.browser.test.ts:700:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |browser (chromium)| src/tests/zzdebug/tt.browser.test.ts > singleton: should support imperative tether open/close
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tt.browser.test.ts/singleton--should-support-imperative-tether-open-close.png
+
+ ❯ src/tests/zzdebug/tt.browser.test.ts:500:1
+    498| });
+    499|
+    500| it("singleton: should support imperative tether open/close", async () …
+       | ^
+    501|  const __l = startLog();
+    502|  try {
+
+
+Trace:
+  step                       locator                             start  duration  location
+  svelte.render              page                                 +8ms         -  src/tests/zzdebug/tt.browser.test.ts:503:8
+  click                      getByTestId('tether-open-top')       +8ms      72ms  src/tests/zzdebug/tt.browser.test.ts:505:44
+  toBeInTheDocument          getByTestId('content')              +80ms       0ms  src/tests/browser-utils.ts:86:15
+  toMatchTextContent         getByTestId('payload')              +81ms       0ms  src/tests/zzdebug/tt.browser.test.ts:507:15
+  toMatchTextContent         getByTestId('open-binding')         +81ms       0ms  src/tests/zzdebug/tt.browser.test.ts:508:15
+  click                      getByTestId('tether-open-bottom')   +81ms     104ms  src/tests/zzdebug/tt.browser.test.ts:510:47
+  toBeInTheDocument [ERROR]  getByTestId('content')             +185ms    4721ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  3 failed | 53 passed (56)
+      Tests  3 failed | 1688 passed | 2 skipped (1693)
+   Start at  08:46:50
+   Duration  53.01s (tests 74%, import 22%, worker 4%)
+

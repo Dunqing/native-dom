@@ -1,0 +1,53 @@
+{
+  "checkouts": {
+    "bits-ui": {
+      "dir": "bits-ui",
+      "commit": "951affd85fee36889059c718c85c52037a69df21",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "bits-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 2
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "bits-ui",
+      "mode": "chromium",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 60608.271278,
+      "peakPssMB": 2900.7,
+      "peakProcessPssMB": 943.3,
+      "anonHugePagesAtPeakPssMB": 262,
+      "pssSamples": 121,
+      "tests": {
+        "passed": 1612,
+        "failed": 4,
+        "skipped": 4,
+        "todo": 0,
+        "total": 1620
+      },
+      "failedTests": [
+        "browser (chromium)  src/tests/context-menu/context-menu.browser.test.ts > should open nested context menus",
+        "browser (chromium)  src/tests/link-preview/link-preview.browser.test.ts > should respect the `interactOutsideBehavior` prop",
+        "browser (chromium)  src/tests/tooltip/tooltip.browser.test.ts > singleton: should support imperative tether open/close",
+        "browser (chromium)  src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window"
+      ],
+      "workload": {
+        "digest": "c257bb8434786153c789688f59142d73ecaa51bd194448cbfa2af9f4698c6d5c",
+        "count": 1620,
+        "pools": [
+          "forks"
+        ],
+        "domPools": [],
+        "domIsolate": []
+      },
+      "domVersion": "156.0.8078.4",
+      "outputFile": "/home/runner/work/monitor-native-dom/monitor-native-dom/tmp/browser-mode/bits-ui-chromium-chromium-1.log"
+    }
+  ]
+}

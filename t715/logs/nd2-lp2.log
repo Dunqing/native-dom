@@ -1,0 +1,50 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+stdout | src/tests/zzdebug/lp2.browser.test.ts > should respect the `interactOutsideBehavior` prop
+DBG PASS should respect the `interactOutsideBehav
+4 added __vitest_14__
+4 added main
+4 added trigger
+4 added binding
+4 added outside
+4 added portal-target
+4 added main
+4 added trigger
+4 added binding
+4 added outside
+4 added portal-target
+6 pointerover trigger rel=null @31.3671875,9.5
+6 pointerenter __vitest_0__ rel=null @31.3671875,9.5
+6 pointerenter __vitest_14__ rel=null @31.3671875,9.5
+6 pointerenter main rel=null @31.3671875,9.5
+6 pointerenter trigger rel=null @31.3671875,9.5
+12 attr trigger data-state=open
+12 added content
+17 pointerleave trigger rel=content @31.3359375,27
+17 pointerleave main rel=content @31.3359375,27
+17 pointerleave __vitest_14__ rel=content @31.3359375,27
+17 pointerover content rel=trigger @31.3359375,27
+17 pointerenter content rel=trigger @31.3359375,27
+18 pointerdown content rel=null @31.3359375,27
+18 focusin content rel=null @undefined,undefined
+18 pointerup content rel=null @31.3359375,27
+19 click content rel=null @31,27
+21 pointerleave content rel=outside @207,30
+21 pointerover outside rel=content @207,30
+21 pointerenter __vitest_14__ rel=content @207,30
+21 pointerenter main rel=content @207,30
+21 pointerenter outside rel=content @207,30
+21 pointerdown outside rel=null @207,30
+22 pointerup outside rel=null @207,30
+22 click outside rel=null @207,30
+23 attr trigger data-state=closed
+23 attr content data-state=closed
+24 removed content
+
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  07:58:19
+   Duration  3.50s (tests 84%, import 6%, transform 3%, setup 3%, environment 3%, worker 2%)
+

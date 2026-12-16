@@ -1,0 +1,215 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+7:36:47 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+ ❯ |browser (chromium)| src/tests/link-preview/link-preview.browser.test.ts (21 tests | 1 failed) 9701ms
+   × should respect the `interactOutsideBehavior` prop 5042ms
+ ❯ |browser (chromium)| src/tests/context-menu/context-menu.browser.test.ts (44 tests | 1 failed) 14286ms
+   × should open nested context menus 5161ms
+
+ Test Files  2 failed | 53 passed (55)
+      Tests  2 failed | 1614 passed | 4 skipped (1620)
+   Start at  07:36:47
+   Duration  44.61s (tests 73%, import 22%, worker 4%, setup 1%)
+
+
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/context-menu/context-menu.browser.test.ts > should open nested context menus
+VitestBrowserElementError: Cannot find element with locator: getByTestId('nested-content')
+
+ARIA tree:
+- text: open
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [90m<!---->[39m
+    [90m<!---->[39m
+    [90m<!---->[39m
+    [90m<!---->[39m
+    [90m<!---->[39m
+    [90m<!---->[39m
+    [36m<div[39m
+      [33mdata-context-menu-trigger[39m=[32m""[39m
+      [33mdata-state[39m=[32m"closed"[39m
+      [33mdata-testid[39m=[32m"trigger"[39m
+      [33mid[39m=[32m"bits-c873"[39m
+      [33mstyle[39m=[32m"pointer-events: auto;"[39m
+      [33mtabindex[39m=[32m"-1"[39m
+    [36m>[39m
+      [0mopen[0m
+      [90m<!---->[39m
+    [36m</div>[39m
+    [0m[0m
+    [0m[0m
+    [0m[0m
+    [90m<!---->[39m
+    [0m [0m
+    [90m<!---->[39m
+    [0m[0m
+    [90m<!---->[39m
+    [0m[0m
+    [0m[0m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/context-menu.browser.test.ts/should-open-nested-context-menus.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/context-menu/context-menu.browser.test.ts:642:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                         start  duration  location
+  svelte.render              page                             +3ms         -  src/tests/context-menu/context-menu.browser.test.ts:638:8
+  click                      getByTestId('trigger')           +3ms      47ms  src/tests/context-menu/context-menu.browser.test.ts:639:36
+  toBeInTheDocument          getByTestId('content')          +51ms       0ms  src/tests/browser-utils.ts:86:15
+  click                      getByTestId('nested-trigger')   +51ms      80ms  src/tests/context-menu/context-menu.browser.test.ts:641:43
+  toBeInTheDocument [ERROR]  getByTestId('nested-content')  +131ms    4773ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |browser (chromium)| src/tests/link-preview/link-preview.browser.test.ts > should respect the `interactOutsideBehavior` prop
+VitestBrowserElementError: Cannot find element with locator: getByTestId('content')
+
+ARIA tree:
+- main:
+  - button "@sveltejs"
+  - button "false"
+  - text: outside
+
+HTML:
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [0m
+  
+
+[0m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mdata-testid[39m=[32m"main"[39m
+    [36m>[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [90m<!---->[39m
+      [36m<a[39m
+        [33maria-expanded[39m=[32m"false"[39m
+        [33maria-haspopup[39m=[32m"dialog"[39m
+        [33mdata-link-preview-trigger[39m=[32m""[39m
+        [33mdata-state[39m=[32m"closed"[39m
+        [33mdata-testid[39m=[32m"trigger"[39m
+        [33mhref[39m=[32m"https://github.com/sveltejs"[39m
+        [33mid[39m=[32m"bits-c40"[39m
+        [33mrel[39m=[32m"noreferrer noopener"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mtarget[39m=[32m"_blank"[39m
+      [36m>[39m
+        [0m@sveltejs[0m
+        [90m<!---->[39m
+      [36m</a>[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [90m<!---->[39m
+      [0m[0m
+      [90m<!---->[39m
+      [0m[0m
+      [0m[0m
+      [0m[0m
+      [90m<!---->[39m
+      [0m [0m
+      [36m<button[39m
+        [33mdata-testid[39m=[32m"binding"[39m
+      [36m>[39m
+        [0mfalse[0m
+      [36m</button>[39m
+      [0m [0m
+      [36m<div[39m
+        [33mclass[39m=[32m"ml-48"[39m
+        [33mdata-testid[39m=[32m"outside"[39m
+      [36m>[39m
+        [0moutside[0m
+      [36m</div>[39m
+    [36m</main>[39m
+    [0m [0m
+    [36m<div[39m
+      [33mdata-testid[39m=[32m"portal-target"[39m
+      [33mid[39m=[32m"portal-target"[39m
+    [36m/>[39m
+    [0m[0m
+  [36m</div>[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [90m<!---->[39m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+  [0m[0m
+[36m</body>[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/link-preview.browser.test.ts/should-respect-the--interactOutsideBehavior--prop.png
+
+ ❯ expectExists src/tests/browser-utils.ts:86:28
+     84|
+     85| export async function expectExists(loc: Locator) {
+     86|  await expect.element(loc).toBeInTheDocument();
+       |                            ^
+     87| }
+     88|
+ ❯ src/tests/link-preview/link-preview.browser.test.ts:160:8
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                       locator                  start  duration  location
+  svelte.render              page                      +1ms         -  src/tests/link-preview/link-preview.browser.test.ts:17:18
+  hover                      getByTestId('trigger')    +3ms      55ms  src/tests/link-preview/link-preview.browser.test.ts:25:18
+  toBeInTheDocument          getByTestId('content')   +59ms       0ms  src/tests/browser-utils.ts:86:15
+  click                      getByTestId('content')   +59ms      68ms  src/tests/link-preview/link-preview.browser.test.ts:157:36
+  click                      getByTestId('outside')  +127ms      22ms  src/tests/link-preview/link-preview.browser.test.ts:159:16
+  toBeInTheDocument [ERROR]  getByTestId('content')  +149ms    4751ms  src/tests/browser-utils.ts:86:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

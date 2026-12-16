@@ -1,0 +1,51 @@
+{
+  "checkouts": {
+    "bits-ui": {
+      "dir": "bits-ui",
+      "commit": "951affd85fee36889059c718c85c52037a69df21",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "bits-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 2
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "bits-ui",
+      "mode": "chromium",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 59483.01211,
+      "peakPssMB": 2911.5,
+      "peakProcessPssMB": 922.2,
+      "anonHugePagesAtPeakPssMB": 260,
+      "pssSamples": 119,
+      "tests": {
+        "passed": 1614,
+        "failed": 2,
+        "skipped": 4,
+        "todo": 0,
+        "total": 1620
+      },
+      "failedTests": [
+        "browser (chromium)  src/tests/link-preview/link-preview.browser.test.ts > should respect the `interactOutsideBehavior` prop",
+        "browser (chromium)  src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window"
+      ],
+      "workload": {
+        "digest": "2bb24649c8bb2fce3420ba019047acc82010d8d9c7a3e9f9f6151cf4d3a0b8fc",
+        "count": 1620,
+        "pools": [
+          "forks"
+        ],
+        "domPools": [],
+        "domIsolate": []
+      },
+      "domVersion": "156.0.8078.4",
+      "outputFile": "/home/runner/work/monitor-native-dom/monitor-native-dom/tmp/browser-mode/bits-ui-chromium-chromium-1.log"
+    }
+  ]
+}

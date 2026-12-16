@@ -1,0 +1,257 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 0
+DBG instant 0 PASS
+2 added __vitest_2__
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+3 -- rendered
+8 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+8 pointerenter __vitest_2__ rel=__vitest_0__ @68.38999938964844,10.5
+8 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+8 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+8 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+58 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+59 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+59 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+62 -- hovered trigger-1
+113 attr trigger-1 data-state=delayed-open
+113 added content
+113 added payload
+134 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 1
+DBG instant 1 PASS
+2 added __vitest_4__
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 -- rendered
+12 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter __vitest_4__ rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+45 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+45 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+45 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+50 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+121 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 2
+DBG instant 2 PASS
+2 added __vitest_6__
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 -- rendered
+12 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter __vitest_6__ rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+45 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+46 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+46 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+48 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+120 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 3
+DBG instant 3 PASS
+2 added __vitest_8__
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 -- rendered
+12 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter __vitest_8__ rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+45 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+45 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+45 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+48 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+119 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 4
+DBG instant 4 PASS
+2 added __vitest_10__
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-group
+2 added trigger-1
+2 added trigger-2
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 -- rendered
+12 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter __vitest_10__ rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+12 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+45 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+45 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+45 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+49 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+120 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 5
+DBG instant 5 PASS
+1 added __vitest_12__
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 -- rendered
+13 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter __vitest_12__ rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+46 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+47 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+47 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+49 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+120 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 6
+DBG instant 6 PASS
+1 added __vitest_14__
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 -- rendered
+13 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter __vitest_14__ rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+46 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+47 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+47 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+49 -- hovered trigger-1
+100 attr trigger-1 data-state=delayed-open
+100 added content
+100 added payload
+120 -- state delayed-open
+stdout | src/tests/zzdebug/tooltip.browser.test.ts > instant 7
+DBG instant 7 PASS
+1 added __vitest_16__
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 added main
+1 added trigger-group
+1 added trigger-1
+1 added trigger-2
+1 added open-binding
+1 added trigger-binding
+1 added outside
+1 -- rendered
+13 pointerover trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter __vitest_16__ rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter main rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-group rel=__vitest_0__ @68.38999938964844,10.5
+13 pointerenter trigger-2 rel=__vitest_0__ @68.38999938964844,10.5
+47 pointerleave trigger-2 rel=trigger-1 @21.34000015258789,10.5
+47 pointerover trigger-1 rel=trigger-2 @21.34000015258789,10.5
+47 pointerenter trigger-1 rel=trigger-2 @21.34000015258789,10.5
+49 -- hovered trigger-1
+99 attr trigger-1 data-state=delayed-open
+99 added content
+99 added payload
+120 -- state delayed-open
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  07:42:30
+   Duration  4.97s (import 46%, tests 42%, worker 11%, setup 2%)
+

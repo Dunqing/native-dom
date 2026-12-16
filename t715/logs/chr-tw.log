@@ -1,0 +1,330 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+stdout | src/tests/zzdebug/tw.browser.test.ts > tether wait 0
+DBG TW tether 0 CLOSED
+13 added __vitest_1__
+13 added main
+13 added detached-top
+13 added trigger-top
+13 added detached-bottom
+13 added trigger-bottom
+13 added trigger-disabled
+13 added tether-open-top
+13 added tether-open-bottom
+13 added tether-close
+13 added open-binding
+13 added trigger-binding
+13 added outside
+13 added main
+13 added detached-top
+13 added trigger-top
+13 added detached-bottom
+13 added trigger-bottom
+13 added trigger-disabled
+13 added tether-open-top
+13 added tether-open-bottom
+13 added tether-close
+13 added open-binding
+13 added trigger-binding
+13 added outside
+27 pointerover trigger-top rel=__vitest_0__ @0,0
+27 pointerenter __vitest_1__ rel=__vitest_0__ @0,0
+27 pointerenter main rel=__vitest_0__ @0,0
+27 pointerenter detached-top rel=__vitest_0__ @0,0
+27 pointerenter trigger-top rel=__vitest_0__ @0,0
+36 attr trigger-top data-state=instant-open
+36 added content
+36 added payload
+119 pointerleave trigger-top rel=tether-open-top @35.41999816894531,52.5
+119 pointerleave detached-top rel=tether-open-top @35.41999816894531,52.5
+119 pointerover tether-open-top rel=trigger-top @35.41999816894531,52.5
+119 pointerenter tether-open-top rel=trigger-top @35.41999816894531,52.5
+122 attr trigger-top data-state=closed
+122 attr content data-state=closed
+123 pointerdown tether-open-top rel=null @35.41999816894531,52.5
+123 focusin tether-open-top rel=null @undefined,undefined
+123 pointerup tether-open-top rel=null @35.41999816894531,52.5
+123 click tether-open-top rel=null @35,52
+125 attr trigger-top data-state=instant-open
+125 attr content data-state=instant-open
+186 pointerleave tether-open-top rel=tether-open-bottom @121.37000274658203,52.5
+186 pointerover tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+186 pointerenter tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+187 pointerdown tether-open-bottom rel=null @121.37000274658203,52.5
+187 focusin tether-open-bottom rel=tether-open-top @undefined,undefined
+187 pointerup tether-open-bottom rel=null @121.37000274658203,52.5
+188 click tether-open-bottom rel=null @121,52
+189 attr trigger-top data-state=closed
+189 attr trigger-bottom data-state=instant-open
+195 -- clicked bottom
+199 attr content data-state=closed
+199 attr trigger-bottom data-state=closed
+211 removed content
+211 removed payload
+stdout | src/tests/zzdebug/tw.browser.test.ts > controlled wait 0
+DBG TW controlled 0 CLOSED
+5 added __vitest_2__
+5 added main
+5 added trigger-1
+5 added trigger-2
+5 added open-trigger-1
+5 added open-trigger-2
+5 added set-null-trigger
+5 added close
+5 added open-binding
+5 added trigger-binding
+5 added outside
+5 added main
+5 added trigger-1
+5 added trigger-2
+5 added open-trigger-1
+5 added open-trigger-2
+5 added set-null-trigger
+5 added close
+5 added open-binding
+5 added trigger-binding
+5 added outside
+6 pointerover open-binding rel=__vitest_0__ @121.37000274658203,52.5
+7 pointerenter __vitest_2__ rel=__vitest_0__ @121.37000274658203,52.5
+7 pointerenter main rel=__vitest_0__ @121.37000274658203,52.5
+7 pointerenter open-binding rel=__vitest_0__ @121.37000274658203,52.5
+36 pointerleave open-binding rel=open-trigger-1 @142.10000610351562,10.5
+36 pointerover open-trigger-1 rel=open-binding @142.10000610351562,10.5
+36 pointerenter open-trigger-1 rel=open-binding @142.10000610351562,10.5
+36 pointerdown open-trigger-1 rel=null @142.10000610351562,10.5
+37 focusin open-trigger-1 rel=null @undefined,undefined
+37 pointerup open-trigger-1 rel=null @142.10000610351562,10.5
+37 click open-trigger-1 rel=null @142,10
+41 added content
+41 added payload
+41 attr trigger-1 data-state=instant-open
+86 pointerleave open-trigger-1 rel=open-trigger-2 @251.00999450683594,10.5
+86 pointerover open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+86 pointerenter open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+87 pointerdown open-trigger-2 rel=null @251.00999450683594,10.5
+87 focusin open-trigger-2 rel=open-trigger-1 @undefined,undefined
+87 pointerup open-trigger-2 rel=null @251.00999450683594,10.5
+88 click open-trigger-2 rel=null @251,10
+90 attr trigger-1 data-state=closed
+90 attr trigger-2 data-state=instant-open
+101 attr trigger-2 data-state=closed
+101 attr content data-state=closed
+111 removed content
+111 removed payload
+stdout | src/tests/zzdebug/tw.browser.test.ts > tether wait 1
+DBG TW tether 1 CLOSED
+4 added __vitest_3__
+4 added main
+4 added detached-top
+4 added trigger-top
+4 added detached-bottom
+4 added trigger-bottom
+4 added trigger-disabled
+4 added tether-open-top
+4 added tether-open-bottom
+4 added tether-close
+4 added open-binding
+4 added trigger-binding
+4 added outside
+4 added main
+4 added detached-top
+4 added trigger-top
+4 added detached-bottom
+4 added trigger-bottom
+4 added trigger-disabled
+4 added tether-open-top
+4 added tether-open-bottom
+4 added tether-close
+4 added open-binding
+4 added trigger-binding
+4 added outside
+6 pointerover detached-top rel=__vitest_0__ @251.00999450683594,10.5
+6 pointerenter __vitest_3__ rel=__vitest_0__ @251.00999450683594,10.5
+6 pointerenter main rel=__vitest_0__ @251.00999450683594,10.5
+6 pointerenter detached-top rel=__vitest_0__ @251.00999450683594,10.5
+47 pointerleave detached-top rel=tether-open-top @35.41999816894531,52.5
+47 pointerover tether-open-top rel=detached-top @35.41999816894531,52.5
+47 pointerenter tether-open-top rel=detached-top @35.41999816894531,52.5
+47 pointerdown tether-open-top rel=null @35.41999816894531,52.5
+47 focusin tether-open-top rel=null @undefined,undefined
+48 pointerup tether-open-top rel=null @35.41999816894531,52.5
+48 click tether-open-top rel=null @35,52
+50 attr trigger-top data-state=instant-open
+50 added content
+50 added payload
+97 pointerleave tether-open-top rel=tether-open-bottom @121.37000274658203,52.5
+97 pointerover tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+97 pointerenter tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+97 pointerdown tether-open-bottom rel=null @121.37000274658203,52.5
+97 focusin tether-open-bottom rel=tether-open-top @undefined,undefined
+97 pointerup tether-open-bottom rel=null @121.37000274658203,52.5
+97 click tether-open-bottom rel=null @121,52
+99 attr trigger-top data-state=closed
+99 attr trigger-bottom data-state=instant-open
+106 -- clicked bottom
+108 attr content data-state=closed
+108 attr trigger-bottom data-state=closed
+122 removed content
+122 removed payload
+stdout | src/tests/zzdebug/tw.browser.test.ts > controlled wait 1
+DBG TW controlled 1 CLOSED
+2 added __vitest_4__
+2 added main
+2 added trigger-1
+2 added trigger-2
+2 added open-trigger-1
+2 added open-trigger-2
+2 added set-null-trigger
+2 added close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-1
+2 added trigger-2
+2 added open-trigger-1
+2 added open-trigger-2
+2 added set-null-trigger
+2 added close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+3 pointerover open-binding rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter __vitest_4__ rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter main rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter open-binding rel=__vitest_0__ @121.37000274658203,52.5
+39 pointerleave open-binding rel=open-trigger-1 @142.10000610351562,10.5
+39 pointerover open-trigger-1 rel=open-binding @142.10000610351562,10.5
+39 pointerenter open-trigger-1 rel=open-binding @142.10000610351562,10.5
+39 pointerdown open-trigger-1 rel=null @142.10000610351562,10.5
+39 focusin open-trigger-1 rel=null @undefined,undefined
+39 pointerup open-trigger-1 rel=null @142.10000610351562,10.5
+39 click open-trigger-1 rel=null @142,10
+42 added content
+42 added payload
+42 attr trigger-1 data-state=instant-open
+88 pointerleave open-trigger-1 rel=open-trigger-2 @251.00999450683594,10.5
+88 pointerover open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+88 pointerenter open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+89 pointerdown open-trigger-2 rel=null @251.00999450683594,10.5
+89 focusin open-trigger-2 rel=open-trigger-1 @undefined,undefined
+89 pointerup open-trigger-2 rel=null @251.00999450683594,10.5
+89 click open-trigger-2 rel=null @251,10
+91 attr trigger-1 data-state=closed
+91 attr trigger-2 data-state=instant-open
+100 attr trigger-2 data-state=closed
+100 attr content data-state=closed
+114 removed content
+114 removed payload
+stdout | src/tests/zzdebug/tw.browser.test.ts > tether wait 2
+DBG TW tether 2 CLOSED
+2 added __vitest_5__
+2 added main
+2 added detached-top
+2 added trigger-top
+2 added detached-bottom
+2 added trigger-bottom
+2 added trigger-disabled
+2 added tether-open-top
+2 added tether-open-bottom
+2 added tether-close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added detached-top
+2 added trigger-top
+2 added detached-bottom
+2 added trigger-bottom
+2 added trigger-disabled
+2 added tether-open-top
+2 added tether-open-bottom
+2 added tether-close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+4 pointerover detached-top rel=__vitest_0__ @251.00999450683594,10.5
+4 pointerenter __vitest_5__ rel=__vitest_0__ @251.00999450683594,10.5
+4 pointerenter main rel=__vitest_0__ @251.00999450683594,10.5
+4 pointerenter detached-top rel=__vitest_0__ @251.00999450683594,10.5
+38 pointerleave detached-top rel=tether-open-top @35.41999816894531,52.5
+38 pointerover tether-open-top rel=detached-top @35.41999816894531,52.5
+38 pointerenter tether-open-top rel=detached-top @35.41999816894531,52.5
+39 pointerdown tether-open-top rel=null @35.41999816894531,52.5
+39 focusin tether-open-top rel=null @undefined,undefined
+39 pointerup tether-open-top rel=null @35.41999816894531,52.5
+39 click tether-open-top rel=null @35,52
+42 attr trigger-top data-state=instant-open
+42 added content
+42 added payload
+88 pointerleave tether-open-top rel=tether-open-bottom @121.37000274658203,52.5
+88 pointerover tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+88 pointerenter tether-open-bottom rel=tether-open-top @121.37000274658203,52.5
+88 pointerdown tether-open-bottom rel=null @121.37000274658203,52.5
+89 focusin tether-open-bottom rel=tether-open-top @undefined,undefined
+89 pointerup tether-open-bottom rel=null @121.37000274658203,52.5
+89 click tether-open-bottom rel=null @121,52
+90 attr trigger-top data-state=closed
+90 attr trigger-bottom data-state=instant-open
+97 -- clicked bottom
+100 attr content data-state=closed
+100 attr trigger-bottom data-state=closed
+113 removed content
+113 removed payload
+stdout | src/tests/zzdebug/tw.browser.test.ts > controlled wait 2
+DBG TW controlled 2 CLOSED
+2 added __vitest_6__
+2 added main
+2 added trigger-1
+2 added trigger-2
+2 added open-trigger-1
+2 added open-trigger-2
+2 added set-null-trigger
+2 added close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+2 added main
+2 added trigger-1
+2 added trigger-2
+2 added open-trigger-1
+2 added open-trigger-2
+2 added set-null-trigger
+2 added close
+2 added open-binding
+2 added trigger-binding
+2 added outside
+3 pointerover open-binding rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter __vitest_6__ rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter main rel=__vitest_0__ @121.37000274658203,52.5
+3 pointerenter open-binding rel=__vitest_0__ @121.37000274658203,52.5
+38 pointerleave open-binding rel=open-trigger-1 @142.10000610351562,10.5
+38 pointerover open-trigger-1 rel=open-binding @142.10000610351562,10.5
+38 pointerenter open-trigger-1 rel=open-binding @142.10000610351562,10.5
+39 pointerdown open-trigger-1 rel=null @142.10000610351562,10.5
+39 focusin open-trigger-1 rel=null @undefined,undefined
+39 pointerup open-trigger-1 rel=null @142.10000610351562,10.5
+39 click open-trigger-1 rel=null @142,10
+41 added content
+41 added payload
+41 attr trigger-1 data-state=instant-open
+89 pointerleave open-trigger-1 rel=open-trigger-2 @251.00999450683594,10.5
+89 pointerover open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+89 pointerenter open-trigger-2 rel=open-trigger-1 @251.00999450683594,10.5
+89 pointerdown open-trigger-2 rel=null @251.00999450683594,10.5
+89 focusin open-trigger-2 rel=open-trigger-1 @undefined,undefined
+89 pointerup open-trigger-2 rel=null @251.00999450683594,10.5
+89 click open-trigger-2 rel=null @251,10
+90 attr trigger-1 data-state=closed
+90 attr trigger-2 data-state=instant-open
+100 attr trigger-2 data-state=closed
+100 attr content data-state=closed
+114 removed content
+114 removed payload
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  08:49:02
+   Duration  5.72s (tests 56%, import 34%, worker 8%, setup 1%)
+

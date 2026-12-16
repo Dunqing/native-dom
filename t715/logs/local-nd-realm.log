@@ -1,0 +1,11 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.2 MB, release, stylo+layout, 1dc024838d)
+
+bits-ui [native-dom]
+  skipped in every mode: should handle ArrowLeft navigation correctly (flaky on native-dom: bits-ui selection-sync timers race selectionchange (native-dom t642, t653))
+  skipped in every mode: should correctly replace characters when navigating back with ArrowLeft and typing (flaky on native-dom: bits-ui selection-sync timers race selectionchange (native-dom t642, t653))
+  [native-dom] run 1: exit=0 1616/1620 passed, 0 failed, 4 skipped wall=30.9s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-realm-1.log
+  [native-dom] run 2: exit=0 1616/1620 passed, 0 failed, 4 skipped wall=27.8s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-realm-2.log
+  [native-dom] run 3: exit=0 1616/1620 passed, 0 failed, 4 skipped wall=26.9s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-realm-3.log
+  [native-dom] run 4: exit=0 1616/1620 passed, 0 failed, 4 skipped wall=26.1s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-realm-4.log
+  [native-dom] run 5: exit=0 1616/1620 passed, 0 failed, 4 skipped wall=26.2s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-realm-5.log
+JSON report written to /tmp/claude-0/s/667447323124/scratchpad/local/nd-realm.json

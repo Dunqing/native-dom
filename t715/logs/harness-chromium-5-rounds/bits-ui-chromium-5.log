@@ -1,0 +1,50 @@
+
+ RUN  v5.1.0 /tmp/native-dom-realworld/bits-ui/tests
+
+7:38:21 AM [vite-plugin-svelte] src/tests/select/select-child-trigger-test.svelte:15:4 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+ ❯ |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts (73 tests | 1 failed) 17398ms
+   × singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window 5078ms
+
+ Test Files  1 failed | 54 passed (55)
+      Tests  1 failed | 1615 passed | 4 skipped (1620)
+   Start at  07:38:20
+   Duration  45.27s (tests 72%, import 24%, worker 4%)
+
+
+404 GET /invalid
+404 GET /first.png
+404 GET /replacement.png
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |browser (chromium)| src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window
+Error: [2mexpect([22m[31melement[39m[2m).toHaveAttribute([22m[32m[32m"data-state"[32m[39m[2m, [22m[32m[32m"delayed-open"[32m[39m[2m) // element.getAttribute("data-state") === "delayed-open"[22m
+
+Expected the element to have attribute:
+[32m  data-state="delayed-open"[39m
+Received:
+[31m  data-state="instant-open"[39m
+
+Failure screenshot:
+  - .vitest/attachments/failure-screenshots/tooltip.browser.test.ts/singleton--should-use-instant-open-state--no-enter-animation--when-sliding-between-triggers-within-skipDelayDuration-window.png
+
+ ❯ src/tests/tooltip/tooltip.browser.test.ts:700:52
+    698|  await t.trigger1.hover();
+    699|  await expectExists(page.getByTestId("content"));
+    700|  await expect.element(page.getByTestId("content")).toHaveAttribute("da…
+       |                                                    ^
+    701|
+    702|  await t.trigger2.hover();
+
+Caused by: Error: Matcher did not succeed in time.
+
+Trace:
+  step                     locator                   start  duration  location
+  svelte.render            page                       +1ms         -  src/tests/tooltip/tooltip.browser.test.ts:52:8
+  hover                    getByTestId('trigger-1')   +1ms      83ms  src/tests/tooltip/tooltip.browser.test.ts:698:19
+  toBeInTheDocument        getByTestId('content')    +85ms       0ms  src/tests/browser-utils.ts:86:15
+  toHaveAttribute [ERROR]  getByTestId('content')    +85ms    4818ms  src/tests/tooltip/tooltip.browser.test.ts:700:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

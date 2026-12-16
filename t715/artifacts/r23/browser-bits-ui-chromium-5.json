@@ -1,0 +1,110 @@
+{
+  "checkouts": {
+    "bits-ui": {
+      "dir": "bits-ui",
+      "commit": "951affd85fee36889059c718c85c52037a69df21",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "bits-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 2
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "bits-ui",
+      "mode": "chromium",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 57623.363405,
+      "peakPssMB": 3043.3,
+      "peakProcessPssMB": 978.1,
+      "anonHugePagesAtPeakPssMB": 304,
+      "pssSamples": 115,
+      "tests": {
+        "passed": 1612,
+        "failed": 4,
+        "skipped": 4,
+        "todo": 0,
+        "total": 1620
+      },
+      "failedTests": [
+        "src/tests/context-menu/context-menu.browser.test.ts > should open nested context menus",
+        "src/tests/link-preview/link-preview.browser.test.ts > should respect the `interactOutsideBehavior` prop",
+        "src/tests/tooltip/tooltip.browser.test.ts > singleton: should support imperative tether open/close",
+        "src/tests/tooltip/tooltip.browser.test.ts > singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window"
+      ],
+      "workload": {
+        "digest": "e8123dd32cc76266cddeb10d12510b2c112b37f119041a38b0e3e4cf4b8e384e",
+        "count": 1620,
+        "pools": [
+          "forks"
+        ],
+        "domPools": [],
+        "domIsolate": [],
+        "files": {
+          "src/tests/accordion/accordion-mount-animation.browser.test.ts": "483f1f824050",
+          "src/tests/accordion/accordion.browser.test.ts": "11a52a7b6c95",
+          "src/tests/alert-dialog/alert-dialog.browser.test.ts": "935785b6357f",
+          "src/tests/avatar/avatar.browser.test.ts": "42fa2e7ec355",
+          "src/tests/calendar/calendar.browser.test.ts": "67eb5bc1ed70",
+          "src/tests/checkbox/checkbox.browser.test.ts": "ce6ea6e71bfe",
+          "src/tests/collapsible/collapsible-lifecycle.browser.test.ts": "d8d1ef36ec96",
+          "src/tests/collapsible/collapsible-mount-animation.browser.test.ts": "1002c9cae12b",
+          "src/tests/collapsible/collapsible.browser.test.ts": "5acc27dae0d9",
+          "src/tests/combobox/combobox.browser.test.ts": "d5d9ff2feec4",
+          "src/tests/command/command-grid.browser.test.ts": "bd81773eaac8",
+          "src/tests/command/command-lifecycle.browser.test.ts": "a8a0af081e29",
+          "src/tests/command/command-scroll.browser.test.ts": "a6cecbbbfa3a",
+          "src/tests/command/command.browser.test.ts": "eb0c3d828f8d",
+          "src/tests/context-menu/context-menu.browser.test.ts": "54df5f45017f",
+          "src/tests/date-field/date-field.browser.test.ts": "178dee99a0a0",
+          "src/tests/date-picker/date-picker.browser.test.ts": "7ba977c0be39",
+          "src/tests/date-range-field/date-range-field.browser.test.ts": "f55ca4496363",
+          "src/tests/date-range-picker/date-range-picker.browser.test.ts": "b7db386d2f1a",
+          "src/tests/dialog/dialog.browser.test.ts": "f31fd2aa9024",
+          "src/tests/dismissible-layer/opening-outside-click.browser.test.ts": "88348f5082ea",
+          "src/tests/dismissible-layer/outside-click-timing.browser.test.ts": "b9f7583ef56f",
+          "src/tests/dismissible-layer/registration-lifecycle.browser.test.ts": "94064252a162",
+          "src/tests/dismissible-layer/touch-outside-click.browser.test.ts": "d357dacf9616",
+          "src/tests/docs/search.browser.test.ts": "a40e0718c33d",
+          "src/tests/dropdown-menu/dropdown-menu.browser.test.ts": "aa8e64547cae",
+          "src/tests/label/label.browser.test.ts": "2b93f927fcf9",
+          "src/tests/link-preview/link-preview.browser.test.ts": "0640e88e80ee",
+          "src/tests/menubar/menubar.browser.test.ts": "e8fadbc63fc8",
+          "src/tests/meter/meter.browser.test.ts": "bc7350324736",
+          "src/tests/navigation-menu/navigation-menu.browser.test.ts": "438007be79fb",
+          "src/tests/pagination/pagination.browser.test.ts": "7dbc2b66dc42",
+          "src/tests/pin-input/pin-input.browser.test.ts": "d1ec2000b437",
+          "src/tests/popover/popover.browser.test.ts": "4c1cd99ae643",
+          "src/tests/portal/portal.browser.test.ts": "871294b3bc88",
+          "src/tests/progress/progress.browser.test.ts": "806987aa1949",
+          "src/tests/radio-group/radio-group.browser.test.ts": "a008fb83a60d",
+          "src/tests/range-calendar/range-calendar.browser.test.ts": "200ac33d5489",
+          "src/tests/rating-group/rating-group.browser.test.ts": "6b0fa031e978",
+          "src/tests/scroll-area/scroll-area.browser.test.ts": "9034f82197bb",
+          "src/tests/select/select.browser.test.ts": "64eced8efe3a",
+          "src/tests/separator/separator.browser.test.ts": "df841f199014",
+          "src/tests/slider/slider.browser.test.ts": "3746fc20c552",
+          "src/tests/switch/switch.browser.test.ts": "a602ee5ff9a1",
+          "src/tests/tabs/tabs.browser.test.ts": "b4c4be0f09e9",
+          "src/tests/text-selection-layer/prevented-pointerup.browser.test.ts": "de00a03627f2",
+          "src/tests/text-selection-layer/text-selection-layer.browser.test.ts": "c7b8999bb80e",
+          "src/tests/time-field/time-field.browser.test.ts": "bbcbf86e5c13",
+          "src/tests/time-range-field/time-range-field.browser.test.ts": "dd9db4f327e6",
+          "src/tests/toggle-group/toggle-group.browser.test.ts": "9ab9aebe817b",
+          "src/tests/toggle/toggle.browser.test.ts": "16adab9027a3",
+          "src/tests/toolbar/toolbar.browser.test.ts": "e66d52d9e6d4",
+          "src/tests/tooltip/tooltip.browser.test.ts": "dc9fd65220c1",
+          "src/tests/utilities/bits-config/bits-config.browser.test.ts": "6bee45ac275c",
+          "src/tests/utilities/focus-scope/focus-scope-scroll.browser.test.ts": "6b45832cadbe"
+        }
+      },
+      "domVersion": "156.0.8078.4",
+      "outputFile": "/home/runner/work/monitor-native-dom/monitor-native-dom/tmp/browser-mode/bits-ui-chromium-chromium-1.log"
+    }
+  ]
+}
