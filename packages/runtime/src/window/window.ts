@@ -201,7 +201,7 @@ import {
   ResizeObserverSize,
   runWindowObservationSteps
 } from "../layout/observers.js";
-import { hitGeometryOf, usedStyleValue } from "../layout/layout.js";
+import { hitGeometryOf, layoutGenerationOf, usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
 import {
   computedStyleFor,
@@ -531,8 +531,8 @@ export class Window extends EventTarget {
   #frameTaskTimeoutCount = -1;
   /** Browser mode's resting mouse (StationaryPointerUpdate), while it has a position. */
   #stationaryPointer: StationaryPointerUpdate | null = null;
-  /** The document's style version at the end of the last frame, for #stationaryPointer. */
-  #stationaryPointerStyleVersion = -1;
+  /** The layout generation at the end of the last frame, for #stationaryPointer. */
+  #stationaryPointerGeneration: number | undefined = undefined;
   /** The hit-test geometry and viewport scroll then (hitGeometryOf). */
   #stationaryPointerGeometry: number | undefined = undefined;
   #stationaryPointerScrollX = 0;
@@ -1401,7 +1401,7 @@ export class Window extends EventTarget {
     if (input.type === "pointerHover") return pointerHover(input.target);
     if (input.type === "stationaryPointer") {
       this.#stationaryPointer = input.update;
-      this.#stationaryPointerStyleVersion = document._styleVersion();
+      this.#stationaryPointerGeneration = undefined;
       this.#stationaryPointerGeometry = undefined;
       // The mouse is new over this document: the next frame hit-tests it.
       this.#stationaryPointerLayoutChanged = input.update !== null;
@@ -1561,20 +1561,22 @@ export class Window extends EventTarget {
   /**
    * Chromium marks hover dirty when a frame's layout moves, resizes or transforms a box, or
    * the viewport scrolls, for the next frame's fake mouse move; not when the frame only
-   * changes `pointer-events`, `visibility` or color (measured in Chromium 158). Layout is
-   * lazy here: a frame that changed no style skips the check, and one that did lays the
-   * page out to compare its hit-test geometry, as Chromium's frame lays it out. That is one
-   * layout and one pass over the boxes per such frame, and only while browser mode's mouse
-   * rests over the page: on 2,000 elements a frame after a width change took 1.12 ms without
-   * the mouse and 1.22 ms with it (layout, fingerprint and hit test), after a color change
-   * 1.13 and 1.17 ms (medians of 5 interleaved runs, release binding, t718).
+   * changes `pointer-events`, `visibility` or color (measured in Chromium 158). No frame is
+   * asked for here: as in Chromium, the update waits for the next frame something else
+   * asks for (a mutation, a callback, a scroll). Layout is lazy here, so each frame lays the
+   * page out, as Chromium's does (only a cache check when nothing changed), and compares its
+   * hit-test geometry when the layout generation moved. That is at most one layout and one
+   * pass over the boxes per frame, and only while browser mode's mouse rests over the page:
+   * MEASUREMENT
    */
   #noteStationaryPointerLayout(): void {
-    const document = this.document;
-    const version = document._styleVersion();
-    if (version !== this.#stationaryPointerStyleVersion) {
-      this.#stationaryPointerStyleVersion = version;
-      const root = document.documentElement;
+    const root = this.document.documentElement;
+    // The generation moves when any box was laid out again, by a mutation or by a CSS
+    // animation's frame (which leaves the style version alone); the fingerprint then tells
+    // whether hit testing can see the change.
+    const generation = root ? layoutGenerationOf(root) : undefined;
+    if (generation !== this.#stationaryPointerGeneration) {
+      this.#stationaryPointerGeneration = generation;
       const geometry = root ? hitGeometryOf(root) : undefined;
       if (geometry !== this.#stationaryPointerGeometry) {
         this.#stationaryPointerGeometry = geometry;

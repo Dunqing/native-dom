@@ -127,6 +127,24 @@ test("a transform counts as a layout change", async () => {
   ]);
 });
 
+test("a CSS animation that moves a box from under the mouse moves the hover", async () => {
+  document.body.innerHTML = `<style>@keyframes go { to { left: 300px } }
+    .go { animation: go 200ms linear forwards }</style><div id=a style="${box}"></div>`;
+  await moveTo(50, 50);
+  const log = record();
+  $("a").classList.add("go");
+  await $("a").getAnimations()[0].finished;
+  await frames([], 1);
+  expect(log).toEqual([
+    "pointerout a body",
+    "pointerleave a body",
+    "pointerover body a",
+    "mouseout a body",
+    "mouseleave a body",
+    "mouseover body a"
+  ]);
+});
+
 test("pointer-events, visibility and color changes keep the hover", async () => {
   document.body.innerHTML = `<div id=a style="${box}"></div>`;
   await moveTo(50, 50);

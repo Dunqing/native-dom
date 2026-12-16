@@ -42,6 +42,9 @@ const host: Record<symbol, Point | undefined> = (globalThis as any).process ?? {
 let position: Point | null = host[POSITION_KEY] ?? null;
 // The window whose frames run stationaryPointerEvents.
 let watchedWindow: object | null = null;
+// An HTML drag cancelled the mouse pointer (cancelPointerForDrag): no fake moves until the
+// next real move, as Chromium sends the drag's events instead of mouse events.
+let cancelledForDrag = false;
 // The pointerdown target, for the click.
 let pressedTarget: Element | null = null;
 // The last press's target, which keeps it after the release: Chromium's mouse press node,
@@ -81,6 +84,7 @@ export function resetPointer() {
   pressedTarget = null;
   lastPressTarget = null;
   captureTarget = null;
+  cancelledForDrag = false;
   buttonsDown = 0;
   mouseHeldBack = false;
   modifierState = {};
@@ -167,9 +171,20 @@ function watchStationaryPointer() {
  */
 function stationaryPointerEvents(layoutChanged: boolean): Generator<void, unknown> | null {
   const removed = hovered !== null && !hovered.isConnected;
-  if (!position || (!layoutChanged && !removed) || lockedTarget()) return null;
+  if (!position || (!layoutChanged && !removed) || cancelledForDrag || lockedTarget()) {
+    return null;
+  }
   const doc = w.document;
   const hit = doc ? deepElementFromPoint(doc, position.x, position.y) : null;
+  if (!hit && removed) {
+    // The mouse is off the page (a later file's smaller viewport): the hover stays on the
+    // removed element's connected ancestor, with no events, so later frames don't retry.
+    const rest = firstConnected(hoveredChain);
+    setHover(rest);
+    hovered = rest;
+    hoveredChain = ancestors(rest);
+    return null;
+  }
   if (!hit || (hit === hovered && !removed)) return null;
   return enterEvents(hit, position, false, -1, true);
 }
@@ -510,6 +525,7 @@ function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generat
     return;
   }
   let at = yield* enterEvents(target, point, mouseOnly);
+  cancelledForDrag = false;
   position = point;
   host[POSITION_KEY] = { x: point.x, y: point.y };
   watchStationaryPointer();
@@ -688,6 +704,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
  */
 export function cancelPointerForDrag() {
   const target = hovered && hovered.isConnected ? hovered : null;
+  cancelledForDrag = true;
   buttonsDown = 0;
   pressedTarget = null;
   mouseHeldBack = false;
