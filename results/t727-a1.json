@@ -1,0 +1,43 @@
+{
+ "task": "t727",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "1904e4a (main, reviewed: d2f1afc F1, 12b7f81 F4, 1904e4a F3; F2 came with 0de62cf)",
+ "wip_branch": "wip/perf-2-t727 (717961f: probe scripts under research/t727/)",
+ "gate": "Full AGENTS.md gate passed on main 1904e4a: cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack. /code-review medium on 0de62cf..1904e4a: 4 leads. The onfocus=select() lead was confirmed (S2 below). Three were rejected. CDATA and references skip the byte limits in xml-rs 1.4.0 too (reader/parser/inside_cdata.rs pushes with no check; inside_reference.rs push_str with no check). bomb(70) in xml-parser.test.ts uses 134 MB RSS and 228 ms, and the file runs 15 tests in 2.7 s. No timing beyond what reproducing the claims needed.",
+ "summary": "t726's claims reproduce, with three should-fix findings (two F4 behaviours that differ from Chromium, one wrong docs sentence) and no must-fix. F1: on main 1904e4a, 100k x 9 x 100 refs takes 413 ms and gives 90M chars (Chromium 158: 1262 ms, same length). 1M x 9 x 20 takes 851 ms and gives 180M chars. 1M x 70 and 1M x 1000 end with the limit error in 89 ms and 81 ms, at column 1000254. Chromium gives the limit error for 1M x 1000 at column 1000434 and no error for 1M x 70. Billion laughs: 'Entity too big' at column 733, as in Chromium. The limit sites carry the xml-rs reader/config.rs source and their measurements. F2: domparsing/DOMParser-parseFromString-xml-parsererror.html records 23 passes in pass-counts.json, from 0de62cf. F3: the diagnostics.md row and section and the getting-started.md bullet match docblockWarning() in packages/vitest/src/config.ts (text, first ten files, 'and N more', code). Docs lines pass a deslop read. F4: the 4 brief cases give 11,11 in Chromium 158 (rp-chr.js) and in the fixture. Back/forward handling is unchanged. Two cases outside the brief still differ (S1, S2).",
+ "findings": [
+  {
+   "id": "S1",
+   "severity": "should-fix",
+   "where": "packages/vitest/src/browser/input/pointer.ts hasFocusedSelection / keepSelection in press()",
+   "issue": "A right press into a focused text control keeps any non-collapsed selection. Chromium 158 keeps it only when the press lands in it. Centre right press into a focused <input>/<textarea> holding 'hello world', CDP: selection [0,5] -> Chromium 11,11, native-dom 0,5. [0,11] -> both keep 0,11. [6,11] -> both keep 6,11.",
+   "fix": "native-dom's press point is the end of the value, so keep only a selection that reaches it (selectionEnd === value.length). Add the focused [0,5] -> [11,11] case to the right-press fixture test and adjust docs/design/editing.md ('wasn't focused with text selected')."
+  },
+  {
+   "id": "S2",
+   "severity": "should-fix",
+   "where": "packages/vitest/src/browser/input/pointer.ts press(): keepSelection is computed before focusForPress",
+   "issue": "<input|textarea onfocus=\"this.select()\" value 'hello world'>, a button focused, then a right press on the control: Chromium 158 keeps 0,11 (copy from the context menu works). native-dom collapses it to 11,11. A selection set while the control was unfocused still collapses in Chromium: setSelectionRange(0,11) then focus elsewhere, right press -> 11,11.",
+   "fix": "Decide after focusForPress. Keep the selection when it is non-collapsed, reaches the press point (S1), and either the control was focused before the press or focus handlers changed the selection during the press's focus (compare selectionStart/End before and after). Add the onfocus=select() case for input and textarea to the fixture test and check it in Chromium."
+  },
+  {
+   "id": "S3",
+   "severity": "should-fix",
+   "where": "docs/compatibility.md 'Limits' (the DOMParser sentence); the MAX_STRING_LENGTH comment in packages/runtime/src/dom/xml-parser.ts",
+   "issue": "The docs say the 1M x 9 x 70 document gives Chromium '630,000,000 characters of text'. In Chromium 158 it parses in 9.3 s with no parsererror, and the root holds one Text node with data.length 0 (textContent.length 0). native-dom ends with the limit error.",
+   "fix": "Correct the sentence to what Chromium returns: a document whose text is empty. Optionally match Chromium, which wins under the standing rules: past MAX_STRING_LENGTH, append an empty Text node instead of the error. That needs Chromium's threshold first; 1M x 20 = 180M chars keeps its text in both. If it matches, drop the gap from compatibility.md."
+  },
+  {
+   "id": "N1",
+   "severity": "nit",
+   "where": "packages/runtime/src/dom/xml-parser.ts limit error position past MAX_STRING_LENGTH",
+   "issue": "For 1M x 9 x 1000 both give the limit error, at column 1000254 in native-dom and 1000434 in Chromium, because native-dom stops at V8's string length before Chromium's 2^30 bytes. This follows from the gap S3 covers.",
+   "fix": "None needed beyond S3; the column shifts if S3 changes the behaviour."
+  }
+ ],
+ "gotchas": [
+  "A fixture test's console.log doesn't reach the output of research/t722/run-fixture.mjs; put the value in a failing expect to read it.",
+  "In Chromium 158's DOMParser, a text node that would hold 630M chars comes back empty with no error; check data.length, because a falsy '' hides it in a ternary."
+ ]
+}
