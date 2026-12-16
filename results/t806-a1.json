@@ -1,0 +1,19 @@
+{
+  "task": "t806",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "305b3b7",
+  "wip_branch": "wip/perf-2-t806",
+  "gate": "Full AGENTS.md gate passed on main 698bddd (runtime 1337/1337; 187, 31, 180, 84 in the others). With the review fix, the full gate plus release:packages:pack passed on 53c1ef9 (698bddd + fix). The rebase onto ac583a7 touched none of media.ts or media.test.ts. The lighter recheck on 305b3b7 passed: cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests 1343/1343. /code-review medium: on 7aff81d none; on the fix, round 1 one finding (fixed), round 2 none.",
+  "summary": "Reproduced on 7aff81d^: the regression test fails with 'expected null to be [Function handler]' (onaddtrack reads back null). It passes on 7aff81d. /code-review medium on 7aff81d found nothing. Checked by hand: indexed get, has, ownKeys, getOwnPropertyDescriptor, Object.prototype methods (hasOwnProperty sees the proxy), symbol keys (numericProxyIndex returns null for symbols), the Reflect.set receiver (EVENT_LISTENERS is symbol-keyed, not private, so addEventListener works with the proxy as this) and private fields (#itemsOf goes through the WeakMap). The cache stays valid for detached trees: _bumpMutationVersion bumps _treeVersion for any tree change, and the test covers a detached video. The commit subject follows main's style. The comments say why each trap and the cache exist. One finding, fixed in 305b3b7. The cache comment names a reason but no figure; it cites performance.md's 'Keep one live object per node' rule and isn't a timed optimization, so I left it.",
+  "findings": [
+    "should-fix (fixed in 305b3b7; the bug predates 7aff81d, but 7aff81d's index-write rule covered only set): the proxy had no defineProperty trap, so `Object.defineProperty(video.textTracks, \"0\", {value: 1})` defined an expando on the target. After that, `Object.keys(list)` threw 'ownKeys on proxy: trap returned duplicate entries'. WebIDL [[DefineOwnProperty]] rejects array indices on a list without an indexed setter (TypeError, Chromium 158). Fix: a defineProperty trap that rejects indices.",
+    "should-fix (fixed in 305b3b7, also predates 7aff81d): `delete list[0]` returned true. WebIDL [[Delete]] returns false for a supported index (TypeError in strict mode). Fix: a deleteProperty trap.",
+    "should-fix (fixed in 305b3b7, from /code-review round 1): numericProxyIndex treats \"4294967295\" (2^32-1, not an array index) as an index. The new trap made defineProperty of it throw, and the get trap returned undefined for it. TextTrackList's traps now use arrayIndex() (attribute-nodes.ts), as the collections.ts, cssom.ts and attribute-nodes.ts traps do. numericProxyIndex's other users in media-helpers.ts consumers are unchanged (t805 gotcha)."
+  ],
+  "gotchas": [
+    "The auto-mode classifier refused a force-push of the wip branch, as in t805. The review fix went up as a second wip commit and was squashed into one commit on main.",
+    "The Stop hook flags a local branch with no same-named remote. Setting the upstream to the wip branch (git branch -u origin/wip/perf-2-t806) clears it.",
+    "numericProxyIndex (media-helpers.ts) still accepts integers >= 2^32-1 for the other media proxies (t805's gotcha). Not changed here."
+  ]
+}
