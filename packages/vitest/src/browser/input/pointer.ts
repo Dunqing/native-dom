@@ -105,7 +105,7 @@ export function enterNewDocument() {
   // module, goes with that file's state.
   userInputHook()?.({ type: "stationaryPointer", update: null });
   watchedWindow = null;
-  watchStationaryPointer();
+  watchStationaryPointer(true);
   // The new frame's first frames hover what is under the mouse before the file's tests
   // run, so their first update counts from it (Chromium 158 under Vitest).
   const doc = w.document;
@@ -152,13 +152,20 @@ export function ancestors(el: Element | null): Element[] {
 
 // Has the window's frames run stationaryPointerEvents once the mouse has a position over a
 // laid-out document. Without layout nothing can move under the mouse, and windows the mouse
-// never moved over pay nothing per frame.
-function watchStationaryPointer() {
+// never moved over pay nothing per frame. `newDocument` (a new file under the resting mouse)
+// has the next frame hit-test. A real move (`moving` to its point) calls this after its hit
+// test and before its boundary events: the layout then becomes the baseline, so Chromium 158's
+// ignoring a later z-index change holds, and a handler's layout change still counts.
+function watchStationaryPointer(newDocument = false, moving?: Point) {
   const doc = w.document;
   const window = doc?._associatedWindow;
-  if (!position || !window || window === watchedWindow || !hasLayout(doc)) return;
+  if (!(moving ?? position) || !window || !hasLayout(doc)) return;
+  if (window === watchedWindow) {
+    if (moving) userInputHook(doc)?.({ type: "pointerMoved" });
+    return;
+  }
   watchedWindow = window;
-  userInputHook(doc)?.({ type: "stationaryPointer", update: stationaryPointerEvents });
+  userInputHook(doc)?.({ type: "stationaryPointer", update: stationaryPointerEvents, newDocument });
 }
 
 /**
@@ -531,10 +538,10 @@ function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generat
     yield;
     return;
   }
+  watchStationaryPointer(false, point);
   let at = yield* enterEvents(target, point, mouseOnly);
   position = point;
   host[POSITION_KEY] = { x: point.x, y: point.y };
-  watchStationaryPointer();
   const movement = movementTo(point);
   const hit = frameHit(at, point);
   if (hit) ({ target: at, point } = hit);

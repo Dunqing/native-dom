@@ -3834,7 +3834,10 @@ export class Document extends Node {
       notifyIntersectionObservers();
       noteStyleMutation(this);
       // A frame, whose start may re-hit-test the resting mouse. Only while browser mode's
-      // mouse has a position over a laid-out page; otherwise one false check.
+      // mouse has a position over a laid-out page; otherwise one false check, which costs
+      // nothing measurable: a class toggle on a 2,000-element page took 646 ns (median) with
+      // it, 718 ns without and 696 ns in an A/A copy (15 interleaved runs, release binding,
+      // t790).
       if (this._stationaryPointer) {
         this._associatedWindow._scheduleRenderingFrame();
       }

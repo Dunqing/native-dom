@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
-import { createVitest, startVitest } from "vitest/node";
+import { BaseSequencer, createVitest, startVitest, type TestSpecification } from "vitest/node";
 import { instanceBrowser, nativeDomBrowser, realmPool } from "./index.js";
 import { checkBrowserLayout } from "./layout-check.js";
 import {
@@ -18,6 +18,7 @@ import {
 } from "./vitest-internals.js";
 
 const fixture = fileURLToPath(new URL("../../test/browser-fixture/", import.meta.url));
+const firstMoveFixture = fileURLToPath(new URL("../../test/first-move-fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 // A project whose node_modules holds a package with @testing-library/dom's shape (a CommonJS
@@ -569,6 +570,69 @@ describe("nativeDomBrowser()", () => {
       4
     );
   });
+
+  // Runs test/first-move-fixture: in the threads pool each file starts with no mouse position,
+  // so its first move installs the resting mouse's hit testing; in one realm worker, after
+  // 0-rest.test.ts, the file starts under the resting mouse (t719 Q1).
+  it(
+    "takes the layout as the hover baseline when the hover watch starts",
+    { timeout: 60_000 },
+    async () => {
+      // Runs files in name order, so 0-rest.test.ts runs first.
+      class ByName extends BaseSequencer {
+        override async sort(files: TestSpecification[]) {
+          return [...files].sort((a, b) => a.moduleId.localeCompare(b.moduleId));
+        }
+      }
+      const run = async (filters: string[], test: Record<string, unknown>) => {
+        const vitest = await startVitest(
+          "test",
+          filters,
+          {
+            root: firstMoveFixture,
+            config: false,
+            watch: false,
+            reporters: [],
+            environment: source("../index.ts"),
+            ...test
+          },
+          {
+            plugins: [nativeDomBrowser()],
+            resolve: {
+              alias: {
+                "@native-dom/runtime/internal": source("../../../runtime/src/internal.ts"),
+                "@native-dom/runtime": source("../../../runtime/src/index.ts")
+              }
+            }
+          }
+        );
+        const tasks = vitest.state
+          .getFiles()
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .flatMap((file) => file.tasks ?? [])
+          .map((task) => [task.name, task.result?.state]);
+        await vitest.close();
+        return tasks;
+      };
+      expect(await run(["first-move"], { pool: "threads" })).toEqual([
+        [
+          "a panel the first move's pointerenter handler shows under the mouse gets the hover",
+          "pass"
+        ],
+        ["a z-index change under the resting mouse keeps the hover", "pass"]
+      ]);
+      expect(
+        await run(["0-rest", "first-move-z-index"], {
+          maxWorkers: 1,
+          fileParallelism: false,
+          sequence: { sequencer: ByName }
+        })
+      ).toEqual([
+        ["the mouse rests at 300, 300", "pass"],
+        ["a z-index change under the resting mouse keeps the hover", "pass"]
+      ]);
+    }
+  );
 });
 
 describe("refreshWarmModulesAfterEntry()", () => {

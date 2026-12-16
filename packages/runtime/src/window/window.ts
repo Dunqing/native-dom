@@ -1413,7 +1413,8 @@ export class Window extends EventTarget {
       | { type: "clipboard"; command: ClipboardCommand }
       | { type: "pointerCapture"; pointerId: number; release?: boolean }
       | { type: "pointerHover"; target: Element | null }
-      | { type: "stationaryPointer"; update: StationaryPointerUpdate | null }
+      | { type: "stationaryPointer"; update: StationaryPointerUpdate | null; newDocument?: boolean }
+      | { type: "pointerMoved" }
       | { type: "pointerActive"; target: Element | null }
       | { type: "keyActive"; target: Element; active: boolean }
       | { type: "click"; target: HTMLElement }
@@ -1424,9 +1425,25 @@ export class Window extends EventTarget {
       this.#stationaryPointer = input.update;
       this.#stationaryPointerGeneration = undefined;
       this.#stationaryPointerGeometry = undefined;
-      // The mouse is new over this document: the next frame hit-tests it.
-      this.#stationaryPointerLayoutChanged = input.update !== null;
+      this.#stationaryPointerLayoutChanged = false;
+      if (input.update !== null) {
+        // The current layout is the baseline: a first frame that set it would count it as a
+        // change and hit-test once more, catching changes Chromium 158 ignores (t719 Q1: a
+        // z-index change). A new file under the resting mouse hit-tests in its first frame;
+        // a real move installs the update after its hit test.
+        this.#noteStationaryPointerLayout();
+        this.#stationaryPointerLayoutChanged = input.newDocument === true;
+      }
       document._stationaryPointer = input.update !== null;
+      return;
+    }
+    if (input.type === "pointerMoved") {
+      // A real move hit-tests now, before its boundary events: as Chromium 158 cancels a
+      // pending fake mouse move then, the layout is the baseline again (t719 Q1).
+      if (this.#stationaryPointer !== null) {
+        this.#noteStationaryPointerLayout();
+        this.#stationaryPointerLayoutChanged = false;
+      }
       return;
     }
     if (input.type === "click") {
