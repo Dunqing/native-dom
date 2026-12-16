@@ -1,0 +1,18 @@
+{
+  "id": "t825",
+  "title": "Review of t824 (eager body/frameset Window event handlers)",
+  "depends_on": [
+    "t824"
+  ],
+  "files": [],
+  "brief": "Step 0 (first, before any other work): create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly into its own directory and read tasks/t825.json and decisions.md (the 2026-12-16 r20 t781 entry).\nReview of t824 (eager body/frameset Window event handlers from the parser, replacing t781's lazy forwarding). Read tasks/t824.json, results/t824-a1.json, results/t781-a1.json and results/t781-a2.json. Give t824's landed SHA(s) from its result.\nCHECK: reproduce each bug t824 claims to fix; each case in t781-a2 findings_round4 and t781-a1 open_findings_round3 has a test and passes (compare with Chromium 158 by probe); body/frameset on* attributes from every parser entry point (initial parse, document.write, iframe documents, innerHTML/outerHTML fragments with no forwarding, DOMParser/createHTMLDocument without a browsing context with no forwarding) behave as the HTML Standard and Chromium; adopted elements keep the window they were set on; no lazy document.body read remains. Verify the WPT run links in the result (html/browsers/history, html/webappapis/scripting/events), the 18 happy-dom deliberateDifferences still hold, and docs/design records the eager design with its reason. Run /code-review at medium on the diff and the gate once on main.\nFix clear-cause findings yourself when the fix stays in files you already read and your context is under about half full; otherwise report them as fixes to make. Deslop any text you change.\nRULES: Conventional Commit subjects in main's style; Dunqing %an/%cn. Push wip to wip/perf-2-t825 as you go; hand off when context grows well past 250k tokens. Write results/t825-a1.json, retitle yourself (swap 🛠️ for ✅), and send_message session_018ogydb6FxaqLZ75v6xCToS \"t825 landed\".",
+  "effort": null,
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
