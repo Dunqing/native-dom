@@ -14,6 +14,7 @@
     "custom-elements",
     "selection",
     "html/browsers/the-window-object/named-access-on-the-window-object",
+    "html/browsers/history",
     "screen-orientation",
     "intersection-observer",
     "resize-observer",
