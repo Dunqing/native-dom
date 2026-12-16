@@ -85,6 +85,8 @@ The guess holds for `contains` and `compareDocumentPosition` and partly for clic
 
 ## Proposed fixes
 
+**Correction (t808):** #1 and #2 below were measured only on ancestor pairs near the root. The t808 A/B (`README-t808.md` and `data-t808/` on `wip/perf-2-t808`, `f622661`) found other cases 1.48-1.57× slower. Sorting sibling or cousin nodes with `compareDocumentPosition` walks twice, then calls native. A `contains` that returns false for a target more than 12 levels deep walks 12 ancestors, then calls native. Don't land #1 or #2 as written below.
+
 Measured A/B: the `prototype.patch` dist against a copy of the baseline dist, 6 interleaved repetitions, steady state, A/A 0.95–1.03× (`data-ab/` for #1–#3 with a first form of #4, `data-ab2/` for click and React with the final #4).
 
 | #   | Fix                                                                                                                                                                                | Measured gain                                                                                             | Cost and risk                                                                                                                                                                                                                                                                                              |
