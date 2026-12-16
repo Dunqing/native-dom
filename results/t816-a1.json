@@ -1,0 +1,21 @@
+{
+  "task": "t816",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "306cbc3",
+  "gate": "pass: cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack on 306cbc3 (rebased on deec412); /code-review medium: 2 must-fix found (runUnhinted returned before its setImmediate wait; shared cap never reset across watch reruns), both fixed and gate rerun",
+  "summary": {
+    "a_threshold": "Already fine on main, unchanged (3 files, 3 major GCs). Measured on 9bd788e, one realmPool() worker, Node 22.23.5: 126 files rotating createElement/URL/Blob/File/Request/aborted AbortController+listener, with and without 30 MB garbage each: 0 reports in 6 runs, every realm collected. With a function on the worker global in every 7th file: 18/18 leaking files reported in 6/6 runs, no other file. The user's 40-69 warnings were 0.0.12 (2 GCs by delivery order, per-file warnings).",
+    "b_cap": "Without Vitest's reporter list, realmPool() now shares one LeakWarnings cap (3) across its workers, reset on vitest.onTestsRerun. Two projects on one pool: 3 warnings (6 on the old code). Docs/warning text say vm pools cap per worker and Vitest replaces a worker at vmMemoryLimit.",
+    "c_retention_snapshot": "README, diagnostics.md and realm-mode.md say NATIVE_DOM_VITEST_RETENTION covers process listeners and process/fs functions only. leakSummary adds a heap-snapshot pointer when a listed realm has no likely retainer; LeakWarnings text links it too. New recipe docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot (file + zz-snapshot.test.js, --maxWorkers=1 --no-cache, compare Window counts vs snapshot file alone). Verified: Window 4 alone, 5 and 6 with 1 and 2 retained realms; the clean realm was not in the snapshot (writeHeapSnapshot's full GC doesn't retain maps, fits environments.md).",
+    "d_leftover_advice": "Under realmPool() (realm-hints passes nodeForks), the dependency line now leads with pinning no-DOM tests to // @vitest-environment node; vm pools keep the old advice. Corpus test adds a node-pinned file adding a SIGHUP listener: stays out of both warnings; fails without the pin. Tests and diagnostics.md example updated."
+  },
+  "gotchas": [
+    "The brief placed the leftover advice in realm-hints.ts; it is in realm-leftovers.ts (leftoverLine), so realm-leftovers.ts/.test.ts and realm-pool.ts were changed outside the listed files.",
+    "Inline Vitest projects with extends:true didn't pick up the custom pool/execArgv in startVitest; pass pool, execArgv, isolate and environment in each project's test config.",
+    "realm-mode.md said the corpus releases 12 realms; t814's patterns made it 18 (fixed).",
+    "vp was not on PATH; run setup-repo then pnpm scripts (node_modules/.bin/vp)."
+  ],
+  "upstream": "none",
+  "wip_branch": "wip/perf-2-t816 (has the measurement scripts t816-measure.test.ts and t816-snapshot.test.ts in 5ce0c19)"
+}
