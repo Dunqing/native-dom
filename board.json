@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 9,
   "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "trig_015n9Lyab2cnSFfsrrLkGoWu",
+  "pending_check": "trig_019xY1qUpZmvkxR8KrrX19LC",
   "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -576,5 +576,6 @@
   "scheduling_notes": [
     "Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced (coordinator rule, 2026-12-16 r19).",
     "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16)."
-  ]
+  ],
+  "pending_check_due": "2026-12-16T19:50:00Z"
 }
