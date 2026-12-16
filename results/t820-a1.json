@@ -1,0 +1,18 @@
+{
+  "task": "t820",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "de9e465 on main (fix(bench): load vitest/worker before bench:load's timed window)",
+  "gate": "Full AGENTS.md gate passed on 7f967ee + fmt fix (same diff as de9e465, before rebasing onto 8 main commits that touch neither file); pnpm -w fmt and docs:links rerun after the rebase. CI's workspace job runs on the push.",
+  "summary": [
+    "packages/bench/src/screen/load.ts: the worker imports vitest/worker (resolved in the parent, passed as a file URL) before t0, so the early major GC falls in the import on every side, as in a real Vitest worker. Comment records mechanism and measurement; CONTRIBUTING.md's Setup budget section gives the reason.",
+    "Local, Node 24.24.0, release alloc-counter sides from screen:side (50c5d3e baseline vs 629917d main), old vs new harness interleaved, 3 runs x 30 rounds each: browser setup old 6.3 vs 9.4 ms, new 6.5 vs 6.5 ms; browser total old 47.2 vs 51.3 ms (+8.6%), new 46.5 vs 44.7 ms; node total old 48.4 vs 51.1 ms, new 45.6 vs 44.9 ms (means of per-run medians).",
+    "t810's gcprobe4 with PRE=vitest/worker (30 rounds): both sides take 1.00 major GC in import, 0.00 in setup; without it, base 0.00 in setup (GC after the window), main 0.37.",
+    "Setup budget dispatched on wip/perf-2-t820 at 7f967ee: success, load/browser 30.8 vs 31.5 ms +2.0% (A/A +1.3%), load/node 30.3 vs 30.1 ms -0.6% (A/A -1.4%). https://github.com/Dunqing/native-dom/actions/runs/49847638661",
+    "benchmarks/setup-budget.json unchanged."
+  ],
+  "gotchas": [
+    "vp's formatter wants the vitestWorker line unwrapped (100 columns); run pnpm -w fmt before the gate's check step to save a debug build cycle."
+  ],
+  "wip_branch": "wip/perf-2-t820 (same change as de9e465; delete). wip/perf-2-t810 can also go now."
+}
