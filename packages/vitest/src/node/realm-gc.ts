@@ -11,7 +11,8 @@
 //    the live heap, a synchronous, footprint-reducing full GC (v8CollectGarbage, public
 //    N-API). The margin is 64 MB or a quarter of the live heap, whichever is larger; a
 //    collection that frees no realm (the context count doesn't drop) doubles it, up to three
-//    times in a row, and one that frees a realm resets it. The heap's growth is taken as
+//    times in a row, and one that frees a realm resets it; a report that may only have started
+//    marking counts as neither. The heap's growth is taken as
 //    garbage, and the pause grows with the heap, so the larger of the two margins keeps the
 //    collection from running too often on a large heap. In a managed fork the incremental
 //    marking's steps run across the next file's setup and free almost none of the finished
@@ -142,7 +143,8 @@ export class RealmGc {
   // again.
   private markPending = 0;
   private markStarted = false;
-  // Whether the small-heap marking started a marking no major GC has ended yet.
+  // Whether the small-heap marking, or a managed fork's collection report that may only have
+  // started marking, started a marking no major GC has ended yet.
   private markRequested = false;
   // The used heap when the cap last started marking, until the next major GC.
   private capPending = 0;
@@ -299,15 +301,27 @@ export class RealmGc {
     collect(Math.ceil(heap.heap_size_limit / (2 * MB)) + collectReportSlackMegabytes);
     this.markPending = used;
     const after = this.host.heap();
-    // V8's full GC already reduced the footprint and released the pages its pool held, so
-    // restart the pool-release high-water from the heap it left.
-    this.committedHigh = after.total_heap_size;
     // The finished realm's global is still the caller's, so a GC that frees a dead realm
     // lowers the count. One that doesn't suggests the suite keeps its realms alive.
-    this.fruitless =
-      after.number_of_native_contexts < heap.number_of_native_contexts
-        ? 0
-        : Math.min(this.fruitless + 1, collectBackoffLimit);
+    const freed = after.number_of_native_contexts < heap.number_of_native_contexts;
+    if (freed || (heap.external_memory ?? 0) < collectReportSlackMegabytes * MB) {
+      // A full GC ran: the count dropped, or the report passed V8's hard limit for certain
+      // (collectReportSlackMegabytes). It already reduced the footprint and released the
+      // pages its pool held, so restart the pool-release high-water from the heap it left.
+      this.committedHigh = after.total_heap_size;
+      this.fruitless = freed ? 0 : Math.min(this.fruitless + 1, collectBackoffLimit);
+    } else {
+      // With the external memory past the slack the report may have stayed under V8's hard
+      // limit (V8 14.6 Heap::HandleExternalMemoryInterrupt, src/heap/heap.cc: under it, the
+      // report only starts incremental marking), which frees nothing yet. Counting that as
+      // fruitless widened the margin on a guess, so it counts as neither, and the pool release
+      // waits for the marking's major GC, as V8 ignores memory pressure while it marks. Not
+      // timed: under 256 MB of external memory nothing changes.
+      this.markRequested = true;
+      // A committed heap that shrank shows a full GC ran after all and released the pool:
+      // restart the high-water, or the drop would send memory pressure after the marking.
+      if (after.total_heap_size < heap.total_heap_size) this.committedHigh = after.total_heap_size;
+    }
   }
 
   private cap(binding: RealmGcBinding, heap: RealmGcHeap): void {

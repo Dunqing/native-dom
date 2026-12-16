@@ -298,6 +298,76 @@ describe("realm mode's GC hints", () => {
     expect(calls).toHaveLength(expected);
   });
 
+  it("counts a collection report that may only have started marking as neither", () => {
+    const calls: string[] = [];
+    let freed = 0;
+    // The committed heap (MB) a report leaves, when it shrinks it.
+    let shrinkTo: number | undefined;
+    let w!: ReturnType<typeof worker>;
+    w = worker(
+      {
+        v8CollectGarbage(megabytes: number) {
+          calls.push(`collect:${megabytes}`);
+          w.heap.number_of_native_contexts -= freed;
+          if (shrinkTo !== undefined) w.heap.total_heap_size = shrinkTo * MB;
+        },
+        v8MemoryPressure() {
+          calls.push("pressure");
+          return true;
+        }
+      },
+      false
+    );
+    const teardownAt = (usedMB: number, totalMB: number) => {
+      w.heap.used_heap_size = usedMB * MB;
+      w.heap.total_heap_size = totalMB * MB;
+      w.gc.teardown(realmGlobal);
+    };
+    teardownAt(100, 900); // the baseline
+    // External memory past the report's slack: the report may only start incremental marking.
+    // Three reports that free nothing leave the margin at 64 MB, and the pool release waits
+    // for the marking's major GC, though the committed heap is 100 MB under its high-water.
+    w.heap.external_memory = 300 * MB;
+    for (let i = 1; i <= 3; i++) {
+      teardownAt(100 + 64 + 1, 800);
+      expect(calls).toEqual(Array(i).fill("collect:2304"));
+      w.heap.used_heap_size = 100 * MB;
+      w.collect(true);
+    }
+    teardownAt(100, 800);
+    expect(calls.at(-1)).toBe("pressure");
+    // A report whose committed heap shrank ran a full GC after all, which released the pool:
+    // the high-water restarts there, so no pressure follows the marking's major GC.
+    shrinkTo = 700;
+    teardownAt(100 + 64 + 1, 800);
+    shrinkTo = undefined;
+    w.heap.used_heap_size = 100 * MB;
+    w.collect(true);
+    teardownAt(100, 700);
+    expect(calls.at(-1)).toBe("collect:2304");
+    // A count that drops shows a full GC ran, even past the slack: the pool release doesn't
+    // wait for a major GC.
+    freed = 1;
+    teardownAt(100 + 64 + 1, 700);
+    expect(calls.at(-1)).toBe("collect:2304");
+    teardownAt(100, 700 - poolReleaseBytes);
+    expect(calls.at(-1)).toBe("pressure");
+    // Under the slack a report runs a full GC for certain, so one that frees nothing widens
+    // the margin to 128 MB.
+    freed = 0;
+    w.heap.external_memory = 0;
+    w.heap.used_heap_size = 100 * MB;
+    w.collect(true);
+    teardownAt(100 + 64 + 1, 636);
+    const collections = calls.filter((call) => call.startsWith("collect")).length;
+    w.heap.used_heap_size = 100 * MB;
+    w.collect(true);
+    teardownAt(100 + 64 + 1, 636);
+    expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(collections);
+    teardownAt(100 + 128 + 1, 636);
+    expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(collections + 1);
+  });
+
   it("restarts the pool high-water from the heap a managed fork's collection left", () => {
     const calls: string[] = [];
     let w!: ReturnType<typeof worker>;
