@@ -2,7 +2,7 @@
 import type { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes } from "../events/event.js";
+import { defineWindowReflectingEventHandlers } from "../events/event.js";
 
 // Obsolete elements that keep their own interfaces (HTML Standard, "Obsolete
 // features"); their reflected attributes come from LEGACY_REFLECTED_ATTRIBUTES.
@@ -12,25 +12,8 @@ export class HTMLFontElement extends HTMLElement {}
 
 export class HTMLFrameSetElement extends HTMLElement {}
 
-// WindowEventHandlers, as on body.
-defineEventHandlerAttributes(HTMLFrameSetElement.prototype, [
-  "afterprint",
-  "beforeprint",
-  "beforeunload",
-  "hashchange",
-  "languagechange",
-  "message",
-  "messageerror",
-  "offline",
-  "online",
-  "pagehide",
-  "pageshow",
-  "popstate",
-  "rejectionhandled",
-  "storage",
-  "unhandledrejection",
-  "unload"
-]);
+// The window's event handlers, as on body.
+defineWindowReflectingEventHandlers(HTMLFrameSetElement.prototype);
 
 export class HTMLFrameElement extends HTMLElement {
   // No nested browsing contexts, as for a frame that hasn't loaded.

@@ -22,7 +22,45 @@ type LocationEventTarget = EventTarget & {
   _isDetached?: () => boolean;
   /** Window: the origins of the windows its frame is nested in, innermost first. */
   _ancestorOrigins?: () => string[];
+  /** Window: whether its document is its frame's initial about:blank document. */
+  _hasInitialAboutBlank?: () => boolean;
+  /** Window: a navigation to another document ends that state. */
+  _endInitialAboutBlank?: () => void;
 };
+
+/**
+ * Whether a frame's document at `href` takes its creator's origin rather than its URL's:
+ * about:blank and about:srcdoc (HTML, "determining the origin"), and a blob: URL from the
+ * host's registry. A blob: document has the origin of the document that created the URL;
+ * Chromium's URL carries it (blob:http://...), but Node's (blob:nodedata:) and the fallback's
+ * have an opaque origin and record no creator, so native-dom uses the frame's parent's.
+ */
+export function inheritsCreatorOrigin(href: string): boolean {
+  return (
+    href.startsWith("about:") ||
+    href.startsWith("blob:nodedata:") ||
+    href.startsWith("blob:native-dom:")
+  );
+}
+
+/**
+ * Whether a session history change at `href` replaces the current entry because the
+ * document is its frame's initial about:blank one (HTML's "is initial about:blank"). Chromium
+ * 158 replaces for fragment navigations and pushState() alike. native-dom keeps the document
+ * on other navigations and only changes its URL, so Location's #navigate ends the state then
+ * (`_endInitialAboutBlank`). The URL check is the cheap test first: pushState() and fragment
+ * navigations can't take the document off about:blank.
+ */
+export function replacesInitialAboutBlank(
+  target: LocationEventTarget | null,
+  href: string
+): boolean {
+  return (
+    target?._hasInitialAboutBlank !== undefined &&
+    withoutFragment(href) === "about:blank" &&
+    target._hasInitialAboutBlank()
+  );
+}
 
 // Window timers participate in waitUntilComplete() and are cancelled on close().
 // Standalone Location and History instances can also take a plain EventTarget. The task
@@ -297,7 +335,10 @@ class LocationImpl extends LocationProxy {
     this.#canonical = true;
     this.#parsedUrl = url;
     if (this.#href !== oldURL) {
-      this.#onFragmentNavigation?.(this.#href, false);
+      this.#onFragmentNavigation?.(
+        this.#href,
+        replacesInitialAboutBlank(this.#eventTarget, oldURL)
+      );
       queueHashChange(this.#eventTarget, oldURL, this.#href);
     }
   }
@@ -365,12 +406,21 @@ class LocationImpl extends LocationProxy {
     this.#href = url;
     this.#canonical = false;
     this.#parsedUrl = null;
-    if (url !== oldURL && url.includes("#") && withoutFragment(oldURL) === withoutFragment(url)) {
+    if (url.includes("#") && withoutFragment(oldURL) === withoutFragment(url)) {
       // A fragment navigation adds a session history entry, or replaces the current one for
-      // replace(), with null state. Chromium 158 leaves the entry and its state alone for the
-      // URL the document already has, where the HTML Standard would replace it.
-      this.#onFragmentNavigation?.(url, replace);
+      // replace() and in the initial about:blank document, with null state. Chromium 158
+      // leaves the entry and its state alone for the URL the document already has, where
+      // the HTML Standard would replace it.
+      if (url === oldURL) return;
+      this.#onFragmentNavigation?.(
+        url,
+        replace || replacesInitialAboutBlank(this.#eventTarget, oldURL)
+      );
       queueHashChange(this.#eventTarget, oldURL, url);
+    } else {
+      // Any other navigation loads a new document, even to about:blank, which ends the
+      // initial about:blank one, as in Chromium 158.
+      this.#eventTarget?._endInitialAboutBlank?.();
     }
   }
 
@@ -490,8 +540,8 @@ function createDOMStringList(strings: readonly string[]): DOMStringList {
 /**
  * The URL that pushState() or replaceState() gives the new entry: `url` parsed against the
  * document's base URL, or the document's URL when `url` is empty. Throws a SecurityError
- * when the document, whose origin `documentOrigin` returns, can't have its URL rewritten to it, with Chromium's message (Blink's
- * History::StateObjectAdded).
+ * when the document, whose origin `documentOrigin` returns, can't have its URL rewritten
+ * to it, with Chromium's message (Blink's History::StateObjectAdded).
  */
 export function historyStateUrl(
   location: Location,
@@ -598,7 +648,8 @@ export function queueHashChange(
   }
   const resets = hashChangeResets?.get(target);
   queueLocationTask(target, (onFakeClock) => {
-    if (hashChangeResets?.get(target) !== resets) return;
+    // A frame removed since doesn't fire it, as in Chromium 158.
+    if (hashChangeResets?.get(target) !== resets || target._isDetached?.() === true) return;
     fireLocationEvent(
       target,
       trustedEvent(new HashChangeEvent("hashchange", { oldURL, newURL })),

@@ -21186,15 +21186,7 @@
     ]
   },
   "html/browsers/history/the-history-interface/004.html": 4,
-  "html/browsers/history/the-history-interface/005.html": {
-    "pass": [
-      "history.pushState support is needed for this testcase",
-      "window.onpopstate should register a listener for the popstate event"
-    ],
-    "fail": [
-      "<body onpopstate=\"...\"> should register a listener for the popstate event"
-    ]
-  },
+  "html/browsers/history/the-history-interface/005.html": 3,
   "html/browsers/history/the-history-interface/006.html": 6,
   "html/browsers/history/the-history-interface/007.html": {
     "pass": [
@@ -21319,10 +21311,13 @@
       "about:blank to about:blank?newsearch should not work",
       "about:blank to about:srcdoc should not work",
       "about:blank to http://web-platform.test:8000/blank should not work",
+      "about:srcdoc to about:srcdoc should  work",
+      "about:srcdoc to about:srcdoc#newhash should  work",
       "about:srcdoc to about:srcdoc?newsearch should not work",
       "about:srcdoc to http://web-platform.test:8000/srcdoc should not work",
       "blob:(a blob URL for this origin) to blob:(a blob URL for this origin) should  work",
       "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)#newhash should  work",
+      "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)?newsearch should not work",
       "blob:(a blob URL for this origin) to blob:(another blob URL for this origin) should not work",
       "blob:(a blob URL for this origin) to blob:http://web-platform.test:8000/syntheticblob should not work",
       "blob:(a blob URL for this origin) to blob:newpath should not work",
@@ -21336,9 +21331,6 @@
       "http://web-platform.test:8000/common/blank.html to javascript:'foo' should not work"
     ],
     "fail": [
-      "about:srcdoc to about:srcdoc should  work",
-      "about:srcdoc to about:srcdoc#newhash should  work",
-      "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)?newsearch should not work",
       "javascript:'foo' to javascript:'foo' should not work",
       "javascript:'foo' to javascript:'foo'#newhash should not work",
       "javascript:'foo' to javascript:'foo'?newsearch should not work",

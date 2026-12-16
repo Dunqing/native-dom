@@ -8,6 +8,7 @@ import {
   locationHref,
   queueHashChange,
   queueLocationTask,
+  replacesInitialAboutBlank,
   setLocationHistory,
   setLocationHref,
   URL
@@ -27,6 +28,8 @@ type HistoryEventTarget = EventTarget & {
   _isDetached?: () => boolean;
   /** The document's origin, which an about:blank frame inherits from its parent. */
   readonly origin?: string;
+  /** Whether its document is its frame's initial about:blank document. */
+  _hasInitialAboutBlank?: () => boolean;
 };
 
 export class History {
@@ -94,6 +97,12 @@ export class History {
 
   pushState(data: unknown, _unused: string, url?: string | URL | null): void {
     this.#checkFullyActive("Failed to execute 'pushState' on 'History'");
+    // Chromium 158 replaces the initial about:blank document's entry instead.
+    if (replacesInitialAboutBlank(this.#eventTarget, locationHref(this.#location))) {
+      const nextUrl = this.#applyUrl(url, "pushState");
+      this.#entries[this.#index] = { state: data, url: nextUrl };
+      return;
+    }
     const nextUrl = this.#applyUrl(url, "pushState");
     // A push starts a new sequence of requests. Already queued traversals
     // still run if their entries survive the splice.
@@ -141,8 +150,9 @@ export class History {
   }
 
   /**
-   * Every History member throws SecurityError when the window's document isn't fully active,
-   * as a removed iframe's isn't, with Chromium's message (Blink's History throws when it has no window).
+   * Every History member throws SecurityError when the window's document isn't fully
+   * active, as a removed iframe's isn't, with Chromium's message (Blink's History throws
+   * when it has no window).
    */
   #checkFullyActive(context: string): void {
     const target = this.#eventTarget;
@@ -175,7 +185,10 @@ export class History {
     // stays in the history and becomes visible again on the next traversal.
     const length = entries.length;
     queueLocationTask(this.#eventTarget, (onFakeClock) => {
-      if (this.#entries !== entries) return;
+      // A frame removed since doesn't traverse. Chromium 158's frame leaves its URL and
+      // fires no popstate; its joint session history traverses the top page instead,
+      // which native-dom doesn't model.
+      if (this.#entries !== entries || this.#eventTarget?._isDetached?.() === true) return;
       this.#length = length;
       if (this.#pendingIndex === nextIndex) this.#pendingIndex = null;
       // A push can discard the destination or another traversal can reach it first.

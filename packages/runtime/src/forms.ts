@@ -483,8 +483,10 @@ export function submitForm(
   const lowered = targetName.toLowerCase();
   if (lowered === "" || lowered === "_self" || lowered === "_parent" || lowered === "_top") {
     // native-dom loads no other document: the submission only updates the URL, and doesn't
-    // throw as script navigation does, since it runs as a click's default action.
+    // throw as script navigation does, since it runs as a click's default action. That
+    // document isn't a frame's initial about:blank one any more.
     setLocationHref(window.location, url);
+    document._endInitialAboutBlank();
     return;
   }
   const frame = namedFrame(document, targetName);

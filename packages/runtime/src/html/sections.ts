@@ -2,7 +2,7 @@
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { Document } from "../dom/document.js";
 import { HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes, type Event } from "../events/event.js";
+import { defineWindowReflectingEventHandlers, type Event } from "../events/event.js";
 
 export class HTMLBodyElement extends HTMLElement {
   declare onafterprint: ((event: Event) => unknown) | null;
@@ -34,26 +34,9 @@ export class HTMLBodyElement extends HTMLElement {
   }
 }
 
-defineEventHandlerAttributes(HTMLBodyElement.prototype, [
-  "afterprint",
-  "beforeprint",
-  "beforeunload",
-  "gamepadconnected",
-  "gamepaddisconnected",
-  "hashchange",
-  "languagechange",
-  "message",
-  "messageerror",
-  "offline",
-  "online",
-  "pagehide",
-  "pageshow",
-  "popstate",
-  "rejectionhandled",
-  "storage",
-  "unhandledrejection",
-  "unload"
-]);
+// Body's Window event handlers are the window's (HTML, "Window-reflecting body element
+// event handler set"), as Chromium 158 forwards them.
+defineWindowReflectingEventHandlers(HTMLBodyElement.prototype);
 
 export class HTMLUnknownElement extends HTMLElement {}
 

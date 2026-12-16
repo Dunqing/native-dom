@@ -674,7 +674,8 @@ it("makes a removed iframe's Location do nothing and its History throw", () => {
   expect(location.ancestorOrigins).toBe(ancestorOrigins);
   expect(window.location.ancestorOrigins.length).toBe(0);
   history.pushState(null, "", "#ok");
-  expect(history.length).toBe(2);
+  // The initial about:blank document's entry is replaced, as in Chromium 158.
+  expect(history.length).toBe(1);
 
   iframe.remove();
   expect(frame.location).toBe(location);
@@ -752,6 +753,162 @@ it("gives an about:blank frame its parent's origin", () => {
   // Removing the outer frame detaches the frames in it too.
   outer.remove();
   expect(() => frame.history.length).toThrow(expect.objectContaining({ name: "SecurityError" }));
+  window.close();
+});
+
+it("puts a frame with srcdoc and src at about:srcdoc, with its parent's origin", () => {
+  // Chromium 158: srcdoc wins over src, even an empty one.
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  for (const srcdoc of ["<p>x</p>", ""]) {
+    const iframe = document.createElement("iframe") as HTMLIFrameElement;
+    iframe.setAttribute("srcdoc", srcdoc);
+    iframe.setAttribute("src", "https://other.test/");
+    document.body.append(iframe);
+    const frame = iframe.contentWindow!;
+    expect([frame.location.href, frame.origin, frame.frameElement]).toEqual([
+      "about:srcdoc",
+      "http://example.com",
+      iframe
+    ]);
+    expect(frame.document.body.innerHTML).toBe(srcdoc);
+    // Changing src while srcdoc is set keeps the frame.
+    iframe.src = "https://third.test/";
+    expect(iframe.contentWindow).toBe(frame);
+  }
+  window.close();
+});
+
+it("matches sandbox tokens ASCII case-insensitively for the frame's origin", () => {
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  for (const [sandbox, origin] of [
+    ["allow-scripts ALLOW-SAME-ORIGIN", "http://example.com"],
+    ["\tAllow-Same-Origin\n", "http://example.com"],
+    ["allow-scripts", "null"],
+    ["", "null"]
+  ]) {
+    const iframe = document.createElement("iframe") as HTMLIFrameElement;
+    iframe.setAttribute("sandbox", sandbox);
+    document.body.append(iframe);
+    expect(iframe.contentWindow!.origin, sandbox).toBe(origin);
+  }
+  window.close();
+});
+
+it("replaces the initial about:blank document's entry, as Chromium 158 does", async () => {
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  const iframe = document.createElement("iframe") as HTMLIFrameElement;
+  document.body.append(iframe);
+  const frame = iframe.contentWindow!;
+  const hashChanges: string[] = [];
+  frame.addEventListener("hashchange", (event) =>
+    hashChanges.push((event as unknown as { newURL: string }).newURL)
+  );
+  frame.location.hash = "#x";
+  frame.location.href = "about:blank#y";
+  frame.location.assign("about:blank#z");
+  frame.history.pushState("pushed", "", "about:blank#p");
+  expect([frame.history.length, frame.history.state, frame.location.href]).toEqual([
+    1,
+    "pushed",
+    "about:blank#p"
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(hashChanges).toEqual(["about:blank#x", "about:blank#y", "about:blank#z"]);
+  // Another document's URL ends it (native-dom keeps the document and changes its URL),
+  // also back at about:blank, and so does document.open().
+  frame.location.href = "http://example.com/next";
+  frame.location.hash = "#a";
+  expect(frame.history.length).toBe(2);
+  frame.location.href = "about:blank";
+  frame.location.hash = "#b";
+  expect(frame.history.length).toBe(3);
+  // So do a navigation to about:blank from about:blank and a form submission.
+  for (const navigate of [
+    (frame: Window) => frame.location.assign("about:blank"),
+    (frame: Window) => {
+      const form = frame.document.createElement("form");
+      form.setAttribute("action", "about:blank");
+      frame.document.body.append(form);
+      form.submit();
+    }
+  ]) {
+    const fresh = document.createElement("iframe") as HTMLIFrameElement;
+    document.body.append(fresh);
+    navigate(fresh.contentWindow!);
+    fresh.contentWindow!.location.hash = "#d";
+    expect(fresh.contentWindow!.history.length).toBe(2);
+  }
+  const opened = document.createElement("iframe") as HTMLIFrameElement;
+  document.body.append(opened);
+  opened.contentDocument!.open();
+  opened.contentDocument!.close();
+  opened.contentWindow!.location.hash = "#c";
+  expect(opened.contentWindow!.history.length).toBe(2);
+  // A srcdoc frame's document isn't the initial about:blank one.
+  const srcdoc = document.createElement("iframe") as HTMLIFrameElement;
+  srcdoc.srcdoc = "<p>x</p>";
+  document.body.append(srcdoc);
+  srcdoc.contentWindow!.location.hash = "#s";
+  expect(srcdoc.contentWindow!.history.length).toBe(2);
+  window.close();
+});
+
+it("drops a removed frame's queued traversal and hashchange", async () => {
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  const iframe = document.createElement("iframe") as HTMLIFrameElement;
+  iframe.srcdoc = "";
+  document.body.append(iframe);
+  const frame = iframe.contentWindow!;
+  const events: string[] = [];
+  frame.addEventListener("popstate", () => events.push("popstate"));
+  frame.addEventListener("hashchange", () => events.push("hashchange"));
+  frame.history.pushState(null, "", "about:srcdoc#a");
+  frame.history.back();
+  frame.location.hash = "#b";
+  iframe.remove();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect([events, frame.location.href]).toEqual([[], "about:srcdoc#b"]);
+  window.close();
+});
+
+it("detaches a frame whose window was closed", () => {
+  // Chromium 158: the frame's History throws and its Location navigates nowhere.
+  const window = new Window({ url: "http://example.com/" });
+  const opened = window.open("about:blank")!;
+  const iframe = opened.document.createElement("iframe") as HTMLIFrameElement;
+  opened.document.body.append(iframe);
+  const { history, location } = iframe.contentWindow!;
+  opened.close();
+  expect(() => history.length).toThrow(expect.objectContaining({ name: "SecurityError" }));
+  location.hash = "#a";
+  expect(location.href).toBe("about:blank");
+  window.close();
+});
+
+it("gives a frame at a host blob: URL its parent's origin", () => {
+  // Chromium's blob: document has its creator's origin, so only its fragment may change
+  // (history_pushstate_url_rewriting.html). Node's blob:nodedata: URL records no creator.
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  const url = window.URL.createObjectURL(new window.Blob(["<p>x</p>"], { type: "text/html" }));
+  const iframe = document.createElement("iframe") as HTMLIFrameElement;
+  iframe.src = url;
+  document.body.append(iframe);
+  const frame = iframe.contentWindow!;
+  expect([frame.origin, frame.frameElement, frame.document.domain]).toEqual([
+    "http://example.com",
+    iframe,
+    "example.com"
+  ]);
+  frame.history.pushState(null, "", `${url}#newhash`);
+  expect(() => frame.history.pushState(null, "", `${url}?newsearch`)).toThrow(
+    expect.objectContaining({ name: "SecurityError" })
+  );
+  window.URL.revokeObjectURL(url);
   window.close();
 });
 
