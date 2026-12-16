@@ -44,7 +44,7 @@ it("makes the window's and document's location and Location's members unforgeabl
       enumerable: true
     });
   }
-  for (const key of ["pathname", "search", "hash", "assign", "replace", "reload", "toString"]) {
+  for (const key of ["pathname", "search", "hash", "ancestorOrigins", "assign", "replace", "reload", "toString"]) {
     expect(Object.getOwnPropertyDescriptor(location, key), key).toMatchObject({
       configurable: false,
       enumerable: true
@@ -544,5 +544,204 @@ it("keeps navigating to another origin through location", async () => {
   window.history.replaceState(null, "", "#ok");
   expect(window.location.href).toBe("about:blank#ok");
   await window[HAPPY_DOM_API].waitUntilComplete();
+  window.close();
+});
+
+it("gives Location the HTML Standard's exotic [[SetPrototypeOf]] and [[PreventExtensions]]", () => {
+  const window = new Window({ url: "http://localhost/start" });
+  const { location, Location } = window;
+  expect(Object.getPrototypeOf(Location)).toBe(Function.prototype);
+  expect(Object.getPrototypeOf(Location.prototype)).toBe(Object.prototype);
+  expect(Object.getPrototypeOf(location)).toBe(Location.prototype);
+  expect(location).toBeInstanceOf(Location);
+  expect(() => Object.setPrototypeOf(location, {})).toThrow(TypeError);
+  expect(() => {
+    (location as unknown as { __proto__: object }).__proto__ = {};
+  }).toThrow(TypeError);
+  expect(Reflect.setPrototypeOf(location, null)).toBe(false);
+  expect(Reflect.setPrototypeOf(location, Location.prototype)).toBe(true);
+  expect(() => Object.preventExtensions(location)).toThrow(TypeError);
+  expect(Reflect.preventExtensions(location)).toBe(false);
+  expect(Object.isExtensible(location)).toBe(true);
+  // A chain through location ends the cycle check, as Location's own [[GetPrototypeOf]] does.
+  Object.setPrototypeOf(Location.prototype, location);
+  expect(Object.getPrototypeOf(Location.prototype)).toBe(location);
+  Object.setPrototypeOf(Location.prototype, Object.prototype);
+  // The stringifier checks its receiver.
+  expect(() => location.toString.call({})).toThrow(new TypeError("Illegal invocation"));
+  expect(`${location}`).toBe("http://localhost/start");
+  window.close();
+});
+
+it("throws SyntaxError for a URL that doesn't parse and a protocol that isn't a scheme", () => {
+  const window = new Window({ url: "http://localhost/start" });
+  const { location } = window;
+  expect(() => location.assign("http://:")).toThrow(
+    expect.objectContaining({
+      name: "SyntaxError",
+      message: "Failed to execute 'assign' on 'Location': 'http://:' is not a valid URL."
+    })
+  );
+  expect(() => location.replace("//")).toThrow(expect.objectContaining({ name: "SyntaxError" }));
+  expect(() => (location.href = "http://[")).toThrow(
+    expect.objectContaining({
+      name: "SyntaxError",
+      message: "Failed to set the 'href' property on 'Location': 'http://[' is not a valid URL."
+    })
+  );
+  for (const value of ["\x00", ":", " x", "x!", "1http", "\t", "†"]) {
+    expect(() => (location.protocol = value), JSON.stringify(value)).toThrow(
+      expect.objectContaining({
+        name: "SyntaxError",
+        message: `Failed to set the 'protocol' property on 'Location': '${value}' is an invalid protocol.`
+      })
+    );
+  }
+  expect(location.href).toBe("http://localhost/start");
+  // Tabs and newlines are dropped, and the value ends at its first ":".
+  location.protocol = "\thtt\nps:x";
+  expect(location.href).toBe("https://localhost/start");
+  window.close();
+});
+
+it("adds a history entry for a fragment navigation, as Chromium 158 does", async () => {
+  const window = new Window({ url: "http://localhost/page" });
+  const { history, location } = window;
+  history.replaceState("start", "");
+  location.hash = "#a";
+  expect([history.length, history.state]).toEqual([2, null]);
+  // The URL the document already has leaves the entry and its state alone.
+  history.replaceState("kept", "");
+  location.hash = "a";
+  location.assign("#a");
+  location.href = location.href;
+  expect([history.length, history.state]).toEqual([2, "kept"]);
+  location.assign("#b");
+  expect([history.length, history.state]).toEqual([3, null]);
+  history.replaceState("replaced", "");
+  location.replace("#c");
+  expect([history.length, history.state, location.hash]).toEqual([3, null, "#c"]);
+  // Traversals run in order, each firing hashchange (WPT the-history-interface/004.html).
+  const hashes: string[] = [];
+  window.addEventListener("hashchange", (event) =>
+    hashes.push((event as InstanceType<typeof window.HashChangeEvent>).newURL)
+  );
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  hashes.length = 0;
+  history.go(-1);
+  history.go(-1);
+  expect(location.hash).toBe("#c");
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  expect(hashes).toEqual(["http://localhost/page#a", "http://localhost/page"]);
+  expect([location.href, history.state]).toEqual(["http://localhost/page", "start"]);
+  window.close();
+});
+
+it("makes a removed iframe's Location do nothing and its History throw", () => {
+  const window = new Window({ url: "http://localhost/top" });
+  const { document } = window;
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  const frame = iframe.contentWindow!;
+  const { location, history } = frame;
+  expect(window.frameElement).toBeNull();
+  expect(frame.frameElement).toBe(iframe);
+  const ancestorOrigins = location.ancestorOrigins;
+  expect([...ancestorOrigins]).toEqual(["http://localhost"]);
+  expect(location.ancestorOrigins).toBe(ancestorOrigins);
+  expect(window.location.ancestorOrigins.length).toBe(0);
+  history.pushState(null, "", "#ok");
+  expect(history.length).toBe(2);
+
+  iframe.remove();
+  expect(frame.location).toBe(location);
+  expect(frame.frameElement).toBeNull();
+  location.href = "http://localhost/elsewhere";
+  location.assign("http://:");
+  location.replace("/x");
+  location.reload();
+  location.hash = "next";
+  location.protocol = "https";
+  location.pathname = "/y";
+  // Chromium keeps reading the document's URL.
+  expect(location.href).toBe("about:blank#ok");
+  const emptied = location.ancestorOrigins;
+  expect(emptied).not.toBe(ancestorOrigins);
+  expect([emptied.length, location.ancestorOrigins]).toEqual([0, emptied]);
+  const notFullyActive = (member: string) =>
+    expect.objectContaining({
+      name: "SecurityError",
+      message: `${member} 'History': May not use a History object associated with a Document that is not fully active`
+    });
+  expect(() => history.length).toThrow(notFullyActive("Failed to read the 'length' property from"));
+  expect(() => history.state).toThrow(notFullyActive("Failed to read the 'state' property from"));
+  expect(() => history.go(0)).toThrow(notFullyActive("Failed to execute 'go' on"));
+  expect(() => history.back()).toThrow(notFullyActive("Failed to execute 'back' on"));
+  expect(() => history.pushState(null, "", "#x")).toThrow(
+    notFullyActive("Failed to execute 'pushState' on")
+  );
+  expect(() => (history.scrollRestoration = "manual")).toThrow(
+    notFullyActive("Failed to set the 'scrollRestoration' property on")
+  );
+  window.close();
+});
+
+it("gives an about:blank frame its parent's origin", () => {
+  const window = new Window({ url: "http://localhost/top" });
+  const { document } = window;
+  const outer = document.createElement("iframe");
+  document.body.append(outer);
+  const inner = outer.contentDocument!.createElement("iframe");
+  outer.contentDocument!.body.append(inner);
+  const frame = inner.contentWindow!;
+  expect([frame.origin, frame.location.origin]).toEqual(["http://localhost", "null"]);
+  expect([...frame.location.ancestorOrigins]).toEqual(["http://localhost", "http://localhost"]);
+  // Only the fragment of a non-HTTP(S) document's URL may change (Blink's
+  // CanChangeToUrlForHistoryApi), now that the document's origin isn't opaque.
+  expect(() => frame.history.pushState(null, "", "about:blank?q")).toThrow(
+    expect.objectContaining({ name: "SecurityError" })
+  );
+  frame.history.pushState(null, "", "about:blank#f");
+  // A sandboxed frame without allow-same-origin keeps an opaque origin.
+  const sandboxed = document.createElement("iframe");
+  sandboxed.setAttribute("sandbox", "allow-scripts");
+  document.body.append(sandboxed);
+  expect(sandboxed.contentWindow!.origin).toBe("null");
+  expect(sandboxed.contentWindow!.frameElement).toBeNull();
+  // Removing the outer frame detaches the frames in it too.
+  outer.remove();
+  expect(() => frame.history.length).toThrow(expect.objectContaining({ name: "SecurityError" }));
+  window.close();
+});
+
+it("relaxes document.domain to a suffix, with Chromium's errors", () => {
+  const window = new Window({ url: "http://sub.example.test/a" });
+  const { document } = window;
+  const error = (message: string) =>
+    expect.objectContaining({
+      name: "SecurityError",
+      message: `Failed to set the 'domain' property on 'Document': ${message}`
+    });
+  expect(() => (document.domain = "test")).toThrow(error("'test' is a top-level domain."));
+  expect(() => (document.domain = "other.test")).toThrow(
+    error("'other.test' is not a suffix of 'sub.example.test'.")
+  );
+  expect(() => (document.domain = "")).toThrow(error("'' is an empty domain."));
+  document.domain = "sub.example.test";
+  expect(document.domain).toBe("sub.example.test");
+  document.domain = "EXAMPLE.test";
+  expect(document.domain).toBe("example.test");
+  expect(() => (document.domain = "sub.example.test")).toThrow(
+    error("'sub.example.test' is not a suffix of 'example.test'.")
+  );
+  expect(() => (document.implementation.createHTMLDocument().domain = "x")).toThrow(
+    error("A browsing context is required to set a domain.")
+  );
+  // The relaxed domain belongs to the document at this host, and to this file.
+  resetWindow(window);
+  expect(document.domain).toBe("sub.example.test");
+  document.domain = "example.test";
+  window.location.href = "http://other.test/";
+  expect(document.domain).toBe("other.test");
   window.close();
 });

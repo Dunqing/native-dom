@@ -54,6 +54,7 @@ export const taggedInterfaceNames: readonly string[] = [
   "DOMRect",
   "DOMRectList",
   "DOMRectReadOnly",
+  "DOMStringList",
   "DOMTokenList",
   "DataTransfer",
   "DataTransferItem",

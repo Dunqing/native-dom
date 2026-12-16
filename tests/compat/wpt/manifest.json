@@ -3341,10 +3341,6 @@
       "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry) are not implemented; Chromium has them."
     },
     {
-      "file": "html/browsers/history/the-history-interface/history_properties_only_fully_active.html",
-      "reason": "History getters on a removed iframe's window don't throw SecurityError: native-dom doesn't track whether a document is fully active."
-    },
-    {
       "file": "html/browsers/history/the-history-interface/history-associated-with-document.window.js",
       "reason": "2 of 4 subtests navigate an iframe from about:blank and expect a new History object; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     },
@@ -3357,52 +3353,28 @@
       "reason": "Uses the Navigation API (`navigation`), which native-dom doesn't implement."
     },
     {
-      "file": "html/browsers/history/the-location-interface/location_assign.html",
-      "reason": "location.assign(\"http://:\") doesn't throw SyntaxError: Location resolves an unparsable URL to the raw string."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/location_replace.html",
-      "reason": "location.replace(\"//\") doesn't throw SyntaxError: Location resolves an unparsable URL to the raw string."
-    },
-    {
       "file": "html/browsers/history/the-location-interface/location-origin-idna.sub.window.js",
       "reason": "Navigates a window to an IDNA host on the WPT server, which the runner doesn't run; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     },
     {
-      "file": "html/browsers/history/the-location-interface/location-prevent-extensions.html",
-      "reason": "Location is an ordinary object, so Object.preventExtensions(location) succeeds; the HTML Standard's Location [[PreventExtensions]] returns false."
-    },
-    {
       "file": "html/browsers/history/the-location-interface/location-protocol-setter.html",
-      "reason": "47 of 48 subtests: setting location.protocol to an invalid scheme doesn't throw SyntaxError (the URL setter ignores it); the last needs an iframe navigation and times out."
+      "reason": "1 of 48 subtests waits for the data: URL and srcdoc iframes to post their results back; native-dom loads no document into a frame and runs none of its scripts (docs/migration.md, \"Navigation\")."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin-domain.sub.html",
-      "reason": "3 of 6 failures: Location's [[SetPrototypeOf]] accepts a new prototype; the rest need a cross-origin iframe."
+      "reason": "3 of 8 subtests expect a cross-origin Location, whose prototype is null; the runner doesn't serve the WPT server's www. host, and native-dom has no cross-origin windows."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin.sub.html",
-      "reason": "3 of 6 failures: Location's [[SetPrototypeOf]] accepts a new prototype; the rest need a cross-origin iframe."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/location-prototype-setting-same-origin.html",
-      "reason": "4 of 4 failures: Location's [[SetPrototypeOf]] accepts a new prototype instead of keeping Location.prototype."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/location-stringifier.html",
-      "reason": "Location.prototype.toString.call() with a non-Location receiver doesn't throw TypeError."
+      "reason": "6 of 8 subtests expect a cross-origin Location, whose prototype is null; the runner doesn't serve the WPT server's www. host, and native-dom has no cross-origin windows."
     },
     {
       "file": "html/browsers/history/the-location-interface/per-global.window.js",
       "reason": "1 of 4 subtests navigates an iframe from the initial about:blank; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     },
     {
-      "file": "html/browsers/history/the-history-interface/004.html",
-      "reason": "Setting location.hash doesn't add a session history entry (history.length stays 1), so history.go(-2) and go(-1) have no entries to traverse and fire no hashchange. Chromium passes 4 of 4."
-    },
-    {
       "file": "html/browsers/history/the-history-interface/005.html",
-      "reason": "<body onpopstate> doesn't set window.onpopstate: native-dom doesn't forward body's Window event handler attributes to the Window. Chromium passes 3 of 3."
+      "reason": "<body onpopstate> doesn't set window.onpopstate: native-dom doesn't forward body's Window event handler attributes (onload, onfocus, onpopstate and the rest) to the Window. Chromium does and passes 3 of 3."
     },
     {
       "file": "html/browsers/history/the-history-interface/007.html",
@@ -3414,78 +3386,60 @@
     },
     {
       "file": "html/browsers/history/the-history-interface/history_go_too_many_calls.optional.html",
-      "reason": "One subtest reads iframe.contentWindow.navigation (Navigation API, not implemented); the other expects history.go() on a removed iframe's History to throw SecurityError, but native-dom doesn't track whether a document is fully active. Chromium passes 2 of 2."
+      "reason": "1 of 2 subtests reads iframe.contentWindow.navigation (the Navigation API), which native-dom doesn't implement. Chromium passes it."
     },
     {
       "file": "html/browsers/history/the-history-interface/history_pushstate_too_many_calls.optional.html",
-      "reason": "pushState has no rate limit, so it never throws SecurityError. Chromium has one and passes."
+      "reason": "pushState has no rate limit, so it never stops changing the URL. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },
     {
       "file": "html/browsers/history/the-history-interface/history_pushstate_too_many_calls_ordering.optional.html",
-      "reason": "3 of 4 subtests: pushState has no rate limit. The 4th: pushState on a removed iframe's History doesn't throw SecurityError (no fully-active check). Chromium passes 4 of 4."
-    },
-    {
-      "file": "html/browsers/history/the-history-interface/history_pushstate_url_rewriting.html",
-      "subtest": "about:blank to about:blank?newsearch should not work",
-      "reason": "pushState allows a query change on an about:blank document; only the fragment of a non-HTTP(S) URL may be rewritten. Chromium passes."
+      "reason": "3 of 4 subtests: pushState has no rate limit. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },
     {
       "file": "html/browsers/history/the-history-interface/history_pushstate_url_rewriting.html",
       "subtest": "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)?newsearch should not work",
-      "reason": "pushState allows a query change on a blob: document; only the fragment of a non-HTTP(S) URL may be rewritten. Chromium passes."
+      "reason": "URL.createObjectURL returns Node's blob:nodedata: URLs, whose origin is opaque, so the blob: frame's document has an opaque origin, which Chromium lets change its query. Chromium's blob: URL carries the page's origin (blob:http://...), and pushState throws SecurityError."
     },
     {
       "file": "html/browsers/history/the-history-interface/history_replacestate_too_many_calls.optional.html",
-      "reason": "replaceState has no rate limit, so it never throws SecurityError. Chromium has one and passes."
+      "reason": "replaceState has no rate limit, so it never stops changing the URL. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },
     {
       "file": "html/browsers/history/the-history-interface/history_replacestate_too_many_calls_ordering.optional.html",
-      "reason": "3 of 4 subtests: replaceState has no rate limit. The 4th: replaceState on a removed iframe's History doesn't throw SecurityError (no fully-active check). Chromium passes 4 of 4."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/allow_prototype_cycle_through_location.sub.html",
-      "subtest": "same-origin, same-window location cycle",
-      "reason": "Location is an ordinary object, so Object.setPrototypeOf(Location.prototype, location) fails the cycle check ('Cyclic __proto__ value'); Location's own [[GetPrototypeOf]] would end the check. Chromium passes."
+      "reason": "3 of 4 subtests: replaceState has no rate limit. Playwright's Chromium, which Vitest's browser mode runs, has no rate limit either: Playwright 1.66 launches it with --disable-ipc-flooding-protection, which turns off Blink's NavigationRateLimiter (200 state changes per 10 s)."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-csp-sandbox.sub.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 1 of 1."
+      "reason": "Loads a chain of frames from other WPT server hosts, one sandboxed by a CSP header; the runner serves no other host and native-dom loads no document into a frame. Chromium passes 1 of 1."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-inactive-document.sub.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 2 of 2."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/location-ancestor-origins-new-object.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 1 of 1."
+      "reason": "1 of 2 subtests navigates the iframe to another WPT server host and waits for its load; native-dom loads no document into a frame (docs/migration.md, \"Navigation\"). Chromium passes 2 of 2."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-object.sub.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 2 of 2."
+      "reason": "Nests an <object> and a cross-origin iframe; native-dom gives <object> no browsing context, and the runner serves no other host. Chromium passes 2 of 2."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-redirect-still-mask.sub.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 4 of 16."
+      "reason": "Loads frames through WPT server redirects (301, 302, 307, 308) to other hosts, which the runner doesn't serve. Chromium passes 4 of 16."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-referrerpolicy-snapshot.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium fails both subtests too."
+      "reason": "Expects the referrerpolicy attribute to mask ancestorOrigins as \"null\"; native-dom doesn't. Chromium fails both subtests too."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins-referrerpolicy-unsupported-elements.html",
-      "reason": "location.ancestorOrigins isn't implemented. Chromium passes 3 of 3."
+      "reason": "2 of 3 subtests read the Location of a <frame> and an <object>, which native-dom gives no browsing context. Chromium passes 3 of 3."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-ancestor-origins.sub.html",
-      "reason": "The runner doesn't substitute {{hosts[...]}} placeholders, so new URL() throws before the tests are defined; the tests read location.ancestorOrigins isn't implemented in cross-origin iframes. Chromium passes 9 of 16."
+      "reason": "The runner doesn't substitute {{hosts[...]}} placeholders, so new URL() throws before the tests are defined; they also load cross-origin iframes from other WPT server hosts. Chromium passes 9 of 16."
     },
     {
       "file": "html/browsers/history/the-location-interface/location-prototype-setting-same-origin-domain.sub.html",
-      "reason": "document.domain has no setter, so the script throws before defining its tests; they also need a cross-origin iframe from the WPT server's www. host. Chromium passes 8 of 8."
-    },
-    {
-      "file": "html/browsers/history/the-location-interface/no-browsing-context.window.js",
-      "reason": "Location of a removed iframe's window: the href, protocol, search and hash setters and assign/replace change the URL instead of doing nothing, reload() throws native-dom's unsupported-reload error, and ancestorOrigins is undefined (29 subtests). Chromium passes 46 of 46."
+      "reason": "The runner doesn't substitute {{host}}, so document.domain = \"{{host}}\" throws SecurityError ('{{host}}' is not a suffix), as in Chromium, before the tests are defined; they also need an iframe from the WPT server's www. host. Chromium passes 8 of 8 with the server."
     }
   ]
 }

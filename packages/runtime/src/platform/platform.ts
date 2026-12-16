@@ -9,7 +9,7 @@ import {
 import { HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
+import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { chromiumNavigator } from "../profile/chromium.js";
 import { isFakeTimer } from "../window/host-timers.js";
 import type { NavigatorProfile } from "../profile/navigator.js";
@@ -17,6 +17,10 @@ import type { NavigatorProfile } from "../profile/navigator.js";
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
   setTimeout?: (handler: () => void, timeout?: number) => unknown;
+  /** Window: whether its browsing context is gone, as a removed iframe's window's is. */
+  _isDetached?: () => boolean;
+  /** Window: the origins of the windows its frame is nested in, innermost first. */
+  _ancestorOrigins?: () => string[];
 };
 
 // Window timers participate in waitUntilComplete() and are cancelled on close().
@@ -67,20 +71,85 @@ export let setLocationHref: (location: Location, href: string) => void;
  */
 export let navigateLocation: (location: Location, url: string, context: string) => void;
 
-export class Location {
+/** The location's URL as is, without the Proxy's dispatch: for Document's URL and base URL. */
+export let locationHref: (location: Location) => string;
+
+/**
+ * Gives `location` the session history its fragment navigations add to or replace
+ * (History's constructor). `replace` is true for location.replace() and for a navigation
+ * to the current URL.
+ */
+export let setLocationHistory: (
+  location: Location,
+  onFragmentNavigation: (url: string, replace: boolean) => void
+) => void;
+
+/**
+ * Location's [[SetPrototypeOf]] and [[PreventExtensions]] (HTML, "The Location interface"):
+ * the prototype can't change, and Object.preventExtensions() throws, as in Chromium. A Proxy
+ * is the only way to give an object other internal methods. Its target holds Location's own
+ * properties, and LocationImpl's constructor installs its private fields on the Proxy itself
+ * (LocationProxy returns the Proxy to the derived class), so the members find them with
+ * `this` being the Proxy. A Proxy is also no ordinary object, so a prototype chain through
+ * `location` ends the cycle check of Object.setPrototypeOf, as Location's own
+ * [[GetPrototypeOf]] does.
+ * A read through the Proxy costs about 30 ns more than a plain getter (Node 22, 1e7 reads of
+ * `href`: 302 ms against 9 ms), so internal reads use `locationHref` instead.
+ */
+const locationProxyHandler: ProxyHandler<object> = {
+  setPrototypeOf(target, prototype) {
+    return prototype === Reflect.getPrototypeOf(target);
+  },
+  preventExtensions() {
+    return false;
+  }
+};
+
+class LocationProxy {
+  constructor() {
+    return new Proxy(Object.create(Location.prototype) as object, locationProxyHandler);
+  }
+}
+
+/**
+ * The Location interface object. `new Location()` returns a LocationImpl, a Proxy whose
+ * prototype is Location.prototype. LocationImpl's members are each instance's own properties
+ * ([LegacyUnforgeable]), so Location and Location.prototype keep WebIDL's shape, with
+ * Function.prototype and Object.prototype as their prototypes, which a Location that extended
+ * LocationProxy wouldn't.
+ */
+export type Location = LocationImpl;
+export const Location = class Location {
+  constructor(href = "about:blank", eventTarget: LocationEventTarget | null = null) {
+    return new LocationImpl(href, eventTarget);
+  }
+} as unknown as {
+  new (href?: string, eventTarget?: LocationEventTarget | null): Location;
+  readonly prototype: Location;
+};
+
+class LocationImpl extends LocationProxy {
   #href: string;
   #canonical: boolean;
   #parsedUrl: globalThis.URL | null = null;
   readonly #eventTarget: LocationEventTarget | null;
+  #onFragmentNavigation: ((url: string, replace: boolean) => void) | null = null;
+  #ancestorOrigins: DOMStringList | null = null;
+  #ancestorOriginsKey = "";
 
   static {
     setLocationHref = (location, href) => {
       location.#setResolvedHref(href);
     };
-    navigateLocation = (location, url, context) => location.#navigate(url, context);
+    navigateLocation = (location, url, context) => location.#navigate(url, context, false);
+    locationHref = (location) => location.#href;
+    setLocationHistory = (location, onFragmentNavigation) => {
+      location.#onFragmentNavigation = onFragmentNavigation;
+    };
   }
 
   constructor(href = "about:blank", eventTarget: LocationEventTarget | null = null) {
+    super();
     Object.defineProperties(this, locationUnforgeables);
     this.#eventTarget = eventTarget;
     this.#href = "about:blank";
@@ -100,7 +169,9 @@ export class Location {
   }
 
   set href(value: string) {
-    this.#navigate(this.#resolveHref(value), "Failed to set the 'href' property on 'Location'");
+    if (this.#detached()) return;
+    const context = "Failed to set the 'href' property on 'Location'";
+    this.#navigate(this.#parseUrl(value, context), context, false);
   }
 
   get origin(): string {
@@ -127,7 +198,18 @@ export class Location {
   }
 
   set protocol(value: string) {
-    this.#setPart("protocol", value);
+    // The URL parser's scheme state with a state override: the value up to its first ":",
+    // without tabs and newlines, must be a scheme, else SyntaxError. The URL setter would
+    // ignore it instead.
+    const protocol = String(value);
+    const scheme = protocol.replace(/[\t\n\r]/g, "").split(":", 1)[0];
+    if (!/^[a-z][a-z\d+.-]*$/i.test(scheme)) {
+      throw new DOMException(
+        `Failed to set the 'protocol' property on 'Location': '${protocol}' is an invalid protocol.`,
+        "SyntaxError"
+      );
+    }
+    this.#setPart("protocol", protocol);
   }
 
   get host(): string {
@@ -196,27 +278,65 @@ export class Location {
     // Chromium's hash setter treats absent and empty fragments as equal.
     // assign("#") and history traversal still distinguish the two URLs.
     const hash = String(value);
-    if ((hash === "" || hash === "#") && this.hash === "") return;
-    const oldURL = this.href;
+    if (this.#detached() || ((hash === "" || hash === "#") && this.hash === "")) return;
+    const oldURL = this.#href;
     const url = this.#mutableUrl();
     hostUrlSetHash.call(url, hash || "#");
     this.#href = hostUrlHref.call(url);
     this.#canonical = true;
     this.#parsedUrl = url;
-    queueHashChange(this.#eventTarget, oldURL, this.#href);
+    if (this.#href !== oldURL) {
+      this.#onFragmentNavigation?.(this.#href, false);
+      queueHashChange(this.#eventTarget, oldURL, this.#href);
+    }
+  }
+
+  /**
+   * The ancestor origins of the window's frame, innermost first, as a DOMStringList: empty for
+   * a top-level window and for a window whose frame was removed. The same object while the
+   * origins stay the same, as in Chromium (Location::ancestorOrigins keeps its list).
+   */
+  get ancestorOrigins(): DOMStringList {
+    const target = this.#eventTarget;
+    const origins =
+      target === null || this.#detached() ? [] : (target._ancestorOrigins?.() ?? []);
+    const key = origins.join("\n");
+    if (this.#ancestorOrigins === null || key !== this.#ancestorOriginsKey) {
+      this.#ancestorOrigins = createDOMStringList(origins);
+      this.#ancestorOriginsKey = key;
+    }
+    return this.#ancestorOrigins;
   }
 
   assign(value: string): void {
-    this.#navigate(this.#resolveHref(value), "Failed to execute 'assign' on 'Location'");
+    if (this.#detached()) return;
+    const context = "Failed to execute 'assign' on 'Location'";
+    this.#navigate(this.#parseUrl(value, context), context, false);
   }
 
   replace(value: string): void {
-    this.#navigate(this.#resolveHref(value), "Failed to execute 'replace' on 'Location'");
+    if (this.#detached()) return;
+    const context = "Failed to execute 'replace' on 'Location'";
+    this.#navigate(this.#parseUrl(value, context), context, true);
   }
 
-  /** Reloading loads the document again, which native-dom can't do: NotSupportedError. */
+  /**
+   * Reloading loads the document again, which native-dom can't do: NotSupportedError. A
+   * window without a browsing context does nothing, as in Chromium (Location::reload).
+   */
   reload(): void {
+    if (this.#detached()) return;
     throw navigationError("Failed to execute 'reload' on 'Location'", this.#href, "reload");
+  }
+
+  /**
+   * Whether the window's browsing context is gone (a removed iframe's window): Location's
+   * setters and methods then do nothing, and its getters keep reading the document's URL,
+   * as in Chromium (Location::SetLocation returns when !IsAttached()).
+   */
+  #detached(): boolean {
+    const target = this.#eventTarget;
+    return target !== null && target._isDetached !== undefined && target._isDetached();
   }
 
   /**
@@ -226,7 +346,8 @@ export class Location {
    * the document (happy-dom's Window does the same). A `javascript:` URL runs script
    * instead, which native-dom doesn't do.
    */
-  #navigate(url: string, context: string): void {
+  #navigate(url: string, context: string, replace: boolean): void {
+    if (this.#detached()) return;
     if (url.slice(0, 11).toLowerCase() === "javascript:") {
       throw navigationError(context, url, "javascript");
     }
@@ -234,13 +355,22 @@ export class Location {
     this.#href = url;
     this.#canonical = false;
     this.#parsedUrl = null;
-    if (url.includes("#")) {
+    if (url !== oldURL && url.includes("#") && withoutFragment(oldURL) === withoutFragment(url)) {
+      // A fragment navigation adds a session history entry, or replaces the current one for
+      // replace(), with null state. Chromium 158 leaves the entry and its state alone for the
+      // URL the document already has, where the HTML Standard would replace it.
+      this.#onFragmentNavigation?.(url, replace);
       queueHashChange(this.#eventTarget, oldURL, url);
     }
   }
 
+  // [LegacyUnforgeable] stringifier: `#href in this` is the brand check, so toString() of
+  // another object throws TypeError ("Illegal invocation" in Chromium).
   toString(): string {
-    return this.href;
+    if (!(#href in this)) {
+      throw new TypeError("Illegal invocation");
+    }
+    return this.#href;
   }
 
   /** A URL part's setter: navigates to the URL with that part replaced. */
@@ -250,7 +380,11 @@ export class Location {
   ): void {
     const url = this.#mutableUrl();
     hostUrlPartSetters[part].call(url, String(value));
-    this.#navigate(hostUrlHref.call(url), `Failed to set the '${part}' property on 'Location'`);
+    this.#navigate(
+      hostUrlHref.call(url),
+      `Failed to set the '${part}' property on 'Location'`,
+      false
+    );
   }
 
   #readUrl(): globalThis.URL {
@@ -291,29 +425,72 @@ export class Location {
     }
   }
 
-  #resolveHref(value: string): string {
+  /**
+   * `value` parsed against the location's URL: a URL that doesn't parse throws SyntaxError,
+   * with Chromium's message (Location::SetLocation).
+   */
+  #parseUrl(value: string, context: string): string {
     const next = String(value);
     try {
       return hostUrlHref.call(new HostURL(next, locationFallbackBase(this.#href)));
     } catch {
-      return next;
+      throw new DOMException(`${context}: '${next}' is not a valid URL.`, "SyntaxError");
     }
   }
 }
 
 /**
+ * DOMStringList (HTML, "The DOMStringList interface"), which only location.ancestorOrigins
+ * returns: a read-only list with its strings at their indices.
+ */
+export class DOMStringList {
+  declare [Symbol.iterator]: () => ArrayIterator<string>;
+  readonly #strings: readonly string[];
+
+  constructor(key?: symbol, strings: readonly string[] = []) {
+    assertIllegalConstructor(key);
+    this.#strings = strings;
+    for (let index = 0; index < strings.length; index++) {
+      Object.defineProperty(this, index, {
+        configurable: true,
+        enumerable: true,
+        writable: false,
+        value: strings[index]
+      });
+    }
+  }
+
+  get length(): number {
+    return this.#strings.length;
+  }
+
+  item(index: number): string | null {
+    return this.#strings[Number(index) >>> 0] ?? null;
+  }
+
+  contains(string: string): boolean {
+    return this.#strings.includes(String(string));
+  }
+}
+
+function createDOMStringList(strings: readonly string[]): DOMStringList {
+  return new DOMStringList(ILLEGAL_CONSTRUCTOR_SYMBOL, Object.freeze(strings.slice()));
+}
+
+/**
  * The URL that pushState() or replaceState() gives the new entry: `url` parsed against the
  * document's base URL, or the document's URL when `url` is empty. Throws a SecurityError
- * when the document can't have its URL rewritten to it, with Chromium's message (Blink's
+ * when the document, whose origin `documentOrigin` returns, can't have its URL rewritten to it, with Chromium's message (Blink's
  * History::StateObjectAdded).
  */
 export function historyStateUrl(
   location: Location,
   url: string,
   baseUrl: string,
+  documentOrigin: () => string,
   method: "pushState" | "replaceState"
 ): string {
-  const documentUrl = location.href;
+  const documentUrl = locationHref(location);
   if (url === "") {
     return documentUrl;
   }
@@ -335,7 +512,7 @@ export function historyStateUrl(
   }
   if (
     target !== null &&
-    (documentParsed === null || canRewriteUrl(documentParsed, location.origin, target))
+    (documentParsed === null || canRewriteUrl(documentParsed, documentOrigin(), target))
   ) {
     return hostUrlHref.call(target);
   }
@@ -344,7 +521,7 @@ export function historyStateUrl(
   const shown =
     target !== null ? hostUrlHref.call(target) : /^[a-z][a-z\d+.-]*:/i.test(url) ? url : "";
   throw new DOMException(
-    `Failed to execute '${method}' on 'History': A history state object with URL '${elideUrl(shown)}' cannot be created in a document with origin '${location.origin}' and URL '${elideUrl(documentUrl)}'.`,
+    `Failed to execute '${method}' on 'History': A history state object with URL '${elideUrl(shown)}' cannot be created in a document with origin '${documentOrigin()}' and URL '${elideUrl(documentUrl)}'.`,
     "SecurityError"
   );
 }
@@ -453,13 +630,13 @@ for (const key of [
   "pathname",
   "search",
   "hash",
+  "ancestorOrigins",
   "assign",
   "replace",
   "reload",
   "toString"
 ] as const) {
-  const descriptor = Object.getOwnPropertyDescriptor(Location.prototype, key)!;
-  delete (Location.prototype as unknown as Record<string, unknown>)[key];
+  const descriptor = Object.getOwnPropertyDescriptor(LocationImpl.prototype, key)!;
   locationUnforgeables[key as string] =
     "value" in descriptor
       ? { value: descriptor.value, writable: false, enumerable: true, configurable: false }
@@ -951,7 +1128,7 @@ function defineCollectionItems<T, K extends keyof T>(
 }
 
 // Interfaces with an indexed getter and a length iterate with Array's values() (WebIDL).
-for (const collection of [MimeTypeArray, Plugin, PluginArray]) {
+for (const collection of [DOMStringList, MimeTypeArray, Plugin, PluginArray]) {
   Object.defineProperty(collection.prototype, Symbol.iterator, {
     configurable: true,
     writable: true,

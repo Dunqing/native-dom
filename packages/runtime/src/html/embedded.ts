@@ -258,11 +258,10 @@ export class HTMLIFrameElement extends HTMLElement {
       if (!this.#windowFocused) {
         unfocusedDocuments.add(frame.document);
       }
-      frameOwners.set(frame.document, this);
-      this.#contentWindow = frame;
+      this.#adoptFrame(frame);
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
-    const frame = this.#contentWindow;
+    const frame = this.#contentWindow!;
     if (frame._nativeLayout && hasNativeLayout(this) && layoutBoxOf(this)) {
       const width = this.clientWidth;
       const height = this.clientHeight;
@@ -334,9 +333,24 @@ export class HTMLIFrameElement extends HTMLElement {
     if (!this.#windowFocused) {
       unfocusedDocuments.add(frame.document);
     }
-    frameOwners.set(frame.document, this);
-    this.#contentWindow = frame;
+    this.#adoptFrame(frame);
     this.dispatchEvent(new Event("load"));
+  }
+
+  /**
+   * Makes `frame` this iframe's window. An about:blank or about:srcdoc document gets the
+   * parent document's origin, unless the sandbox attribute leaves out allow-same-origin.
+   */
+  #adoptFrame(frame: Window): void {
+    frameOwners.set(frame.document, this);
+    frame._frameOwner = this;
+    if (
+      frame.location.href.startsWith("about:") &&
+      (!hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin"))
+    ) {
+      frame._creatorOrigin = this[NODE_DOCUMENT]._associatedWindow.origin;
+    }
+    this.#contentWindow = frame;
   }
 
   /**

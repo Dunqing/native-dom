@@ -222,9 +222,11 @@ import {
   DataTransfer,
   DataTransferItem,
   DataTransferItemList,
+  DOMStringList,
   FileList,
   installNavigatorProfile,
   Location,
+  locationHref,
   MimeType,
   MimeTypeArray,
   navigateLocation,
@@ -570,6 +572,8 @@ export class Window extends EventTarget {
   declare readonly window: Window;
   declare readonly top: Window;
   declare readonly location: Location;
+  // An accessor from windowMemberDescriptors.
+  declare readonly origin: string;
   readonly Window = Window;
   readonly self = this;
   readonly globalThis = this;
@@ -582,6 +586,10 @@ export class Window extends EventTarget {
   declare readonly length: number;
   readonly [index: number]: Window;
   readonly opener: Window | null = null;
+  /** The iframe showing this window, for a frame an iframe made; null for a top-level one. */
+  _frameOwner: HTMLIFrameElement | null = null;
+  /** The origin an about:blank or about:srcdoc frame inherits from its parent's document. */
+  _creatorOrigin: string | null = null;
   name = "";
   readonly history: History;
   readonly [HAPPY_DOM_API]: HappyDOMDetachedWindowAPI;
@@ -1015,6 +1023,7 @@ export class Window extends EventTarget {
   readonly ValidityState = ValidityState;
   readonly NodeFilter = NodeFilter;
   readonly Location = Location;
+  readonly DOMStringList = DOMStringList;
   readonly History = History;
   readonly Navigator = Navigator;
   readonly MimeType = MimeType;
@@ -1994,6 +2003,46 @@ export class Window extends EventTarget {
   }
 
   /**
+   * Whether this frame's browsing context is gone: its iframe was removed, shows another
+   * document now, or sits in a frame that is gone itself. A top-level window never is.
+   * Location and History check it (platform.ts, history.ts).
+   */
+  _isDetached(): boolean {
+    const owner = this._frameOwner;
+    if (owner === null) return false;
+    if (!owner.isConnected || !owner._showsFrameDocument(this.#document)) return true;
+    const parent = frameParent(owner);
+    return parent === null || parent._isDetached();
+  }
+
+  /** The origins of the windows this frame is nested in, innermost first (ancestorOrigins). */
+  _ancestorOrigins(): string[] {
+    const origins: string[] = [];
+    let parent = this._frameOwner === null ? null : frameParent(this._frameOwner);
+    while (parent !== null) {
+      origins.push(parent.origin);
+      parent = parent._frameOwner === null ? null : frameParent(parent._frameOwner);
+    }
+    return origins;
+  }
+
+  /**
+   * The iframe showing this window when its document is same origin with this window's, as
+   * Chromium's frameElement for a caller in either window; null for a top-level window, a
+   * removed frame and a cross-origin one. An opaque origin is same origin only with the one
+   * it was inherited from.
+   */
+  get frameElement(): HTMLIFrameElement | null {
+    const owner = this._frameOwner;
+    if (owner === null || this._isDetached()) return null;
+    const origin = this.origin;
+    if (this._creatorOrigin === null || origin !== this._creatorOrigin) {
+      if (origin === "null" || origin !== frameParent(owner)?.origin) return null;
+    }
+    return owner;
+  }
+
+  /**
    * Gives `global`, a test environment's global that this window's properties were
    * copied onto, the window's named properties: a named properties object, as the HTML
    * Standard's, between the global and its prototype. It has an accessor for each name an
@@ -2366,6 +2415,12 @@ const windowStatus = new WeakMap<Window, string>();
  * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
  * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
  */
+/** The window whose document holds `owner`, or null for a document without one. */
+function frameParent(owner: HTMLIFrameElement): Window | null {
+  const document = owner.ownerDocument!;
+  return document.defaultView === null ? null : document._associatedWindow;
+}
+
 function childFrameElements(window: Window): ArrayLike<HTMLIFrameElement> {
   return window.document.querySelectorAll(
     "iframe"
@@ -2417,6 +2472,12 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
     configurable: true,
     enumerable: true,
     get(this: Window) {
+      // An about:blank or about:srcdoc frame's document has its parent's origin (HTML,
+      // "determining the origin"), while its URL's origin, location.origin, is opaque.
+      const creator = this._creatorOrigin;
+      if (creator !== null && locationHref(this.location).startsWith("about:")) {
+        return creator;
+      }
       return this.location.origin;
     },
     set: replaceableSetter("origin")
