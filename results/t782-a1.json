@@ -1,0 +1,20 @@
+{
+  "task": "t782",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "6f277b5 fix(native-core): keep paged-media properties like Chromium (on 8c62aee)"
+  },
+  "measured_at_main": "Chromium 158.0.8127.88 comparisons on 772077b (same native change as 6f277b5, before rebase); screen and style probes 948b665 (base) vs 772077b (head), release bindings; 4-core cloud container, Node v22.23.5.",
+  "gate": "AGENTS.md gate passed on 6f277b5 (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) plus native-core extras (clippy -D warnings, napi release build, runtime build+test, cargo test 429 passed, native-core build, typecheck:dts, pack --dry-run, release:packages:pack): 16/16. /code-review medium on the diff: 1 finding (getComputedStyle overrides not gated on the Chromium profile), fixed. WPT css/cssom (css/css-page and css/css-break are not in the manifest): https://github.com/Dunqing/native-dom/actions/runs/49809772545 on 772077b: 1824/2133 subtests (85.5%), +19 in serialize-values.html (orphans, widows, page-break-*), 1 lost in cssom-getPropertyValue-common-checks.html ('All properties (except all) can serialize their initial value (computed)'): size computes to \"\", which Chromium 158 also fails (along with grid, page-margin-safety, page-orientation); recorded with --allow-pass-drops and a realGaps note in the landed commit; local reclassify: 0 unexpected. Screen (base 948b665, head 772077b, alloc-counter release, --runs=3): 59/59 rows within spread, none CHANGED. Style probes (CHROMIUM_PATH=/opt/pw-browsers/chromium): 14307/15414 values (92.82%) and 112/126 serializations on both base and head. Paged-media probe vs Chromium 158: 165/165 lines match (style, cssText, getComputedStyle, CSS.supports, inheritance, rules, legacy shorthands, enumeration).",
+  "summary": "break-before/after/inside, page-break-* (legacy shorthands), page, size, widows, orphans and print-color-adjust (+ -webkit-print-color-adjust alias; Gecko's color-adjust alias dropped, Chromium has none) now parse and serialize like Chromium 158, with no pagination. Done by enabling Gecko's longhands/shorthands in the vendored Stylo for the Servo build rather than custom-property carriers (Stylo already maps the legacy shorthands and rounds integer calc()). widows/orphans added as Servo-only Integer longhands (parse_positive). BreakBetween gains Chromium keywords (avoid-page, column, avoid-column, recto, verso) and rejects 'always' under is_chromium(), Gecko's set otherwise. size: allowed in style rules, boxed, keeps two equal lengths (PageDimensions), computed reads \"\". getComputedStyle hides page and size from enumeration and reads page-break-inside 'avoid' for avoid-page (Chromium profile only). The properties live in the column style struct so ComputedValues stays 232 bytes. Docs: stylo-servo-gaps.md 'Paged-media properties' section, compatibility.md bullet. Runtime test in cssom.test.ts. Not done: -webkit-column-break-* (out of scope, still unsupported, noted in docs); the Firefox profile keeps widows/orphans/size in style rules where Firefox drops them (noted in docs).",
+  "gotchas": [
+    "The WPT runner joins --report and --reclassify paths to packages/bench, even absolute ones; pass a path relative to packages/bench.",
+    "--reclassify --update-pass-counts rewrites tests/compat/wpt/report.json with only the run's folders; revert it before committing.",
+    "pass-counts.json holds lone-surrogate escapes; rewriting it through Python json loses data (UnicodeEncodeError mid-write truncated it). Edit it as text with surrogatepass.",
+    "getComputedStyle on a detached element reads \"\" for everything, as in Chromium; attach elements in tests.",
+    "Playwright's default chromium.launch() looks for chromium_headless_shell-1259, which is missing; pass executablePath /opt/pw-browsers/chromium.",
+    "A new Stylo struct (page) costs 8 bytes per ComputedValues (size_of_test 232 -> 240); putting rare properties in an existing rarely-set struct avoids it."
+  ],
+  "wip_branch": "wip/perf-2-t782 (6f277b5, same as main; can be deleted)"
+}
