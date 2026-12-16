@@ -1,20 +1,20 @@
 {
-  "id": "t692",
-  "title": "🛠️ native-dom t692 Vuetify browser mode: 34 native-dom-only failures",
-  "depends_on": [],
-  "files": [
-    "packages/runtime/src",
-    "packages/vitest/src/browser",
-    "monitor known failures"
-  ],
-  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly and read tasks/t692.json and decisions.md. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t692; hand off when context grows well past 250k tokens.\n\nVuetify browser mode: 34 tests fail on native-dom and pass on Chromium (stable, same as run #21; none are among Chromium's own 31 failures). native-dom passes 1457/1491. Because native-dom fails, the harness stops after round 1, so Vuetify has no speed/memory numbers and docs/benchmarks.md's browser target (1.5x Chromium on Vuetify) can't be measured. By component: VHotkey 13 (key parsing \"then\", separators, case-insensitive sequences, text fallback in icon/symbol modes on non-Mac, Space rendering), VTreeview 4 (isOpen in prepend slot), VAutocomplete/VCombobox/VSelect 1 each (objects with multiple + item-value), VAudio+peaks 3 (srcObject after mount, decodePeaks), VVideo 1 (srcObject after mount), VCommandPalette 3, VFileInput 2 (file count, total size), one each VAlert/VBtn default color props, VBadge max suffix, VDateInput logogram format hint, VPagination too-small container. Job log: https://github.com/Dunqing/monitor-native-dom/actions/runs/49684497892/job/153043944073 (per-run logs tmp/browser-mode/vuetify-native-dom-*.log). Full test list: read the job log (or ask the monitor session session_018ogydZJuf3yLkN118byiQF).\n\nTask: reproduce with monitor's harness (browser mode; https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md), group by cause (likely few root causes: keyboard/key-name or platform detection for VHotkey (navigator.platform/userAgentData on non-Mac), media srcObject, slot/isOpen reactivity, FileList/File sizes, default props/CSS), compare each with Chromium 158; fix native-dom bugs with regression tests (browser-mode tests where applicable); record Chromium matches in monitor's vuetify known failures if any. Run WPT for the folders reached (dispatch wpt.yml per AGENTS.md). Report per-group verdicts and the new Vuetify pass count. The goal includes making Vuetify's browser benchmark measurable again (all-pass or only Chromium-matching failures so the harness continues past round 1). Files: packages/runtime/src (as found), packages/vitest/src/browser (as found), monitor known failures. Source: monitor run #22 (Actions 49684497892, native-dom 6e686c6586), relayed from the monitor dashboard session session_018ogydZJuf3yLkN118byiQF with the user's go-ahead; AGENTS.md says to record each new failure as a Chromium match or fix it.\n\nGate: AGENTS.md gate (install deps with `vp install` first), plus the native-core/package extras when touched. Then /code-review at medium on your diff, fix must-fix findings, rerun the gate. Land on main per AGENTS.md: rebase, commit as the user (check %an/%cn are Dunqing, set GIT_AUTHOR_*/GIT_COMMITTER_* from your own recent commits), push. Write results/t692-a1.json, retitle yourself, message the coordinator per the worker brief.",
-  "model": null,
-  "effort": "high",
-  "status": "running",
-  "session": "session_018ogydYA1c3mbf3SsaQbsht",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false
+ "id": "t692",
+ "title": "🛠️ native-dom t692 Vuetify browser mode: 34 native-dom-only failures",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src",
+  "packages/vitest/src/browser",
+  "monitor known failures"
+ ],
+ "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly and read tasks/t692.json and decisions.md. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t692; hand off when context grows well past 250k tokens.\n\nVuetify browser mode: 34 tests fail on native-dom and pass on Chromium (stable, same as run #21; none are among Chromium's own 31 failures). native-dom passes 1457/1491. Because native-dom fails, the harness stops after round 1, so Vuetify has no speed/memory numbers and docs/benchmarks.md's browser target (1.5x Chromium on Vuetify) can't be measured. By component: VHotkey 13 (key parsing \"then\", separators, case-insensitive sequences, text fallback in icon/symbol modes on non-Mac, Space rendering), VTreeview 4 (isOpen in prepend slot), VAutocomplete/VCombobox/VSelect 1 each (objects with multiple + item-value), VAudio+peaks 3 (srcObject after mount, decodePeaks), VVideo 1 (srcObject after mount), VCommandPalette 3, VFileInput 2 (file count, total size), one each VAlert/VBtn default color props, VBadge max suffix, VDateInput logogram format hint, VPagination too-small container. Job log: https://github.com/Dunqing/monitor-native-dom/actions/runs/49684497892/job/153043944073 (per-run logs tmp/browser-mode/vuetify-native-dom-*.log). Full test list: read the job log (or ask the monitor session session_018ogydZJuf3yLkN118byiQF).\n\nTask: reproduce with monitor's harness (browser mode; https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md), group by cause (likely few root causes: keyboard/key-name or platform detection for VHotkey (navigator.platform/userAgentData on non-Mac), media srcObject, slot/isOpen reactivity, FileList/File sizes, default props/CSS), compare each with Chromium 158; fix native-dom bugs with regression tests (browser-mode tests where applicable); record Chromium matches in monitor's vuetify known failures if any. Run WPT for the folders reached (dispatch wpt.yml per AGENTS.md). Report per-group verdicts and the new Vuetify pass count. The goal includes making Vuetify's browser benchmark measurable again (all-pass or only Chromium-matching failures so the harness continues past round 1). Files: packages/runtime/src (as found), packages/vitest/src/browser (as found), monitor known failures. Source: monitor run #22 (Actions 49684497892, native-dom 6e686c6586), relayed from the monitor dashboard session session_018ogydZJuf3yLkN118byiQF with the user's go-ahead; AGENTS.md says to record each new failure as a Chromium match or fix it.\n\nGate: AGENTS.md gate (install deps with `vp install` first), plus the native-core/package extras when touched. Then /code-review at medium on your diff, fix must-fix findings, rerun the gate. Land on main per AGENTS.md: rebase, commit as the user (check %an/%cn are Dunqing, set GIT_AUTHOR_*/GIT_COMMITTER_* from your own recent commits), push. Write results/t692-a1.json, retitle yourself, message the coordinator per the worker brief.",
+ "model": null,
+ "effort": "high",
+ "status": "landed",
+ "session": "session_018ogydYA1c3mbf3SsaQbsht",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
 }

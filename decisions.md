@@ -987,3 +987,9 @@ The user said, quoted: "queue it after t693", answering the coordinator's propos
 
 ## 2026-12-16: start t695 now
 The user said, quoted: "do it now." right after t695 was queued after t693. Read as: start t695 without waiting for t693. t695's depends_on is cleared, it is first in queue_order, and its brief tells the worker t693 may still change per-project realmPool behavior (rebase and adjust wording if t693 lands first).
+
+## 2026-12-16 ~03:15 UTC: queue the isolate change (t696)
+The user said, quoted: "Queue the isolate change". It follows the user's earlier view, quoted: "if it set to isolate :false already, is it worth to use realm? i don't think so?", and t694's recommendation 1 (results/t694-research.md): keep realmPool's realm per file and don't make it honour `isolate: false` as a shared realm, because Vitest's forks pool with isolate:false already matches happy-dom off (0.94x / 1.03x / 0.95x wall) while realmPool is 1.77x / 1.12x / 1.06x. Queued as t696 (depends_on t693, same file area): nativeDom() leaves Vitest's pool when isolate is explicitly false, and warns once when realmPool() is chosen together with isolate:false. Starts when t693 lands.
+
+## 2026-12-16 ~03:15 UTC: t692 a2 open question (flaky VInfiniteCarousel)
+t692 a2 asks (monitor bfac1ff): record VInfiniteCarousel's timing tests ('runs the loop the other way when reversed', native-dom realm 1/15 runs; 'with motion > pauses in place and keeps its position...', Chromium) as flaky known failures (runInPlace) in monitor, or investigate a native-dom animation-timing bug first. Left open for the user; t692's worker not archived.
