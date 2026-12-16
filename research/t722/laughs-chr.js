@@ -1,0 +1,2 @@
+const { chromium } = require('playwright'); (async () => { const b = await chromium.launch(); const p = await b.newPage();
+console.log(await p.evaluate(s => { const t=performance.now(); const d=new DOMParser().parseFromString(s,"application/xml"); return (performance.now()-t).toFixed(0)+"ms "+d.documentElement.nodeName+" len="+d.documentElement.textContent.length+" "+(d.querySelector("parsererror")?.textContent.slice(0,200)??""); }, require('./laughs.js'))); await b.close(); })();
