@@ -1,0 +1,38 @@
+{
+ "suite": "tanstack-react-query",
+ "round": 16,
+ "warmup": false,
+ "position": 2,
+ "order": [
+  "b",
+  "c",
+  "c2",
+  "d",
+  "a"
+ ],
+ "variant": "c2",
+ "exit": 0,
+ "elapsedS": 6.687448501586914,
+ "wallMs": 6381.024878,
+ "cpuS": 22.053210999999997,
+ "maxRssKB": 389968,
+ "peakPssMB": 1247.3,
+ "peakProcessPssMB": 294.4,
+ "tests": {
+  "passed": 447,
+  "failed": 0,
+  "skipped": 0,
+  "todo": 0,
+  "total": 447
+ },
+ "failedTests": [],
+ "acceptedFailures": [],
+ "unhandledErrors": false,
+ "realmLeakWarnings": 11,
+ "realmLeakCapped": true,
+ "timeouts": null,
+ "vmForkStarts": 4,
+ "nodeForkStarts": 0,
+ "exitCode": 0,
+ "finished": "10:35:52"
+}

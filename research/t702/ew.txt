@@ -1,0 +1,18 @@
+element-web: rounds [1, 2, 3, 4, 5]; orders: a c2 d c b; b c2 d c a; d a c b c2; c a b d c2; c2 c d b a
+non-clean runs: none
+tests: {'a': ['{"failed": 0, "passed": 8323, "skipped": 152, "todo": 0, "total": 8475} accepted=0'], 'b': ['{"failed": 0, "passed": 8323, "skipped": 152, "todo": 0, "total": 8475} accepted=0'], 'c': ['{"failed": 0, "passed": 8323, "skipped": 152, "todo": 0, "total": 8475} accepted=0'], 'c2': ['{"failed": 0, "passed": 8323, "skipped": 152, "todo": 0, "total": 8475} accepted=0'], 'd': ['{"failed": 0, "passed": 8323, "skipped": 152, "todo": 0, "total": 8475} accepted=0']}
+median                   a           b           c          c2           d
+wall s               294.4       297.2       315.9       303.1       277.4
+cpu s               1073.3      1100.8      1177.3      1123.5      1016.1
+peak PSS MB         2690.8      2758.0      2842.1      2707.4      2768.4
+realm forks           10.0         6.0         6.0         6.0         9.0
+node forks             0.0         0.0         0.0         0.0         0.0
+leak warnings         22.0        12.0        12.0        12.0        18.0
+b vs a (n=5): wall -2.1% [-11.8, +19.4] (2/5 up); cpu -1.4% [-13.0, +21.0] (2/5 up); peak +6.7% [+0.6, +15.2] (5/5 up)
+c vs a (n=5): wall +6.2% [-1.0, +26.5] (3/5 up); cpu +6.4% [-1.3, +28.6] (3/5 up); peak +5.9% [-2.0, +15.8] (4/5 up)
+c2 vs a (n=5): wall +2.4% [-9.1, +20.2] (3/5 up); cpu +1.6% [-10.5, +22.4] (3/5 up); peak +0.8% [-2.7, +32.2] (3/5 up)
+d vs a (n=5): wall -5.3% [-12.8, +5.4] (1/5 up); cpu -6.8% [-14.8, +5.4] (1/5 up); peak +4.3% [-0.8, +5.3] (4/5 up)
+c vs b (n=5): wall +9.6% [-3.7, +12.8] (4/5 up); cpu +10.1% [-3.6, +13.5] (4/5 up); peak +3.0% [-14.5, +7.6] (4/5 up)
+d vs c (n=5): wall -12.4% [-16.7, -1.8] (0/5 up); cpu -13.7% [-18.0, -2.3] (0/5 up); peak -1.4% [-9.8, +1.2] (1/5 up)
+d vs c2 (n=5): wall -7.5% [-12.3, -4.1] (0/5 up); cpu -7.8% [-13.9, -4.8] (0/5 up); peak +0.1% [-21.1, +5.7] (3/5 up)
+c2 vs c (n=5): wall -5.0% [-8.6, +6.0] (1/5 up); cpu -4.8% [-9.3, +5.9] (1/5 up); peak -4.8% [-9.7, +15.2] (2/5 up)

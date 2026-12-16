@@ -1,0 +1,222 @@
+{
+  "nativeBinding": {
+    "path": "/home/user/v/inst-c/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19131088,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "11178ecf35f7867631e9365e0d87f5c1a682590b",
+    "dirty": false,
+    "source": "/home/user/v/pack-c"
+  },
+  "checkouts": {
+    "tanstack-react-query": {
+      "dir": "tanstack-query",
+      "commit": "635aad6a95b08dffc91ba1973c043b219f085cd6",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tanstack-react-query": {
+      "excludedFiles": 0,
+      "nativeDom": 0,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--fsModuleCachePath=/home/user/v/inst-c/fs-cache/realm-tanstack-react-query-c",
+    "--no-cache",
+    "--reporter=/home/user/monitor-native-dom/src/benchmark-reporter.mjs",
+    "--maxWorkers=4"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tanstack-react-query",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 5535.914734,
+      "peakPssMB": 1294.2,
+      "peakProcessPssMB": 283.9,
+      "anonHugePagesAtPeakPssMB": 72,
+      "pssSamples": 11,
+      "runnerArgs": [
+        "--fsModuleCachePath=/home/user/v/inst-c/fs-cache/realm-tanstack-react-query-c",
+        "--no-cache",
+        "--reporter=/home/user/monitor-native-dom/src/benchmark-reporter.mjs",
+        "--maxWorkers=4"
+      ],
+      "tests": {
+        "passed": 447,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 447
+      },
+      "workload": {
+        "digest": "60158ac2658700ccd9f0b73b3d3a95f6bb8bf236853282a984ce66c5129a0771",
+        "count": 447,
+        "pools": [
+          "native-dom-vm-forks"
+        ],
+        "domPools": [
+          "native-dom-vm-forks"
+        ],
+        "domIsolate": [
+          false
+        ],
+        "files": {
+          "src/__tests__/Activity.test.tsx": "08be8a348fbc",
+          "src/__tests__/HydrationBoundary.test.tsx": "4223b4edf67a",
+          "src/__tests__/QueryClientProvider.test.tsx": "762603f29bef",
+          "src/__tests__/QueryResetErrorBoundary.test.tsx": "8086b93a9b96",
+          "src/__tests__/fine-grained-persister.test.tsx": "670bb02d8b96",
+          "src/__tests__/infiniteQueryOptions.test.tsx": "cfe9fca1efc8",
+          "src/__tests__/mutationOptions.test.tsx": "d6ec494174aa",
+          "src/__tests__/placeholderData.test.ts": "2419613b3540",
+          "src/__tests__/queryOptions.test.tsx": "0d412ce508c3",
+          "src/__tests__/ssr-hydration.test.tsx": "5e9708e6356f",
+          "src/__tests__/ssr.test.tsx": "d3103a9c4357",
+          "src/__tests__/suspense.test.tsx": "9d80f22a0a02",
+          "src/__tests__/transition.test.tsx": "c13bc2f1739b",
+          "src/__tests__/useInfiniteQuery.test.tsx": "78b89dc46b73",
+          "src/__tests__/useIsFetching.test.tsx": "c8aa27fe7fbd",
+          "src/__tests__/useMutation.test.tsx": "7809b920c3b7",
+          "src/__tests__/useMutationState.test.tsx": "9007eb831a24",
+          "src/__tests__/usePrefetchInfiniteQuery.test.tsx": "1bc2373902bd",
+          "src/__tests__/usePrefetchQuery.test.tsx": "1a2de6cb6e08",
+          "src/__tests__/useQueries.test.tsx": "ce41d14a5a54",
+          "src/__tests__/useQuery.test.tsx": "ca85284ca6d9",
+          "src/__tests__/useSuspenseInfiniteQuery.test.tsx": "9b45b636c4da",
+          "src/__tests__/useSuspenseQueries.test.tsx": "d4747f4ad1e6",
+          "src/__tests__/useSuspenseQuery.test.tsx": "4dd616f81f77"
+        }
+      },
+      "domVersion": "0.0.12",
+      "durationMs": 4680,
+      "transformMs": 214.85905300000638,
+      "setupMs": 8993.415939000002,
+      "importMs": 562.3293419999891,
+      "testsMs": 4529.715743,
+      "environmentMs": 1709.0298820000007,
+      "nativeDomSetupCount": 24,
+      "nativeDomSetupMs": 286.4631079999988,
+      "nativeDomPopulateGlobalMs": 90.50722200000212,
+      "nativeDomCreateWindowMs": 134.26799299999965,
+      "nativeDomHostCompatMs": 20.304421999997714,
+      "outputTail": "\nReact will try to recreate this component tree from scratch using the error boundary you provided, ErrorBoundary.\n\n\nstderr | src/__tests__/useQuery.test.tsx > useQuery > should not retry on mount when throwOnError function returns true\nError: Simulated 500 error\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/__tests__/useQuery.test.tsx:6842:29\n    at Mock (file:///tmp/native-dom-realworld/tanstack-query/node_modules/.pnpm/vitest@5.0.5_@types+node@24.19.2_@vitest+coverage-istanbul@5.0.5_jsdom@27.4.0_supports-_3c98f9615479716002e668c5604f4196/node_modules/vitest/dist/chunks/spy.DDMXghXv.js:353:40)\n    at Object.fetchFn [as fn] (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/query.ts:800:14)\n    at run (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:237:49)\n    at Object.start (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:305:9)\n    at Query.fetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/query.ts:947:13)\n    at QueryObserver.#executeFetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:489:71)\n    at QueryObserver.onSubscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:118:14)\n    at QueryObserver.subscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/subscribable.ts:34:10)\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/useBaseQuery.ts:115:22 {\n  [stack]: [Getter/Setter],\n  [message]: 'Simulated 500 error'\n}\n\nThe above error occurred in the <Component> component.\n\nReact will try to recreate this component tree from scratch using the error boundary you provided, ErrorBoundary.\n\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23719,\"totalMs\":0.9553439999999682,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23719,\"createWindowMs\":4.303132000000005,\"captureHostCompatMs\":0.4106229999997595,\"installHostCompatMs\":0.044668000000001484,\"populateGlobalMs\":1.426213000000189,\"installEventTargetMs\":0.14759300000014264,\"totalMs\":7.498559999999998,\"hostCompatKeys\":25,\"globalKeys\":624}\nstderr | src/__tests__/HydrationBoundary.test.tsx > React hydration > should not infinite loop when hydrating promises that resolve to errors\nA query that was dehydrated as pending ended up rejecting. [[\"promise\"]]: Error: Query failed; The error will be redacted in production builds\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23722,\"totalMs\":0.4525619999999435,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23720,\"totalMs\":0.5256819999999607,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23721,\"totalMs\":0.4856880000002093,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23721,\"createWindowMs\":10.063986999999997,\"captureHostCompatMs\":11.917027999999846,\"installHostCompatMs\":0.09082900000021255,\"populateGlobalMs\":5.148713000000043,\"installEventTargetMs\":0.2130139999999301,\"totalMs\":31.56560599999966,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23722,\"createWindowMs\":5.355105999999978,\"captureHostCompatMs\":0.787525000000187,\"installHostCompatMs\":0.09839499999998225,\"populateGlobalMs\":2.4371689999998125,\"installEventTargetMs\":1.7052850000000035,\"totalMs\":11.407564999999977,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23720,\"createWindowMs\":15.32795299999998,\"captureHostCompatMs\":0.11248500000010608,\"installHostCompatMs\":0.05187200000000303,\"populateGlobalMs\":2.228697999999895,\"installEventTargetMs\":3.8983949999997094,\"totalMs\":22.433436999999685,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23719,\"totalMs\":0.5079299999997602,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23719,\"createWindowMs\":3.591294000000289,\"captureHostCompatMs\":0.3607830000000831,\"installHostCompatMs\":0.05041699999992488,\"populateGlobalMs\":6.355369000000337,\"installEventTargetMs\":0.1392150000001493,\"totalMs\":11.189085999999861,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23721,\"totalMs\":0.2850859999998647,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23722,\"totalMs\":1.363713000000189,\"globalKeys\":624}\n(node:23722) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useQueries.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n(Use `node --trace-warnings ...` to show where the warning was created)\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23722,\"createWindowMs\":4.111666000000241,\"captureHostCompatMs\":0.40322299999979805,\"installHostCompatMs\":0.05616099999997459,\"populateGlobalMs\":1.5384049999997842,\"installEventTargetMs\":0.21244200000001,\"totalMs\":7.133766999999807,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23720,\"totalMs\":0.7119410000000244,\"globalKeys\":624}\n(node:23720) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useMutation.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n(Use `node --trace-warnings ...` to show where the warning was created)\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23720,\"createWindowMs\":7.363937999999962,\"captureHostCompatMs\":0.3606179999997039,\"installHostCompatMs\":0.05607800000007046,\"populateGlobalMs\":6.287919999999758,\"installEventTargetMs\":0.1948299999999108,\"totalMs\":14.975433000000066,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23721,\"createWindowMs\":7.2649280000000545,\"captureHostCompatMs\":0.12524200000007113,\"installHostCompatMs\":0.05245899999999892,\"populateGlobalMs\":13.283754999999928,\"installEventTargetMs\":0.20815700000002835,\"totalMs\":22.170076999999765,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23719,\"totalMs\":0.3334650000001602,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23719,\"createWindowMs\":3.6648479999998926,\"captureHostCompatMs\":0.12319999999999709,\"installHostCompatMs\":0.05223999999998341,\"populateGlobalMs\":1.2685150000002068,\"installEventTargetMs\":0.16523499999993874,\"totalMs\":5.954208000000108,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23722,\"totalMs\":0.24616199999991295,\"globalKeys\":624}\n(node:23722) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useSuspenseQuery.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23722,\"createWindowMs\":8.160593999999946,\"captureHostCompatMs\":0.1019189999997252,\"installHostCompatMs\":0.03789499999993495,\"populateGlobalMs\":7.8113400000002,\"installEventTargetMs\":0.29575900000008915,\"totalMs\":17.220920000000206,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23720,\"totalMs\":0.3731529999995473,\"globalKeys\":624}\n(node:23720) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useSuspenseQueries.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23720,\"createWindowMs\":2.9971770000001925,\"captureHostCompatMs\":0.1011369999996532,\"installHostCompatMs\":0.041526999999405234,\"populateGlobalMs\":1.1233460000003106,\"installEventTargetMs\":0.12541500000043015,\"totalMs\":5.0155729999996765,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23721,\"totalMs\":0.45204800000010437,\"globalKeys\":624}\n(node:23721) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useInfiniteQuery.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:23721) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/QueryResetErrorBoundary.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23721,\"createWindowMs\":4.105489000000489,\"captureHostCompatMs\":0.17562399999951595,\"installHostCompatMs\":0.07806700000037381,\"populateGlobalMs\":4.050546999999824,\"installEventTargetMs\":1.3584860000000845,\"totalMs\":10.607637000000068,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23719,\"totalMs\":0.6252199999998993,\"globalKeys\":624}\n(node:23719) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useQuery.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n(Use `node --trace-warnings ...` to show where the warning was created)\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23722,\"totalMs\":0.2321270000002187,\"globalKeys\":624}\n(node:23722) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/HydrationBoundary.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate. Further retained realms in this worker aren't reported.\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23719,\"createWindowMs\":3.235270999999557,\"captureHostCompatMs\":0.45264099999985774,\"installHostCompatMs\":0.05907699999988836,\"populateGlobalMs\":1.7796560000006139,\"installEventTargetMs\":0.14518000000043685,\"totalMs\":6.354851000000053,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":23722,\"createWindowMs\":4.085233999999218,\"captureHostCompatMs\":0.3324029999994309,\"installHostCompatMs\":0.04243599999972503,\"populateGlobalMs\":5.02682200000072,\"installEventTargetMs\":0.7086380000000645,\"totalMs\":10.937425000000076,\"hostCompatKeys\":25,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23720,\"totalMs\":0.37965000000076543,\"globalKeys\":624}\n(node:23720) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/useMutationState.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate. Further retained realms in this worker aren't reported.\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23719,\"totalMs\":0.3466869999992923,\"globalKeys\":624}\n(node:23719) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/usePrefetchQuery.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate.\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23722,\"totalMs\":0.24222000000008848,\"globalKeys\":624}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":23721,\"totalMs\":0.32590299999992567,\"globalKeys\":624}\n(node:23721) [NATIVE_DOM_REALM_LEAK] Warning: src/__tests__/mutationOptions.test.tsx's realm is still in memory 3+ files and 2+ major GCs after teardown. It's likely held by a replaced process.cwd; https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. A later GC may reclaim it. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool() or take a heap snapshot to investigate. Further retained realms in this worker aren't reported.\n(node:23688) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so these add up: each runs for later files, and one that stays keeps its file's realm in memory. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):\n  a file replaces process.cwd with its own functions, which stay until the worker retires. Restore the originals in afterAll, or replace them once for the run. (20 files, such as src/__tests__/useSuspenseQueries.test.tsx)\n  a file replaces process.cwd, fs.close, fs.closeSync with its own functions, which stay until the worker retires. Restore the originals in afterAll, or replace them once for the run. (4 files, such as src/__tests__/useMutation.test.tsx)\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "unhandledErrors": false,
+      "realmLeakWarnings": 11,
+      "realmLeakCapped": true,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tanstack-react-query\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 5535.914734,
+        "p95": 5535.914734,
+        "min": 5535.914734,
+        "max": 5535.914734
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1294.2,
+        "p95": 1294.2,
+        "min": 1294.2,
+        "max": 1294.2
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 283.9,
+        "p95": 283.9,
+        "min": 283.9,
+        "max": 283.9
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 4680,
+        "p95": 4680,
+        "min": 4680,
+        "max": 4680
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 1709.0298820000007,
+        "p95": 1709.0298820000007,
+        "min": 1709.0298820000007,
+        "max": 1709.0298820000007
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 214.85905300000638,
+        "p95": 214.85905300000638,
+        "min": 214.85905300000638,
+        "max": 214.85905300000638
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 8993.415939000002,
+        "p95": 8993.415939000002,
+        "min": 8993.415939000002,
+        "max": 8993.415939000002
+      },
+      "importMs": {
+        "count": 1,
+        "median": 562.3293419999891,
+        "p95": 562.3293419999891,
+        "min": 562.3293419999891,
+        "max": 562.3293419999891
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 4529.715743,
+        "p95": 4529.715743,
+        "min": 4529.715743,
+        "max": 4529.715743
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 24,
+        "p95": 24,
+        "min": 24,
+        "max": 24
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 286.4631079999988,
+        "p95": 286.4631079999988,
+        "min": 286.4631079999988,
+        "max": 286.4631079999988
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 90.50722200000212,
+        "p95": 90.50722200000212,
+        "min": 90.50722200000212,
+        "max": 90.50722200000212
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 134.26799299999965,
+        "p95": 134.26799299999965,
+        "min": 134.26799299999965,
+        "max": 134.26799299999965
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 20.304421999997714,
+        "p95": 20.304421999997714,
+        "min": 20.304421999997714,
+        "max": 20.304421999997714
+      }
+    }
+  }
+}

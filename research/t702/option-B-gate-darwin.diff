@@ -1,0 +1,17 @@
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 6d8e22b..878f179 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -243,7 +243,11 @@ export class RealmGc {
+     const heap = this.host.heap();
+     const used = heap.used_heap_size;
+     const collect = this.earlyMarking ? undefined : this.binding()?.v8CollectGarbage;
+-    if (collect) {
++    // Large teardowns collect only on macOS. On Linux (4 CPUs, Node 26.15.0, Element Web at 4
++    // workers) each large-teardown collection paused its worker a median of 190 ms against
++    // 23-41 ms on an M4 Max, and collecting there cost +8.1-14.2% wall with peak PSS within noise
++    // (t702, wip/perf-2-t702); the dispose notification takes those teardowns there.
++    if (collect && (used < releaseHeapBytes || process.platform === "darwin")) {
+       this.collect(collect, heap);
+       return;
+     }

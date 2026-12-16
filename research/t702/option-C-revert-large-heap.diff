@@ -1,0 +1,98 @@
+diff --git a/docs/design/realm-mode.md b/docs/design/realm-mode.md
+index ffa265f..73377e6 100644
+--- a/docs/design/realm-mode.md
++++ b/docs/design/realm-mode.md
+@@ -145,8 +145,8 @@ Without help, realm mode misses it by far. On the prototype, before `realmPool()
+ 
+ `realm-gc.ts` sends V8 hints at a realm's setup and teardown and from a GC observer. Each one is skipped where the binding or the runtime lacks what it needs, and none can fail a test. "Live heap" is the used heap when the last major GC's observer entry arrived.
+ 
+-1. **Teardown collection** (managed forks). At a teardown, once the used heap is a margin over the live heap, a managed fork runs a synchronous, footprint-reducing full GC, through `v8CollectGarbage`: an external-memory report half the heap limit plus 256 MB, taken back at once. The margin is 64 MB or a quarter of the live heap, whichever is larger: the two meet at 256 MB live (1.25x live), the factor the cap below uses, and on a larger heap the collection waits for garbage in proportion to the live heap whose marking makes its pause. A collection that frees no realm—the worker's `number_of_native_contexts` doesn't drop, since the finished realm is still the teardown's `global` argument—doubles the margin, up to three times in a row; a collection that frees a realm resets it. The report runs a full GC only past V8's external-memory hard limit, which rises with the worker's external memory. With 256 MB or more of it, the report may only start incremental marking, which frees nothing yet, so a report whose count doesn't drop counts as neither, and the pool release waits for the marking's major GC. Realms freed by V8's own GCs leave the margin alone ([Effect of the hints](#effect-of-the-hints)). It runs at large teardowns in place of the dispose notification and cap below, which leave finished realms to V8's next mark-compact. Its incremental marking, started at a teardown, runs across the next file's setup and frees almost none of the finished realms; a full GC inside the teardown frees them before the next realm exists.
+-2. **Dispose notification** (vm pools, and managed forks without `v8CollectGarbage`). At a teardown with the worker's used heap at least 256 MB and 32 MB over the live heap, native-core's `v8DisposeContext` calls `Isolate::ContextDisposedNotification` with the finished realm's context entered, as Blink does for a main frame. V8 empties the context's retained-maps list, resets the old-generation limit and wakes its memory reducer, so the next mark-compact comes soon and finds the realm dead. A notification per file instead cost 4x on a 400 MB live heap.
++1. **Teardown collection** (managed forks). At a teardown with under 256 MB of used heap, once the used heap is a margin over the live heap, a managed fork runs a synchronous, footprint-reducing full GC, through `v8CollectGarbage`: an external-memory report half the heap limit plus 256 MB, taken back at once. The margin is 64 MB. A collection that frees no realm—the worker's `number_of_native_contexts` doesn't drop, since the finished realm is still the teardown's `global` argument—doubles the margin, up to three times in a row; a collection that frees a realm resets it. The report runs a full GC only past V8's external-memory hard limit, which rises with the worker's external memory. With 256 MB or more of it, the report may only start incremental marking, which frees nothing yet, so a report whose count doesn't drop counts as neither, and the pool release waits for the marking's major GC. Realms freed by V8's own GCs leave the margin alone ([Effect of the hints](#effect-of-the-hints)). Larger teardowns get the dispose notification and cap below, which leave finished realms to V8's next mark-compact. Its incremental marking, started at a teardown, runs across the next file's setup and frees almost none of the finished realms; a full GC inside the teardown frees them before the next realm exists.
++2. **Dispose notification** (vm pools, and managed forks at large teardowns). At a teardown with the worker's used heap at least 256 MB and 32 MB over the live heap, native-core's `v8DisposeContext` calls `Isolate::ContextDisposedNotification` with the finished realm's context entered, as Blink does for a main frame. V8 empties the context's retained-maps list, resets the old-generation limit and wakes its memory reducer, so the next mark-compact comes soon and finds the realm dead. A notification per file instead cost 4x on a 400 MB live heap.
+ 3. **Heap cap** (the fallback). Where `v8DisposeContext` can't reach V8's API it returns false (or the binding lacks it). At the same teardowns the cap then starts V8's regular incremental marking once the used heap is 1.25x the live heap, at most once per major GC. The marking comes from `v8StartMarking`: an external-memory report past V8's soft limit, taken back at once, through public N-API, so it works everywhere.
+ 4. **Small-heap marking** (vm pools, and managed forks without `v8CollectGarbage`). Below 256 MB, once the used heap is 48 MB over the live heap, a worker starts the same marking, where V8 would otherwise wait 8-10 files per worker.
+ 5. **Early marking.** A worker's peak comes inside its heavy files (10-24 s each on base-ui-solid), where teardown hints act too late. From the worker's first realm on, a GC observer starts the marking once the used heap is 1.5x the live heap and above 128 MB, at most once per major GC. Managed forks leave this hint out ([Effect of the hints](#effect-of-the-hints)).
+@@ -203,6 +203,8 @@ Managed forks also collect at large teardowns, where the dispose notification an
+ - Backing off alone was faster with peak RSS within noise: on Element Web wall fell 4.0% [-5.9, -3.3] and CPU 4.9% [-6.7, -4.2] at 12 workers (RSS +0.1% [-6.9, +3.2], forks and warnings unchanged) and wall 1.5% [-3.1, -0.5] and CPU 3.9% [-5.9, -2.6] at 4 workers (RSS -6.2% [-22.4, +9.3]), but forks rose from 13.5 to 16 and warnings from 27.5 to 36.5 at 4 workers, since fewer small-heap collections let finished realms survive 3 files and 2 major GCs. On React Query at 4 workers, where every collection frees no realm, calls fell from 5 to 4 a run, wall by 2.7% [-3.7, -0.1] and CPU by 2.3% [-4.0, -0.8]. Umbraco.UI, VueUse, Preact and Directus were within noise.
+ - Together they stayed within noise of `6e686c658` on wall and CPU while retaining fewer realms. Element Web at 12 workers: RSS -1.7% [-3.3, +5.3], wall +0.5% [-5.0, +0.6], CPU +0.8% [-5.4, +1.2], forks 15.5 to 14, warnings 37.5 to 24.5; at 4 workers: RSS -2.8% [-25.6, +27.0], wall -0.8% [-2.0, +0.8], CPU +1.2% [-0.3, +3.1], forks 13.5 to 9, warnings 27.5 to 16. Directus at 4 workers: RSS -5.3% [-6.6, +3.1], wall +0.8% [-0.5, +1.4], CPU +0.1% [-1.8, +2.0]; at 12 workers all within noise. Of the regression suites at 12 and 4 workers, Umbraco.UI, VueUse browser and Preact stayed within noise (RSS +1.4% to -1.7%, wall -0.3% to +1.7%, CPU -0.9% to +1.2%); React Query at 4 workers had wall -3.8% [-4.4, -1.0] and CPU -3.5% [-3.9, -0.8].
+ 
++On Linux the large-heap collection cost time without saving memory, so managed forks no longer collect at teardowns with 256 MB or more of used heap; the back-off stays. On a 4-CPU container (Intel Xeon 2.1 GHz, 15 GiB, Node 26.15.0, release binding), Element Web at 4 workers, 5 randomized rounds after a warmup, test outcomes matched: against `11178ec` and an A/A copy of it, leaving large teardowns to the dispose notification changed wall by -12.4% and -7.5% and CPU by -13.7% and -7.8%, faster in all 10 pairings, with peak PSS -1.4% and +0.1% (identical installs differed by up to 5%). Fork starts went from 6 to 9 a run and leak warnings from 12 to 18. A logging run of `11178ec` had 195 large-teardown collections, a median pause of 190 ms (max 434 ms, 39.7 s in all), against 23-41 ms on the M4 Max; its 159 small-teardown collections paused a median of 152 ms. React Query at 4 workers was within noise (wall -1.0% and +3.1%, 20 rounds). Data and driver: `wip/perf-2-t702` (t702).
++
+ Rejected: narrowing the margin when one of V8's own GCs frees a realm. With the back-off alone, three fruitless collections on a 2 GB live heap make the margin 4 GB, and only a collection that frees a realm narrows it again, so a fork can stop collecting while V8's own GCs still free realms. Resetting the margin on such a free cost Element Web at 4 workers about 3% wall and CPU against `86e5f474` (4 blocks). Undoing one doubling per free cost +2.5% wall [+0.6, +6.1] and +2.6% CPU [+0.7, +6.5] against `cb87878` (6 blocks; the A/A run of the same build was +1.1% and +1.3%, all 12 of its runs slower than their block's base). Each cut fork starts from 8.5 to about 7 and leak warnings from about 21 to 15, with peak PSS within noise. React Query at 4 workers, which frees no realm, was within noise (wall -1.0% [-2.7, +2.6], 20 blocks). Measured on Linux (4 cores, Node 22.23.5, release binding, randomized paired blocks); the pool's memory thresholds still retire a fork whose heap grows. Also rejected: judging a collection by a `FinalizationRegistry` on the finished realms, which ignores vm contexts a test makes. Its callbacks run after the GC, in no fixed order with the GC observer's entries, so the verdict waited for the next teardown and also counted realms V8's own GCs freed in between, such as the one the collection couldn't free because it was the teardown's argument: the rejected reset again.
+ 
+ Early marking stays out because on Directus its GC observer kept starting markings inside the ~115k-test translation file: that worker's major GCs went from 4 to 7, committed heap from 1.36 to 2.21 GB, and tree RSS rose. Those runs took 16-20% more wall and CPU at 4 workers. Without it, Directus wall stays within 1% at 4 and 12 workers; an earlier build of this variant on the efficiency cores took 8% more wall there (wide interval). The hints were also measured on Linux before `realmPool()` existed; managed forks on Linux weren't measured.
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 6d8e22b..9580663 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -9,12 +9,10 @@
+ //
+ // 1. Teardown collection (managed forks): at a teardown, once the used heap is a margin over
+ //    the live heap, a synchronous, footprint-reducing full GC (v8CollectGarbage, public
+-//    N-API). The margin is 64 MB or a quarter of the live heap, whichever is larger; a
+-//    collection that frees no realm (the context count doesn't drop) doubles it, up to three
+-//    times in a row, and one that frees a realm resets it; a report that may only have started
+-//    marking counts as neither. The heap's growth is taken as
+-//    garbage, and the pause grows with the heap, so the larger of the two margins keeps the
+-//    collection from running too often on a large heap. In a managed fork the incremental
++//    N-API), below 256 MB of used heap; larger teardowns get the dispose notification (2). The
++//    margin is 64 MB; a collection that frees no realm (the context count doesn't drop)
++//    doubles it, up to three times in a row, and one that frees a realm resets it; a report
++//    that may only have started marking counts as neither. In a managed fork the incremental
+ //    marking's steps run across the next file's setup and free almost none of the finished
+ //    realms; a full GC at the teardown frees them before the next realm exists.
+ // 2. Dispose notification: at a large teardown, ContextDisposedNotification with the finished
+@@ -88,17 +86,14 @@ export const markMarginBytes = 48 * MB;
+  * and `external_memory_hard_limit`, src/heap/heap.cc). Measurement (6e686c6): at 12 and 4
+  * workers, peak tree RSS fell 14.9%/17.7% and 29.9%/33.8% on Umbraco.UI/VueUse, for +3.0%/-0.1%
+  * and +1.7%/+0.7% wall; 48 MB ran up to 18 times a run and 80 or 96 MB gave up part of the saving.
+- * Large heaps collect too, by a quarter of the live heap when that is more than 64 MB (Element
+- * Web: a 2.4 GB live heap paused 282 ms at 64 MB), and a collection that frees no realm doubles
+- * the margin (React Query: graceful-fs chains keep every realm alive). Measurement: Element Web
+- * at 12 workers vs 6e686c6, peak RSS -1.7% [-3.3, +5.3], wall +0.5% [-5.0, +0.6], CPU +0.8%
+- * [-5.4, +1.2]; at 4 workers, RSS -2.8% [-25.6, +27.0], wall -0.8% [-2.0, +0.8], CPU +1.2%
+- * [-0.3, +3.1]: every interval includes zero. Details: docs/design/realm-mode.md, "Effect of
+- * the hints".
++ * A collection that frees no realm doubles the margin (React Query: graceful-fs chains keep
++ * every realm alive). Teardowns with 256 MB or more of used heap don't collect: on Linux (4
++ * CPUs, Node 26.15.0, Element Web at 4 workers) each such collection paused its worker a median
++ * of 190 ms (195 a run, 39.7 s in all), and collecting there cost +8.1-14.2% wall and +8.5-15.9%
++ * CPU against the dispose notification, with peak PSS within noise (t702, wip/perf-2-t702).
++ * Details: docs/design/realm-mode.md, "Effect of the hints".
+  */
+ export const collectMarginBytes = 64 * MB;
+-/** ... or this fraction of the live heap over it, if more. */
+-export const collectLiveFraction = 0.25;
+ /** A collection that frees no realm doubles that margin, up to this many times in a row. */
+ export const collectBackoffLimit = 3;
+ /** The early marking: once the used heap is this times the live heap ... */
+@@ -243,7 +238,7 @@ export class RealmGc {
+     const heap = this.host.heap();
+     const used = heap.used_heap_size;
+     const collect = this.earlyMarking ? undefined : this.binding()?.v8CollectGarbage;
+-    if (collect) {
++    if (collect && used < releaseHeapBytes) {
+       this.collect(collect, heap);
+       return;
+     }
+@@ -283,8 +278,8 @@ export class RealmGc {
+     if (!notified) this.cap(binding, heap);
+   }
+ 
+-  // A managed fork's teardown, at any heap size: one synchronous full GC once the used heap is
+-  // a margin over the live heap.
++  // A managed fork's small-heap teardown: one synchronous full GC once the used heap is a margin
++  // over the live heap.
+   private collect(collect: (megabytes: number) => void, heap: RealmGcHeap): void {
+     const used = heap.used_heap_size;
+     this.watchTeardowns();
+@@ -295,7 +290,7 @@ export class RealmGc {
+       return;
+     }
+     const live = Math.max(this.releaseLive, this.markPending);
+-    const margin = Math.max(collectMarginBytes, live * collectLiveFraction) * 2 ** this.fruitless;
++    const margin = collectMarginBytes * 2 ** this.fruitless;
+     if (used < live + margin) return;
+     // The report passes V8's hard limit on purpose, so canReport doesn't apply.
+     collect(Math.ceil(heap.heap_size_limit / (2 * MB)) + collectReportSlackMegabytes);
