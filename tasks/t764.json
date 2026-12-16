@@ -1,0 +1,19 @@
+{
+  "id": "t764",
+  "title": "realm-gc: set markStarted on the first large teardown (t744 F1)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src/node/realm-gc.ts",
+    "packages/vitest/test/"
+  ],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t764.json and decisions.md (2026-12-16 entries \"Trilium migration report\" and \"Trilium findings queued\"). The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t764; hand off when context grows well past 250k tokens. Write results/t764-a1.json when done.\n\nSource: t744's review of t740 (results/t744-a1.json, F1), quoted exactly:\n\nF1 (should-fix): First large teardown leaves markStarted unset, so the next small teardown skips its collection\nFirst large teardown leaves markStarted unset, so the next small teardown skips its collection\n\nThe fix is in release() at realm-gc.ts:258. F2 (two fruitless collections end small-heap collection) is deferred: do not touch it (decisions.md).\n\nNeeds a regression test (the fake-host repro from F1: first teardown 1.3 GB, major GC to 100 MB, teardown at 180 MB must collect; extend the test at realm-gc.test.ts:239) and the realm-gc tests on Node 22, 24 and 26. No timing run (cheap, no timing expected).\n\nStanding rules (quoted from board.json brief_rules / standing_instructions): \"Commit subjects follow main's Conventional Commit style (check git log)\" (fix(runtime):, fix(vitest):, docs:). \"For all optimizations changes need a comment with reason\": every optimization site gets a code comment with the mechanism and the measurement or commit it rests on. \"Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main.\" Chromium wins where browsers, happy-dom and jsdom disagree. Docs compare only with happy-dom/jsdom, with no day-over-day numbers. Known failures are recorded only for Chromium matches and test-project bugs.\n\nLighter recheck after a rebase (board.json fix_task_flow, the user's \"A\" 2026-12-04 ~01:25 UTC): after your full gate has passed, if a rebase onto main brings in only commits that touch none of your changed files, rerun only `cargo fmt --all -- --check`, `pnpm -w check`, `pnpm -w typecheck` and the tests of the packages you changed (plus `cargo test -p native_dom_native_core --features layout` if you changed native-core); if the rebase brings in commits touching the same files, rerun the full gate.\n\nFlow: verify F1's repro on current main first; implement; run the AGENTS.md gate; run /code-review at medium effort on your diff and fix must-fix findings; run the realm-gc tests on Node 22, 24 and 26 with the release binding (`pnpm --filter @native-dom/native-core build:native`); WPT n/a (no spec-visible behavior); then land on main per AGENTS.md (rebase, push; Dunqing as author and committer). Report counts with the commit measured.\n\n",
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
