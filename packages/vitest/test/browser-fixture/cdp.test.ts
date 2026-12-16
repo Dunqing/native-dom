@@ -116,6 +116,27 @@ test("touch-action: none keeps the pointer; a cancelled touchstart stops the tap
   ]);
 });
 
+// Chromium 158 (Playwright's tap) keeps the selection a control's focus handler sets, and
+// otherwise puts the caret at the tap: the end of the value here.
+test("a tap keeps the selection the control's focus handlers set", async () => {
+  document.body.innerHTML = `<button id=b>B</button>
+    <input id=i value="hello world" style="position:absolute;left:50px;top:50px;width:200px">`;
+  const input = document.getElementById("i") as HTMLInputElement;
+  const results: unknown[] = [];
+  for (const select of [true, false]) {
+    input.onfocus = select ? () => input.select() : null;
+    input.setSelectionRange(0, 11);
+    document.getElementById("b")!.focus();
+    await touch("touchStart", [{ x: 150, y: 60 }]);
+    await touch("touchEnd", []);
+    results.push([document.activeElement!.id, input.selectionStart, input.selectionEnd]);
+  }
+  expect(results).toEqual([
+    ["i", 0, 11],
+    ["i", 11, 11]
+  ]);
+});
+
 test("CDP mouse input is trusted and clicks the common ancestor", async () => {
   document.body.innerHTML = markup;
   const log = record((e) => `${e.button}/${e.buttons} ${e.detail} ${e.isTrusted}`);

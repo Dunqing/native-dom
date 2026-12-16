@@ -584,9 +584,10 @@ export function userInputHook(
 const pressFocusable = (el: Element) =>
   !(el as any).disabled && (el.matches(FOCUSABLE) || (el as any).shadowRoot?.delegatesFocus);
 
-export function focusForPress(target: Element) {
+/** Returns whether the focus's handlers set the focused text control's selection. */
+export function focusForPress(target: Element): boolean {
   const focus = ancestors(target).find(pressFocusable) ?? null;
-  userInputHook(target.ownerDocument)?.({ type: "press", focus, target });
+  return userInputHook(target.ownerDocument)?.({ type: "press", focus, target }) === true;
 }
 
 const buttonBit = (button: number) =>
@@ -625,9 +626,29 @@ const isTextControl = (target: Element) =>
   typeof (target as any).setSelectionRange === "function" &&
   typeof (target as any).value === "string";
 
-const hasFocusedSelection = (target: Element) =>
-  target.ownerDocument.activeElement === target &&
-  (target as any).selectionStart !== (target as any).selectionEnd;
+// A text control's selection as [start, end], or null outside one.
+const controlSelection = (target: Element): [number, number] | null =>
+  isTextControl(target) ? [(target as any).selectionStart, (target as any).selectionEnd] : null;
+
+// Whether a press leaves the selection alone instead of moving the caret, as Chromium 158
+// does (docs/design/editing.md). Outside a text control, a right press keeps the page's
+// selection. In one, a left or right press or a tap keeps a non-collapsed selection that the
+// focus handlers of a press into an unfocused control set (onfocus="this.select()"), and a right
+// press keeps one it lands in. native-dom's press lands at the end of the value, so that is
+// a selection reaching the end in a control focused before the press.
+function keepsPressSelection(
+  target: Element,
+  button: number,
+  wasFocused: boolean,
+  selectionSet: boolean
+): boolean {
+  const selection = controlSelection(target);
+  if (!selection) return button === 2;
+  if (button === 1 || selection[0] === selection[1]) return false;
+  if (target.ownerDocument.activeElement !== target) return false;
+  if (!wasFocused) return selectionSet;
+  return button === 2 && selection[1] === (target as any).value.length;
+}
 
 function placeCaret(target: Element, pressCount: number) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
@@ -697,16 +718,14 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const extra = { button, detail: clickCount };
   const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed) {
-    // Chromium focuses on a press of any button, before contextmenu. A right press keeps
-    // the selection it lands in (docs/design/editing.md). In a text control, where the press
-    // lands at the end of the value, a focused control's non-collapsed selection stands in
-    // for that; elsewhere a right press keeps the page's selection.
-    const keepSelection =
-      button === 2 && (!isTextControl(mouseTarget) || hasFocusedSelection(mouseTarget));
+    // Chromium focuses on a press of any button, before contextmenu.
+    const wasFocused = mouseTarget.ownerDocument.activeElement === mouseTarget;
     if (point.frame) focusForPress(point.frame);
-    focusForPress(mouseTarget);
+    const selectionSet = focusForPress(mouseTarget);
     // Only repeated left presses select a word or everything in Chromium 158.
-    if (!keepSelection) placeCaret(mouseTarget, button === 0 ? clickCount : 1);
+    if (!keepsPressSelection(mouseTarget, button, wasFocused, selectionSet)) {
+      placeCaret(mouseTarget, button === 0 ? clickCount : 1);
+    }
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {
@@ -806,8 +825,9 @@ export function tap(
     const extra = { button: 0, detail: 1 };
     const allowed = fire(target, "mousedown", init(point, extra), false);
     if (allowed) {
-      focusForPress(target);
-      placeCaret(target, 1);
+      const wasFocused = target.ownerDocument.activeElement === target;
+      const selectionSet = focusForPress(target);
+      if (!keepsPressSelection(target, 0, wasFocused, selectionSet)) placeCaret(target, 1);
     }
     buttonsDown &= ~1;
     fire(target, "mouseup", init(point, extra), false);
