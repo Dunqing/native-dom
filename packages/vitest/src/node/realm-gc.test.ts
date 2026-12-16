@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   RealmGc,
   capFactor,
+  collectFreedBytes,
   collectMarginBytes,
   earlyFactor,
   earlyFloorBytes,
@@ -309,6 +310,8 @@ describe("realm mode's GC hints", () => {
         v8CollectGarbage(megabytes: number) {
           calls.push(`collect:${megabytes}`);
           w.heap.number_of_native_contexts -= freed;
+          // Starting a marking lowers the used heap a little (up to 984 bytes measured).
+          w.heap.used_heap_size -= collectFreedBytes - 1;
           if (shrinkTo !== undefined) w.heap.total_heap_size = shrinkTo * MB;
         },
         v8MemoryPressure() {
@@ -336,8 +339,9 @@ describe("realm mode's GC hints", () => {
     }
     teardownAt(100, 800);
     expect(calls.at(-1)).toBe("pressure");
-    // A report whose committed heap shrank ran a full GC after all, which released the pool:
-    // the high-water restarts there, so no pressure follows the marking's major GC.
+    // A report whose committed heap shrank released pages: the high-water restarts there, so
+    // no pressure follows the marking's major GC. With the used heap unchanged it still counts
+    // as neither.
     shrinkTo = 700;
     teardownAt(100 + 64 + 1, 800);
     shrinkTo = undefined;
@@ -366,6 +370,48 @@ describe("realm mode's GC hints", () => {
     expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(collections);
     teardownAt(100 + 128 + 1, 636);
     expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(collections + 1);
+  });
+
+  it("backs off when full GCs past the slack free garbage but no realm", () => {
+    // A suite that keeps every realm alive and holds 300 MB of external memory: each file adds
+    // 65 MB of used heap, which a full GC frees but for 1 MB, and no context. On 11178ec this
+    // ran a full GC at every teardown, and memory pressure after the first one.
+    const calls: string[] = [];
+    let files = 0;
+    let w!: ReturnType<typeof worker>;
+    w = worker(
+      {
+        v8CollectGarbage(megabytes: number) {
+          calls.push(`collect:${megabytes}`);
+          w.heap.used_heap_size = (100 + files) * MB;
+        },
+        v8MemoryPressure() {
+          calls.push("pressure");
+          return true;
+        }
+      },
+      false
+    );
+    w.heap.external_memory = 300 * MB;
+    w.heap.used_heap_size = 100 * MB;
+    w.heap.total_heap_size = 900 * MB;
+    w.gc.teardown(realmGlobal); // the baseline, with a 900 MB committed high-water
+    // The committed heap stays 100 MB under the high-water: the full GCs leave it as it is.
+    w.heap.total_heap_size = 800 * MB;
+    const steps = 100;
+    for (let i = 0; i < steps; i++) {
+      files++;
+      w.heap.number_of_native_contexts++;
+      w.heap.used_heap_size += collectMarginBytes + MB;
+      const before = calls.length;
+      w.gc.teardown(realmGlobal);
+      if (calls.length !== before) w.collect(true);
+    }
+    // The margin doubles to 128, 256 and 512 MB: collections after files 1, 3 and 7, then
+    // every eighth file, 14 in all, against 100 before.
+    expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(14);
+    // Each GC restarted the high-water at the committed heap it left, so no memory pressure.
+    expect(calls).not.toContain("pressure");
   });
 
   it("restarts the pool high-water from the heap a managed fork's collection left", () => {
