@@ -1,0 +1,29 @@
+{
+ "task": "t733",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "reviewed": ["d668b0a (t732)"],
+ "gate": "Full AGENTS.md gate passed on main 0de62cf (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack), exit 0. Review only: nothing landed, no timing (the fix claims no speed-up).",
+ "summary": [
+  "Finding 1 (no back-off) reproduced on real V8 and fixed. Harness: RealmGc(host, false) with native-core's binding (debug .node), 300 MB of Buffers held, every vm context kept alive, 65 MB of old-generation garbage per file, 100 files. Collections pre-fix (realm-gc.ts of 1741019, = f449ec8's) vs d668b0a: Node 24.22.3 31-33 vs 2-3, Node 26.15.0 41-47 vs 2-3. Total major GCs: Node 24 75-80 vs 66-90, Node 26 91-103 vs 75-79; with 40 MB files, Node 24 68-69 vs 44-50 over three repeats (one earlier pair read 16 vs 48 and did not repeat). Node 22.23.5 does not count Buffers as external_memory (300 MB of Buffers report 7 MB), so the bug cannot occur there through Buffers.",
+  "Finding 2 (second v8MemoryPressure) checked: in the same runs, no v8MemoryPressure call came right after a collection whose only major GC was its own (0 in every run, pre and post). The pre-fix runs also never showed it, because a collection at nearly every teardown set markRequested before releasePool. The fix restarts committedHigh on every full GC (code read), and the mock test asserts no pressure. The fix's pressure calls (11-30 per 100 files) follow V8's own major GCs, which is the pool release as designed.",
+  "The new regression test 'backs off when full GCs past the slack free garbage but no realm' fails on the pre-fix realm-gc.ts (1 failed, 19 passed) and passes on d668b0a.",
+  "A marking-only report still counts as neither: the 'counts ... as neither' test lowers the used heap by collectFreedBytes - 1 per report. Measured here: 240 v8StartMarking(128) starts with 300 MB external and 1-14 MB of young-generation garbage (Node 24.22.3, 26.15.0; 66 majors per 60 starts, so markings started) lowered the used heap by at most 0 bytes, so no scavenge ran at the start.",
+  "The realm-gc.test.ts loop on the release binding (19 MB) passed 50/50 on each of Node 22.23.5, 24.22.3 and 26.15.0.",
+  "The optimization comments state mechanism and measurement: collectFreedBytes JSDoc (984 bytes, 475 KB, t732) and collect() (V8 14.6 HandleExternalMemoryInterrupt, t704). Deslop: no filler, hedges or intensifiers in the added lines.",
+  "/code-review medium on d668b0a: 2 findings. One was not reproduced (below, rejected). The other is reasoned only (fix list, nit)."
+ ],
+ "findings": [
+  "Nit (unverified, not reproduced), packages/vitest/src/node/realm-gc.ts collect() ~:323. A report that lands while an earlier 'neither' report's marking is still pending (markRequested) and finalizes that marking lowers the used heap by MBs. It then counts as a full GC: the margin doubles and committedHigh restarts. If the finalized cycle doesn't reduce the footprint, a pool release (>= 64 MB) is lost. Suggested fix: count a used-heap drop as a full GC only when !this.markRequested. Reaching this needs realms kept alive and external memory up by more than ~256 MB since the last mark-compact. Instrumented runs (Node 24, 0/20/60 MB of Buffers added per file) showed no 'neither' verdict at all, so it was not reached. V8's behavior under the hard limit with a marking running was not checked in source.",
+  "Nit, realm-gc.ts collectFreedBytes JSDoc: lists per-version counts for Node 22 and 26 (155/200, 128/200) but not Node 24 (21/200 per t732's result); add it or drop the per-version counts.",
+  "Nit, realm-gc.ts collect() else branch: 'Only a marking started.' is stated as fact, but t732's own known gap (an all-live full GC freeing under 64 KB) lands here too; e.g. 'No full GC showed in the report:'.",
+  "Rejected (code-review finding): 'a scavenge or a finishing sweep at the marking start lowers the used heap past 64 KB'. 0 of 240 starts with up to 14 MB of young garbage lowered it at all (above)."
+ ],
+ "gotchas": [
+  "Node 22 does not count ArrayBuffer/Buffer memory in getHeapStatistics().external_memory (300 MB of Buffers -> 7 MB); Node 24/26 do (-> 601 MB for 300 MB of Buffers plus a 300 MB ArrayBuffer). Repros of external-memory paths need Node 24+, or native-core's report.",
+  "A real-V8 repro must keep the Buffers reachable from globalThis: a module-scope const in a top-level-await module that isn't used later was collected (external dropped to 7 MB).",
+  "pnpm -w check leaves a debug binding at once; copy the .node aside to run experiments in parallel with the gate. Scripts: run.mjs, start.mjs in this session's scratchpad (not pushed)."
+ ],
+ "wip_branch": null
+}
