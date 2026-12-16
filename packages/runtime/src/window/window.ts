@@ -1565,7 +1565,9 @@ export class Window extends EventTarget {
    * lazy here: a frame that changed no style skips the check, and one that did lays the
    * page out to compare its hit-test geometry, as Chromium's frame lays it out. That is one
    * layout and one pass over the boxes per such frame, and only while browser mode's mouse
-   * rests over the page.
+   * rests over the page: on 2,000 elements a frame after a width change took 1.12 ms without
+   * the mouse and 1.22 ms with it (layout, fingerprint and hit test), after a color change
+   * 1.13 and 1.17 ms (medians of 5 interleaved runs, release binding, t718).
    */
   #noteStationaryPointerLayout(): void {
     const document = this.document;
