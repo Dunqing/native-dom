@@ -78,7 +78,9 @@ export const markMarginBytes = 48 * MB;
  * and +1.7%/+0.7% wall; 48 MB ran up to 18 times a run and 80 or 96 MB gave up part of the saving.
  * Details: docs/design/realm-mode.md, "Effect of the hints".
  */
-export const collectMarginBytes = 64 * MB;
+// t694 prototype (research only): T694_COLLECT_MB overrides the margin, to map peak PSS against
+// CPU on TanStack Query and Radix UI, whose workers run few files (results/t694-research.md).
+export const collectMarginBytes = (Number(process.env.T694_COLLECT_MB) || 64) * MB;
 /** The early marking: once the used heap is this times the live heap ... */
 export const earlyFactor = 1.5;
 /** ... and above this. */
