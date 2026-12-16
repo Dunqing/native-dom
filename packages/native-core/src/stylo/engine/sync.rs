@@ -455,6 +455,9 @@ impl StyleEngine {
             affects_descendants = changed
                 .iter()
                 .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
+            if changed.iter().any(|n| &*n.0 == "contenteditable") {
+                self.shared.layout_changes.borrow_mut().note_subtree(id);
+            }
             // An `<input type=tel>` is ltr whatever its ancestors' direction.
             let is_input =
                 element.namespace == ElementNamespace::Html && &*element.local_name == "input";

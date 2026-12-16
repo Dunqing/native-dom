@@ -686,6 +686,158 @@ fn incremental_layout_matches_a_full_one_across_mutations() {
     });
 }
 
+/// The build moves the boxes of unchanged subtrees from the previous tree. Each step
+/// changes something the build reads; debug builds compare the box tree and its layout
+/// with a full build's after each one.
+#[test]
+fn moved_box_runs_match_a_full_build() {
+    let items: String = (0..20)
+        .map(|i| format!("<div class=item id=i{i}>item <b>{i}</b></div>"))
+        .collect();
+    let html = format!(
+        "<div id=list>{items}</div>\
+         <p id=para>Some <span id=s>inline <b>bold</b> text</span> and \
+         <span id=ib style='display:inline-block; width:30px; height:5px'>x</span> more.</p>\
+         <div id=mixed>text before<div id=blk>block</div>text after</div>\
+         <div id=host><span id=light slot=a>light</span><span id=other>other</span></div>\
+         <div id=pseudo class=p>pseudo</div>\
+         <div id=edit><div id=inner contenteditable></div></div>\
+         <div id=abspar style='position:relative'><div id=wrap><div id=abs \
+         style='position:absolute; top:0; width:5px; height:5px'></div>wrapped</div></div>\
+         <div id=floats><div style='float:left; width:20px; height:20px'></div><div id=beside>beside</div></div>\
+         <div id=tail>tail</div>"
+    );
+    let mut doc = layout(
+        &html,
+        "body { margin: 0 } .p::before { content: 'x' } .q::before { content: 'longer'; display: block }",
+    );
+    // A shadow tree with two slots.
+    let host = doc.id("host");
+    let root = doc.store.create_document_fragment();
+    doc.store.attach_shadow_root(host, root).unwrap();
+    let wrapper = doc.store.create_element("div");
+    doc.store
+        .set_attribute(wrapper, "style", "display: flex")
+        .unwrap();
+    doc.store.append_child(root, wrapper).unwrap();
+    let named = doc.store.create_element("slot");
+    doc.store.set_attribute(named, "name", "a").unwrap();
+    doc.store.append_child(wrapper, named).unwrap();
+    let default_slot = doc.store.create_element("slot");
+    doc.store.append_child(wrapper, default_slot).unwrap();
+    let mut version = 1.0;
+    let mut step = |doc: &mut Doc, what: &str, f: &dyn Fn(&mut Doc)| {
+        f(doc);
+        version += 1.0;
+        let moved = doc.layout.stats.moved_boxes;
+        doc.relayout(version);
+        assert!(
+            doc.layout.stats.moved_boxes > moved,
+            "{what}: unchanged subtrees move"
+        );
+    };
+    step(&mut doc, "attaching a shadow root", &|_| {});
+    let i3 = doc.id("i3");
+    step(&mut doc, "a style change", &|d| {
+        d.store.set_attribute(i3, "style", "height: 30px").unwrap();
+    });
+    // After one item's change, everything but its subtree and ancestors moves.
+    let moved = doc.layout.stats.moved_boxes;
+    let built = doc.layout.boxes.len() as u64;
+    step(&mut doc, "another style change", &|d| {
+        d.store.set_attribute(i3, "style", "height: 31px").unwrap();
+    });
+    assert!(doc.layout.stats.moved_boxes - moved > built - 10);
+    assert_eq!(doc.rect("i3").3, 31.0);
+    let list = doc.id("list");
+    let i0 = doc.id("i0");
+    step(&mut doc, "an insertion before every item", &|d| {
+        let e = d.store.create_element("div");
+        d.store.set_attribute(e, "style", "height: 3px").unwrap();
+        d.store.insert_before(list, e, Some(i0)).unwrap();
+    });
+    let i5 = doc.id("i5");
+    step(&mut doc, "a removal", &|d| {
+        d.store.remove_child(list, i5).unwrap();
+    });
+    step(&mut doc, "moving an element", &|d| {
+        d.store.append_child(list, i0).unwrap();
+    });
+    let i7 = doc.id("i7");
+    for display in ["none", "inline", "contents", "flex", ""] {
+        step(&mut doc, display, &|d| {
+            d.store
+                .set_attribute(i7, "style", &format!("display: {display}"))
+                .unwrap();
+        });
+    }
+    // Anonymous boxes: the block among text makes two, which go when it turns inline.
+    let blk = doc.id("blk");
+    for display in ["inline", "inline-block", "block"] {
+        step(&mut doc, "an inline/block switch", &|d| {
+            d.store
+                .set_attribute(blk, "style", &format!("display: {display}"))
+                .unwrap();
+        });
+    }
+    let s = doc.id("s");
+    for display in ["block", "inline"] {
+        step(&mut doc, "block-in-inline", &|d| {
+            d.store
+                .set_attribute(s, "style", &format!("display: {display}"))
+                .unwrap();
+        });
+    }
+    let pseudo = doc.id("pseudo");
+    step(&mut doc, "a pseudo-element's style", &|d| {
+        d.store.set_attribute(pseudo, "class", "p q").unwrap();
+    });
+    let para = doc.id("para");
+    let text = doc.store.node(para).unwrap().first_child.unwrap();
+    step(&mut doc, "a text change", &|d| {
+        d.store
+            .set_node_value(text, "Some much longer words that wrap ")
+            .unwrap();
+    });
+    let light = doc.id("light");
+    step(&mut doc, "a slot reassignment", &|d| {
+        d.store.set_attribute(light, "slot", "b").unwrap();
+    });
+    step(&mut doc, "a slotted insertion", &|d| {
+        let e = d.store.create_element("span");
+        d.store.set_attribute(e, "slot", "a").unwrap();
+        d.store.append_child(host, e).unwrap();
+    });
+    step(&mut doc, "a shadow tree change", &|d| {
+        let e = d.store.create_element("b");
+        d.store.insert_before(wrapper, e, Some(named)).unwrap();
+    });
+    let other = doc.id("other");
+    let other_text = doc.store.node(other).unwrap().first_child.unwrap();
+    step(&mut doc, "slotted text", &|d| {
+        d.store.set_node_value(other_text, "other, longer").unwrap();
+    });
+    // An editing host reads its parent's editability, which no style here tests.
+    let edit = doc.id("edit");
+    step(&mut doc, "an ancestor's contenteditable", &|d| {
+        d.store.set_attribute(edit, "contenteditable", "").unwrap();
+    });
+    // The absolute box's containing block is outside the moved run of #wrap, whose
+    // cached layout names the box as an out-of-flow candidate.
+    let abspar = doc.id("abspar");
+    let wrap = doc.id("wrap");
+    step(&mut doc, "a sibling before a run with an out-of-flow box", &|d| {
+        let e = d.store.create_element("div");
+        d.store.set_attribute(e, "style", "height: 4px").unwrap();
+        d.store.insert_before(abspar, e, Some(wrap)).unwrap();
+    });
+    assert_eq!(doc.rect("abs").1, doc.rect("abspar").1);
+    let beside = doc.id("beside");
+    step(&mut doc, "a float's neighbour", &|d| {
+        d.store.set_attribute(beside, "style", "height: 9px").unwrap();
+    });
+}
+
 #[test]
 fn layout_generation_stays_while_no_box_changes() {
     // No floats, so boxes outside the changed one's path are reused.

@@ -16,6 +16,7 @@ mod effects;
 mod engine;
 pub(crate) mod forms;
 mod hints;
+mod layout_changes;
 mod media;
 mod profile;
 mod serialize;
@@ -34,6 +35,7 @@ pub use css_animations::{CssAnimationControl, CssAnimationState};
 
 pub use effects::ActiveEffect;
 pub use engine::StyleEngine;
+pub use layout_changes::LayoutChanges;
 #[cfg(test)]
 pub use media::set_prefers_reduced_motion;
 pub use media::{

@@ -69,6 +69,22 @@ impl ExactCache {
         (self.measurements.len(), self.measurements.capacity())
     }
 
+    /// Renumbers the boxes the stored outputs name as out-of-flow candidates, which bubble
+    /// up from the box's subtree: `map` gives each one's index in the new box tree.
+    pub(crate) fn renumber_candidates(&mut self, map: impl Fn(u32) -> u32) {
+        let outputs = self
+            .layout
+            .iter_mut()
+            .chain(self.measurements.iter_mut())
+            .map(|(_, output)| output);
+        for output in outputs {
+            for candidate in output.oof_candidates.as_mut_slice() {
+                let index = map(u64::from(candidate.node) as u32);
+                candidate.node = taffy::NodeId::from(index as usize);
+            }
+        }
+    }
+
     pub(crate) fn clear(&mut self) {
         self.layout = None;
         self.measurements.clear();

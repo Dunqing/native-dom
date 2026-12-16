@@ -278,6 +278,7 @@ impl StyleEngine {
                 counted_parents: Default::default(),
                 shadow_children_counted: std::cell::Cell::new(false),
                 has_nth_of: std::cell::Cell::new(false),
+                layout_changes: Default::default(),
             }),
             stylist,
             url,
@@ -605,6 +606,25 @@ impl StyleEngine {
             self.epoch = None;
         }
         let full = overflowed || self.epoch != Some(store.style_log.epoch);
+        // Layout reads child lists, text, attributes and control state besides styles.
+        // State changes (focus, hover, the top layer) reach it only through styles,
+        // which the traversal records.
+        {
+            let mut layout = self.shared.layout_changes.borrow_mut();
+            if full {
+                layout.note_all();
+            } else {
+                for change in &changes {
+                    match *change {
+                        StyleChange::State(_) => {}
+                        StyleChange::Attributes(id)
+                        | StyleChange::FormState(id)
+                        | StyleChange::Control(id)
+                        | StyleChange::Children(id) => layout.note(id),
+                    }
+                }
+            }
+        }
         if !full
             && changes.is_empty()
             && !self.cascade_dirty
@@ -648,6 +668,14 @@ impl StyleEngine {
         } else {
             Vec::new()
         };
+        // A slot's assigned nodes are its children in the flat tree, which layout builds
+        // from. Its restyle below can keep its style pointer.
+        {
+            let mut layout = self.shared.layout_changes.borrow_mut();
+            for &node in &slots_moved {
+                layout.note(node);
+            }
+        }
         // The lookups shared by form states are made afresh for this flush's store.
         self.form_cache = forms::FormCache::default();
         let mut form_changed = false;
@@ -891,6 +919,7 @@ impl StyleEngine {
                         != 0,
                     context,
                     stamp: self.flush_count.wrapping_mul(2).wrapping_add(pass),
+                    notes_layout: true,
                 };
                 style::driver::traverse_dom(&traversal, token, None);
             }

@@ -86,6 +86,10 @@ pub(crate) struct LBox {
     /// positioned in is fixed), so it stays put when the document scrolls. Set when boxes
     /// are placed; spans read their inline formatting context root's.
     pub fixed: bool,
+    /// Whether this is an element's principal box, which the build adds with its
+    /// subtree's boxes as one run. The next build moves the run when nothing in the
+    /// element's flat subtree changed ([`build`]).
+    pub principal: bool,
 }
 
 /// The fields of an [`LBox`] that few boxes use, behind one pointer: a box without them
@@ -182,6 +186,7 @@ impl LBox {
             fieldset: false,
             rendered_legend: false,
             fixed: false,
+            principal: false,
         }
     }
 }
@@ -270,6 +275,21 @@ pub struct LayoutEngine {
     generation: u64,
     /// Whether to check each incremental layout against a full one (see [`reuse`]).
     verify: bool,
+    /// Whether this engine takes the style engine's record of changes (all but the one
+    /// [`LayoutEngine::verify_full`] builds from scratch).
+    takes_changes: bool,
+    /// The changes the style flushes recorded since the last layout.
+    changes: crate::stylo::LayoutChanges,
+    /// Per node slot, the layout `epoch` at which the node or a node in its flat subtree
+    /// last changed: the build keeps the boxes of elements not marked in this one.
+    changed: Vec<u32>,
+    epoch: u32,
+    /// Which boxes of the current tree lay out in a block formatting context with floats
+    /// ([`reuse::float_hazard`]), kept for the next layout's comparison.
+    float_hazard: Vec<bool>,
+    /// Per box of the previous tree, one past the last box of its subtree (a buffer kept
+    /// between layouts).
+    run_ends: Vec<u32>,
     pub stats: LayoutStats,
 }
 
@@ -281,6 +301,8 @@ pub struct LayoutStats {
     /// Boxes that kept their previous layout and Taffy cache, and all boxes built.
     pub reused_boxes: u64,
     pub built_boxes: u64,
+    /// Boxes the build moved from the previous tree instead of building them.
+    pub moved_boxes: u64,
 }
 
 impl Default for LayoutEngine {
@@ -319,6 +341,12 @@ impl LayoutEngine {
             generation: 0,
             verify: cfg!(debug_assertions)
                 || std::env::var_os("NATIVE_DOM_LAYOUT_VERIFY").is_some_and(|v| v != "0"),
+            takes_changes: true,
+            changes: Default::default(),
+            changed: Vec::new(),
+            epoch: 0,
+            float_hazard: Vec::new(),
+            run_ends: Vec::new(),
             stats: LayoutStats::default(),
         }
     }
@@ -345,6 +373,11 @@ impl LayoutEngine {
             layout_version: store.layout_version(),
             viewport,
         };
+        // Taken whether or not the key changed: with the same key, nothing layout reads
+        // changed, so the record holds nothing to build again.
+        if self.takes_changes {
+            styles.take_layout_changes(&mut self.changes);
+        }
         if self.key == Some(key) {
             if self.origins_dirty {
                 self.compute_origins();
@@ -361,16 +394,48 @@ impl LayoutEngine {
         self.body = Some(store.body());
         // The new tree is usually about as large as the old one.
         let (box_count, slot_count) = (self.boxes.len(), self.node_box.len());
-        let mut old_boxes = std::mem::replace(&mut self.boxes, Vec::with_capacity(box_count));
-        let old_node_box = std::mem::replace(&mut self.node_box, Vec::with_capacity(slot_count));
-        build::build(self, store, styles);
         // The viewport is the root's available space; a new one lays everything out again.
+        // Without a complete record of changes, everything is built again.
+        let moves = same_viewport && self.takes_changes && !self.changes.all;
+        let mut run_ends = std::mem::take(&mut self.run_ends);
+        if moves {
+            self.mark_changes(store, styles);
+            run_ends.clear();
+            run_ends.extend((1..=self.boxes.len()).map(|i| i as u32));
+            // Every box of a subtree has its parent in the subtree (an inline box's is its
+            // formatting context root), and parents come first.
+            for i in (1..self.boxes.len()).rev() {
+                let parent = self.boxes[i].parent as usize;
+                run_ends[parent] = run_ends[parent].max(run_ends[i]);
+            }
+        }
+        let old_boxes = std::mem::replace(&mut self.boxes, Vec::with_capacity(box_count));
+        let old_node_box = std::mem::replace(&mut self.node_box, Vec::with_capacity(slot_count));
+        // In place: `Option<LBox>` is the size of `LBox`, so this reuses the allocation.
+        let mut old_boxes: Vec<Option<LBox>> = old_boxes.into_iter().map(Some).collect();
+        let moved = build::build(
+            self,
+            store,
+            styles,
+            moves.then_some((&mut old_boxes, &old_node_box[..], &run_ends[..])),
+        );
+        self.run_ends = run_ends;
+        let new_hazard = reuse::float_hazard(&self.boxes);
         let reuse = if same_viewport {
-            reuse::carry_over(&mut self.boxes, &mut old_boxes, &old_node_box)
+            reuse::carry_over(
+                &mut self.boxes,
+                &mut old_boxes,
+                &old_node_box,
+                &moved,
+                &self.float_hazard,
+                &new_hazard,
+            )
         } else {
             reuse::Reuse::default()
         };
+        self.float_hazard = new_hazard;
         drop(old_boxes);
+        self.stats.moved_boxes += moved.count as u64;
         if !reuse.root_clean {
             self.generation += 1;
         }
@@ -395,10 +460,62 @@ impl LayoutEngine {
         }
         self.compute_origins();
         self.stats.layout_ns += built.elapsed().as_nanos() as u64;
-        if self.verify && reuse.clean_boxes > 0 {
+        if self.verify && (reuse.clean_boxes > 0 || moved.count > 0) {
             self.verify_full(store, styles, &reuse.clean);
         }
         true
+    }
+
+    /// Marks the nodes the recorded changes name, with their flat-tree ancestors, in a
+    /// new epoch of `changed`: what the build must not move.
+    fn mark_changes(&mut self, store: &DocumentStore, styles: &StyleEngine) {
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            self.changed.fill(0);
+            self.epoch = 1;
+        }
+        let changes = std::mem::take(&mut self.changes);
+        for &id in &changes.nodes {
+            self.mark_ancestors(store, styles, id);
+        }
+        let mut stack = Vec::new();
+        for &id in &changes.subtrees {
+            self.mark_ancestors(store, styles, id);
+            stack.push(id);
+            while let Some(node) = stack.pop() {
+                self.mark(node);
+                styles.flat_children(store, node, &mut stack);
+            }
+        }
+        self.changes = changes;
+    }
+
+    /// Marks `id` and its flat-tree ancestors, up to the first one already marked, whose
+    /// ancestors are then marked too.
+    fn mark_ancestors(&mut self, store: &DocumentStore, styles: &StyleEngine, id: NodeId) {
+        let mut current = Some(id);
+        while let Some(node) = current {
+            if !self.mark(node) {
+                break;
+            }
+            current = styles.flat_tree_parent(store, node);
+        }
+    }
+
+    /// Marks `node` in this epoch; false when it already was.
+    fn mark(&mut self, node: NodeId) -> bool {
+        let slot = node.index();
+        if self.changed.len() <= slot {
+            self.changed.resize(slot + 1, 0);
+        }
+        let marked = self.changed[slot] == self.epoch;
+        self.changed[slot] = self.epoch;
+        !marked
+    }
+
+    /// Whether `node` or a node in its flat subtree changed since the last layout.
+    fn has_changed(&self, node: NodeId) -> bool {
+        self.changed.get(node.index()) == Some(&self.epoch)
     }
 
     /// Lays the document out again from scratch and panics where the result differs from
@@ -407,6 +524,7 @@ impl LayoutEngine {
     fn verify_full(&self, store: &DocumentStore, styles: &StyleEngine, clean: &[bool]) {
         let mut full = LayoutEngine::new();
         full.verify = false;
+        full.takes_changes = false;
         full.scroll = self.scroll.clone();
         full.viewport_scroll = self.viewport_scroll;
         let key = self.key.expect("laid out");
@@ -418,6 +536,15 @@ impl LayoutEngine {
         );
         let mut report = String::new();
         for (i, (a, b)) in self.boxes.iter().zip(&full.boxes).enumerate() {
+            if let Some(field) = reuse::box_difference(&self.boxes, &full.boxes, i) {
+                use std::fmt::Write as _;
+                let _ = writeln!(
+                    report,
+                    "the box tree's {field} at box {i} ({:?} {:?}):\n  incremental parent {} children {:?}\n  full        parent {} children {:?}",
+                    a.kind, a.node, a.parent, a.children, b.parent, b.children,
+                );
+                continue;
+            }
             let fields = [
                 ("node", a.node == b.node),
                 ("layout", a.layout == b.layout),

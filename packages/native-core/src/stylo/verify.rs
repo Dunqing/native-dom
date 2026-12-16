@@ -298,6 +298,7 @@ impl StyleEngine {
                     starting_style: false,
                     context,
                     stamp: u32::MAX,
+                    notes_layout: false,
                 };
                 style::driver::traverse_dom(&traversal, token, None);
             }
