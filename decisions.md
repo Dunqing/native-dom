@@ -1095,3 +1095,7 @@ t741's options (results/t741-a1.json, main 1904e4a, release binding): the extra 
 - C. Incremental box-tree build in native-core (reuse clean subtrees' boxes): build is ~70% of a one-element relayout, and it speeds every layout read, not only this frame. Its own task.
 The coordinator recommended A plus C. The user answered, quoted: "Keep t718's cost and queue the incremental box-tree build".
 Decision: t741 done, "A (keep), C queued", landing nothing. Queued t758 (C, effort high) and its review t759 (depends_on t758). t728-t731: t741 was their last open dependency; t721, t724, t726 had landed, but the run was at the limit (9 running), so they stay todo.
+
+## 2026-12-16 ~11:50 UTC: t719 Q1 fix (r19 pass)
+The coordinator asked: "Should I queue a small fix for Q1?" (Q1: the stale first-hit-test flag, results/t719-a1.json.) The user answered, quoted: "Yes".
+Decision: queued t760 (fix, effort medium; regression test checked against Chromium 158; rerun of t718's bits-ui tooltip singleton test and the hover tests; document.ts:3753 figure if cheap) and its review t761 (depends_on t760). t760 depends_on t753 (running; both edit packages/vitest/src/browser/input/pointer.ts). The run is at the limit (9 running), so it stays todo.
