@@ -1,7 +1,7 @@
 # Set up or migrate to native-dom
 
 - [Set up a new project](#set-up-a-new-project) and verify it with one test.
-- [Migrate an existing suite](#migrate-an-existing-suite): two full runs, before and after, plus reruns of the files that fail.
+- [Migrate an existing suite](#migrate-an-existing-suite): full runs before and after, one in realm mode, and reruns of the files that fail.
 
 Check `node --version` and the [platform requirements](getting-started.md#requirements). Use the project's package manager in the package that owns the tests. The examples use pnpm. With npm, use `npm install -D` and `npx`. With Yarn, use `yarn add -D` and `yarn`.
 
@@ -44,8 +44,10 @@ Run `pnpm exec vitest run dom.test.js` or `pnpm exec jest dom.test.js` and expec
 2. [Record the baseline](#record-the-baseline): one full run on the current environment.
 3. [Install and switch](#install-and-switch) the environment. Keep the pool, worker count and other settings.
 4. [Compare the runs](#compare-the-runs): one full run on native-dom, compared test by test with the baseline.
-5. [Classify each failure](#classify-each-failure) against Chromium, then [change the test](#change-the-test) or [report a gap](#report-a-native-dom-gap). Rerun only the files you changed.
-6. Run the full suite once more, compare it with the baseline and [report](#report-the-result).
+5. [Classify each failure](#classify-each-failure) by its source, found in Chromium, then [change the test](#change-the-test) or [report a gap](#report-a-native-dom-gap). Rerun only the files you changed.
+6. Run the full suite once more and compare it with the baseline.
+7. [Try realm mode](#try-realm-mode): one full run with the `nativeDom()` plugin.
+8. [Report](#report-the-result) the result.
 
 [Compare pools](#compare-vitest-worker-pools) only if the user asks about speed or memory. Never skip, loosen or stub a test to pass ([What not to do](#what-not-to-do)).
 
@@ -89,7 +91,7 @@ Browser mode records the baseline on Chromium. Check `.native-dom/before.log` fo
 - Jest: `testEnvironment: "@native-dom/jest-environment"`, with options under `testEnvironmentOptions.nativeDom`.
 - Browser mode: add `nativeDomBrowser()` from `@native-dom/vitest/browser` to the project's `plugins`. Keep Node-only files in another project.
 
-Plain `environment: "native-dom"` keeps Vitest's pool. Both plugins select [realm mode](getting-started.md#realm-mode) when the project sets none. A browser project has no Node pool, so set `pool: "forks"` for the first run.
+Plain `environment: "native-dom"` keeps Vitest's pool, so the compatibility runs use the original pool; [Try realm mode](#try-realm-mode) switches to the plugin's [realm mode](getting-started.md#realm-mode) after a clean run. A browser project has no Node pool, so set `pool: "forks"` for the first run.
 
 ### Compare the runs
 
@@ -126,7 +128,13 @@ Check configuration and layout first, and the pool and isolation for a failure t
 2. **Needs a real browser.** Pixels, exact font metrics, media playback, navigation, service workers ([list](migration.md#tests-that-need-a-real-browser)). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
 3. **native-dom gap.** native-dom differs from Chromium or throws where Chromium works. [Report it](#report-a-native-dom-gap) and keep the file on its old environment.
 
-Look up the message in [Classify a failure](migration.md#classify-a-failure), which maps 41 messages to their kind and fix. When none fits, run the test in Chromium with the second project of [Split by file name](migration.md#split-by-file-name) (`pnpm add -D @vitest/browser-playwright@5 playwright`, `pnpm exec playwright install chromium`). Failing there the same way means Chromium behavior; passing means a gap or a real-browser test. Reduce a test with Node-only APIs to its DOM calls first. Don't classify from jsdom's or happy-dom's answer.
+[Classify a failure](migration.md#classify-a-failure) maps 41 messages to their kind and fix. Before a failure or a suspected gap goes in the report, find its source:
+
+1. Reduce it to a minimal test, with Node-only APIs cut down to the DOM calls.
+2. Run that test in Chromium, with the second project of [Split by file name](migration.md#split-by-file-name) (`pnpm add -D @vitest/browser-playwright@5 playwright`, `pnpm exec playwright install chromium`) or a Playwright script. Failing there the same way means Chromium behavior; passing means a gap or a real-browser test. "Not run in Chromium" is not a classification.
+3. Name the source: the test relied on another DOM's behavior, native-dom differs from Chromium, Node or V8, Vitest or a library (such as fake-indexeddb), the project's setup, or a flaky test (rerun the file and give the failure rate, such as 5 of 41 runs).
+
+Don't classify from jsdom's or happy-dom's answer, or from reading source code: run what you read.
 
 ### Change the test
 
@@ -141,11 +149,29 @@ cr run fix1 -- pnpm exec vitest run "${vitest_args[@]}" --reporter=default --rep
 cr compare before fix1 --partial
 ```
 
+### Try realm mode
+
+Run the full suite once more as `final` and `cr compare before final`. Once it is clean, add `nativeDom()` from `@native-dom/vitest/config` to the project's `plugins`, keep `environment: "native-dom"` and set no `pool`. Run once more:
+
+```sh
+cr run realm -- pnpm exec vitest run "${vitest_args[@]}" --reporter=default --reporter=json
+cr compare final realm
+```
+
+Keep realm mode if the outcomes match. Otherwise restore the original pool, and list the differing tests and every `NATIVE_DOM_REALM_*` warning in the report for the user to decide. Realm-specific causes: [process listeners from setup files](migration.md#setup-files-that-add-process-listeners), [realms that stay alive](diagnostics.md#realms-that-stay-alive), [happy-dom or jsdom docblock files](diagnostics.md#happy-dom-or-jsdom-files-in-realmpool), [packages that `require()` an ES module](diagnostics.md#test-files-that-fail-to-load-in-realm-mode), and [process state shared across files](getting-started.md#realm-mode).
+
+Skip this step for:
+
+- Jest, which has no realm mode.
+- Browser projects: keep `pool: "forks"` and [compare pools](#compare-vitest-worker-pools) if the user asks.
+- A project that sets `pool`, `isolate` or `poolOptions` on purpose, as a comment or the commit that added it (`git log -S isolate -- vitest.config.ts`) says.
+- Node 24 before 24.22.0, whose realm workers can crash ([requirements](getting-started.md#requirements)).
+
 ### Report the result
 
-Run the full suite once more as `final` and `cr compare before final`. Report the versions, wall times (`.native-dom/*.time`), passes, failures and skips before and after, and each unresolved failure with its kind and guide section. Account for every MISSING test and unhandled error. If the suite is slower, see [where the time goes](migration.md#if-the-suite-is-slower).
+Report the versions, the pool, wall times (`.native-dom/*.time`), passes, failures and skips before and after. List each unresolved failure with its kind, its source and the evidence: the minimal test, Chromium's result, the run count. Account for every MISSING test and unhandled error. Include `NATIVE_DOM_REALM_LEAK` and `NATIVE_DOM_REALM_LEFTOVER` warnings; they don't fail tests ([realms that stay alive](diagnostics.md#realms-that-stay-alive)).
 
-`NATIVE_DOM_REALM_LEAK` and `NATIVE_DOM_REALM_LEFTOVER` warnings don't fail tests. They name a file whose realm stayed in memory or what it left on the worker ([realms that stay alive](diagnostics.md#realms-that-stay-alive)); include them in the report.
+Make a speed or memory claim only from [paired alternating runs](#compare-vitest-worker-pools); if the suite is slower, see [where the time goes](migration.md#if-the-suite-is-slower). Suggest a change to native-dom only once the source is known. Label what you couldn't check, such as a Node version that won't install, as unverified, with what you tried.
 
 ## Report a native-dom gap
 
