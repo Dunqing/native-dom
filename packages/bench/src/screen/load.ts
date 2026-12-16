@@ -11,9 +11,18 @@
 // cache key includes process.execArgv, so a bare worker would miss the cache Vitest runs
 // write and time a cold compile. One warm-up per side writes the cache; after it, sides are
 // interleaved in a rotating order every round, and medians are reported.
+//
+// Before t0 the worker imports Vitest's worker-side modules (`vitest/worker`), as a threads
+// worker has them loaded when it imports the environment. Each worker takes one major GC
+// early on, and the heap size decides which window it lands in. In a bare worker it moved
+// into setup() once the runtime grew about 100 KB (12afe3e), and setup read 3-4 ms slower
+// with no new work (t810). With Vitest loaded, every side takes it during the import, as
+// in a real worker: on Node 24, 50c5d3e vs 629917d, browser setup 6.3 vs 9.4 ms without
+// this import and 6.5 vs 6.5 ms with it (3 runs of 30 rounds each).
 import { createRequire } from "node:module";
 import { existsSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { shortCommit, splitOption } from "../cli.js";
 
@@ -47,6 +56,7 @@ const setupOptions: Record<LoadMode, unknown> = {
 const workerBody = `
 const { workerData, parentPort } = require("node:worker_threads");
 (async () => {
+  await import(workerData.vitestWorker);
   const t0 = performance.now();
   const { environment } = await import(workerData.entry);
   const t1 = performance.now();
@@ -94,6 +104,7 @@ export async function runLoadBench(
   modes: LoadMode[]
 ): Promise<Record<LoadMode, Record<string, LoadSummary>>> {
   const execArgv = vitestWorkerExecArgv();
+  const vitestWorker = pathToFileURL(createRequire(import.meta.url).resolve("vitest/worker")).href;
   const one = (side: LoadSide, mode: LoadMode) =>
     new Promise<[number, number]>((ok, fail) => {
       const env = { ...process.env };
@@ -102,7 +113,7 @@ export async function runLoadBench(
         eval: true,
         execArgv,
         env,
-        workerData: { entry: vitestEntry(side.root), options: setupOptions[mode] }
+        workerData: { entry: vitestEntry(side.root), options: setupOptions[mode], vitestWorker }
       });
       worker.once("message", (message: [number, number]) => {
         ok(message);

@@ -171,10 +171,12 @@ pnpm --filter @native-dom/bench screen:budget
 pnpm --filter @native-dom/bench bench:load   # per-file environment load alone
 ```
 
-`screen:budget` runs the screen's `import-runtime` and `env-setup` probes at `--runs=3`, and the load bench: a fresh worker thread per sample with Vitest's worker `execArgv`, timing the import of `@native-dom/vitest` plus `environment.setup()` in browser mode and in Node mode, and interleaving the baseline, the head and the baseline again as an A/A control. It fails when:
+`screen:budget` runs the screen's `import-runtime` and `env-setup` probes at `--runs=3`, and the load bench: a fresh worker thread per sample with Vitest's worker `execArgv`, timing the import of `@native-dom/vitest` plus `environment.setup()` in browser mode and in Node mode after loading `vitest/worker`, and interleaving the baseline, the head and the baseline again as an A/A control. It fails when:
 
 - per-file load, in either mode, is more than **5%** over the baseline's and further over it than the A/A control is, or
 - a bytes counter of those probes is more than **10%** over the baseline's.
+
+The worker loads `vitest/worker` first because a Vitest worker has it loaded, and the heap it adds decides when the worker's first major GC runs. Without it, that GC moved into `setup()` once the runtime grew, and the budget failed with no new setup work (see the comment in `packages/bench/src/screen/load.ts`).
 
 To move the baseline, change `benchmarks/setup-budget.json` in a commit of its own whose message gives the reason and the load bench numbers of the old and new baselines.
 
