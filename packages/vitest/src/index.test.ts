@@ -7,8 +7,8 @@ import { environment } from "./index.js";
 import { fileResetKey, type FileReset } from "./node/file-reset.js";
 
 describe("native-dom Vitest environment", () => {
-  it("replaces [Replaceable] window attributes and leaves a rejected assignment unapplied", () => {
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+  it("replaces [Replaceable] window attributes and leaves a rejected assignment unapplied", async () => {
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       const global = globalThis as unknown as Record<string, unknown>;
       global.scrollY = 100;
@@ -20,12 +20,12 @@ describe("native-dom Vitest environment", () => {
       }).toThrow(TypeError);
       expect(global.document).toBe(document);
     } finally {
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
     }
   });
 
-  it("throws a ReferenceError for a strict assignment to an undeclared name, as Chromium", () => {
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+  it("throws a ReferenceError for a strict assignment to an undeclared name, as Chromium", async () => {
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     const global = globalThis as unknown as Record<string, unknown>;
     try {
       const document = global.document as Document;
@@ -50,7 +50,7 @@ describe("native-dom Vitest environment", () => {
       delete global.undeclaredGlobal;
       delete global.memberGlobal;
       delete global.named;
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
     }
   });
 
@@ -64,7 +64,7 @@ describe("native-dom Vitest environment", () => {
       );
     expect(loaded()).toEqual([]);
     // The realm's own global, as Vitest passes it: undici reads its origin there.
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       expect(loaded()).toEqual([]);
       // Until undici loads, reading Event asks who reads it. The guard looks at V8's call
@@ -130,15 +130,15 @@ describe("native-dom Vitest environment", () => {
       expect(log).toEqual(["request", "source: true"]);
       expect(FormData).toBe(window.FormData);
     } finally {
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
     }
   });
 
-  it("keeps Node's Request once undici has loaded, as in a cold worker", () => {
+  it("keeps Node's Request once undici has loaded, as in a cold worker", async () => {
     // The test above loaded undici in this worker. A later file gets the same Request and
     // abort order as the first file of a worker.
     const original = Request;
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       expect(Request).toBe(original);
       const controller = new AbortController();
@@ -150,7 +150,7 @@ describe("native-dom Vitest environment", () => {
       controller.abort("why");
       expect(log).toEqual(["request", "source: true"]);
     } finally {
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
     }
     expect(Request).toBe(original);
   });
@@ -194,7 +194,9 @@ describe("native-dom Vitest environment", () => {
       const record = (error: unknown) => errors.push(error);
       process.on("uncaughtException", record);
       process.on("unhandledRejection", record);
-      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      const result = environment.setup(globalThis, options) as {
+        teardown(global: object): unknown;
+      };
       try {
         const timer = setTimeout(() => {}, 0);
         expect(typeof timer).toBe(handle);
@@ -226,7 +228,7 @@ describe("native-dom Vitest environment", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         expect(errors).toEqual([]);
       } finally {
-        result.teardown(globalThis);
+        await result.teardown(globalThis);
         process.off("uncaughtException", record);
         process.off("unhandledRejection", record);
         server.closeAllConnections();
@@ -270,7 +272,9 @@ describe("native-dom Vitest environment", () => {
       const record = (error: unknown) => errors.push(error);
       process.on("uncaughtException", record);
       process.on("unhandledRejection", record);
-      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      const result = environment.setup(globalThis, options) as {
+        teardown(global: object): unknown;
+      };
       let agent: { close(): Promise<void> } | undefined;
       try {
         vi.useFakeTimers({
@@ -296,7 +300,7 @@ describe("native-dom Vitest environment", () => {
         expect(errors).toEqual([]);
       } finally {
         await agent?.close();
-        result.teardown(globalThis);
+        await result.teardown(globalThis);
         process.off("uncaughtException", record);
         process.off("unhandledRejection", record);
         if (rejectUnauthorized === undefined) {
@@ -355,7 +359,9 @@ describe("native-dom Vitest environment", () => {
       process.on("uncaughtException", record);
       process.on("unhandledRejection", record);
       const restoreDispatchers = saveUndiciDispatchers();
-      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      const result = environment.setup(globalThis, options) as {
+        teardown(global: object): unknown;
+      };
       const agent = new undici.Agent({ keepAliveTimeout: 1000 });
       try {
         expect(await (await undici.request(url)).body.text()).toBe("ok");
@@ -367,7 +373,7 @@ describe("native-dom Vitest environment", () => {
       } finally {
         restoreDispatchers();
         await agent.close();
-        result.teardown(globalThis);
+        await result.teardown(globalThis);
         process.off("uncaughtException", record);
         process.off("unhandledRejection", record);
         server.closeAllConnections();
@@ -403,7 +409,7 @@ describe("native-dom Vitest environment", () => {
     });
     const result = environment.setup(globalThis, {
       "@native-dom/vitest/browser": { integerTimerIds: true }
-    }) as { teardown(global: object): void };
+    }) as { teardown(global: object): unknown };
     const mock = new undici.MockAgent();
     try {
       mock.disableNetConnect();
@@ -455,7 +461,7 @@ describe("native-dom Vitest environment", () => {
       expect(errors).toEqual([]);
     } finally {
       await mock.close();
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
       process.off("uncaughtException", record);
       process.off("unhandledRejection", record);
       server.closeAllConnections();
@@ -477,13 +483,13 @@ describe("native-dom Vitest environment", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     const agent = new undici.Agent({ headersTimeout: 1000, keepAliveTimeout: 1000 });
-    const first = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const first = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       expect(await (await undici.request(url, { dispatcher: agent })).body.text()).toBe("ok");
     } finally {
-      first.teardown(globalThis);
+      await first.teardown(globalThis);
     }
-    const second = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const second = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       const outcome = await Promise.race([
         undici.request(`${url}hang`, { dispatcher: agent }).then(
@@ -494,7 +500,7 @@ describe("native-dom Vitest environment", () => {
       ]);
       expect(outcome).toBe("UND_ERR_HEADERS_TIMEOUT");
     } finally {
-      second.teardown(globalThis);
+      await second.teardown(globalThis);
       server.closeAllConnections();
       server.close();
       await agent.destroy();
@@ -524,7 +530,7 @@ describe("native-dom Vitest environment", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
     try {
       const events: string[] = [];
       const reported = await captureHostErrors(async () => {
@@ -545,7 +551,7 @@ describe("native-dom Vitest environment", () => {
       expect(new Event("open")).toBeInstanceOf(window.Event);
       expect(new Event("error")).toBeInstanceOf(window.Event);
     } finally {
-      result.teardown(globalThis);
+      await result.teardown(globalThis);
       server.closeAllConnections();
       server.close();
     }
@@ -1003,7 +1009,24 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
-  it("restores the real global object exactly on teardown", () => {
+  it("lets work already running when the worker stops finish before the globals go", async () => {
+    // A page's import() can resolve in the same turn as Vitest's stop message: Nuxt UI's lazy
+    // Slideover then mounted after teardown and threw `Element is not defined`
+    // (docs/design/vitest-integration.md, "Teardown").
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
+    let seen: string | undefined;
+    const lateImport = Promise.resolve()
+      .then(() => undefined)
+      .then(() => {
+        seen = typeof (globalThis as Record<string, unknown>).Element;
+      });
+    await result.teardown(globalThis);
+    await lateImport;
+    expect(seen).toBe("function");
+    expect("Element" in globalThis).toBe(false);
+  });
+
+  it("restores the real global object exactly on teardown", async () => {
     // Vitest passes the realm's own global object, so teardown runs while the
     // globals it deletes (`Reflect`, `setTimeout`, ...) are the ones its code uses.
     const { defineProperty, getOwnPropertyDescriptors, is } = Object;
@@ -1014,10 +1037,10 @@ describe("native-dom Vitest environment", () => {
     let teardownError: unknown;
 
     try {
-      const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+      const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
       expect(globalThis.document).toBeDefined();
       try {
-        result.teardown(globalThis);
+        await result.teardown(globalThis);
       } catch (error) {
         teardownError = error;
       }

@@ -67,6 +67,10 @@ const servedFileOption = Symbol.for("@native-dom/runtime.servedFile");
 // (n8n's TypeScript worker sets `{ env: {} }`) replaces Node's process for the rest of its file.
 const hostProcess = process;
 const { relative } = hostProcess.getBuiltinModule("node:path") as typeof import("node:path");
+// Node's own, which a test's fake timers don't replace.
+const { setImmediate: hostSetImmediate } = hostProcess.getBuiltinModule(
+  "node:timers"
+) as typeof import("node:timers");
 // Module level, as realmRetainer is: a managed worker's leak reports, for the main process.
 const sendLeak = (leak: object) => {
   if (hostProcess.connected) hostProcess.send?.({ nativeDomRealmLeak: leak });
@@ -849,32 +853,59 @@ export const environment: Environment = {
       teardown(global) {
         const teardownProfile = startProfile();
         const teardownStart = mark(teardownProfile);
-        try {
-          // Vitest runs this only as the worker stops, so dropping native state now would
-          // cost time and free nothing the exit doesn't.
-          if (realm) {
-            // A realm's window goes with its file: drop its native state now.
-            window.close();
-          } else {
-            window._closeBeforeExit();
-          }
-          if (runtimeStatsEnabled) {
-            emitRuntimeStats(r);
-            r.setRuntimeStatsEnabled(false);
-          }
-        } finally {
+        const close = () => {
           try {
-            tester?.close();
+            // Vitest runs this only as the worker stops, so dropping native state now would
+            // cost time and free nothing the exit doesn't.
+            if (realm) {
+              // A realm's window goes with its file: drop its native state now.
+              window.close();
+            } else {
+              window._closeBeforeExit();
+            }
+            if (runtimeStatsEnabled) {
+              emitRuntimeStats(r);
+              r.setRuntimeStatsEnabled(false);
+            }
           } finally {
-            // The globals go back even when closing either window throws.
-            restoreGlobals(global, keys, globalDescriptors);
-            r.releaseUnforgeableLocation(global);
-            restoreNamedProperties();
+            tester?.close();
           }
+        };
+        const restore = () => {
+          restoreGlobals(global, keys, globalDescriptors);
+          r.releaseUnforgeableLocation(global);
+          restoreNamedProperties();
+        };
+        const finish = () => {
+          profileRecord(teardownProfile, "totalMs", teardownStart);
+          emitProfile("teardown", teardownProfile, {
+            globalKeys: keys.size
+          });
+        };
+        // The globals go back even when closing either window throws.
+        if (realm) {
+          try {
+            close();
+          } finally {
+            restore();
+          }
+          finish();
+          return;
         }
-        profileRecord(teardownProfile, "totalMs", teardownStart);
-        emitProfile("teardown", teardownProfile, {
-          globalKeys: keys.size
+        try {
+          close();
+        } catch (error) {
+          restore();
+          throw error;
+        }
+        // Vitest sends the stop message that runs this in the same pipe as module fetch
+        // results, and Node emits both messages before running any promise job. A page's
+        // unawaited import() whose module arrived with the stop then finishes after this
+        // teardown has started. One host turn lets it finish while the globals are
+        // installed (docs/design/vitest-integration.md, "Teardown").
+        return new Promise<void>((resolve) => hostSetImmediate(resolve)).then(() => {
+          restore();
+          finish();
         });
       }
     };
