@@ -1,0 +1,40 @@
+{
+  "task": "t795",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "df1cca8",
+  "landed": [
+    "b39a1d1 fix(runtime): end initial about:blank on src and rebuild a stale srcdoc frame (t781 findings R1, R2, nits R3, R4)",
+    "df1cca8 fix(runtime): clear custom highlights when a window is reset (t783 finding H1)"
+  ],
+  "wip_branch": "wip/perf-2-t795 (df1cca8, same as main; can be deleted)",
+  "gate": "Main b69af13 before the fixes: full AGENTS.md gate plus release:packages:pack passed. After the fixes, the full gate passed on a2728b8, again after the rebase onto dac9be8..df33a7f (window.ts overlap) and again on df1cca8 after the rebase onto e73f784 (window-reset.ts overlap); main had not moved when df1cca8 was pushed. pnpm -w compat:happy-dom:upstream on a2728b8: exit 0 (location 25/25, history 19/19). WPT html/browsers/history + dom/ranges via wpt.yml on a2728b8: https://github.com/Dunqing/native-dom/actions/runs/49855229997 succeeded (0 unexpected). /code-review medium on b69af13..4b36035 found 1 important bug in my highlight fix (registry keyed by the Window, but under Vitest activeWindow() returns the global); fixed by keying by the document; /code-review medium on that fix: no important findings. No timing: neither fix claims a speed-up.",
+  "reproduction": {
+    "t781": "Reverse-applied ac583a7's runtime source on main b69af13 and ran its history.test.ts: all 6 new tests (srcdoc+src, sandbox case, initial about:blank, traversal after removal, closed parent, blob: origin) and the changed removed-iframe test fail; on main they pass. Chromium 158.0.8127.88 (Playwright) probes confirm each browser claim: srcdoc+src gives about:srcdoc, the parent's origin and frameElement; sandbox 'allow-scripts ALLOW-SAME-ORIGIN' keeps the parent's origin; pushState and a fragment navigation in the initial about:blank don't change history.length; History of a frame in a closed window.open() window throws SecurityError.",
+    "t783": "Highlight/CSS.highlights didn't exist before 2b93c39 (no highlight.ts). Chromium 158 shape probe matches native-dom on members, priority ToInt32 (2**31 -> -2147483648), type enum, CSS.highlights descriptor and identity, and highlightsFromPoint's argument errors. Differences that follow native-dom-wide conventions, not findings: prototype members are non-enumerable (as Range, Node, DOMTokenList in native-dom), iterators are Set/Map iterators (documented in the commit), and calling without new gives V8's class message."
+  },
+  "done_conditions": {
+    "t781": "F3, N1, N2, N3, N4, N5 met. F2: the blob: half is met only for the WPT subtest, via frame origin; F2's suggested fix 'give URL.createObjectURL blob: URLs the document's origin' isn't done. t781-a1 says: \"URL.createObjectURL still returns Node's blob:nodedata: URLs: giving them the page origin means patching Node's global URL.createObjectURL outside realm mode (URL === HostURL is a measured optimization, docs/design/performance.md) and translating blob: URLs for fetch, XHR, images and revokeObjectURL. Not done; the frame-origin fix covers the WPT subtest. Needs the user's go if wanted.\" The body handler half moved to t824 (not reviewed here). realGaps entry removed and README counts add up (255+89+56+1=401). WPT link on ac583a7 verified (run 49828987607, html/browsers/history, the only frame folder in the manifest). compat:happy-dom:upstream and the reachable real-world suites (n8n, mattermost) were run per t781-a1.",
+    "t783": "Met: Highlight setlike, HighlightRegistry maplike, CSS.highlights, rendering left out and documented (compatibility.md, environments.md, stylo-servo-gaps.md). Screen run (no counter changed), compat exit 0, css/css-highlight-api not in the manifest, dom/ranges run 49818863468 succeeded on 93a0b16 (pre-rebase; the branch was rewritten so 93a0b16 isn't fetchable, and I couldn't diff it against 2b93c39 directly)."
+  },
+  "findings": {
+    "t781": [
+      {"id": "R1", "severity": "should-fix", "status": "fixed in b39a1d1", "text": "From /code-review, reproduced: setting src='about:blank' on a connected iframe rebuilt the frame as the initial about:blank document, so its fragment navigations replaced the entry. native-dom: history.length stays 1 after location.hash='#a'; Chromium 158 adds an entry (2 -> 3 in the probe, waited past the load event, since navigations before 'completely loaded' replace)."},
+      {"id": "R2", "severity": "should-fix", "status": "fixed in b39a1d1", "text": "From /code-review, reproduced: iframe src=a.test loaded, setAttribute('srcdoc', ...), then iframe.src=b.test kept the window at https://a.test/ (ac583a7's src setter skips the rebuild whenever srcdoc is present). Before ac583a7 it went to b.test; Chromium 158 is at about:srcdoc. The setter now keeps only a window built at about:srcdoc. Chromium also confirms that setting src while at about:srcdoc does nothing (same document, no load), so ac583a7's 'setting src keeps it' is right."},
+      {"id": "R3", "severity": "nit", "status": "fixed in b39a1d1", "text": "tests/compat/wpt/README.md gave the new 255/401 count 'at 9b7a0c0', the old count's commit; now 'at ac583a7'."},
+      {"id": "R4", "severity": "nit (pre-existing)", "status": "fixed in b39a1d1", "text": "window.ts: childFrameElements' doc comment sat above isAboutUrl/hasCreatorOrigin; moved back and gave hasCreatorOrigin its own."},
+      {"id": "R5", "severity": "should-fix (pre-existing, follow-up)", "status": "open", "text": "setAttribute('src') or setAttribute('srcdoc') on a connected iframe doesn't navigate: only the IDL setters drop the window. Chromium 158 navigates on the attribute change (setAttribute('srcdoc') -> about:srcdoc at once). The runtime has no attribute change steps for iframes; a fix needs them (same mechanism t824's body handler work lacks)."},
+      {"id": "R6", "severity": "should-fix (open from t781-a1)", "status": "needs the user's go", "text": "URL.createObjectURL blob: URLs still don't carry the document's origin; quoted in done_conditions.t781."},
+      {"id": "R7", "severity": "nit", "status": "open", "text": "platform.ts replacesInitialAboutBlank: 'The URL check is the cheap test first' orders checks for speed without a measurement. Trivial ordering; left as is."}
+    ],
+    "t783": [
+      {"id": "H1", "severity": "should-fix", "status": "fixed in df1cca8", "text": "From /code-review, reproduced: with Vitest isolate: false, resetWindow kept the window's HighlightRegistry, so the next file saw CSS.highlights.size 1 with ranges over removed nodes, contradicting 2b93c39's 'A test file's highlights therefore don't leak into the next file'. resetWindow now clears it (keeping the object); registries are keyed by the document because the Vitest environment makes document.defaultView the global. vitest-integration.md lists the reset."},
+      {"id": "H2", "severity": "should-fix (follow-up)", "status": "open", "text": "dac9be8 (range geometry) landed after 2b93c39 and edited compatibility.md, but highlight.ts still says 'Range.getClientRects() returns no rects' and highlightsFromPoint() still returns []. With layout, ranges now have rects, so highlightsFromPoint can return the highlights at the point as Chromium does. Queue a task: implement it with layout, keep [] without layout, fix the comment."}
+    ]
+  },
+  "deslop_and_comments": "Added text in ac583a7 and 2b93c39 (commit messages, docs, comments) is concrete, with Chromium version and figures; no filler found beyond R3. No optimization in either fix besides R7.",
+  "gotchas": [
+    "Chromium replaces navigations that start before the frame's document is completely loaded, so a probe that navigates inside an onload promise sees no new entry; wait a task after load before measuring history.length.",
+    "AGENTS.md (df33a7f) now has the post-rebase rule: full gate only when incoming commits touch your files or what they import. Main moved twice during this task, touching window.ts and window-reset.ts, so the full gate ran three times."
+  ]
+}
