@@ -1084,3 +1084,6 @@ The user pasted a migration report on TriliumNext/Trilium a85fb8cb65 (happy-dom 
 The coordinator asked: "Should I queue B, C, D, F and G, plus the small should-fix task?" The user answered, quoted: "Yes".
 Queued: t748 (B), t749 (C), t750 (D), t751 (F), t752 (G, depends_on t750), t753 (should-fix, depends_on t740: shares realm-gc.ts); reviews t754-t757 for t748, t749, t750, t753. No review for t751 (investigation) or t752 (docs).
 A (FormData) and E (khroma) are dropped unless the reporter sends a reproduction.
+
+## 2026-12-16 ~11:30 UTC: t735 must-fix folded into t742 (r19 pass)
+t735's must-fix, quoted: "2 protocol-setter ftp subtests still hidden as needs-navigation; Chromium passes" (results/t735-a1.json: "Protocol setter ftp: subtests hidden as needs-navigation"). It is in t742's folder and files, so it is appended to tasks/t742.json as an added requirement and t742 was sent one message; no separate task.
