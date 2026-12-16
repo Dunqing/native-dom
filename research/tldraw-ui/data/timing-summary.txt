@@ -1,0 +1,16 @@
+Node.appendChild           calls   113017 total     2490 ms  mean   22.03 us  max    11.5 ms
+Element.setAttribute       calls   549670 total     2156 ms  mean    3.92 us  max     8.5 ms
+Document.createElement     calls   109547 total     1183 ms  mean   10.80 us  max    14.3 ms
+style.mask=                calls    24440 total      710 ms  mean   29.06 us  max     4.5 ms
+HTMLElement.focus          calls      444 total      605 ms  mean 1362.91 us  max    13.7 ms
+style.color=               calls    28884 total      578 ms  mean   20.00 us  max     4.5 ms
+Node.removeChild           calls     3334 total      416 ms  mean  124.76 us  max     5.8 ms
+Node.insertBefore          calls     2956 total      393 ms  mean  133.11 us  max    11.3 ms
+style.webkitMask=          calls    24501 total      320 ms  mean   13.05 us  max    14.2 ms
+Document.createElementNS   calls    17915 total      230 ms  mean   12.83 us  max    11.7 ms
+style.setProperty          calls     7824 total      190 ms  mean   24.27 us  max     5.7 ms
+Element.removeAttribute    calls    13091 total      117 ms  mean    8.90 us  max     3.4 ms
+style.outline=             calls     3261 total      110 ms  mean   33.88 us  max     1.9 ms
+style.transform=           calls    25016 total       83 ms  mean    3.32 us  max     3.3 ms
+style.removeProperty       calls      231 total        4 ms  mean   16.45 us  max     0.1 ms
+style.cssText=             calls        0 total        0 ms  mean    0.00 us  max     0.0 ms

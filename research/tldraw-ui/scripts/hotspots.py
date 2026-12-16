@@ -79,8 +79,14 @@ def main():
             runner = any("vitest" in cf["url"] and cf["functionName"] in RUNNER for cf in stack)
             near = next((cf for cf in stack if userland(cf["url"])), None)
             near_lib = near is not None and is_lib(near["url"])
-            libs = [i for i, cf in enumerate(stack) if is_lib(cf["url"])]
-            outer = libs[-1] if libs else None
+            # The API the app called: walking up from the leaf, the last library frame before
+            # the first non-library userland frame (a realm wrapper further up doesn't count).
+            outer = None
+            for i, cf in enumerate(stack):
+                if is_lib(cf["url"]):
+                    outer = i
+                elif userland(cf["url"]) and outer is not None:
+                    break
             r = dict(stack=stack, setup=setup, runner=runner, near=near, near_lib=near_lib, outer=outer)
             cache[nid] = r
             return r

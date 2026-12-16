@@ -1,0 +1,204 @@
+# native-dom: 3 worker profiles from profiles/vmforks/tldraw-ui-native-dom
+worker       106172.2 ms
+gc             5884.1 ms
+setup          3301.3 ms
+setup_lib       596.8 ms
+dom           17312.7 ms
+dom_self      16860.2 ms
+
+## DOM CPU by nearest library frame (sum 17313 ms)
+   1129.3 ms   6.5%  _setInlineStyleProperty @native-dom/runtime/dist/index.script.js:41324
+   1002.7 ms   5.8%  runAnimationTick @native-dom/runtime/dist/index.script.js:12443
+    832.3 ms   4.8%  #setAttributeObserved @native-dom/runtime/dist/index.script.js:41271
+    600.3 ms   3.5%  appendPendingElementInit @native-dom/runtime/dist/index.script.js:15680
+    532.9 ms   3.1%  #createHTMLElement @native-dom/runtime/dist/index.script.js:38570
+    483.1 ms   2.8%  get cssText @native-dom/runtime/dist/index.script.js:2560
+    439.5 ms   2.5%  #setAttribute @native-dom/runtime/dist/index.script.js:41202
+    355.1 ms   2.1%  #appendChild @native-dom/runtime/dist/index.script.js:34213
+    327.3 ms   1.9%  styloComputedStyleFor @native-dom/runtime/dist/index.script.js:11878
+    284.9 ms   1.6%  (anon) @native-dom/runtime/dist/index.script.js:11295
+    245.0 ms   1.4%  _compareDocumentPosition @native-dom/runtime/dist/index.script.js:40434
+    226.4 ms   1.3%  CSSStyleDeclaration @native-dom/runtime/dist/index.script.js:2529
+    225.9 ms   1.3%  set @native-dom/runtime/dist/index.script.js:2464
+    212.2 ms   1.2%  collectInterestedObservers @native-dom/runtime/dist/index.script.js:15296
+    208.1 ms   1.2%  _bumpMutationVersion @native-dom/runtime/dist/index.script.js:40090
+    199.5 ms   1.2%  setAttribute @native-dom/runtime/dist/index.script.js:41181
+    193.3 ms   1.1%  getAttribute @native-dom/runtime/dist/index.script.js:41293
+    187.9 ms   1.1%  #stylo @native-dom/runtime/dist/index.script.js:2576
+    187.5 ms   1.1%  toDOMString @native-dom/runtime/dist/index.script.js:15981
+    173.9 ms   1.0%  createElement @native-dom/runtime/dist/index.script.js:38548
+    156.9 ms   0.9%  _removeInlineStyleProperty @native-dom/runtime/dist/index.script.js:41400
+    149.8 ms   0.9%  (anon) @native-dom/runtime/dist/index.script.js:1
+    144.9 ms   0.8%  set @native-dom/runtime/dist/index.script.js:6368
+    143.9 ms   0.8%  #setProperty @native-dom/runtime/dist/index.script.js:2715
+    128.0 ms   0.7%  get outerHTML @native-dom/runtime/dist/index.script.js:40877
+    125.7 ms   0.7%  styleDocumentNow @native-dom/runtime/dist/index.script.js:12300
+    120.9 ms   0.7%  get @native-dom/vitest/dist/environment-3f85fdfa.js:100
+    115.5 ms   0.7%  ensurePreInsertionValidity @native-dom/runtime/dist/index.script.js:16018
+    113.1 ms   0.7%  createBuiltinHTMLElementWrapper @native-dom/runtime/dist/index.script.js:35666
+    102.7 ms   0.6%  addEventListener @native-dom/runtime/dist/index.script.js:5555
+     99.0 ms   0.6%  _createElementNSUnchecked @native-dom/runtime/dist/index.script.js:38612
+     96.1 ms   0.6%  isStyleRelevantAttribute @native-dom/runtime/dist/index.script.js:2322
+     87.7 ms   0.5%  onGc @native-dom/vitest/dist/environment-3f85fdfa.js:582
+     84.9 ms   0.5%  #removeChild @native-dom/runtime/dist/index.script.js:34537
+     83.1 ms   0.5%  _syncDirtyStyleToElement @native-dom/runtime/dist/index.script.js:2757
+     81.2 ms   0.5%  querySelectorAllRange @native-dom/runtime/dist/index.script.js:1492
+     80.4 ms   0.5%  _appendChild @native-dom/runtime/dist/index.script.js:34202
+     77.6 ms   0.4%  releasePendingElementInit @native-dom/runtime/dist/index.script.js:15552
+     75.2 ms   0.4%  getRootNode @native-dom/runtime/dist/index.script.js:34778
+     74.2 ms   0.4%  typeTableWith @native-dom/runtime/dist/index.script.js:2413
+
+## DOM CPU by outermost library frame (API entry) (sum 17313 ms)
+   2518.6 ms  14.5%  appendChild @native-dom/runtime/dist/index.script.js:34189
+   2500.1 ms  14.4%  setAttribute @native-dom/runtime/dist/index.script.js:41181
+   2382.1 ms  13.8%  set @native-dom/runtime/dist/index.script.js:2464
+   1191.8 ms   6.9%  createElement @native-dom/runtime/dist/index.script.js:38548
+   1078.6 ms   6.2%  (anon) @native-dom/runtime/dist/index.script.js:44854
+    567.8 ms   3.3%  setupVM @native-dom/vitest/dist/environment-3f85fdfa.js:1174
+    533.9 ms   3.1%  focus @native-dom/runtime/dist/index.script.js:43167
+    464.8 ms   2.7%  removeChild @native-dom/runtime/dist/index.script.js:34500
+    344.6 ms   2.0%  insertBefore @native-dom/runtime/dist/index.script.js:34403
+    314.5 ms   1.8%  set @native-dom/runtime/dist/index.script.js:6368
+    314.3 ms   1.8%  get style @native-dom/runtime/dist/index.script.js:40962
+    280.8 ms   1.6%  createElementNS @native-dom/runtime/dist/index.script.js:38592
+    255.5 ms   1.5%  compareDocumentPosition @native-dom/runtime/dist/index.script.js:34864
+    205.8 ms   1.2%  setProperty @native-dom/runtime/dist/index.script.js:2705
+    196.8 ms   1.1%  set textContent @native-dom/runtime/dist/index.script.js:34004
+    165.8 ms   1.0%  querySelectorAll @native-dom/runtime/dist/index.script.js:41893
+    164.4 ms   0.9%  addEventListener @native-dom/runtime/dist/index.script.js:5555
+    161.3 ms   0.9%  NamedNodeMap @native-dom/runtime/dist/index.script.js:520
+    133.1 ms   0.8%  (anon) @native-dom/runtime/dist/index.script.js:45048
+    128.0 ms   0.7%  get outerHTML @native-dom/runtime/dist/index.script.js:40877
+    120.9 ms   0.7%  get @native-dom/vitest/dist/environment-3f85fdfa.js:100
+    118.7 ms   0.7%  teardown @native-dom/vitest/dist/environment-3f85fdfa.js:1242
+    104.8 ms   0.6%  dispatchEvent @native-dom/runtime/dist/index.script.js:5626
+    103.9 ms   0.6%  get activeElement @native-dom/runtime/dist/index.script.js:38494
+    102.3 ms   0.6%  removeAttribute @native-dom/runtime/dist/index.script.js:41781
+     96.2 ms   0.6%  removeEventListener @native-dom/runtime/dist/index.script.js:5607
+     94.8 ms   0.5%  perf.PerformanceObserver.observe.type @native-dom/vitest/dist/environment-3f85fdfa.js:707
+     88.8 ms   0.5%  setTimeout @native-dom/runtime/dist/index.script.js:44850
+     77.3 ms   0.4%  matchMedia @native-dom/runtime/dist/index.script.js:45256
+     74.2 ms   0.4%  getAttribute @native-dom/runtime/dist/index.script.js:41293
+     72.7 ms   0.4%  Image @native-dom/runtime/dist/index.script.js:32363
+     72.2 ms   0.4%  get firstChild @native-dom/runtime/dist/index.script.js:34111
+     71.3 ms   0.4%  setTransform @native-dom/runtime/dist/index.script.js:49747
+     70.5 ms   0.4%  next @native-dom/runtime/dist/index.script.js:1663
+     64.8 ms   0.4%  (anon) @native-dom/runtime/dist/index.script.js:45168
+     63.9 ms   0.4%  (anon) @native-dom/runtime/dist/index.script.js:14601
+     62.2 ms   0.4%  closest @native-dom/runtime/dist/index.script.js:41905
+     60.3 ms   0.3%  add @native-dom/runtime/dist/index.script.js:960
+     58.9 ms   0.3%  clearRect @native-dom/runtime/dist/index.script.js:49626
+     54.7 ms   0.3%  contains @native-dom/runtime/dist/index.script.js:957
+
+## DOM CPU by API entry and app caller (sum 17313 ms)
+   2370.7 ms  13.7%  appendChild @native-dom/runtime/dist/index.script.js:34189  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
+   1958.8 ms  11.3%  set @native-dom/runtime/dist/index.script.js:2464  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
+   1394.4 ms   8.1%  setAttribute @native-dom/runtime/dist/index.script.js:41181  <=  setValueForAttribute react-dom/cjs/react-dom-client.development.js:1467
+   1119.3 ms   6.5%  createElement @native-dom/runtime/dist/index.script.js:38548  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
+   1078.6 ms   6.2%  (anon) @native-dom/runtime/dist/index.script.js:44854  <=  ?
+    848.2 ms   4.9%  setAttribute @native-dom/runtime/dist/index.script.js:41181  <=  setValueForKnownAttribute react-dom/cjs/react-dom-client.development.js:1488
+    567.8 ms   3.3%  setupVM @native-dom/vitest/dist/environment-3f85fdfa.js:1174  <=  ?
+    378.0 ms   2.2%  set @native-dom/runtime/dist/index.script.js:2464  <=  (anon) tldraw/packages/tldraw/src/lib/ui/components/primitives/TldrawUiIcon.tsx:47
+    343.3 ms   2.0%  insertBefore @native-dom/runtime/dist/index.script.js:34403  <=  insertOrAppendPlacementNode react-dom/cjs/react-dom-client.development.js:13684
+    302.0 ms   1.7%  set @native-dom/runtime/dist/index.script.js:6368  <=  setProp react-dom/cjs/react-dom-client.development.js:19942
+    294.8 ms   1.7%  focus @native-dom/runtime/dist/index.script.js:43167  <=  (anon) tldraw/packages/tldraw/src/lib/ui/components/CommandPalette/CommandPaletteShell.tsx:156
+    291.0 ms   1.7%  get style @native-dom/runtime/dist/index.script.js:40962  <=  setValueForStyles react-dom/cjs/react-dom-client.development.js:2737
+    280.8 ms   1.6%  createElementNS @native-dom/runtime/dist/index.script.js:38592  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
+    279.9 ms   1.6%  removeChild @native-dom/runtime/dist/index.script.js:34500  <=  removeChild react-dom/cjs/react-dom-client.development.js:22204
+    255.5 ms   1.5%  compareDocumentPosition @native-dom/runtime/dist/index.script.js:34864  <=  compareByDocumentPosition tldraw/packages/tldraw/src/lib/ui/components/CommandPalette/CommandPaletteStore.ts:4
+    176.5 ms   1.0%  removeChild @native-dom/runtime/dist/index.script.js:34500  <=  removeChildFromContainer react-dom/cjs/react-dom-client.development.js:22207
+    161.3 ms   0.9%  NamedNodeMap @native-dom/runtime/dist/index.script.js:520  <=  serialize @testing-library/dom/dist/DOMElementFilter.js:99
+    156.7 ms   0.9%  set textContent @native-dom/runtime/dist/index.script.js:34004  <=  setTextContent react-dom/cjs/react-dom-client.development.js:2656
+    133.1 ms   0.8%  (anon) @native-dom/runtime/dist/index.script.js:45048  <=  ?
+    128.0 ms   0.7%  get outerHTML @native-dom/runtime/dist/index.script.js:40877  <=  prettyDOM @testing-library/dom/dist/pretty-dom.js:53
+    127.6 ms   0.7%  setAttribute @native-dom/runtime/dist/index.script.js:41181  <=  setProp react-dom/cjs/react-dom-client.development.js:19942
+    122.4 ms   0.7%  querySelectorAll @native-dom/runtime/dist/index.script.js:41893  <=  queryAllByAttribute @testing-library/dom/dist/query-helpers.js:25
+    117.6 ms   0.7%  get @native-dom/vitest/dist/environment-3f85fdfa.js:100  <=  import vitest/dist/chunks/vm.BQTVRi0W.js:987
+     98.1 ms   0.6%  get activeElement @native-dom/runtime/dist/index.script.js:38494  <=  getActiveElement react-dom/cjs/react-dom-client.development.js:1607
+     94.8 ms   0.5%  perf.PerformanceObserver.observe.type @native-dom/vitest/dist/environment-3f85fdfa.js:707  <=  ?
+     87.9 ms   0.5%  teardown @native-dom/vitest/dist/environment-3f85fdfa.js:1242  <=  ?
+     87.7 ms   0.5%  setProperty @native-dom/runtime/dist/index.script.js:2705  <=  setStyleProperty tldraw/packages/editor/src/lib/utils/dom.ts:92
+     87.3 ms   0.5%  addEventListener @native-dom/runtime/dist/index.script.js:5555  <=  addTrappedEventListener react-dom/cjs/react-dom-client.development.js:19228
+     84.5 ms   0.5%  focus @native-dom/runtime/dist/index.script.js:43167  <=  focus @radix-ui/react-focus-scope/dist/index.mjs:172
+     72.7 ms   0.4%  appendChild @native-dom/runtime/dist/index.script.js:34189  <=  insertOrAppendPlacementNode react-dom/cjs/react-dom-client.development.js:13684
+     72.7 ms   0.4%  Image @native-dom/runtime/dist/index.script.js:32363  <=  Image tldraw/packages/utils/src/lib/network.ts:28
+     72.2 ms   0.4%  get firstChild @native-dom/runtime/dist/index.script.js:34111  <=  setTextContent react-dom/cjs/react-dom-client.development.js:2656
+     71.3 ms   0.4%  setTransform @native-dom/runtime/dist/index.script.js:49747  <=  (anon) tldraw/packages/editor/src/lib/components/default-components/CanvasOverlays.tsx:36
+     64.8 ms   0.4%  (anon) @native-dom/runtime/dist/index.script.js:45168  <=  ?
+     63.9 ms   0.4%  (anon) @native-dom/runtime/dist/index.script.js:14601  <=  ?
+     61.1 ms   0.4%  closest @native-dom/runtime/dist/index.script.js:41905  <=  (anon) @radix-ui/react-slider/dist/index.mjs:399
+     60.4 ms   0.3%  dispatchEvent @native-dom/runtime/dist/index.script.js:5626  <=  (anon) @testing-library/dom/dist/events.js:12
+     58.9 ms   0.3%  clearRect @native-dom/runtime/dist/index.script.js:49626  <=  (anon) tldraw/packages/editor/src/lib/components/default-components/CanvasOverlays.tsx:36
+     56.3 ms   0.3%  removeAttribute @native-dom/runtime/dist/index.script.js:41781  <=  setProp react-dom/cjs/react-dom-client.development.js:19942
+     51.4 ms   0.3%  set referrerPolicy @native-dom/runtime/dist/index.script.js:48422  <=  Image tldraw/packages/utils/src/lib/network.ts:28
+
+## DOM CPU in non-userland leaves under library frames (napi, builtins) (sum 453 ms)
+     61.8 ms   0.4%  (anon)
+     50.6 ms   0.3%  Module
+     24.8 ms   0.1%  createCachedData
+     24.7 ms   0.1%  insert
+     16.2 ms   0.1%  unenroll
+     14.4 ms   0.1%  register
+     13.5 ms   0.1%  getHeapStatistics
+     13.4 ms   0.1%  getCallSites
+     13.2 ms   0.1%  enqueueMicrotask
+     11.4 ms   0.1%  setTimeout
+     10.8 ms   0.1%  structuredClone
+     10.5 ms   0.1%  SourceTextModule
+      9.8 ms   0.1%  Timeout
+      9.0 ms   0.1%  nextTick
+      6.8 ms   0.0%  percolateUp
+      6.5 ms   0.0%  parse
+      6.4 ms   0.0%  instantiate
+      6.3 ms   0.0%  getLibuvNow
+      5.8 ms   0.0%  resolve
+      5.6 ms   0.0%  wrappedFn
+      4.8 ms   0.0%  setImmediate
+      4.6 ms   0.0%  get origin
+      4.5 ms   0.0%  AbortController
+      4.5 ms   0.0%  now
+      4.4 ms   0.0%  setURLContextFromBinding
+
+## Setup window by nearest userland frame (all code) (sum 3301 ms)
+    326.3 ms   1.9%  populateNodeGlobals vitest/dist/chunks/index.1_nbEjJY.js:1483
+    213.9 ms   1.2%  _runInlinedModule vitest/dist/module-evaluator.js:183
+    197.0 ms   1.1%  createSourceTextModule vitest/dist/chunks/vm.BQTVRi0W.js:669
+    186.2 ms   1.1%  resolve vitest/dist/chunks/vm.BQTVRi0W.js:1079
+    181.3 ms   1.0%  loadRuntime @native-dom/runtime/dist/code-cache-loader.js:1
+    171.9 ms   1.0%  getVmInlineScript vitest/dist/module-evaluator.js:42
+    148.2 ms   0.9%  (garbage collector)
+    117.7 ms   0.7%  _compile vitest/dist/chunks/vm.BQTVRi0W.js:264
+     89.2 ms   0.5%  (anon) @native-dom/runtime/dist/index.script.js:1
+     70.4 ms   0.4%  resolve vitest/dist/chunks/vm.BQTVRi0W.js:360
+     60.8 ms   0.4%  fetchModule vitest/dist/chunks/index.1_nbEjJY.js:732
+     59.7 ms   0.3%  runExternalModule vite/dist/node/module-runner.js:1017
+     38.1 ms   0.2%  post vitest/dist/chunks/init-forks.CiCtIMPj.js:16
+     37.2 ms   0.2%  createRequire vitest/dist/chunks/vm.BQTVRi0W.js:358
+     36.8 ms   0.2%  compileSourceTextModule
+     32.9 ms   0.2%  link
+     28.5 ms   0.2%  (anon) vitest/dist/chunks/vm.BQTVRi0W.js:700
+     25.1 ms   0.1%  defineStyleAttributes @native-dom/runtime/dist/index.script.js:2986
+     24.7 ms   0.1%  lookupPackageScopeType vitest/dist/chunks/resolver.CBCHRZ7j.js:9
+     23.8 ms   0.1%  
+     21.6 ms   0.1%  (anon) vitest/dist/chunks/vm.BQTVRi0W.js:298
+     19.9 ms   0.1%  readFile vitest/dist/chunks/vm.BQTVRi0W.js:1187
+     18.6 ms   0.1%  withGlobal vitest/dist/chunks/index.OVGXnVRj.js:4124
+     18.6 ms   0.1%  platformBinary @native-dom/runtime/dist/index.script.js:1281
+     17.3 ms   0.1%  resolveModuleInformation vitest/dist/chunks/vm.BQTVRi0W.js:1106
+
+## Setup window by outermost library frame (sum 944 ms)
+    521.3 ms   3.0%  setupVM @native-dom/vitest/dist/environment-3f85fdfa.js:1174
+    258.6 ms   1.5%  (anon) @native-dom/runtime/dist/src-b540e7ad.js:1
+     93.5 ms   0.5%  loadRealmRuntime @native-dom/vitest/dist/environment-3f85fdfa.js:165
+      9.5 ms   0.1%  dispatchEvent @native-dom/runtime/dist/index.script.js:5626
+      9.0 ms   0.1%  (anon) @native-dom/runtime/dist/code-cache-loader.js:1
+      8.6 ms   0.0%  hostProcess.emit @native-dom/vitest/dist/environment-3f85fdfa.js:134
+      8.0 ms   0.0%  get @native-dom/vitest/dist/environment-3f85fdfa.js:100
+      7.9 ms   0.0%  (anon) @native-dom/runtime/dist/index.script.js:38036
+      7.0 ms   0.0%  load @native-dom/vitest/dist/environment-3f85fdfa.js:23
+      4.6 ms   0.0%  Event @native-dom/runtime/dist/index.script.js:4904
+      3.9 ms   0.0%  structuredClone @native-dom/runtime/dist/index.script.js:44003
+      2.3 ms   0.0%  matchMedia @native-dom/runtime/dist/index.script.js:45256
+      2.2 ms   0.0%  perf.PerformanceObserver.observe.type @native-dom/vitest/dist/environment-3f85fdfa.js:707
+      1.5 ms   0.0%  (anon) @native-dom/vitest/dist/realm-leak-warning-6176557a.js:1
+      1.1 ms   0.0%  (anon) @native-dom/vitest/dist/environment-3f85fdfa.js:1

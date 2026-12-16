@@ -47,86 +47,74 @@ dom_self      14327.6 ms
      85.0 ms   0.6%  (anon) happy-dom/lib/nodes/node/Node.js:433
      84.1 ms   0.6%  EventTarget happy-dom/lib/event/EventTarget.js:9
      82.6 ms   0.6%  Attr happy-dom/lib/nodes/attr/Attr.js:9
-     78.2 ms   0.5%  get style happy-dom/lib/nodes/html-element/HTMLElement.js:615
-     75.7 ms   0.5%  getSelectorGroupItem happy-dom/lib/query-selector/SelectorParser.js:265
-     72.3 ms   0.5%  addEventListener happy-dom/lib/event/EventTarget.js:33
-     71.8 ms   0.5%  matches happy-dom/lib/query-selector/QuerySelector.js:155
-     71.1 ms   0.5%  getAttribute happy-dom/lib/nodes/element/Element.js:644
 
 ## DOM CPU by outermost library frame (API entry) (sum 14784 ms)
-   2766.5 ms  18.7%  setAttribute happy-dom/lib/nodes/element/Element.js:579
+   2774.6 ms  18.8%  setAttribute happy-dom/lib/nodes/element/Element.js:579
    2519.8 ms  17.0%  compareDocumentPosition happy-dom/lib/nodes/node/Node.js:887
    1201.5 ms   8.1%  createElement happy-dom/lib/nodes/document/Document.js:1283
-   1051.7 ms   7.1%  appendChild happy-dom/lib/nodes/node/Node.js:302
+   1056.8 ms   7.1%  appendChild happy-dom/lib/nodes/node/Node.js:302
     709.0 ms   4.8%  set mask happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2587
+    576.1 ms   3.9%  querySelectorAll happy-dom/lib/nodes/element/Element.js:863
     536.0 ms   3.6%  set color happy-dom/lib/css/declaration/CSSStyleDeclaration.js:1837
-    511.1 ms   3.5%  removeChild happy-dom/lib/nodes/node/Node.js:314
-    389.7 ms   2.6%  insertBefore happy-dom/lib/nodes/node/Node.js:327
-    385.2 ms   2.6%  querySelectorAll happy-dom/lib/nodes/element/Element.js:863
-    333.7 ms   2.3%  setProperty happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3652
-    290.9 ms   2.0%  (anon) happy-dom/lib/window/BrowserWindow.js:2156
+    525.3 ms   3.6%  removeChild happy-dom/lib/nodes/node/Node.js:314
+    390.8 ms   2.6%  insertBefore happy-dom/lib/nodes/node/Node.js:327
+    335.7 ms   2.3%  setProperty happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3652
+    231.8 ms   1.6%  URL happy-dom/lib/window/WindowContextClassExtender.js:225
     228.7 ms   1.5%  set transform happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3397
-    228.0 ms   1.5%  URL happy-dom/lib/window/WindowContextClassExtender.js:225
     189.1 ms   1.3%  set outline happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2725
-    157.4 ms   1.1%  querySelector happy-dom/lib/nodes/element/Element.js:872
-    151.9 ms   1.0%  closest happy-dom/lib/nodes/element/Element.js:846
+    160.3 ms   1.1%  closest happy-dom/lib/nodes/element/Element.js:846
+    159.9 ms   1.1%  querySelector happy-dom/lib/nodes/element/Element.js:872
     147.3 ms   1.0%  createElementNS happy-dom/lib/nodes/document/Document.js:1295
+    146.6 ms   1.0%  querySelector happy-dom/lib/nodes/document/Document.js:1143
     141.1 ms   1.0%  matches happy-dom/lib/nodes/element/Element.js:837
+    140.8 ms   1.0%  disconnect happy-dom/lib/mutation-observer/MutationObserver.js:99
     137.9 ms   0.9%  observe happy-dom/lib/mutation-observer/MutationObserver.js:29
-    137.1 ms   0.9%  querySelector happy-dom/lib/nodes/document/Document.js:1143
     130.2 ms   0.9%  set src happy-dom/lib/nodes/html-image-element/HTMLImageElement.js:237
     110.6 ms   0.7%  get style happy-dom/lib/nodes/html-element/HTMLElement.js:615
+     99.6 ms   0.7%  focus happy-dom/lib/nodes/html-element/HTMLElement.js:778
      95.8 ms   0.6%  set textContent happy-dom/lib/nodes/element/Element.js:324
-     94.3 ms   0.6%  (anon) happy-dom/lib/window/BrowserWindow.js:2105
-     93.8 ms   0.6%  dispatchEvent happy-dom/lib/nodes/html-input-element/HTMLInputElement.js:1254
-     82.9 ms   0.6%  focus happy-dom/lib/nodes/html-element/HTMLElement.js:778
-     73.8 ms   0.5%  disconnect happy-dom/lib/mutation-observer/MutationObserver.js:99
-     72.9 ms   0.5%  dispatchEvent happy-dom/lib/event/EventTarget.js:91
-     66.8 ms   0.5%  addEventListener happy-dom/lib/event/EventTarget.js:33
+     70.1 ms   0.5%  addEventListener happy-dom/lib/event/EventTarget.js:33
+     65.0 ms   0.4%  getAttribute happy-dom/lib/nodes/element/Element.js:644
      64.9 ms   0.4%  Image happy-dom/lib/window/WindowContextClassExtender.js:82
      60.3 ms   0.4%  send happy-dom/lib/fetch/Fetch.js:98
      60.2 ms   0.4%  querySelectorAll happy-dom/lib/nodes/document/Document.js:1134
      57.2 ms   0.4%  set crossOrigin happy-dom/lib/nodes/html-image-element/HTMLImageElement.js:99
      57.1 ms   0.4%  (anon) happy-dom/lib/nodes/node/Node.js:78
+     54.0 ms   0.4%  add happy-dom/lib/dom/DOMTokenList.js:216
+     52.8 ms   0.4%  contains happy-dom/lib/dom/DOMTokenList.js:244
      52.5 ms   0.4%  set width happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3523
-     52.0 ms   0.4%  add happy-dom/lib/dom/DOMTokenList.js:216
-     51.3 ms   0.3%  getAttribute happy-dom/lib/nodes/element/Element.js:644
      51.0 ms   0.3%  set referrerPolicy happy-dom/lib/nodes/html-image-element/HTMLImageElement.js:196
      48.5 ms   0.3%  get matches happy-dom/lib/match-media/MediaQueryList.js:51
-     48.3 ms   0.3%  contains happy-dom/lib/dom/DOMTokenList.js:244
+     48.4 ms   0.3%  dispatchEvent happy-dom/lib/event/EventTarget.js:91
      47.7 ms   0.3%  set left happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2455
-     44.2 ms   0.3%  get activeElement happy-dom/lib/nodes/document/Document.js:989
-     42.8 ms   0.3%  set display happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2029
-     36.9 ms   0.2%  get classList happy-dom/lib/nodes/element/Element.js:210
-     32.3 ms   0.2%  set flexGrow happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2095
+     46.2 ms   0.3%  requestAnimationFrame happy-dom/lib/window/BrowserWindow.js:2075
+     45.4 ms   0.3%  get activeElement happy-dom/lib/nodes/document/Document.js:989
 
 ## DOM CPU by API entry and app caller (sum 14784 ms)
    2518.0 ms  17.0%  compareDocumentPosition happy-dom/lib/nodes/node/Node.js:887  <=  compareByDocumentPosition tldraw/packages/tldraw/src/lib/ui/components/CommandPalette/CommandPaletteStore.ts:4
-   1580.6 ms  10.7%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setValueForAttribute react-dom/cjs/react-dom-client.development.js:1467
+   1581.5 ms  10.7%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setValueForAttribute react-dom/cjs/react-dom-client.development.js:1467
    1158.4 ms   7.8%  createElement happy-dom/lib/nodes/document/Document.js:1283  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
-    926.5 ms   6.3%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setValueForKnownAttribute react-dom/cjs/react-dom-client.development.js:1488
-    903.8 ms   6.1%  appendChild happy-dom/lib/nodes/node/Node.js:302  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
+    932.1 ms   6.3%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setValueForKnownAttribute react-dom/cjs/react-dom-client.development.js:1488
+    908.9 ms   6.1%  appendChild happy-dom/lib/nodes/node/Node.js:302  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
     709.0 ms   4.8%  set mask happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2587  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
     536.0 ms   3.6%  set color happy-dom/lib/css/declaration/CSSStyleDeclaration.js:1837  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
-    388.0 ms   2.6%  insertBefore happy-dom/lib/nodes/node/Node.js:327  <=  insertOrAppendPlacementNode react-dom/cjs/react-dom-client.development.js:13684
-    290.9 ms   2.0%  (anon) happy-dom/lib/window/BrowserWindow.js:2156  <=  ?
-    280.9 ms   1.9%  querySelectorAll happy-dom/lib/nodes/element/Element.js:863  <=  queryAllByAttribute @testing-library/dom/dist/query-helpers.js:25
+    466.9 ms   3.2%  querySelectorAll happy-dom/lib/nodes/element/Element.js:863  <=  queryAllByAttribute @testing-library/dom/dist/query-helpers.js:25
+    389.2 ms   2.6%  insertBefore happy-dom/lib/nodes/node/Node.js:327  <=  insertOrAppendPlacementNode react-dom/cjs/react-dom-client.development.js:13684
     278.6 ms   1.9%  removeChild happy-dom/lib/nodes/node/Node.js:314  <=  removeChildFromContainer react-dom/cjs/react-dom-client.development.js:22207
     228.7 ms   1.5%  set transform happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3397  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
     225.1 ms   1.5%  URL happy-dom/lib/window/WindowContextClassExtender.js:225  <=  posixPathToFileHref vite/dist/node/module-runner.js:100
-    202.1 ms   1.4%  removeChild happy-dom/lib/nodes/node/Node.js:314  <=  removeChild react-dom/cjs/react-dom-client.development.js:22204
+    212.5 ms   1.4%  removeChild happy-dom/lib/nodes/node/Node.js:314  <=  removeChild react-dom/cjs/react-dom-client.development.js:22204
     184.5 ms   1.2%  set outline happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2725  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
     153.3 ms   1.0%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setProp react-dom/cjs/react-dom-client.development.js:19942
     151.6 ms   1.0%  querySelector happy-dom/lib/nodes/element/Element.js:872  <=  (anon) tldraw/packages/tldraw/src/lib/ui/components/CommandPalette/useCommandPaletteLayout.ts:34
-    148.4 ms   1.0%  closest happy-dom/lib/nodes/element/Element.js:846  <=  (anon) @radix-ui/react-slider/dist/index.mjs:399
+    151.1 ms   1.0%  closest happy-dom/lib/nodes/element/Element.js:846  <=  (anon) @radix-ui/react-slider/dist/index.mjs:399
     147.3 ms   1.0%  createElementNS happy-dom/lib/nodes/document/Document.js:1295  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
     130.2 ms   0.9%  set src happy-dom/lib/nodes/html-image-element/HTMLImageElement.js:237  <=  (anon) tldraw/packages/tldraw/src/lib/ui/context/asset-urls.tsx:21
     127.5 ms   0.9%  setProperty happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3652  <=  createMeasurementEl tldraw/packages/editor/src/lib/editor/managers/TextManager/TextManager.ts:59
-    124.6 ms   0.8%  setProperty happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3652  <=  setStyleProperty tldraw/packages/editor/src/lib/utils/dom.ts:92
+    126.7 ms   0.9%  setProperty happy-dom/lib/css/declaration/CSSStyleDeclaration.js:3652  <=  setStyleProperty tldraw/packages/editor/src/lib/utils/dom.ts:92
     117.1 ms   0.8%  appendChild happy-dom/lib/nodes/node/Node.js:302  <=  insertOrAppendPlacementNode react-dom/cjs/react-dom-client.development.js:13684
+    113.1 ms   0.8%  disconnect happy-dom/lib/mutation-observer/MutationObserver.js:99  <=  onDone @testing-library/dom/dist/wait-for.js:99
     101.2 ms   0.7%  observe happy-dom/lib/mutation-observer/MutationObserver.js:29  <=  (anon) @testing-library/dom/dist/wait-for.js:36
-     94.3 ms   0.6%  (anon) happy-dom/lib/window/BrowserWindow.js:2105  <=  ?
-     92.7 ms   0.6%  dispatchEvent happy-dom/lib/nodes/html-input-element/HTMLInputElement.js:1254  <=  (anon) @testing-library/dom/dist/events.js:12
      91.3 ms   0.6%  set textContent happy-dom/lib/nodes/element/Element.js:324  <=  setTextContent react-dom/cjs/react-dom-client.development.js:2656
      88.0 ms   0.6%  get style happy-dom/lib/nodes/html-element/HTMLElement.js:615  <=  setValueForStyles react-dom/cjs/react-dom-client.development.js:2737
      80.0 ms   0.5%  matches happy-dom/lib/nodes/element/Element.js:837  <=  filterCommentsAndDefaultIgnoreTagsTags @testing-library/dom/dist/pretty-dom.js:50
@@ -136,16 +124,13 @@ dom_self      14327.6 ms
      57.1 ms   0.4%  (anon) happy-dom/lib/nodes/node/Node.js:78  <=  completeWork react-dom/cjs/react-dom-client.development.js:12430
      51.8 ms   0.4%  setAttribute happy-dom/lib/nodes/element/Element.js:579  <=  setAttribute tldraw/packages/tldraw/src/lib/ui/components/Toolbar/OverflowingToolbar.tsx:329
      51.0 ms   0.3%  set referrerPolicy happy-dom/lib/nodes/html-image-element/HTMLImageElement.js:196  <=  Image tldraw/packages/utils/src/lib/network.ts:28
-     46.0 ms   0.3%  disconnect happy-dom/lib/mutation-observer/MutationObserver.js:99  <=  onDone @testing-library/dom/dist/wait-for.js:99
      46.0 ms   0.3%  set left happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2455  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
      44.4 ms   0.3%  focus happy-dom/lib/nodes/html-element/HTMLElement.js:778  <=  (anon) tldraw/packages/tldraw/src/lib/ui/components/CommandPalette/CommandPaletteShell.tsx:156
      43.1 ms   0.3%  querySelectorAll happy-dom/lib/nodes/element/Element.js:863  <=  (anon) @radix-ui/react-collection/dist/index.mjs:53
+     41.5 ms   0.3%  (anon) happy-dom/lib/window/BrowserWindow.js:2105  <=  ?
      41.3 ms   0.3%  get activeElement happy-dom/lib/nodes/document/Document.js:989  <=  getActiveElement react-dom/cjs/react-dom-client.development.js:1607
+     34.9 ms   0.2%  requestAnimationFrame happy-dom/lib/window/BrowserWindow.js:2075  <=  mockThrottle tldraw/packages/editor/src/lib/editor/managers/TickManager/TickManager.ts:8
      34.7 ms   0.2%  addEventListener happy-dom/lib/event/EventTarget.js:33  <=  addTrappedEventListener react-dom/cjs/react-dom-client.development.js:19228
-     33.2 ms   0.2%  get matches happy-dom/lib/match-media/MediaQueryList.js:51  <=  UserPreferencesManager tldraw/packages/editor/src/lib/editor/managers/UserPreferencesManager/UserPreferencesManager.ts:23
-     32.5 ms   0.2%  matches happy-dom/lib/nodes/element/Element.js:837  <=  getNodeText @testing-library/dom/dist/get-node-text.js:8
-     32.3 ms   0.2%  set flexGrow happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2095  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
-     31.7 ms   0.2%  set display happy-dom/lib/css/declaration/CSSStyleDeclaration.js:2029  <=  setValueForStyle react-dom/cjs/react-dom-client.development.js:2675
 
 ## DOM CPU in non-userland leaves under library frames (napi, builtins) (sum 456 ms)
     214.3 ms   1.4%  parse
