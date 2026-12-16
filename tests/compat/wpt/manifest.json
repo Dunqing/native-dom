@@ -1458,15 +1458,11 @@
     },
     {
       "file": "dom/nodes/Comment-constructor.html",
-      "reason": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children"
+      "reason": "The failing subtest constructs the node in an iframe's realm and checks its ownerDocument; native-dom shares constructors across windows (docs/design/memory.md). Needs a separate realm."
     },
     {
       "file": "dom/nodes/DOMImplementation-createDocument.html",
       "reason": "1 of 434 subtests fail; first: assert_throws_js: function \"function() { document.implementation.createDocument(namespace, qualifiedName, doctype) }\" did not throw"
-    },
-    {
-      "file": "dom/nodes/DOMImplementation-createDocumentType.html",
-      "reason": "2 of 82 subtests fail; first: assert_throws_dom: function \"function() { document.implementation.createDocumentType(qualifiedName, publicId, systemId) }\" did not throw"
     },
     {
       "file": "dom/nodes/Document-adoptNode-DocumentFragment-with-host.window.js",
@@ -1474,39 +1470,55 @@
     },
     {
       "file": "dom/nodes/Document-characterSet-normalization-1.html",
-      "reason": "297 of 315 subtests fail; first: assert_equals: expected \"IBM866\" but got \"UTF-8\""
+      "reason": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server."
     },
     {
       "file": "dom/nodes/Document-characterSet-normalization-2.html",
-      "reason": "339 of 339 subtests fail; first: assert_equals: expected \"KOI8-R\" but got \"UTF-8\""
+      "reason": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server."
+    },
+    {
+      "file": "dom/nodes/Document-cloneNode-about-base-url-relative.window.js",
+      "subtest": "A relative <base> in an about:blank document resolves against the inherited base URL",
+      "reason": "An iframe's about:blank document doesn't inherit its parent's base URL, so new URL('sub/', doc.baseURI) throws Invalid URL. Chromium passes."
+    },
+    {
+      "file": "dom/nodes/Document-cloneNode-about-base-url.window.js",
+      "subtest": "An about:blank document inherits the initiator base URL",
+      "reason": "An iframe's about:blank document has baseURI \"about:blank\" instead of inheriting its parent's base URL. Chromium passes."
     },
     {
       "file": "dom/nodes/Document-cloneNode-base-url-xml.window.js",
-      "reason": "3 of 3 subtests fail; first: assert_equals: source expected \"http://web-platform.test:8000/dom/nodes/Document-cloneNode-base-url-xml.window.html\" but got \"http://example.com/foo/b…"
+      "reason": "'Clone of an XML document ignores a non-HTML <base> element': native-dom applies a <base> in no namespace to an XML document's base URL. 'Clone of an XHTML document with a <base>' fails in Chromium too. Chromium passes the first."
+    },
+    {
+      "file": "dom/nodes/Document-cloneNode-srcdoc-base-url.window.js",
+      "subtest": "A relative <base> in an about:srcdoc document resolves against the inherited base URL",
+      "reason": "An iframe's about:srcdoc document has baseURI \"about:srcdoc\" instead of its parent's base URL, so a relative <base> resolves against about:srcdoc. Chromium passes."
     },
     {
       "file": "dom/nodes/Document-constructor.html",
-      "reason": "2 of 5 subtests fail; first: assert_false: Should not be an XMLDocument expected false got true"
+      "reason": "new Document() returns an XMLDocument; it must be a plain Document. Chromium passes."
     },
     {
       "file": "dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Loads a data: URL document in an iframe. Needs navigation."
     },
     {
       "file": "dom/nodes/Document-contentType/contentType/xhr_responseType_document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Fetches a document with XMLHttpRequest from the WPT server, which the runner doesn't run. Harness limitation."
+    },
+    {
+      "file": "dom/nodes/Document-createElementNS.html",
+      "subtest": "Lower-case HTML element with a prefix",
+      "reason": "document.createElementNS(HTML namespace, \"html:span\") creates an HTMLUnknownElement instead of HTMLSpanElement: the prefix stops the interface lookup by local name. Chromium passes."
     },
     {
       "file": "dom/nodes/Document-createEvent.https.html",
-      "reason": "12 of 279 subtests fail; first: The event interface \"DeviceMotionEvent\" is not supported."
-    },
-    {
-      "file": "dom/nodes/Document-implementation.html",
-      "reason": "1 of 2 subtests fail; first: Right-hand side of 'instanceof' is not an object"
+      "reason": "8 of 279 subtests fail, all in Chromium too: 6 are PRECONDITION_FAILED on 'expose legacy touch event APIs', 2 expect NotSupportedError for createEvent('KeyboardEvents') and createEvent('TransitionEvent')."
     },
     {
       "file": "dom/nodes/Element-matches.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation."
     },
     {
       "file": "dom/nodes/Element-removeAttribute.html",
@@ -1514,7 +1526,7 @@
     },
     {
       "file": "dom/nodes/Element-setAttribute.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 2 but got 3"
+      "reason": "setAttribute() with a qualified name that two attributes in different namespaces share changes the wrong attribute; it must change the first. Chromium passes."
     },
     {
       "file": "dom/nodes/Element-setAttributeNodeNS.html",
@@ -1522,43 +1534,15 @@
     },
     {
       "file": "dom/nodes/Element-webkitMatchesSelector.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-attributes.html",
-      "reason": "1 of 40 subtests fail; first: assert_equals: attributeNamespace didn't match expected (string) \"http://example.org/\" but got (object) null"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-callback-order.window.js",
-      "reason": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be \"first\" but got \"second\" (expected array [\"first\", \"second\"] got [\"second\", \"first\"])"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-childList.html",
-      "reason": "16 of 40 subtests fail; first: assert_equals: mutation records must match expected 1 but got 2"
+      "reason": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation."
     },
     {
       "file": "dom/nodes/MutationObserver-document.html",
-      "reason": "3 of 4 subtests fail; first: assert_unreached: document observer did not trigger Reached unreachable code"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-inner-outer.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: mutation records must match expected 1 but got 2"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-overlapping-registrations.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: the record includes the requested old value expected (string) \"before\" but got (object) null"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-textContent.html",
-      "reason": "3 of 4 subtests fail; first: assert_equals: Should have one record expected 1 but got 2"
-    },
-    {
-      "file": "dom/nodes/MutationObserver-transient-registered-observers.window.js",
-      "reason": "10 of 15 subtests fail; first: assert_array_equals: lengths differ, expected array [\"childList parent -child\", \"childList child +added\"] length 2, got [\"childList parent -child\"] le…"
+      "reason": "Observes mutations made by the HTML parser while the page loads; the runner parses the whole page before running any script, so the observer sees none. Harness limitation."
     },
     {
       "file": "dom/nodes/Node-appendChild-cereactions-vs-script.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"ce connected s1\", \"ce connected s2\"] length 4, got [\"ce connected s1\", \"ce connected…"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/Node-appendChild.html",
@@ -1569,36 +1553,20 @@
       "reason": "1 of 6 subtests fail; first: assert_equals: expected function \"function values() { [native code] }\" but got function \"[Symbol.iterator]() {\n\t\tconst self = NodeCollection.#target(this);\n\t\tle"
     },
     {
-      "file": "dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "dom/nodes/Node-cloneNode.html",
-      "reason": "6 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object"
+      "reason": "'createElementNS HTML': document.createElementNS(HTML namespace, 'foo:div') creates an HTMLUnknownElement instead of HTMLDivElement (a prefix stops the interface lookup). Chromium passes."
     },
     {
       "file": "dom/nodes/Node-lookupNamespaceURI.html",
       "reason": "8 of 75 subtests fail; first: assert_equals: expected (object) null but got (string) \"http://www.w3.org/XML/1998/namespace\""
     },
     {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-1.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
-      "file": "dom/nodes/NodeList-static-length-getter-tampered-3.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (worker did not finish)"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelector-escapes.html",
-      "reason": "20 of 68 subtests fail; first: assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null"
+      "reason": "Lone surrogates in an id become U+FFFD, so '#\\\\d83d surrogateFirst' and '#surrogateSecond\\\\dd11' match elements they must not. Chromium passes."
     },
     {
       "file": "dom/nodes/ParentNode-querySelector-namespace-tagname-attribute.html",
-      "reason": "4 of 8 subtests fail; first: assert_equals: expected Element node <coreProperties xmlns:cp=\"http://schemas.openxmlformats.o... but got null"
+      "reason": "3 of 8 subtests fail: selectors without a namespace prefix, or with the universal prefix, don't match a namespaced XML element (coreProperties). Chromium passes."
     },
     {
       "file": "dom/nodes/ParentNode-querySelector-xml-capitalization.window.js",
@@ -1614,131 +1582,108 @@
     },
     {
       "file": "dom/nodes/ParentNode-replaceChildren.html",
-      "reason": "5 of 29 subtests fail; first: Failed to execute 'replaceChildren' on 'Node': Only one element on document allowed."
+      "reason": "3 of 31 subtests fail, the same way in Chromium: Document.replaceChildren() validates against the existing doctype and element before removing them."
     },
     {
       "file": "dom/nodes/Text-constructor.html",
-      "reason": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children"
+      "reason": "The failing subtest constructs the node in an iframe's realm and checks its ownerDocument; native-dom shares constructors across windows (docs/design/memory.md). Needs a separate realm."
     },
     {
       "file": "dom/nodes/adoption.window.js",
       "reason": "5 of 6 subtests fail; first: assert_not_equals: got disallowed value Document node with 2 children"
     },
     {
-      "file": "dom/nodes/attributes-namednodemap-cross-document.window.js",
-      "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => otherElement.attributes.setNamedItem(attribute)\" did not throw"
-    },
-    {
-      "file": "dom/nodes/attributes-namednodemap.html",
-      "reason": "1 of 8 subtests fail; first: assert_equals: expected function \"item(index) {\n\t\treturn this[index] ?? null;\n\t}\" but got function \"function () { [native code] }\""
-    },
-    {
       "file": "dom/nodes/attributes.html",
-      "reason": "30 of 67 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "dom/nodes/case.html",
-      "reason": "4 of 285 subtests fail; first: assert_equals: localName expected \"Abc\" but got \"abc\""
+      "reason": "7 of 67 subtests fail: when two attributes share a qualified name in different namespaces, getAttribute/setAttribute/toggleAttribute pick the wrong one, a different prefix changes the stored one, and getAttributeNames() lowercases a non-HTML name. Chromium passes."
     },
     {
       "file": "dom/nodes/getElementById-namespaced-id.html",
       "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
     },
     {
-      "file": "dom/nodes/insert-adjacent.html",
-      "reason": "1 of 14 subtests fail; first: assert_throws_js: function \"function() {\n    el.insertAdjacentElement('afterbegin',\n    document.implementation.createDocumentType(\"html\"))\n  }\" threw object \"H"
-    },
-    {
       "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected (object) Element node <form id=\"someForm\"></form> but got (undefined) undefined"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-button-from-div.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form id=\"form\"><div><script> buttonForm = button.for... but got null"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: expected true got false"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: script has run after insertion expected true got false"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-div-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <head><meta charset=\"utf-8\"> <title>Node.appendChild: ins... but got null"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [3] length 1, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html",
-      "reason": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"sheet\", 2] length 2, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"s2ran\"] length 3, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-with-mutation-observer-takeRecords.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [2] length 1, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-in-script.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"t1\", \"t2\"] length 2, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/insertion-removing-steps/blur-event.window.js",
       "reason": "2 of 3 subtests fail: removing a focused <input> or <button> fires blur and focusout, as in Chromium, which still blurs a focused element it removes; the DOM Standard's removing steps fire neither."
     },
     {
+      "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js",
+      "subtest": "Insertion steps: load event fires synchronously *after* iframe DOM insertion, as part of the iframe element's insertion steps",
+      "reason": "Inserting two src-less iframes from one fragment: in iframe1's load event window.frames.length is already 2, because native-dom doesn't create each child window in post-connection order (iframe2's window must not exist yet). Chromium passes."
+    },
+    {
       "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_true: Script0 executes synchronously during append() expected true got false"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/moveBefore/continue-css-animation-left.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes."
     },
     {
       "file": "dom/nodes/moveBefore/continue-css-animation-transform.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes."
+    },
+    {
+      "file": "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html",
+      "reason": "moveBefore() cancels a running CSS transition instead of keeping it, on elements and ::before alike, so the pseudo-element's left jumps to the end value (400px, expected the mid value 200px). Chromium passes."
     },
     {
       "file": "dom/nodes/moveBefore/css-animation-commit-styles.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/nodes/moveBefore/custom-element-move-reactions.html",
-      "reason": "1 of 7 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'appendChild')\""
+      "reason": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes."
     },
     {
       "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body> <script> function createDialogWithButton()…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/fire-focusin-focusout.html",
-      "reason": "4 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"button.onfocusin\"] length 1, got [] length 0"
-    },
-    {
-      "file": "dom/nodes/moveBefore/focus-preserve.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: Focus is fixed up after a rendering update expected Element node <body> <script> \"use strict\"; function createTestNodes(t... but got El…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/focus-within.html",
-      "reason": "2 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [\"HTML\", \"BODY\", \"inert_parent\", \"button\"] length 4"
+      "reason": "3 of 7 subtests fail: :focus-within on the old and new slot and host isn't updated when moveBefore() moves an open dialog holding focus into or out of a shadow tree."
     },
     {
       "file": "dom/nodes/moveBefore/form-associated-custom-element-reset.html",
@@ -1746,39 +1691,32 @@
     },
     {
       "file": "dom/nodes/moveBefore/fullscreen-preserve.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\""
+      "reason": "Uses test_driver.click() (element click intercepted with layout off). Harness limitation."
+    },
+    {
+      "file": "dom/nodes/moveBefore/iframe-document-preserve.window.js",
+      "subtest": "window.frames ordering does not change due to moveBefore()",
+      "reason": "An iframe's about:blank window doesn't take its name from the iframe's name attribute, so window.frames[0].name is \"\" (expected \"iframe1\"). Chromium passes."
     },
     {
       "file": "dom/nodes/moveBefore/listed-form-element-reset.html",
       "reason": "4 of 6 subtests fail; first: assert_equals: The form becomes the first ID match expected Element node <form id=\"moving-owner\"></form> but got null"
     },
     {
-      "file": "dom/nodes/moveBefore/live-range-updates.html",
-      "reason": "times out after 3 of 3 subtests pass"
-    },
-    {
       "file": "dom/nodes/moveBefore/modal-dialog.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selecto…"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
+      "reason": "moveBefore() of a modal dialog takes it out of the top layer, so :modal stops matching. Chromium keeps it modal."
     },
     {
       "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too."
-    },
-    {
-      "file": "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js",
-      "reason": "1 of 1 subtests fail; first: assert_equals: number of records expected 2 but got 1"
+      "reason": "3 of 4 failures read geometry (getBoundingClientRect width), which needs layout. 'moveBefore() of <slot> within the same shadow tree preserves state...': an open popover inside the moved slot is closed. Chromium passes all 4."
     },
     {
       "file": "dom/nodes/moveBefore/nonce.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"\" but got \"8IBTHwOdqNKAWeKl7plt8g==\""
+      "reason": "Nonce hiding needs the Content-Security-Policy header from nonce.html.headers, which the runner doesn't serve. Harness limitation."
     },
     {
       "file": "dom/nodes/moveBefore/popover-preserve.html",
-      "reason": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\""
+      "reason": "moveBefore() of an open popover closes it, so :popover-open no longer matches. Chromium keeps it open."
     },
     {
       "file": "dom/nodes/moveBefore/preserve-render-blocking-style.html",
@@ -1786,31 +1724,31 @@
     },
     {
       "file": "dom/nodes/moveBefore/relevant-mutations.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "2 of 2 subtests time out: moving a <source> out of, or an <img> into, a <picture> with moveBefore() doesn't trigger the img's relevant mutation and new load. Chromium passes."
     },
     {
       "file": "dom/nodes/moveBefore/select-option-optgroup.html",
       "reason": "1 of 2 subtests fail; first: assert_true: A STILL selected after it is moved out expected true got false"
     },
     {
-      "file": "dom/nodes/moveBefore/slotchange-events.html",
-      "reason": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: \"Timeout; slotchange was not fired\""
-    },
-    {
       "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "The linked stylesheets fail to load (error event): the runner has no WPT server for CSS files. Harness limitation."
     },
     {
       "file": "dom/nodes/moveBefore/stylesheet-no-refetch.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "The linked stylesheet fails to load (error event): the runner has no WPT server for CSS files. Harness limitation."
     },
     {
       "file": "dom/nodes/name-validation.html",
-      "reason": "2 of 5 subtests fail; first: assert_throws_dom: element.setAttributeNS should have thrown an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smallEmoji"
+      "reason": "document.createAttributeNS() doesn't throw for some invalid qualified names (for example 'smallEmoji🆖' with a lone surrogate, and the empty string). Chromium passes."
+    },
+    {
+      "file": "dom/nodes/namespaced-attribute-mutations.html",
+      "reason": "Attribute behavior keys on the local name and ignores the namespace: removing a namespaced style attribute clears element.style, and namespaced slot, src, type and open attributes act like the null-namespace ones (slot assigns, iframe.src and input.type reflect them, details opens). Chromium passes."
     },
     {
       "file": "dom/nodes/post-connection-steps-shadow-tree.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: script runs when its shadow-including tree becomes connected expected 1 but got 0"
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/processing-instruction-attributes-clone-and-range.html",
@@ -1822,7 +1760,7 @@
     },
     {
       "file": "dom/nodes/querySelector-empty-id.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'querySelectorAll')"
+      "reason": "Reads the element with id 'root' as a named global; the test environment installs its own `root` global, which shadows it. Test-environment artifact; Chromium passes."
     },
     {
       "file": "dom/nodes/querySelector-mixed-case.html",
@@ -1830,7 +1768,7 @@
     },
     {
       "file": "dom/nodes/remove-next-sibling-during-replace-with.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"<span>New </span><span>content</span>\" but got \"<span>New </span><span>content</span><b></b>\""
+      "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
     },
     {
       "file": "dom/nodes/remove-unscopable.html",
