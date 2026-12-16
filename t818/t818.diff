@@ -1,0 +1,164 @@
+diff --git a/docs/design/realm-mode.md b/docs/design/realm-mode.md
+index 5800cc9..1f2af25 100644
+--- a/docs/design/realm-mode.md
++++ b/docs/design/realm-mode.md
+@@ -176,6 +176,12 @@ Every external-memory report used for marking is checked against V8's hard limit
+ 
+ `v8DisposeContext` and `v8MemoryPressure` look up V8's C++ API in the running Node with `dlsym` (Itanium manglings, present in Node 22's and 24's exports on Linux; macOS uses the same lookup through `RTLD_DEFAULT`). Windows builds compile the lookup out, so there they return false and the cap stands in. A test binary isn't Node, so native-core's unit test checks the missing-symbol path. `@native-dom/vitest`'s tests check the decisions with a fake binding, including a dispose function that returns false or throws.
+ 
++### A user's `vmMemoryLimit` on Vitest's vm pools
++
++On `vmThreads` and `vmForks`, Vitest replaces a worker once the used heap it reports after a file reaches `vmMemoryLimit`, and the hints above keep the used heap under it. Lexical sets `pool: 'vmThreads'` (on Node 24.9 and later) and `vmMemoryLimit: '512MB'`. Its 3 workers' teardown heap stayed at a median of 203 MB, at most 446 MB, so Vitest never replaced them, while happy-dom's workers reached the limit and were replaced. The long-lived workers ran 225 mark-compacts with 4.7 s of pause, against happy-dom's 72 with 1.4 s. On a 4-CPU container (Node 26.15.0, release binding, native-dom `afbaf17`, 4 interleaved rounds), Lexical took 87.9 s with the hints and 83.1 s without, against happy-dom's 80.9 s; peak PSS went from 4,371 to 3,565 MB, against 3,279 MB. Turning off only the early marking (90.7 s) or only the teardown hints (89.1 s) left the time as it was, since either kept the heap under the limit (t728, `wip/perf-2-t728`).
++
++So when the user sets `vmMemoryLimit` and a project runs on a vm pool, `nativeDom()` marks the project's environment options (`@native-dom/vitest/vmMemoryLimit`), and its workers run none of the hints: Vitest's replacement bounds memory as the user chose. Vitest doesn't send the limit to its workers, so this needs the plugin, and a file with docblock environment options, which Vitest sends in place of the config's, keeps the hints. Without a limit, Vitest's default divides memory by the worker count ([Managed forks](#managed-forks)) and the hints stay: in single-worker Lexical runs with no replacement (one each) they lowered peak PSS from 4,756 to 3,561 MB, for 206 s of wall against 184 s. `realmPool()` keeps them with an explicit limit too, since it also retires a fork at 600 MiB of RSS.
++
+ ## Per-file setup
+ 
+ Each file's context runs the whole runtime script again. Every class, prototype and accessor table is the realm's own, so a file's prototype changes stay in its file and `instanceof` holds in the context. That is most of realm mode's setup, about 15 ms per file on Preact against happy-dom's 2 ms, because happy-dom shares its classes across a worker's windows. What is not per realm is done once per worker:
+diff --git a/packages/vitest/src/config.test.ts b/packages/vitest/src/config.test.ts
+index 478fbfb..7a9044c 100644
+--- a/packages/vitest/src/config.test.ts
++++ b/packages/vitest/src/config.test.ts
+@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
+ import { describe, expect, test, vi } from "vitest";
+ import { createVitest } from "vitest/node";
+ import { nativeDom, realmPool } from "./config.js";
++import { userMemoryLimit } from "./node/realm-gc.js";
+ import { implicitWorkerLimit } from "./node/realm-pool.js";
+ 
+ type Test = {
+@@ -100,6 +101,31 @@ describe("nativeDom plugin", () => {
+     }
+   });
+ 
++  test("leaves out the memory hints on vm pools where the user set vmMemoryLimit", async () => {
++    const root = fileURLToPath(new URL("../test/", import.meta.url));
++    const cases = [
++      [{ pool: "vmThreads", vmMemoryLimit: "512MB" }, true],
++      [{ pool: "vmForks", vmMemoryLimit: 0.25 }, true],
++      [{ pool: "vmThreads" }, false],
++      [{ pool: "forks", vmMemoryLimit: "512MB" }, false],
++      [{ vmMemoryLimit: "512MB" }, false]
++    ] as const;
++    for (const [overrides, expected] of cases) {
++      const run = await createVitest(
++        "test",
++        { root, config: false, watch: false, reporters: [], ...overrides },
++        { plugins: [nativeDom()], test: { environment: "native-dom" } }
++      );
++      try {
++        // What the project's workers get as setupVM's options, and so whether they skip the hints.
++        const options = run.projects[0]!.serializedConfig.environmentOptions;
++        expect([overrides, userMemoryLimit(options)]).toEqual([overrides, expected]);
++      } finally {
++        await run.close();
++      }
++    }
++  });
++
+   test("leaves Vitest's pool to projects whose user turned isolate off", async () => {
+     const root = fileURLToPath(new URL("../test/", import.meta.url));
+     const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+diff --git a/packages/vitest/src/config.ts b/packages/vitest/src/config.ts
+index 7df4438..c3a4a59 100644
+--- a/packages/vitest/src/config.ts
++++ b/packages/vitest/src/config.ts
+@@ -10,6 +10,7 @@ import {
+   realmPool,
+   realmPoolName
+ } from "./node/realm-pool.js";
++import { vmMemoryLimitOption } from "./node/realm-gc.js";
+ 
+ export { realmPool } from "./node/realm-pool.js";
+ 
+@@ -60,6 +61,7 @@ export function nativeDom(): Plugin {
+       // Every project's pool first: configureRealmPool() limits workers only when every project
+       // in a sequence group is a realmPool() one, and hooks run project by project.
+       for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
++      markVmMemoryLimit(project, vitest);
+       if ((project.config.pool as string) !== realmPoolName) {
+         if (docblockOnly(project)) watchDocblocks(vitest, project);
+         return;
+@@ -75,6 +77,21 @@ export function nativeDom(): Plugin {
+   };
+ }
+ 
++/**
++ * Tells the workers of a Vitest vm-pool project that the user set `vmMemoryLimit` (Vitest reads
++ * it from the root config), so they leave out realm-gc's memory hints: Vitest then replaces a
++ * worker once its used heap reaches the limit, which the hints would otherwise keep it under.
++ * Vitest doesn't send the limit to its workers. A file with docblock environment options gets
++ * those in place of the config's, and with them the hints.
++ */
++function markVmMemoryLimit(project: TestProject, vitest: Vitest): void {
++  const pool = project.config.pool as string;
++  if ((pool !== "vmThreads" && pool !== "vmForks") || vitest.config.vmMemoryLimit === undefined)
++    return;
++  const options = (project.config.environmentOptions ??= {}) as Record<string, unknown>;
++  options[vmMemoryLimitOption] = true;
++}
++
+ /**
+  * Sets `realmPool()` as the pool of the root and of each extending inline project that runs
+  * on native-dom's environment and sets no pool itself. A pool the
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index c45f293..ef85c3f 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -13,7 +13,7 @@ import { createRealmContext } from "./realm-context.js";
+ import { servedFileResolver } from "./served-files.js";
+ import { trackRealmHostHandles } from "./realm-host-handles.js";
+ import { nodeRealmLeaks, realmFile, realmFilePath, type RealmLeaks } from "./realm-leak-warning.js";
+-import { nodeRealmGc, type RealmGc } from "./realm-gc.js";
++import { nodeRealmGc, userMemoryLimit, type RealmGc } from "./realm-gc.js";
+ import {
+   leftoverCode,
+   leftoverLine,
+@@ -595,14 +595,21 @@ export const environment: Environment = {
+     const managed = options?.["@native-dom/vitest/realmPool"] === true;
+     // A worker is managed or not for its whole life. A managed fork leaves out the early
+     // marking (docs/design/realm-mode.md#the-memory-hints).
+-    const gc = (realmGc ??= nodeRealmGc(!managed));
+-    gc.setup();
++    // With the user's vmMemoryLimit on a Vitest vm pool, no hints: they kept Lexical's workers
++    // under its 512MB limit (teardown heap median 203 MB), so Vitest never replaced them, and
++    // the long-lived workers ran 225 mark-compacts against happy-dom's 72. Without the hints,
++    // 87.9 -> 83.1 s wall and 4,371 -> 3,565 MB peak PSS (t728, Node 26, 4 interleaved rounds).
++    const gc =
++      !managed && userMemoryLimit(options)
++        ? undefined
++        : (realmGc ??= nodeRealmGc(!managed));
++    gc?.setup();
+     const nodeVm = managed
+       ? createRealmContext()
+       : await builtinEnvironments.node.setupVM!(options);
+     const send = managed ? process.send?.bind(process) : undefined;
+     const finish = (global: typeof globalThis) => {
+-      gc.teardown(global);
++      gc?.teardown(global);
+       // The fork's RSS includes native allocations, which Vitest's heap report
+       // misses. IPC preserves order with the following testfileFinished.
+       if (send && process.connected) {
+diff --git a/packages/vitest/src/node/realm-gc.ts b/packages/vitest/src/node/realm-gc.ts
+index 2cd1259..a84e112 100644
+--- a/packages/vitest/src/node/realm-gc.ts
++++ b/packages/vitest/src/node/realm-gc.ts
+@@ -37,6 +37,18 @@
+ //
+ // "Live heap": the used heap when the last major GC's observer entry arrived.
+ 
++/**
++ * The internal environment option nativeDom() sets on a Vitest vm-pool project whose user set
++ * `vmMemoryLimit`. Such a worker runs none of these hints (docs/design/realm-mode.md, "The
++ * memory hints").
++ */
++export const vmMemoryLimitOption = "@native-dom/vitest/vmMemoryLimit";
++
++/** Whether a vm-pool worker's environment options (setupVM's argument) carry that option. */
++export function userMemoryLimit(options: unknown): boolean {
++  return (options as Record<string, unknown> | null | undefined)?.[vmMemoryLimitOption] === true;
++}
++
+ /** The native-core functions these hints use; each may be missing. */
+ export interface RealmGcBinding {
+   /** ContextDisposedNotification for `object`'s creation context; false: V8's API not found. */
