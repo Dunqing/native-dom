@@ -15,7 +15,8 @@ import type {
   WorkerResponse
 } from "vitest/node";
 import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
-import type { Leftover } from "./realm-leftovers.js";
+import { leakSummary, realmLeakCode, type LeakMessage } from "./realm-leak-warning.js";
+import { reportRoot, type Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
 const rssLimit = 600 * MiB;
@@ -638,6 +639,17 @@ class RealmWorker extends EventEmitter implements PoolWorker {
         leftovers: Leftover[];
       };
       this.hints?.leftovers(file, leftovers);
+      return;
+    }
+    if (typeof data === "object" && data && "nativeDomRealmLeak" in data) {
+      const { id, file, retainer, collected } = data.nativeDomRealmLeak as LeakMessage;
+      if (collected) this.hints?.collected(id);
+      else if (this.hints) this.hints.leaked(id, file, retainer);
+      // Without the reporter hook, warn at once.
+      else {
+        const leak = { file: file && relative(reportRoot, file), retainer };
+        process.emitWarning(leakSummary([leak]), { code: realmLeakCode });
+      }
       return;
     }
     const response = data as WorkerResponse;

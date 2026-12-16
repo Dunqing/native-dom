@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { startVitest } from "vitest/node";
+import { startVitest, type Vitest } from "vitest/node";
 import {
   esmSyntaxError,
+  realmHints,
   requireEsmCode,
   requireEsmWarning,
   sparkplugCode,
@@ -13,6 +14,8 @@ import {
   vmRequiresEsm,
   warnSparkplug
 } from "./realm-hints.js";
+import { realmLeakCode } from "./realm-leak-warning.js";
+import { reportRoot } from "./realm-leftovers.js";
 import { realmPool } from "./realm-pool.js";
 
 const fixtures = fileURLToPath(new URL("../../test/", import.meta.url));
@@ -33,6 +36,42 @@ describe("realm hints", () => {
     expect(text).toMatch(/^2 test files failed to load .* on Node 22\.23\.5,/);
     expect(text).toContain("docs/migration.md#commonjs-packages-that-require-an-es-module");
     expect(text).toMatch(/:\n {2}a\.test\.ts\n {2}b\.test\.ts$/);
+  });
+
+  it("sums up the run's leak reports at its end, without retracted ones", async () => {
+    const reporters: { onTestRunStart(): void; onTestRunEnd(modules: []): void }[] = [];
+    const hints = realmHints({ reporters } as unknown as Vitest)!;
+    const file = (name: string) => join(reportRoot, name);
+    const warnings: (Error & { code?: string })[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on("warning", onWarning);
+    try {
+      // A report from before the run, and the run's own reports from two workers.
+      hints.leaked("1:1", file("old.test.ts"), undefined);
+      reporters[0]!.onTestRunStart();
+      hints.leaked("1:2", file("b.test.ts"), undefined);
+      hints.leaked("2:1", file("b.test.ts"), 'a process "exit" listener');
+      hints.leaked("1:3", file("a.test.ts"), undefined);
+      hints.leaked("2:2", undefined, undefined);
+      hints.leaked("2:3", file("collected.test.ts"), undefined);
+      hints.collected("2:3");
+      // The earlier run's realm, collected now, retracts nothing of this run's.
+      hints.collected("1:1");
+      reporters[0]!.onTestRunEnd([]);
+      // The next run starts clean.
+      reporters[0]!.onTestRunStart();
+      reporters[0]!.onTestRunEnd([]);
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off("warning", onWarning);
+    }
+    expect(warnings.map((warning) => warning.code)).toEqual([realmLeakCode]);
+    expect(warnings[0]!.message.split("\n")).toEqual([
+      expect.stringMatching(/^3 finished test files' realms stayed in memory/),
+      "  a.test.ts",
+      '  b.test.ts (likely held by a process "exit" listener)',
+      "  a file whose path the worker couldn't read"
+    ]);
   });
 
   it("warns once on a Node 24 with the Sparkplug crash, unless the workers turn it off", async () => {
