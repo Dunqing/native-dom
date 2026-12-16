@@ -2,7 +2,8 @@
   "id": "t713",
   "title": "Realm mode on mixed projects: node-environment files and docblock-only projects",
   "depends_on": [
-    "t705"
+    "t705",
+    "t709"
   ],
   "files": [
     "packages/vitest/src/node/realm-pool.ts",
