@@ -75,3 +75,11 @@ The failing caret specs read these: inline_widget_caret (9), hidden_blocks (5), 
 ## Chromium matches and test-project issues
 
 None among the native-dom failures checked. Chromium's one failure (`tabs/tabs_layout.spec.ts:281`, matcher timeout) is in a file native-dom skips under (a). The report's 28 Chromium failures didn't reproduce on Chromium 158 here.
+
+## Landed (t751, after the user's "go ahead")
+
+On main 8c62aee: 0924df3 (content alt text, plus a Stylo patch rejecting `"x" /`), f5f9fb8 (`browser` added to the client conditions, `node` kept), 2504f2c (`@import` hrefs as written; relative imports used to load the importing sheet itself), 8c62aee (Vite-served `.css` in browser mode, frames included).
+
+Dropping `node` from the conditions, as first proposed under (b), failed 1,301 of Vuetify's 1,491 browser tests: `@vue/test-utils` names `node` first and switched from its CommonJS to its ESM build. Keeping `node` and adding `browser` gives the same counts as main on all seven monitor projects (vuetify 1,455/0, bits-ui 1,609/0, umbraco-ui 1,122/0, bootstrap 1,664/0, preact 1,486/0, vueuse 750/8, base-ui-solid 10,169/0; VueUse's 8 failures are on main too).
+
+Trilium ckeditor5 on the landed code (before the final rebase, 299e160): 3,158 pass, 166 fail, 0 skipped, against 2,988 / 93 / 243 on 4566ea5; no test goes from pass to fail. The collapsible_headings clicks still time out until Vitest's in-page engine reads alt text (`vitest-issue-draft.md`, not posted).
