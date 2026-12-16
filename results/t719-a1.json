@@ -1,0 +1,39 @@
+{
+  "task": "t719",
+  "attempt": 1,
+  "status": "done",
+  "reviewed": "6815c7a, 1741019 (t718), combined diff 13e3946..1741019",
+  "measured_at_main": "1904e4a (main at review, includes t718), 4-core cloud container, Node 22.23.5; monitor-native-dom c5ab77a harness; release binding (19.1 MB, no overflow-check strings)",
+  "verdict": "t718 meets its done conditions apart from the per-frame cost already known (t741). Reproduced: bits-ui tooltip test passes; bits-ui counts match t718's report. One new small mismatch with Chromium (Q1 below). Two of three /code-review findings are Chromium matches, confirmed in real Chromium; the third is plausible but not reproduced.",
+  "gate": "Full AGENTS.md gate plus the native-core jobs and release:packages:pack passed on main 1904e4a (13/13). `vp install` isn't installed in this container; the existing node_modules were used.",
+  "wpt": "Full-manifest wpt.yml on main 1904e4a succeeded: https://github.com/Dunqing/native-dom/actions/runs/49779542679. t718's branch run 49766310513 (84bd75d) also succeeded.",
+  "reproduction": {
+    "tooltip_test": "bits-ui 'singleton: should use instant-open state ... skipDelayDuration window', enabled by dropping its knownFailures entry in a local monitor copy (reverted): passed 5/5 in threads and 5/5 in realm (bits-ui 1610/1620, 0 failed, each run). As t718 reported, it passes on timing; the monitor entry stays (Chromium flaky 11/12).",
+    "bits_ui": "Harness bench:browser, monitor entries unchanged: threads 1609/1620 (34.4 s), realm 1609/1620 (34.3 s), 0 failed. Same counts as t718 reported.",
+    "seven_projects": "Only bits-ui was rerun. No monitor Compatibility run has measured a native-dom main that includes t718 (the last one, 49730809327, ran at 05:58 UTC on monitor e7d1974, before t718 landed). The other six projects' counts rest on t718's own runs, which list the same pass counts as main."
+  },
+  "done_conditions": {
+    "no_cost_without_pointer_or_layout": "Met. watchStationaryPointer installs the update only with a position and hasLayout(doc); without it, Window skips with one null check per frame and Document does one boolean check per style mutation.",
+    "comment_with_measurement": "Met at the main site (window.ts #noteStationaryPointerLayout: 1.17 -> 31.0 ms and 1.09 -> 1.10 ms on 2,000 elements, plus suite walls). The Document flag check (document.ts:3753) has a reason but no figure; minor.",
+    "no_double_firing_with_user_event": "Met. @vitest/browser userEvent and CDP input share pointer.ts state, so a real move updates the same hover the fake move uses. @testing-library/user-event dispatches synthetic events, which never change native-dom's hover, as in Chromium.",
+    "per_frame_cost": "Known: 1.17 -> 31.0 ms per changed frame on 2,000 elements, fixed by t741; not a new finding."
+  },
+  "code_review": "/code-review medium on 13e3946..1741019: 3 findings. Probes (vitest browser mode, native-dom vs real Chromium chromium-1243 via @vitest/browser-playwright, same file): (1) CSSOM insertRule that moves the hovered box doesn't ask for a frame: in both native-dom and Chromium, no boundary events after 200 ms; both fire only once a rAF asks for a frame. Chromium match, no fix. (2) hit_geometry leaves out paint order (z-index): a z-index change putting another box on top of the resting mouse leaves :hover on the old box after 5 frames in Chromium. Chromium match, but see Q1. (3) Hover events dispatched one per microtask checkpoint: test code resumed in a microtask between them could run real input against a stale `hovered`. PLAUSIBLE, not reproduced; see Q2.",
+  "fix_questions": [
+    {
+      "id": "Q1",
+      "severity": "low",
+      "question": "Fix the stale first-hit-test flag? When a file's first real move installs the stationary-pointer watch, Window sets #stationaryPointerLayoutChanged = true ('the mouse is new over this document'). No frame is asked for, so the flag waits for the next frame. A later change that Chromium ignores (here a z-index change; by the same path pointer-events or visibility) then gets re-hit-tested and fires boundary events. Repro (one file): two overlapping 100px boxes c (z-index 2) over d (z-index 1); CDP mouseMoved to (51,51); wait 100 ms; set d.style.zIndex = 3; wait 5 frames. Chromium 158: no events, :hover on c. native-dom 1904e4a: pointerout c / pointerover d. Proposed fix: set the flag only from enterNewDocument (a new file under a resting mouse), not when a real move installs the watch, since that move has just hit-tested. Files: packages/vitest/src/browser/input/pointer.ts (watchStationaryPointer/enterNewDocument) or window.ts stationaryPointer input. Probe file: scratchpad only (not pushed); the repro above is complete."
+    },
+    {
+      "id": "Q2",
+      "severity": "low",
+      "question": "Guard against real input in the middle of a fake move? #runHoverEvents sends each boundary event after a microtask checkpoint, and enterEvents sets `hovered` only after its last event. A CDP mouseMoved started from a handler's microtask in between would start from the old `hovered`, fire out/leave on it a second time, and the finished fake generator would then set hovered to the fake target. Not reproduced; real moves already interleave the same way with each other. Options: set hovered before the first yield, or have real input finish a pending fake generator first. Suggest only if a test hits it."
+    }
+  ],
+  "gotchas": [
+    "monitor bench:browser selects the pool with --env=ND_COMPARE_POOL=threads|realm, not --pool.",
+    "To run a known-failure test in monitor's harness, edit its entry in a local src/browser-mode.ts and revert afterwards; --runs=5 gives a quick flakiness check (~33 s per bits-ui run).",
+    "A Chromium-side probe: in packages/vitest, startVitest with @vitest/browser-playwright's playwright({launchOptions:{executablePath:'/opt/pw-browsers/chromium'}}) and config:false runs the same test file as the native-dom side (nativeDomBrowser() plugin)."
+  ]
+}
