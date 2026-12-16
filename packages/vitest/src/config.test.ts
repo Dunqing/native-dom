@@ -8,6 +8,7 @@ import { userMemoryLimit } from "./node/realm-gc.js";
 import { implicitWorkerLimit } from "./node/realm-pool.js";
 
 type Test = {
+  environment?: string;
   pool?: string | { name: string };
   projects?: unknown[];
 };
@@ -16,6 +17,18 @@ function apply(test: Test): Test {
   const config = { test };
   (nativeDom().config as (config: object) => void)(config);
   return config.test;
+}
+
+// A stand-in vitest-environment-native-dom in root's node_modules: Vitest resolves
+// `environment: "native-dom"` to it.
+function standInEnvironment(root: string) {
+  const environment = join(root, "node_modules", "vitest-environment-native-dom");
+  mkdirSync(environment, { recursive: true });
+  writeFileSync(join(environment, "package.json"), '{"type":"module","main":"index.js"}');
+  writeFileSync(
+    join(environment, "index.js"),
+    'export default { name: "native-dom", viteEnvironment: "ssr", setup: () => ({ teardown() {} }) };'
+  );
 }
 
 describe("nativeDom plugin", () => {
@@ -40,7 +53,8 @@ describe("nativeDom plugin", () => {
     expect(poolOf({ environment: "@native-dom/vitest" } as Test)).toBe(name);
     expect(poolOf({ environment: "native-dom", pool: "forks" } as Test)).toBe("forks");
     expect(poolOf({ environment: "jsdom" } as Test)).toBeUndefined();
-    expect(poolOf({})).toBeUndefined();
+    // nativeDom() sets the environment the config leaves unset.
+    expect(poolOf({})).toBe(name);
     const projects = apply({
       environment: "node",
       projects: [
@@ -53,6 +67,108 @@ describe("nativeDom plugin", () => {
     expect(
       projects.map(({ test }) => (test.pool as { name: string } | undefined)?.name ?? test.pool)
     ).toEqual([name, "threads", undefined, undefined]);
+  });
+
+  test("rejects an unknown option", () => {
+    expect(() => nativeDom({ supressRealmWarnings: true } as never)).toThrow(
+      'Unknown nativeDom() option "supressRealmWarnings". The only option is "suppressRealmWarnings".'
+    );
+    expect(() => realmPool({ quiet: true } as never)).toThrow(TypeError);
+  });
+
+  test('sets `environment: "native-dom"` when the config names no environment', () => {
+    expect(apply({}).environment).toBe("native-dom");
+    expect(apply({ environment: "jsdom" }).environment).toBe("jsdom");
+    // Extending projects get it too; one that extends another file doesn't.
+    const inherited = apply({
+      projects: [{ extends: true, test: { name: "a" } }, { extends: "./other.config.ts" }]
+    });
+    expect(inherited.environment).toBe("native-dom");
+    const [extending, other] = inherited.projects as { test?: Test }[];
+    expect(extending!.test).toMatchObject({
+      environment: "native-dom",
+      pool: { name: realmPool().name }
+    });
+    expect(other!.test?.environment).toBeUndefined();
+    // A project that names an environment, or one the hook can't read, keeps Vitest's "node"
+    // for the projects that name none.
+    for (const projects of [
+      [
+        { extends: true, test: { environment: "node" } },
+        { extends: true, test: {} }
+      ],
+      ["packages/*"],
+      [() => ({})]
+    ])
+      expect(apply({ projects }).environment).toBeUndefined();
+  });
+
+  test("resolves the environment it sets in inline projects", async () => {
+    const resolved = async (projects: object[]) => {
+      const run = await createVitest(
+        "test",
+        {
+          root: fileURLToPath(new URL("../test/", import.meta.url)),
+          config: false,
+          watch: false,
+          reporters: []
+        },
+        { plugins: [nativeDom()], test: { projects } }
+      );
+      try {
+        return run.projects.map(({ config }) => [
+          config.environment,
+          (config.pool as unknown as { name?: string }).name ?? config.pool
+        ]);
+      } finally {
+        await run.close();
+      }
+    };
+    const realm = realmPool().name;
+    expect(
+      await resolved([{ extends: true, test: { name: "a" } }, { test: { name: "b" } }])
+    ).toEqual([
+      ["native-dom", realm],
+      ["native-dom", realm]
+    ]);
+    // A project that names an environment keeps Vitest's "node" for the others.
+    expect(
+      await resolved([
+        { extends: true, test: { name: "server", environment: "node" } },
+        { extends: true, test: { name: "other" } }
+      ])
+    ).toEqual([
+      ["node", "forks"],
+      ["node", "forks"]
+    ]);
+  });
+
+  test("lets a docblock environment replace the one it sets", { timeout: 30_000 }, async () => {
+    const root = mkdtempSync(join(fileURLToPath(new URL("../test/", import.meta.url)), "default-"));
+    standInEnvironment(root);
+    const check = (name: string) =>
+      `import { expect, test } from "vitest";
+      test("t", () => expect(globalThis.__vitest_worker__.ctx.environment.name).toBe("${name}"));`;
+    writeFileSync(join(root, "dom.test.js"), check("native-dom"));
+    // Split, or Vitest would read this file's own docblock.
+    writeFileSync(join(root, "node.test.js"), `// @vitest-${"environment"} node\n${check("node")}`);
+    const vitest = await createVitest(
+      "test",
+      { root, config: false, watch: false, reporters: [] },
+      // Vitest's pool: the stand-in has no setupVM for realmPool().
+      { plugins: [nativeDom()], test: { pool: "forks" } }
+    );
+    try {
+      await vitest.start();
+      const states = vitest.state.getFiles().map((file) => [file.name, file.result?.state]);
+      expect(states.sort()).toEqual([
+        ["dom.test.js", "pass"],
+        ["node.test.js", "pass"]
+      ]);
+    } finally {
+      await vitest.close();
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("resolves the default to kept realm workers", async () => {
@@ -221,23 +337,17 @@ describe("nativeDom plugin", () => {
       join(fileURLToPath(new URL("../test/", import.meta.url)), "docblock-")
     );
     // A stand-in environment: the warning depends on the name Vitest resolves, not on a window.
-    const environment = join(root, "node_modules", "vitest-environment-native-dom");
-    mkdirSync(environment, { recursive: true });
-    writeFileSync(join(environment, "package.json"), '{"type":"module","main":"index.js"}');
-    writeFileSync(
-      join(environment, "index.js"),
-      'export default { name: "native-dom", viteEnvironment: "ssr", setup: () => ({ teardown() {} }) };'
-    );
+    standInEnvironment(root);
     const body = 'import { test } from "vitest"; test("t", () => {});';
     // Split, or Vitest would read this file's own docblock as native-dom.
     writeFileSync(join(root, "dom.test.js"), `// @vitest-${"environment"} native-dom\n${body}`);
     writeFileSync(join(root, "node.test.js"), body);
     const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
-    const run = async (test: object) => {
+    const run = async (test: object, suppressRealmWarnings?: boolean) => {
       const vitest = await createVitest(
         "test",
         { root, config: false, watch: false, reporters: [] },
-        { plugins: [nativeDom()], test }
+        { plugins: [nativeDom({ suppressRealmWarnings })], test }
       );
       try {
         await vitest.start();
@@ -250,14 +360,17 @@ describe("nativeDom plugin", () => {
       // A pool the user sets stays without a warning.
       expect(await run({ pool: "threads" })).toEqual(["threads"]);
       expect(warn).not.toHaveBeenCalled();
-      expect(await run({})).toEqual(["forks"]);
+      // And with suppressRealmWarnings.
+      expect(await run({ environment: "node" }, true)).toEqual(["forks"]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(await run({ environment: "node" })).toEqual(["forks"]);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_DOCBLOCK" });
       expect(warn.mock.calls[0]![0]).toMatch(
         /^1 test file selects native-dom .*:\n {2}dom\.test\.js$/s
       );
       // Once per process.
-      await run({});
+      await run({ environment: "node" });
       expect(warn).toHaveBeenCalledTimes(1);
     } finally {
       warn.mockRestore();

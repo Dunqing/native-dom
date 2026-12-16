@@ -24,18 +24,21 @@ On 0.0.x versions, a caret range matches one version: `^0.0.12` means `>=0.0.12 
 
 ## Vitest
 
+For tests that run on jsdom or happy-dom, add the `nativeDom()` plugin. For browser-mode tests, see [Vitest browser mode](#vitest-browser-mode).
+
 ```ts
 // vitest.config.ts
 import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
 
 export default defineConfig({
-  test: {
-    environment: "native-dom"
-  }
+  plugins: [nativeDom()]
 });
 ```
 
-Vitest loads `vitest-environment-native-dom`, which re-exports the environment from `@native-dom/vitest`. Install both packages.
+The plugin sets `environment: "native-dom"` when the config names no environment; one set in the config, an inline project or a `@vitest-environment` comment wins. It selects [realm mode](#realm-mode) when you haven't chosen a pool. That runs faster and uses more memory: VueUse went from 23.0 s to 8.1 s, and peak memory was a median 1.62× higher across 14 suites ([benchmarks](benchmarks.md#node-mode-real-world-suites)). If CI runs short of memory, set `test.pool: "forks"`. For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
+
+Without the plugin, `environment: "native-dom"` alone works, on Vitest's default pool (`forks`). Vitest loads `vitest-environment-native-dom`, which re-exports the environment from `@native-dom/vitest`. Install both packages.
 
 To try native-dom in just one file, leave the config unchanged and add this comment at the top of that file.
 
@@ -61,8 +64,6 @@ export default defineConfig({
 ```
 
 An unknown or misspelled option throws a `TypeError` that names the closest one.
-
-The [`nativeDom()` plugin](../packages/vitest/README.md) (`plugins: [nativeDom()]`) enables [realm mode](#realm-mode) when you haven't chosen a pool. It runs faster and uses more memory: VueUse went from 23.0 s to 8.1 s, and peak memory was a median 1.62× higher across 14 suites ([benchmarks](benchmarks.md#node-mode-real-world-suites)). For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
 
 ## Jest
 
@@ -122,6 +123,8 @@ Reusing workers can help when small files spend most of their time loading modul
 - **Different constructors.** Node's errors pass `instanceof Error` inside a VM, but an array or promise from a Node API, such as `fs.readdirSync()` or `fs.promises`, can fail `instanceof Array` or `expect.any(Promise)`, even with `isolate: true`. Set `pool: "forks"` for ordinary Node constructors and leave isolation on for a fresh process per file.
 
 A file that selects happy-dom or jsdom with a `@vitest-environment` comment also runs in a realm under `realmPool()`, with the caveats those environments have on Vitest's `vmThreads` and `vmForks`: a value they create, such as a `Blob`'s `ArrayBuffer` or a `structuredClone` copy, can fail `instanceof` or a constructor check. After each run, `realmPool()` prints one `NATIVE_DOM_REALM_ENVIRONMENT` warning naming those files, or every file when the project's own environment is happy-dom or jsdom. If one fails, remove its comment (or change the project's environment) to use native-dom, or run it in a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT` ([why](design/realm-mode.md#other-dom-environments)).
+
+To turn off all four realm warnings (`NATIVE_DOM_REALM_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`), pass `suppressRealmWarnings: true` to `nativeDom()` or `nativeDomBrowser()`. It applies to `realmPool()` and to Vitest's `vmThreads` and `vmForks` pools.
 
 If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning) identifies a file whose realm was still in memory at the check. A later collection may free it. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
 

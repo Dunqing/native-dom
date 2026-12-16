@@ -104,7 +104,7 @@ In realm mode a worker runs many files, and a finished file's realm is freed onl
 Three detectors cover what's left:
 
 - **The leftover warning** is always on in realm mode and names what files leave on the worker's shared `process` and `fs`, with the change to make ([below](#listeners-and-patches-left-on-shared-objects)).
-- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. It counts a finished file's realm as retained if it is still in memory three files and three major garbage collections later. Under `realmPool()` the run ends with one `NATIVE_DOM_REALM_LEAK` warning listing those files, leaving out any realm collected later; under `vmThreads` and `vmForks` each worker warns for at most three, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. When the leftover detector knows what holds a realm, the warning names it, such as `a process "SIGHUP" listener added by signal-exit`, or a function the file left on the worker's global. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK` ([details](../packages/vitest/README.md#realm-leak-warning)).
+- **The leak warning** is always on in realm mode (`vmThreads`, `vmForks` or `realmPool()`) and costs nothing to keep on. It counts a finished file's realm as retained if it is still in memory three files and three major garbage collections later. Under `realmPool()` the run ends with one `NATIVE_DOM_REALM_LEAK` warning listing those files, leaving out any realm collected later; under `vmThreads` and `vmForks` each worker warns for at most three, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. When the leftover detector knows what holds a realm, the warning names it, such as `a process "SIGHUP" listener added by signal-exit`, or a function the file left on the worker's global. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`, or all four realm warnings with [`suppressRealmWarnings`](options.md#native-domvitest-and-vitest-environment-native-dom) ([details](../packages/vitest/README.md#realm-leak-warning)).
 - **The retention diagnostic** is off by default, works with `realmPool()` only, and finds the process listeners and the functions on `process` and `fs` that hold a realm. It prints nothing for other holders; a [heap snapshot](#finding-what-holds-a-realm-in-a-heap-snapshot) finds those. Turn it on once the warning or a growing worker points at a file, and run a small selection that includes it:
 
 ```sh
@@ -159,7 +159,7 @@ What each line asks you to change:
 - **A file replaces** `process.cwd`, `process.chdir`, `process.emit`, `process.reallyExit`, `fs.close` or `fs.closeSync`: restore the original in `afterAll`, or replace it once for the run. graceful-fs and signal-exit do this on import; the line doesn't name the package, since replacing a property leaves no trace of who did it.
 - **A file adds**, with no package or project file: the detector traces 64 listeners per file. Run the [retention diagnostic](#realms-that-stay-alive) to find where.
 
-Under `vmThreads` and `vmForks`, each worker prints the warning once per source as it finds it. The warning lists up to ten sources. A function left on the worker's global (through `vm.runInThisContext("globalThis")`, say) isn't in it; the leak warning names that one. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEFTOVER`.
+Under `vmThreads` and `vmForks`, each worker prints the warning once per source as it finds it. The warning lists up to ten sources. A function left on the worker's global (through `vm.runInThisContext("globalThis")`, say) isn't in it; the leak warning names that one. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEFTOVER`, or all four realm warnings with [`suppressRealmWarnings`](options.md#native-domvitest-and-vitest-environment-native-dom).
 
 ### Test files that fail to load in realm mode
 
@@ -185,7 +185,7 @@ In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time gro
   src/editor.test.ts
 ```
 
-Paths are relative to the project root. It lists the first ten files, then `and N more`. The warning doesn't mean a file failed. If one of the listed files fails only under `realmPool()`, give it native-dom's environment, or move it to a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT`. Why `realmPool()` keeps these files in a realm: [Other DOM environments](design/realm-mode.md#other-dom-environments).
+Paths are relative to the project root. It lists the first ten files, then `and N more`. The warning doesn't mean a file failed. If one of the listed files fails only under `realmPool()`, give it native-dom's environment, or move it to a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT`, or all four realm warnings with [`suppressRealmWarnings`](options.md#native-domvitest-and-vitest-environment-native-dom). Why `realmPool()` keeps these files in a realm: [Other DOM environments](design/realm-mode.md#other-dom-environments).
 
 ## native-dom files outside realm mode
 
@@ -197,7 +197,7 @@ Paths are relative to the project root. It lists the first ten files, then `and 
   src/b.test.ts
 ```
 
-Paths are relative to the project root. It lists the first ten files, then `and N more`. The files ran on native-dom; only the pool differs. For realm mode, move them to a project with `environment: "native-dom"` and keep the node files in another project. To keep them on `forks`, set the project's `pool`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_DOCBLOCK`. Why the plugin warns instead of choosing `realmPool()`: [Environment by docblock](design/realm-mode.md#environment-by-docblock).
+Paths are relative to the project root. It lists the first ten files, then `and N more`. The files ran on native-dom; only the pool differs. For realm mode, move them to a project with `environment: "native-dom"` and keep the node files in another project. To keep them on `forks`, set the project's `pool`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_DOCBLOCK`, or all four realm warnings with [`suppressRealmWarnings`](options.md#native-domvitest-and-vitest-environment-native-dom). Why the plugin warns instead of choosing `realmPool()`: [Environment by docblock](design/realm-mode.md#environment-by-docblock).
 
 ## Performance tuning
 
@@ -248,7 +248,6 @@ import { nativeDom } from "@native-dom/vitest/config";
 export default defineConfig({
   plugins: [nativeDom()],
   test: {
-    environment: "native-dom",
     execArgv: ["--min-semi-space-size=32", "--max-semi-space-size=64"]
   }
 });

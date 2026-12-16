@@ -13,15 +13,16 @@ pnpm add -D @native-dom/vitest vitest-environment-native-dom
 ```ts
 // vitest.config.ts
 import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
 
 export default defineConfig({
-  test: {
-    environment: "native-dom"
-  }
+  plugins: [nativeDom()]
 });
 ```
 
-Vitest resolves `environment: "native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both. For faster runs, add `plugins: [nativeDom()]` from `@native-dom/vitest/config`: with no pool set it selects [`realmPool()`](#managed-forks), which uses more memory ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#node-mode-real-world-suites)).
+`nativeDom()` sets `environment: "native-dom"` when the config names no environment, and with no pool set selects [`realmPool()`](#managed-forks), which is faster and uses more memory ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#node-mode-real-world-suites)). An environment set in the config, an inline project or a `@vitest-environment` comment wins. If any inline project names an environment, or the project list has entries the plugin can't read (files, globs, functions), the plugin leaves the root's environment unset, so the projects that name none keep Vitest's `node`. For browser-mode projects, use [`nativeDomBrowser()`](#browser-mode).
+
+Without the plugin, set `test.environment: "native-dom"`; Vitest then keeps its default pool, `forks`. Vitest resolves `"native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both.
 
 Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. `Request` resolves relative URLs against the page's URL, as `fetch` does.
 
@@ -51,7 +52,7 @@ Geometry then follows Chromium: box sizes and client rects, hit testing, and scr
 ## Recommended settings
 
 - Leave `fsModuleCache` on (the default since Vitest 5.1). Disabling it slowed suites by 5-49% (`1eb1fe0`). When benchmarking different installs in a monorepo, give each its own `--fsModuleCachePath`.
-- The environment alone keeps Vitest's `forks` default. Both plugins default to [managed forks](#managed-forks). Use `test.pool` or `--pool` to override either. Avoid `threads` for suites that set the process time zone.
+- The environment alone keeps Vitest's `forks` default. Both plugins default to [managed forks](#managed-forks). If CI runs short of memory, set `test.pool: "forks"`. Use `test.pool` or `--pool` to override either. Avoid `threads` for suites that set the process time zone.
 - Leave the client dependency optimizer on in browser mode. Pre-bundling dependencies cut the bits-ui run by 12-13% (`1eb1fe0`). In plain DOM tests, leave it off. Enabling it loaded Solid twice in solid-query and broke more than 20 tests (`1eb1fe0`).
 
 See [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning) for Node and V8 flags, where to set them and their memory costs. [Vitest integration](https://github.com/Dunqing/native-dom/blob/main/docs/design/vitest-integration.md) explains how browser mode fetches modules.
@@ -118,7 +119,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [nativeDom()],
-  test: { environment: "native-dom", pool: realmPool() }
+  test: { pool: realmPool() }
 });
 ```
 
@@ -227,7 +228,7 @@ A line means a reference existed **then**, not that a realm leaked for good. The
 
 ### Realm leak warning
 
-In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a finished file's realm that is still in memory three files and three major garbage collections after its teardown counts as retained. Under `realmPool()` the run ends with one Node warning with code `NATIVE_DOM_REALM_LEAK` listing those files (up to 10), with what likely holds each one; a realm collected later is left out. Under `vmThreads` and `vmForks` each worker prints the warning for at most three files, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. To find what holds a listed realm, run that file under `realmPool()` with [the retention diagnostic](#finding-references-to-finished-realms), or take a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot) when the diagnostic prints nothing for it. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`.
+In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a finished file's realm that is still in memory three files and three major garbage collections after its teardown counts as retained. Under `realmPool()` the run ends with one Node warning with code `NATIVE_DOM_REALM_LEAK` listing those files (up to 10), with what likely holds each one; a realm collected later is left out. Under `vmThreads` and `vmForks` each worker prints the warning for at most three files, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. To find what holds a listed realm, run that file under `realmPool()` with [the retention diagnostic](#finding-references-to-finished-realms), or take a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot) when the diagnostic prints nothing for it. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`, or all four realm warnings (`NATIVE_DOM_REALM_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`) with `nativeDom({ suppressRealmWarnings: true })`, `nativeDomBrowser({ suppressRealmWarnings: true })` or `realmPool({ suppressRealmWarnings: true })`.
 
 At teardown native-dom closes the realm's `BroadcastChannel`s and both ports of its `MessageChannel`s, including ports transferred with the realm's `structuredClone`. It removes the realm's listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals. The timeout and other realms' listeners stay active.
 

@@ -68,6 +68,19 @@ describe("nativeDomBrowser()", () => {
     expect(test.deps.optimizer.client).toEqual({ enabled: true });
   });
 
+  it("passes suppressRealmWarnings to realmPool() through the environment options", () => {
+    const quiet = (options?: object) => {
+      const config = { root: fixture, test: {} as Record<string, any> };
+      (nativeDomBrowser(options).config as (config: unknown) => void)(config);
+      return config.test.environmentOptions["@native-dom/vitest/suppressRealmWarnings"];
+    };
+    expect(quiet()).toBeUndefined();
+    expect(quiet({ suppressRealmWarnings: true })).toBe(true);
+    expect(() => nativeDomBrowser({ layout: true } as never)).toThrow(
+      'Unknown nativeDomBrowser() option "layout".'
+    );
+  });
+
   it("replaces an inherited environment that isn't native-dom's", () => {
     for (const environment of ["jsdom", "happy-dom", "node"]) {
       expect(configured({ environment }).environment).toBe(source("../index.ts"));

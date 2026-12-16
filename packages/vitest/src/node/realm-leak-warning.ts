@@ -34,6 +34,19 @@ export const leakFiles = 3;
 export const leakMajorGcs = 3;
 /** The code of the process warning, for `process.on("warning")` and --disable-warning. */
 export const realmLeakCode = "NATIVE_DOM_REALM_LEAK";
+
+/**
+ * The internal environment option that `suppressRealmWarnings` sets on a project. Vitest sends
+ * environment options to the workers, so vmThreads and vmForks workers read it in setupVM;
+ * realmPool() reads it from the project config in the main process. It turns off the LEAK,
+ * LEFTOVER, ENVIRONMENT and DOCBLOCK warnings.
+ */
+export const realmWarningsOffOption = "@native-dom/vitest/suppressRealmWarnings";
+
+/** Whether a project's environment options carry realmWarningsOffOption. */
+export function realmWarningsOff(options: unknown): boolean {
+  return (options as Record<string, unknown> | null | undefined)?.[realmWarningsOffOption] === true;
+}
 /** Warnings per worker without the end-of-run summary before the rest are only counted. */
 export const leakWarnings = 3;
 /** Files the end-of-run summary lists. */

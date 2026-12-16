@@ -6,7 +6,7 @@ jsdom and happy-dom approximate a browser. They resolve only part of CSS, give e
 
 native-dom gives tests a browser without the browser. Tests run in Node's V8. Stylo, the style engine Firefox and Servo use, computes styles with Chromium's defaults. DOM behavior follows Chromium, and layout is opt-in. Its DOM work costs a fraction of jsdom's and happy-dom's, and no browser starts. When Vitest picks the worker count, native-dom fits it to the machine's cores and memory: 3 workers on a 4-CPU, 16 GiB runner and 12 on a 16-core, 64 GiB M4 Max.
 
-It replaces jsdom or happy-dom, with [differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node.
+It replaces jsdom or happy-dom, with [differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#browser-mode-tests-replacing-chromium) in Node.
 
 Requires Vitest 5 or Jest 30 and Node `^22.12.0 || ^24.0.0 || >=26.0.0`. Prebuilt bindings cover macOS, Windows and Linux (glibc and musl) on x64 and arm64.
 
@@ -22,7 +22,7 @@ Requires Vitest 5 or Jest 30 and Node `^22.12.0 || ^24.0.0 || >=26.0.0`. Prebuil
 - **Less time in the DOM.** Environment setup plus DOM work cost a median 2.6× as much in happy-dom and 5.6× in jsdom, across 13 suites each (run 49610150164, `c379cb5`). happy-dom's was lower on Lexical. Setting up a test file takes about 75 ms, against about 316 ms in happy-dom and 898 ms in jsdom (`38230ac`). <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 - **Shorter runs.** End to end, happy-dom took a median 1.19× as long as native-dom across 16 suites, and jsdom 1.52× across 15 (run 49610150164, `c379cb5`). happy-dom finished Lexical sooner, and Svelte and React Hook Form in about the same time. <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 - **Less memory.** On each project's own pool, native-dom's peak memory was a median 5% below happy-dom's and 15% below jsdom's (run 49610150164, `c379cb5`). It was higher on Lexical against both, on tldraw editor against happy-dom and on Svelte against jsdom. <!-- refresh: benchmarks.md, monitor run 49610150164 --> Supabase Studio's 3,107 tests peaked at 1,456 MB, against 2,033 MB on jsdom (`0f0b83f`). Between files, the default `realmPool()` runs a full garbage collection while the heap is small. On Umbraco.UI and VueUse that cut peak memory 15-34% for up to 3% more wall time, a trade made on purpose ([numbers](docs/design/realm-mode.md#effect-of-the-hints)). `realmPool()` itself trades memory for speed: against the project's own pool it was a median 1.47× faster and used 1.62× the peak memory.
-- **One-line switch.** Set `environment: "native-dom"` in Vitest 5 or `testEnvironment` in Jest 30. Prebuilt bindings install for macOS, Windows and Linux. The [migration guide](docs/migration.md) lists the differences. In realm mode, [warnings](docs/diagnostics.md#realms-that-stay-alive) name files that leave listeners or patches on the worker.
+- **One-line switch.** Add the `nativeDom()` plugin in Vitest 5 or set `testEnvironment` in Jest 30. Prebuilt bindings install for macOS, Windows and Linux. The [migration guide](docs/migration.md) lists the differences. In realm mode, [warnings](docs/diagnostics.md#realms-that-stay-alive) name files that leave listeners or patches on the worker.
 - **Browser mode without a browser.** On four projects' browser tests, native-dom used 3-74% less peak memory than Chromium with either pool (run 49610150164, `c379cb5`). On Preact's 1,486 tests, managed forks took 5.23 s at 1,066 MB, isolated threads 9.27 s at 672 MB, and Chromium 6.29 s at 1,095 MB. Managed forks were 2% slower than Chromium on Umbraco.UI. [All four projects](docs/benchmarks.md#browser-mode-vs-chromium). <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 
 See [why native-dom](docs/why-native-dom.md) for the details and [benchmarks](docs/benchmarks.md) for how each figure was measured.
@@ -41,18 +41,14 @@ On 0.0.x, `^0.0.12` matches only 0.0.12, so a release-age gate such as Yarn's `n
 
 ### Vitest
 
-```ts
-// vitest.config.ts
-import { defineConfig } from "vitest/config";
+Pick the plugin for the tests you're moving:
 
-export default defineConfig({
-  test: {
-    environment: "native-dom"
-  }
-});
-```
+| Your tests run on   | Use                  | From                         |
+| ------------------- | -------------------- | ---------------------------- |
+| jsdom or happy-dom  | `nativeDom()`        | `@native-dom/vitest/config`  |
+| Vitest browser mode | `nativeDomBrowser()` | `@native-dom/vitest/browser` |
 
-For faster runs, add the `nativeDom()` plugin. With no pool set, it selects `realmPool()`, which reuses worker processes and gives each file a fresh realm:
+#### Unit tests (replacing jsdom or happy-dom)
 
 ```ts
 // vitest.config.ts
@@ -60,14 +56,11 @@ import { defineConfig } from "vitest/config";
 import { nativeDom } from "@native-dom/vitest/config";
 
 export default defineConfig({
-  plugins: [nativeDom()],
-  test: {
-    environment: "native-dom"
-  }
+  plugins: [nativeDom()]
 });
 ```
 
-The trade-off is memory. Against happy-dom on each project's own pool, `realmPool()` ran TanStack React Query, Solid Query and Radix UI 1.60-1.91× faster (monitor run 49684497892, `6e686c6`). Against native-dom on the project's pool, VueUse went from 23.0 s to 8.1 s and peak memory was a median 1.62× higher across 14 suites ([benchmarks](docs/benchmarks.md#node-mode-real-world-suites)). [Realm mode](docs/getting-started.md#realm-mode) lists the caveats: leftover-state warnings, files marked `@vitest-environment happy-dom` or `jsdom`, and [`require(esm)` on Node < 24.9](docs/migration.md#commonjs-packages-that-require-an-es-module).
+The plugin sets `environment: "native-dom"` when the config names no environment. An environment you set in the config, a project or a `@vitest-environment` comment wins. Boxes have zero size unless you set [`layout: true`](docs/getting-started.md#layout).
 
 With a linear 200 ms fade, the opacity should be `0.5` after 100 ms. The two style reads establish the initial value and start the transition.
 
@@ -98,20 +91,7 @@ test("a notice fades out over 200 ms", () => {
 pnpm exec vitest run
 ```
 
-Vitest keeps its default pool unless you add the [`nativeDom()` plugin](packages/vitest/README.md) or set `test.pool`.
-
-### Jest
-
-```js
-// jest.config.js
-export default {
-  testEnvironment: "@native-dom/jest-environment"
-};
-```
-
-Jest's global is the window, as with `jest-environment-jsdom`, so `jest.useFakeTimers()` and `jest.spyOn(window, …)` reach the DOM globals.
-
-### Vitest browser mode
+#### Browser-mode tests (replacing Chromium)
 
 Add `nativeDomBrowser()` to your browser project. The existing `browser` config, `page`, `userEvent`, locators and `expect.element` still work.
 
@@ -129,13 +109,28 @@ export default defineConfig({
 });
 ```
 
-The plugin runs tests in Node with layout on. You can skip `playwright install`. [Keep screenshot tests on Chromium](docs/migration.md#tests-that-stay-on-a-real-browser) in the same config.
+The plugin runs tests in Node with layout on. Skip `playwright install`. [Keep screenshot tests on Chromium](docs/migration.md#tests-that-stay-on-a-real-browser) in the same config.
 
-### Layout and realm mode
+#### Worker pool (both plugins)
 
-In plain Vitest and Jest tests, boxes have zero dimensions by default, as in jsdom. Set [`layout: true`](docs/getting-started.md#layout) for geometry, hit testing and scrolling.
+When the config sets no pool, both plugins run files in [`realmPool()`](docs/getting-started.md#realm-mode). It reuses worker processes and gives each DOM test file a fresh JavaScript context; files in one worker share process state. The trade-off is memory. Against happy-dom on each project's own pool, `realmPool()` ran TanStack React Query, Solid Query and Radix UI 1.60-1.91× faster (monitor run 49684497892, `6e686c6`). Against native-dom on the project's pool, VueUse went from 23.0 s to 8.1 s and peak memory was a median 1.62× higher across 14 suites ([benchmarks](docs/benchmarks.md#node-mode-real-world-suites)). If CI runs short of memory, or a suite needs Vitest's usual isolation, set `test.pool: "forks"`.
 
-Both Vitest plugins default to [`realmPool()`](docs/getting-started.md#realm-mode). Each DOM test file gets a fresh JavaScript context, but files in one worker share process state. Set `pool: "forks"` for Vitest's usual isolation.
+[Realm mode](docs/getting-started.md#realm-mode) lists the caveats: leftover-state warnings, files marked `@vitest-environment happy-dom` or `jsdom`, and [`require(esm)` on Node < 24.9](docs/migration.md#commonjs-packages-that-require-an-es-module). To turn off the realm warnings (`NATIVE_DOM_REALM_LEAK`, `_LEFTOVER`, `_ENVIRONMENT` and `_DOCBLOCK`), pass `nativeDom({ suppressRealmWarnings: true })` or `nativeDomBrowser({ suppressRealmWarnings: true })`. To turn off one, set `NODE_OPTIONS=--disable-warning=<code>` ([codes](docs/diagnostics.md#realms-that-stay-alive)).
+
+#### Without a plugin
+
+`environment: "native-dom"` alone also works, with Vitest's default pool (`forks`) and none of the plugin's worker settings.
+
+### Jest
+
+```js
+// jest.config.js
+export default {
+  testEnvironment: "@native-dom/jest-environment"
+};
+```
+
+Jest's global is the window, as with `jest-environment-jsdom`, so `jest.useFakeTimers()` and `jest.spyOn(window, …)` reach the DOM globals.
 
 ## What isn't supported
 

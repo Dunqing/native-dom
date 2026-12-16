@@ -1,6 +1,6 @@
 # Options and environment variables
 
-The Vitest and Jest environments, `register()` and `createWindowGlobals()` throw a `TypeError` for unknown options or a non-boolean `layout`. The error lists valid options and suggests the closest spelling. The `nativeDom()` plugin also rejects unknown options but suggests a name only for capitalization errors.
+The Vitest and Jest environments, `register()` and `createWindowGlobals()` throw a `TypeError` for unknown options or a non-boolean `layout`. The error lists valid options and suggests the closest spelling. `nativeDom()`, `nativeDomBrowser()` and `realmPool()` throw a `TypeError` for any option other than `suppressRealmWarnings`.
 
 `new Window(options)` also accepts happy-dom options. Developer-only settings can change without a migration note.
 
@@ -20,7 +20,15 @@ The Vitest and Jest environments, `register()` and `createWindowGlobals()` throw
 
 A file's `// @vitest-environment-options {"layout": true}` docblock takes the same options, without the `nativeDom` key. Under `realmPool()` they apply over `environmentOptions.nativeDom`. Vitest's own pools (`forks`, `threads`, `vmForks`, `vmThreads`) pass a file's docblock options in place of the config's `environmentOptions`, so such a file gets only what its docblock sets (Vitest 5.1.2). native-dom reads docblock options when the environment is named `native-dom`, `@native-dom/vitest` or `vitest-environment-native-dom`.
 
-`nativeDom()`, the Vitest plugin from `@native-dom/vitest/config`, takes no options. V8 flags such as the young-generation size go in `test.execArgv` ([Performance tuning](diagnostics.md#young-generation)).
+`nativeDom()`, the Vitest plugin from `@native-dom/vitest/config`, sets `environment: "native-dom"` when the config names no environment. An environment set in the config, an inline project or a `@vitest-environment` comment wins. If any inline project names an environment, or the project list has entries the plugin can't read (files, globs, functions, promises), it leaves the root's environment unset. It takes one option:
+
+| Option                  | Default | Meaning                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `suppressRealmWarnings` | `false` | Turn off the four realm warnings: `NATIVE_DOM_REALM_LEAK`, `NATIVE_DOM_REALM_LEFTOVER`, `NATIVE_DOM_REALM_ENVIRONMENT` and `NATIVE_DOM_REALM_DOCBLOCK`, under `realmPool()` (one you set too) and Vitest's `vmThreads` and `vmForks`. `realmPool()` takes it as well, for its own pool. For one code, use `NODE_OPTIONS=--disable-warning=<code>`. |
+
+Under `vmThreads` and `vmForks`, a worker reads `suppressRealmWarnings` from the environment options it gets, and a file with `@vitest-environment-options` gets its docblock's in place of the config's (above). A worker whose first files carry such options warns for them; after its first file without them, it stays quiet.
+
+V8 flags such as the young-generation size go in `test.execArgv` ([Performance tuning](diagnostics.md#young-generation)).
 
 Set Vitest's `test.pool` to choose [worker isolation](getting-started.md#realm-mode). The environment alone keeps Vitest's default, `"forks"`. The plugins default to [`realmPool()`](../packages/vitest/README.md#managed-forks), exported by `@native-dom/vitest/config` and `@native-dom/vitest/browser`. Explicit choices such as `"forks"`, `"threads"`, `"vmThreads"` or `"vmForks"` take precedence. With `isolate: false` (CLI, config or project) and no pool, `nativeDom()` keeps Vitest's `"forks"` ([`isolate: false`](design/realm-mode.md#isolate-false)). When Vitest chose the worker count, the plugins limit a `realmPool()` project's count to the smallest of one less than the CPUs, the performance cores and one worker per 2,400 MiB of memory. An explicit `maxWorkers` (CLI, config or `VITEST_MAX_WORKERS`) wins ([Worker count](design/realm-mode.md#worker-count)). `realmPool()` runs files that select happy-dom or jsdom in a realm too, and warns about them once per run ([realm mode](getting-started.md#realm-mode)).
 
@@ -31,7 +39,7 @@ Set Vitest's `test.pool` to choose [worker isolation](getting-started.md#realm-m
 
 ### `@native-dom/vitest/browser`
 
-`nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to `true` and keeps the project's other `nativeDom` options. Unless `nativeDom.browser` is set, it takes the browser from the browser-mode instances it replaces (`test.browser.instances[].browser`, where `chromium`, `chrome` and `edge` are Chromium). It throws for instances of several profiles and for WebKit. It also sets `environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the environment (integer timer ids, as Chromium returns), which isn't a user option.
+`nativeDomBrowser()` takes `suppressRealmWarnings`, as `nativeDom()` does; its projects print no `NATIVE_DOM_REALM_DOCBLOCK`, since it ignores docblock environments. It sets `environmentOptions.nativeDom.layout` to `true` and keeps the project's other `nativeDom` options. Unless `nativeDom.browser` is set, it takes the browser from the browser-mode instances it replaces (`test.browser.instances[].browser`, where `chromium`, `chrome` and `edge` are Chromium). It throws for instances of several profiles and for WebKit. It also sets `environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the environment (integer timer ids, as Chromium returns), which isn't a user option.
 
 ### `@native-dom/jest-environment`
 

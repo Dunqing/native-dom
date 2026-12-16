@@ -8,11 +8,23 @@ import {
   explicitIsolateOff,
   implicitPool,
   realmPool,
-  realmPoolName
+  realmPoolName,
+  warningsOption
 } from "./node/realm-pool.js";
 import { vmMemoryLimitOption } from "./node/realm-gc.js";
+import { realmWarningsOffOption } from "./node/realm-leak-warning.js";
 
-export { realmPool } from "./node/realm-pool.js";
+export { realmPool, type RealmPoolOptions } from "./node/realm-pool.js";
+
+export interface NativeDomOptions {
+  /**
+   * Turns off native-dom's realm warnings: NATIVE_DOM_REALM_LEAK, NATIVE_DOM_REALM_LEFTOVER,
+   * NATIVE_DOM_REALM_ENVIRONMENT and NATIVE_DOM_REALM_DOCBLOCK, in realmPool() and in Vitest's
+   * vmThreads and vmForks pools. To turn off one of them, use
+   * `NODE_OPTIONS=--disable-warning=<code>`.
+   */
+  suppressRealmWarnings?: boolean;
+}
 
 type PoolOption = string | { name: string };
 
@@ -39,12 +51,13 @@ interface InlineProject {
 const setupDir = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Applies native-dom's settings to a Vitest config: `realmPool()` as the default pool of
- * native-dom projects, and Vite's file access to the reset setup files. It takes no options;
- * V8 flags such as the young-generation size are the user's, set in `test.execArgv`
- * (docs/diagnostics.md, "Performance tuning").
+ * Applies native-dom's settings to a Vitest config: `environment: "native-dom"` when the config
+ * names no environment, `realmPool()` as the default pool of native-dom projects, and Vite's
+ * file access to the reset setup files. V8 flags such as the young-generation size are the
+ * user's, set in `test.execArgv` (docs/diagnostics.md, "Performance tuning").
  */
-export function nativeDom(): Plugin {
+export function nativeDom(options: NativeDomOptions = {}): Plugin {
+  const quiet = warningsOption("nativeDom", options);
   return {
     name: "native-dom",
     // Vite serves files outside `server.fs.allow` to no one, the module runner included, and
@@ -62,8 +75,9 @@ export function nativeDom(): Plugin {
       // in a sequence group is a realmPool() one, and hooks run project by project.
       for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
       markVmMemoryLimit(project, vitest);
+      if (quiet) markWarningsOff(project);
       if ((project.config.pool as string) !== realmPoolName) {
-        if (docblockOnly(project)) watchDocblocks(vitest, project);
+        if (!quiet && docblockOnly(project)) watchDocblocks(vitest, project);
         return;
       }
       if (explicitIsolateOff(project)) warnOnce("realm", realmIsolateWarning, isolateCode);
@@ -72,7 +86,9 @@ export function nativeDom(): Plugin {
     config(config) {
       // Edited in place: Vitest resolves projects from this object.
       const root = ((config as { test?: TestOptions }).test ??= {});
-      addDefaultPool(root);
+      if (root.environment === undefined && !projectEnvironments(root.projects))
+        addDefaultEnvironment(root);
+      addDefaultPool(root, quiet);
     }
   };
 }
@@ -93,16 +109,55 @@ function markVmMemoryLimit(project: TestProject, vitest: Vitest): void {
 }
 
 /**
+ * Marks a project for suppressRealmWarnings. Its vmThreads or vmForks workers and realmPool()
+ * read the mark from the environment options. A file with docblock environment options gets
+ * those in place of the config's; a worker that saw the mark keeps it (environment.ts).
+ */
+function markWarningsOff(project: TestProject): void {
+  const options = (project.config.environmentOptions ??= {}) as Record<string, unknown>;
+  options[realmWarningsOffOption] = true;
+}
+
+/**
+ * Sets `environment: "native-dom"` on the root and on each inline project that extends it: an
+ * extending project starts from the root options as written, before this hook changed them.
+ */
+function addDefaultEnvironment(root: TestOptions): void {
+  root.environment = "native-dom";
+  for (const project of (root.projects ?? []) as InlineProject[]) {
+    // `extends` true or unset inherits the root's options; a string names another file.
+    if (project.extends === undefined || project.extends === true)
+      (project.test ??= {}).environment = "native-dom";
+  }
+}
+
+/**
+ * Whether the project list may name an environment: an inline project that sets one, or an
+ * entry this hook can't read (a file, glob, function or promise). nativeDom() then leaves the
+ * root's environment unset, so a project that sets none keeps Vitest's "node".
+ */
+function projectEnvironments(projects: unknown[] | undefined): boolean {
+  return (projects ?? []).some(
+    (entry) =>
+      typeof entry !== "object" ||
+      entry === null ||
+      typeof (entry as { then?: unknown }).then === "function" ||
+      (entry as InlineProject).test?.environment !== undefined
+  );
+}
+
+/**
  * Sets `realmPool()` as the pool of the root and of each extending inline project that runs
  * on native-dom's environment and sets no pool itself. A pool the
  * config or the CLI names stays. A project that doesn't extend the root doesn't get this
  * plugin, so its workers wouldn't be reused: it keeps Vitest's default. A project whose user
  * turns isolate off gets Vitest's default back once the CLI is resolved (leaveDefaultPool()).
  */
-function addDefaultPool(root: TestOptions): void {
+function addDefaultPool(root: TestOptions, quiet: boolean): void {
   // An extending project starts from the root options as written.
   const { pool, environment } = root;
-  if (pool === undefined && nativeDomEnvironments.has(environment ?? "")) root.pool = defaultPool();
+  if (pool === undefined && nativeDomEnvironments.has(environment ?? ""))
+    root.pool = defaultPool(quiet);
   for (const project of root.projects ?? []) {
     if (typeof project !== "object" || project === null) continue;
     const inline = project as InlineProject;
@@ -110,7 +165,8 @@ function addDefaultPool(root: TestOptions): void {
     // `extends` true or unset inherits the root's options; a string names another file.
     if (inline.extends !== undefined && inline.extends !== true) continue;
     if (test.pool !== undefined || pool !== undefined) continue;
-    if (nativeDomEnvironments.has(test.environment ?? environment ?? "")) test.pool = defaultPool();
+    if (nativeDomEnvironments.has(test.environment ?? environment ?? ""))
+      test.pool = defaultPool(quiet);
   }
 }
 
@@ -119,8 +175,8 @@ function addDefaultPool(root: TestOptions): void {
 // keeps the user's own realmPool()'s function when it overrides the default.
 const defaultPools = new WeakSet<object>();
 
-function defaultPool(): ReturnType<typeof realmPool> {
-  const pool = realmPool();
+function defaultPool(quiet: boolean): ReturnType<typeof realmPool> {
+  const pool = realmPool({ suppressRealmWarnings: quiet });
   defaultPools.add(pool.createPoolWorker);
   return pool;
 }

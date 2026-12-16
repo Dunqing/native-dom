@@ -12,7 +12,13 @@ import {
 import { createRealmContext } from "./realm-context.js";
 import { servedFileResolver } from "./served-files.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
-import { nodeRealmLeaks, realmFile, realmFilePath, type RealmLeaks } from "./realm-leak-warning.js";
+import {
+  nodeRealmLeaks,
+  realmFile,
+  realmFilePath,
+  realmWarningsOff,
+  type RealmLeaks
+} from "./realm-leak-warning.js";
 import { nodeRealmGc, userMemoryLimit, type RealmGc } from "./realm-gc.js";
 import {
   leftoverCode,
@@ -39,6 +45,9 @@ let realmSetup = false;
 let realmGc: RealmGc | undefined;
 // Whether this worker has seen the user's vmMemoryLimit; it then runs no memory hints.
 let userLimit = false;
+// Whether this vmThreads or vmForks worker has seen suppressRealmWarnings; it then prints no
+// leak or leftover warnings. Kept for the worker's life, as userLimit is.
+let warningsOff = false;
 // One per mode: a worker is managed or not for its whole life, but realm.test.ts's fixture
 // runs both kinds of realm in one fork.
 let realmLeaks: RealmLeaks | null | undefined;
@@ -604,6 +613,7 @@ export const environment: Environment = {
     // Kept for the worker's life: a file with docblock options gets those in place of the
     // config's, without the marker, and mustn't start the early marking's observer again.
     if (!managed && userMemoryLimit(options)) userLimit = true;
+    if (!managed && realmWarningsOff(options)) warningsOff = true;
     if (userLimit) realmGc?.stop();
     const gc = userLimit ? undefined : (realmGc ??= nodeRealmGc(!managed));
     gc?.setup();
@@ -627,6 +637,7 @@ export const environment: Environment = {
           send({ nativeDomRealmLeftovers: { file, leftovers: found } });
         return;
       }
+      if (warningsOff) return;
       const fresh = found.filter((leftover) => !leftoversWarned.has(leftover.key));
       if (!fresh.length) return;
       for (const leftover of fresh) leftoversWarned.add(leftover.key);
@@ -731,7 +742,7 @@ export const environment: Environment = {
             if (managed) {
               managedRealmLeaks ??= nodeRealmLeaks(realmRetainer, sendLeak) ?? null;
               managedRealmLeaks?.released(global, path);
-            } else {
+            } else if (!warningsOff) {
               realmLeaks ??= nodeRealmLeaks(realmRetainer) ?? null;
               realmLeaks?.released(global, file);
             }

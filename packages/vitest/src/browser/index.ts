@@ -3,8 +3,14 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
-import { configureRealmPool, realmPool, realmPoolName } from "../node/realm-pool.js";
-export { realmPool } from "../node/realm-pool.js";
+import { realmWarningsOffOption } from "../node/realm-leak-warning.js";
+import {
+  configureRealmPool,
+  realmPool,
+  realmPoolName,
+  warningsOption
+} from "../node/realm-pool.js";
+export { realmPool, type RealmPoolOptions } from "../node/realm-pool.js";
 import { checkBrowserLayout } from "./layout-check.js";
 import { fileCommands } from "./commands/files.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
@@ -219,6 +225,15 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
   return profiles[0];
 }
 
+export interface NativeDomBrowserOptions {
+  /**
+   * Turns off native-dom's realm warnings: NATIVE_DOM_REALM_LEAK, NATIVE_DOM_REALM_LEFTOVER
+   * and NATIVE_DOM_REALM_ENVIRONMENT. To turn off one of them, use
+   * `NODE_OPTIONS=--disable-warning=<code>`.
+   */
+  suppressRealmWarnings?: boolean;
+}
+
 /**
  * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
@@ -233,7 +248,8 @@ export function instanceBrowser(instances: unknown): "chromium" | "firefox" | un
  * (docs/diagnostics.md, "Performance tuning"), and in browser mode larger
  * semi-spaces added about a quarter to peak memory without changing wall time.
  */
-export function nativeDomBrowser(): Plugin {
+export function nativeDomBrowser(options: NativeDomBrowserOptions = {}): Plugin {
+  const quiet = warningsOption("nativeDomBrowser", options);
   let dist: BrowserDist | undefined;
   // The project root, from configResolved: Vitest's --root isn't in the config yet.
   let root: string | undefined;
@@ -282,10 +298,12 @@ export function nativeDomBrowser(): Plugin {
           images: true,
           inlineScripts: true,
           testerFrame: true
-        }
+        },
+        // Read by realmPool(), including one the user set (realm-leak-warning.ts).
+        ...(quiet ? { [realmWarningsOffOption]: true } : {})
       };
       // A realm per file, as Chromium gives each file an iframe.
-      test.pool ??= realmPool();
+      test.pool ??= realmPool({ suppressRealmWarnings: quiet });
       checkBrowserLayout();
       // A browser loads the CSS a test imports; layout and hit testing need it.
       test.css ??= { include: /.+/ };

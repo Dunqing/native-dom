@@ -15,7 +15,13 @@ import type {
   WorkerResponse
 } from "vitest/node";
 import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
-import { LeakWarnings, realmLeakCode, type Leak, type LeakMessage } from "./realm-leak-warning.js";
+import {
+  LeakWarnings,
+  realmLeakCode,
+  realmWarningsOff,
+  type Leak,
+  type LeakMessage
+} from "./realm-leak-warning.js";
 import { reportRoot, type Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
@@ -78,12 +84,36 @@ function availableMemory(): number {
   return Math.min(process.constrainedMemory() || Infinity, totalmem());
 }
 
+export interface RealmPoolOptions {
+  /**
+   * Turns off the realm warnings this pool prints: NATIVE_DOM_REALM_LEAK,
+   * NATIVE_DOM_REALM_LEFTOVER and NATIVE_DOM_REALM_ENVIRONMENT. nativeDom() and
+   * nativeDomBrowser() take the same option for all of their projects' pools.
+   */
+  suppressRealmWarnings?: boolean;
+}
+
+/**
+ * Reads suppressRealmWarnings from the options of `name` (realmPool(), nativeDom() or
+ * nativeDomBrowser()), the only option each takes. Throws a TypeError for another key, as the
+ * environments do for unknown environment options.
+ */
+export function warningsOption(name: string, options: RealmPoolOptions): boolean {
+  for (const key of Object.keys(options ?? {}))
+    if (key !== "suppressRealmWarnings")
+      throw new TypeError(
+        `Unknown ${name}() option "${key}". The only option is "suppressRealmWarnings".`
+      );
+  return options?.suppressRealmWarnings === true;
+}
+
 /**
  * Use as test.pool with nativeDom() or nativeDomBrowser(). Each file runs in a
  * fresh realm. Vitest owns scheduling, cancellation, error reporting and
  * process teardown.
  */
-export function realmPool(): PoolRunnerInitializer {
+export function realmPool(options: RealmPoolOptions = {}): PoolRunnerInitializer {
+  const quiet = warningsOption("realmPool", options);
   // Vitest starts a replacement before awaiting the old worker's stop(). Hold
   // new starts until those children exit, without blocking surviving workers.
   const retiring = new Set<Promise<void>>();
@@ -103,7 +133,10 @@ export function realmPool(): PoolRunnerInitializer {
         rerunHooked = true;
         options.project.vitest.onTestsRerun(() => leakWarnings.reset());
       }
-      return new RealmWorker(options, retiring, budget, leakWarnings);
+      // The plugins' option reaches a pool the user set through the project's environment
+      // options.
+      const off = quiet || realmWarningsOff(options.project.config.environmentOptions);
+      return new RealmWorker(options, retiring, budget, leakWarnings, off);
     }
   };
 }
@@ -493,12 +526,15 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     private readonly options: PoolOptions,
     private readonly retiring: Set<Promise<void>>,
     private readonly budget: RealmBudget,
-    private readonly leakWarnings: LeakWarnings
+    private readonly leakWarnings: LeakWarnings,
+    // suppressRealmWarnings: the worker drops the children's leak and leftover reports.
+    private readonly quiet: boolean
   ) {
     super();
     this.node = options.environment.name === "node";
     const { config, vitest } = options.project;
-    if (otherDomEnvironments.has(options.environment.name)) this.otherDom = otherDomFiles(vitest);
+    if (!quiet && otherDomEnvironments.has(options.environment.name))
+      this.otherDom = otherDomFiles(vitest);
     if (!this.node) {
       this.environmentId = environmentId(options.project, options.environment.name);
       this.hints = realmHints(vitest);
@@ -739,6 +775,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       return;
     }
     if (typeof data === "object" && data && "nativeDomRealmLeftovers" in data) {
+      if (this.quiet) return;
       const { file, leftovers } = data.nativeDomRealmLeftovers as {
         file: string;
         leftovers: Leftover[];
@@ -747,6 +784,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       return;
     }
     if (typeof data === "object" && data && "nativeDomRealmLeak" in data) {
+      if (this.quiet) return;
       const { id, file, retainer, collected } = data.nativeDomRealmLeak as LeakMessage;
       if (this.hints) {
         if (collected) this.hints.collected(id);
