@@ -236,21 +236,21 @@ describe("realm mode's GC hints", () => {
     expect(binding.calls).toEqual(["collect:2304"]);
   });
 
-  it("collects at large teardowns too, by a quarter of the live heap, without the dispose notification", () => {
+  it("leaves a managed fork's large teardowns to the dispose notification", () => {
     const binding = fullBinding();
     const w = worker(binding, false);
+    // No live heap measured yet: the margin over 0 passes.
     w.heap.used_heap_size = 400 * MB;
     w.gc.teardown(realmGlobal);
-    expect(binding.calls).toEqual([]);
+    expect(binding.calls).toEqual(["dispose:object:false"]);
     w.collect(true); // live: 400 MB
-    // A quarter of the live heap (100 MB) is over the 64 MB floor: nothing under it...
-    w.heap.used_heap_size = 400 * MB + 100 * MB - MB;
+    w.heap.used_heap_size = 400 * MB + releaseMarginBytes - MB;
     w.gc.teardown(realmGlobal);
-    expect(binding.calls).toEqual([]);
-    // ...and a full collection with no dispose notification or cap at it.
-    w.heap.used_heap_size = 400 * MB + 100 * MB + MB;
+    expect(binding.calls).toHaveLength(1);
+    // Past the collection margin too, but 256 MB or more: no full collection.
+    w.heap.used_heap_size = 400 * MB + collectMarginBytes + MB;
     w.gc.teardown(realmGlobal);
-    expect(binding.calls).toEqual(["collect:2304"]);
+    expect(binding.calls).toEqual(["dispose:object:false", "dispose:object:false"]);
   });
 
   it("widens the collection margin after one that frees no realm, and resets after one that does", () => {
@@ -261,8 +261,8 @@ describe("realm mode's GC hints", () => {
       {
         v8CollectGarbage(megabytes: number) {
           calls.push(`collect:${megabytes}`);
-          w.heap.used_heap_size = 100 * MB;
-          w.heap.total_heap_size = 120 * MB;
+          w.heap.used_heap_size = 20 * MB;
+          w.heap.total_heap_size = 40 * MB;
           w.heap.number_of_native_contexts -= freed;
         }
       },
@@ -275,28 +275,28 @@ describe("realm mode's GC hints", () => {
       // The GC observer reports the collection's major GC at the heap it left.
       if (calls.length !== before) w.collect(true);
     };
-    teardownAt(100); // the first teardown records the baseline
+    teardownAt(20); // the first teardown records the baseline
     w.heap.number_of_native_contexts = 4;
     // Freed nothing (the finished realm is still the caller's): the margin doubles from 64 MB
-    // to 128, 256 and 512 MB, and stays there.
-    let expected = 0;
-    for (const margin of [64, 128, 256, 512, 512]) {
-      teardownAt(100 + margin - 1);
-      expect(calls).toHaveLength(expected);
-      teardownAt(100 + margin + 1);
-      expected++;
-      expect(calls).toHaveLength(expected);
-    }
+    // to 128.
+    teardownAt(20 + 64 - 1);
+    expect(calls).toHaveLength(0);
+    teardownAt(20 + 64 + 1);
+    expect(calls).toHaveLength(1);
+    teardownAt(20 + 128 - 1);
+    expect(calls).toHaveLength(1);
     // One that frees a realm resets the margin to 64 MB.
     freed = 1;
-    teardownAt(100 + 512 + 64);
-    expected++;
-    expect(calls).toHaveLength(expected);
-    teardownAt(100 + 64 - 1);
-    expect(calls).toHaveLength(expected);
-    teardownAt(100 + 64 + 1);
-    expected++;
-    expect(calls).toHaveLength(expected);
+    teardownAt(20 + 128 + 1);
+    expect(calls).toHaveLength(2);
+    freed = 0;
+    teardownAt(20 + 64 + 1);
+    expect(calls).toHaveLength(3);
+    teardownAt(20 + 128 + 1);
+    expect(calls).toHaveLength(4);
+    // Two in a row that free nothing make it 256 MB, which no teardown under 256 MB reaches.
+    teardownAt(releaseHeapBytes / MB - 1);
+    expect(calls).toHaveLength(4);
   });
 
   it("counts a collection report that may only have started marking as neither", () => {
@@ -383,7 +383,7 @@ describe("realm mode's GC hints", () => {
       {
         v8CollectGarbage(megabytes: number) {
           calls.push(`collect:${megabytes}`);
-          w.heap.used_heap_size = (100 + files) * MB;
+          w.heap.used_heap_size = (20 + files) * MB;
         },
         v8MemoryPressure() {
           calls.push("pressure");
@@ -393,7 +393,7 @@ describe("realm mode's GC hints", () => {
       false
     );
     w.heap.external_memory = 300 * MB;
-    w.heap.used_heap_size = 100 * MB;
+    w.heap.used_heap_size = 20 * MB;
     w.heap.total_heap_size = 900 * MB;
     w.gc.teardown(realmGlobal); // the baseline, with a 900 MB committed high-water
     // The committed heap stays 100 MB under the high-water: the full GCs leave it as it is.
@@ -403,13 +403,15 @@ describe("realm mode's GC hints", () => {
       files++;
       w.heap.number_of_native_contexts++;
       w.heap.used_heap_size += collectMarginBytes + MB;
+      // Under 256 MB, as only small teardowns collect: the suite's GCs clear what is left.
+      if (w.heap.used_heap_size >= releaseHeapBytes) w.heap.used_heap_size = (20 + files) * MB;
       const before = calls.length;
       w.gc.teardown(realmGlobal);
       if (calls.length !== before) w.collect(true);
     }
-    // The margin doubles to 128, 256 and 512 MB: collections after files 1, 3 and 7, then
-    // every eighth file, 14 in all, against 100 before.
-    expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(14);
+    // The margin doubles to 128 MB after file 1 and to 256 MB after file 3, which no teardown
+    // under 256 MB reaches: 2 collections, against 100 before.
+    expect(calls.filter((call) => call.startsWith("collect"))).toHaveLength(2);
     // Each GC restarted the high-water at the committed heap it left, so no memory pressure.
     expect(calls).not.toContain("pressure");
   });
@@ -556,41 +558,36 @@ describe("realm mode's GC hints", () => {
     const require = createRequire(createRequire(import.meta.url).resolve("@native-dom/runtime"));
     const binding = require("@native-dom/native-core") as RealmGcBinding;
     // The used heap is set so the second teardown is a margin over the first: allocating that
-    // much here would let V8's own GC free the realms before the collection does. A small heap
-    // collects after the 64 MB floor, a large one after a quarter of the live heap.
-    for (const [baseline, margin] of [
-      [100 * MB, collectMarginBytes],
-      [400 * MB, 100 * MB]
-    ]) {
-      let used = baseline;
-      const gc = new RealmGc(
-        {
-          binding: () => binding,
-          heap: () => ({ ...v8.getHeapStatistics(), used_heap_size: used }),
-          observeGc() {}
-        },
-        false
-      );
-      // In a function of its own, so no temporary of the test's frame keeps the last realm alive.
-      function createFinishedRealms() {
-        for (let i = 0; i < 4; i++) vm.createContext({});
-      }
-      // A full GC first, so no incremental marking V8 started earlier can end during the wait
-      // below and free the realms before the collection does. With this worker's small
-      // external memory the report runs one, as the collection's own report does.
-      binding.v8CollectGarbage!(Math.ceil(v8.getHeapStatistics().heap_size_limit / (2 * MB)) + 256);
-      createFinishedRealms();
-      // A worker collects realms that finished in earlier tasks. On Node 24 and 26 a full GC
-      // can keep a realm created in the current task until that task ends: collected in the
-      // same task, one realm survived in 9 of 200 runs on Node 24 and 21 of 200 on Node 26;
-      // collected in a later task, in none of 200 on each (t703).
-      await new Promise((resolve) => setImmediate(resolve));
-      const before = v8.getHeapStatistics().number_of_native_contexts;
-      gc.teardown({});
-      used += margin + MB;
-      gc.teardown({});
-      expect(v8.getHeapStatistics().number_of_native_contexts).toBe(before - 4);
+    // much here would let V8's own GC free the realms before the collection does. Only a
+    // teardown under 256 MB collects.
+    let used = 100 * MB;
+    const gc = new RealmGc(
+      {
+        binding: () => binding,
+        heap: () => ({ ...v8.getHeapStatistics(), used_heap_size: used }),
+        observeGc() {}
+      },
+      false
+    );
+    // In a function of its own, so no temporary of the test's frame keeps the last realm alive.
+    function createFinishedRealms() {
+      for (let i = 0; i < 4; i++) vm.createContext({});
     }
+    // A full GC first, so no incremental marking V8 started earlier can end during the wait
+    // below and free the realms before the collection does. With this worker's small
+    // external memory the report runs one, as the collection's own report does.
+    binding.v8CollectGarbage!(Math.ceil(v8.getHeapStatistics().heap_size_limit / (2 * MB)) + 256);
+    createFinishedRealms();
+    // A worker collects realms that finished in earlier tasks. On Node 24 and 26 a full GC
+    // can keep a realm created in the current task until that task ends: collected in the
+    // same task, one realm survived in 9 of 200 runs on Node 24 and 21 of 200 on Node 26;
+    // collected in a later task, in none of 200 on each (t703).
+    await new Promise((resolve) => setImmediate(resolve));
+    const before = v8.getHeapStatistics().number_of_native_contexts;
+    gc.teardown({});
+    used += collectMarginBytes + MB;
+    gc.teardown({});
+    expect(v8.getHeapStatistics().number_of_native_contexts).toBe(before - 4);
   });
 
   it("reaches V8 through the built binding on this runtime", () => {

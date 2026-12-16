@@ -9,14 +9,13 @@
 //
 // 1. Teardown collection (managed forks): at a teardown, once the used heap is a margin over
 //    the live heap, a synchronous, footprint-reducing full GC (v8CollectGarbage, public
-//    N-API). The margin is 64 MB or a quarter of the live heap, whichever is larger; a
-//    collection that frees no realm (the context count doesn't drop) doubles it, up to three
-//    times in a row, and one that frees a realm resets it; a report that only started marking
-//    (neither the count nor the used heap fell by 64 KB) counts as neither. The heap's
-//    growth is taken as garbage, and the pause grows with the heap, so the larger of the two
-//    margins keeps the collection from running too often on a large heap. In a managed fork
-//    the incremental marking's steps run across the next file's setup and free almost none of
-//    the finished realms; a full GC at the teardown frees them before the next realm exists.
+//    N-API), below 256 MB of used heap; larger teardowns get the dispose notification (2).
+//    The margin is 64 MB; a collection that frees no realm (the context count doesn't drop)
+//    doubles it, up to three times in a row, and one that frees a realm resets it; a report
+//    that only started marking (neither the count nor the used heap fell by 64 KB) counts as
+//    neither. In a managed fork the incremental marking's steps run across the next file's
+//    setup and free almost none of the finished realms; a full GC at the teardown frees them
+//    before the next realm exists.
 // 2. Dispose notification: at a large teardown, ContextDisposedNotification with the finished
 //    realm's context entered (native-core's v8DisposeContext, as Blink does for a main
 //    frame). V8 empties the context's retained-maps list, resets the old-generation limit and
@@ -26,7 +25,8 @@
 //    live heap, V8's regular incremental marking starts (v8StartMarking, public N-API).
 // 4. Small-heap marking: below 256 MB, once the used heap is 48 MB over the live heap,
 //    starts the same marking. Hints 2-4 are a vm pool's, and a managed fork's where the
-//    binding lacks v8CollectGarbage (an older native-core).
+//    binding lacks v8CollectGarbage (an older native-core); a managed fork with it also gets
+//    2 and 3 at large teardowns.
 // 5. Early marking: from the worker's first realm on, a GC observer starts the marking once
 //    the used heap is 1.5 times the live heap and above 128 MB, inside a long file. Vitest's
 //    vm pools only: a managed fork leaves it out, since it slowed a suite with one huge file
@@ -88,17 +88,21 @@ export const markMarginBytes = 48 * MB;
  * and `external_memory_hard_limit`, src/heap/heap.cc). Measurement (6e686c6): at 12 and 4
  * workers, peak tree RSS fell 14.9%/17.7% and 29.9%/33.8% on Umbraco.UI/VueUse, for +3.0%/-0.1%
  * and +1.7%/+0.7% wall; 48 MB ran up to 18 times a run and 80 or 96 MB gave up part of the saving.
- * Large heaps collect too, by a quarter of the live heap when that is more than 64 MB (Element
- * Web: a 2.4 GB live heap paused 282 ms at 64 MB), and a collection that frees no realm doubles
- * the margin (React Query: graceful-fs chains keep every realm alive). Measurement: Element Web
- * at 12 workers vs 6e686c6, peak RSS -1.7% [-3.3, +5.3], wall +0.5% [-5.0, +0.6], CPU +0.8%
- * [-5.4, +1.2]; at 4 workers, RSS -2.8% [-25.6, +27.0], wall -0.8% [-2.0, +0.8], CPU +1.2%
- * [-0.3, +3.1]: every interval includes zero. Details: docs/design/realm-mode.md, "Effect of
- * the hints".
+ * A collection that frees no realm doubles the margin (React Query: graceful-fs chains keep
+ * every realm alive).
+ *
+ * Teardowns with releaseHeapBytes or more of used heap don't collect. A full GC's pause grows
+ * with the live heap it marks, and on Linux V8's parallel marking helpers likely found no idle
+ * core with 4 workers on 4 CPUs (unverified). Measurement (t702, research 7b1eb7b on
+ * wip/perf-2-t702; 4-CPU Linux, Node 26.15.0, Element Web at 4 workers, 5 rounds): 195
+ * large-teardown collections a run paused a median of 190 ms (max 434 ms, 39.7 s in all),
+ * against 23-41 ms on an M4 Max; leaving them to the dispose notification changed wall by
+ * -12.4% [-16.7, -1.8] and -7.5% [-12.3, -4.1] and CPU by -13.7% and -7.8% (vs the build and an
+ * A/A copy), faster in 10/10 pairings, with peak PSS -1.4% [-9.8, +1.2] and +0.1%. On macOS it
+ * gives up Element Web 12-worker peak RSS -2.4% (for +2.2% wall) and Directus 4-worker -7.6%.
+ * Details: docs/design/realm-mode.md, "Effect of the hints".
  */
 export const collectMarginBytes = 64 * MB;
-/** ... or this fraction of the live heap over it, if more. */
-export const collectLiveFraction = 0.25;
 /** A collection that frees no realm doubles that margin, up to this many times in a row. */
 export const collectBackoffLimit = 3;
 /**
@@ -251,7 +255,8 @@ export class RealmGc {
     const heap = this.host.heap();
     const used = heap.used_heap_size;
     const collect = this.earlyMarking ? undefined : this.binding()?.v8CollectGarbage;
-    if (collect) {
+    // Under releaseHeapBytes only: see collectMarginBytes for the measurement.
+    if (collect && used < releaseHeapBytes) {
       this.collect(collect, heap);
       return;
     }
@@ -291,8 +296,8 @@ export class RealmGc {
     if (!notified) this.cap(binding, heap);
   }
 
-  // A managed fork's teardown, at any heap size: one synchronous full GC once the used heap is
-  // a margin over the live heap.
+  // A managed fork's small-heap teardown: one synchronous full GC once the used heap is a margin
+  // over the live heap.
   private collect(collect: (megabytes: number) => void, heap: RealmGcHeap): void {
     const used = heap.used_heap_size;
     this.watchTeardowns();
@@ -303,7 +308,7 @@ export class RealmGc {
       return;
     }
     const live = Math.max(this.releaseLive, this.markPending);
-    const margin = Math.max(collectMarginBytes, live * collectLiveFraction) * 2 ** this.fruitless;
+    const margin = collectMarginBytes * 2 ** this.fruitless;
     if (used < live + margin) return;
     // The report passes V8's hard limit on purpose, so canReport doesn't apply.
     collect(Math.ceil(heap.heap_size_limit / (2 * MB)) + collectReportSlackMegabytes);
