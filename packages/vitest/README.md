@@ -79,6 +79,7 @@ After each file the reset empties the document back to `<html><head></head><body
 
 When files share a window and modules, the reset leaves these sources of interference between files:
 
+- Setup files, which Vitest runs again for every file, as under jsdom and happy-dom. A global a setup file defines with `Object.defineProperty` must be `configurable: true`, or the second file throws `Cannot redefine property`. Otherwise define it only when it is missing.
 - Hooks a module registers when it loads, which run for the first file only. Register Testing Library adapters' `afterEach(cleanup)`, `vitest-browser-svelte`'s cleanup and mock servers' `beforeAll(() => server.listen())` again in a setup file.
 - State in library and helper modules: caches, singletons, stores, and the listeners, observers and timers they created.
 - Mocks in shared modules and values assigned to globals. Set `clearMocks`, `mockReset` or `restoreMocks`, and use `vi.stubGlobal` with `unstubGlobals` and `vi.stubEnv` with `unstubEnvs`. Vitest restores `vi.spyOn` spies, but not patches made by assignment.
@@ -107,7 +108,7 @@ Reusing a worker can save time and use more memory. On Vue core's unit tests, `v
 
 ### Managed forks
 
-`nativeDom()` and `nativeDomBrowser()` select `realmPool()` for native-dom projects that don't specify a pool, including inline projects that inherit the plugin. A pool set in the config or with `--pool` takes precedence.
+`nativeDom()` and `nativeDomBrowser()` select `realmPool()` for native-dom projects that don't specify a pool, including inline projects that inherit the plugin. Projects on another environment (`node`, `jsdom`) keep Vitest's default pool, `forks`. A pool set in the config or with `--pool` takes precedence.
 
 To select the pool explicitly, import it from the same entry point as the plugin.
 
@@ -263,7 +264,7 @@ npm and pnpm also install its peer `playwright`, but you don't need to download 
 - Inline classic scripts created with `document.createElement("script")` run synchronously when connected to the test document. Only insert trusted code. It runs with the worker's Node privileges. Scripts parsed by `innerHTML`, modules and external scripts stay inert. The plain environment leaves scripts inert by default.
 - Each test file starts at `test.browser.viewport` (Vitest's default is 414×896), as the tester iframe does in Chromium. `page.viewport()` resizes the window.
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not Node `Timeout` objects. The window's `fetch()` then uses a timer-free undici Agent, with no connect, headers or body timeouts and no kept-alive connections, unless your suite installs its own global dispatcher.
-- CSS that a test imports is processed, as a browser loads it.
+- CSS that a test imports applies to the document. A `<link rel="stylesheet">` whose `href` comes from a `?url` import loads when it names a plain `.css` file Vite serves. A file Vite compiles (`.scss`, `.less`), a CSS module and an `@import` of a package name don't load ([Files Vite serves](https://github.com/Dunqing/native-dom/blob/main/docs/design/resources.md#files-vite-serves)).
 - `cdp()` supports only `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` (both in the tester's client coordinates, without offset or scaling) and `HeapProfiler.collectGarbage`, and emits no events.
 - Other CDP methods, screenshots and `toMatchScreenshot()` throw `NeedsBrowserError`.
 

@@ -110,6 +110,8 @@ Geometry then follows Chromium. `NATIVE_DOM_LAYOUT=1` or `0` overrides the optio
 
 With layout on, tests that relied on zero geometry fail as in Chromium: the body's 8 px margin puts an event at `(0, 0)` outside your content, `scrollTop` is clamped to the real scroll range even when `scrollHeight` is mocked, and a size mock on one element meets real sizes everywhere else. Keep layout off for those files in a [separate project](#split-by-file-name), or remove the mocks.
 
+Vitest's `BaseSequencer` orders files by project name before duration, so files of a layout project named after the main one (`client-layout` after `client`) start last, slow ones included. In Trilium, the layout project took 30.8-33.2 s named `client-layout` and 22.4 s named `a-layout`. Give the slower project a name that sorts first.
+
 ### The viewport has a width
 
 `innerWidth` and `documentElement.clientWidth` are the viewport width (1024 by default), with or without layout. jsdom's `clientWidth` is 0. A scrollbar measured as their difference is 0, as in Chromium without a scrollbar, so scroll locks add no gutter. Tests that expect one need a mock of `innerWidth`.
@@ -267,6 +269,11 @@ Remove `happyDOM.settings.fetch.disableSameOriginPolicy`: there is nothing to di
 - Snapshots differ in [CSS serialization](#chromium-css-serialization-in-snapshots) and [attribute escaping](#attribute-escaping-in-snapshots).
 - A `new Window()` without a doctype is in quirks mode: class and ID selectors ignore case and `style` accepts `width: 100`. Add `<!doctype html>`. The Vitest and Jest environments start with one.
 - Resize observations are gathered at the rendering step, so an observer re-attached from a frame callback reports a frame later. Wait for the value to settle instead of counting updates.
+- `navigator.platform` is Chromium's value for the host OS (`"Linux x86_64"` on Linux, where happy-dom 21 reports `"X11; Linux x64"`). Tests of Ctrl and ⌘ shortcuts that must pass on a Mac and on Linux CI pin the OS with the [`platform` option](options.md#native-domvitest-and-vitest-environment-native-dom).
+- An `<iframe>` fires `load` when inserted, also with no `src`, with `srcdoc`, and with a `src` that native-dom never fetches. happy-dom 21 fires it only for `srcdoc`. A test that also dispatches `load` by hand runs its handler twice. Remove the manual dispatch.
+- Removing the focused element fires `blur` and `focusout` on it. happy-dom 21 fires neither. A component that commits its value on `blur` commits as it unmounts, so a spy on the commit sees an extra call.
+- Plain `toBe()` assertions on inline styles see [Chromium's serialization](#chromium-css-serialization-in-snapshots), not only snapshots: `#ff0000` and `hsl()` read `rgb()`, `0` reads `0px`, `top`, `right`, `bottom` and `left` set to one value read `inset`, and `calc(100% * -0.1)` reads `calc(-10%)`. `form.method` reads lowercase (`"post"` for `method="POST"`).
+- `CSS.highlights` exists. `CSS` is a namespace object, so `Object.getPrototypeOf(CSS)` is `Object.prototype`; in happy-dom 21 it is `CSS.prototype`. A stub that defines `highlights` on `Object.getPrototypeOf(CSS)` defines it on every object. Remove the stub, or define it on `CSS` itself when it is missing.
 
 ### Images load
 
@@ -274,7 +281,7 @@ Remove `happyDOM.settings.fetch.disableSameOriginPolicy`: there is nothing to di
 
 ### Linked style sheets
 
-`<link rel="stylesheet">` loads only `data:` and same-origin `file:` URLs. `http:` and `https:` fire `error`. Import CSS through Vite instead, with `test.css` set to include it.
+`<link rel="stylesheet">` loads `data:` and same-origin `file:` URLs, and in browser mode the plain `.css` files Vite serves, such as the URL a `?url` import returns ([Files Vite serves](design/resources.md#files-vite-serves)). Other `http:` and `https:` URLs fire `error`. Outside browser mode, import CSS through Vite instead, with `test.css` set to include it.
 
 ## From Vitest browser mode
 
@@ -349,7 +356,7 @@ These should work, so report a failure as a bug and move the test to Chromium me
 
 ### Reused workers
 
-`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in `setupFiles` cut two suites' runs by about a third, but libraries that register hooks at module load do so only for each worker's first file. Keep it only if the suite passes the same tests over six or more runs. Known leaks: [README](../packages/vitest/README.md#reused-workers-isolate-false).
+`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in `setupFiles` cut two suites' runs by about a third, but libraries that register hooks at module load do so only for each worker's first file. Setup files run for every file, as under jsdom and happy-dom, so a global they define with `Object.defineProperty` must be `configurable: true`. Keep it only if the suite passes the same tests over six or more runs. Known leaks: [README](../packages/vitest/README.md#reused-workers-isolate-false).
 
 ## Speed settings
 
