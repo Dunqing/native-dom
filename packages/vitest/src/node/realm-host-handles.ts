@@ -13,6 +13,9 @@ const { rawListeners, removeListener } = (
   process.getBuiltinModule("node:events") as typeof import("node:events")
 ).EventEmitter.prototype;
 
+// Taken before any realm runs, for the same reason.
+const { addEventListener: addListener, removeEventListener } = EventTarget.prototype;
+
 type Ctor = abstract new (...args: never[]) => object;
 
 export interface RealmHostHandles {
@@ -32,30 +35,58 @@ export const processErrorEvents = [
 
 function keepTimeoutAlive() {}
 
-function trackTimeouts(Host: typeof AbortSignal) {
+// Node 22's AbortSignal.any() puts a composite in its process-wide gcPersistentSignals set when a
+// source is a timeout or the composite gets an abort listener. When another source aborts the
+// composite, Node runs only its abort steps and never deletes it from the set, so the composite
+// stays for the life of the worker with its listeners and its reason. A default AbortError keeps
+// its unformatted stack, whose frames hold the realm's functions. Removing the last abort
+// listener of a composite that has sources deletes it from the set, aborted or not.
+function dropPersistent() {}
+
+// Node keeps a source's composites as weak references in a set under a private symbol. This
+// finds composites the realm made through the host's any(), such as signal.constructor.any().
+function addDependents(signal: AbortSignal, into: Set<AbortSignal>): void {
+  for (const key of Object.getOwnPropertySymbols(signal)) {
+    if (key.description !== "kDependantSignals") continue;
+    const refs: unknown = Reflect.get(signal, key);
+    if (!types.isSet(refs)) continue;
+    for (const ref of refs as Set<WeakRef<AbortSignal>>) {
+      const dependent = ref.deref();
+      if (dependent) into.add(dependent);
+    }
+  }
+}
+
+function trackSignals(Host: typeof AbortSignal) {
   const Signal = Object.defineProperties(
     Host.bind(undefined),
     Object.getOwnPropertyDescriptors(Host)
   );
-  let pending: WeakRef<AbortSignal>[] | undefined = [];
+  let timeouts: WeakRef<AbortSignal>[] | undefined = [];
+  let composites: WeakRef<AbortSignal>[] | undefined = [];
+  const made = (signal: AbortSignal, list: WeakRef<AbortSignal>[] | undefined) => {
+    Object.defineProperty(signal, "constructor", {
+      value: Signal,
+      writable: true,
+      configurable: true
+    });
+    list?.push(new WeakRef(signal));
+    return signal;
+  };
   Object.assign(Signal, {
     timeout(delay: number) {
-      const signal = Host.timeout(delay);
-      Object.defineProperty(signal, "constructor", {
-        value: Signal,
-        writable: true,
-        configurable: true
-      });
-      pending?.push(new WeakRef(signal));
-      return signal;
+      return made(Host.timeout(delay), timeouts);
+    },
+    any(signals: AbortSignal[]) {
+      return made(Host.any(signals), composites);
     }
   });
   return {
     Signal,
     take() {
-      const signals = pending;
-      pending = undefined;
-      return signals ?? [];
+      const taken = { timeouts: timeouts ?? [], composites: composites ?? [] };
+      timeouts = composites = undefined;
+      return taken;
     }
   };
 }
@@ -126,9 +157,9 @@ export function trackRealmHostHandles(
   wrap("AbortController", (value) => signals.push(new WeakRef((value as AbortController).signal)));
   wrap("Request", (value) => signals.push(new WeakRef((value as Request).signal)));
   const RealmObject = global.Object;
-  const timeouts = trackTimeouts(global.AbortSignal);
+  const tracked = trackSignals(global.AbortSignal);
   Object.defineProperty(global, "AbortSignal", {
-    value: timeouts.Signal,
+    value: tracked.Signal,
     writable: true,
     configurable: true
   });
@@ -159,6 +190,12 @@ export function trackRealmHostHandles(
       }
       ports.length = 0;
       let listeners = 0;
+      const { timeouts, composites: made } = tracked.take();
+      const composites = new Set<AbortSignal>();
+      for (const ref of made) {
+        const signal = ref.deref();
+        if (signal) composites.add(signal);
+      }
       for (const ref of signals) {
         const signal = ref.deref();
         if (!signal) continue;
@@ -167,11 +204,13 @@ export function trackRealmHostHandles(
           signal.removeEventListener("abort", listener as EventListener);
           listeners++;
         }
+        addDependents(signal, composites);
       }
       signals.length = 0;
-      for (const ref of timeouts.take()) {
+      for (const ref of timeouts) {
         const signal = ref.deref();
         if (!signal) continue;
+        addDependents(signal, composites);
         try {
           if (signal.onabort instanceof RealmObject) signal.onabort = null;
           const callbacks = events.getEventListeners(signal, "abort");
@@ -180,6 +219,16 @@ export function trackRealmHostHandles(
           if (removed && removed === callbacks.length && !signal.aborted) {
             signal.addEventListener("abort", keepTimeoutAlive, { once: true });
           }
+        } catch {}
+      }
+      for (const signal of composites) {
+        try {
+          if (signal.onabort instanceof RealmObject) signal.onabort = null;
+          const callbacks = events.getEventListeners(signal, "abort");
+          listeners += removeRealmListeners(signal, "abort", callbacks, RealmObject);
+          // Deletes the composite from Node's set unless other listeners remain.
+          addListener.call(signal, "abort", dropPersistent);
+          removeEventListener.call(signal, "abort", dropPersistent);
         } catch {}
       }
       return { channels: closed, listeners };

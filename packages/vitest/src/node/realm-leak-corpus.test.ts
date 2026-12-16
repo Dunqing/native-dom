@@ -71,6 +71,21 @@ const patterns: Record<string, string> = {
     const signal = AbortSignal.timeout(60_000);
     signal.addEventListener('abort', () => document);
     document.addEventListener('click', () => document, { signal });`,
+  // An aborted composite signal: Node's AbortSignal.any() keeps it while a source can still abort.
+  "abort-any-timeout": `
+    const controller = new AbortController();
+    AbortSignal.any([AbortSignal.timeout(5_000), controller.signal]);
+    controller.abort();`,
+  "abort-any-listener": `
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal]);
+    signal.addEventListener('abort', () => document);
+    controller.abort();`,
+  // The host's any(), reached through a signal.
+  "abort-any-constructor": `
+    const controller = new AbortController();
+    controller.signal.constructor.any([AbortSignal.timeout(5_000), controller.signal]);
+    controller.abort();`,
   "host-subclasses": `
     class LocalURL extends URL {}
     class LocalBlob extends Blob {}
