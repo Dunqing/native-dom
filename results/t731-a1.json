@@ -1,0 +1,42 @@
+{
+  "task": "t731",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "investigation",
+  "sha": {
+    "main": null,
+    "research": "7acf14f on wip/perf-2-t731 (research/microbench/: README.md with findings, harness near-parity.ts + drive.mjs, data-*/, profiles/, prototype.patch)"
+  },
+  "wip_branch": "wip/perf-2-t731",
+  "measured_at_main": "948b665 runtime and native-core (data files name 2405dc8, which adds only research/). Release binding 19187240 B, md5 75e81179e45ca200ea4dbaf6709d33cc, built with build:native and confirmed unchanged after the test run. Machine: 4-vCPU cloud container, Intel Xeon @ 2.30 GHz, Linux x64, Node v22.23.5. Not compared with May's macOS figures.",
+  "gate": "No runtime change landed; nothing pushed to main, so the gate didn't run. With prototype.patch applied, pnpm --filter @native-dom/runtime test passed 1326/1326. Gate, WPT and real-world suites not run on the prototype.",
+  "summary": {
+    "current_main": "Steady state, one DOM per process, 6 interleaved reps x 15 samples, A/A 0.99-1.01x. happy-dom/native: relations (original loop) 3.68x, relations over 250 targets 1.16x, matches 2.13x, closest 2.24x, contains 0.65x (native 73 ns vs 47 ns), compareDocumentPosition 2.12x, delegated click 2.52x (1876 vs 4728 ns), click with closest() 2.76x, new MouseEvent 0.54x (219 vs 117 ns), React table render 2.01x (4.49 vs 9.03 ms; jsdom/native 1.15x). Native is behind happy-dom only on contains over many targets and MouseEvent construction.",
+    "harness_effects": "The May near-parity figures carry two harness effects. (1) microbench.ts runs all three DOMs in one process, so shared call sites and React see three implementations; an A/A native series in one process ran 0.77-0.83x the first (0.22x for new MouseEvent). It also takes one sample and counts window creation. (2) A forced gc() before a sample slows that sample: happy-dom relations-varied 14.9 ms after forced GC vs 6.2 ms without (native 6.5 vs 5.2). On this machine microbench.ts gives happy/native 1.6-2.0x relations, 1.3-1.5x click, 1.1-1.2x React.",
+    "guess_check": "Native calls per op (instrumented binding): original relations loop 0.00005 (JS caches answer repeats), relations over 250 targets 0.51, contains/compareDocumentPosition 1.0, click 4.5, React render 621 per render. Bare N-API call here: contains 62 ns, compareDocumentPosition 78 ns. The ~50 ns guess explains contains/compareDocumentPosition (85-90% of op time) and ~17% of a click; React render ~1% (43 us of 4.49 ms); original relations loop ~0%.",
+    "causes": [
+      "contains/compareDocumentPosition: Document#_contains and #_compareDocumentPosition (packages/runtime/src/dom/document.ts) cache only the last pair, then call the binding; the profile puts all contains time in _contains self time. TreeLinks#isInclusiveAncestor (tree-links.ts) walks the shared link mirror in JS but nothing calls it.",
+      "click hasAttribute: the click activation step (html-element.ts, setClickActivation run) calls hasAttributeOf(element, 'commandfor') and 'popovertarget' on every button click; Element#hasAttribute (dom/element.ts) skips the attribute bloom check when the name has no validLowercaseAttributeNames entry (filled only by setAttribute), so both go native.",
+      "click namespaceURI: hasActivationBehavior and isFormAssociatedElement read namespaceURI; for parsed elements Element#namespaceURI falls through to Document#_namespaceFor, which calls elementNamespaceCode every read.",
+      "click other: _eventPath + _resolveEventPathEntry 23% of dispatch self time, get form 9%; JS work, not native calls.",
+      "new MouseEvent: Event constructor 63% self; per-instance Object.defineProperty for isTrusted ([LegacyUnforgeable], as Chromium; ~48 ns vs a data field in isolation) and performance.now() for timeStamp (21%, ~51 ns). happy-dom has no own isTrusted.",
+      "React render: under flushSync, React's development build (what Vitest gets) is 64% of self time, native-dom runtime 29% (#createHTMLElement, appendPendingElementInit, #appendChild); React's share is the same on every DOM and caps the ratio."
+    ],
+    "proposals": [
+      "#1 _contains tries this._links.isInclusiveAncestor first, native when undefined: measured contains 75 -> 34 ns/op (0.45x), now 1.4x ahead of happy-dom. 3 lines; walk bounded at 12 ancestors then native.",
+      "#2 _compareDocumentPosition answers ancestor/descendant pairs from the same walk, native otherwise: measured 90 -> 30 ns/op (0.33x). 8 lines; unrelated nodes pay two bounded walks first (a full JS tree-order compare would cover them; not prototyped). With #1, relations over 250 targets 68 -> 38 ns/op vs happy-dom's 78.",
+      "#3 attribute-name meta for commandfor/popovertarget (common-names list), or compute meta on any hasAttribute cache miss; #4 cache namespaceURI in a new private wrapper field (RECORDED_NAMESPACE can't: it steers localName, and reusing it failed markup-setters.test.ts). #3+#4 measured: click 1878 -> 1507 ns (0.80x), click with closest() 2365 -> 1897 ns (0.80x); React unchanged. ~10 lines, one 8-byte field per Element wrapper.",
+      "#5 MouseEvent construction: no cheaper unforgeable isTrusted found; a cheaper timeStamp clock saves <=50 ns/event (~3% of a click) but changes timeStamp resolution. Not prototyped.",
+      "#6 React table: native calls are ~1% of a render, so batching can't help; gains would come from wrapper construction and insertion bookkeeping, which needs its own profile. Not estimated."
+    ],
+    "next": "Needs the user's go-ahead for #1-#4 as a fix task (each changed site gets a comment with the mechanism and these measurements, brief_rules[0]); prototype.patch is the starting point. Its comments are placeholders."
+  },
+  "gotchas": [
+    "Comparing DOMs in one process contaminates results (shared call sites deopt; A/A 0.77-0.83x). Run one implementation per process (research/microbench/drive.mjs).",
+    "A forced gc() before each sample inflates the following sample by up to 2.4x (happy-dom); compare steady-state runs.",
+    "happyDOM.abort() doesn't free a window (RSS +55 MB/round, forced-GC time grew to 20 s/round); use happyDOM.close(). jsdom still keeps ~22 MB/round after window.close().",
+    "N-API calls get no CPU-profile frames; their time is the JS caller's self time.",
+    "The prototype dist A/B needs a copy of the baseline dist next to dist (packages/runtime/dist-base) so @native-dom/native-core resolves; near-parity.ts loads it via RUNTIME_DIR.",
+    "vp wasn't on PATH (install step exited 127) but node_modules was already installed; build:native worked."
+  ]
+}
