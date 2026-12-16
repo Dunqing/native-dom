@@ -1,0 +1,27 @@
+{
+  "task": "t810",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c622abe (wip/perf-2-t810, research/t810/findings.md + scripts + data; no change to main)",
+  "gate": "Not run: no code change (research files on the wip branch only).",
+  "finding": "bench-artifact: the +10% is a major GC that now falls inside setup() in bench:load's bare worker, not new setup work. A real Vitest worker doesn't show it. The fix belongs in packages/bench/src/screen/load.ts (outside t810's files): a fix task is needed.",
+  "summary": [
+    "Reproduced on Node 24.24.0 (CI's major; Node 22, this container's default, doesn't show it), release alloc-counter bindings from screen:side, 4-core container: bench:load setup d79bb92 12.8 vs 269aea4 16.4 ms browser, 12.1 vs 15.9 ms node (100 rounds), close to CI's +3.5 ms.",
+    "Bisect (bench:load, interleaved, 60-80 rounds per run): setup is flat d79bb92..3467229 (10.7 ms browser), steps up at 12afe3e (12.8 -> 16.2 ms browser, 11.1 -> 13.2 node, 80 rounds) and stays up through 269aea4 and main 8c62aee. 98f4d03 alone is within noise (5c20a96 14.6 vs 98f4d03 14.5 ms). 6414c59 and 5c20a96 aren't the cause.",
+    "Mechanism (gc perf entries per phase, 40 rounds per side): each bench worker runs one major GC in its first ~300 ms on every side. Its share inside setup: d79bb92 0.03, 3467229 0.00, 12afe3e 0.15, main 0.65 (in import 0.10, after 0.25). A setup with that GC takes ~15-16.6 ms, one without ~10 ms. Used heap after import grows 15.16 MB (3467229) -> 15.28 (12afe3e, xml-rs port +2000 lines) -> 15.37 (main), which moves the V8 trigger earlier. setup() itself runs the same code: main-thread CPU profiles of setup() alone match (11.1 vs 10.3 ms).",
+    "Real Vitest (40 one-test files, Vitest's environmentSetupDuration per file, interleaved, --maxWorkers=1): threads d79bb92 79.5 vs main 79.2 ms (8 runs each), forks 88.9 vs 88.4 ms (20 runs each, p25-p75 84.4-92.8 vs 85.7-94.3). 4 workers, 6 runs: threads 93.4 vs 93.3, forks 93.5 vs 94.5.",
+    "When the bench worker first imports vitest/dist/index.js, as a real Vitest worker has it loaded, both sides take their major GC during the environment import (1.00 per worker) and none in setup: setup 10.1 (d79bb92) vs 10.7 ms (main), import 57.3 vs 56.4 ms (40 rounds).",
+    "In the bare bench worker with a fixed DOM workload after setup, totals still differ (119.1 / 122.0 vs 129.3 ms, 50 rounds): the late GC d79bb92 takes during the workload costs less than main's in setup. The real Vitest runs above show no such difference.",
+    "No change to packages/runtime or packages/vitest is warranted, and benchmarks/setup-budget.json is unchanged."
+  ],
+  "follow_ups": [
+    "Fix task (bench, effort medium): in packages/bench/src/screen/load.ts, have the worker import Vitest's worker-side modules before t0, so the timed window starts from a real worker's heap state. Verify with a Setup budget dispatch on the branch (the baseline is measured in the same run, so setup-budget.json stays). Record the reason in CONTRIBUTING.md's Setup budget section or docs/design/performance.md.",
+    "Question for the user, only if the bench fix is declined: move the setup budget baseline to current main (needs the user's OK; the next ~100 KB of runtime code would trip it again the same way)."
+  ],
+  "gotchas": [
+    "This container's default node is 22.23.5; CI's Setup budget runs Node 24. bench:load on Node 22 doesn't show the regression. Use Node 24 locally: write a .node-version with an exact version (e.g. 24.24.0; a bare '24' 404s in /opt/devtools/pick) in a scratch dir, run node -v there to install, then PATH=/opt/devtools/node-24.24.0/bin:$PATH.",
+    "CI's Setup budget runners vary ~1.5x in speed between runs (load/browser baseline 53.4 ms on d79bb92's run, 34.2 ms on 269aea4's), so compare only head-vs-baseline deltas within a run.",
+    "screen:side sides built one after another with one CARGO_TARGET_DIR take ~2.5-3 min each here; bindings differed by md5 wherever native code differed."
+  ],
+  "wip_branch": "wip/perf-2-t810 (c622abe: research only; delete after the fix task reads it)"
+}
