@@ -1,0 +1,21 @@
+{
+  "task": "t830",
+  "attempt": 1,
+  "status": "done",
+  "sha": "9b3d66f",
+  "commits": [
+    {"sha": "e2fb4f9", "subject": "fix(bench): declare the WPT runner's timeout cap before parsing options"},
+    {"sha": "9b3d66f", "subject": "fix(bench): fire WPT load events after microtasks and style loads"}
+  ],
+  "wip_branch": "wip/perf-2-t830",
+  "gate": "On 9b3d66f's tree (main had not moved; base 99480e2): pnpm -w check, pnpm -w docs:links, pnpm -w typecheck and pnpm --filter @native-dom/bench test (12 files, 88 tests) pass. No Rust or native-core change. Checks, before/after: src/wpt/run.test.ts (3 tests) fail before with 'ReferenceError: Cannot access maxTimeoutMs before initialization' and pass after; the worker.test.ts load-order test fails before (harness TIMEOUT) and passes after, and its DOMContentLoaded-before-timers subtest also fails on the review's flagged variant (a task before DOMContentLoaded). Local WPT, release binding, html/interaction/focus + html/semantics/document-metadata: first run 341/1254 pass, 0 unexpected, 8 subtests gained (recorded in pass-counts.json); after the review fix, rerun on the final code: 341/1254, 0 unexpected. No wpt.yml run was dispatched.",
+  "summary": "Bug 1: maxTimeoutMs was declared after the top-level parseArguments call, so both --timeout and --long-timeout (not only --long-timeout) threw a ReferenceError; moved above the call. Bug 2: worker.ts now runs a microtask checkpoint after each script (hostQueueMicrotask + process.nextTick), fires DOMContentLoaded right after the last script's microtasks (Chromium's FinishedParsing is synchronous; a /code-review medium finding corrected my first version, which put a task before it), and fires load after a host zero-delay task, so style elements' load tasks queued at parse run first. Events stay untrusted: the runtime's trustedEvent uses a private symbol and nothing public exposes it; making them trusted needs a runtime change (not done). Gains: style_load_event.html, focus-selection.html (1 of 2), focusreset-iframe, preventScroll-nested-scroll-elements, preventScroll-textarea, autofocus-not-processed-when-top-document-has-focused-element, no-sandboxed-automatic-features, skip-not-fully-active. manifest.json: removed 3 realGaps entries that now pass (preventScroll-textarea, autofocus-not-processed..., style_load_event) and trimmed the runner clause from autofocus-on-stable-document and spin-by-blocking-style-sheet (still fail: autofocus not implemented). tests/compat/wpt/README.md gained one sentence on the event order.",
+  "not_done": [
+    "html/syntax/parsing/the-end.html realGaps reason says the events are untrusted and the file times out; untrusted still holds, the timeout part was not rechecked (html/syntax not run).",
+    "The other t762 runner findings (type=test/importmap, inserted scripts, testharness log in body, helper scripts, testdriver rule, needs-navigation regexp) are untouched. readyState is still 'interactive' while scripts run (browsers: 'loading')."
+  ],
+  "gotchas": [
+    "The runner's --report path is joined to packages/bench even when absolute; --reclassify --update-pass-counts also rewrites tests/compat/wpt/report.json for only the selected folders, so restore it with git checkout before committing.",
+    "pnpm -w check replaces the release binding with a debug one; run WPT before the gate or rebuild with build:native."
+  ]
+}
