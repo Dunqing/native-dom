@@ -17,6 +17,10 @@ import type {
 import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
 import {
   LeakWarnings,
+  leakWarningHeap,
+  leakWarningPressureHeap,
+  leakWarningRealms,
+  leaksOptIn,
   realmLeakCode,
   realmWarningsOff,
   type Leak,
@@ -505,6 +509,12 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private readonly hints?: RealmHints;
   // Without the reporter hook: the reports not yet retracted, by id (see warnLeaks()).
   private leaks?: Map<string, Leak>;
+  // The current realm fork's reports not yet retracted, by id: how many realms it keeps.
+  private readonly childLeaks = new Set<string>();
+  // What the realms the current realm fork keeps have added to its live heap, in bytes.
+  private childGrown = 0;
+  // Without the reporter hook: why the leak warning prints (see markCostly()).
+  private costly?: string;
   private readonly explicitHeapLimit?: number;
   // The realm environment's module id, sent to the child as its name (see environmentId()).
   private readonly environmentId?: Promise<string | undefined>;
@@ -578,6 +588,13 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const { ForksPoolWorker, VmForksPoolWorker } = await import("vitest/node");
     if (this.cancelled) return;
     const Worker = this.node ? ForksPoolWorker : VmForksPoolWorker;
+    // A new realm fork keeps none of the old one's realms. A node fork leaves the parked realm
+    // fork's count alone.
+    if (!this.node) {
+      this.childLeaks.clear();
+      this.childGrown = 0;
+      this.costly = undefined;
+    }
     this.child = new Worker(this.options);
     this.stopping = undefined;
     await this.child.start();
@@ -785,7 +802,18 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     }
     if (typeof data === "object" && data && "nativeDomRealmLeak" in data) {
       if (this.quiet) return;
-      const { id, file, retainer, collected } = data.nativeDomRealmLeak as LeakMessage;
+      const { id, file, retainer, collected, grown } = data.nativeDomRealmLeak as LeakMessage;
+      if (grown !== undefined) {
+        this.childGrown = grown;
+        if (this.childLeaks.size >= leakWarningRealms && grown >= leakWarningHeap)
+          this.markCostly(
+            `A worker's heap grew ${Math.round(grown / 2 ** 20)} MB while it kept ` +
+              `${this.childLeaks.size} finished realms.`
+          );
+        return;
+      }
+      if (collected) this.childLeaks.delete(id);
+      else this.childLeaks.add(id);
       if (this.hints) {
         if (collected) this.hints.collected(id);
         else this.hints.leaked(id, file, retainer);
@@ -800,10 +828,23 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     if (response?.__vitest_worker_response__) {
       if (response.type === "stopped" && !this.replacement) clearTimeout(this.timer);
       if (response.type === "testfileFinished") {
-        this.recycle ||=
-          this.node ||
-          !!response.error ||
-          this.budget.shouldRecycle(this, this.rss, response.usedMemory, this.explicitHeapLimit);
+        if (!this.recycle) {
+          const memory =
+            !this.node &&
+            !response.error &&
+            this.budget.shouldRecycle(this, this.rss, response.usedMemory, this.explicitHeapLimit);
+          this.recycle = this.node || !!response.error || memory;
+          // The realms it kept count toward the memory that retires it (leakWarningPressureHeap).
+          if (
+            memory &&
+            this.childLeaks.size >= leakWarningRealms &&
+            this.childGrown >= leakWarningPressureHeap
+          )
+            this.markCostly(
+              `A worker was replaced for memory while ${this.childLeaks.size} finished realms ` +
+                `it kept had added ${Math.round(this.childGrown / 2 ** 20)} MB to its heap.`
+            );
+        }
         this.rss = undefined;
         if (this.batch && this.next < this.batch.context.files.length) {
           if (response.error)
@@ -949,8 +990,23 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   // workers. A parked realm fork still sends retractions after the node fork stops.
   private warnLeaks() {
     if (this.parked?.child || !this.leaks?.size) return;
-    for (const { file, retainer } of this.leaks.values()) this.leakWarnings.leaked(file, retainer);
+    if (this.costly !== undefined || leaksOptIn()) {
+      let why = this.costly ? ` ${this.costly}` : "";
+      for (const { file, retainer } of this.leaks.values()) {
+        this.leakWarnings.leaked(file, retainer, why);
+        why = "";
+      }
+    }
     this.leaks.clear();
+    this.costly = undefined;
+  }
+
+  // The current realm fork's retention cost something: its reports print (leakWarningHeap).
+  private markCostly(why: string) {
+    // Report ids start with the fork's pid.
+    const fork = this.childLeaks.values().next().value?.split(":")[0];
+    if (this.hints && fork !== undefined) this.hints.costly(why, fork);
+    else this.costly ??= why;
   }
 
   // Cancelled before the node fork started, the parked fork is the child.

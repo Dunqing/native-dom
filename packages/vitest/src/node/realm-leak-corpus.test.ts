@@ -8,14 +8,20 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import {
   BaseSequencer,
   startVitest,
   type PoolRunnerInitializer,
   type TestSpecification
 } from "vitest/node";
-import { leakFiles, leakMajorGcs, leakWarnings, realmLeakCode } from "./realm-leak-warning.js";
+import {
+  leakFiles,
+  leakMajorGcs,
+  leakWarnings,
+  leaksEnv,
+  realmLeakCode
+} from "./realm-leak-warning.js";
 import { leftoverCode } from "./realm-leftovers.js";
 import { realmPool } from "./realm-pool.js";
 
@@ -223,6 +229,14 @@ async function runUnhinted(root: string, projects?: string[]) {
 }
 
 describe("realm leak corpus", () => {
+  // These check which realms the warning names, not when it prints: every report prints.
+  beforeAll(() => {
+    vi.stubEnv(leaksEnv, "1");
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   it(
     "collects each realm native-dom can release and keeps those hooked into the worker",
     { timeout: 120_000 },

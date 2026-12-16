@@ -6,7 +6,7 @@
 
 import { relative } from "node:path";
 import type { TestModule, Vitest } from "vitest/node";
-import { leakSummary, realmLeakCode, type Leak } from "./realm-leak-warning.js";
+import { leakSummary, leaksOptIn, realmLeakCode, type Leak } from "./realm-leak-warning.js";
 import {
   leftoverCode,
   leftoverLine,
@@ -30,6 +30,10 @@ export interface RealmHints {
   leaked(id: string, file: string | undefined, retainer: string | undefined): void;
   /** A later report that the realm of report `id` was collected. */
   collected(id: string): void;
+  /** The retention of realm fork `fork` (the pid its report ids start with) cost something
+   * (`why`, a sentence). The leak summary lists only such forks' realms, or every one with
+   * NATIVE_DOM_VITEST_LEAKS=1 (realm-leak-warning.ts, leakWarningHeap). */
+  costly(why: string, fork: string): void;
 }
 
 /** Whether Vitest's vm loader can run a CommonJS require() of an ES module: Node 24.9+. */
@@ -127,10 +131,15 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
   // The run's reports not retracted, by id: a retraction from a realm an earlier run reported
   // finds nothing.
   const leaks = new Map<string, Leak>();
+  // The first reason this run's retention cost something, and the forks it did so in.
+  let costly: string | undefined;
+  const costlyForks = new Set<string>();
   const clear = () => {
     sources.clear();
     ran.clear();
     leaks.clear();
+    costly = undefined;
+    costlyForks.clear();
   };
   const hints: RealmHints = {
     leftovers(file, leftovers) {
@@ -156,6 +165,10 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
     },
     collected(id) {
       leaks.delete(id);
+    },
+    costly(why, fork) {
+      costly ??= why;
+      costlyForks.add(fork);
     }
   };
   runs.set(reporters, hints);
@@ -170,20 +183,24 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
             code: leftoverCode
           });
         }
-        if (leaks.size) {
+        const every = leaksOptIn();
+        const kept = [...leaks].filter(([id]) => every || costlyForks.has(id.split(":")[0]!));
+        if (kept.length) {
           // One line per file: a file can run in several projects' workers.
           const files = new Map<string | undefined, Leak>();
-          for (const leak of leaks.values()) {
+          for (const [, leak] of kept) {
             const known = files.get(leak.file);
             if (!known) files.set(leak.file, { ...leak });
             else known.retainer ??= leak.retainer;
           }
           // By code point, unnamed last.
           const name = (leak: Leak) => leak.file ?? "\uffff";
-          const all = [...files.values()].sort((a, b) =>
+          const sorted = [...files.values()].sort((a, b) =>
             name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0
           );
-          process.emitWarning(leakSummary(all), { code: realmLeakCode });
+          process.emitWarning(leakSummary(sorted, sorted.length, costly ? ` ${costly}` : ""), {
+            code: realmLeakCode
+          });
         }
         if (ran.size && !vmRequiresEsm()) {
           const failed = modules

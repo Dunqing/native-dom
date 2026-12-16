@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, createVitest, startVitest, type TestSpecification } from "vitest/node";
 import { vmRequiresEsm } from "./realm-hints.js";
+import { leaksEnv } from "./realm-leak-warning.js";
 import { otherDomWarning, realmPool } from "./realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
@@ -440,6 +441,8 @@ describe("realm mode (Vitest's vm pools)", () => {
       const exitCode = process.exitCode;
       let files: ReturnType<Awaited<ReturnType<typeof startVitest>>["state"]["getFiles"]>;
       let errors: string[];
+      // The fixture's leak test holds one realm, which warns only with every report on.
+      vi.stubEnv(leaksEnv, "1");
       try {
         const vitest = await startVitest("test", [], {
           root: collectFixture,
@@ -454,6 +457,7 @@ describe("realm mode (Vitest's vm pools)", () => {
         await vitest.close();
         errors = (vitest.state.getUnhandledErrors() as Error[]).map((e) => e.message);
       } finally {
+        vi.unstubAllEnvs();
         process.exitCode = exitCode;
       }
       const tasks = files.flatMap((file) => file.tasks ?? []);

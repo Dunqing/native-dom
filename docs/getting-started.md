@@ -126,7 +126,7 @@ A file that selects happy-dom or jsdom with a `@vitest-environment` comment also
 
 To turn off all four realm warnings (`NATIVE_DOM_REALM_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`), pass `suppressRealmWarnings: true` to `nativeDom()` or `nativeDomBrowser()`. It applies to `realmPool()` and to Vitest's `vmThreads` and `vmForks` pools.
 
-If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning) identifies a file whose realm was still in memory at the check. A later collection may free it. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
+If tests start failing or memory grows, compare with `pool: "forks"`. A [`NATIVE_DOM_REALM_LEAK` warning](../packages/vitest/README.md#realm-leak-warning), which prints when retained realms cost a worker memory, identifies files whose realms were still in memory at the check. A later collection may free one. `NATIVE_DOM_VITEST_LEAKS=1` lists every retained realm. See [how to find retained references](diagnostics.md#realms-that-stay-alive).
 
 ## Outside a test runner
 

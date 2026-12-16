@@ -57,17 +57,31 @@ describe("realm hints", () => {
       hints.collected("2:3");
       // The earlier run's realm, collected now, retracts nothing of this run's.
       hints.collected("1:1");
+      hints.costly("A worker's heap grew 200 MB while it kept 2 finished realms.", "1");
+      hints.costly("A worker was replaced for memory.", "2");
       reporters[0]!.onTestRunEnd([]);
-      // The next run starts clean.
+      // The next run starts clean, and its report alone costs nothing: no warning.
       reporters[0]!.onTestRunStart();
+      hints.leaked("3:1", file("c.test.ts"), undefined);
+      reporters[0]!.onTestRunEnd([]);
+      // Only the forks whose retention cost something are listed.
+      reporters[0]!.onTestRunStart();
+      hints.leaked("4:1", file("d.test.ts"), undefined);
+      hints.leaked("5:1", file("e.test.ts"), undefined);
+      hints.costly("A worker was replaced for memory.", "4");
       reporters[0]!.onTestRunEnd([]);
       await new Promise((resolve) => setImmediate(resolve));
     } finally {
       process.off("warning", onWarning);
     }
-    expect(warnings.map((warning) => warning.code)).toEqual([realmLeakCode]);
+    expect(warnings.map((warning) => warning.code)).toEqual([realmLeakCode, realmLeakCode]);
+    expect(warnings[1]!.message).toMatch(
+      /^1 finished test file's realm stayed .*\n {2}d\.test\.ts$/s
+    );
     expect(warnings[0]!.message.split("\n")).toEqual([
-      expect.stringMatching(/^3 finished test files' realms stayed in memory/),
+      expect.stringMatching(
+        /^3 finished test files' realms stayed in memory .* didn't free them\. A worker's heap grew 200 MB while it kept 2 finished realms\. Each one/
+      ),
       "  a.test.ts",
       '  b.test.ts (likely held by a process "exit" listener)',
       "  a file whose path the worker couldn't read"

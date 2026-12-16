@@ -4,7 +4,8 @@
 // workers report each such file to the main process, which prints one NATIVE_DOM_REALM_LEAK
 // warning at the end of the run (realm-hints.ts); under vmThreads and vmForks each worker
 // warns for at most three, and without Vitest's reporter list realmPool() warns for at most
-// three in all. A report
+// three in all. Either prints only once retention costs memory (leakWarningRealms) or with
+// NATIVE_DOM_VITEST_LEAKS=1. A report
 // names the likely retainer kind when the leftover detector knows it (realm-leftovers.ts);
 // NATIVE_DOM_VITEST_RETENTION or a heap snapshot finds what holds the realm.
 // docs/design/realm-mode.md "Leak warning" has the thresholds' measurements.
@@ -25,6 +26,8 @@ export interface RealmLeakHost {
   /** What likely keeps a finished realm alive, such as "a process "exit" listener added by
    * signal-exit", when it's cheap to tell. */
   retainer?(global: object): string | undefined;
+  /** After each check. */
+  checked?(): void;
 }
 
 /** Files a realm has to be outlived by, and major GCs marked after its teardown it has to
@@ -47,6 +50,35 @@ export const realmWarningsOffOption = "@native-dom/vitest/suppressRealmWarnings"
 export function realmWarningsOff(options: unknown): boolean {
   return (options as Record<string, unknown> | null | undefined)?.[realmWarningsOffOption] === true;
 }
+/**
+ * When retention costs enough for the leak warning to print, without NATIVE_DOM_VITEST_LEAKS:
+ * a worker keeps at least leakWarningRealms reported realms, and its live heap (the used heap
+ * after a major GC) has grown leakWarningHeap since it last kept none, or
+ * leakWarningPressureHeap when realmPool() replaces it for memory. Measured under realmPool()
+ * with Directus, Element Web and Lexical; the runs and numbers are in docs/design/realm-mode.md
+ * "Leak warning". Every warning given for a single kept realm was noise: an Element Web
+ * worker's heap grew 713 MB beside one, and Lexical's forks reach the 600 MiB RSS limit with or
+ * without one. Directus workers that kept 3-16 realms grew 153-361 MB (a median 42 MB per
+ * realm); 192 MiB, about half a realm fork's 400 MiB heap share, leaves out growth from realms
+ * kept for a while and collected later (Element Web, up to 153 MB in one run).
+ */
+export const leakWarningRealms = 2;
+export const leakWarningHeap = 192 * 2 ** 20;
+/**
+ * What the kept realms must have added to the live heap when realmPool() replaces a fork for
+ * memory: a quarter of its 400 MiB heap share. At replacements, Lexical's forks kept 2 realms
+ * that had added 20 MB; Element Web's kept 2-8 that had added 63-295 MB (all but one 120 MB or
+ * more), Directus's 4-13 that had added 143-396 MB.
+ */
+export const leakWarningPressureHeap = 96 * 2 ** 20;
+/** NATIVE_DOM_VITEST_LEAKS=1 prints the leak warning for every retained realm, as before t822. */
+export const leaksEnv = "NATIVE_DOM_VITEST_LEAKS";
+
+/** Whether the user asked for every leak report (leaksEnv). */
+export function leaksOptIn(): boolean {
+  return process.env[leaksEnv] === "1";
+}
+
 /** Warnings per worker without the end-of-run summary before the rest are only counted. */
 export const leakWarnings = 3;
 /** Files the end-of-run summary lists. */
@@ -79,6 +111,7 @@ export class RealmLeaks {
     try {
       this.#files++;
       this.check();
+      this.#host.checked?.();
       this.#finished.push({
         global: new WeakRef(global),
         file,
@@ -140,7 +173,8 @@ export class LeakWarnings {
     this.#scope = scope;
   }
 
-  leaked(file: string | undefined, retainer: string | undefined) {
+  /** `why`, on the first warning, says what made the worker report: see leakWarningRealms. */
+  leaked(file: string | undefined, retainer: string | undefined, why = "") {
     if (this.#warned >= leakWarnings) {
       this.#suppressed++;
       return;
@@ -157,6 +191,7 @@ export class LeakWarnings {
     this.#warn(
       `${name} is still in memory ${leakFiles}+ files and ${leakMajorGcs}+ major GCs after ` +
         "teardown." +
+        why +
         held +
         " If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), " +
         `which finds process and fs references only, or take a heap snapshot (${snapshotDocs}).` +
@@ -184,6 +219,9 @@ export interface LeakMessage {
   file?: string;
   retainer?: string;
   collected?: true;
+  /** In place of a report: what the realms the worker keeps have added to its live heap, in
+   * bytes, sent after each check while it keeps leakWarningRealms. */
+  grown?: number;
 }
 
 export interface Leak {
@@ -193,7 +231,7 @@ export interface Leak {
 }
 
 /** realmPool()'s end-of-run warning: the files, sorted, and how many there were. */
-export function leakSummary(leaks: readonly Leak[], total = leaks.length): string {
+export function leakSummary(leaks: readonly Leak[], total = leaks.length, why = ""): string {
   const count =
     total === 1
       ? "1 finished test file's realm stayed"
@@ -215,8 +253,9 @@ export function leakSummary(leaks: readonly Leak[], total = leaks.length): strin
     : "";
   return (
     `${count} in memory through ${leakFiles} later files and ${leakMajorGcs} major GCs, and ` +
-    "their workers didn't free them. Each one keeps its module graph until the worker " +
-    "retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 " +
+    "their workers didn't free them." +
+    why +
+    " Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 " +
     `(${retentionDocs})${snapshot}:${lines.join("")}`
   );
 }
@@ -264,6 +303,13 @@ export function nodeRealmLeaks(
   // began before it, and warned for 6 of 120 releasable realms, all collected later.
   const marks: number[] = [];
   let marking: number | undefined;
+  // The used heap when the last major GC's entry arrived, and that value at the last check that
+  // found no reported realm alive: their difference is what the realms kept since then cost
+  // (leakWarningHeap). Before the observer's first entry, the used heap stands in for both; it
+  // is no lower than the live heap, so the growth errs low.
+  const v8Stats = process.getBuiltinModule("node:v8") as typeof import("node:v8");
+  let live = 0;
+  let base = v8Stats.getHeapStatistics().used_heap_size;
   let perf: typeof import("node:perf_hooks");
   try {
     perf = process.getBuiltinModule("node:perf_hooks") as typeof import("node:perf_hooks");
@@ -274,6 +320,7 @@ export function nodeRealmLeaks(
         const kind = (entry as { detail?: { kind?: number } }).detail?.kind;
         if (kind === incremental) marking ??= entry.startTime;
         else if (kind === major) {
+          live = v8Stats.getHeapStatistics().used_heap_size;
           marks.push(marking ?? entry.startTime);
           marking = undefined;
           if (marks.length > keptMarks) marks.shift();
@@ -285,7 +332,14 @@ export function nodeRealmLeaks(
     return undefined;
   }
   const warnings = send ? undefined : new LeakWarnings(warnLeak);
-  return new RealmLeaks({
+  // vmThreads and vmForks hold the reports until the worker's retention passes leakWarningHeap
+  // (or always with leaksEnv), then warn for those and the later ones. Vitest doesn't tell a
+  // worker it is being replaced for memory, so the heap is the only trigger there. A realmPool()
+  // worker sends the growth to the main process, which also knows the replacements.
+  const pending = new Map<number, Leak>();
+  let open = leaksOptIn();
+  let alive = 0;
+  const leaks = new RealmLeaks({
     now: () => perf.performance.now(),
     majorGcsSince(time) {
       let count = 0;
@@ -293,12 +347,37 @@ export function nodeRealmLeaks(
       return count;
     },
     leaked(file, retainer, id) {
-      if (send) send({ id: `${process.pid}:${id}`, file, retainer });
-      else warnings!.leaked(file, retainer);
+      alive++;
+      if (send) return send({ id: `${process.pid}:${id}`, file, retainer });
+      if (open) return warnings!.leaked(file, retainer);
+      pending.set(id, { file, retainer });
     },
-    collected: send ? (id) => send({ id: `${process.pid}:${id}`, collected: true }) : undefined,
+    collected: (id) => {
+      alive--;
+      if (send) send({ id: `${process.pid}:${id}`, collected: true });
+      else pending.delete(id);
+    },
+    checked() {
+      if (!alive) base = live || v8Stats.getHeapStatistics().used_heap_size;
+      const grown = live - base;
+      if (alive < leakWarningRealms) return;
+      // realmPool()'s main process applies the thresholds: it also knows the replacements.
+      if (send) return send({ id: `${process.pid}:grown`, grown });
+      if (open || grown < leakWarningHeap) return;
+      open = true;
+      const why =
+        ` A worker's heap grew ${Math.round(grown / 2 ** 20)} MB while it kept ${alive} ` +
+        "finished realms.";
+      let note = why;
+      for (const leak of pending.values()) {
+        warnings!.leaked(leak.file, leak.retainer, note);
+        note = "";
+      }
+      pending.clear();
+    },
     retainer
   });
+  return leaks;
 }
 
 function warnLeak(message: string) {
