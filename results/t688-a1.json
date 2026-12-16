@@ -7,7 +7,8 @@
  "summary": "Review (/code-review medium, 92a04782..6e686c65): one new finding, important but rare: 1f9b70c splits a parsed SVG element name with a colon (<svg><x:desc>) into the fragment context 'desc', making it an HTML integration point (parser.rs:327). Two other review findings are t683/t677 known gaps. Optimization comments: f529ff3 and d79bb92 OK; 6e686c6 (managed-fork sync GC) comment lacks measurement/pointer and V8 source ref (nit). Release: t679 blockers cleared; 11 new commits added; CHANGELOG draft gains upgrade notes for 58eec0a selectionDirection, b72e402 img load, 1f9b70c name case, 6e686c6 GC, and perf f529ff3/d79bb92; migration.md lacks notes for selectionDirection (ariakit) and img auto-load (docs follow-up suggested). Ready for 0.0.12 on latest pending the user's confirmation.",
  "gotchas": [
   "The release worktree has no node_modules; vp fmt must run from the main checkout (copy the file in, check, remove).",
-  "6e686c6 is not a board task; it landed outside perf-2."
+  "6e686c6 is not a board task; it landed outside perf-2.",
+  "pnpm -w release:packages:check (not only release:packages:pack) leaves a debug .node (310 MB); rebuild with build:native before timing or WPT."
  ],
  "wip_branch": "wip/perf-2-t679-release"
 }

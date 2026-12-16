@@ -50,7 +50,7 @@ The CHANGELOG draft carries all six as upgrade notes. The two migration.md notes
 
 ### Gate on 6e686c65 (local, linux x64)
 
-All passed: `cargo fmt --check` (1 s), `pnpm -w check` (106 s), `docs:links`, `typecheck` (14 s), `test` (202 s), `build` (144 s), `pack:js:check` (11 s), `test:consumer` (46 s), `release:packages:check` (192 s). `release:packages:pack` was not run (covered by `release:packages:check` and CI), so the release binding from `pnpm -w build` stays in place.
+All passed: `cargo fmt --check` (1 s), `pnpm -w check` (106 s), `docs:links`, `typecheck` (14 s), `test` (202 s), `build` (144 s), `pack:js:check` (11 s), `test:consumer` (46 s), `release:packages:check` (192 s). `release:packages:pack` was not run separately. `release:packages:check` left a 310 MB debug `.node` in `packages/native-core`; the release binding was rebuilt afterwards (`build:native`, 19.1 MB).
 
 ### CI on 6e686c65
 
