@@ -1,0 +1,19 @@
+{
+ "task": "t703",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "f449ec8",
+  "wip": "wip/perf-2-t703 (f449ec8)"
+ },
+ "gate": "Full AGENTS.md gate passed on 0180ed5's parent diff (rebased on 64a7d0f); after the final test edit, pnpm -w check, typecheck and test passed again on f449ec8. Test-only change: native-core jobs, WPT and real-world suites not applicable. /code-review medium: 2 findings (GC during the added wait; pre-GC under large external memory), both addressed or answered in the diff.",
+ "summary": [
+  "Rerun of the failed CI job (run 49729437137 attempt 2, job 153199628863, Workspace Node 24) passed.",
+  "Before (11178ec, test file alone in a loop, Linux 4 cores): release binding Node 24.24.0 9/200, Node 26.15.0 21/200, Node 22.23.5 0/200; debug binding Node 24 11/200, Node 26 31/200, Node 22 0/200. Every failure: one of the four realms kept (expected 2 to be 1).",
+  "After (f449ec8's test): 0/200 on each of Node 22, 24 and 26, with the release and the debug binding.",
+  "Cause: the test created its four finished realms and collected them in the same task. On Node 24/26 a full GC in that task sometimes keeps one realm alive; further full GCs in the same task (also after a microtask) keep it, the first collection in a later task frees it. Not V8 incremental marking (a second collection would end it). A heap snapshot (also with exposeInternals) shows no strong path, so the retainer is unidentified. Plain Node: 0 in 400 rounds; only in Vitest's worker. Probe: create+collect in one task 7/100 kept one; realms from an earlier task 0/180.",
+  "realm-gc.ts is not at fault: production collects realms finished in earlier tasks and already treats the teardown's own realm as live; the count check needs only some drop. No change to counting or back-off.",
+  "Fix: the test awaits setImmediate between creating the realms and the teardowns, runs one full GC first (ends marking V8 started, which could otherwise free the realms during the wait), and drops the 3.2 MB of data arrays (unused by the faked heap figures; could start such a marking). Still requires the collection to free all four.",
+  "Side note, unverified: a /code-review run that mistakenly targeted main's tip 64a7d0f (not this task) flagged two possible issues in packages/vitest/src/browser/input/pointer.ts: back/forward (buttons 3, 4) presses now focus and move the caret unchecked against Chromium; a right press focusing an unfocused text control skips placeCaret."
+ ]
+}
