@@ -1,0 +1,10 @@
+{
+  "task": "t692",
+  "attempt": 3,
+  "status": "landed",
+  "repo": "Dunqing/monitor-native-dom",
+  "sha": "monitor-native-dom 1ce48c6 (on b7d0584)",
+  "gate": "monitor pnpm check passed (139/139) on the rebased tree before the push. Not rerun in a browser-mode run: the entry uses the same name format and --testNamePattern path the 2-round benchmark verified for the 34 earlier entries (results/t692-a2.json).",
+  "summary": "Per the user's 'Record as flaky' (relayed by r18): 'VInfiniteCarousel > runs the loop the other way when reversed' is a Vuetify known failure, skipped in every browser mode, reason as in the t692 probe. Browser projects' knownFailures in src/browser-mode.ts support only {tests, reason}: no runInPlace, no doms scope, no Chromium-only entries (those exist for Node suites only), so it is not native-dom-scoped and not run in place, and Chromium's own flaky 'VInfiniteCarousel > with motion > pauses in place and keeps its position through a rebuild' was left unrecorded. Adding runInPlace/doms to browser projects would be a harness change, not done without a go-ahead.",
+  "wip_branch": null
+}
