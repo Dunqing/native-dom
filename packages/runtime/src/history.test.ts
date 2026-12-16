@@ -343,7 +343,12 @@ it("runs a microtask checkpoint after each popstate and hashchange listener of a
   (window as unknown as { onpopstate: () => void }).onpopstate = () => log.push("popstate handler");
   window.history.pushState(1, "", "#a");
   window.history.back();
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  // The traversal task queues hashchange as another task, so a fixed wait expires before it
+  // when the loop stalls past both due times (as on a loaded CI runner).
+  const complete = window[HAPPY_DOM_API].waitUntilComplete();
+  const stalled = Date.now();
+  while (Date.now() - stalled < 20);
+  await complete;
   expect(log).toEqual([
     "popstate capture",
     "popstate microtask 2 true",
