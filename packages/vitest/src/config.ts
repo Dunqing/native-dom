@@ -1,4 +1,5 @@
-import { dirname } from "node:path";
+import { realpathSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import type { TestProject } from "vitest/node";
@@ -54,12 +55,12 @@ export function nativeDom(): Plugin {
       if (!allow.includes(setupDir)) allow.push(setupDir);
     },
     // realmPool()'s worker defaults wait for Vitest to resolve CLI overrides.
-    configureVitest({ project }) {
+    configureVitest({ project, vitest }) {
+      // Every project's pool first: configureRealmPool() limits workers only when every project
+      // in a sequence group is a realmPool() one, and hooks run project by project.
+      for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
       if ((project.config.pool as string) !== realmPoolName) return;
-      if (explicitIsolateOff(project)) {
-        if (leaveDefaultPool(project)) return;
-        warnRealmPoolIsolate();
-      }
+      if (explicitIsolateOff(project)) warnOnce("realm", realmIsolateWarning);
       configureRealmPool(project);
     },
     config(config) {
@@ -122,18 +123,30 @@ function leaveDefaultPool(project: TestProject): boolean {
   // Vitest's default when nothing names a pool.
   config.pool = "forks";
   config.poolRunner = undefined;
+  // Files now share a window: without the reset, one file's DOM reaches the next.
+  if (!config.setupFiles.some(isReset)) warnOnce("reset", resetWarning);
   return true;
 }
 
-let warnedIsolate = false;
+function isReset(file: string): boolean {
+  try {
+    return realpathSync(dirname(file)) === setupDir && basename(file).startsWith("reset.");
+  } catch {
+    return false;
+  }
+}
 
-// The user chose realmPool() and turned isolate off: keep their choice, but say once per
-// process that it doesn't share a realm between files.
-function warnRealmPoolIsolate(): void {
-  if (warnedIsolate) return;
-  warnedIsolate = true;
-  process.emitWarning(
-    'realmPool() runs each test file in a fresh realm, so `isolate: false` doesn\'t share one between files. For files that share modules and a window, use `pool: "forks"` with `isolate: false` and `@native-dom/vitest/reset`.',
-    { code: "NATIVE_DOM_REALM_ISOLATE" }
-  );
+const realmIsolateWarning =
+  'realmPool() runs each test file in a fresh realm, so `isolate: false` doesn\'t share one between files. For files that share modules and a window, use `pool: "forks"` with `isolate: false` and `@native-dom/vitest/reset`.';
+
+const resetWarning =
+  'With `isolate: false` and no pool, nativeDom() leaves Vitest\'s "forks" pool, where files in a worker share one window. List "@native-dom/vitest/reset" first in `setupFiles` to empty the document between files.';
+
+const warned = new Set<string>();
+
+// Once per process: each project's configureVitest hook can get here.
+function warnOnce(key: string, message: string): void {
+  if (warned.has(key)) return;
+  warned.add(key);
+  process.emitWarning(message, { code: "NATIVE_DOM_REALM_ISOLATE" });
 }

@@ -113,8 +113,14 @@ describe("nativeDom plugin", () => {
         await run.close();
       }
     };
+    const reset = fileURLToPath(new URL("./reset.ts", import.meta.url));
     try {
       const realm = realmPool().name;
+      expect(await poolsOf({ isolate: false }, { setupFiles: [reset] })).toEqual([
+        ["", "forks", false]
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+      // Without the reset, files would share a window: one warning.
       expect(await poolsOf({ isolate: false }, {})).toEqual([["", "forks", false]]);
       expect(await poolsOf({}, { isolate: false })).toEqual([["", "forks", false]]);
       // Vitest's filled-in isolate: true isn't the user's choice.
@@ -133,14 +139,49 @@ describe("nativeDom plugin", () => {
         ["off", "forks", false],
         ["on", realm, true]
       ]);
-      expect(warn).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain("@native-dom/vitest/reset");
       // An explicit realmPool() stays, with one warning.
       expect(await poolsOf({ isolate: false }, { pool: realmPool() })).toEqual([
         ["", realm, false]
       ]);
       await poolsOf({ isolate: false }, { pool: realmPool() });
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_ISOLATE" });
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(warn.mock.calls[1]![0]).toContain('pool: "forks"');
+      expect(warn.mock.calls[1]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_ISOLATE" });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("decides every project's pool before limiting realmPool() workers", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const projects = [
+        { extends: true, test: { name: "on" } },
+        { extends: true, test: { name: "off", isolate: false } }
+      ];
+      const results = [];
+      for (const order of [projects, [...projects].reverse()]) {
+        const run = await createVitest(
+          "test",
+          { root, config: false, watch: false, reporters: [] },
+          { plugins: [nativeDom()], test: { environment: "native-dom", projects: order } }
+        );
+        try {
+          const counts = Object.fromEntries(
+            run.projects.map(({ config }) => [config.name, [config.pool, config.maxWorkers]])
+          );
+          results.push(counts);
+        } finally {
+          await run.close();
+        }
+      }
+      // The same counts in either order. Before, "on" first limited both projects and "off"
+      // first limited neither (equal only where implicitWorkerLimit() is Vitest's own count).
+      expect(results[0]).toEqual(results[1]);
+      expect(results[0]!.off![0]).toBe("forks");
     } finally {
       warn.mockRestore();
     }
