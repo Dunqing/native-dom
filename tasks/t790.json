@@ -1,0 +1,20 @@
+{
+ "id": "t790",
+ "title": "Browser mode: keep-selection press/tap must still collapse the page selection (t757 F1)",
+ "depends_on": [],
+ "files": [
+  "packages/vitest/src/browser/input/pointer.ts",
+  "packages/vitest/test/",
+  "docs/design/editing.md"
+ ],
+ "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t790.json, decisions.md and results/t757-a1.json. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t790; hand off when context grows well past 250k tokens. Write results/t790-a1.json when done.\n\nTask: fix t757's F1 (new must-fix in t753's right-press/tap selection change, main 4f3047e): \"When keepsPressSelection keeps a selection that focus handlers set, placeCaret is skipped as a whole, including its selection.collapse(parent, index), so document.getSelection() keeps the page selection from before the press.\" File: packages/vitest/src/browser/input/pointer.ts:726 (press), :830 (tap). Repro (Chromium 158): <p id=t>page text</p><input id=c value='hello world' onfocus='this.select()'>. Focus a button, getSelection().selectAllChildren(t), then a left press, right press or tap on c. Chromium 158: c 0,11, getSelection() type Range, anchor BODY offset 2, toString 'hello world'. native-dom main 4f3047e: c 0,11, but getSelection() is Range, anchor P offset 0, toString 'page text'. Pre-fix: Caret, BODY 2, ''. Suggested fix: When the control's selection is kept, still collapse the page selection before the control. Skip only setSelectionRange. Split placeCaret, or add a keepControlSelection flag. Add the getSelection() anchor check to the actions.test.ts and cdp.test.ts cases.\n\nVerify against Chromium 158 first (Playwright, as t757 did), then add a browser-mode regression test (actions.test.ts and cdp.test.ts cases with the getSelection() anchor check) that fails before the fix and passes after. Do not widen the scope to F2, F3 or N1 (F2 is in t775; F3 and N1 are not queued). Fix tasks land on main themselves per board.json fix_task_flow: run the AGENTS.md gate, then /code-review at medium effort on your diff and fix must-fix findings, then land on main per AGENTS.md (rebase, push; Dunqing as author and committer; report the commit measured). Record the decision in docs/design/editing.md in the same commit.\n\nStanding rules (quoted from board.json brief_rules): \"Commit subjects follow main's Conventional Commit style (check git log).\" (fix(runtime):, fix(vitest):, docs:). \"Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main.\" \"For all optimizations changes need a comment with reason.\" Chromium wins where browsers, happy-dom and jsdom disagree.",
+ "model": null,
+ "effort": "high",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}
