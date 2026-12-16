@@ -16,6 +16,8 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
+    "t822",
+    "t823",
     "t752",
     "t812",
     "t810",

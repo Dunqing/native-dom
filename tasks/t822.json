@@ -1,0 +1,26 @@
+{
+  "id": "t822",
+  "title": "Vitest setup: one recommended path per test type, suppressRealmWarnings option",
+  "depends_on": [
+    "t779"
+  ],
+  "files": [
+    "packages/vitest/",
+    "README.md",
+    "docs/getting-started.md",
+    "docs/options.md",
+    "docs/diagnostics.md",
+    "docs/design/public-api.md",
+    "tasks/t822-readme-draft.md (board)"
+  ],
+  "brief": "Implement board task t822 (user, 2026-12-16, r20, quoted: \"yes, queue it with suppressRealmWarnings\"). Step 0 (first, before any other work): create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly into its own directory and read tasks/t822.json and decisions.md (the 2026-12-16 r20 suppressRealmWarnings entry).\nTASK: one recommended Vitest setup path per test type, plus a single option to silence realm warnings.\n(a) New plugin option `suppressRealmWarnings: true` on `nativeDom()` and `nativeDomBrowser()`, also accepted by `realmPool()` for hand-set pools. It suppresses all four realm warnings: NATIVE_DOM_REALM_LEAK, NATIVE_DOM_REALM_LEFTOVER, NATIVE_DOM_REALM_ENVIRONMENT, NATIVE_DOM_REALM_DOCBLOCK, under realmPool() and under vmThreads/vmForks when the plugin is used (the plugin must pass the option to the workers). `NODE_OPTIONS=--disable-warning=<code>` must keep working for single codes. The name follows Vitest's `suppressExportGetterWarnings` (chosen by the user).\n(b) `nativeDom()` sets `test.environment: \"native-dom\"` when the user set none. Explicit environments, per-project settings and docblocks still win. Check how `nativeDomBrowser()` relates and keep the two consistent.\n(c) Docs restructure per the draft at tasks/t822-readme-draft.md on the board (shape only: keep the repo's doc style, verify every claim against the code): README quick start chooses by test type (table: jsdom/happy-dom -> nativeDom(), browser mode -> nativeDomBrowser()); one \"Worker pool (both plugins)\" section explaining the realmPool() default, the memory trade-off and `pool: \"forks\"`; plain environment as a short fallback. Update docs/getting-started.md, docs/options.md, docs/diagnostics.md and packages/vitest/README.md wherever they point to NODE_OPTIONS or show plugin + environment together. Record both decisions (the option name; the plugin setting the environment) with their reasons in docs/design/public-api.md, in the commit that makes them.\n(d) Tests: each of the four warnings suppressed by the option, default unchanged; environment default set, and explicit environment/project/docblock still winning. Run the AGENTS.md gate (packages/vitest changed; run the extra jobs the file lists for any other listed path you touch, and `pnpm -w release:packages:pack` since a published package changes). No WPT (no spec behavior change). Then /code-review at medium on the diff, fix must-fix findings, rerun the gate.\nOUT OF SCOPE: merging the two plugins or the two packages.\nFILES: packages/vitest/** (plugin, config, browser entry, realm pool, worker warning sites), README.md, docs/*.md, docs/design/public-api.md.\nOVERLAP: t779 (running) changes Vitest realm setup in packages/vitest/src and docs/design/realm-mode.md; this task depends on it. t801 (todo, environment.ts undici lazy load) may touch the same file: rebase right before pushing and rerun the full gate if the rebase touches your files.\nRULES: Deslop every added or changed line of text before each push to main (cut filler, hedges, intensifiers, restated summaries; short concrete sentences; numbers over adjectives; each claim with figure and source). Conventional Commit subjects in main's style (feat(vitest): ... / docs: ...). Check recorded decisions first (tracker, decisions.md, progress.md, docs/design/) and reuse them. No vitest-dev/vitest issues or PRs; record upstream findings in your result. Push wip to wip/perf-2-t822 as you go; hand off when context grows well past 250k tokens. Land on main after the gate (normal landing, Dunqing %an/%cn), write results/t822-a1.json, retitle yourself (swap 🛠️ for ✅), and send_message session_018ogydb6FxaqLZ75v6xCToS \"t822 landed\".",
+  "effort": "high",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

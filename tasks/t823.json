@@ -1,0 +1,18 @@
+{
+  "id": "t823",
+  "title": "Review of t822 (suppressRealmWarnings, default environment, docs restructure)",
+  "depends_on": [
+    "t822"
+  ],
+  "files": [],
+  "brief": "Review of t822 (suppressRealmWarnings option, nativeDom() default environment, README/docs restructure). Step 0 (first, before any other work): create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly into its own directory and read tasks/t823.json and decisions.md (the 2026-12-16 r20 suppressRealmWarnings entry).\nAlso read tasks/t822.json, results/t822-a1.json and tasks/t822-readme-draft.md. Give t822's landed SHA(s) from its result.\nCHECK: each of the four codes (NATIVE_DOM_REALM_LEAK, _LEFTOVER, _ENVIRONMENT, _DOCBLOCK) is suppressed by `suppressRealmWarnings: true` under realmPool() and under vmThreads/vmForks with the plugin (worker receives the option), on nativeDom(), nativeDomBrowser() and a hand-set realmPool(); the default still warns; `NODE_OPTIONS=--disable-warning=<code>` still works for one code; nativeDom() sets test.environment \"native-dom\" only when the user set none and explicit environment, per-project settings and docblocks still win; nativeDomBrowser() is consistent; reproduce each claim yourself. Check the docs: every README/getting-started/options/diagnostics/packages/vitest README claim matches the code, links and anchors resolve (`pnpm -w docs:links`, `pnpm -w fmt`), no stale NODE_OPTIONS-first or plugin+environment instructions remain, public-api.md records both decisions with reasons, and the text has no filler. Run /code-review at medium on the diff and the gate once on main.\nFix clear-cause findings (including nits and missing reason comments) yourself when the fix stays in files you already read and your context is under about half full, instead of only reporting them; otherwise report them as fixes to make. Deslop any text you change before pushing to main.\nRULES: Conventional Commit subjects in main's style. No vitest-dev/vitest issues or PRs; record upstream findings in your result. Push wip to wip/perf-2-t823 as you go; hand off when context grows well past 250k tokens. Write results/t823-a1.json, retitle yourself (swap 🛠️ for ✅), and send_message session_018ogydb6FxaqLZ75v6xCToS \"t823 landed\".",
+  "effort": null,
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
