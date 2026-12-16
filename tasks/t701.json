@@ -1,0 +1,26 @@
+{
+ "id": "t701",
+ "title": "Rename release workflows' display names",
+ "depends_on": [],
+ "files": [
+  ".github/workflows/native-core.yml",
+  ".github/workflows/packages.yml",
+  "CONTRIBUTING.md",
+  "packages/native-core/scripts/",
+  "docs/"
+ ],
+ "brief": "Before anything else, attach Dunqing/dotfiles yourself: add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t701.json and decisions.md. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t701; hand off when context grows well past 250k tokens.\n\nSource: the user's \"rename it then?\" (decisions.md 2026-12-16 ~05:50 UTC). Rename only the display names: native-dom's .github/workflows/native-core.yml `name:` \"Native Core\" -> \"Release: native core\", and .github/workflows/packages.yml `name:` \"JS Packages\" -> \"Release: JS packages\". Keep the file names (npm trusted publishing binds to them), triggers and job ids; do not merge the workflows.\n\nUpdate every text that names those workflows by display name to match: the `dispatch-packages` job's name \"Start JS Packages\" (-> \"Start Release: JS packages\" or similar wording), its ::warning:: text if it names the workflow, CONTRIBUTING.md (release steps ~lines 240-243 and the CI table ~269-273, e.g. \"Native Core publishes...\", \"A run of `Native Core` or `JS Packages`...\"), the comment in packages/native-core/scripts/add-platform-notices.mjs (\"the Native Core workflow\"), and anything else found by `rg -n \"Native Core|JS Packages\"` in the repo (exclude node_modules; leave historical CHANGELOG/release-note entries alone). Also check Dunqing/monitor-native-dom for references by display name: `gh api -X GET search/code -f q='\"Native Core\" repo:Dunqing/monitor-native-dom'` (and \"JS Packages\"); report any, do not edit that repo.\n\nNo code behavior change, so no /code-review. Gate: the checks AGENTS.md requires for the touched files, at least `pnpm -w fmt` and `pnpm -w docs:links` (install deps first with `vp install`); for workflow YAML also run actionlint if available, else `pnpm -w check`. Deslop pass over changed doc lines before pushing (cut filler, hedges; short concrete sentences). Rebase on latest main and land on main as AGENTS.md says (Dunqing %an/%cn; check `git config user.name`). A release tag run may be mid-publish: pushing is safe, tag runs use the tag's workflow file.\n\nReport in results/t701-a1.json: SHA, gate result, list of renamed references, any monitor-native-dom references. Then retitle yourself and message the coordinator per the worker brief.",
+ "model": null,
+ "effort": "low",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false,
+ "tags": [
+  "worker",
+  "native-dom"
+ ]
+}

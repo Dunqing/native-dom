@@ -1010,3 +1010,6 @@ The user: "What status now, going to release a version", then "Can we get 696 sh
 
 ## 2026-12-16 ~05:25 UTC: migration note on suites that assume their DOM (t700), relayed
 Relayed by the monitor dashboard session session_018ogydZJuf3yLkN118byiQF "at the user's request" (not the user's own words): a docs task for a migration note on what real test suites assume about their DOM and what users hit when switching to native-dom. Queued as t700 (docs/migration.md only, effort low).
+
+## 2026-12-16 ~05:50 UTC: rename the release workflows' display names (t701)
+The user: "rename it then?" (after "is it worth?"; the coordinator had proposed renaming only display names). Reading: change only `name:` of .github/workflows/native-core.yml ("Native Core" -> "Release: native core") and .github/workflows/packages.yml ("JS Packages" -> "Release: JS packages"). File names stay (npm trusted publishing binds to them, so a merge would mean re-running `npm trust` for 13 packages). No merge of the workflows.
