@@ -619,8 +619,19 @@ impl StyleEngine {
                         StyleChange::State(_) => {}
                         StyleChange::Attributes(id)
                         | StyleChange::FormState(id)
-                        | StyleChange::Control(id)
-                        | StyleChange::Children(id) => layout.note(id),
+                        | StyleChange::Control(id) => layout.note(id),
+                        StyleChange::Children(id) => {
+                            layout.note(id);
+                            // A host's children are its slots' in the flat tree: the
+                            // changed child (text whose data changed) is one of them.
+                            if store.shadow_root_of(id).is_some() {
+                                let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                                while let Some(c) = child {
+                                    layout.note(c);
+                                    child = store.node(c).ok().and_then(|n| n.next_sibling);
+                                }
+                            }
+                        }
                     }
                 }
             }

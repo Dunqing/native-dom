@@ -373,11 +373,6 @@ impl LayoutEngine {
             layout_version: store.layout_version(),
             viewport,
         };
-        // Taken whether or not the key changed: with the same key, nothing layout reads
-        // changed, so the record holds nothing to build again.
-        if self.takes_changes {
-            styles.take_layout_changes(&mut self.changes);
-        }
         if self.key == Some(key) {
             if self.origins_dirty {
                 self.compute_origins();
@@ -388,6 +383,11 @@ impl LayoutEngine {
         }
         let same_viewport = self.key.is_some_and(|k| k.viewport == viewport);
         self.key = Some(key);
+        // Taken only by a build: a change recorded before a layout that kept the tree
+        // (the same key) is built at the next one.
+        if self.takes_changes {
+            styles.take_layout_changes(&mut self.changes);
+        }
         self.paint_order.replace(None);
         self.stats.layouts += 1;
         let start = std::time::Instant::now();

@@ -150,7 +150,10 @@ pub(super) fn carry_over(
     }
     let renumber = |i: u32| {
         let n = to_new[i as usize];
-        debug_assert!(n != NONE, "an out-of-flow candidate outside a clean subtree");
+        debug_assert!(
+            n != NONE,
+            "an out-of-flow candidate outside a clean subtree"
+        );
         n
     };
     let mut clean_boxes = 0;
@@ -211,7 +214,12 @@ pub(super) fn carry_over(
 }
 
 /// The old box each new box continues, or `NONE`.
-fn match_boxes(new: &[LBox], old: &[Option<LBox>], old_node_box: &[u32], moved: &Moved) -> Vec<u32> {
+fn match_boxes(
+    new: &[LBox],
+    old: &[Option<LBox>],
+    old_node_box: &[u32],
+    moved: &Moved,
+) -> Vec<u32> {
     let mut matched = if moved.from.is_empty() {
         vec![NONE; new.len()]
     } else {
@@ -305,7 +313,8 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
         // Built anew each time (an anonymous box's, a list box label's): compare the
         // parents' styles.
         Kind::Anonymous => {
-            x.parent != NONE && Arc::ptr_eq(&a[x.parent as usize].style, &b[y.parent as usize].style)
+            x.parent != NONE
+                && Arc::ptr_eq(&a[x.parent as usize].style, &b[y.parent as usize].style)
         }
         _ => Arc::ptr_eq(&x.style, &y.style),
     };

@@ -159,10 +159,22 @@ impl Builder<'_> {
         // Indices in the run shift by `delta`, modulo 2^32.
         let delta = start.wrapping_sub(start_old);
         let shift = |i: u32| i.wrapping_add(delta);
-        for k in run {
-            let mut m = self.old.as_mut().expect("moving").0[k]
-                .take()
-                .expect("checked");
+        let old = &mut self.old.as_mut().expect("moving").0;
+        self.engine
+            .boxes
+            .extend(old[run].iter_mut().map(|b| b.take().expect("checked")));
+        let moved = &mut self.moved;
+        moved.from.extend(start_old..end_old);
+        let node_box = &mut self.engine.node_box;
+        for (i, m) in self.engine.boxes[start as usize..].iter_mut().enumerate() {
+            let index = start + i as u32;
+            if let Some(node) = m.node {
+                let slot = node.index();
+                if node_box.len() <= slot {
+                    node_box.resize(slot + 1, NONE);
+                }
+                node_box[slot] = index;
+            }
             if delta != 0 {
                 m.parent = shift(m.parent);
                 for c in &mut m.children {
@@ -193,23 +205,17 @@ impl Builder<'_> {
                     m.containing_block = shift(m.containing_block);
                 } else {
                     // `reuse::carry_over` renumbers it if that box is clean.
-                    self.moved
-                        .containing_blocks
-                        .push((shift(k as u32), m.containing_block));
+                    moved.containing_blocks.push((index, m.containing_block));
                     m.containing_block = NONE;
                 }
             }
             // Placing sets it again.
             m.fixed = false;
-            if k == start_old as usize {
-                m.parent = parent;
-                // The parent's build marks its rendered legend again.
-                m.rendered_legend = false;
-            }
-            let index = self.push_box(m);
-            *self.moved.from.last_mut().expect("pushed") = k as u32;
-            debug_assert_eq!(index, shift(k as u32));
         }
+        let root = &mut self.engine.boxes[start as usize];
+        root.parent = parent;
+        // The parent's build marks its rendered legend again.
+        root.rendered_legend = false;
         self.moved.roots.push((start, old_parent));
         self.moved.count += (end_old - start_old) as usize;
         Some(start)

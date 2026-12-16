@@ -812,6 +812,16 @@ fn moved_box_runs_match_a_full_build() {
         let e = d.store.create_element("b");
         d.store.insert_before(wrapper, e, Some(named)).unwrap();
     });
+    step(&mut doc, "a slotted text node", &|d| {
+        let t = d.store.create_text("host text");
+        d.store.append_child(host, t).unwrap();
+    });
+    let host_text = doc.store.node(host).unwrap().last_child.unwrap();
+    step(&mut doc, "a slotted text node's data", &|d| {
+        d.store
+            .set_node_value(host_text, "host text, longer now")
+            .unwrap();
+    });
     let other = doc.id("other");
     let other_text = doc.store.node(other).unwrap().first_child.unwrap();
     step(&mut doc, "slotted text", &|d| {
@@ -826,15 +836,21 @@ fn moved_box_runs_match_a_full_build() {
     // cached layout names the box as an out-of-flow candidate.
     let abspar = doc.id("abspar");
     let wrap = doc.id("wrap");
-    step(&mut doc, "a sibling before a run with an out-of-flow box", &|d| {
-        let e = d.store.create_element("div");
-        d.store.set_attribute(e, "style", "height: 4px").unwrap();
-        d.store.insert_before(abspar, e, Some(wrap)).unwrap();
-    });
+    step(
+        &mut doc,
+        "a sibling before a run with an out-of-flow box",
+        &|d| {
+            let e = d.store.create_element("div");
+            d.store.set_attribute(e, "style", "height: 4px").unwrap();
+            d.store.insert_before(abspar, e, Some(wrap)).unwrap();
+        },
+    );
     assert_eq!(doc.rect("abs").1, doc.rect("abspar").1);
     let beside = doc.id("beside");
     step(&mut doc, "a float's neighbour", &|d| {
-        d.store.set_attribute(beside, "style", "height: 9px").unwrap();
+        d.store
+            .set_attribute(beside, "style", "height: 9px")
+            .unwrap();
     });
 }
 
