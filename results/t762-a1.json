@@ -66,7 +66,7 @@
   }
  ],
  "wip_branch": "wip/perf-2-t762 at 05ce85d7 (same tree as e73f7841 before the rebase; pushed for the WPT dispatch; can be deleted). Per-group audit outputs and scripts: research/t762/ on the board branch.",
- "gate": "pnpm -w fmt and pnpm -w docs:links passed on 05ce85d7 (670 links, none broken); fmt rerun after the rebase onto 66114fba (main's 5 new commits touch no WPT file). WPT via wpt.yml on the 15 changed folders: https://github.com/Dunqing/native-dom/actions/runs/49855307119 on 05ce85d7, success, 110454/125045 subtests, 0 unexpected; per-folder categories equal the local reclassification except css/cssom passing 4 more (runtime commits on main after 629917d). Local full run, release binding (pnpm --filter @native-dom/native-core build:native, 19,258,824 bytes, then pnpm -w build) on main 629917d: 112328/127134 pass, 0 unexpected, 2319 s, failures identical file by file to CI run 49840380630 on 629917d; reclassified with the new manifest: 0 unexpected. /code-review medium on origin/main...05ce85d7: no important findings. Deslop: no hedge or filler words in added reasons; the two duplicate syntax.html entries merged.",
+ "gate": "pnpm -w fmt and pnpm -w docs:links passed on 05ce85d7 (670 links, none broken); fmt rerun after the rebase onto 66114fba (main's 5 new commits touch no WPT file). WPT via wpt.yml on the 15 changed folders: https://github.com/Dunqing/native-dom/actions/runs/49855307119 on 05ce85d7, success, 110454/125045 subtests, 0 unexpected; per-folder categories equal the local reclassification except css/cssom passing 4 more (runtime commits on main after 629917d). Local full run, release binding (pnpm --filter @native-dom/native-core build:native, 19,258,824 bytes, then pnpm -w build) on main 629917d: 112328/127134 pass, 0 unexpected, 2319 s, failures identical file by file to CI run 49840380630 on 629917d; reclassified with the new manifest: 0 unexpected. /code-review medium on origin/main...05ce85d7: no important findings. Deslop: no hedge or filler words in added reasons; the two duplicate syntax.html entries merged. After the last rebase onto 66114fba: no conflicts and the 5 incoming commits touch no WPT file, so per AGENTS.md 767e200 only pnpm -w fmt was rerun (the change is data-only, no package changed).",
  "summary": "Audited every failing native-dom subtest in the 18 manifest folders outside html/browsers/history and the PI files: 14,806 failures (CI run 49840380630 on 629917d; the local release run gives the same failures) against their test sources and Chromium 159's per-subtest results, in six folder groups. Rule labels mostly hold: 4176 dom/ranges timeouts and most html/syntax, forms and focus failures really need iframes, the WPT server or testdriver. Relabeled as realGaps: 92 entries (129 subtests) that Chromium passes and that a needs-navigation, needs-layout or harness-limitation source rule hid only because another subtest in the file uses an iframe, geometry or testdriver. Removed 152 stale realGaps entries whose files pass in both runs, merged 1 duplicate, rewrote 327 reasons whose counts or causes no longer matched. Totals on 629917d's results: real-gap 7530 -> 7659, needs-navigation 5701 -> 5634, needs-layout 391 -> 346, harness-limitation 1184 -> 1167, unexpected 0. Smaller than t734's history relabel (76 -> 156) because the other folders' source rules already skip 'missing API' messages via exceptMessage; the hidden bugs were wrong-value assertions sharing a file with an iframe or testdriver subtest.",
  "per_folder_counts": {
   "css/cssom": {
@@ -1041,71 +1041,6 @@
    "size": "M"
   }
  ],
- "proposed_fix_tasks": [
-  {
-   "id": "FX1",
-   "title": "Namespaced attributes: reflection, attribute-change steps, createElementNS prefix, [ns|attr] selectors",
-   "bugs": 3,
-   "size": "M",
-   "folders": "dom/nodes, css/selectors"
-  },
-  {
-   "id": "FX2",
-   "title": "Event dispatch details: body/frameset handler forwarding, passive default on the test global, window.event path flag, FocusEvent.view, inline-handler scope",
-   "bugs": 5,
-   "size": "M",
-   "folders": "dom/events, html/interaction/focus, html/browsers/history"
-  },
-  {
-   "id": "FX3",
-   "title": "CSS animation events after timing changes; moveBefore keeps transitions",
-   "bugs": 2,
-   "size": "M",
-   "folders": "dom/events, dom/nodes"
-  },
-  {
-   "id": "FX4",
-   "title": "Frame documents: about:blank/srcdoc fallback base URL, window name and creation order, src/srcdoc load, sandboxed srcdoc scripting, frame tabIndex",
-   "bugs": 5,
-   "size": "M",
-   "folders": "dom/nodes, html/semantics/document-metadata, html/syntax, html/interaction/focus"
-  },
-  {
-   "id": "FX5",
-   "title": "Window globals: drop root/GLOBAL aliases that hide named elements; Window.prototype in the test global's chain",
-   "bugs": 2,
-   "size": "S-M",
-   "folders": "intersection-observer, html/interaction/focus, named-access"
-  },
-  {
-   "id": "FX6",
-   "title": "IntersectionObserver: margin units, scrollMargin, DOMException, frozen thresholds, no-browsing-context targets; V2 API surface (trackVisibility, delay, isVisible) as a separate M-L item",
-   "bugs": 3,
-   "size": "S (+ M for V2)",
-   "folders": "intersection-observer"
-  },
-  {
-   "id": "FX7",
-   "title": "Forms: dirname entries, form attribute in shadow trees, option-removal reset, :user-valid/:user-invalid on submit; then <selectedcontent> updates and form named properties (L each)",
-   "bugs": 7,
-   "size": "S x4, M, L x2",
-   "folders": "html/semantics/forms, css/selectors"
-  },
-  {
-   "id": "FX8",
-   "title": "Parsing and documents: characterSet mapping, setHTMLUnsafe on <html>, template clone shadow roots, shadowrootslotassignment, document.domain, XMLSerializer(Attr); incremental document.write separately (L, native parser)",
-   "bugs": 7,
-   "size": "S x6, L",
-   "folders": "html/syntax, domparsing, shadow-dom/declarative"
-  },
-  {
-   "id": "FX9",
-   "title": "CSSOM and registries: adoptedStyleSheets checks, scoped-registry adoption/import, :focus-within at the top layer",
-   "bugs": 3,
-   "size": "S",
-   "folders": "css/cssom, custom-elements, css/selectors"
-  }
- ],
  "not_relabeled": [
   "focus-fixup-rule-one-no-dialogs.html #button4: wpt.fyi Chromium 159 passes, but local Playwright Chromium 158.0.8127.88 blurs at once on fieldset.disabled = true, as native-dom does (html-interaction.test.ts:626 cites Chromium 158). Chromium 158 match; recheck when the pinned Chromium moves to 159.",
   "Two documented design decisions stay as realGaps reasons, not fix proposals: relative url() not resolved in computed values (docs/design/stylo-servo-gaps.md) and template contents sharing the main document (docs/design/custom-elements.md).",
@@ -1451,5 +1386,8 @@
     "why": "event-handler and error-reporting tests need navigation/server (46%)"
    }
   ]
- }
+ },
+ "recorded_known_gaps": "Per the user's choice relayed by r20 ('finish and land it, with no follow-up fix tasks'; WPT-only gaps get a fix task only if a real suite or a common real-suite test pattern hits them): the 35 bugs under 'bugs' are recorded as known gaps, each with its reason in manifest.json realGaps. No fix tasks proposed. Sizes and likely files stay in 'bugs' as reference only.",
+ "real_suite_matches": [],
+ "real_suite_check": "Checked every group reason in monitor-native-dom main (benchmarks/realworld-known-failures/*.json, 19 suites: antd, chatwoot, directus, element-plus, element-web, lexical, mantine, mattermost, n8n, nuxt-ui, radix-ui, react-hook-form, reka-ui-core, svelte, tanstack-lit-query, tiptap, tldraw-editor, tldraw-ui, vueuse) against the 92 entries' causes (namespaced attributes, window.event, body handler forwarding, passive default, animation events, moveBefore transitions, frame base URL/name/sandbox, root/GLOBAL aliases, Window.prototype chain, IntersectionObserver margins/V2, selectedcontent, form named properties, dirname, form attribute, option reset, :user-valid, base-select, document.write, characterSet, setHTMLUnsafe, adoptedStyleSheets, scoped registries, :focus-within, FocusEvent.view, contenteditable caret). No known failure matches. Nearest, not the same failure: n8n's 'Window operations such as requestIdleCallback are Window.prototype members' (own vs prototype property on the global) is in the same test-global/Window area as window-named-properties.html's 3 subtests, but a different behavior. I know of no real-suite test that hits the others."
 }
