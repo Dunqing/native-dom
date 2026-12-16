@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createVitest } from "vitest/node";
 import { nativeDom, realmPool } from "./config.js";
 import { implicitWorkerLimit } from "./node/realm-pool.js";
@@ -95,6 +95,54 @@ describe("nativeDom plugin", () => {
       } finally {
         await run.close();
       }
+    }
+  });
+
+  test("leaves Vitest's pool to projects whose user turned isolate off", async () => {
+    const root = fileURLToPath(new URL("../test/", import.meta.url));
+    const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    const poolsOf = async (cli: object, test: object) => {
+      const run = await createVitest(
+        "test",
+        { root, config: false, watch: false, reporters: [], ...cli },
+        { plugins: [nativeDom()], test: { environment: "native-dom", ...test } }
+      );
+      try {
+        return run.projects.map(({ config }) => [config.name, config.pool, config.isolate]);
+      } finally {
+        await run.close();
+      }
+    };
+    try {
+      const realm = realmPool().name;
+      expect(await poolsOf({ isolate: false }, {})).toEqual([["", "forks", false]]);
+      expect(await poolsOf({}, { isolate: false })).toEqual([["", "forks", false]]);
+      // Vitest's filled-in isolate: true isn't the user's choice.
+      expect(await poolsOf({}, {})).toEqual([["", realm, false]]);
+      expect(
+        await poolsOf(
+          {},
+          {
+            projects: [
+              { extends: true, test: { name: "off", isolate: false } },
+              { extends: true, test: { name: "on" } }
+            ]
+          }
+        )
+      ).toEqual([
+        ["off", "forks", false],
+        ["on", realm, true]
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+      // An explicit realmPool() stays, with one warning.
+      expect(await poolsOf({ isolate: false }, { pool: realmPool() })).toEqual([
+        ["", realm, false]
+      ]);
+      await poolsOf({ isolate: false }, { pool: realmPool() });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![1]).toMatchObject({ code: "NATIVE_DOM_REALM_ISOLATE" });
+    } finally {
+      warn.mockRestore();
     }
   });
 });
