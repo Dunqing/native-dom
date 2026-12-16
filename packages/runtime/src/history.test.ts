@@ -405,3 +405,144 @@ it("fires a traversal's popstate listeners back to back when its task is on a fa
     window.close();
   }
 });
+
+// "Can have its URL rewritten", measured in Chromium 158.0.8127.88 (Playwright): each row is
+// [document URL, pushState()'s url, the resulting location.href or null for a SecurityError].
+// Chromium relaxes the HTML Standard twice (Blink's CanChangeToUrlForHistoryApi): an
+// opaque-origin document may also change its query (about:blank?x).
+const rewriteMatrix: [string, string, string | null][] = [
+  ["http://a.test:8000/dir/page?q#f", "/x", "http://a.test:8000/x"],
+  ["http://a.test:8000/dir/page?q#f", "http://A.TEST:8000/y", "http://a.test:8000/y"],
+  ["http://a.test:8000/dir/page?q#f", "//a.test:8000/z", "http://a.test:8000/z"],
+  ["http://a.test:8000/dir/page?q#f", "", "http://a.test:8000/dir/page?q#f"],
+  ["http://a.test:8000/dir/page?q#f", "#h", "http://a.test:8000/dir/page?q#h"],
+  ["http://a.test:8000/dir/page?q#f", "?q2", "http://a.test:8000/dir/page?q2"],
+  ["http://a.test:8000/dir/page?q#f", "http://a.test/y", null],
+  ["http://a.test:8000/dir/page?q#f", "http://a.test:8001/y", null],
+  ["http://a.test:8000/dir/page?q#f", "https://a.test:8000/y", null],
+  ["http://a.test:8000/dir/page?q#f", "http://b.test:8000/y", null],
+  ["http://a.test:8000/dir/page?q#f", "//b.test/z", null],
+  ["http://a.test:8000/dir/page?q#f", "http://user:pw@a.test:8000/y", null],
+  ["http://a.test:8000/dir/page?q#f", "http://user@a.test:8000/y", null],
+  ["http://a.test:8000/dir/page?q#f", "http://[", null],
+  ["http://a.test:8000/dir/page?q#f", "about:blank", null],
+  ["http://a.test:8000/dir/page?q#f", "data:text/html,x", null],
+  ["http://a.test:8000/dir/page?q#f", "blob:http://a.test:8000/abc", null],
+  ["http://a.test:8000/dir/page?q#f", "javascript:1", null],
+  ["http://a.test:8000/dir/page?q#f", "file:///tmp/x", null],
+  ["http://a.test/", "http://a.test:80/y", "http://a.test/y"],
+  ["http://a.test/", "http://a.test:81/y", null],
+  ["http://a.test/", "http://sub.a.test/y", null],
+  ["https://a.test/", "https://a.test:443/y", "https://a.test/y"],
+  ["https://a.test/", "http://a.test/y", null],
+  ["http://user:pw@a.test/p", "http://a.test/y", null],
+  ["http://user:pw@a.test/p", "http://other@a.test/y", null],
+  ["about:blank", "about:blank#x", "about:blank#x"],
+  ["about:blank", "#x", "about:blank#x"],
+  ["about:blank", "about:blank?x", "about:blank?x"],
+  ["about:blank", "", "about:blank"],
+  ["about:blank", "/x", null],
+  ["about:blank", "?q", null],
+  ["about:blank", "about:srcdoc", null],
+  ["about:blank", "http://a.test/", null],
+  ["data:text/html,<p>x", "#f", "data:text/html,<p>x#f"],
+  ["data:text/html,<p>x", "data:text/html,<p>y", null],
+  ["data:text/html,<p>x", "?q", null],
+  ["file:///tmp/f.html", "?q", "file:///tmp/f.html?q"],
+  ["file:///tmp/f.html", "#f", "file:///tmp/f.html#f"],
+  ["file:///tmp/f.html", "file:///tmp/g.html", null],
+  ["file:///tmp/f.html", "file://host/tmp/f.html", null],
+  ["file:///tmp/f.html", "http://a.test/", null]
+];
+
+it.each(rewriteMatrix)("pushState and replaceState from %j to %j", (documentUrl, url, expected) => {
+  for (const method of ["pushState", "replaceState"] as const) {
+    const window = new Window({ url: documentUrl });
+    const { history, location } = window;
+    if (expected === null) {
+      expect(() => history[method](1, "", url)).toThrow(
+        expect.objectContaining({ name: "SecurityError", code: 18 })
+      );
+      // The entry and the URL stay as they were.
+      expect([location.href, history.length, history.state]).toEqual([documentUrl, 1, null]);
+    } else {
+      history[method](1, "", url);
+      expect([location.href, history.length]).toEqual([expected, method === "pushState" ? 2 : 1]);
+    }
+    window.close();
+  }
+});
+
+it("throws Chromium's SecurityError message for a URL it can't rewrite to", () => {
+  const window = new Window({ url: "http://a.test:8000/dir/page?q#f" });
+  const { history } = window;
+  const message = (method: "pushState" | "replaceState", url: string) => {
+    try {
+      history[method](null, "", url);
+    } catch (error) {
+      expect(error).toBeInstanceOf(window.DOMException);
+      return (error as DOMException).message;
+    }
+    throw new Error("no exception");
+  };
+  // Chromium 158.0.8127.88's messages.
+  expect(message("pushState", "//b.test/z")).toBe(
+    "Failed to execute 'pushState' on 'History': A history state object with URL 'http://b.test/z' cannot be created in a document with origin 'http://a.test:8000' and URL 'http://a.test:8000/dir/page?q#f'."
+  );
+  expect(message("replaceState", "http://a.test:8001/y")).toBe(
+    "Failed to execute 'replaceState' on 'History': A history state object with URL 'http://a.test:8001/y' cannot be created in a document with origin 'http://a.test:8000' and URL 'http://a.test:8000/dir/page?q#f'."
+  );
+  // A URL over 1,024 characters keeps its first 511 and last 510 (Blink's KURL::ElidedString).
+  const long = "http://b.test/" + "x".repeat(2000);
+  expect(message("pushState", long)).toContain(
+    `URL '${long.slice(0, 511)}...${long.slice(-510)}' cannot`
+  );
+  window.close();
+
+  // A relative URL that doesn't parse shows as empty, and about:blank's origin is opaque.
+  const blank = new Window();
+  expect(() => blank.history.pushState(null, "", "/x")).toThrow(
+    "Failed to execute 'pushState' on 'History': A history state object with URL '' cannot be created in a document with origin 'null' and URL 'about:blank'."
+  );
+  blank.close();
+});
+
+it("parses pushState's URL against the document's base URL", () => {
+  // In Chromium 158, a <base> at another origin makes every relative URL cross-origin;
+  // the empty string still means the document's URL.
+  const window = new Window({ url: "http://a.test/based/p" });
+  window.document.head.innerHTML = '<base href="http://cdn.test/assets/">';
+  expect(() => window.history.pushState(null, "", "x")).toThrow(
+    "A history state object with URL 'http://cdn.test/assets/x' cannot be created"
+  );
+  window.history.pushState(null, "", "");
+  window.history.pushState(null, "", "http://a.test/based/q");
+  expect(window.location.href).toBe("http://a.test/based/q");
+  window.document.head.innerHTML = '<base href="/other/">';
+  window.history.replaceState(null, "", "x");
+  expect(window.location.href).toBe("http://a.test/other/x");
+  window.close();
+});
+
+it("resolves against Location's fallback base when the document's URL doesn't parse", () => {
+  // Location keeps such a URL as is; a browser has no such document, so nothing is checked.
+  const window = new Window({ url: "http://[" });
+  expect(window.location.href).toBe("http://[");
+  window.history.pushState(null, "", "next");
+  expect(window.location.href).toBe("http://localhost/next");
+  window.close();
+});
+
+it("keeps navigating to another origin through location", async () => {
+  // Location's setters change the URL in place (docs/migration.md, Navigation); only the
+  // history API checks the origin.
+  const window = new Window({ url: "http://a.test/p" });
+  window.location.href = "https://b.test/q";
+  expect(window.location.origin).toBe("https://b.test");
+  window.location.assign("about:blank");
+  expect(window.location.origin).toBe("null");
+  window.history.replaceState(null, "", "#ok");
+  expect(window.location.href).toBe("about:blank#ok");
+  await window[HAPPY_DOM_API].waitUntilComplete();
+  window.close();
+});

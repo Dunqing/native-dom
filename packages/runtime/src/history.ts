@@ -2,6 +2,7 @@ import { type EventTarget, trustedEvent } from "./events/event.js";
 import { PopStateEvent } from "./events/event-types.js";
 import {
   fireLocationEvent,
+  historyStateUrl,
   Location,
   queueHashChange,
   queueLocationTask,
@@ -21,11 +22,18 @@ export class History {
   #scrollRestoration: "auto" | "manual" = "auto";
   readonly #location: Location;
   readonly #eventTarget: EventTarget | null;
+  /** The document's base URL, which pushState() and replaceState() parse a URL against. */
+  readonly #baseUrl: (() => string) | null;
   #entries: HistoryEntry[];
 
-  constructor(location: Location, eventTarget: EventTarget | null = null) {
+  constructor(
+    location: Location,
+    eventTarget: EventTarget | null = null,
+    baseUrl: (() => string) | null = null
+  ) {
     this.#location = location;
     this.#eventTarget = eventTarget;
+    this.#baseUrl = baseUrl;
     this.#entries = [{ state: null, url: location.href }];
   }
 
@@ -57,7 +65,7 @@ export class History {
   }
 
   pushState(data: unknown, _unused: string, url?: string | URL | null): void {
-    const nextUrl = this.#applyUrl(url);
+    const nextUrl = this.#applyUrl(url, "pushState");
     // A push starts a new sequence of requests. Already queued traversals
     // still run if their entries survive the splice.
     this.#pendingIndex = null;
@@ -67,7 +75,7 @@ export class History {
   }
 
   replaceState(data: unknown, _unused: string, url?: string | URL | null): void {
-    const nextUrl = this.#applyUrl(url);
+    const nextUrl = this.#applyUrl(url, "replaceState");
     this.#entries[this.#index] = { state: data, url: nextUrl };
   }
 
@@ -119,9 +127,11 @@ export class History {
     });
   }
 
-  #applyUrl(url: string | URL | null | undefined): string {
-    if (url !== undefined && url !== null && String(url) !== "") {
-      setLocationHref(this.#location, String(url));
+  #applyUrl(url: string | URL | null | undefined, method: "pushState" | "replaceState"): string {
+    if (url !== undefined && url !== null) {
+      const location = this.#location;
+      const base = this.#baseUrl === null ? location.href : this.#baseUrl();
+      setLocationHref(location, historyStateUrl(location, String(url), base, method));
     }
     return this.#location.href;
   }
