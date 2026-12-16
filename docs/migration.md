@@ -476,6 +476,41 @@ In an environment project (not browser mode), a docblock keeps one file on its o
 
 Jest reads `/** @jest-environment jsdom */` the same way.
 
+## Suites that assume their DOM
+
+Some failures come from tests written for the DOM they ran on, not from native-dom bugs. Monitor-native-dom's [known failures](https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures) and [browser-mode list](https://github.com/Dunqing/monitor-native-dom/blob/main/src/browser-mode.ts) record the real-world cases below.
+
+### Checks for the DOM's name
+
+native-dom reports Chrome's user agent, so checks for "jsdom" or "happy-dom" take the browser path ([libraries that take native-dom for a browser](#libraries-that-take-native-dom-for-a-browser)).
+
+- MUI's `isJsdom()` from `@mui/internal-test-utils` reads `navigator.userAgent`. Tests skipped under jsdom run under native-dom, and its SwipeableDrawer tests set a 250 px `clientWidth` only under jsdom ([`mui-material.json`](https://github.com/Dunqing/monitor-native-dom/blob/main/benchmarks/realworld-known-failures/mui-material.json)).
+- vite-plugin-solid treats only environments named jsdom or happy-dom as DOM test runs, so Ariakit's Solid tests warn "multiple instances of Solid" ([`ariakit.json`](https://github.com/Dunqing/monitor-native-dom/blob/main/benchmarks/realworld-known-failures/ariakit.json)).
+
+Adapt: add native-dom to the name check, or check for the feature the test needs.
+
+### Environment pinned in the test file
+
+A `@vitest-environment jsdom` docblock overrides `environment: "native-dom"` for that file. n8n's `Canvas.test.ts` pins jsdom this way ([harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md)). Under `realmPool()`, such files produce the [`NATIVE_DOM_REALM_ENVIRONMENT` warning](diagnostics.md#happy-dom-or-jsdom-files-in-realmpool).
+
+Adapt: remove the docblock, or keep the file in a project that uses that DOM.
+
+### Assertions on another DOM's output
+
+- Lexical asserts jsdom's serialized HTML ([Lexical and Directus](#lexical-and-directus)).
+- Ariakit tests look for happy-dom's `validationMessage` ("Constraints not satisfied"); native-dom returns Chromium's ([validation messages](#validation-messages)).
+- Vuetify tests that use Vitest 5.1.2's `toHaveTextContent` fail in Chromium too, because it matches the whole text.
+
+Adapt: update the expected output after comparing with Chromium, or assert the property instead of the text.
+
+### Relying on a DOM's gaps or timing
+
+- n8n redefines `window.location` in a `beforeEach`. jsdom allows it; Chromium and native-dom throw ([window.location can't be replaced](#windowlocation-cant-be-replaced), [`n8n.json`](https://github.com/Dunqing/monitor-native-dom/blob/main/benchmarks/realworld-known-failures/n8n.json)).
+- Chatwoot assigns the global `document` in module code. `window.document` is getter-only, so the strict-mode assignment throws ([`chatwoot.json`](https://github.com/Dunqing/monitor-native-dom/blob/main/benchmarks/realworld-known-failures/chatwoot.json)).
+- Vuetify's VInfiniteCarousel test parks the loop 1 ms before rollover and assumes two frames pass it. native-dom's frames run about 1.7 ms apart, Chromium's 16.7 ms, so 2 of 60 runs time out.
+
+Adapt: fix the test's assumption. Mock your own wrapper, not `location`; use the window's `document` instead of assigning it; wait for the outcome, not a frame count.
+
 ## Notes per library
 
 See [monitor-native-dom's known failures](https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures) for the cases the harness tracks.
