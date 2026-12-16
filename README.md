@@ -1,6 +1,12 @@
 # native-dom
 
-native-dom is a DOM for Vitest and Jest. A Rust binding holds the tree, matches selectors, computes styles and lays out boxes. It replaces jsdom or happy-dom, with [some differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node without launching a browser.
+native-dom is a DOM for Vitest and Jest.
+
+jsdom and happy-dom approximate a browser. They resolve only part of CSS, give every element a 0×0 box, and differ from Chromium in events, focus and selection. Tests can pass there and fail in Chromium, or need mocks for `getComputedStyle()`, `getBoundingClientRect()` and `matchMedia()`. Vitest browser mode runs tests in Chromium instead, and pays for starting a browser and its memory.
+
+native-dom gives tests a browser without the browser. Tests run in Node's V8. Stylo, the style engine Firefox and Servo use, computes styles with Chromium's defaults. DOM behavior follows Chromium, and layout is opt-in. Its DOM work costs a fraction of jsdom's and happy-dom's, and no browser starts. When Vitest picks the worker count, native-dom fits it to the machine's cores and memory: 3 workers on a 4-CPU, 16 GiB runner and 12 on a 16-core, 64 GiB M4 Max.
+
+It replaces jsdom or happy-dom, with [differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node.
 
 Requires Vitest 5 or Jest 30 and Node `^22.12.0 || ^24.0.0 || >=26.0.0`. Prebuilt bindings cover macOS, Windows and Linux (glibc and musl) on x64 and arm64.
 
@@ -114,9 +120,15 @@ Both Vitest plugins default to [`realmPool()`](docs/getting-started.md#realm-mod
 
 ## What isn't supported
 
-native-dom doesn't paint pages, play media or navigate to another document. Changing the URL leaves the current document in place. See [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
+- No painting or screenshots. Keep visual tests on a real browser.
+- External scripts and iframe pages don't load, and changing the URL leaves the current document in place.
+- No media playback.
+- Layout is off by default. Turn it on for geometry.
+- Not faster on every suite: happy-dom was faster or equal on Ariakit, Lexical and Svelte.
 
-External scripts never load. The plain environments leave scripts inert by default. In [Vitest browser mode](packages/vitest/README.md#browser-mode), connecting an inline classic script created with `document.createElement("script")` runs it with the Node worker's privileges. **Only insert trusted code.**
+See [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
+
+The plain environments leave scripts inert by default. In [Vitest browser mode](packages/vitest/README.md#browser-mode), connecting an inline classic script created with `document.createElement("script")` runs it with the Node worker's privileges. **Only insert trusted code.**
 
 See [Compatibility](docs/compatibility.md) for differences from Chromium 158, web-platform-test results and [CSS support](docs/compatibility.md#css).
 

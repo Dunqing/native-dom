@@ -1,6 +1,8 @@
 # Why native-dom
 
-native-dom spends less time in the DOM than happy-dom and jsdom, passes more web-platform tests, and runs Vitest browser-mode tests in Node. The figures below come from [benchmarks](benchmarks.md) and [compatibility](compatibility.md). [Try it on one Vitest file](getting-started.md#vitest).
+jsdom and happy-dom approximate a browser: they resolve only part of CSS, give every element a 0×0 box, and differ from Chromium in events, focus and selection. Tests pass there that fail in Chromium, or mock `getComputedStyle()` and `getBoundingClientRect()`. Running them in Chromium fixes that, at the cost of a browser's startup and memory.
+
+native-dom gives tests a browser without the browser: Node's V8, Stylo computing styles with Chromium's defaults, DOM behavior that follows Chromium and opt-in layout. Its DOM work costs a fraction of happy-dom's and jsdom's, and no browser starts. When Vitest picks the worker count, native-dom fits it to the machine's cores and memory ([worker count](design/realm-mode.md#worker-count)). The figures below come from [benchmarks](benchmarks.md) and [compatibility](compatibility.md). [Try it on one Vitest file](getting-started.md#vitest).
 
 ## What it does better
 
