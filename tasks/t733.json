@@ -8,7 +8,7 @@
   "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t732.json, results/t732-a*.json, results/t704-a1.json and decisions.md. Review t732 (realm-gc back-off after a fruitless full GC) per board.json fix_task_flow: reproduce each of t704's two findings on the pre-fix commit and confirm the fix removes them (full GC count over a long run with >= 256 MB external memory and live realms; committedHigh restart; no second v8MemoryPressure), run /code-review on the fix diff and the gate once on main, check that a marking-only report still counts as neither, check the optimization comment states mechanism and measurement, and deslop of added text. Loop the realm-gc test on Node 22/24/26 (PATH per version; rebuild with build:native first). Report each finding as a fix to make (must-fix / should-fix / nit). Write results/t733-a1.json.",
   "model": "claude-opus-5-5",
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydb2o6baBAVAzvHXunQ",
   "attempts": 1,
   "wip_branch": null,
