@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// Records Vitest or Jest runs and compares their JSON reports, for migrating a suite to
+// native-dom (docs/agents.md). Needs Node only; copy it into the project under test.
+//
+//   node compare-runs.mjs run <name> -- <command...>
+//     Runs the command with --outputFile=.native-dom/<name>.json appended, and saves its
+//     console output (<name>.log), exit code (<name>.exit) and wall time in seconds
+//     (<name>.time). Exits with the command's exit code.
+//   node compare-runs.mjs compare <before> <after> [--partial]
+//     Prints each test with more failures or skips (FAIL, SKIP) or fewer occurrences
+//     (MISSING, one line for a file that ran none), files that failed without a failed test
+//     grouped by error (SUITE), and whether both runs were clean (exit 0, report success, no
+//     unhandled errors). --partial compares only the files <after> ran, for a rerun of some
+//     files. Exits 1 on a difference, on more unhandled errors, or when <after> isn't clean
+//     and <before> was.
+//
+// Set NATIVE_DOM_RUNS_DIR to keep the files somewhere other than .native-dom.
+import { spawnSync } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const dir = resolve(process.env.NATIVE_DOM_RUNS_DIR ?? ".native-dom");
+const [mode, ...args] = process.argv.slice(2);
+
+if (mode === "run") {
+  const [name, separator, command, ...commandArgs] = args;
+  if (!name || separator !== "--" || !command) usage();
+  process.exit(record(name, command, commandArgs));
+} else if (mode === "compare") {
+  const runs = args.filter((arg) => arg !== "--partial");
+  if (runs.length !== 2) usage();
+  process.exit(compare(runs[0], runs[1], args.includes("--partial")) ? 0 : 1);
+} else {
+  usage();
+}
+
+function usage() {
+  console.error(
+    "Usage: node compare-runs.mjs run <name> -- <command...>\n" +
+      "       node compare-runs.mjs compare <before> <after> [--partial]"
+  );
+  process.exit(2);
+}
+
+function record(name, command, commandArgs) {
+  mkdirSync(dir, { recursive: true });
+  const log = openSync(join(dir, `${name}.log`), "w");
+  const start = performance.now();
+  const result = spawnSync(command, [...commandArgs, `--outputFile=${join(dir, `${name}.json`)}`], {
+    stdio: ["inherit", log, log],
+    shell: process.platform === "win32"
+  });
+  const seconds = ((performance.now() - start) / 1000).toFixed(1);
+  closeSync(log);
+  const code = result.status ?? 1;
+  writeFileSync(join(dir, `${name}.exit`), `${code}\n`);
+  writeFileSync(join(dir, `${name}.time`), `${seconds}\n`);
+  if (result.error) console.error(result.error.message);
+  console.log(`${name}: exit ${code}, ${seconds} s, log ${join(dir, `${name}.log`)}`);
+  return code;
+}
+
+function read(run) {
+  const file = (ext) => join(dir, `${run}.${ext}`);
+  const exit = existsSync(file("exit")) ? readFileSync(file("exit"), "utf8").trim() : "?";
+  const log = existsSync(file("log")) ? readFileSync(file("log"), "utf8") : "";
+  const errors = log.match(/Vitest caught \d+ unhandled errors?/g) ?? [];
+  if (!existsSync(file("json"))) {
+    console.log(`${run}: exit ${exit}, no JSON report. Read ${file("log")}.`);
+    return null;
+  }
+  const report = JSON.parse(readFileSync(file("json"), "utf8"));
+  const files = new Map();
+  const tests = new Map();
+  const suiteErrors = new Map();
+  let total = 0;
+  for (const result of report.testResults) {
+    files.set(result.name, result.status);
+    total += result.assertionResults.length;
+    if (result.status === "failed" && !result.assertionResults.some((t) => t.status === "failed")) {
+      // The first line is often a generic header, so key on the first two.
+      const lines = (result.message ?? "").split("\n").map((line) => line.trim());
+      const message = lines.filter(Boolean).slice(0, 2).join(" ") || `see ${file("log")}`;
+      suiteErrors.set(message, [...(suiteErrors.get(message) ?? []), result.name]);
+    }
+    for (const test of result.assertionResults) {
+      const key = `${result.name} > ${test.fullName}`;
+      const counts = tests.get(key) ?? { total: 0, failed: 0, skipped: 0 };
+      counts.total++;
+      if (test.status === "failed") counts.failed++;
+      if (["pending", "skipped", "todo", "disabled"].includes(test.status)) counts.skipped++;
+      tests.set(key, counts);
+    }
+  }
+  for (const [message, names] of suiteErrors) {
+    const others = names.length > 1 ? ` and ${names.length - 1} more files` : "";
+    console.log("SUITE", run, `${names[0]}${others}:`, message.slice(0, 300));
+  }
+  const clean = exit === "0" && report.success && errors.length === 0;
+  const notes = [...errors, ...(clean ? [] : ["(not clean)"])];
+  console.log(`${run}: exit ${exit}, ${report.testResults.length} files, ${total} tests`, ...notes);
+  return { files, tests, clean, errors: errors.length };
+}
+
+function compare(beforeName, afterName, partial) {
+  const before = read(beforeName);
+  const after = read(afterName);
+  if (!before || !after) return false;
+  const fileOf = (key) => key.slice(0, key.indexOf(" > "));
+  const inScope = (key) => !partial || after.files.has(fileOf(key));
+  const empty = { total: 0, failed: 0, skipped: 0 };
+  let differences = 0;
+  for (const name of after.files.keys()) {
+    if (!before.files.has(name)) console.log("NEW FILE", name);
+  }
+  // A file that ran no tests gets one line instead of one per missing test.
+  const ranTests = new Set([...after.tests.keys()].map(fileOf));
+  const emptyFiles = new Map();
+  for (const [key, counts] of before.tests) {
+    const file = fileOf(key);
+    if (inScope(key) && !ranTests.has(file)) {
+      emptyFiles.set(file, (emptyFiles.get(file) ?? 0) + counts.total);
+    }
+  }
+  for (const [file, count] of [...emptyFiles].slice(0, 10)) {
+    console.log("MISSING", count, "tests ->", 0, file);
+  }
+  if (emptyFiles.size > 10) console.log("MISSING: and", emptyFiles.size - 10, "more files");
+  differences += emptyFiles.size;
+  for (const key of new Set([...before.tests.keys(), ...after.tests.keys()])) {
+    if (!inScope(key) || emptyFiles.has(fileOf(key))) continue;
+    const old = before.tests.get(key) ?? empty;
+    const now = after.tests.get(key) ?? empty;
+    const report = (label, from, to) => {
+      console.log(label, from, "->", to, key);
+      differences++;
+    };
+    if (now.failed > old.failed) report("FAIL", old.failed, now.failed);
+    if (now.skipped > old.skipped) report("SKIP", old.skipped, now.skipped);
+    if (now.total < old.total) report("MISSING", old.total, now.total);
+  }
+  if (after.errors > before.errors) {
+    console.log("UNHANDLED", before.errors, "->", after.errors, "unhandled errors");
+    differences++;
+  }
+  // A baseline with known failures can't be clean; then a matching run passes.
+  const ok = differences === 0 && (after.clean || !before.clean);
+  console.log(ok ? "No new failures, skips or missing tests." : "Check both logs before going on.");
+  return ok;
+}

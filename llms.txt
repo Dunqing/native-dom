@@ -6,9 +6,9 @@ Vitest 5 and Jest 30 only, on Node ^22.12.0 || ^24.0.0 || >=26.0.0. Compare new 
 
 ## Docs
 
-- [Setup and migration for coding agents](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md): installation, a smoke test, checking failures, skips and missing tests, reporting gaps, comparing Vitest worker pools
+- [Setup and migration for coding agents](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md): installation, a smoke test, a six-step migration flow with a script that compares the baseline and native-dom runs, classifying failures against Chromium, reporting gaps, an optional worker-pool comparison
 - [Getting started](https://github.com/Dunqing/native-dom/blob/main/docs/getting-started.md): install, the Vitest and Jest environments, browser mode, layout, realm mode
-- [Migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md): five steps, then each difference from jsdom, happy-dom and Vitest browser mode with its fix, notes per library, errors for unsupported APIs
+- [Migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md): a table that classifies failure messages, then each difference from jsdom, happy-dom and Vitest browser mode with its fix, notes per library, errors for unsupported APIs
 - [Options and environment variables](https://github.com/Dunqing/native-dom/blob/main/docs/options.md): every option of the environments, `nativeDom()`, `register()` and `new Window()`
 - [Compatibility](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md): what native-dom matches, web-platform-tests results, deliberate differences from Chromium, known gaps
 - [README](https://github.com/Dunqing/native-dom/blob/main/README.md): install, quick starts, headline results, what isn't supported
