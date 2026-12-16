@@ -14,6 +14,7 @@ import {
 } from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
 import { controlSelectedText, isTextControl } from "./editing/editing.js";
+import { queueTextControlSelectionChange } from "./html-interaction.js";
 import { selectionText } from "./editing/selection-text.js";
 import type { Document, DocumentFragment, Element, HTMLInputElement, Node } from "./index.js";
 import { hostSetTimeout } from "./window/host-timers.js";
@@ -48,20 +49,12 @@ let rangeWillMove: (
   node: Node,
   offset: number
 ) => void;
-let moveIntoTextControl: (selection: Selection, control: HTMLInputElement) => void;
+let moveIntoTextControl: (
+  selection: Selection,
+  control: HTMLInputElement,
+  keepHeld: boolean
+) => void;
 let heldTextControl: (selection: Selection) => HTMLInputElement | null;
-let releaseTextControl: (selection: Selection) => void;
-
-/**
- * The focused element is being removed: if the selection is in that text control, it ends
- * there, so putting the control back doesn't bring the control's selection back.
- */
-export function releaseSelectionFromTextControl(control: Element): void {
-  const selection = control.ownerDocument?.getSelection();
-  if (selection && heldTextControl(selection) === control) {
-    releaseTextControl(selection);
-  }
-}
 
 /** The text control `selection` is in (see Selection's #textControl), or null. */
 export function selectionTextControl(selection: Selection): HTMLInputElement | null {
@@ -73,13 +66,13 @@ export function selectionTextControl(selection: Selection): HTMLInputElement | n
  * there when the control takes focus, on a press into it, and when script sets the focused
  * control's selection).
  */
-export function moveSelectionIntoTextControl(control: Element): void {
+export function moveSelectionIntoTextControl(control: Element, keepHeld = false): void {
   if (!isTextControl(control)) {
     return;
   }
   const selection = control.ownerDocument?.getSelection();
   if (selection) {
-    moveIntoTextControl(selection, control);
+    moveIntoTextControl(selection, control, keepHeld);
   }
 }
 
@@ -117,6 +110,12 @@ export class Selection {
   // the document's tree, with the control's selected text and the type that text gives.
   // Cleared when the selection moves.
   #textControl: HTMLInputElement | null = null;
+  // A collapsed live range just after the control (or its shadow host). DOM mutations move it
+  // with the node's right edge: it stays one past the node's index while the node stays,
+  // also when nodes go in before it, and falls behind once the node is removed, also when
+  // the node is put back. Chromium 158 keeps the selection in a control that nodes are
+  // inserted before, and ends it when the control is removed (t791 S-1, S-2).
+  #textControlEnd: Range | null = null;
   // Set while the selection moves into a text control: Chromium fires that move's
   // selectionchange at the control only.
   #movingIntoControl = false;
@@ -408,31 +407,57 @@ export class Selection {
 
   // Moves the selection into a text control: a caret before the control, or before the
   // shadow host that holds it, as in Chromium.
-  #moveIntoTextControl(control: HTMLInputElement): void {
+  // Chromium fires that move's selectionchange at the control (at the document for one in a
+  // shadow tree), and none when the selection is already in the control. With `keepHeld`
+  // (focus), a selection already in the control stays as it is: Chromium keeps its range.
+  #moveIntoTextControl(control: HTMLInputElement, keepHeld: boolean): void {
     const node = documentTreeNode(control);
     const parent = node.parentNode;
     if (!parent || !belongsToDocument(parent, this.#ownerDocument)) {
       return;
     }
+    const held = this.#heldTextControl() === control;
+    if (held && keepHeld) {
+      return;
+    }
+    const index = nodeIndex(node);
     this.#movingIntoControl = true;
     try {
-      this.#collapseAt(parent, nodeIndex(node));
+      this.#collapseAt(parent, index);
     } finally {
       this.#movingIntoControl = false;
     }
     this.#textControl = control;
+    const end = this.#textControlEnd ?? new Range(this.#ownerDocument);
+    setRangeBoundaries(end, parent, index + 1, parent, index + 1);
+    this.#textControlEnd = end;
+    if (!held) {
+      queueTextControlSelectionChange(control);
+    }
   }
 
-  // The text control the selection is in, unless the control has left the place before it
-  // where the selection's caret is (removed or moved).
+  // The text control the selection is in, while the control stays where it was (see
+  // #textControlEnd). Nodes inserted before the control leave the caret where it is, as
+  // Chromium's range does once script has read it.
   #heldTextControl(): HTMLInputElement | null {
     const control = this.#textControl;
-    if (!control || !this.#range?.collapsed || !control.isConnected) {
+    const end = this.#textControlEnd;
+    const range = this.#range;
+    if (!control || !end || !range?.collapsed || !control.isConnected) {
       return null;
     }
     const node = documentTreeNode(control);
-    const [container, offset] = readRangeBoundaries(this.#range);
-    return node.parentNode === container && nodeIndex(node) === offset ? control : null;
+    const [endContainer, endOffset] = readRangeBoundaries(end);
+    if (node.parentNode !== endContainer || endContainer.childNodes[endOffset - 1] !== node) {
+      this.#releaseTextControl();
+      return null;
+    }
+    return control;
+  }
+
+  #releaseTextControl(): void {
+    this.#textControl = null;
+    this.#textControlEnd = null;
   }
 
   // Moves the focus, or the caret, by a granularity, as Chromium does; see
@@ -614,7 +639,7 @@ export class Selection {
     if (range !== this.#range) {
       return;
     }
-    this.#textControl = null;
+    this.#releaseTextControl();
     if (!belongsToDocument(node, this.#ownerDocument)) {
       this.#associateRange(null);
       return;
@@ -666,11 +691,9 @@ export class Selection {
   static {
     rangeWillMove = (selection, range, isStart, node, offset) =>
       selection.#rangeWillMove(range, isStart, node, offset);
-    moveIntoTextControl = (selection, control) => selection.#moveIntoTextControl(control);
+    moveIntoTextControl = (selection, control, keepHeld) =>
+      selection.#moveIntoTextControl(control, keepHeld);
     heldTextControl = (selection) => selection.#heldTextControl();
-    releaseTextControl = (selection) => {
-      selection.#textControl = null;
-    };
   }
 
   #associateRange(
@@ -682,7 +705,7 @@ export class Selection {
     const oldDirection = this.#direction;
     const hadComposed = this.#composedStart !== null;
     const linePoints = this.#lineX === null ? null : this.#anchorAndFocus();
-    this.#textControl = null;
+    this.#releaseTextControl();
     this.#range = range;
     this.#direction = range ? direction : SELECTION_DIRECTION_DIRECTIONLESS;
     if (!range) {

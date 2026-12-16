@@ -18,11 +18,7 @@ import {
   Text,
   type Document
 } from "./index.js";
-import {
-  moveSelectionIntoTextControl,
-  queueDocumentSelectionChange,
-  releaseSelectionFromTextControl
-} from "./range.js";
+import { moveSelectionIntoTextControl, queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
 import {
   computedStyleFor,
@@ -336,7 +332,7 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   // Chromium restores a focused text control's selection after the focus events, moving the
   // page's selection into the control.
   if (document._activeElementRaw() === element) {
-    moveSelectionIntoTextControl(element);
+    moveSelectionIntoTextControl(element, true);
   }
   updateStyleAfterFocus(document);
 }
@@ -560,7 +556,6 @@ export function blurRemovedFocus(node: Node): boolean {
   }
   // Tab goes on from where the focused element was.
   setSequentialFocusStartingPoint(documentActiveElement(node as Element), true);
-  releaseSelectionFromTextControl(focused);
   blurFocusedElement(focused, null, true);
   return true;
 }
@@ -651,7 +646,6 @@ export function blurRemovedFocusInChildren(parent: Node): void {
   // The child of `parent` the focused element is in; `parent`'s own shadow tree stays.
   for (let current: Node | null = focused; current;) {
     if (current.parentNode === parent) {
-      releaseSelectionFromTextControl(focused);
       blurFocusedElement(focused, null, true);
       return;
     }
@@ -1054,6 +1048,15 @@ export function noteSelectionChange(element: HTMLElement, before: string): void 
   if (selectionChangesHeld > 0 || !state || selectionKey(state) === before) {
     return;
   }
+  queueTextControlSelectionChange(element);
+}
+
+/**
+ * Queues `selectionchange` for a text control, as noteSelectionChange does for a changed
+ * selection. The page's selection moving into the control (range.ts) fires it too, as in
+ * Chromium 158.
+ */
+export function queueTextControlSelectionChange(element: HTMLElement): void {
   // Checked before the control's own pending event, which it may have
   // queued before it moved into the shadow tree.
   if (element.getRootNode() instanceof ShadowRoot) {

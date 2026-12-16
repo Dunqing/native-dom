@@ -271,6 +271,59 @@ it("reports the selection of the text control it is in, as Chromium does", async
 });
 
 // Each case selects the children of #c; the results are Chromium 158's (t790).
+// Chromium 158 (t791 S-1 to S-3): the selection stays in a control that nodes are inserted
+// before, and ends when the control is removed, even if it is put back. Moving the
+// selection into a control fires selectionchange at the control, unless it is already there.
+it("keeps the selection in a text control while the control stays, as Chromium does", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p id=p>x</p><input id=c value='hello world'><button id=b></button>";
+  const selection = window.getSelection()!;
+  const input = document.getElementById("c") as unknown as HTMLInputElement;
+  const events: string[] = [];
+  document.addEventListener(
+    "selectionchange",
+    (event) => events.push((event.target as Element).id || "document"),
+    true
+  );
+  const settle = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+  const read = () => [
+    selection.type,
+    selection.toString(),
+    selection.anchorNode!.nodeName,
+    selection.anchorOffset
+  ];
+  selection.selectAllChildren(document.getElementById("p")!);
+  await settle();
+  events.length = 0;
+  input.focus();
+  input.select();
+  await settle();
+  // Focus moved the selection: one event at the control, select() shares it.
+  const states: unknown[] = [[...events], read()];
+  input.before(document.createElement("span"));
+  states.push(read());
+  document.getElementById("b")!.focus();
+  await settle();
+  events.length = 0;
+  input.focus();
+  await settle();
+  // Already in the control: no event.
+  states.push([...events]);
+  document.getElementById("b")!.focus();
+  const next = input.nextSibling;
+  input.remove();
+  document.body.insertBefore(input, next);
+  states.push(read());
+  expect(states).toEqual([
+    ["c"],
+    ["Range", "hello world", "BODY", 1],
+    ["Range", "hello world", "BODY", 1],
+    [],
+    ["Caret", "", "BODY", 1]
+  ]);
+});
+
 it("serializes the selection as rendered text, as Chromium does", () => {
   const cases: [string, string][] = [
     ['<p>intro</p><p style="display:none">a1</p><p>b</p>', "intro\n\nb"],
