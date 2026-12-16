@@ -9,7 +9,8 @@ import {
   type MediaQueryListEvent,
   Window
 } from "../index.js";
-import { HAPPY_DOM_API } from "../internal-symbols.js";
+import { EMULATE_DEVICE_SYMBOL, HAPPY_DOM_API } from "../internal-symbols.js";
+import { resetWindow } from "../window-reset.js";
 import { EventTarget, eventListenersFor } from "../events/event.js";
 import { typeTableGet } from "../type-table.js";
 
@@ -419,5 +420,19 @@ it("stops watching resize when a signal aborts a listener whose Proxy was collec
   expect(proxyRef.deref()).toBeUndefined();
   controller.abort();
   expect(resizeCount()).toBe(before);
+  window.close();
+});
+
+it("fires change on observed lists when a reset clears browser mode's emulation", () => {
+  // A reused realm's next file starts without the emulation, as after the viewport reset.
+  const window = new Window();
+  const list = window.matchMedia("(prefers-color-scheme: dark)");
+  const changes: boolean[] = [];
+  list.addEventListener("change", (event) => changes.push((event as MediaQueryListEvent).matches));
+  window[EMULATE_DEVICE_SYMBOL]({ prefersColorScheme: "dark" });
+  expect(list.matches).toBe(true);
+  resetWindow(window);
+  expect(changes).toEqual([true, false]);
+  expect(list.matches).toBe(false);
   window.close();
 });
