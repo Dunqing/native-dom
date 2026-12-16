@@ -1,0 +1,30 @@
+{
+  "id": "t823",
+  "attempt": 1,
+  "status": "landed",
+  "reviewed": ["93abc14 (t822 part 1, results/t822-a1.json)", "cccdd76 (t822 part 2, results/t822-a2.json)"],
+  "t822_landed_shas": ["93abc14c7cadeb65481f9bec08c3b5cb71bbb11d", "cccdd76d21f4329c9b2d996bbe56e0e0a388015d"],
+  "sha": null,
+  "wip_branch": "wip/perf-2-t823 (b19efe2: reproduction harness under wip/t823/, not for main)",
+  "measured_at": "native-dom main cccdd76, built dist of @native-dom/vitest and vitest-environment-native-dom, Vitest 5.1.2, Node 22.23.5, Linux x64",
+  "verdict": "No must-fix findings in t822. Nothing landed on main: no clear-cause fix was needed in t822's files.",
+  "reproduced": [
+    "CLI runs of one fixture (held process listener -> LEFTOVER; 3 x 80 MB held realms -> LEAK under the cccdd76 heap rule; a happy-dom docblock file -> ENVIRONMENT; an environment:node project with a native-dom docblock file -> DOCBLOCK), maxWorkers 1.",
+    "Default warns: nativeDom() realmPool (ENVIRONMENT, LEAK, LEFTOVER), vmForks and vmThreads (LEAK, LEFTOVER), nativeDomBrowser() realmPool and vmForks (LEAK, LEFTOVER), DOCBLOCK under nativeDom() with environment node.",
+    "suppressRealmWarnings: true prints none of the four on: nativeDom() + default realmPool, nativeDom() + hand-set realmPool(), nativeDom() + vmForks, nativeDom() + vmThreads, nativeDomBrowser() + default realmPool, + hand-set realmPool(), + vmForks; realmPool({ suppressRealmWarnings: true }) without a plugin; DOCBLOCK case. Only NATIVE_DOM_REALM_ISOLATE (isolate:false with a hand-set realmPool, kept on by design) remained.",
+    "NODE_OPTIONS=--disable-warning=<code> removes exactly that code: LEAK (realmPool), LEFTOVER (vmForks, child processes), ENVIRONMENT (realmPool), DOCBLOCK.",
+    "Environment: no environment -> native-dom + realmPool; explicit happy-dom wins (forks); --environment happy-dom on the CLI wins; a @vitest-environment node docblock wins (forks); an inline project naming happy-dom leaves the root unset, so a sibling extending project gets node; an extending inline project with no environment gets native-dom + realmPool.",
+    "nativeDomBrowser(): sets its own environment over an explicit happy-dom and over a node docblock (documented: browser mode ignores docblocks); same option and same suppression paths; its JSDoc lists 3 codes because DOCBLOCK is nativeDom()-only, which matches options.md."
+  ],
+  "docs": "README quick start (table, unit/browser/worker pool/without plugin), getting-started, options, diagnostics, packages/vitest README and public-api.md match the code above. public-api.md records both decisions with reasons (user's choice of name after suppressExportGetterWarnings; one setup path, plugin picks realmPool from the environment). No stale NODE_OPTIONS-first or plugin+environment instruction: docs/agents.md keeps an explicit environment with the plugin on purpose (its compatibility runs set the environment first, then add the plugin), which stays correct since an explicit environment wins. docs:links and fmt pass.",
+  "gate": "Full AGENTS.md gate on main cccdd76: cargo fmt --check, pnpm -w check, docs:links, fmt, typecheck, test, build, pack:js:check, test:consumer all passed (about 8 min).",
+  "code_review": "/code-review medium on 93abc14^..cccdd76: 2 findings. (1) known gap already in t822-a1 known_gaps and docs/options.md: under vmThreads/vmForks a worker whose first files carry @vitest-environment-options docblocks warns for them. (2) outside t822: packages/vitest/src/node/realm.ts:265 (b9f0098, fd8b9a8) calls Object.hasOwn(ns, 'default'/'__esModule') on a module namespace; on a namespace still evaluating in a require cycle that reads the binding and throws a ReferenceError (TDZ). Fix to make: use `\"default\" in exports` / `\"__esModule\" in exports` ([[HasProperty]] doesn't read the binding). Low impact: Node itself throws ERR_REQUIRE_CYCLE_MODULE for that cycle.",
+  "fixes_to_make": ["realm.ts:265 hasOwn -> `in` on the require(esm) namespace (owner of b9f0098/fd8b9a8)."],
+  "upstream": "None.",
+  "gotchas": [
+    "vmThreads rejects execArgv --expose-gc (ERR_WORKER_INVALID_EXEC_ARGV); pass it via NODE_OPTIONS for vmThreads fixtures.",
+    "nativeDom() keeps Vitest's forks when isolate:false is set and no pool, so a realmPool fixture with isolate:false must set the pool itself.",
+    "A CLI fixture under packages/vitest/test needs vitest-environment-native-dom built (pnpm --filter vitest-environment-native-dom build) and linked into its node_modules to resolve environment \"native-dom\".",
+    "vp isn't on PATH in a fresh container until setup-repo runs."
+  ]
+}
