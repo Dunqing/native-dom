@@ -1125,3 +1125,4 @@ Follow-up, the user's answer, quoted: "Yes, hand the fix to the monitor session"
 queue_order: reviews first (t746, t757, t755, t754, then t775, t776, reviews t784-t789), then t731, t764, t765, t781, t782, t783, t778, t780, t779, then t766, t767, t768, t762, t760.
 
 - 2026-12-16 (r19 pass): t777 landed on monitor main as ed39448; t784 cancelled (monitor reviewed and tested its own fix). t757 F1 (must-fix) queued as t790 (+ review t791); t760 depends_on t790. F2 appended to t775's brief as a lead. F3 and N1 not queued (returned to the coordinator).
+Decision (2026-12-16 ~13:10 UTC): asked "Should I fold F3 and N1 into t790?"; the user's answer, quoted: "Yes". F3 and N1 (results/t757-a1.json) appended to t790's brief; t790 depends_on t775 (same cdp.test.ts; t790 hadn't started).
