@@ -1,0 +1,549 @@
+{
+ "group": "C_forms (html/semantics/forms)",
+ "files_reviewed": 290,
+ "classification_counts": {
+  "correct_label": 604,
+  "native_dom_bug": 23,
+  "chromium_match": 299,
+  "harness_or_test_limitation": 224,
+  "stale": 32
+ },
+ "new_realGaps": [
+  {
+   "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
+   "subtest": "Submit input element directionality to FormData, if dirname applies.",
+   "reason": "Constructing the entry list adds no dirname entries: new FormData(form) has no \"<dirname>\" = \"ltr\" entry for inputs and textareas with a dirname attribute. Chromium passes.",
+   "evidence": "assert_equals(data.get(type + \".dir\"), \"ltr\") on `new FormData(form, submitter)` built synchronously in the same document; got null. No iframe involved (only the two async_tests that read the iframe need navigation). forms.ts formDataEntriesFor() never pushes a dirname entry."
+  },
+  {
+   "file": "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
+   "subtest": "Submit textarea element directionality to FormData.",
+   "reason": "Constructing the entry list adds no dirname entries: new FormData(form) has no \"textarea.dir\" = \"ltr\" entry for a textarea with dirname. Chromium passes.",
+   "evidence": "assert_equals(data.get(\"textarea.dir\"), \"ltr\") on a FormData built in the same document; got null. Reproduced locally: new FormData(<form><input name=a dirname=a.dir>...) yields only [a,x],[t,y]."
+  },
+  {
+   "file": "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html",
+   "reason": "The form's named getter misses an img the parser associated with a form that isn't its ancestor (<table><form><tr><td><img name=pic>): form.pic is undefined. Chromium passes.",
+   "evidence": "assert_equals(form.pic, img, 'the img is associated with the form by the parser') fails before any removal; got undefined. The source rule matched only a passive <object id=remove-object> element. Same cause as the form-named-items-non-descendant.html realGaps entry."
+  },
+  {
+   "file": "html/semantics/forms/the-form-element/form-elements-filter.html",
+   "reason": "A control in a shadow tree with form=\"form2\" resolves the ID against the document, so input.form is the document's <form id=form2>; the HTML Standard looks the ID up in the control's own tree and finds none. Chromium passes.",
+   "evidence": "assert_equals(input2.form, null) for an input appended to a shadow root with form=\"form2\"; got the document's form2. Reproduced locally ([elements.length, input1.form, input2.form] = [0, null, \"form2\"]). The source rule matched passive <object> elements only. html-element.ts form getter calls document.getElementById(formId)."
+  },
+  {
+   "file": "html/semantics/forms/the-form-element/form-nameditem.html",
+   "reason": "Form named properties are own accessor properties added only for names the form does not already have: Object.getOwnPropertyDescriptor(form, name).value is undefined, a control named addEventListener does not override the method, and renamed or removed controls are not kept in a past names map. Chromium passes 4 of the 6 failing subtests (it fails the two expando ones too).",
+   "evidence": "No iframe: the source rule matched a passive <object name=l28>. Failing asserts: desc.value == button (undefined), form.addEventListener == form.children[0] (got the function), form['twiddled-name1'] == i1 (undefined), plus the two expando subtests Chromium fails as well. forms.ts formNamedPropertyDescriptor() returns {get}, and syncFormNamedProperties() skips names already `in form`."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/select-option-display-inherit.tentative.html",
+   "reason": "An <option style=\"display: inherit\"> inside a <select> computes display to inline-block (inherited from the select); Chromium computes contents. Chromium passes.",
+   "evidence": "assert_equals(getComputedStyle(option).display, 'contents'); got 'inline-block'. Pure computed style; the needs-layout rule matched the third subtest's getBoundingClientRect, which passes."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/selected-index.html",
+   "reason": "Removing an option from a select with no selected option does not ask for a reset, so selectedIndex stays -1 instead of selecting the first remaining option. Chromium passes.",
+   "evidence": "select.value='foobar' (no match, selectedIndex -1), then options[0].remove(); assert_equals(selectedIndex, 0) got -1. Reproduced locally ([-1,-1,-1,false,\"\"]). No geometry: the needs-layout rule matched another subtest's text."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Setting HTMLOptionElement.selected updates the <selectedcontent>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Setting the option selected attribute updates the <selectedcontent>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "form.reset() updates <selectedcontent> when an option has the selected attribute.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Setting HTMLOptionElement.selected = false updates the <selectedcontent>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Setting option.selected = false in a listbox clears the <selectedcontent>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "When there are multiple <selectedcontent> elements, both of them should be kept up to date.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "<seletedcontent> behavior in disconnected <select>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Setting HTMLOptionElement.selected does not cause a redundant async selectedcontent update.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html",
+   "subtest": "Removing an unselected option when another option became enabled updates <selectedcontent>.",
+   "reason": "<selectedcontent> is only filled by the parser: changing the selected option (option.selected, the selected attribute, select.value, form.reset(), option removal) never updates it. Chromium passes.",
+   "evidence": "This subtest calls no test_driver function (only the first subtest uses test_driver.bless/click); it fails on a synchronous innerHTML comparison after a DOM selectedness change. The runtime has no selectedcontent update code (only native-core/src/parser/sink.rs clones at parse time)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select-listbox/customizable-select-listbox-keyboard-behavior.optional.html",
+   "subtest": "Base appearance listbox selects should not be focusable.",
+   "reason": "Needs appearance: base-select, which Stylo's Servo build does not have: a base-select <select multiple> and <select size=4> stay focusable. Chromium passes.",
+   "evidence": "select.focus(); assert_not_equals(document.activeElement, select); no test_driver call in this subtest."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html",
+   "subtest": "Options and optgroups have no box while the picker is closed",
+   "reason": "Needs appearance: base-select, which Stylo's Servo build does not have: getComputedStyle(select).appearance is auto. Chromium passes.",
+   "evidence": "First assert is the base-select precondition; the rest (no client rects while closed) holds without layout. No test_driver call; the other subtests in the file open the picker through test_driver.bless and need layout, and keep their label."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "html/semantics/forms/constraints/input-maxlength-emoji.html",
+   "old": "1 of 1 subtests fail; first: document.execCommand is not a function",
+   "new": "1 of 1 subtests fail: typing past maxlength cuts the last emoji in half and leaves a lone high surrogate (U+D83D); Chromium drops the whole code point. Chromium passes.",
+   "why": "Old reason names execCommand, which now exists; the current failure is the truncation result."
+  },
+  {
+   "file": "html/semantics/forms/form-control-infrastructure/form-named-items-non-descendant.html",
+   "old": "4 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"pic\"></img> but got (undefined) undefined",
+   "new": "4 of 4 subtests fail; first: assert_array_equals: expected property 1 to be undefined but got Element node <input name=\"field\"></input> (expected array [undefined, undefined] got [undefined…",
+   "why": "Same count, different first message."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
+   "old": "1 of 6 subtests fail; first: assert_throws_js: Wrong type of submitter function \"() => { new SubmitEvent('foo', { submitter: 'bar' }) }\" did not throw",
+   "new": "2 of 7 subtests fail: new SubmitEvent('foo', {submitter: 'bar'}) does not throw, and a button with form=\"form\" inside a shadow root never submits because the form attribute is resolved against the document (times out). Chromium passes.",
+   "why": "Counts changed (1 of 6 -> 2 of 7); the new timeout is the shadow-tree form-attribute bug."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-0/constructing-form-data-set.html",
+   "old": "Form named-property access: form.submit does not return the control named 'submit' (it still returns the method); Chromium returns the control.",
+   "new": "3 of 13 subtests fail: new FormData(form) leaves a hidden _charset_ control empty instead of \"UTF-8\"; form.submit returns the method, not the control named submit (form2.submit.click is not a function); the _charset_ submission subtest reads an iframe (navigation). Chromium passes.",
+   "why": "Reason named one of three causes; the first failure is now the _charset_ value."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-0/multipart-formdata.window.js",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 62 named subtests time out. These are navigation failures the source rule cannot see because the iframe lives in enctypes-helper.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-0/text-plain.window.js",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 62 named subtests time out. These are navigation failures the source rule cannot see because the iframe lives in enctypes-helper.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-0/urlencoded2.window.js",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 62 named subtests time out. These are navigation failures the source rule cannot see because the iframe lives in enctypes-helper.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-target/form-target-request-header.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "1 of 1 subtests time out: submits to target=_blank and waits for the new window; the runner opens no browsing context (navigation). Chromium passes.",
+   "why": "Message is now 'Test timed out', not 'runner timeout'; the cause is navigation."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-target/rel-base-target.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 7 of 7 time out. Navigation, hidden from the source rule because window opening happens in reltester.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-target/rel-button-target.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 7 of 7 time out. Navigation, hidden from the source rule because window opening happens in reltester.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-target/rel-form-target.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 7 of 7 time out. Navigation, hidden from the source rule because window opening happens in reltester.js."
+  },
+  {
+   "file": "html/semantics/forms/form-submission-target/rel-input-target.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "7 of 7 subtests time out: each submits to a _blank target and waits for a BroadcastChannel message from the opened page (resources/reltester.js); the runner opens no browsing context (navigation). Chromium passes.",
+   "why": "Old reason says 1 of 1 / runner timeout; now 7 of 7 time out. Navigation, hidden from the source rule because window opening happens in reltester.js."
+  },
+  {
+   "file": "html/semantics/forms/the-button-element/button-events.html",
+   "old": "2 of 9 subtests fail; first: assert_true: The isTrusted attribute of the submit event should be true. expected true got undefined",
+   "new": "1 of 9 subtests fail; first: assert_true: The isTrusted attribute of the submit event should be true. expected true got false Chromium passes.",
+   "why": "Count dropped from 2 to 1; message now says 'got false' (isTrusted is defined but false for the submit event from a click())."
+  },
+  {
+   "file": "html/semantics/forms/the-button-element/button-type.html",
+   "old": "3 of 5 subtests fail; first: assert_equals: expected \"reset\" but got \"submit\"",
+   "new": "2 of 5 subtests fail: a button in the auto state with command/commandfor, or inside a <select>, reports type \"submit\" instead of \"button\". Chromium passes the commandfor subtest and fails the <select> one.",
+   "why": "Count 3 -> 2 and first message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-button-element/controls-inside-link-activation.tentative.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: link navigated expected true but got false",
+   "new": "34 of 49 subtests fail; first: assert_equals: link navigated expected true but got false (activating a link with href=#nav does not change location.hash synchronously). Chromium passes.",
+   "why": "Old reason says 1 of 1; the file now reports 49 subtests and 34 fail."
+  },
+  {
+   "file": "html/semantics/forms/the-form-element/form-autocomplete.html",
+   "old": "67 of 67 subtests fail; first: assert_equals: expected \"on\" but got \"\"",
+   "new": "67 of 67 subtests fail; first: assert_equals: expected \"\" but got \"foobar\" (autocomplete is a plain reflection: no keyword canonicalization, and form.autocomplete reflects an invalid value). Chromium passes.",
+   "why": "Same count, different first message."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/color.html",
+   "old": "13 of 28 subtests fail; first: assert_equals: expected \"#ffffff\" but got \"#000000\"",
+   "new": "9 of 28 subtests fail: input type=color does not parse CSS colors (keywords, rgb(), hsl(), color()) and sanitizes them to #000000. Chromium passes 8 of them (it fails AccentColor too).",
+   "why": "Count 13 -> 9, first message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/color.window.js",
+   "old": "185 of 196 subtests fail; first: Colors do not match.\nActual:   #000000\nExpected: color(srgb 0 0 0).\nError: assert_array_approx_equals: Numeric parameters are approximately equal. lengths diffe",
+   "new": "177 of 196 subtests fail: input type=color does not parse CSS colors and has no alpha/colorspace support, so the value is #000000. Chromium fails 172 of these too (alpha/colorspace are not shipped); it passes the 5 limited-srgb without-alpha cases.",
+   "why": "Count 185 -> 177; most are a Chromium match."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/image-width-height.html",
+   "old": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0])",
+   "new": "31 of 32 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0]) Most subtests time out waiting for the image button's load event. Chromium passes.",
+   "why": "Old reason says 2 of 3; the file now runs 32 subtests and times out."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/input-type-change-value.html",
+   "old": "2 of 2 subtests fail; first: assert_equals: Invalid color should return a non-empty sanitized value expected \"#000000\" but got \"\"",
+   "new": "2 of 2 subtests fail: changing type to color sets the value dirty flag (value becomes \"#000000\" where the test expects \"\"). Chromium fails these too.",
+   "why": "First message changed, and Chromium fails both."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html",
+   "old": "4 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+   "new": "1 of 5 subtests fail outside testdriver: 'Focus the checked radio in the focused radio group.' depends on the first subtest appending a checked radio, which never happens because that subtest stops at testdriver's action_sequence(); it would also need testdriver itself. Not a native-dom bug.",
+   "why": "Count 4 -> 1 (the other 3 are now caught by the testdriver message rule); the remaining failure is a testdriver cascade. The entry must stay: the file's own source has no test_driver.* call (it is in resources/focus-utils.js), so without it the failure would be unexpected."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html",
+   "old": "3 of 3 subtests fail; first: assert_true: Option inside <optgroup disabled><div> should match :disabled expected true got false",
+   "new": "1 of 3 subtests fail; first: assert_equals: Selectedness setting algorithm should skip disabled wrapped option expected \"enabled\" but got \"disabled-wrapped\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/option-list.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: parentSelect.length expected 0 but got 7",
+   "new": "1 of 1 subtests fail; first: assert_equals: childSelect.length expected 3 but got 4 Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/picker-icon-animation.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: color expected \"rgb(100, 50, 150)\" but got \"rgb(0, 0, 0)\"",
+   "new": "1 of 1 subtests fail; first: assert_equals: color expected \"rgb(100, 50, 150)\" but got \"\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html",
+   "old": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgba(0, 0, 0, 0)\"",
+   "new": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/select-value-selectedOption.html",
+   "old": "6 of 11 subtests fail; first: assert_equals: If there is no matching option select should be cleared expected \"\" but got \"three\"",
+   "new": "3 of 11 subtests fail; first: assert_equals: Custom selected value part should be updated when value of select changes expected \"two\" but got \"one\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-attribute-change.html",
+   "old": "7 of 7 subtests fail; first: assert_equals: selectedcontent should be updated when reducing the display size to 1. expected \"A\" but got \"\"",
+   "new": "6 of 7 subtests fail; first: assert_equals: selectedcontent should be empty while no option is selected. expected \"\" but got \"A\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-movebefore.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: selectedcontent.innerHTML should match selected option at the start of the test. expected \"one\" but got \"\"",
+   "new": "1 of 1 subtests fail; first: assert_false: o1 should be deselected after moving another selected option in. expected false got true Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-subtree-mutations.html",
+   "old": "3 of 3 subtests fail; first: assert_equals: selectedcontent should match the selected option at the start of the test. expected \"one\" but got \"\"",
+   "new": "2 of 3 subtests fail; first: assert_equals: selectedcontent should be updated synchronously when selecting another option. expected \"two\" but got \"one\" Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js",
+   "old": "11 of 11 subtests fail; first: assert_equals: expected 1 but got 0",
+   "new": "3 of 11 subtests fail; first: assert_equals: expected Element node <option>1</option> but got Element node <option selected=\"\">2</option> Chromium passes.",
+   "why": "Count or first message no longer matches."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/select-base-appearance-computed-style.html",
+   "old": "10 of 11 subtests fail; first: assert_equals: background-color expected (string) \"rgba(0, 0, 0, 0)\" but got (undefined) undefined",
+   "new": "8 of 11 subtests fail: needs appearance: base-select, which Stylo's Servo build does not have, so no base-select UA styles apply. Chromium passes 6 of them (it fails the <select> and disabled <select> ones too).",
+   "why": "Count 10 -> 8, first message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-cloned-option-is-not-an-option.tentative.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: the nested option is cloned into the selectedcontent element expected 1 but got 0",
+   "new": "1 of 1 subtests fail: the option the parser clones into <selectedcontent> is counted in select.options. Chromium fails this too.",
+   "why": "Message changed; Chromium match."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-custom-element-reactions.html",
+   "old": "6 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [\"connected one clone\"] length 1, got [] length 0",
+   "new": "5 of 6 subtests fail: <selectedcontent> is never updated after parsing, so no clones are made and their custom element reactions never run. Chromium fails 3 of these too.",
+   "why": "Count 6 -> 5, first message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-mutations.html",
+   "old": "8 of 8 subtests fail; first: assert_equals: test1 expected \"<select>\\n <button>\\n <selectedcontent><span>span</span> three</selectedcontent>\\n </button>\\n <option><span>span</span…",
+   "new": "8 of 8 subtests fail: the parser's <selectedcontent> cloning produces different MutationObserver records and markup. Chromium fails 3 of these too.",
+   "why": "First message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-option-insertion.html",
+   "old": "9 of 10 subtests fail; first: assert_equals: selectedcontent should match the selected option at the start of the test. expected \"one\" but got \"\"",
+   "new": "8 of 10 subtests fail: <selectedcontent> is never updated after parsing when options are inserted. Chromium fails 6 of these too.",
+   "why": "Count 9 -> 8, first message changed."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-script-runs-once.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: selectedcontent should contain the selected option expected (string) \"two\" but got (undefined) undefined",
+   "new": "1 of 1 subtests fail: a script inside the selected option runs twice (once more from the clone in <selectedcontent>). Chromium fails this too.",
+   "why": "Message changed; Chromium match."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-runs-once.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: selectedcontent should contain the rest of the option expected (string) \"two\" but got (undefined) undefined",
+   "new": "1 of 1 subtests fail: a script inside the selected option runs twice (once more from the clone in <selectedcontent>). Chromium fails this too.",
+   "why": "Message changed; Chromium match."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html",
+   "old": "10 of 11 subtests fail; first: assert_equals: Removing the selected option should not update selectedcontent synchronously. expected \"one\" but got \"\"",
+   "new": "10 of 11 subtests fail: <selectedcontent> is never updated after parsing. Chromium fails 9 of these too.",
+   "why": "First message changed; mostly a Chromium match."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html",
+   "old": "Selector gap: ':filtered' / ':active-option' are not valid selectors. Chromium 158 rejects ':filtered' too (tentative feature).",
+   "new": "4 of 7 subtests fail: ':filtered' is not a valid selector (3, Chromium fails these too); the nested dropdown subtest fails at test_driver.click without layout (element click intercepted).",
+   "why": "Reason says Chromium 158; the one Chromium-passing failure is testdriver, not a selector gap."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "html/semantics/forms/customizable-combobox/customizable-combobox-beforefilter.tentative.html",
+   "detail": "1/1 failing subtest fails in Chromium too. Propose: '1 of 1 subtests fail: the datalist does not open when the input is focused (customizable combobox). Chromium fails this too.'"
+  },
+  {
+   "file": "html/semantics/forms/customizable-combobox/datalist-popover.tentative.html",
+   "detail": "1/1 Chromium FAIL. Propose: '1 of 1 subtests fail: focusing the input does not show the datalist as a popover. Chromium fails this too.'"
+  },
+  {
+   "file": "html/semantics/forms/customizable-combobox/customizable-combobox-filtered-pseudo.tentative.html",
+   "detail": "2/2 Chromium FAIL; reason already says so (drop the '158' version)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-keyboard-behavior.tentative.html",
+   "detail": "4/4 real-gap failures Chromium FAIL; reason already says so."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/filterable-select/select-beforefilter.tentative.html",
+   "detail": "1/1 Chromium FAIL. Propose: '1 of 1 subtests fail: ':filtered' is not a valid selector. Chromium fails this too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/checkbox-defaultIndeterminate.tentative.html",
+   "detail": "18/18 Chromium FAIL. Propose: '18 of 21 subtests fail: no defaultIndeterminate attribute or IDL property. Chromium fails these too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/color-attributes.window.js",
+   "detail": "2/2 Chromium FAIL. Propose: '2 of 2 subtests fail: no alpha or colorspace IDL attributes on input type=color. Chromium fails these too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/input-type-change-value.html",
+   "detail": "2/2 Chromium FAIL (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/input-type-checkbox-switch.window.js",
+   "detail": "4/4 Chromium FAIL. Propose: '4 of 4 subtests fail: no switch attribute on input type=checkbox. Chromium fails these too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/select-input-parsing.tentative.html",
+   "detail": "4/4 Chromium FAIL. Propose: '4 of 4 subtests fail: the parser drops <input> inside <select>. Chromium fails these too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-cloned-option-is-not-an-option.tentative.html",
+   "detail": "1/1 Chromium FAIL (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-removal-script-runs-once.html",
+   "detail": "1/1 Chromium FAIL (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-parser-script-runs-once.html",
+   "detail": "1/1 Chromium FAIL (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontentelement-attr.tentative.html",
+   "detail": "1/1 Chromium FAIL. Propose: '1 of 1 subtests fail: no selectedcontentelement attribute. Chromium fails this too.'"
+  },
+  {
+   "file": "html/semantics/forms/the-input-element/color.window.js",
+   "detail": "Partial: 172 of 177 failures are Chromium FAIL (alpha/colorspace); 5 limited-srgb without-alpha cases pass in Chromium."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html",
+   "detail": "Partial: 9 of 10 Chromium FAIL."
+  },
+  {
+   "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-option-insertion.html",
+   "detail": "Partial: 6 of 8 Chromium FAIL."
+  }
+ ],
+ "stale": [
+  "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html",
+  "html/semantics/forms/constraints/form-validation-validate.html",
+  "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html",
+  "html/semantics/forms/form-submission-0/historical.window.js",
+  "html/semantics/forms/form-submission-0/submit-event-shadow-host.html",
+  "html/semantics/forms/form-submission-0/submit-event.html",
+  "html/semantics/forms/resetting-a-form/reset-event.html",
+  "html/semantics/forms/resetting-a-form/reset-form-2.html",
+  "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
+  "html/semantics/forms/the-button-element/button-menu-historical.html",
+  "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html",
+  "html/semantics/forms/the-button-element/button-validation.html",
+  "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html",
+  "html/semantics/forms/the-form-element/form-elements-matches.html",
+  "html/semantics/forms/the-form-element/form-elements-sameobject.html",
+  "html/semantics/forms/the-form-element/form-indexed-element-shadow.html",
+  "html/semantics/forms/the-input-element/checkbox.html",
+  "html/semantics/forms/the-input-element/email-value-idn.html",
+  "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
+  "html/semantics/forms/the-input-element/maxlength.html",
+  "html/semantics/forms/the-input-element/minlength.html",
+  "html/semantics/forms/the-input-element/radio.html",
+  "html/semantics/forms/the-input-element/reset.html",
+  "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html",
+  "html/semantics/forms/the-option-element/option-selected.html",
+  "html/semantics/forms/the-output-element/output.html",
+  "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html",
+  "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html",
+  "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html",
+  "html/semantics/forms/the-select-element/option-selectedness-script-mutation.html",
+  "html/semantics/forms/the-textarea-element/textarea-maxlength.html",
+  "html/semantics/forms/the-textarea-element/textarea-minlength.html"
+ ],
+ "bugs": [
+  {
+   "title": "<selectedcontent> is only filled by the parser; selectedness changes never update it",
+   "files": [
+    "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html"
+   ],
+   "subtests": 9,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "No runtime implementation of 'update a select's selectedcontent'. Also behind most existing selectedcontent-* realGaps entries (attribute-change, subtree-mutations, movebefore, option-insertion, queued-update, nested*, insertion-removal, custom-element-reactions).",
+   "likely_file": "packages/runtime/src/select-options.ts (selectedness changes) plus a new selectedcontent module",
+   "fix_size": "L: clone the selected option's children on every selectedness change, with the spec's sync vs microtask timing and disabled nested selectedcontent"
+  },
+  {
+   "title": "Form named properties: no own data descriptors, no override of builtins, no past names map, no parser-associated img",
+   "files": [
+    "html/semantics/forms/the-form-element/form-nameditem.html",
+    "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html"
+   ],
+   "subtests": 6,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16) (4 of form-nameditem's 6; it fails the 2 expando subtests)",
+   "cause": "forms.ts installs own accessor properties lazily and only for names not already `in form`; the getter reads elements.namedItem(), which excludes img and keeps no past names.",
+   "likely_file": "packages/runtime/src/forms.ts (syncFormNamedProperties, formNamedPropertyDescriptor)",
+   "fix_size": "L: a [LegacyOverrideBuiltIns] named-properties object (Proxy or equivalent) with img support and a past names map"
+  },
+  {
+   "title": "Constructing the entry list omits dirname entries (and the hidden _charset_ value)",
+   "files": [
+    "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "formDataEntriesFor() never appends the '<dirname>' = element directionality entry for text-like inputs/textarea with a dirname attribute; the same function also leaves a hidden input named _charset_ empty instead of the encoding (constructing-form-data-set.html realGap).",
+   "likely_file": "packages/runtime/src/forms.ts (successfulFormEntries / formDataEntriesFor)",
+   "fix_size": "S: a few lines using the element's computed directionality; _charset_ is one more branch"
+  },
+  {
+   "title": "form attribute is resolved with document.getElementById instead of the control's tree",
+   "files": [
+    "html/semantics/forms/the-form-element/form-elements-filter.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "html-element.ts form getter: `document.getElementById(formId)`; the HTML Standard uses the first element with that ID in the control's tree (its shadow root). Also causes the SubmitEvent.window.js shadow-tree timeout and form-attribute-form-owner.html 'associates controls within a shadow root' (both already realGaps).",
+   "likely_file": "packages/runtime/src/html/html-element.ts (get form)",
+   "fix_size": "S: use the control's root node (ShadowRoot.getElementById) for the lookup"
+  },
+  {
+   "title": "Removing an option does not ask the select for a reset",
+   "files": [
+    "html/semantics/forms/the-select-element/selected-index.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "With no option selected, removing an option leaves selectedIndex at -1; the removing steps should run the selectedness setting algorithm and select the first enabled option. Related existing realGaps: select-ask-for-reset.html, inserted-or-removed.html.",
+   "likely_file": "packages/runtime/src/select-options.ts",
+   "fix_size": "S: run ask-for-reset in the option removal path"
+  },
+  {
+   "title": "option with display:inherit inside a select computes inline-block, Chromium computes contents",
+   "files": [
+    "html/semantics/forms/the-select-element/select-option-display-inherit.tentative.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The inherited display of an option in a select is not adjusted; Chromium's style adjuster maps it to contents.",
+   "likely_file": "packages/native-core/src/stylo/ua.css (option rules) or the Stylo style adjustment",
+   "fix_size": "S-M: a Chromium-labeled adjustment for option display; tentative test"
+  },
+  {
+   "title": "appearance: base-select unsupported (known)",
+   "files": [
+    "html/semantics/forms/the-select-element/customizable-select-listbox/customizable-select-listbox-keyboard-behavior.optional.html",
+    "html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Stylo's Servo build has no appearance property; already the reason of select-ask-for-reset-base-appearance.html. About 40 more testdriver-labeled subtests fail first on the same precondition but need testdriver afterwards.",
+   "likely_file": "packages/native-core/src/stylo",
+   "fix_size": "L: base-select appearance, ::picker(select) and its UA styles"
+  }
+ ],
+ "notes": [
+  "Runner bug (packages/bench/src/wpt/worker.ts): it runs every <script> with runInThisContext in one synchronous loop, then dispatches DOMContentLoaded and load synchronously when no image is pending. No microtask checkpoint runs after each script, so a promise_test body (a microtask) runs after load: checkable-active-onblur-with-click.html 'Wait for load' times out for that reason, not for testdriver. Reproduced: log order was [script2, load, load2, microtask after script, t1, timeout0]; a browser runs the microtask and t1 before script2.",
+  "Runner bug (packages/bench/src/wpt/run.ts referencedScripts): only absolute src=\"/...\" helper paths are added to the sparse checkout, so relative ones outside the manifest folders are missing: '../../../popovers/resources/popover-utils.js' gives 'missing script' for select-pseudo-open-size.html, switch-picker-appearance.html, switch-picker-appearance-timing.tentative.html (harness-limitation by the testdriver source rule) and select-inside-top-layer.html (realGap).",
+  "Message rule gap: testdriver.js's test_driver.click() rejects with 'element click intercepted error' when elementsFromPoint finds nothing (layout off). The harness message rule (testdriver|test_driver|action_sequence|send_keys) does not match it, so 3 such failures inside realGaps files (filterable-select-filtered-pseudo, filterable-select-keyboard-behavior, show-picker-user-gesture) count as real-gap. Adding 'element click intercepted' to that rule fixes it; 64 rule failures here carry this message.",
+  "Without automation, testdriver's default send_keys() waits for keydown events forever, so every 'Test timed out' in a harness-limitation file checked here (about 75 subtests) is a pending send_keys/click, not a hang in native-dom.",
+  "About 40 harness-limitation subtests in customizable-select*/ fail first on the 'appearance:base-select must be supported' precondition, before their test_driver calls. Their label is right (they need testdriver and usually layout), but supporting base-select alone will not flip them.",
+  "selectedcontent-restore.optional.html is labeled harness-limitation, but its two subtests need iframes and history.back() (navigation); the label is still a missing capability.",
+  "Chromium-FAIL rule failures with a misleading label: historical.html (needs-navigation; the failures are 'onsearch' in window/document/input, which Chromium also exposes) and selectedcontent-omits-scripts-frames-and-plugins.html (needs-navigation; the failures are selectedcontent cloning, Chromium fails too). Both could be realGaps entries saying 'Chromium fails these too'.",
+  "Minor: new FormData(null) does not throw TypeError (seen in form-data-set-usv.html; the subtest still needs an iframe).",
+  "radio-focus-navigation-checked.html: the remaining real-gap failure is a testdriver cascade (see reason_fixes); keep the entry because the file's own source has no test_driver.* call (it is in resources/focus-utils.js), so the source rule cannot catch it.",
+  "classification_counts: 1150 failing subtests (415 rule + 735 realGaps). chromium_match includes 52 Chromium-FAIL rule failures that were only counted. stale counts realGaps entries (32), not subtests."
+ ]
+}

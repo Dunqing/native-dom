@@ -1,0 +1,1143 @@
+{
+ "group": "F_css_ce (css/cssom, css/selectors, custom-elements)",
+ "files_reviewed": 331,
+ "classification_counts": {
+  "correct_label": 251,
+  "native_dom_bug": 538,
+  "chromium_match": 580,
+  "harness_or_test_limitation": 117,
+  "stale": 0,
+  "chromium_no_result": 762
+ },
+ "classification_notes": "Counts are failing subtests: rule_failures (289: 251 correct label, 18 bug, 9 Chromium FAIL, 11 harness incl. 9 with no Chromium result) plus realgap_failures (1959: 520 bug, 571 Chromium FAIL, 106 really layout/server/iframe, 762 with no Chromium result, mostly the quirks/XHTML iframe subtests of attribute-case/semantics.html and syntax.html). 'stale' counts entries, not subtests: 69 entries have no failures (listed in stale).",
+ "new_realGaps": [
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable.html",
+   "subtest": "Adopting a shadow host will empty adoptedStyleSheets if adopting to a different document",
+   "reason": "Adopting a shadow host into another document keeps its shadow root's adoptedStyleSheets; Chromium empties them. Chromium passes.",
+   "evidence": "assert_equals(span.shadowRoot.adoptedStyleSheets.length, 0) got 1 after iframe.contentDocument.adoptNode(span). native-dom gives the iframe an about:blank contentDocument, so the adoption runs; the same happens with document.implementation.createHTMLDocument().adoptNode(host) (probe: length stays 1). Not navigation."
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable.html",
+   "subtest": "Adopting a shadow host's ancestor will empty adoptedStyleSheets if adopting to a different document",
+   "reason": "Adopting an ancestor of a shadow host into another document keeps the shadow root's adoptedStyleSheets; Chromium empties them. Chromium passes.",
+   "evidence": "assert_equals(div.shadowRoot.adoptedStyleSheets.length, 0) got 1; same cause as the previous subtest, reproducible with createHTMLDocument()."
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable.html",
+   "subtest": "Stylesheets constructed on the main Document cannot be used in iframes",
+   "reason": "Setting a document's adoptedStyleSheets to a sheet constructed in another document doesn't throw NotAllowedError; Chromium checks the constructor document. Chromium passes.",
+   "evidence": "assert_throws_dom('NotAllowedError', () => { iframe.contentDocument.adoptedStyleSheets = [redStyleSheet]; }) did not throw. Probe: createHTMLDocument('').adoptedStyleSheets = [sheet] doesn't throw either. The iframe document exists in native-dom, so this is the missing constructor-document check, not navigation."
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable.html",
+   "subtest": "Constructing a sheet with the default base URL uses the constructor document's base URL for CSS rules",
+   "reason": "A relative url() in a constructed sheet computes as written (url(\"example.png\")) instead of against the document's base URL (docs/design/stylo-servo-gaps.md). Chromium passes.",
+   "evidence": "assert_equals(styleFromRelative, styleFromFull): got url(\"example.png\"). No iframe in this subtest; computed url() values are never absolutized (probe: <style> and inline style give url(\"x.png\") too)."
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-template-adoption.html",
+   "reason": "Template contents share the main document (docs/design/custom-elements.md), so appending a host to template.content doesn't adopt it; Chromium moves it to the template's inert document. Chromium passes.",
+   "evidence": "assert_not_equals(host.ownerDocument, document, \"Should've been adopted\") fails right after template.content.appendChild(host); the iframe step at the end is never reached. Probe: template.content.ownerDocument === document."
+  },
+  {
+   "file": "css/selectors/user-action-pseudo-top-layer.html",
+   "subtest": "User action pseudo-classes on dialog (modal)",
+   "reason": "Focus inside a modal dialog still makes its ancestors outside the top layer match :focus-within; Chromium stops at the top layer element. Chromium passes.",
+   "evidence": "After button.focus() (no testdriver yet), assert_false(container.matches(':focus-within')) got true. selector_focus_within_matches in native-core/src/document.rs walks every parent. Same bug as the focus-within-toplayer-001.html realGaps entry. The later :hover step needs testdriver, so the subtest would still fail after a fix."
+  },
+  {
+   "file": "css/selectors/user-invalid.html",
+   "subtest": ":user-invalid selector properly interacts with submit & reset buttons",
+   "reason": ":user-invalid never matches, so clicking a submit button with invalid required controls doesn't make them :user-invalid (docs/design/stylo-servo-gaps.md); Chromium sets the user-validity flag on a submission attempt. Chromium passes.",
+   "evidence": "submitButton.click() is element.click(), not testdriver; then assert_true(requiredInput.matches(':user-invalid')) got false. Probe: same after requestSubmit()."
+  },
+  {
+   "file": "css/selectors/user-valid.html",
+   "subtest": ":user-valid selector properly interacts with submit & reset buttons",
+   "reason": ":user-valid and :user-invalid never match, so a submission attempt through a submit button's click() doesn't validate the controls (docs/design/stylo-servo-gaps.md). Chromium passes.",
+   "evidence": "Same flow as user-invalid.html: submitButton.click() then assert_true(... 'Submitted the form, input is validated') got false. No testdriver in this subtest."
+  },
+  {
+   "file": "custom-elements/registries/adoption.window.js",
+   "reason": "Adopting an element or shadow root with the global registry into a document whose registry is scoped (createHTMLDocument() + registry.initialize()) keeps a registry instead of null. Chromium passes.",
+   "evidence": "All 8 failures are the '(scoped registry target)' subtests: assert_equals(element.customElementRegistry, null) got [object CustomElementRegistry]. They use document.implementation.createHTMLDocument(), no iframe; the iframe subtests pass. Probe reproduces."
+  },
+  {
+   "file": "custom-elements/registries/Document-importNode-cross-document.window.js",
+   "reason": "importNode() into a document with a scoped registry gives the clone (and its shadow root) a registry instead of null when the source had the global registry. Chromium passes.",
+   "evidence": "Both failures are '(scoped registry target)' subtests using createHTMLDocument(): assert_equals(clone.customElementRegistry, null) got [object CustomElementRegistry]. Probe reproduces."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "css/cssom/CSSContainerRule.tentative.html",
+   "old": "2 of 2 subtests fail; first: assert_equals: containerName expected (string) \"name\" but got (undefined) undefined",
+   "new": "2 of 2 subtests fail; first: Failed to parse the rule '@container name (min-width: 100px) {}'.",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/CSSFontFeatureValuesRule.html",
+   "old": "7 of 8 subtests fail; first: Failed to parse the rule ' @font-feature-values test_family { @annotation { the_first: 6; } @styleset { yo: 7; del: 4; di: 10 9 4 5; } } '.",
+   "new": "7 of 8 subtests fail; first: Cannot read properties of undefined (reading 'size')",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/CSSKeyframesRule-indexed-getter.html",
+   "old": "3 of 6 subtests fail; first: assert_equals: expected (number) 2 but got (undefined) undefined",
+   "new": "2 of 6 subtests fail; first: Cannot read properties of undefined (reading 'keyText')",
+   "why": "count 3 of 6 is now 2 of 6; first message changed"
+  },
+  {
+   "file": "css/cssom/CSSKeyframesRule.html",
+   "old": "2 of 3 subtests fail; first: assert_equals: CSSKeyframesRule findRule function expected \"0% { top: 50px; }\" but got \"0% { top: 0px; }\"",
+   "new": "2 of 3 subtests fail; first: assert_equals: CSSKeyframesRule cssText attribute with CSS-wide keyword name expected \"@keyframes\\\"initial\\\"{}\" but got \"@keyframesinitial{}\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/CSSRule-type.html",
+   "old": "5 of 14 subtests fail; first: CSSNamespaceRule is not defined",
+   "new": "3 of 14 subtests fail; first: CSSPageRule is not defined",
+   "why": "count 5 of 14 is now 3 of 14; first message changed"
+  },
+  {
+   "file": "css/cssom/CSSStyleRule-set-selectorText.html",
+   "old": "2 of 82 subtests fail; first: assert_equals: expected \".style0\" but got \"\"",
+   "new": "2 of 82 subtests fail; first: assert_equals: expected \"::first-line\" but got \".style0\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/CSSStyleRule.html",
+   "old": "9 of 10 subtests fail; first: assert_equals: expected (number) 1 but got (undefined) undefined",
+   "new": "8 of 10 subtests fail; first: assert_idl_attribute: property \"type\" found on object expected in prototype chain",
+   "why": "count 9 of 10 is now 8 of 10; first message changed"
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable-baseURL.html",
+   "old": "new CSSStyleSheet({baseURL}) with an invalid base URL does not throw NotAllowedError; Chromium 158 fails it too.",
+   "new": "Relative url() values compute as written (docs/design/stylo-servo-gaps.md), so the two baseURL subtests fail, and an invalid baseURL doesn't throw NotAllowedError. Chromium 159 fails all three too.",
+   "why": "Reason named only the invalid-URL subtest; 3 fail and Chromium fails all three."
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
+   "old": "1 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "1 of 4 subtests fail; first: promise_test: Unhandled rejection with value: object \"[object Event]\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "3 of 3 subtests fail; first: Test timed out",
+   "why": "count 1 of 1 is now 3 of 3; first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-002.html",
+   "old": "1 of 1 subtests fail; first: assert_true: expected true got undefined",
+   "new": "1 of 1 subtests fail; first: Test timed out",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-003.html",
+   "old": "1 of 1 subtests fail; first: assert_true: expected true got undefined",
+   "new": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-004.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-005.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "1 of 1 subtests fail; first: Test timed out",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-007.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgba(0, 0, 0, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-load-event-002.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests fail; first: Test timed out",
+   "why": "count 1 of 1 is now 2 of 2; first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-load-event.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: Should expose the sheet to the OM before running script expected 1 but got 0",
+   "new": "1 of 1 subtests fail; first: assert_equals: Should expose both sheets to the OM before running second script expected 2 but got 1",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/MediaList-parsing.html",
+   "old": "7 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"SCREEN\"",
+   "new": "2 of 13 subtests fail; first: assert_equals: expected \"screen\" but got \"screen, screen\"",
+   "why": "count 7 of 13 is now 2 of 13; first message changed"
+  },
+  {
+   "file": "css/cssom/StyleSheet-properties.html",
+   "old": "18 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined",
+   "new": "13 of 35 subtests fail; first: Cannot read properties of null (reading 'type')",
+   "why": "count 18 of 35 is now 13 of 35; first message changed"
+  },
+  {
+   "file": "css/cssom/base-uri.html",
+   "old": "3 of 3 subtests fail; first: assert_true: url(something.png) expected true got false",
+   "new": "3 of 3 subtests fail; first: assert_true: url(\"something.png\") expected true got false",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/caretPositionFromPoint-audioVideo.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too.",
+   "new": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes.",
+   "why": "setHTMLUnsafe() exists now; both failures read 'document.caretPositionFromPoint is not a function'."
+  },
+  {
+   "file": "css/cssom/caretPositionFromPoint.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too.",
+   "new": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes.",
+   "why": "setHTMLUnsafe() exists now; all 6 failures read 'caretPositionFromPoint is not a function'."
+  },
+  {
+   "file": "css/cssom/css-style-attr-decl-block.html",
+   "old": "2 of 7 subtests fail; first: assert_equals: style attribute after removing property from CSS declaration block expected (string) \"\" but got (object) null",
+   "new": "2 of 7 subtests fail; first: assert_not_equals: getComputedStyle(elem).backgroundImage after setting background-image got disallowed value \"url(\\\"./\\\")\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/cssimportrule.html",
+   "old": "4 of 12 subtests fail: CSSRule constants and parentRule/parentStyleSheet are own properties rather than prototype accessors, href/supportsText readonly checks follow, and Stylo drops the @page rule",
+   "new": "3 of 12 subtests fail: CSSRule constants and parentRule/parentStyleSheet are own properties rather than prototype accessors, and Stylo drops the @page rule.",
+   "why": "3 failures now, not 4; the href/supportsText readonly checks pass."
+  },
+  {
+   "file": "css/cssom/cssom-fontfacerule-constructors.html",
+   "old": "2 of 2 subtests fail; first: validRules.item is not a function",
+   "new": "1 of 2 subtests fail; first: assert_equals: expected \"[object CSSFontFaceDescriptors]\" but got \"[object CSSStyleDeclaration]\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 2, now 1"
+  },
+  {
+   "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
+   "old": "1 of 1 subtests fail; first: TypeError: style is not iterable. \"All properties (except 'all') can serialize their initial value (computed)\" fails in Chromium 158 too: `size` computes to \"\", which CSS.supports() rejects.",
+   "new": "5 of 11 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [[\"animation\", \"initial initial ...\"]]. \"All properties (except 'all') can serialize their initial value (computed)\" fails in Chromium too: `size` computes to \"\".",
+   "why": "1 of 1 is now 5 of 11; 4 of the 5 pass in Chromium."
+  },
+  {
+   "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
+   "old": "1 of 6 subtests fail; first: assert_equals: expected \"all: inherit;\" but got \"width: 100px; all: inherit; height: inherit;\"",
+   "new": "1 of 6 subtests fail; first: assert_equals: expected \"all: inherit; direction: inherit; unicode-bidi: inherit;\" but got \"all: inherit; direction: inherit; unicode-bidi: inherit; scroll-marg. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/cssom/cssstyledeclaration-custom-properties.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: Should be after all the non-custom properties expected \"--foo\" but got \"display\"",
+   "new": "1 of 1 subtests fail; first: assert_equals: Should show up in .length expected 348 but got 347",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/cssstyledeclaration-nested.html",
+   "old": "1 of 1 subtests fail; first: CSSNestedDeclarations is not defined",
+   "new": "1 of 1 subtests fail; first: assert_equals: Parent should be green now expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/flex-serialization.html",
+   "old": "1 of 5 subtests fail; first: assert_in_array: value \"flex: 0;\" not in array [\"flex: 0px;\", \"flex: 0 1 0px;\"]",
+   "new": "1 of 5 subtests fail; first: assert_in_array: value \"flex: 0 1 0%;\" not in array [\"flex: 0px;\", \"flex: 0 1 0px;\"]. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/cssom/font-family-serialization-001.html",
+   "old": "18 of 27 subtests fail; first: assert_equals: expected \"Twisty Tie\" but got \"'Twisty Tie'\"",
+   "new": "9 of 27 subtests fail; first: assert_equals: expected \"generic(fangsong)\" but got \"\\\"Times New Roman\\\"\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 18, now 9"
+  },
+  {
+   "file": "css/cssom/font-variant-shorthand-serialization.html",
+   "old": "7 of 7 subtests fail; first: assert_equals: font-variant-ligatures was set expected (string) \"normal\" but got (undefined) undefined",
+   "new": "1 of 7 subtests fail; first: assert_equals: font-variant-ligatures was set expected \"\" but got \"normal\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 7, now 1"
+  },
+  {
+   "file": "css/cssom/getComputedStyle-insets-relpos-inline.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'ready')",
+   "new": "4 of 4 subtests fail; first: assert_equals: expected \"140px\" but got \"auto\"",
+   "why": "count 1 of 1 is now 4 of 4; first message changed"
+  },
+  {
+   "file": "css/cssom/getComputedStyle-property-order.html",
+   "old": "1 of 1 subtests fail; first: getComputedStyle is not a function or its return value is not iterable",
+   "new": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"align-content\" but got \"-webkit-text-fill-color\" (expected array [\"align-content\", \"align-items\", \"align-self\",...",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/getComputedStyle-pseudo-with-argument.html",
+   "old": "5 of 22 subtests fail; first: assert_equals: expected 0 but got 3",
+   "new": "5 of 22 subtests fail; first: assert_true: expected true got false",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/getComputedStyle-pseudo.html",
+   "old": "13 of 28 subtests fail; first: assert_equals: expected \"50px\" but got \"50%\". 'pseudo-element argument is ignored (due to no colon)' fails by following Chromium, which still reads before, after, first-letter and first-line without a colon (docs/design/browser-profiles.md).",
+   "new": "13 of 28 subtests fail; first: assert_equals: expected \"100px\" but got \"50%\". 'pseudo-element argument is ignored (due to no colon)' fails by following Chromium, which still reads before, after, first-letter and first-line without a colon (docs/design/browser-profiles.md).",
+   "why": "First message changed."
+  },
+  {
+   "file": "css/cssom/getComputedStyle-resolved-min-size-auto.html",
+   "old": "16 of 16 subtests fail; first: assert_equals: block-box: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected (string) \"0px\" but got (undefine…",
+   "new": "4 of 16 subtests fail; first: assert_equals: display-none-valid-aspect-ratio: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected \"0px\" but got \"auto\"",
+   "why": "count 16 of 16 is now 4 of 16; first message changed"
+  },
+  {
+   "file": "css/cssom/medialist-appendmedium-parse-single-and-dedup.html",
+   "old": "2 of 3 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')",
+   "new": "2 of 3 subtests fail; first: assert_equals: comma-separated list must not append anything expected 0 but got 1",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/medialist-deletemedium-parse-and-remove-all.html",
+   "old": "2 of 2 subtests fail; first: Cannot set properties of undefined (setting 'mediaText')",
+   "new": "2 of 2 subtests fail; first: The medium was not found.",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/medialist-interfaces-002.html",
+   "old": "1 of 3 subtests fail; first: Cannot read properties of undefined (reading 'appendMedium')",
+   "new": "1 of 3 subtests fail; first: assert_throws_js: function \"function() { media_list.deleteMedium(); }\" threw object \"NotFoundError: The medium was not found.\" (\"NotFoundError\") expected instan...",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/serialize-media-rule.html",
+   "old": "10 of 12 subtests fail; first: Failed to parse the rule '@media {}'.",
+   "new": "10 of 12 subtests fail; first: assert_equals: expected \"@media  {\\n}\" but got \"@media  {\\n\\n}\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/serialize-values.html",
+   "old": "25 of 697 subtests fail; first: assert_equals: background-image raw inline style declaration expected \"url(\\\"http://localhost/\\\")\" but got \"url(http://localhost/)\"",
+   "new": "6 of 697 subtests fail; first: assert_equals: alignment-baseline raw inline style declaration expected \"alphabetic\" but got \"\"",
+   "why": "count 25 of 697 is now 6 of 697; first message changed"
+  },
+  {
+   "file": "css/cssom/style-attr-stray-braces.tentative.html",
+   "old": "6 of 16 subtests fail; first: assert_equals: expected \"\" but got \"}color: red;\"",
+   "new": "6 of 16 subtests fail; first: assert_equals: expected \"\" but got \"color: red;\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/cssom/style-set-property.html",
+   "old": "6 of 21 subtests fail; first: assert_equals: expected \"green\" but got \"\"",
+   "new": "2 of 21 subtests fail; first: assert_throws_js: function \"() => {     div.style.opacity = Symbol(\"1\");   }\" did not throw",
+   "why": "count 6 of 21 is now 2 of 21; first message changed"
+  },
+  {
+   "file": "css/cssom/style-sheet-interfaces-001.html",
+   "old": "5 of 7 subtests fail; first: assert_true: expected true got false",
+   "new": "4 of 7 subtests fail; first: assert_true: expected true got false",
+   "why": "count 5 of 7 is now 4 of 7"
+  },
+  {
+   "file": "css/cssom/ttwf-cssom-doc-ext-load-tree-order.html",
+   "old": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "5 of 6 subtests fail; first: assert_equals: styleSheets.length is incorrect: expected 5 but got 1",
+   "why": "count 6 of 6 is now 5 of 6; first message changed"
+  },
+  {
+   "file": "css/cssom/HTMLLinkElement-disabled-001.html",
+   "old": "1 of 2 subtests fail; first: TIMEOUT: a stylesheet link whose disabled attribute is removed loads its data: URL sheet without a load event",
+   "new": "1 of 2 subtests fail; first: Test timed out",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/attribute-selectors/attribute-case/semantics.html",
+   "old": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). Firefox parses it.",
+   "new": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). 4 subtests Chromium passes fail on native-dom bugs: an attribute selector with an @namespace prefix ([x|lang='A']) never matches in a stylesheet, and [*|foo='bar' i] checks only one of the attributes named foo. The quirks-mode and XHTML iframes are not loaded.",
+   "why": "4 Chromium-PASS failures ([x|lang='A'] after @namespace, [x|lang='A' i], [*|foo='bar' i] x2) are not about the s flag. Probe: `@namespace x 'urn:b'; [x|foo]` never matches an element with that attribute (stylo/dom.rs and query/servo.rs attr_matches return false for any non-empty namespace), and [*|foo='bar'] misses foo=bar in namespace b when a null-namespace foo exists."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-has-invalidation.tentative.html",
+   "old": "8 of 8 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\"",
+   "new": "8 of 8 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-has-matching.tentative.html",
+   "old": "8 of 8 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': ':has(.foo-*)' is not a valid selector.",
+   "new": "8 of 8 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': ':has(.foo-*)' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-invalidation.tentative.html",
+   "old": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\"",
+   "new": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-matching-quirks.tentative.html",
+   "old": "3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector.",
+   "new": "3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-matching.tentative.html",
+   "old": "18 of 18 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector.",
+   "new": "18 of 18 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-queryselector.tentative.html",
+   "old": "6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector.",
+   "new": "6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/heading-prefixed.html",
+   "old": "6 of 6 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading(1)' is not a valid selector.",
+   "new": "6 of 6 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading(1)' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/heading.html",
+   "old": "182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector.",
+   "new": "182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html",
+   "old": "23 of 56 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\"",
+   "new": "23 of 56 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-slot-reassignment.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')",
+   "new": "13 of 39 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 1, now 13"
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has.html",
+   "old": "17 of 72 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\"",
+   "new": "17 of 72 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/invalidation/host-has-shadow-tree-element-at-nonsubject-position.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')",
+   "new": "16 of 26 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\"",
+   "why": "count 1 of 1 is now 16 of 26; first message changed"
+  },
+  {
+   "file": "css/selectors/invalidation/media-loading-pseudo-classes-in-has.sub.html",
+   "old": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests fail; first: assert_implements: :stalled is not supported undefined",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/invalidation/media-pseudo-classes-in-has.html",
+   "old": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"\"",
+   "new": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/invalidation/open-pseudo-class-in-has.html",
+   "old": "Missing API: HTMLDialogElement.prototype.requestClose() is undefined; Chromium has it.",
+   "new": "The only failure is test_driver.bless() rejecting with 'element click intercepted error' (no layout to hit-test); requestClose() exists now. The entry can go: the testdriver source rule covers the file.",
+   "why": "requestClose() is implemented (html/dialog-popover.ts); the dialog subtests pass and the one failure is testdriver input."
+  },
+  {
+   "file": "css/selectors/invalidation/quirks-mode-stylesheet-dynamic-add-001.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgba(0, 0, 0, 0)\"",
+   "new": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/invalidation/target-pseudo-in-has.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "1 of 1 subtests fail; first: assert_equals: parent3 should be grey without :target expected \"rgb(128, 128, 128)\" but got \"rgb(0, 128, 0)\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/media/media-loading-state-timing.sub.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "1 of 1 subtests fail; first: assert_implements: :stalled is not supported undefined",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/media/media-loading-state.sub.html",
+   "old": "3 of 3 subtests fail; first: assert_unreached: :buffering is not supported Reached unreachable code",
+   "new": "2 of 3 subtests fail; first: assert_implements: :stalled is not supported undefined",
+   "why": "count 3 of 3 is now 2 of 3; first message changed"
+  },
+  {
+   "file": "css/selectors/media/media-playback-state-timing.html",
+   "old": "3 of 3 subtests fail; first: Failed to execute 'matches' on 'HTMLVideoElement': ':playing' is not a valid selector.",
+   "new": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/media/media-playback-state.html",
+   "old": "5 of 5 subtests fail; first: assert_unreached: :playing is not supported Reached unreachable code",
+   "new": "4 of 5 subtests fail; first: assert_implements: :playing is not supported undefined",
+   "why": "count 5 of 5 is now 4 of 5; first message changed"
+  },
+  {
+   "file": "css/selectors/media/media-playing-paused-style-invalidation.html",
+   "old": "3 of 3 subtests fail; first: assert_equals: :playing rule must apply after play() expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\"",
+   "new": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined",
+   "why": "first message changed"
+  },
+  {
+   "file": "css/selectors/media/sound-state.html",
+   "old": "5 of 5 subtests fail; first: assert_unreached: :muted is not supported Reached unreachable code",
+   "new": "4 of 5 subtests fail; first: assert_implements: :muted is not supported undefined",
+   "why": "count 5 of 5 is now 4 of 5; first message changed"
+  },
+  {
+   "file": "css/selectors/parsing/parse-class-prefix.tentative.html",
+   "old": "11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector.",
+   "new": "11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/parsing/parse-has-class-prefix.tentative.html",
+   "old": "13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector.",
+   "new": "13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/parsing/parse-has-slotted.tentative.html",
+   "old": "19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector.",
+   "new": "19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/parsing/parse-heading.html",
+   "old": "10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector.",
+   "new": "10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "css/selectors/parsing/parse-part.html",
+   "old": "4 of 32 subtests fail; first: Failed to parse the rule '::part(foo)::first-line{}'.",
+   "new": "2 of 32 subtests fail; first: Failed to parse the rule '::part(foo)::first-line{}'.",
+   "why": "count 4 of 32 is now 2 of 32"
+  },
+  {
+   "file": "css/selectors/toplayer-transition-001.html",
+   "old": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js.",
+   "new": "Focus inside a popover in the top layer still makes its ancestors outside the top layer match :focus-within; Chromium stops at the top layer element. The :hover subtest drives input through testdriver.js.",
+   "why": "showPopover() exists now; the real-gap failure is 'container should not match :focus-within after showPopover expected false got true'."
+  },
+  {
+   "file": "custom-elements/Document-createElement-customized-builtins.html",
+   "old": "3 of 4 subtests fail; first: assert_false: expected false got true",
+   "new": "2 of 4 subtests fail; first: assert_false: expected false got true",
+   "why": "count 3 of 4 is now 2 of 4"
+  },
+  {
+   "file": "custom-elements/HTMLElement-attachInternals.html",
+   "old": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed.",
+   "new": "1 of 4 subtests fail; first: assert_throws_dom: function \"() => { undefinedCustom.attachInternals() }\" did not throw",
+   "why": "count 2 of 4 is now 1 of 4; first message changed"
+  },
+  {
+   "file": "custom-elements/HTMLElement-constructor-customized-builtins.html",
+   "old": "2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw",
+   "new": "2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "custom-elements/HTMLElement-constructor.html",
+   "old": "6 of 12 subtests fail; first: assert_throws_js: function \"function () { new HTMLElement(); }\" did not throw",
+   "new": "4 of 12 subtests fail; first: assert_throws_js: function \"function () { new HTMLElement(); }\" did not throw",
+   "why": "count 6 of 12 is now 4 of 12"
+  },
+  {
+   "file": "custom-elements/connected-callbacks.html",
+   "old": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\"",
+   "new": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'documentElement')\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/custom-element-reaction-queue.html",
+   "old": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "4 of 6 subtests fail; first: assert_equals: expected 2 but got 3",
+   "why": "count 6 of 6 is now 4 of 6; first message changed"
+  },
+  {
+   "file": "custom-elements/disconnected-callbacks.html",
+   "old": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\"",
+   "new": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'documentElement')\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/element-internals-behaviors.tentative.html",
+   "old": "14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined",
+   "new": "14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "custom-elements/element-internals-shadowroot.html",
+   "old": "4 of 7 subtests fail; first: assert_true: expected true got false",
+   "new": "3 of 7 subtests fail; first: assert_true: expected true got false",
+   "why": "count 4 of 7 is now 3 of 7"
+  },
+  {
+   "file": "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html",
+   "old": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined",
+   "new": "1 of 1 subtests fail; first: Uncaught ReferenceError: HTMLSubmitButtonBehavior is not defined",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/form-associated/ElementInternals-setFormValue.html",
+   "old": "ElementInternals.setFormValue() on an element that is not form-associated does not throw NotSupportedError; Chromium throws.",
+   "new": "Urlencoded form submission doesn't normalize newlines: a name with \\n submits as a%0Ab where Chromium sends a%0D%0Ab (forms.ts submissionUrl). The other 47 subtests time out once a multipart submission waits for a .py echo handler the runner doesn't serve.",
+   "why": "The NotSupportedError subtest passes now (pass-counts). First failure: 'expected \"?a%0D%0Ab=c\" but got \"?a%0Ab=c\"'; the rest are 'Test timed out'."
+  },
+  {
+   "file": "custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html",
+   "old": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined",
+   "new": "1 of 1 subtests fail; first: Uncaught ReferenceError: HTMLSubmitButtonBehavior is not defined",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/form-associated/form-disabled-callback.html",
+   "old": "8 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [true, false] length 2, got [] length 0",
+   "new": "1 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [true, false, true, false, true] length 5, got [true, false, true] length 3",
+   "why": "count 8 of 10 is now 1 of 10"
+  },
+  {
+   "file": "custom-elements/form-associated/form-disabled-legend.html",
+   "old": "5 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0",
+   "new": "2 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0",
+   "why": "count 5 of 6 is now 2 of 6"
+  },
+  {
+   "file": "custom-elements/form-associated/form-reset-callback.html",
+   "old": "3 of 3 subtests fail; first: assert_true: expected true got false",
+   "new": "1 of 3 subtests fail; first: assert_false: expected false got true",
+   "why": "count 3 of 3 is now 1 of 3; first message changed"
+  },
+  {
+   "file": "custom-elements/form-associated/form-upgrade-reactions.html",
+   "old": "6 of 6 subtests fail; first: assert_equals: expected Element node <form><upgrade-detached-enabled></upgrade-detached-enable... but got null",
+   "new": "6 of 6 subtests fail; first: assert_array_equals: Upgrade reactions lengths differ, expected array [\"associated\", Element node <form><upgrade-detached-enabled></upgrade-detached-enable...]...",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/htmlconstructor/newtarget-customized-builtins.html",
+   "old": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "10 of 10 subtests fail; first: assert_equals: Must use the HTMLParagraphElement from the realm of NewTarget expected object \"[object HTMLParagraphElement]\" but got object \"[object Object]\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/parser/parser-constructs-custom-element-synchronously.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "1 of 1 subtests fail; first: assert_equals: expected 3 but got 7",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/parser/parser-fallsback-to-unknown-element.html",
+   "old": "4 of 4 subtests fail; first: assert_true: The fallback element created by HTML parser must be an instance of HTMLElement expected true got false",
+   "new": "4 of 4 subtests fail; first: assert_false: HTML parser must NOT instantiate a custom element when the constructor returns a Text node expected false got true",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/parser/parser-sets-attributes-after-built-in-constructor.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')",
+   "new": "7 of 9 subtests fail; first: assert_array_equals: lengths differ, expected array [\"class\", \"data-atom\", \"data-string\", \"data-empty\", \"data-duplicate\", \"is\"] length 6, got [] length 0",
+   "why": "count 1 of 1 is now 7 of 9; first message changed"
+  },
+  {
+   "file": "custom-elements/parser/parser-uses-constructed-element.html",
+   "old": "1 of 1 subtests fail; first: Failed to construct 'HTMLElement': this instance is already constructed",
+   "new": "1 of 1 subtests fail; first: Uncaught TypeError: Failed to construct 'HTMLElement': this instance is already constructed",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/perform-microtask-checkpoint-before-construction.html",
+   "old": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests fail; first: assert_true: expected true got false",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/reactions/Document.html",
+   "old": "9 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0",
+   "new": "3 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0",
+   "why": "count 9 of 12 is now 3 of 12"
+  },
+  {
+   "file": "custom-elements/reactions/HTMLOptionElement.html",
+   "old": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "1 of 2 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 2, now 1"
+  },
+  {
+   "file": "custom-elements/reactions/HTMLOptionsCollection.html",
+   "old": "1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\"",
+   "new": "1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "custom-elements/reactions/HTMLSelectElement.html",
+   "old": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\"",
+   "new": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest"
+  },
+  {
+   "file": "custom-elements/registries/CustomElementRegistry-initialize.html",
+   "old": "13 of 13 subtests fail; first: assert_throws_dom: function \"() => window.customElements.initialize(document)\" threw object \"TypeError: window.customElements.initialize is not a func…",
+   "new": "7 of 13 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 13 of 13 is now 7 of 13; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/CustomElementRegistry-upgrade.html",
+   "old": "4 of 5 subtests fail; first: Cannot read properties of null (reading 'nodeType')",
+   "new": "3 of 5 subtests fail; first: Cannot read properties of null (reading 'Symbol(nativeDom.nodeDocument)')",
+   "why": "count 4 of 5 is now 3 of 5; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/Document-importNode-explicit-registry.window.js",
+   "old": "4 of 4 subtests fail; first: scopedDocRegistry.initialize is not a function",
+   "new": "2 of 4 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 4 of 4 is now 2 of 4; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/Document-importNode.html",
+   "old": "17 of 20 subtests fail; first: assert_true: expected true got false",
+   "new": "10 of 20 subtests fail; first: assert_equals: expected \"HTMLElement\" but got \"GlobalSomeElement\"",
+   "why": "count 17 of 20 is now 10 of 20; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/Element-innerHTML.html",
+   "old": "12 of 12 subtests fail; first: assert_true: expected true got false",
+   "new": "3 of 12 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 12 of 12 is now 3 of 12; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/ShadowRoot-init-customElementRegistry.html",
+   "old": "13 of 13 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
+   "new": "1 of 13 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 13 of 13 is now 1 of 13; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/ShadowRoot-init-declarative.html",
+   "old": "3 of 3 subtests fail; first: Cannot read properties of null (reading 'firstElementChild')",
+   "new": "3 of 3 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/registries/adoption-before-upgrade.window.js",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "Upgrade after adopting into a null-registry, template-contents or scoped-registry document doesn't happen (3 subtests, Chromium passes). The 2 'reported exceptions' subtests fail in Chromium too.",
+   "why": "Scoped registries are implemented now (initialize(), customElementRegistry exist); failures are wrong results, not missing API."
+  },
+  {
+   "file": "custom-elements/registries/adoption-global-registry.window.js",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "Adoption keeps or drops the global registry wrongly for elements in scoped or null-registry shadow roots. Chromium fails these too.",
+   "why": "Scoped registries are implemented now; both failures are wrong registries and Chromium fails both."
+  },
+  {
+   "file": "custom-elements/registries/adoption-inherited-scoped-registry.window.js",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "An element with the global registry appended into a shadow root with a scoped registry keeps the global registry; Chromium gives it null.",
+   "why": "Scoped registries are implemented now; failure is 'expected null but got [object CustomElementRegistry]'."
+  },
+  {
+   "file": "custom-elements/registries/adoption-null-registry-element.window.js",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "Null-registry elements get a registry on adoption into a null-registry shadow root, and one appended from a scoped shadow root to another document keeps null where Chromium gives the document's registry.",
+   "why": "Scoped registries are implemented now; failures are wrong registries."
+  },
+  {
+   "file": "custom-elements/registries/adoption-null-registry-shadow-root.window.js",
+   "old": "7 of 7 subtests fail; first: (intermediate value).initialize is not a function",
+   "new": "2 of 7 subtests fail; first: assert_equals: after adoption expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 7 of 7 is now 2 of 7; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/element-mutation-null-registry-removal.html",
+   "old": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'querySelector')",
+   "new": "1 of 2 subtests fail; first: assert_equals: customElementRegistry should be null while in null-registry shadow root expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 2 of 2 is now 1 of 2; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/element-mutation.html",
+   "old": "15 of 15 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
+   "new": "6 of 15 subtests fail; first: assert_equals: expected object \"[object CustomElementRegistry]\" but got object \"[object CustomElementRegistry]\"",
+   "why": "count 15 of 15 is now 6 of 15; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/per-document.html",
+   "old": "1 of 3 subtests fail; first: navigating an iframe from about:blank must replace window.customElements",
+   "new": "2 of 4 subtests fail; first: assert_not_equals: got disallowed value object \"[object CustomElementRegistry]\"",
+   "why": "count 1 of 3 is now 2 of 4; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "The customelementregistry attribute doesn't give parsed, imported or adopted subtrees a null registry, and htmlCustomElementRegistry isn't reflected. Chromium fails 9 of the 15 too.",
+   "why": "Scoped registries are implemented now; 6 Chromium-PASS failures are 'expected null but got [object CustomElementRegistry]'."
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "The HTML parser ignores the customelementregistry attribute: elements under it, and their clones, get the global registry instead of null. Chromium passes.",
+   "why": "Scoped registries are implemented now; all 16 failures are 'expected null but got [object CustomElementRegistry]'."
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
+   "old": "23 of 25 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
+   "new": "10 of 25 subtests fail; first: assert_equals: expected \"<span customelementregistry=\\\"\\\"></span>\" but got \"<span></span>\". Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 23, now 10"
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html",
+   "old": "17 of 23 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
+   "new": "15 of 23 subtests fail; first: assert_equals: expected true but got false. Chromium fails these too.",
+   "why": "Chromium fails every failing subtest; count was 17, now 15"
+  },
+  {
+   "file": "custom-elements/registries/scoped-registry-append.html",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "Inserting a null-registry element, or one into a shadow root with a scoped registry, assigns a registry instead of keeping null, and declarative shadowrootcustomelementregistry roots get a registry. Chromium passes.",
+   "why": "Scoped registries are implemented now; 7 failures are 'expected null but got [object CustomElementRegistry]', 2 'Cannot read properties of null (reading appendChild)'."
+  },
+  {
+   "file": "custom-elements/registries/scoped-registry-effective-global-registry.html",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes.",
+   "new": "A null-registry or global-registry element gets the wrong effective registry when inserted into or adopted by another document under a scoped or null-registry parent. Chromium fails 14 of the 34 too.",
+   "why": "Scoped registries are implemented now; failures are wrong registries, 20 of them Chromium passes."
+  },
+  {
+   "file": "custom-elements/registries/scoped-registry-initialize-upgrades.html",
+   "old": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined",
+   "new": "1 of 12 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\"",
+   "why": "count 12 of 12 is now 1 of 12; first message changed"
+  },
+  {
+   "file": "custom-elements/registries/template.window.js",
+   "old": "10 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined",
+   "new": "6 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined",
+   "why": "count 10 of 10 is now 6 of 10"
+  },
+  {
+   "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html",
+   "old": "11 of 11 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "11 of 11 subtests fail; first: assert_true: Must immediately process custom element reactions for setting attributes expected true got false",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/upgrading.html",
+   "old": "16 of 28 subtests fail; first: assert_true: expected true got false",
+   "new": "6 of 28 subtests fail; first: assert_false: Upgrading should fail. expected false got true",
+   "why": "count 16 of 28 is now 6 of 28; first message changed"
+  },
+  {
+   "file": "custom-elements/upgrading/upgrade-custom-element-error-event.html",
+   "old": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Failed to execute 'define' on 'CustomElementRegistry': The provided value is not a constructor....",
+   "why": "first message changed"
+  },
+  {
+   "file": "custom-elements/registries/Element-customElementRegistry.html",
+   "old": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry) are not implemented; Chromium has them.",
+   "new": "A declarative shadow root with shadowrootcustomelementregistry, and its clones, give their elements the global registry instead of null. Chromium passes.",
+   "why": "Scoped registries are implemented now; failures are 'expected null but got [object CustomElementRegistry]'."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "css/cssom/cssom-fontfacerule-constructors.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 2 subtests fail; first: assert_equals: expected \"[object CSSFontFaceDescriptors]\" but got \"[object CSSStyleDeclaration]\". Chromium fails these too."
+  },
+  {
+   "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 6 subtests fail; first: assert_equals: expected \"all: inherit; direction: inherit; unicode-bidi: inherit;\" but got \"all: inherit; direction: inherit; unicode-bidi: inherit; scroll-marg. Chromium fails these too."
+  },
+  {
+   "file": "css/cssom/flex-serialization.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 5 subtests fail; first: assert_in_array: value \"flex: 0 1 0%;\" not in array [\"flex: 0px;\", \"flex: 0 1 0px;\"]. Chromium fails these too."
+  },
+  {
+   "file": "css/cssom/font-family-serialization-001.html",
+   "detail": "All 9 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 9 of 27 subtests fail; first: assert_equals: expected \"generic(fangsong)\" but got \"\\\"Times New Roman\\\"\". Chromium fails these too."
+  },
+  {
+   "file": "css/cssom/font-variant-shorthand-serialization.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 7 subtests fail; first: assert_equals: font-variant-ligatures was set expected \"\" but got \"normal\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-has-invalidation.tentative.html",
+   "detail": "All 8 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 8 of 8 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-has-matching.tentative.html",
+   "detail": "All 8 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 8 of 8 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': ':has(.foo-*)' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-invalidation.tentative.html",
+   "detail": "All 3 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 3 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-matching-quirks.tentative.html",
+   "detail": "All 3 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-matching.tentative.html",
+   "detail": "All 18 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 18 of 18 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/class-prefix-selector-queryselector.tentative.html",
+   "detail": "All 6 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/heading-prefixed.html",
+   "detail": "All 6 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 6 of 6 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading(1)' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/heading.html",
+   "detail": "All 182 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html",
+   "detail": "All 23 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 23 of 56 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-slot-reassignment.html",
+   "detail": "All 13 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 13 of 39 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/invalidation/heading-pseudo-class-in-has.html",
+   "detail": "All 17 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 17 of 72 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/parsing/parse-class-prefix.tentative.html",
+   "detail": "All 11 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/parsing/parse-has-class-prefix.tentative.html",
+   "detail": "All 13 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/parsing/parse-has-slotted.tentative.html",
+   "detail": "All 19 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "css/selectors/parsing/parse-heading.html",
+   "detail": "All 10 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector. Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/HTMLElement-constructor-customized-builtins.html",
+   "detail": "All 2 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw. Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/element-internals-behaviors.tentative.html",
+   "detail": "All 14 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined. Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/reactions/HTMLOptionElement.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 2 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/reactions/HTMLOptionsCollection.html",
+   "detail": "All 1 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/reactions/HTMLSelectElement.html",
+   "detail": "All 2 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
+   "detail": "All 10 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 10 of 25 subtests fail; first: assert_equals: expected \"<span customelementregistry=\\\"\\\"></span>\" but got \"<span></span>\". Chromium fails these too."
+  },
+  {
+   "file": "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html",
+   "detail": "All 15 failing subtests fail in Chromium 159 (wpt.fyi 2026-12-16). Proposed reason: 15 of 23 subtests fail; first: assert_equals: expected true but got false. Chromium fails these too."
+  }
+ ],
+ "stale": [
+  "css/cssom/CSS-supports.html",
+  "css/cssom/CSSConditionRule-conditionText.html",
+  "css/cssom/CSSKeyframeRule-keyText-edge-cases.html",
+  "css/cssom/CSSKeyframeRule-keyText.html",
+  "css/cssom/CSSKeyframesRule-appendRule-invalid.html",
+  "css/cssom/CSSKeyframesRule-appendRule-multiple.html",
+  "css/cssom/CSSNamespaceRule.html",
+  "css/cssom/CSSRuleList.html",
+  "css/cssom/CSSStyleDeclaration-iterator.html",
+  "css/cssom/CSSStyleSheet.html",
+  "css/cssom/StyleSheetList.html",
+  "css/cssom/css-style-declaration-modifications.html",
+  "css/cssom/css-style-reparse.html",
+  "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
+  "css/cssom/cssstyledeclaration-setter-declarations.html",
+  "css/cssom/functional-values-comma.html",
+  "css/cssom/getComputedStyle-getter-v-properties.tentative.html",
+  "css/cssom/getComputedStyle-logical-enumeration.html",
+  "css/cssom/grouping-rule-no-nested-declarations.html",
+  "css/cssom/insertRule-import-no-index.html",
+  "css/cssom/insertRule-namespace-after-import.html",
+  "css/cssom/insertRule-no-index.html",
+  "css/cssom/serialize-all-longhands.html",
+  "css/cssom/setproperty-null-undefined.html",
+  "css/cssom/style-background-repeat.html",
+  "css/cssom/style-sheet-interfaces-002.html",
+  "css/selectors/active-toplayer-001.html",
+  "css/selectors/focus-display-none-001.html",
+  "css/selectors/focus-visible-017-2.html",
+  "css/selectors/focus-visible-017.html",
+  "css/selectors/focus-within-009.html",
+  "css/selectors/focus-within-display-none-001.html",
+  "css/selectors/focus-within-focus-move.html",
+  "css/selectors/hover-toplayer-001.html",
+  "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html",
+  "css/selectors/invalidation/option-disabled-when-ancestor-changes.html",
+  "custom-elements/Document-createElementNS.html",
+  "custom-elements/customized-built-in-constructor-exceptions.html",
+  "custom-elements/element-internals-aria-element-reflection.html",
+  "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
+  "custom-elements/form-associated/ElementInternals-form.html",
+  "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html",
+  "custom-elements/form-associated/ElementInternals-validation.html",
+  "custom-elements/form-associated/disabled-delegatesFocus.html",
+  "custom-elements/reactions/CSSStyleDeclaration.html",
+  "custom-elements/reactions/Element.html",
+  "custom-elements/reactions/HTMLAnchorElement.html",
+  "custom-elements/reactions/HTMLElement.html",
+  "custom-elements/reactions/HTMLOutputElement.html",
+  "custom-elements/reactions/HTMLTitleElement.html",
+  "custom-elements/reactions/Range.html",
+  "custom-elements/reactions/customized-builtins/HTMLTableColElement.html",
+  "custom-elements/registries/Construct.html",
+  "custom-elements/registries/Document-createElement.html",
+  "custom-elements/registries/Document-createElementNS.html",
+  "custom-elements/registries/Element-attachShadow-disabled-shadow.window.js",
+  "custom-elements/registries/ShadowRoot-innerHTML.html",
+  "custom-elements/registries/constructor-direct-call-fallback-registry.window.js",
+  "custom-elements/registries/constructor-reentry-createElement.window.js",
+  "custom-elements/registries/constructor-reentry-with-different-definition.html",
+  "custom-elements/registries/global-registry-access-timing.window.js",
+  "custom-elements/registries/global.window.js",
+  "custom-elements/registries/pseudo-class-defined.window.js",
+  "custom-elements/registries/scoped-registry-initialize.html",
+  "custom-elements/upgrading/Document-importNode.html",
+  "custom-elements/upgrading/Node-cloneNode-customized-builtins.html",
+  "custom-elements/upgrading/Node-cloneNode.html",
+  "custom-elements/upgrading/upgrading-enqueue-reactions.html",
+  "custom-elements/upgrading/upgrading-parser-created-element.html"
+ ],
+ "bugs": [
+  {
+   "title": "adoptedStyleSheets: no constructor-document check, and not emptied when a shadow root moves to another document",
+   "files": [
+    "css/cssom/CSSStyleSheet-constructable.html"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The Document/ShadowRoot adoptedStyleSheets setters accept a sheet whose constructor document differs, and adoption doesn't clear a shadow root's adopted sheets when its node document changes.",
+   "likely_file": "packages/runtime/src/dom/document.ts, packages/runtime/src/dom/shadow-root.ts (setters), packages/runtime/src/document-node-helpers.ts (adoptNodeIntoDocument)",
+   "fix_size": "S: record the constructor document on constructed sheets, check it in both setters, clear on cross-document adoption except into template contents"
+  },
+  {
+   "title": "Namespaced attribute selectors: [ns|attr] never matches and [*|attr] checks one attribute",
+   "files": [
+    "css/selectors/attribute-selectors/attribute-case/semantics.html"
+   ],
+   "subtests": 4,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "attr_matches returns false for any non-empty namespace constraint in both engines, and the query engine's selector_attr reads only the first attribute with the local name for NamespaceConstraint::Any.",
+   "likely_file": "packages/native-core/src/query/servo.rs and packages/native-core/src/stylo/dom.rs (attr_matches)",
+   "fix_size": "M: match attributes by (namespace, local name) in both engines; stylo's attrs list needs namespaces"
+  },
+  {
+   "title": ":focus-within propagates past top-layer elements",
+   "files": [
+    "css/selectors/user-action-pseudo-top-layer.html",
+    "css/selectors/focus-within-toplayer-001.html",
+    "css/selectors/toplayer-transition-001.html"
+   ],
+   "subtests": 5,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "selector_focus_within_matches walks the whole parent chain; Chromium stops at a modal dialog or open popover in the top layer. Label it Chromium behavior.",
+   "likely_file": "packages/native-core/src/document.rs (selector_focus_within_matches)",
+   "fix_size": "S: stop the ancestor walk at an element in the top layer; invalidate on top-layer entry/exit"
+  },
+  {
+   "title": "Scoped registries: global-registry nodes moved or imported into a scoped-registry document keep a registry",
+   "files": [
+    "custom-elements/registries/adoption.window.js",
+    "custom-elements/registries/Document-importNode-cross-document.window.js"
+   ],
+   "subtests": 10,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "On adoption/import, an element or shadow root whose registry is the global registry should get null when the destination document's registry isn't global; native-dom assigns a registry. Related null-registry failures sit under existing realGaps entries (scoped-registry-*, Element-customElementRegistry, adoption-*).",
+   "likely_file": "packages/runtime/src/custom-elements.ts, packages/runtime/src/document-node-helpers.ts",
+   "fix_size": "S: apply the spec's 'global registry -> null if target document registry is not global' step in adopt and clone"
+  },
+  {
+   "title": ":user-valid / :user-invalid never match (no user-validity flag)",
+   "files": [
+    "css/selectors/user-invalid.html",
+    "css/selectors/user-valid.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Documented as not implemented (docs/design/stylo-servo-gaps.md); the submit/reset subtests need only element.click() and requestSubmit().",
+   "likely_file": "packages/runtime/src/forms.ts (submission/reset), packages/native-core/src/query/servo.rs and stylo state flags",
+   "fix_size": "M: per-control user-interacted flag set on submit attempt and user edits, cleared on reset, exposed to both selector engines"
+  },
+  {
+   "title": "Computed url() values are not resolved against the base URL",
+   "files": [
+    "css/cssom/CSSStyleSheet-constructable.html",
+    "css/cssom/base-uri.html"
+   ],
+   "subtests": 4,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Known decision (docs/design/stylo-servo-gaps.md: resolving would put the base URL in the shared-contents cache key).",
+   "likely_file": "packages/native-core/src/stylo/sheets.rs",
+   "fix_size": "M: absolutize at computed-value serialization, or key the cache by base URL"
+  },
+  {
+   "title": "Urlencoded form submission doesn't normalize newlines",
+   "files": [
+    "custom-elements/form-associated/ElementInternals-setFormValue.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "submissionUrl appends entries to URLSearchParams as is; the HTML spec converts \\r, \\n and \\r\\n in names and values to CRLF first.",
+   "likely_file": "packages/runtime/src/forms.ts (submissionUrl)",
+   "fix_size": "S: normalize newlines in each name and string value before appending"
+  },
+  {
+   "title": "Template contents share the main document",
+   "files": [
+    "css/cssom/CSSStyleSheet-template-adoption.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Documented decision (docs/design/custom-elements.md): no separate inert contents document is planned.",
+   "likely_file": "packages/runtime/src/html/scripting.ts (HTMLTemplateElement.content)",
+   "fix_size": "L: a separate contents document touches parser, adoption, registries and style"
+  }
+ ],
+ "notes": [
+  "native-dom gives an iframe an about:blank contentDocument whose window shares the parent's constructors (iframe.contentWindow.CSSStyleSheet === window.CSSStyleSheet), and form submission to a named iframe navigates it. So iframe-using subtests can reach native-dom bugs: the needs-navigation source rule hid 4 in CSSStyleSheet-constructable.html and 1 in CSSStyleSheet-template-adoption.html.",
+  "The needs-navigation source rule tags whole files: adoption.window.js and Document-importNode-cross-document.window.js fail only in their createHTMLDocument() subtests, while their iframe subtests pass.",
+  "Correct labels checked: all 41 css/selectors/i18n/css3-selectors-lang-* and selectors-case-sensitive-001 failures are offsetWidth/offsetHeight; getComputedStyle widths (probe) match the expected 100/50 in every file, so selector matching is right. empty-pseudo-in-has-display-none passes its display check and fails only on rect.width. Every focus-visible-*, hover-*, active-*, user-valid/user-invalid input subtest and ElementInternals-role failure waits on test_driver.click/send_keys/Actions/bless or get_computed_role.",
+  "Mislabelled but not bugs: CSSStyleSheet-constructable 'replaceSync should not trigger any loads from @import rules' fails because the <link> to support/constructable-import.css errors (WPT server) and uses resource timing; parser-uses-registry-of-owner-document fails on an XHR-fetched document. Both are tagged needs-navigation.",
+  "10 realGaps entries are really needs-layout (25 subtests): computed-style-001, computed-style-005, getComputedStyle-calc, -insets-grid, -insets-relpos-block-in-inline, -insets-relpos-inline, -insets-relpos-inline-002, -layout-dependent-removed-ib-sibling, -ruby-width-height, -sticky-pos-percent. They read resolved percentages/auto through getComputedStyle only, so no layout source rule matches. Probe: #inside{width:50%} gives '50%' with layout off and '100px' with layout on.",
+  "12 realGaps entries fail on the WPT server, iframes or XHR documents (34 subtests): HTMLLinkElement-load-event-002, link-element-stylesheet-title, insertRule-charset-no-index, ttwf-cssom-doc-ext-load-count, ttwf-cssom-doc-ext-load-tree-order, stylesheet-same-origin.sub, cssimportrule-sheet-identity, connected-callbacks, disconnected-callbacks, connected-callbacks-html-fragment-parsing, registries/constructor-from-another-window, registries/per-document. ElementInternals-setFormValue's 47 timeouts also wait on a .py handler.",
+  "The 'Missing API: scoped custom element registries ... not implemented' reasons on 8 entries are out of date: initialize() and customElementRegistry exist, and the failures are wrong null-registry semantics (new reasons in reason_fixes).",
+  "manifest.json has two realGaps entries for css/selectors/attribute-selectors/attribute-case/syntax.html; the first reason ('[foo i =\\'bar\\']' accepted) matches no current failure, since all 24 standards-mode failures are the s flag and the rest are iframe subtests. Keep the s-flag entry only.",
+  "Many generated reasons are out of date because the files improved (e.g. MediaList-parsing 7 -> 2, serialize-values 25 -> 6, StyleSheet-properties 18 -> 13, CustomElementRegistry-initialize 13 -> 7); reason_fixes regenerates them from this run and pass-counts.json totals.",
+  "Partial Chromium matches worth noting in reasons: cssom-pagerule (4 of 22), page-descriptors (12 of 21), rule-restrictions (1 of 2), featureless-006 (1 of 3), newtarget (4 of 8), newtarget-customized-builtins (6 of 10), form-upgrade-reactions (2 of 6), upgrade-custom-element-error-event (3 of 4), caretRangeFromPoint.tentative (1 of 8) fail in Chromium too.",
+  "Probes ran against the prebuilt packages/runtime/dist from 16:22 today (repo HEAD 629917d); scripts are in /tmp/claude-0/s/996126189626/scratchpad/Fprobe."
+ ]
+}

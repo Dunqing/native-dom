@@ -1,0 +1,279 @@
+{
+ "group": "E_focus_selection (html/interaction/focus, selection)",
+ "files_reviewed": 256,
+ "classification_counts": {
+  "correct_label": 696,
+  "native_dom_bug": 5,
+  "chromium_match": 181,
+  "harness_or_test_limitation": 22,
+  "stale": 0
+ },
+ "classification_counts_note": "Counted over all 904 failing subtests (722 rule + 182 realGaps). correct_label includes accurate realGaps entries (75). harness_or_test_limitation = runner bugs, not the labeled capability (3 rule + 19 realGaps). stale counts subtests; there are 7 stale realGaps entries (listed in `stale`).",
+ "new_realGaps": [
+  {
+   "file": "html/interaction/focus/focus-management/focus-event-view.html",
+   "subtest": "focus event fired at an element has the element's node document's Window as view",
+   "reason": "The focus event that focus() fires has view null; Chromium sets view to the element's window. Chromium passes.",
+   "evidence": "assert_equals(event.view, window, \"view\") fails with 'got null' after outer.focus() on an <input> in the top document. The file's iframe is only used by the two Window-target subtests (Chromium fails those)."
+  },
+  {
+   "file": "html/interaction/focus/focus-management/focus-event-view.html",
+   "subtest": "blur event fired at an element has the element's node document's Window as view",
+   "reason": "The blur event that blur() fires has view null; Chromium sets view to the element's window. Chromium passes.",
+   "evidence": "assert_equals(event.view, window) after outer.focus(); outer.blur() gets null. Same document, no iframe involved."
+  },
+  {
+   "file": "html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html",
+   "subtest": "disconnected frame element .tabIndex should return 0 by default",
+   "reason": "A <frame> element's tabIndex defaults to -1; Chromium returns 0, as for iframe. Chromium passes.",
+   "evidence": "assert_equals(document.createElement('frame').tabIndex, 0) gets -1. Disconnected element, no frame loads. The 4 'connected frame element inside frameset' subtests do load an iframe and keep the needs-navigation label."
+  },
+  {
+   "file": "html/interaction/focus/focusgroup/tentative/opt-out-barriers/complex-nested-opt-out.html",
+   "subtest": "Outer focusgroup membership excludes opted-out and nested scope items",
+   "reason": "window.root is a Node alias that native-dom's Window defines (undefined), so it hides the named element <div id=root>; Chromium resolves root to the element. Chromium passes.",
+   "evidence": "No input: it calls root.querySelectorAll('button') and filters by attributes. In CI it times out behind earlier send_keys subtests; with testdriver failing fast it fails with \"Cannot read properties of undefined (reading 'querySelectorAll')\"."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "html/interaction/focus/focus-selection.html",
+   "old": "2 of 2 subtests fail; first: assert_equals: Selection range should have offset just before element after focusing input type = text expected 5 but got 0",
+   "new": "1 of 2 subtests fail: focusing a contenteditable element leaves the selection where it was; Chromium collapses it to the start of the element's first text node. Chromium passes.",
+   "why": "Counts and first message changed: only 'div has contenteditable=true' fails now, with 'Selection range should be in text node after contenteditable element is focused. expected Text node \"foo\" but got Element node <div id=container>'."
+  },
+  {
+   "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
+   "old": "7 of 13 subtests fail; first: assert_equals: focusreset is fired, as focus wasn't explicitly updated expected 1 but got 0",
+   "new": "4 of 13 subtests fail: focusreset never fires. Chromium fails these too.",
+   "why": "Count is 4 of 13 now, not 7 of 13, and Chromium 159 fails all 4."
+  },
+  {
+   "file": "html/interaction/focus/processing-model/legend-focusable.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Harness error: the legend's inline onfocus handler cannot see the page's top-level `const t`, because content-attribute handlers resolve every name on the window first. Chromium passes.",
+   "why": "The run ends with 'Uncaught TypeError: Cannot read properties of undefined (reading \\'step\\')', not a runner timeout. compileEventHandler's outermost `with` scope (windowScopeFor in events/event.ts) has has() return true for every name, so it hides the realm's global lexical bindings (`const`, `let`, `class` of classic scripts). A probe: <script>const a=5</script><button onclick=\"r=typeof a\"> gives 'undefined' in native-dom."
+  },
+  {
+   "file": "html/interaction/focus/processing-model/preventScroll-textarea.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes.",
+   "why": "CI message is now 'Test timed out', not the runner timeout in the reason. Cause: the WPT worker dispatches DOMContentLoaded and load synchronously after the last script, before microtasks run, so the first promise_test (started from a microtask) adds its load listener too late and hangs. Patching worker.ts to await one macrotask before dispatching DOMContentLoaded makes this file pass, so the entry goes away with that runner fix."
+  },
+  {
+   "file": "html/interaction/focus/the-autofocus-attribute/autofocus-area.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "autofocus is not implemented: the <area autofocus> is never focused and activeElement stays <body>. Chromium passes.",
+   "why": "The message is now an assert_equals failure, not a runner timeout: the image delays load, so the promise_test listens in time."
+  },
+  {
+   "file": "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes.",
+   "why": "CI message is now 'Test timed out', not the runner timeout in the reason. Cause: the WPT worker dispatches DOMContentLoaded and load synchronously after the last script, before microtasks run, so the first promise_test (started from a microtask) adds its load listener too late and hangs. Patching worker.ts to await one macrotask before dispatching DOMContentLoaded makes this file pass (it checks that autofocus does not steal focus, which holds while autofocus is unimplemented)."
+  },
+  {
+   "file": "html/interaction/focus/the-autofocus-attribute/autofocus-on-stable-document.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so the inserted <input autofocus> is never focused. Chromium passes.",
+   "why": "CI message is now 'Test timed out', not the runner timeout in the reason. Cause: the WPT worker dispatches DOMContentLoaded and load synchronously after the last script, before microtasks run, so the first promise_test (started from a microtask) adds its load listener too late and hangs. Patching worker.ts to await one macrotask before dispatching DOMContentLoaded turns the timeout into 'expected <input autofocus> but got <body>'."
+  },
+  {
+   "file": "html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so activeElement.id is ''. Chromium passes.",
+   "why": "CI message is now 'Test timed out', not the runner timeout in the reason. Cause: the WPT worker dispatches DOMContentLoaded and load synchronously after the last script, before microtasks run, so the first promise_test (started from a microtask) adds its load listener too late and hangs. Patching worker.ts to await one macrotask before dispatching DOMContentLoaded turns the timeout into 'expected \"second\" but got \"\"'."
+  },
+  {
+   "file": "selection/selection-content-visibility-hidden.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: Text with content-visibility: hidden should not be selected expected \"\" but got \"This is hidden text.\\n\\n \\n promise_test(async t => {\u2026",
+   "new": "Fails only in the runner: testharness.js output stays on, so selecting the body picks up its 'Running, 0 complete, 1 remain' log text. wptrunner turns output off; native-dom already leaves out the content-visibility: hidden text.",
+   "why": "The message changed from the hidden paragraph's text to 'got \"Running, 0 complete, 1 remain\"'. The runner never loads wptrunner's testharnessreport.js, which calls setup({output: false})."
+  },
+  {
+   "file": "selection/toString-user-select-none.html",
+   "old": "3 of 3 subtests fail; first: assert_equals: Basic user-select: none content should be excluded expected \"ac\" but got \"\\n abc\\n \"",
+   "new": "3 of 3 subtests fail: Selection.toString() keeps user-select: none text; Chromium leaves it out. Chromium passes.",
+   "why": "The first message changed: it now gets \"abc\", not \"\\n abc\\n \"."
+  },
+  {
+   "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
+   "old": "4 of 6 subtests fail; first: Shadow root mode must be \"open\" or \"closed\".",
+   "new": "4 of 6 subtests fail: the runner loads no ?mode= variant, so attachShadow({mode: null}) throws. Chromium passes (it runs the variants).",
+   "why": "'Shadow root mode must be \"open\" or \"closed\"' comes from mode = URLSearchParams(location.search).get('mode') being null. This is a runner limitation, like the ?granularity= entries."
+  },
+  {
+   "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
+   "old": "4 of 4 subtests fail; first: Shadow root mode must be \"open\" or \"closed\".",
+   "new": "4 of 4 subtests fail: the runner loads no ?mode= variant, so attachShadow({mode: null}) throws. Chromium fails these too.",
+   "why": "Same ?mode= variant cause. Chromium 159 fails all 4."
+  },
+  {
+   "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')",
+   "new": "1 of 1 subtests fail: getRangeAt(0) does not throw for a selection that crosses shadow boundaries. Chromium fails it too.",
+   "why": "The message changed from \"Cannot read properties of null (reading 'getElementById')\" to 'assert_throws_dom: ... did not throw', and Chromium 159 fails it."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "html/interaction/focus/focusreset/focusreset-basic.tentative.html",
+   "detail": "5 of 9 fail (focusreset is unimplemented); Chromium 159 fails all 5."
+  },
+  {
+   "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
+   "detail": "4 of 13 fail; Chromium fails all 4 (see reason_fixes)."
+  },
+  {
+   "file": "html/interaction/focus/focusreset/focusreset-moveBefore.tentative.html",
+   "detail": "1 of 3 fails; Chromium fails it."
+  },
+  {
+   "file": "html/interaction/focus/focusreset/focusreset-removal-variants.tentative.html",
+   "detail": "22 of 22 fail; Chromium fails all 22."
+  },
+  {
+   "file": "html/interaction/focus/processing-model/focus-fixup-rule-disabled.tentative.html",
+   "detail": "7 of 7 fail; Chromium fails all 7."
+  },
+  {
+   "file": "html/interaction/focus/setSequentialFocusStartingPoint.tentative.html",
+   "detail": "The reason already says Chromium lacks it (158); Chromium 159 still fails."
+  },
+  {
+   "file": "selection/bidi/modify-extend-by-character.html",
+   "detail": "10 of 28 fail; Chromium fails all 10."
+  },
+  {
+   "file": "selection/bidi/modify-move-by-character.html",
+   "detail": "10 of 28 fail; Chromium fails all 10."
+  },
+  {
+   "file": "selection/contenteditable/selection-outside-focused-editing-host.tentative.html",
+   "detail": "1 of 3 fails; Chromium fails it."
+  },
+  {
+   "file": "selection/modify-line-flex-row.tentative.html",
+   "detail": "2 of 2 fail; Chromium fails both (the reason says layout, which is also true)."
+  },
+  {
+   "file": "selection/script-and-style-elements.html",
+   "detail": "1 of 1 fails; Chromium fails it."
+  },
+  {
+   "file": "selection/selection-range-in-shadow-after-the-shadow-removed.tentative.html",
+   "detail": "4 of 4 fail; Chromium fails all 4 (see reason_fixes)."
+  },
+  {
+   "file": "selection/shadow-dom/tentative/Selection-anchor-focus-rescoping.tentative.html",
+   "detail": "16 of 21 fail; the reason already says Chromium does not rescope either. Chromium 159 fails all 16."
+  },
+  {
+   "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
+   "detail": "1 of 1 fails; Chromium fails it (see reason_fixes)."
+  }
+ ],
+ "stale": [
+  "html/interaction/focus/focusgroup/tentative/ax-role-inference-top-layer.html",
+  "html/interaction/focus/focusgroup/tentative/focusgroupstart-scope-owners.html",
+  "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html",
+  "selection/shadow-dom/cross-shadow-boundary-extend.html",
+  "selection/shadow-dom/tentative/Range-isPointInRange.html",
+  "selection/shadow-dom/tentative/Selection-getComposedRanges-collapsed.html",
+  "selection/shadow-dom/tentative/Selection-isCollapsed.html"
+ ],
+ "bugs": [
+  {
+   "title": "Focus events fired by focus()/blur() have view null",
+   "files": [
+    "html/interaction/focus/focus-management/focus-event-view.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The focusing and unfocusing steps build FocusEvent('focus'|'focusin'|'blur'|'focusout') without view.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (lines ~321-329 and ~704-710)",
+   "fix_size": "S: pass view: the element's document's defaultView in the four FocusEvent inits."
+  },
+  {
+   "title": "<frame> tabIndex defaults to -1 instead of 0",
+   "files": [
+    "html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "DEFAULT_FOCUSABLE_ELEMENTS lacks 'frame'.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (DEFAULT_FOCUSABLE_ELEMENTS, defaultTabIndexFor)",
+   "fix_size": "S: add 'frame' to the set."
+  },
+  {
+   "title": "Focusing a contenteditable element does not put the caret in it",
+   "files": [
+    "html/interaction/focus/focus-selection.html",
+    "selection/caret/move-around-generated-content.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Only text controls move the selection on focus (moveSelectionIntoTextControl). Chromium collapses the selection to the first position in an editing host on focus() when it is not already inside. A probe confirms it: getSelection().rangeCount stays 0 after focusing <div contenteditable>abc</div>. It also fails move-around-generated-content's inner 'caret should start at the beginning of the first line' tests with 'Invalid range index' once the runner's load-order bug is fixed.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (focusing steps, ~line 336) and packages/runtime/src/range.ts",
+   "fix_size": "M: on focus of an editing host whose selection is outside it, collapse to its first editable position."
+  },
+  {
+   "title": "Window's Node aliases root/global/GLOBAL hide named access to elements with those ids",
+   "files": [
+    "html/interaction/focus/focusgroup/tentative/opt-out-barriers/complex-nested-opt-out.html",
+    "html/interaction/focus/focusgroup/tentative/forward-navigation/does-not-move-when-on-focusgroup-root.html",
+    "html/interaction/focus/focusgroup/tentative/backward-navigation/does-not-move-when-on-focusgroup-root.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Window declares own fields global, GLOBAL and root copied from Node's globalThis. root and GLOBAL are undefined on Node 22, and global is Node's global object. Own properties win over the named-properties object, so window.root is undefined even with <div id=root>; 19 focusgroup files use id=root. <div id=\"root\"> is also the usual React mount point.",
+   "likely_file": "packages/runtime/src/window/window.ts (lines 588-590) and register-globals.ts (nativeDomGlobalNames)",
+   "fix_size": "S/M: drop the aliases, or define them only when Node actually has them, so named access falls through. Check the happy-dom parity test window.test.ts:334 first."
+  },
+  {
+   "title": "Inline event handlers cannot see top-level let/const/class of classic scripts",
+   "files": [
+    "html/interaction/focus/processing-model/legend-focusable.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "compileEventHandler wraps the handler in with(windowScope), where windowScopeFor's Proxy has() always returns true, so every free name resolves on window. That hides the realm's global lexical declarations, which browsers resolve in the global environment.",
+   "likely_file": "packages/runtime/src/events/event.ts (windowScopeFor, compileEventHandler)",
+   "fix_size": "M: make has() return `property in window` so other names fall through to the global environment, keeping undeclared assignment on the window."
+  },
+  {
+   "title": "Disabling an ancestor fieldset blurs the focused control at once",
+   "files": [
+    "html/interaction/focus/processing-model/focus-fixup-rule-one-no-dialogs.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "blurFocusInDisabledFieldset blurs at once on purpose, citing Chromium 158 (html-interaction.test.ts:676), but Chromium 159 passes #button4, which asserts focus is not fixed up at once. The unit test's DOM differs (fieldset > div > button against fieldset > button) and it uses setAttribute; check both in Chromium.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (blurFocusInDisabledFieldset)",
+   "fix_size": "S once confirmed: route it through the deferred focus fixup, as for the control's own disabled."
+  },
+  {
+   "title": "document.all is missing",
+   "files": [
+    "selection/textcontrols/focus.html"
+   ],
+   "subtests": 0,
+   "chromium": "Chromium has document.all; this file's only subtest needs pointer input, so fixing this changes no result here",
+   "cause": "No HTMLAllCollection: `const { p, textarea } = document.all` throws, so the file ends with a harness error before its testdriver subtest.",
+   "likely_file": "packages/runtime/src/dom/document.ts",
+   "fix_size": "M: an HTMLAllCollection object with named and indexed access (typeof 'undefined' cannot be emulated in JS)."
+  }
+ ],
+ "notes": [
+  "Focusgroup (~495 Chromium-PASS failures): I reran every file with testdriver set to in_automation=true, so each testdriver call rejects at once instead of hanging. 446 of 470 focusgroup failures then fail with a testdriver message (send_keys/action_sequence/get_computed_role). Each really moves focus with arrow keys, Tab or Home/End through test_driver.send_keys or Actions (focusAndKeyPress and sendKey in focus-utils.js). Programmatic focus() cannot drive focusgroup navigation, and native-dom has no focusgroup implementation either. The other 24: idl-reflection.html (a realGaps entry), complex-nested-opt-out's last subtest (now in new_realGaps), the two does-not-move-when-on-focusgroup-root files (the bare `root` is undefined, but the subtest then needs send_keys) and various-element-types' 'All items ... focusable' (passes once the earlier hang is gone). So the focusgroup-utils.js and testdriver labels hold.",
+  "RUNNER BUG (packages/bench/src/wpt/worker.ts): after running the scripts, the worker dispatches DOMContentLoaded and load synchronously, before microtasks run, unless an image is pending. testharness.js starts the first promise_test from a microtask, so any promise_test that awaits window load hangs until the 10 s harness timeout. A browser fires load in a later task. I patched a copy of the worker to `await new Promise(r => setTimeout(r, 0))` before DOMContentLoaded. With that, 'Initializing tests' in selection/caret/move-around-{contenteditable-false,generated-content}.html passes. preventScroll-nested-scroll-elements.html (now labeled needs-layout), preventScroll-textarea.html and autofocus-not-processed-when-top-document-has-focused-element.html pass. autofocus-on-stable-document.html and spin-by-blocking-style-sheet.html fail on the real autofocus gap instead, and the iframe autofocus files fail on their iframe asserts instead of timing out. Other folders likely have more such files. Grep for promise_tests that await 'load' or waitForLoad(window).",
+  "RUNNER BUG: testharness.js output stays on. The runner skips testharnessreport.js and never calls setup({output: false}) as wptrunner's version does, so testharness writes its 'Running, N complete' log into the body. Any test that serializes or selects document.body sees it: selection/selection-content-visibility-hidden.html fails only for this.",
+  "Runner improvement: testdriver's manual-mode send_keys and click wait forever for real input, so each focusgroup file burns the full 10 s harness timeout and later non-input subtests never run. Setting test_driver_internal.in_automation = true in the runner makes them reject at once ('send_keys() is not implemented by testdriver-vendor.js'). The message rule then classifies them directly, the run is shorter, and subtests behind them still run, as with the complex-nested-opt-out bug above.",
+  "With click and send_keys stubbed, selection/{contenteditable,textcontrols}/initial-selection-during-focus-event-propagation.html, canvas-click.html, textcontrols/click-input-after-iframe-focus.html and stringifier_editable_element.tentative.html's 'programatically calling .click() (with href)' pass. The input in those is incidental, and native-dom gets the behavior under test right, so nothing is hidden there. The other selection testdriver failures place the caret or extend the selection by pointer hit testing or arrow keys, so their label is right.",
+  "processing-model/focusVisible.html needs a real mouse click to set the 'last focus by pointer' state, so its label is right. A probe found a possible gap: after reset.focus({focusVisible:false}), button.focus() with no options matches :focus-visible in native-dom. Selectors 4's heuristic says a script focus inherits non-visibility from the previously focused element. I left it unverified.",
+  "blur-non-focusable.html 'hidden ancestor with layout flush' fails on getClientRects().length == 1 for an element in a hidden subtree with layout off. It is a layout-off artifact, so the needs-layout label is right.",
+  "realGaps reasons generated as 'not run: harness TIMEOUT (runner timeout)' no longer match: the CI message is 'Test timed out' (the harness's own timeout). All 5 such entries are in reason_fixes.",
+  "ax-role-inference-top-layer.html and focusgroupstart-scope-owners.html still fail, but the testdriver message rule now classifies them before realGaps, so their realGaps entries are dead (listed as stale).",
+  "#button4 dropped by the lead: local Playwright Chromium 158.0.8127.88 blurs at once on fieldset.disabled = true (matches native-dom and html-interaction.test.ts:626); wpt.fyi Chromium 159 passes, so the behavior changed after 158."
+ ]
+}

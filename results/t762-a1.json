@@ -1,0 +1,1455 @@
+{
+ "task": "t762",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "ede6ffea..e73f7841 (15 commits on main, one per folder, expectation-only: tests/compat/wpt/manifest.json)",
+ "commits": [
+  {
+   "sha": "ede6ffea",
+   "subject": "test(wpt): audit dom/nodes expectations"
+  },
+  {
+   "sha": "6c12162b",
+   "subject": "test(wpt): audit dom/events expectations"
+  },
+  {
+   "sha": "065bae3b",
+   "subject": "test(wpt): audit dom/ranges expectations"
+  },
+  {
+   "sha": "bad597a8",
+   "subject": "test(wpt): audit css/selectors expectations"
+  },
+  {
+   "sha": "97700b79",
+   "subject": "test(wpt): audit css/cssom expectations"
+  },
+  {
+   "sha": "971e11e2",
+   "subject": "test(wpt): audit html/semantics/forms expectations"
+  },
+  {
+   "sha": "02696455",
+   "subject": "test(wpt): audit html/interaction/focus expectations"
+  },
+  {
+   "sha": "e464e7b9",
+   "subject": "test(wpt): audit html/semantics/document-metadata expectations"
+  },
+  {
+   "sha": "42b5d512",
+   "subject": "test(wpt): audit custom-elements expectations"
+  },
+  {
+   "sha": "621a11f2",
+   "subject": "test(wpt): audit selection expectations"
+  },
+  {
+   "sha": "e1bab334",
+   "subject": "test(wpt): audit named-access-on-the-window-object expectations"
+  },
+  {
+   "sha": "03fe6a20",
+   "subject": "test(wpt): audit intersection-observer expectations"
+  },
+  {
+   "sha": "e049f383",
+   "subject": "test(wpt): audit html/syntax expectations"
+  },
+  {
+   "sha": "cce475eb",
+   "subject": "test(wpt): audit domparsing expectations"
+  },
+  {
+   "sha": "e73f7841",
+   "subject": "test(wpt): audit shadow-dom/declarative expectations"
+  }
+ ],
+ "wip_branch": "wip/perf-2-t762 at 05ce85d7 (same tree as e73f7841 before the rebase; pushed for the WPT dispatch; can be deleted). Per-group audit outputs and scripts: research/t762/ on the board branch.",
+ "gate": "pnpm -w fmt and pnpm -w docs:links passed on 05ce85d7 (670 links, none broken); fmt rerun after the rebase onto 66114fba (main's 5 new commits touch no WPT file). WPT via wpt.yml on the 15 changed folders: https://github.com/Dunqing/native-dom/actions/runs/49855307119 on 05ce85d7, success, 110454/125045 subtests, 0 unexpected; per-folder categories equal the local reclassification except css/cssom passing 4 more (runtime commits on main after 629917d). Local full run, release binding (pnpm --filter @native-dom/native-core build:native, 19,258,824 bytes, then pnpm -w build) on main 629917d: 112328/127134 pass, 0 unexpected, 2319 s, failures identical file by file to CI run 49840380630 on 629917d; reclassified with the new manifest: 0 unexpected. /code-review medium on origin/main...05ce85d7: no important findings. Deslop: no hedge or filler words in added reasons; the two duplicate syntax.html entries merged.",
+ "summary": "Audited every failing native-dom subtest in the 18 manifest folders outside html/browsers/history and the PI files: 14,806 failures (CI run 49840380630 on 629917d; the local release run gives the same failures) against their test sources and Chromium 159's per-subtest results, in six folder groups. Rule labels mostly hold: 4176 dom/ranges timeouts and most html/syntax, forms and focus failures really need iframes, the WPT server or testdriver. Relabeled as realGaps: 92 entries (129 subtests) that Chromium passes and that a needs-navigation, needs-layout or harness-limitation source rule hid only because another subtest in the file uses an iframe, geometry or testdriver. Removed 152 stale realGaps entries whose files pass in both runs, merged 1 duplicate, rewrote 327 reasons whose counts or causes no longer matched. Totals on 629917d's results: real-gap 7530 -> 7659, needs-navigation 5701 -> 5634, needs-layout 391 -> 346, harness-limitation 1184 -> 1167, unexpected 0. Smaller than t734's history relabel (76 -> 156) because the other folders' source rules already skip 'missing API' messages via exceptMessage; the hidden bugs were wrong-value assertions sharing a file with an iframe or testdriver subtest.",
+ "per_folder_counts": {
+  "css/cssom": {
+   "pass": {
+    "before": 1825,
+    "after": 1825
+   },
+   "real-gap": {
+    "before": 279,
+    "after": 284
+   },
+   "needs-navigation": {
+    "before": 19,
+    "after": 14
+   },
+   "needs-layout": {
+    "before": 3,
+    "after": 3
+   },
+   "harness-limitation": {
+    "before": 7,
+    "after": 7
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "css/selectors": {
+   "pass": {
+    "before": 4610,
+    "after": 4610
+   },
+   "real-gap": {
+    "before": 1279,
+    "after": 1282
+   },
+   "needs-navigation": {
+    "before": 0,
+    "after": 0
+   },
+   "needs-layout": {
+    "before": 48,
+    "after": 48
+   },
+   "harness-limitation": {
+    "before": 119,
+    "after": 116
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "custom-elements": {
+   "pass": {
+    "before": 4343,
+    "after": 4343
+   },
+   "real-gap": {
+    "before": 401,
+    "after": 411
+   },
+   "needs-navigation": {
+    "before": 21,
+    "after": 11
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 72,
+    "after": 72
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "dom/events": {
+   "pass": {
+    "before": 660,
+    "after": 660
+   },
+   "real-gap": {
+    "before": 87,
+    "after": 90
+   },
+   "needs-navigation": {
+    "before": 38,
+    "after": 37
+   },
+   "needs-layout": {
+    "before": 23,
+    "after": 23
+   },
+   "harness-limitation": {
+    "before": 33,
+    "after": 31
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "dom/nodes": {
+   "pass": {
+    "before": 9191,
+    "after": 9191
+   },
+   "real-gap": {
+    "before": 1015,
+    "after": 1028
+   },
+   "needs-navigation": {
+    "before": 571,
+    "after": 559
+   },
+   "needs-layout": {
+    "before": 10,
+    "after": 9
+   },
+   "harness-limitation": {
+    "before": 12,
+    "after": 12
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "dom/ranges": {
+   "pass": {
+    "before": 40342,
+    "after": 40342
+   },
+   "real-gap": {
+    "before": 204,
+    "after": 204
+   },
+   "needs-navigation": {
+    "before": 4176,
+    "after": 4176
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "dom/traversal": {
+   "pass": {
+    "before": 1607,
+    "after": 1607
+   },
+   "real-gap": {
+    "before": 0,
+    "after": 0
+   },
+   "needs-navigation": {
+    "before": 3,
+    "after": 3
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "domparsing": {
+   "pass": {
+    "before": 661,
+    "after": 661
+   },
+   "real-gap": {
+    "before": 2986,
+    "after": 2986
+   },
+   "needs-navigation": {
+    "before": 38,
+    "after": 38
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/browsers/history": {
+   "pass": {
+    "before": 255,
+    "after": 255
+   },
+   "real-gap": {
+    "before": 56,
+    "after": 56
+   },
+   "needs-navigation": {
+    "before": 89,
+    "after": 89
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 1,
+    "after": 1
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/browsers/the-window-object/named-access-on-the-window-object": {
+   "pass": {
+    "before": 70,
+    "after": 70
+   },
+   "real-gap": {
+    "before": 6,
+    "after": 9
+   },
+   "needs-navigation": {
+    "before": 21,
+    "after": 18
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/interaction/focus": {
+   "pass": {
+    "before": 204,
+    "after": 204
+   },
+   "real-gap": {
+    "before": 74,
+    "after": 78
+   },
+   "needs-navigation": {
+    "before": 47,
+    "after": 44
+   },
+   "needs-layout": {
+    "before": 16,
+    "after": 16
+   },
+   "harness-limitation": {
+    "before": 495,
+    "after": 494
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/semantics/document-metadata": {
+   "pass": {
+    "before": 131,
+    "after": 131
+   },
+   "real-gap": {
+    "before": 109,
+    "after": 111
+   },
+   "needs-navigation": {
+    "before": 157,
+    "after": 155
+   },
+   "needs-layout": {
+    "before": 1,
+    "after": 1
+   },
+   "harness-limitation": {
+    "before": 20,
+    "after": 20
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/semantics/forms": {
+   "pass": {
+    "before": 3889,
+    "after": 3889
+   },
+   "real-gap": {
+    "before": 735,
+    "after": 760
+   },
+   "needs-navigation": {
+    "before": 85,
+    "after": 74
+   },
+   "needs-layout": {
+    "before": 23,
+    "after": 20
+   },
+   "harness-limitation": {
+    "before": 307,
+    "after": 296
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "html/syntax": {
+   "pass": {
+    "before": 2864,
+    "after": 2864
+   },
+   "real-gap": {
+    "before": 133,
+    "after": 150
+   },
+   "needs-navigation": {
+    "before": 302,
+    "after": 285
+   },
+   "needs-layout": {
+    "before": 9,
+    "after": 9
+   },
+   "harness-limitation": {
+    "before": 1,
+    "after": 1
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "intersection-observer": {
+   "pass": {
+    "before": 92,
+    "after": 92
+   },
+   "real-gap": {
+    "before": 6,
+    "after": 50
+   },
+   "needs-navigation": {
+    "before": 68,
+    "after": 65
+   },
+   "needs-layout": {
+    "before": 213,
+    "after": 172
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "resize-observer": {
+   "pass": {
+    "before": 14,
+    "after": 14
+   },
+   "real-gap": {
+    "before": 0,
+    "after": 0
+   },
+   "needs-navigation": {
+    "before": 4,
+    "after": 4
+   },
+   "needs-layout": {
+    "before": 44,
+    "after": 44
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "screen-orientation": {
+   "pass": {
+    "before": 2,
+    "after": 2
+   },
+   "real-gap": {
+    "before": 1,
+    "after": 1
+   },
+   "needs-navigation": {
+    "before": 0,
+    "after": 0
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 13,
+    "after": 13
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "selection": {
+   "pass": {
+    "before": 33845,
+    "after": 33845
+   },
+   "real-gap": {
+    "before": 108,
+    "after": 108
+   },
+   "needs-navigation": {
+    "before": 59,
+    "after": 59
+   },
+   "needs-layout": {
+    "before": 1,
+    "after": 1
+   },
+   "harness-limitation": {
+    "before": 104,
+    "after": 104
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "shadow-dom/declarative": {
+   "pass": {
+    "before": 7723,
+    "after": 7723
+   },
+   "real-gap": {
+    "before": 51,
+    "after": 51
+   },
+   "needs-navigation": {
+    "before": 3,
+    "after": 3
+   },
+   "needs-layout": {
+    "before": 0,
+    "after": 0
+   },
+   "harness-limitation": {
+    "before": 0,
+    "after": 0
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  },
+  "TOTAL": {
+   "pass": {
+    "before": 112328,
+    "after": 112328
+   },
+   "real-gap": {
+    "before": 7530,
+    "after": 7659
+   },
+   "needs-navigation": {
+    "before": 5701,
+    "after": 5634
+   },
+   "needs-layout": {
+    "before": 391,
+    "after": 346
+   },
+   "harness-limitation": {
+    "before": 1184,
+    "after": 1167
+   },
+   "unexpected": {
+    "before": 0,
+    "after": 0
+   }
+  }
+ },
+ "classification_by_group": {
+  "note": "Units: failing subtests, except 'stale' in A, B, C and D, which counts entries (E and F list their stale entries separately: 7 and 69). F's 762 'chromium_no_result' are mostly quirks/XHTML iframe subtests absent from Chromium's run. Per-entry details: research/t762/<group>-out.json on the board branch.",
+  "A dom/nodes, dom/events, dom/ranges, dom/traversal": {
+   "correct_label": 4806,
+   "native_dom_bug": 314,
+   "chromium_match": 60,
+   "harness_or_test_limitation": 743,
+   "stale_entries": 35
+  },
+  "B html/syntax, domparsing, shadow-dom/declarative": {
+   "correct_label": 3264,
+   "native_dom_bug": 36,
+   "chromium_match": 153,
+   "harness_or_test_limitation": 70,
+   "stale_entries": 8
+  },
+  "C html/semantics/forms": {
+   "correct_label": 604,
+   "native_dom_bug": 23,
+   "chromium_match": 299,
+   "harness_or_test_limitation": 224,
+   "stale_entries": 32
+  },
+  "D document-metadata, named-access, intersection-observer, resize-observer, screen-orientation": {
+   "correct_label": 414,
+   "native_dom_bug": 68,
+   "chromium_match": 91,
+   "harness_or_test_limitation": 90,
+   "stale_entries": 1
+  },
+  "E html/interaction/focus, selection": {
+   "correct_label": 696,
+   "native_dom_bug": 5,
+   "chromium_match": 181,
+   "harness_or_test_limitation": 22,
+   "stale_entries": 7
+  },
+  "F css/cssom, css/selectors, custom-elements": {
+   "correct_label": 251,
+   "native_dom_bug": 538,
+   "chromium_match": 580,
+   "harness_or_test_limitation": 117,
+   "chromium_no_result": 762,
+   "stale_entries": 69
+  }
+ },
+ "bugs": [
+  {
+   "title": "Namespaced attributes act as null-namespace ones",
+   "files": [
+    "dom/nodes/namespaced-attribute-mutations.html"
+   ],
+   "subtests": 6,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Reflection and attribute-change steps key on the qualified/local name: removing a namespaced style attribute clears element.style; namespaced slot, src, type, open take effect.",
+   "likely_file": "packages/runtime/src/attribute-access.ts (getAttributeOf), attribute change steps",
+   "size": "M"
+  },
+  {
+   "title": "createElementNS(HTML, 'html:span') gives HTMLUnknownElement",
+   "files": [
+    "dom/nodes/Document-createElementNS.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "The prefix stops the interface lookup by local name.",
+   "likely_file": "packages/runtime/src/dom/document.ts (createElementNS)",
+   "size": "S"
+  },
+  {
+   "title": "Namespaced attribute selectors: [ns|attr] never matches, [*|attr] checks one attribute",
+   "files": [
+    "css/selectors/attribute-selectors/attribute-case/semantics.html"
+   ],
+   "subtests": 4,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "attr_matches ignores the namespace in both selector engines (already a realGaps file; reason now names it).",
+   "likely_file": "packages/native-core/src/query/servo.rs, packages/native-core/src/stylo/dom.rs",
+   "size": "M"
+  },
+  {
+   "title": "window.event decided when the listener runs, not from the event path",
+   "files": [
+    "dom/events/event-global-extra.window.js"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "A node moved out of a shadow tree during dispatch changes window.event for later listeners.",
+   "likely_file": "packages/runtime/src/events/event.ts (isInShadowTree/currentWindowEvent)",
+   "size": "S"
+  },
+  {
+   "title": "Body/frameset Window-reflecting event handlers aren't forwarded to the Window",
+   "files": [
+    "dom/events/non-cancelable-when-passive/*.html (40 files)",
+    "html/browsers/history 005.html"
+   ],
+   "subtests": 12,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "<body onload> etc. set a handler on the body only; the 40 non-cancelable-when-passive files time out before their testdriver input.",
+   "likely_file": "packages/runtime/src/html/sections.ts (HTMLBodyElement), event handler accessors",
+   "size": "M"
+  },
+  {
+   "title": "Window listeners added through the test global aren't passive by default",
+   "files": [
+    "dom/events/passive-by-default.html"
+   ],
+   "subtests": 8,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "defaultPassive() compares the target with defaultView, so the test global (not the runtime Window) misses (already realGaps).",
+   "likely_file": "packages/runtime/src/events/event.ts (defaultPassive)",
+   "size": "S"
+  },
+  {
+   "title": "focus()/blur() fire focus and blur events with view null",
+   "files": [
+    "html/interaction/focus/focus-management/focus-event-view.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "FocusEvent is created without view.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (focus/blur event creation)",
+   "size": "S"
+  },
+  {
+   "title": "Inline event handlers can't see top-level let/const/class",
+   "files": [
+    "html/interaction/focus/processing-model/legend-focusable.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Content-attribute handler scope resolves every name on the window first.",
+   "likely_file": "packages/runtime/src/events/event.ts (windowScopeFor, compileEventHandler)",
+   "size": "M"
+  },
+  {
+   "title": "No animationiteration/animationend after an animation-delay change",
+   "files": [
+    "dom/events/Event-dispatch-on-disabled-elements.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Timing moves but phase/iteration changes across ticks fire no event; the next promise_test then times out.",
+   "likely_file": "packages/runtime/src/animations/animations.ts (syncCssAnimations)",
+   "size": "M"
+  },
+  {
+   "title": "moveBefore() cancels a running CSS transition",
+   "files": [
+    "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "The removal-time cancel runs for moveBefore.",
+   "likely_file": "packages/runtime/src/animations/animations.ts",
+   "size": "M"
+  },
+  {
+   "title": "about:blank and srcdoc iframe documents don't inherit the parent's base URL",
+   "files": [
+    "dom/nodes/Document-cloneNode-about-base-url.window.js",
+    "dom/nodes/Document-cloneNode-about-base-url-relative.window.js",
+    "dom/nodes/Document-cloneNode-srcdoc-base-url.window.js",
+    "html/semantics/document-metadata/the-base-element/base_about_blank.html",
+    "html/semantics/document-metadata/the-base-element/base_srcdoc.html"
+   ],
+   "subtests": 5,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "baseURI is about:blank / about:srcdoc; the fallback base URL should be the container document's.",
+   "likely_file": "packages/runtime/src/html/embedded.ts (frame documents), packages/runtime/src/dom/document.ts (baseURI)",
+   "size": "S"
+  },
+  {
+   "title": "iframe child windows take no name and are created out of order",
+   "files": [
+    "dom/nodes/moveBefore/iframe-document-preserve.window.js",
+    "dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "The window is created lazily in the contentWindow getter, not in post-connection steps, and ignores the name attribute.",
+   "likely_file": "packages/runtime/src/html/embedded.ts",
+   "size": "M"
+  },
+  {
+   "title": "A sandboxed srcdoc iframe without allow-scripts is parsed with scripting on",
+   "files": [
+    "html/syntax/parsing/inhead-noscript-head.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "<noscript> in head becomes text.",
+   "likely_file": "packages/runtime/src/html/embedded.ts (new Window(srcdoc))",
+   "size": "S"
+  },
+  {
+   "title": "<frame> tabIndex defaults to -1",
+   "files": [
+    "html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "frame is missing from the default-focusable set; Chromium returns 0 as for iframe.",
+   "likely_file": "packages/runtime/src/html-interaction.ts (DEFAULT_FOCUSABLE_ELEMENTS)",
+   "size": "S"
+  },
+  {
+   "title": "window.root / GLOBAL Node aliases hide elements with those ids",
+   "files": [
+    "intersection-observer/root-is-table-with-overflow-scroll.html",
+    "html/interaction/focus/focusgroup/tentative/opt-out-barriers/complex-nested-opt-out.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "native-dom's Window defines root (undefined), shadowing named access.",
+   "likely_file": "packages/runtime/src/window/window.ts (~588-590), packages/runtime/src/register-globals.ts",
+   "size": "S"
+  },
+  {
+   "title": "The test global's prototype chain has no Window.prototype",
+   "files": [
+    "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "The named properties object sits directly under the global; window.constructor and 'bar' in Window.prototype differ. Same cause as the existing prototype.html entry; tied to the test-global vs Window split (docs/design/environments.md).",
+   "likely_file": "packages/runtime/src/window/window.ts (_installNamedPropertiesObject)",
+   "size": "S-M"
+  },
+  {
+   "title": "IntersectionObserver V2 missing (trackVisibility, delay, entry.isVisible)",
+   "files": [
+    "intersection-observer/v2/* (26 files)"
+   ],
+   "subtests": 28,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "API surface absent; isVisible reads undefined.",
+   "likely_file": "packages/runtime/src/layout/observers.ts",
+   "size": "M (API and delay) / L (real occlusion)"
+  },
+  {
+   "title": "IntersectionObserver margins: absolute units rejected, scrollMargin missing, plain SyntaxError",
+   "files": [
+    "intersection-observer/root-margin-scroll-margin-units.html",
+    "intersection-observer/observer-exceptions.html"
+   ],
+   "subtests": 13,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "normalizeIntersectionRootMargin knows px and % only and throws a non-DOMException SyntaxError.",
+   "likely_file": "packages/runtime/src/layout/observers.ts",
+   "size": "S"
+  },
+  {
+   "title": "IntersectionObserver.thresholds not frozen; notifies targets in documents without a browsing context",
+   "files": [
+    "intersection-observer/thresholds-frozen-array.html",
+    "intersection-observer/target-in-detached-document.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/layout/observers.ts",
+   "size": "S"
+  },
+  {
+   "title": "<selectedcontent> is filled only by the parser",
+   "files": [
+    "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html"
+   ],
+   "subtests": 9,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "No update on option.selected, selected attribute, select.value, form.reset() or option removal.",
+   "likely_file": "packages/runtime/src/select-options.ts",
+   "size": "L"
+  },
+  {
+   "title": "Form named properties",
+   "files": [
+    "html/semantics/forms/the-form-element/form-nameditem.html",
+    "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html"
+   ],
+   "subtests": 8,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Own accessors without .value, built-in names not overridden, no past-names map, parser-associated img missing (Chromium also fails 2 of form-nameditem's).",
+   "likely_file": "packages/runtime/src/forms.ts (syncFormNamedProperties)",
+   "size": "L"
+  },
+  {
+   "title": "FormData omits dirname entries",
+   "files": [
+    "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/forms.ts (entry list)",
+   "size": "S"
+  },
+  {
+   "title": "form attribute in a shadow tree resolves against the document",
+   "files": [
+    "html/semantics/forms/the-form-element/form-elements-filter.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Uses document.getElementById, not the control's tree.",
+   "likely_file": "packages/runtime/src/html/html-element.ts (get form)",
+   "size": "S"
+  },
+  {
+   "title": "Removing an option doesn't ask the select for a reset",
+   "files": [
+    "html/semantics/forms/the-select-element/selected-index.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/select-options.ts",
+   "size": "S"
+  },
+  {
+   "title": ":user-valid / :user-invalid ignore a submit button's click()",
+   "files": [
+    "css/selectors/user-valid.html",
+    "css/selectors/user-invalid.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "No user-validity flag set on a submission attempt (docs/design/stylo-servo-gaps.md lists them as never matching).",
+   "likely_file": "packages/runtime/src/forms.ts, packages/native-core/src/query",
+   "size": "M"
+  },
+  {
+   "title": "<option style='display: inherit'> computes inline-block; Chromium computes contents",
+   "files": [
+    "html/semantics/forms/the-select-element/select-option-display-inherit.tentative.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/native-core/src/stylo/ua.css or a Chromium-labeled style adjustment",
+   "size": "S-M"
+  },
+  {
+   "title": "appearance: base-select unsupported",
+   "files": [
+    "html/semantics/forms/the-select-element/customizable-select-listbox/customizable-select-listbox-keyboard-behavior.optional.html",
+    "html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Stylo's Servo build has no base-select (known Stylo gap).",
+   "likely_file": "packages/native-core/src/stylo",
+   "size": "L"
+  },
+  {
+   "title": "document.write() after document.open() keeps no parser state between calls",
+   "files": [
+    "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+    "html/syntax/parsing/insert-into-nonempty-document.html"
+   ],
+   "subtests": 16,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Each write parses a whole document (implied html/head/body).",
+   "likely_file": "packages/runtime/src/dom/document.ts (open/write/close) + a resumable native parser",
+   "size": "L"
+  },
+  {
+   "title": "document.characterSet is a live read of <meta charset>",
+   "files": [
+    "html/syntax/charset/* (6 realGaps whose reasons blamed the runner)",
+    "domparsing DOMParser documents"
+   ],
+   "subtests": 6,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "No label-to-encoding mapping, http-equiv ignored, DOMParser documents report the meta label instead of UTF-8.",
+   "likely_file": "packages/runtime/src/dom/document.ts (characterSet)",
+   "size": "S"
+  },
+  {
+   "title": "Small parsing/serialization gaps",
+   "files": [
+    "html/syntax template clone with nested shadow roots",
+    "domparsing/html-insertion-methods-html-element.html",
+    "shadowrootslotassignment files",
+    "domparsing/XMLSerializer-serializeToString.html"
+   ],
+   "subtests": 9,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Template clone loses clonable shadow roots in nested template contents; setHTMLUnsafe() on <html> uses a body context; shadowrootslotassignment missing; created documents have an empty document.domain; XMLSerializer(Attr) throws a napi i64 error.",
+   "likely_file": "packages/runtime/src/dom/node.ts, dom/element.ts, html/scripting.ts, dom/document.ts, XMLSerializer binding",
+   "size": "S each"
+  },
+  {
+   "title": "adoptedStyleSheets: no constructor-document check, not emptied on adoption",
+   "files": [
+    "css/cssom/CSSStyleSheet-constructable.html"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/dom/document.ts, dom/shadow-root.ts",
+   "size": "S"
+  },
+  {
+   "title": "Scoped registries: global-registry nodes adopted or imported into a scoped-registry document keep a registry",
+   "files": [
+    "custom-elements/registries/adoption.window.js",
+    "custom-elements/registries/Document-importNode-cross-document.window.js"
+   ],
+   "subtests": 10,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "Spec: global registry becomes null when the target document's registry is scoped.",
+   "likely_file": "packages/runtime/src/custom-elements.ts, document-node-helpers.ts",
+   "size": "S"
+  },
+  {
+   "title": ":focus-within propagates past a modal dialog in the top layer",
+   "files": [
+    "css/selectors/user-action-pseudo-top-layer.html"
+   ],
+   "subtests": 5,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/native-core/src/document.rs (selector_focus_within_matches)",
+   "size": "S"
+  },
+  {
+   "title": "Setting src/srcdoc on a connected iframe fires no load",
+   "files": [
+    "html/syntax (2 subtests)"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/html/embedded.ts",
+   "size": "S"
+  },
+  {
+   "title": "Focusing a contenteditable element doesn't put the caret in it",
+   "files": [
+    "html/interaction/focus/focus-selection.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159.0.8154.107 passes (wpt.fyi stable run 5156242465751040, 2026-12-16, per subtest)",
+   "cause": "",
+   "likely_file": "packages/runtime/src/html-interaction.ts (focusing steps)",
+   "size": "M"
+  }
+ ],
+ "proposed_fix_tasks": [
+  {
+   "id": "FX1",
+   "title": "Namespaced attributes: reflection, attribute-change steps, createElementNS prefix, [ns|attr] selectors",
+   "bugs": 3,
+   "size": "M",
+   "folders": "dom/nodes, css/selectors"
+  },
+  {
+   "id": "FX2",
+   "title": "Event dispatch details: body/frameset handler forwarding, passive default on the test global, window.event path flag, FocusEvent.view, inline-handler scope",
+   "bugs": 5,
+   "size": "M",
+   "folders": "dom/events, html/interaction/focus, html/browsers/history"
+  },
+  {
+   "id": "FX3",
+   "title": "CSS animation events after timing changes; moveBefore keeps transitions",
+   "bugs": 2,
+   "size": "M",
+   "folders": "dom/events, dom/nodes"
+  },
+  {
+   "id": "FX4",
+   "title": "Frame documents: about:blank/srcdoc fallback base URL, window name and creation order, src/srcdoc load, sandboxed srcdoc scripting, frame tabIndex",
+   "bugs": 5,
+   "size": "M",
+   "folders": "dom/nodes, html/semantics/document-metadata, html/syntax, html/interaction/focus"
+  },
+  {
+   "id": "FX5",
+   "title": "Window globals: drop root/GLOBAL aliases that hide named elements; Window.prototype in the test global's chain",
+   "bugs": 2,
+   "size": "S-M",
+   "folders": "intersection-observer, html/interaction/focus, named-access"
+  },
+  {
+   "id": "FX6",
+   "title": "IntersectionObserver: margin units, scrollMargin, DOMException, frozen thresholds, no-browsing-context targets; V2 API surface (trackVisibility, delay, isVisible) as a separate M-L item",
+   "bugs": 3,
+   "size": "S (+ M for V2)",
+   "folders": "intersection-observer"
+  },
+  {
+   "id": "FX7",
+   "title": "Forms: dirname entries, form attribute in shadow trees, option-removal reset, :user-valid/:user-invalid on submit; then <selectedcontent> updates and form named properties (L each)",
+   "bugs": 7,
+   "size": "S x4, M, L x2",
+   "folders": "html/semantics/forms, css/selectors"
+  },
+  {
+   "id": "FX8",
+   "title": "Parsing and documents: characterSet mapping, setHTMLUnsafe on <html>, template clone shadow roots, shadowrootslotassignment, document.domain, XMLSerializer(Attr); incremental document.write separately (L, native parser)",
+   "bugs": 7,
+   "size": "S x6, L",
+   "folders": "html/syntax, domparsing, shadow-dom/declarative"
+  },
+  {
+   "id": "FX9",
+   "title": "CSSOM and registries: adoptedStyleSheets checks, scoped-registry adoption/import, :focus-within at the top layer",
+   "bugs": 3,
+   "size": "S",
+   "folders": "css/cssom, custom-elements, css/selectors"
+  }
+ ],
+ "not_relabeled": [
+  "focus-fixup-rule-one-no-dialogs.html #button4: wpt.fyi Chromium 159 passes, but local Playwright Chromium 158.0.8127.88 blurs at once on fieldset.disabled = true, as native-dom does (html-interaction.test.ts:626 cites Chromium 158). Chromium 158 match; recheck when the pinned Chromium moves to 159.",
+  "Two documented design decisions stay as realGaps reasons, not fix proposals: relative url() not resolved in computed values (docs/design/stylo-servo-gaps.md) and template contents sharing the main document (docs/design/custom-elements.md).",
+  "125 realGaps entries whose reasons now name a non-native-dom cause (iframe navigation, WPT server handlers, testdriver, layout off, the test-global/Window split), some mixed with a native-dom cause. They still count as real-gap; removing them would leave some failures to source rules and some unclassified. Proposed follow-up (S): move the pure ones to source/message rules or subtest-level rules so real-gap counts only native-dom bugs. List: research/t762/nonbug-realgaps.json."
+ ],
+ "runner_findings": [
+  "packages/bench/src/wpt/run.ts:934: --long-timeout throws ReferenceError (maxTimeoutMs used before initialization) on any value; reproduced with --long-timeout=20 on 629917d.",
+  "worker.ts dispatches DOMContentLoaded/load synchronously after the scripts, untrusted (new Event), before the scripts' microtasks and before style elements' load; promise_tests that wait for load time out (7 focus files per group E), style_load_event fails.",
+  "worker.ts runs <script type=test> and type=importmap as JavaScript (10 harness errors, html/syntax).",
+  "The runner doesn't enable dynamic (inserted) scripts, so 17 realGaps files and 2 rule-labeled ones fail only because an inserted script doesn't run.",
+  "testharness.js output stays on, so its log lands in the page body (selection-content-visibility-hidden fails only because of that); readyState is already 'interactive' when scripts run, so #log is inserted early.",
+  "Folder-relative helper scripts (e.g. popover-utils.js) aren't in the sparse checkout; the testdriver message rule misses 'element click intercepted'; the needs-navigation source regexp matches '<iframe' inside serializing.html's test markup."
+ ],
+ "proposed_manifest_additions": {
+  "method": "Local run on main 629917d + this task's manifest, release binding, layout off, 36 candidate folders added to a local copy of manifest.json only (not committed): 2617 files, 92406/105412 subtests pass, 12547 unclassified (no expectations yet), about 75 min with 4 jobs. 'files' counts testharness files the runner selects (XHTML skipped); the Chromium column is wpt.fyi's summary (stable 159, 2026-12-16), which also counts worker variants and other test types, so compare it only as a ceiling. Each addition needs a classification pass like this one before it can land with 0 unexpected.",
+  "first_batch": [
+   {
+    "folder": "html/dom",
+    "files": 232,
+    "native_dom_pass": "61520/64611",
+    "harness_errors": 75,
+    "chromium159_wptfyi": "70700/72486",
+    "priority": "high",
+    "why": "Attribute reflection, document/element IDL (idl-reflection.ts); 95% pass, largest subtest count"
+   },
+   {
+    "folder": "shadow-dom",
+    "files": 260,
+    "native_dom_pass": "6817/7545",
+    "harness_errors": 98,
+    "chromium159_wptfyi": "14379/14798",
+    "priority": "high",
+    "why": "Slots, events, focus delegation, imperative slotting outside declarative/ (only shadow-dom/declarative is in the manifest)"
+   },
+   {
+    "folder": "html/semantics/popovers",
+    "files": 89,
+    "native_dom_pass": "2258/3894",
+    "harness_errors": 27,
+    "chromium159_wptfyi": "3912/3924",
+    "priority": "high",
+    "why": "Popover API is implemented (dialog-popover.ts); 1636 failing subtests to classify"
+   },
+   {
+    "folder": "html/semantics/interactive-elements",
+    "files": 107,
+    "native_dom_pass": "213/558",
+    "harness_errors": 25,
+    "chromium159_wptfyi": "519/565",
+    "priority": "high",
+    "why": "dialog, details, commandfor (implemented)"
+   },
+   {
+    "folder": "web-animations",
+    "files": 144,
+    "native_dom_pass": "3412/4171",
+    "harness_errors": 10,
+    "chromium159_wptfyi": "4084/4265",
+    "priority": "high",
+    "why": "getAnimations/Element.animate used by Vuetify and others (animations/)"
+   },
+   {
+    "folder": "dom/abort",
+    "files": 6,
+    "native_dom_pass": "36/37",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "72/72",
+    "priority": "high",
+    "why": "AbortController/AbortSignal"
+   },
+   {
+    "folder": "dom/collections",
+    "files": 12,
+    "native_dom_pass": "58/60",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "59/60",
+    "priority": "high",
+    "why": "HTMLCollection/NamedNodeMap edge cases"
+   },
+   {
+    "folder": "dom/lists",
+    "files": 5,
+    "native_dom_pass": "186/189",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "188/189",
+    "priority": "high",
+    "why": "DOMTokenList"
+   },
+   {
+    "folder": "html/semantics/selectors",
+    "files": 35,
+    "native_dom_pass": "408/421",
+    "harness_errors": 3,
+    "chromium159_wptfyi": "415/424",
+    "priority": "high",
+    "why": "pseudo-class matching (:checked, :disabled, :default, ...)"
+   },
+   {
+    "folder": "html/semantics/tabular-data",
+    "files": 32,
+    "native_dom_pass": "136/163",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "163/163",
+    "priority": "medium",
+    "why": "table DOM APIs (table.ts)"
+   },
+   {
+    "folder": "html/semantics/grouping-content",
+    "files": 14,
+    "native_dom_pass": "47/47",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "47/47",
+    "priority": "medium",
+    "why": "fully passing; cheap regression cover"
+   },
+   {
+    "folder": "html/semantics/disabled-elements",
+    "files": 7,
+    "native_dom_pass": "230/329",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "340/341",
+    "priority": "medium",
+    "why": "disabled form/element semantics"
+   },
+   {
+    "folder": "css/css-cascade",
+    "files": 95,
+    "native_dom_pass": "1339/1545",
+    "harness_errors": 3,
+    "chromium159_wptfyi": "1744/1765",
+    "priority": "medium",
+    "why": "@layer and cascade CSSOM through Stylo"
+   },
+   {
+    "folder": "css/css-variables",
+    "files": 65,
+    "native_dom_pass": "501/571",
+    "harness_errors": 2,
+    "chromium159_wptfyi": "513/594",
+    "priority": "medium",
+    "why": "custom properties"
+   },
+   {
+    "folder": "css/css-nesting",
+    "files": 24,
+    "native_dom_pass": "120/126",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "128/129",
+    "priority": "medium",
+    "why": "nesting CSSOM"
+   },
+   {
+    "folder": "webstorage",
+    "files": 54,
+    "native_dom_pass": "1210/1287",
+    "harness_errors": 30,
+    "chromium159_wptfyi": "1297/1311",
+    "priority": "medium",
+    "why": "localStorage/sessionStorage"
+   }
+  ],
+  "second_batch": [
+   {
+    "folder": "html/webappapis/timers",
+    "files": 17,
+    "native_dom_pass": "18/26",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "38/39",
+    "priority": "medium",
+    "why": "timers (window vs Node timers, recorded in decisions)"
+   },
+   {
+    "folder": "html/webappapis/microtask-queuing",
+    "files": 4,
+    "native_dom_pass": "7/9",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "27/27",
+    "priority": "medium",
+    "why": "queueMicrotask"
+   },
+   {
+    "folder": "html/webappapis/animation-frames",
+    "files": 12,
+    "native_dom_pass": "15/16",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "16/16",
+    "priority": "medium",
+    "why": "requestAnimationFrame"
+   },
+   {
+    "folder": "html/webappapis/atob",
+    "files": 1,
+    "native_dom_pass": "285/286",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "760/760",
+    "priority": "low",
+    "why": "atob/btoa"
+   },
+   {
+    "folder": "html/webappapis/structured-clone",
+    "files": 2,
+    "native_dom_pass": "142/156",
+    "harness_errors": 0,
+    "chromium159_wptfyi": "293/293",
+    "priority": "low",
+    "why": "structuredClone"
+   },
+   {
+    "folder": "html/editing",
+    "files": 127,
+    "native_dom_pass": "268/430",
+    "harness_errors": 46,
+    "chromium159_wptfyi": "839/956",
+    "priority": "medium",
+    "why": "contenteditable, activation, focus"
+   },
+   {
+    "folder": "uievents",
+    "files": 69,
+    "native_dom_pass": "102/240",
+    "harness_errors": 38,
+    "chromium159_wptfyi": "458/501",
+    "priority": "medium",
+    "why": "UI event constructors and order; many files need testdriver"
+   },
+   {
+    "folder": "css/css-animations",
+    "files": 131,
+    "native_dom_pass": "987/1340",
+    "harness_errors": 8,
+    "chromium159_wptfyi": "1413/1456",
+    "priority": "medium",
+    "why": "CSS animation events and CSSOM"
+   },
+   {
+    "folder": "css/css-transitions",
+    "files": 128,
+    "native_dom_pass": "1245/3365",
+    "harness_errors": 8,
+    "chromium159_wptfyi": "3085/3458",
+    "priority": "low",
+    "why": "transition events; many need layout or real time (37%)"
+   },
+   {
+    "folder": "css/css-highlight-api",
+    "files": 25,
+    "native_dom_pass": "125/231",
+    "harness_errors": 3,
+    "chromium159_wptfyi": "220/264",
+    "priority": "medium",
+    "why": "Highlight/CSS.highlights (2b93c391)"
+   },
+   {
+    "folder": "css/mediaqueries",
+    "files": 37,
+    "native_dom_pass": "292/397",
+    "harness_errors": 7,
+    "chromium159_wptfyi": "1684/1809",
+    "priority": "low",
+    "why": "matchMedia; most need a viewport"
+   },
+   {
+    "folder": "css/css-conditional",
+    "files": 239,
+    "native_dom_pass": "1874/2866",
+    "harness_errors": 90,
+    "chromium159_wptfyi": "3182/3321",
+    "priority": "low",
+    "why": "@supports/@container CSSOM; container queries need layout"
+   },
+   {
+    "folder": "html/semantics/links",
+    "files": 39,
+    "native_dom_pass": "148/231",
+    "harness_errors": 26,
+    "chromium159_wptfyi": "225/231",
+    "priority": "low",
+    "why": "rel/relList, hyperlink auditing; many need navigation"
+   },
+   {
+    "folder": "html/semantics/text-level-semantics",
+    "files": 10,
+    "native_dom_pass": "28/38",
+    "harness_errors": 1,
+    "chromium159_wptfyi": "37/37",
+    "priority": "low",
+    "why": "small"
+   }
+  ],
+  "not_proposed": [
+   {
+    "folder": "domxpath",
+    "files": 35,
+    "native_dom_pass": "2/145",
+    "harness_errors": 3,
+    "chromium159_wptfyi": "1159/1171",
+    "priority": "no",
+    "why": "native-dom doesn't implement document.evaluate/XPathEvaluator (2/145)"
+   },
+   {
+    "folder": "input-events",
+    "files": 27,
+    "native_dom_pass": "177/946",
+    "harness_errors": 11,
+    "chromium159_wptfyi": "2503/3366",
+    "priority": "no",
+    "why": "testdriver-driven (19%)"
+   },
+   {
+    "folder": "pointerevents",
+    "files": 188,
+    "native_dom_pass": "199/631",
+    "harness_errors": 113,
+    "chromium159_wptfyi": "2577/2779",
+    "priority": "no",
+    "why": "mostly testdriver input (113 harness errors of 188 files)"
+   },
+   {
+    "folder": "touch-events",
+    "files": 14,
+    "native_dom_pass": "28/49",
+    "harness_errors": 5,
+    "chromium159_wptfyi": "945/1000",
+    "priority": "no",
+    "why": "testdriver input"
+   },
+   {
+    "folder": "html/webappapis/dynamic-markup-insertion",
+    "files": 159,
+    "native_dom_pass": "102/356",
+    "harness_errors": 112,
+    "chromium159_wptfyi": "384/395",
+    "priority": "no",
+    "why": "document.write/open in iframes; 112 harness errors of 159 files"
+   },
+   {
+    "folder": "html/webappapis/scripting",
+    "files": 116,
+    "native_dom_pass": "148/323",
+    "harness_errors": 35,
+    "chromium159_wptfyi": "1743/1825",
+    "priority": "no",
+    "why": "event-handler and error-reporting tests need navigation/server (46%)"
+   }
+  ]
+ }
+}

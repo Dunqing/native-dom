@@ -1,0 +1,522 @@
+{
+ "css/cssom": {
+  "pass": {
+   "before": 1825,
+   "after": 1825
+  },
+  "real-gap": {
+   "before": 279,
+   "after": 284
+  },
+  "needs-navigation": {
+   "before": 19,
+   "after": 14
+  },
+  "needs-layout": {
+   "before": 3,
+   "after": 3
+  },
+  "harness-limitation": {
+   "before": 7,
+   "after": 7
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "css/selectors": {
+  "pass": {
+   "before": 4610,
+   "after": 4610
+  },
+  "real-gap": {
+   "before": 1279,
+   "after": 1282
+  },
+  "needs-navigation": {
+   "before": 0,
+   "after": 0
+  },
+  "needs-layout": {
+   "before": 48,
+   "after": 48
+  },
+  "harness-limitation": {
+   "before": 119,
+   "after": 116
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "custom-elements": {
+  "pass": {
+   "before": 4343,
+   "after": 4343
+  },
+  "real-gap": {
+   "before": 401,
+   "after": 411
+  },
+  "needs-navigation": {
+   "before": 21,
+   "after": 11
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 72,
+   "after": 72
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "dom/events": {
+  "pass": {
+   "before": 660,
+   "after": 660
+  },
+  "real-gap": {
+   "before": 87,
+   "after": 90
+  },
+  "needs-navigation": {
+   "before": 38,
+   "after": 37
+  },
+  "needs-layout": {
+   "before": 23,
+   "after": 23
+  },
+  "harness-limitation": {
+   "before": 33,
+   "after": 31
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "dom/nodes": {
+  "pass": {
+   "before": 9191,
+   "after": 9191
+  },
+  "real-gap": {
+   "before": 1015,
+   "after": 1028
+  },
+  "needs-navigation": {
+   "before": 571,
+   "after": 559
+  },
+  "needs-layout": {
+   "before": 10,
+   "after": 9
+  },
+  "harness-limitation": {
+   "before": 12,
+   "after": 12
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "dom/ranges": {
+  "pass": {
+   "before": 40342,
+   "after": 40342
+  },
+  "real-gap": {
+   "before": 204,
+   "after": 204
+  },
+  "needs-navigation": {
+   "before": 4176,
+   "after": 4176
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "dom/traversal": {
+  "pass": {
+   "before": 1607,
+   "after": 1607
+  },
+  "real-gap": {
+   "before": 0,
+   "after": 0
+  },
+  "needs-navigation": {
+   "before": 3,
+   "after": 3
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "domparsing": {
+  "pass": {
+   "before": 661,
+   "after": 661
+  },
+  "real-gap": {
+   "before": 2986,
+   "after": 2986
+  },
+  "needs-navigation": {
+   "before": 38,
+   "after": 38
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/browsers/history": {
+  "pass": {
+   "before": 255,
+   "after": 255
+  },
+  "real-gap": {
+   "before": 56,
+   "after": 56
+  },
+  "needs-navigation": {
+   "before": 89,
+   "after": 89
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 1,
+   "after": 1
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/browsers/the-window-object/named-access-on-the-window-object": {
+  "pass": {
+   "before": 70,
+   "after": 70
+  },
+  "real-gap": {
+   "before": 6,
+   "after": 9
+  },
+  "needs-navigation": {
+   "before": 21,
+   "after": 18
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/interaction/focus": {
+  "pass": {
+   "before": 204,
+   "after": 204
+  },
+  "real-gap": {
+   "before": 74,
+   "after": 78
+  },
+  "needs-navigation": {
+   "before": 47,
+   "after": 44
+  },
+  "needs-layout": {
+   "before": 16,
+   "after": 16
+  },
+  "harness-limitation": {
+   "before": 495,
+   "after": 494
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/semantics/document-metadata": {
+  "pass": {
+   "before": 131,
+   "after": 131
+  },
+  "real-gap": {
+   "before": 109,
+   "after": 111
+  },
+  "needs-navigation": {
+   "before": 157,
+   "after": 155
+  },
+  "needs-layout": {
+   "before": 1,
+   "after": 1
+  },
+  "harness-limitation": {
+   "before": 20,
+   "after": 20
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/semantics/forms": {
+  "pass": {
+   "before": 3889,
+   "after": 3889
+  },
+  "real-gap": {
+   "before": 735,
+   "after": 760
+  },
+  "needs-navigation": {
+   "before": 85,
+   "after": 74
+  },
+  "needs-layout": {
+   "before": 23,
+   "after": 20
+  },
+  "harness-limitation": {
+   "before": 307,
+   "after": 296
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "html/syntax": {
+  "pass": {
+   "before": 2864,
+   "after": 2864
+  },
+  "real-gap": {
+   "before": 133,
+   "after": 150
+  },
+  "needs-navigation": {
+   "before": 302,
+   "after": 285
+  },
+  "needs-layout": {
+   "before": 9,
+   "after": 9
+  },
+  "harness-limitation": {
+   "before": 1,
+   "after": 1
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "intersection-observer": {
+  "pass": {
+   "before": 92,
+   "after": 92
+  },
+  "real-gap": {
+   "before": 6,
+   "after": 50
+  },
+  "needs-navigation": {
+   "before": 68,
+   "after": 65
+  },
+  "needs-layout": {
+   "before": 213,
+   "after": 172
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "resize-observer": {
+  "pass": {
+   "before": 14,
+   "after": 14
+  },
+  "real-gap": {
+   "before": 0,
+   "after": 0
+  },
+  "needs-navigation": {
+   "before": 4,
+   "after": 4
+  },
+  "needs-layout": {
+   "before": 44,
+   "after": 44
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "screen-orientation": {
+  "pass": {
+   "before": 2,
+   "after": 2
+  },
+  "real-gap": {
+   "before": 1,
+   "after": 1
+  },
+  "needs-navigation": {
+   "before": 0,
+   "after": 0
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 13,
+   "after": 13
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "selection": {
+  "pass": {
+   "before": 33845,
+   "after": 33845
+  },
+  "real-gap": {
+   "before": 108,
+   "after": 108
+  },
+  "needs-navigation": {
+   "before": 59,
+   "after": 59
+  },
+  "needs-layout": {
+   "before": 1,
+   "after": 1
+  },
+  "harness-limitation": {
+   "before": 104,
+   "after": 104
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "shadow-dom/declarative": {
+  "pass": {
+   "before": 7723,
+   "after": 7723
+  },
+  "real-gap": {
+   "before": 51,
+   "after": 51
+  },
+  "needs-navigation": {
+   "before": 3,
+   "after": 3
+  },
+  "needs-layout": {
+   "before": 0,
+   "after": 0
+  },
+  "harness-limitation": {
+   "before": 0,
+   "after": 0
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ },
+ "TOTAL": {
+  "pass": {
+   "before": 112328,
+   "after": 112328
+  },
+  "real-gap": {
+   "before": 7530,
+   "after": 7659
+  },
+  "needs-navigation": {
+   "before": 5701,
+   "after": 5634
+  },
+  "needs-layout": {
+   "before": 391,
+   "after": 346
+  },
+  "harness-limitation": {
+   "before": 1184,
+   "after": 1167
+  },
+  "unexpected": {
+   "before": 0,
+   "after": 0
+  }
+ }
+}

@@ -1,0 +1,708 @@
+{
+ "group": "A_dom (dom/nodes, dom/events, dom/ranges, dom/traversal)",
+ "files_reviewed": 270,
+ "classification_counts": {
+  "correct_label": 4806,
+  "native_dom_bug": 314,
+  "chromium_match": 60,
+  "harness_or_test_limitation": 743,
+  "stale": 35
+ },
+ "classification_counts_detail": {
+  "rule_failures": {
+   "correct_label": 4806,
+   "native_dom_bug": 16,
+   "chromium_match": 39,
+   "harness_or_test_limitation": 5
+  },
+  "realgap_failures": {
+   "native_dom_bug": 298,
+   "harness_or_test_limitation": 738,
+   "chromium_match": 21,
+   "skipped_PI": 249
+  }
+ },
+ "new_realGaps": [
+  {
+   "file": "dom/nodes/namespaced-attribute-mutations.html",
+   "reason": "Attribute behavior keys on the local name and ignores the namespace: removing a namespaced style attribute clears element.style, and namespaced slot, src, type and open attributes act like the null-namespace ones (slot assigns, iframe.src and input.type reflect them, details opens). Chromium passes.",
+   "evidence": "6 subtests: 'remove a namespaced style attribute preserves HTML/SVG inline style' (style.color \"\" after removeAttributeNS(ns,'style')), slot ('target' vs \"\"), iframe.src ('data:text/html,namespaced' vs \"\"), input.type ('file' vs 'text'), details.open true. Pure same-document DOM; the only iframe use is iframe.src reflection and contentDocument identity, no load awaited. Rule tagged the file needs-navigation for `contentDocument`. Reproduced locally."
+  },
+  {
+   "file": "dom/nodes/Document-createElementNS.html",
+   "subtest": "Lower-case HTML element with a prefix",
+   "reason": "document.createElementNS(HTML namespace, \"html:span\") creates an HTMLUnknownElement instead of HTMLSpanElement: the prefix stops the interface lookup by local name. Chromium passes.",
+   "evidence": "assert_true(element instanceof HTMLSpanElement) fails on the main document; no iframe involved (the file's iframes are only for other subtests). Reproduced: constructor.name HTMLUnknownElement."
+  },
+  {
+   "file": "dom/events/event-global-extra.window.js",
+   "subtest": "window.event should not be affected by nodes moving post-dispatch",
+   "reason": "native-dom decides whether a listener runs inside a shadow tree (window.event undefined) from where the node is when the listener runs, not from the event path built at dispatch, so moving a node out of the shadow tree in a listener sets window.event. Chromium passes.",
+   "evidence": "Shadow DOM only, no iframe: after furtherChild's listener moves child to host, child's listener sees window.event = the event (expected undefined). Cause: events/event.ts sets currentWindowEvent from isInShadowTree(current) at invocation (lines ~1579/1605/1653)."
+  },
+  {
+   "file": "dom/events/Event-dispatch-on-disabled-elements.html",
+   "subtest": "CSS Animation animationstart, animationiteration, animationend fire on disabled form elements",
+   "reason": "Changing animation-delay on a running CSS animation moves its timing (the effect reaches iteration 1, then finishes) but fires no animationiteration or animationend event, so the test waits forever. Not related to disabled controls. Chromium passes.",
+   "evidence": "Times out waiting for animationiteration after elem.style.animationDelay = '-100s' in the animationstart listener. Same on an enabled <div>. No testdriver, no geometry; the testdriver rule tagged the whole file for the separate 'Real clicks' subtest."
+  },
+  {
+   "file": "dom/events/Event-dispatch-on-disabled-elements.html",
+   "subtest": "CSS Animation's animationcancel event fires on disabled form elements",
+   "reason": "Times out only because the previous promise_test never finishes (no animationiteration after an animation-delay change); animationcancel itself fires in native-dom. Chromium passes.",
+   "evidence": "promise_tests run in sequence; a local probe shows animationstart then animationcancel when display:none is set."
+  },
+  {
+   "file": "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html",
+   "reason": "moveBefore() cancels a running CSS transition instead of keeping it, on elements and ::before alike, so the pseudo-element's left jumps to the end value (400px, expected the mid value 200px). Chromium passes.",
+   "evidence": "Asserts getComputedStyle(item, '::before').left; the only geometry read is getBoundingClientRect().x == 0 before the transition, which passes with layout off. Probe: left 200px before the move, 400px after."
+  },
+  {
+   "file": "dom/nodes/moveBefore/iframe-document-preserve.window.js",
+   "subtest": "window.frames ordering does not change due to moveBefore()",
+   "reason": "An iframe's about:blank window doesn't take its name from the iframe's name attribute, so window.frames[0].name is \"\" (expected \"iframe1\"). Chromium passes.",
+   "evidence": "Three src-less iframes; native-dom gives each an about:blank contentWindow and frames[] already matches contentWindow. Fails on assert_equals(window.frames[0].name, 'iframe1') before any move. No load or navigation."
+  },
+  {
+   "file": "dom/nodes/Document-cloneNode-about-base-url.window.js",
+   "subtest": "An about:blank document inherits the initiator base URL",
+   "reason": "An iframe's about:blank document has baseURI \"about:blank\" instead of inheriting its parent's base URL. Chromium passes.",
+   "evidence": "native-dom creates the about:blank document and fires load (no timeout); assert_equals(doc.baseURI, document.baseURI) gets 'about:blank'."
+  },
+  {
+   "file": "dom/nodes/Document-cloneNode-about-base-url-relative.window.js",
+   "subtest": "A relative <base> in an about:blank document resolves against the inherited base URL",
+   "reason": "An iframe's about:blank document doesn't inherit its parent's base URL, so new URL('sub/', doc.baseURI) throws Invalid URL. Chromium passes.",
+   "evidence": "Same as Document-cloneNode-about-base-url: doc.baseURI is 'about:blank'. The file's other two failures fail in Chromium too."
+  },
+  {
+   "file": "dom/nodes/Document-cloneNode-srcdoc-base-url.window.js",
+   "subtest": "A relative <base> in an about:srcdoc document resolves against the inherited base URL",
+   "reason": "An iframe's about:srcdoc document has baseURI \"about:srcdoc\" instead of its parent's base URL, so a relative <base> resolves against about:srcdoc. Chromium passes.",
+   "evidence": "native-dom builds the srcdoc document (got 'about:srcdoc', not a timeout). The file's other three failures fail in Chromium too."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js",
+   "subtest": "Insertion steps: load event fires synchronously *after* iframe DOM insertion, as part of the iframe element's insertion steps",
+   "reason": "Inserting two src-less iframes from one fragment: in iframe1's load event window.frames.length is already 2, because native-dom doesn't create each child window in post-connection order (iframe2's window must not exist yet). Chromium passes.",
+   "evidence": "assert_equals(window.frames.length, 1) gets 2. about:blank iframes, whose windows and synchronous load event native-dom provides; no navigation."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "dom/events/Body-FrameSet-Event-Handlers.html",
+   "old": "2 of 5 subtests fail; first: assert_equals: Convert to function expected \"function\" but got \"object\"",
+   "new": "HTMLBodyElement and HTMLFrameSetElement don't forward their Window-reflecting event handlers (onblur, onerror, onfocus, onload, onresize, onscroll) to the Window, through the content attribute or the IDL attribute. Chromium passes.",
+   "why": "Count stale: 12 of 48 fail now (reason says 2 of 5). Reproduced in the runtime alone: document.body.setAttribute('onfocus', ...) leaves window.onfocus null."
+  },
+  {
+   "file": "dom/events/Event-dispatch-click.html",
+   "old": "4 of 32 subtests fail; first: assert_true: expected true got false",
+   "new": "Activating a nested <a href=\"javascript:...\"> must run its javascript: URL, a navigation native-dom does not do (times out). Chromium passes.",
+   "why": "Count stale: 1 of 33 now (reason says 4 of 32), and the message is a timeout. Really navigation; low priority."
+  },
+  {
+   "file": "dom/events/event-global-event-targets.html",
+   "old": "2 of 5 subtests fail; first: The \"event\" argument must be an instance of Event. Received an instance of Event",
+   "new": "`performance` on the test global is Node's, whose dispatchEvent() rejects a native-dom Event (TypeError), so the Performance subtest fails; a test-environment artifact. Chromium passes.",
+   "why": "Count stale: 1 of 5 now (reason says 2 of 5). Message comes from Node's EventTarget."
+  },
+  {
+   "file": "dom/events/passive-by-default-non-node.html",
+   "old": "1 of 2 subtests fail; first: The \"event\" argument must be an instance of Event. Received an instance of Event",
+   "new": "`performance` on the test global is Node's, whose dispatchEvent() rejects a native-dom Event (TypeError); a test-environment artifact. Chromium passes.",
+   "why": "Counts match but the generated reason hides the cause."
+  },
+  {
+   "file": "dom/events/passive-by-default.html",
+   "old": "8 of 100 subtests fail; first: assert_equals: defaultPrevented expected false but got true",
+   "new": "Through the test global, window.addEventListener() doesn't make touchstart, touchmove, wheel and mousewheel listeners passive by default: defaultPassive() in events/event.ts compares document.defaultView (the environment global) with the runtime Window. The runtime's own Window is passive by default. Chromium passes.",
+   "why": "Counts match (8 of 100), but the cause is a native-dom environment bug that real Vitest suites hit; subtests are named 'for Object' because the global isn't a Window, so Chromium's names differ (None)."
+  },
+  {
+   "file": "dom/events/relatedTarget.window.js",
+   "old": "6 of 6 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 1 child",
+   "new": "3 of 4 failures fail in Chromium too. The 4th, 'Reset if target pointed to a shadow tree pre-dispatch': native-dom decides whether to clear event.target and relatedTarget from where the target is after dispatch, not from the event path, so a listener that moves the target out of the shadow tree leaves them set; Chromium passes that one.",
+   "why": "Count stale: 4 of 6 now (reason says 6 of 6, first message changed). Consider a subtest entry for the one Chromium-passing failure."
+  },
+  {
+   "file": "dom/nodes/Document-cloneNode-base-url-xml.window.js",
+   "old": "3 of 3 subtests fail; first: assert_equals: source expected \"http://web-platform.test:8000/dom/nodes/Document-cloneNode-base-url-xml.window.html\" but got \"http://example.com/foo/b…",
+   "new": "'Clone of an XML document ignores a non-HTML <base> element': native-dom applies a <base> in no namespace to an XML document's base URL. 'Clone of an XHTML document with a <base>' fails in Chromium too. Chromium passes the first.",
+   "why": "Count stale: 2 of 3 now (reason says 3 of 3)."
+  },
+  {
+   "file": "dom/nodes/Document-constructor.html",
+   "old": "2 of 5 subtests fail; first: assert_false: Should not be an XMLDocument expected false got true",
+   "new": "new Document() returns an XMLDocument; it must be a plain Document. Chromium passes.",
+   "why": "Count stale: 1 of 5 now (reason says 2 of 5)."
+  },
+  {
+   "file": "dom/nodes/Document-createEvent.https.html",
+   "old": "12 of 279 subtests fail; first: The event interface \"DeviceMotionEvent\" is not supported.",
+   "new": "8 of 279 subtests fail, all in Chromium too: 6 are PRECONDITION_FAILED on 'expose legacy touch event APIs', 2 expect NotSupportedError for createEvent('KeyboardEvents') and createEvent('TransitionEvent').",
+   "why": "Count stale: 8 of 279 now (reason says 12, first message changed). Chromium match."
+  },
+  {
+   "file": "dom/nodes/Element-setAttribute.html",
+   "old": "2 of 2 subtests fail; first: assert_equals: expected 2 but got 3",
+   "new": "setAttribute() with a qualified name that two attributes in different namespaces share changes the wrong attribute; it must change the first. Chromium passes.",
+   "why": "Count stale: 1 of 2 now (reason says 2 of 2)."
+  },
+  {
+   "file": "dom/nodes/Node-cloneNode.html",
+   "old": "6 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object",
+   "new": "'createElementNS HTML': document.createElementNS(HTML namespace, 'foo:div') creates an HTMLUnknownElement instead of HTMLDivElement (a prefix stops the interface lookup). Chromium passes.",
+   "why": "Count stale: 1 of 135 now (reason says 6, first message changed). Same bug as the new Document-createElementNS entry."
+  },
+  {
+   "file": "dom/nodes/ParentNode-querySelector-escapes.html",
+   "old": "20 of 68 subtests fail; first: assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null",
+   "new": "Lone surrogates in an id become U+FFFD, so '#\\\\d83d surrogateFirst' and '#surrogateSecond\\\\dd11' match elements they must not. Chromium passes.",
+   "why": "Count stale: 2 of 68 now (reason says 20, first message changed). Same storage cause as CharacterData-surrogates.html."
+  },
+  {
+   "file": "dom/nodes/ParentNode-querySelector-namespace-tagname-attribute.html",
+   "old": "4 of 8 subtests fail; first: assert_equals: expected Element node <coreProperties xmlns:cp=\"http://schemas.openxmlformats.o... but got null",
+   "new": "3 of 8 subtests fail: selectors without a namespace prefix, or with the universal prefix, don't match a namespaced XML element (coreProperties). Chromium passes.",
+   "why": "Count stale: 3 of 8 now (reason says 4 of 8)."
+  },
+  {
+   "file": "dom/nodes/ParentNode-replaceChildren.html",
+   "old": "5 of 29 subtests fail; first: Failed to execute 'replaceChildren' on 'Node': Only one element on document allowed.",
+   "new": "3 of 31 subtests fail, the same way in Chromium: Document.replaceChildren() validates against the existing doctype and element before removing them.",
+   "why": "Count stale: 3 of 31 now (reason says 5 of 29). All 3 fail in Chromium 159."
+  },
+  {
+   "file": "dom/nodes/attributes.html",
+   "old": "30 of 67 subtests fail; first: assert_true: expected true got false",
+   "new": "7 of 67 subtests fail: when two attributes share a qualified name in different namespaces, getAttribute/setAttribute/toggleAttribute pick the wrong one, a different prefix changes the stored one, and getAttributeNames() lowercases a non-HTML name. Chromium passes.",
+   "why": "Count stale: 7 of 67 now (reason says 30, first message changed)."
+  },
+  {
+   "file": "dom/nodes/name-validation.html",
+   "old": "2 of 5 subtests fail; first: assert_throws_dom: element.setAttributeNS should have thrown an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smallEmoji",
+   "new": "document.createAttributeNS() doesn't throw for some invalid qualified names (for example 'smallEmoji🆖' with a lone surrogate, and the empty string). Chromium passes.",
+   "why": "Count stale: 1 of 5 now (reason says 2 of 5, first message changed from setAttributeNS to createAttributeNS)."
+  },
+  {
+   "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",
+   "old": "7 of 7 subtests fail; first: assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body> <script> function createDialogWithButton()…",
+   "new": "3 of 7 subtests fail: :focus-within on the old and new slot and host isn't updated when moveBefore() moves an open dialog holding focus into or out of a shadow tree.",
+   "why": "Count stale: 3 of 7 now (reason says 7 of 7). Chromium's run has other subtest names (None)."
+  },
+  {
+   "file": "dom/nodes/moveBefore/modal-dialog.html",
+   "old": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"SyntaxError: Failed to execute 'matches' on 'HTMLDialogElement': ':modal' is not a valid selecto…",
+   "new": "moveBefore() of a modal dialog takes it out of the top layer, so :modal stops matching. Chromium keeps it modal.",
+   "why": "First message changed (:modal now parses; assertion fails)."
+  },
+  {
+   "file": "dom/nodes/moveBefore/popover-preserve.html",
+   "old": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
+   "new": "moveBefore() of an open popover closes it, so :popover-open no longer matches. Chromium keeps it open.",
+   "why": "First message changed (showPopover exists now)."
+  },
+  {
+   "file": "dom/nodes/moveBefore/relevant-mutations.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "2 of 2 subtests time out: moving a <source> out of, or an <img> into, a <picture> with moveBefore() doesn't trigger the img's relevant mutation and new load. Chromium passes.",
+   "why": "Count stale: 2 of 2 now (reason says 1 of 1)."
+  },
+  {
+   "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "The linked stylesheets fail to load (error event): the runner has no WPT server for CSS files. Harness limitation.",
+   "why": "First message changed from a harness timeout to an error event."
+  },
+  {
+   "file": "dom/nodes/moveBefore/stylesheet-no-refetch.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "The linked stylesheet fails to load (error event): the runner has no WPT server for CSS files. Harness limitation.",
+   "why": "First message changed."
+  },
+  {
+   "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe() is undefined (and with it declarative shadow roots from it); Chromium has it. The file also loads iframes, whose failures count here too.",
+   "new": "3 of 4 failures read geometry (getBoundingClientRect width), which needs layout. 'moveBefore() of <slot> within the same shadow tree preserves state...': an open popover inside the moved slot is closed. Chromium passes all 4.",
+   "why": "Reason is stale (setHTMLUnsafe exists now). Better as a subtest entry for the popover subtest so the 3 layout failures fall to needs-layout."
+  },
+  {
+   "file": "dom/nodes/moveBefore/continue-css-animation-left.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes.",
+   "why": "Message text changed (runner timeout -> Test timed out); root cause found: a probe fires animationstart only after a requestAnimationFrame or getComputedStyle."
+  },
+  {
+   "file": "dom/nodes/moveBefore/continue-css-animation-transform.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes.",
+   "why": "Message text changed (runner timeout -> Test timed out); root cause found: a probe fires animationstart only after a requestAnimationFrame or getComputedStyle."
+  },
+  {
+   "file": "dom/nodes/moveBefore/css-animation-commit-styles.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "A CSS animation declared in the page's stylesheet doesn't start (no animationstart) until something schedules a rendering update (requestAnimationFrame, a style change or a style read); the test only awaits animationstart, so it times out. Chromium passes.",
+   "why": "Message text changed (runner timeout -> Test timed out); root cause found: a probe fires animationstart only after a requestAnimationFrame or getComputedStyle."
+  },
+  {
+   "file": "dom/events/Event-dispatch-bubbles-false.html",
+   "old": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-bubbles-true.html",
+   "old": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-handlers-changed.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-multiple-cancelBubble.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: expected property 1 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Document node with 2 childre…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-multiple-stopPropagation.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: expected property 1 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Document node with 2 childre…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-omitted-capture.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 7 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Element node <td id=…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-reenter.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-target-moved.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/events/Event-dispatch-target-removed.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…",
+   "new": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes.",
+   "why": "The generated reason hides that this is the documented environment split, not a dispatch bug."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected (object) Element node <form id=\"someForm\"></form> but got (undefined) undefined",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-button-from-div.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected Element node <form id=\"form\"><div><script> buttonForm = button.for... but got null",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_true: expected true got false",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_true: script has run after insertion expected true got false",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-div-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected Element node <head><meta charset=\"utf-8\"> <title>Node.appendChild: ins... but got null",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [3] length 1, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html",
+   "old": "5 of 5 subtests fail; first: assert_array_equals: lengths differ, expected array [\"sheet\", 2] length 2, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"s2ran\"] length 3, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-with-mutation-observer-takeRecords.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [2] length 1, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-in-script.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"t1\", \"t2\"] length 2, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s3\", \"s1\", \"s2\"] length 3, got [] length 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
+   "old": "1 of 1 subtests fail; first: assert_true: Script0 executes synchronously during append() expected true got false",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/Node-appendChild-cereactions-vs-script.window.js",
+   "old": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [\"s1\", \"s2\", \"ce connected s1\", \"ce connected s2\"] length 4, got [\"ce connected s1\", \"ce connected…",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/post-connection-steps-shadow-tree.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: script runs when its shadow-including tree becomes connected expected 1 but got 0",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/remove-next-sibling-during-replace-with.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected \"<span>New </span><span>content</span>\" but got \"<span>New </span><span>content</span><b></b>\"",
+   "new": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation.",
+   "why": "Not a native-dom DOM gap: with enableDynamicScripts the file behaves differently (see notes)."
+  },
+  {
+   "file": "dom/nodes/MutationObserver-document.html",
+   "old": "3 of 4 subtests fail; first: assert_unreached: document observer did not trigger Reached unreachable code",
+   "new": "Observes mutations made by the HTML parser while the page loads; the runner parses the whole page before running any script, so the observer sees none. Harness limitation.",
+   "why": "Generated reason hides the runner cause."
+  },
+  {
+   "file": "dom/ranges/Range-in-shadow-after-the-shadow-removed.html",
+   "old": "2 of 2 subtests fail; first: Shadow root mode must be \"open\" or \"closed\".",
+   "new": "The runner loads the file without its ?mode=open|closed variant, so attachShadow({mode: null}) throws. Harness limitation.",
+   "why": "Generated reason hides the cause."
+  },
+  {
+   "file": "dom/nodes/querySelector-empty-id.html",
+   "old": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'querySelectorAll')",
+   "new": "Reads the element with id 'root' as a named global; the test environment installs its own `root` global, which shadows it. Test-environment artifact; Chromium passes.",
+   "why": "Generated reason hides the cause (register-globals.ts lists 'root')."
+  },
+  {
+   "file": "dom/nodes/moveBefore/nonce.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected \"\" but got \"8IBTHwOdqNKAWeKl7plt8g==\"",
+   "new": "Nonce hiding needs the Content-Security-Policy header from nonce.html.headers, which the runner doesn't serve. Harness limitation.",
+   "why": "Generated reason hides the cause."
+  },
+  {
+   "file": "dom/nodes/moveBefore/fullscreen-preserve.html",
+   "old": "1 of 1 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+   "new": "Uses test_driver.click() (element click intercepted with layout off). Harness limitation.",
+   "why": "Counts match; it's testdriver input."
+  },
+  {
+   "file": "dom/nodes/Element-matches.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation.",
+   "why": "First message changed from runner timeout. Really navigation; could move to needs-navigation."
+  },
+  {
+   "file": "dom/nodes/Element-webkitMatchesSelector.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation.",
+   "why": "First message changed from runner timeout. Really navigation; could move to needs-navigation."
+  },
+  {
+   "file": "dom/nodes/Document-characterSet-normalization-1.html",
+   "old": "297 of 315 subtests fail; first: assert_equals: expected \"IBM866\" but got \"UTF-8\"",
+   "new": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server.",
+   "why": "Counts match, but 636 subtests are navigation, not a DOM gap."
+  },
+  {
+   "file": "dom/nodes/Document-characterSet-normalization-2.html",
+   "old": "339 of 339 subtests fail; first: assert_equals: expected \"KOI8-R\" but got \"UTF-8\"",
+   "new": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server.",
+   "why": "Counts match, but 636 subtests are navigation, not a DOM gap."
+  },
+  {
+   "file": "dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Loads a data: URL document in an iframe. Needs navigation.",
+   "why": "Really navigation."
+  },
+  {
+   "file": "dom/nodes/Document-contentType/contentType/xhr_responseType_document.html",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Fetches a document with XMLHttpRequest from the WPT server, which the runner doesn't run. Harness limitation.",
+   "why": "Really server."
+  },
+  {
+   "file": "dom/nodes/Comment-constructor.html",
+   "old": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children",
+   "new": "The failing subtest constructs the node in an iframe's realm and checks its ownerDocument; native-dom shares constructors across windows (docs/design/memory.md). Needs a separate realm.",
+   "why": "Really cross-realm iframe."
+  },
+  {
+   "file": "dom/nodes/Text-constructor.html",
+   "old": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children",
+   "new": "The failing subtest constructs the node in an iframe's realm and checks its ownerDocument; native-dom shares constructors across windows (docs/design/memory.md). Needs a separate realm.",
+   "why": "Really cross-realm iframe."
+  },
+  {
+   "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
+   "old": "5 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'createElement')\"",
+   "new": "Runs script in srcdoc iframes and removes them; needs iframe documents and realms native-dom doesn't load. Needs navigation.",
+   "why": "Really navigation."
+  },
+  {
+   "file": "dom/events/event-listener-not-fully-active-callback.html",
+   "old": "2 of 4 subtests fail; first: assert_equals: the callback runs while the iframe is attached expected 1 but got 0",
+   "new": "Runs script in srcdoc iframes; needs iframe documents and realms. 'Listener added from a removed iframe...' fails in Chromium too. Needs navigation.",
+   "why": "Really navigation; one Chromium FAIL."
+  },
+  {
+   "file": "dom/events/mouse-event-retarget.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: expected 42 but got 50",
+   "new": "offsetX is clientX minus the target's position, which needs layout. Needs layout.",
+   "why": "Really layout."
+  },
+  {
+   "file": "dom/events/non-cancelable-when-passive/*.html (45 entries)",
+   "old": "1 of 1 subtests fail; first: runner timeout",
+   "new": "Drives wheel/touch input with test_driver.Actions().scroll(); the test starts from document.body.onload, which native-dom doesn't forward to the window, so it times out before testdriver. Harness limitation.",
+   "why": "Really testdriver input. Once body.onload forwarding is fixed these fail on testdriver instead, which the testdriver message rule classifies, so the 45 entries can then go."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "dom/nodes/Element-setAttributeNodeNS.html",
+   "detail": "Both failures ('Replacing an attribute prefix preserves name lookup order with namespacedFirst=false/true') fail in Chromium 159."
+  },
+  {
+   "file": "dom/nodes/ParentNode-replaceChildren.html",
+   "detail": "All 3 failures fail in Chromium 159."
+  },
+  {
+   "file": "dom/nodes/Document-createEvent.https.html",
+   "detail": "All 8 failures fail in Chromium 159 (6 PRECONDITION_FAILED, 2 FAIL)."
+  },
+  {
+   "file": "dom/nodes/querySelector-mixed-case.html",
+   "detail": "Reason already says Chromium matches; confirmed FAIL in Chromium 159."
+  },
+  {
+   "file": "dom/events/relatedTarget.window.js",
+   "detail": "3 of 4 failures fail in Chromium 159; 'Reset if target pointed to a shadow tree pre-dispatch' passes there (native-dom bug, see reason_fixes)."
+  },
+  {
+   "file": "dom/nodes/Document-cloneNode-base-url-xml.window.js",
+   "detail": "1 of 2 failures ('Clone of an XHTML document with a <base>') fails in Chromium 159."
+  }
+ ],
+ "stale": [
+  "dom/events/Event-isTrusted.any.js",
+  "dom/events/EventListener-handleEvent-not-callable-after-caught-exception.html",
+  "dom/events/EventTarget-dispatchEvent.html",
+  "dom/events/shadow-relatedTarget.html",
+  "dom/events/webkit-animation-end-event.html",
+  "dom/events/webkit-animation-iteration-event.html",
+  "dom/events/webkit-animation-start-event.html",
+  "dom/events/window-composed-path.html",
+  "dom/nodes/DOMImplementation-createDocumentType.html",
+  "dom/nodes/Document-implementation.html",
+  "dom/nodes/MutationObserver-attributes.html",
+  "dom/nodes/MutationObserver-callback-order.window.js",
+  "dom/nodes/MutationObserver-childList.html",
+  "dom/nodes/MutationObserver-inner-outer.html",
+  "dom/nodes/MutationObserver-overlapping-registrations.html",
+  "dom/nodes/MutationObserver-textContent.html",
+  "dom/nodes/MutationObserver-transient-registered-observers.window.js",
+  "dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.js",
+  "dom/nodes/NodeList-static-length-getter-tampered-1.html",
+  "dom/nodes/NodeList-static-length-getter-tampered-2.html",
+  "dom/nodes/NodeList-static-length-getter-tampered-3.html",
+  "dom/nodes/attributes-namednodemap-cross-document.window.js",
+  "dom/nodes/attributes-namednodemap.html",
+  "dom/nodes/case.html",
+  "dom/nodes/insert-adjacent.html",
+  "dom/nodes/moveBefore/custom-element-move-reactions.html",
+  "dom/nodes/moveBefore/fire-focusin-focusout.html",
+  "dom/nodes/moveBefore/focus-preserve.html",
+  "dom/nodes/moveBefore/focus-within.html",
+  "dom/nodes/moveBefore/live-range-updates.html",
+  "dom/nodes/moveBefore/moveBefore-name-map.html",
+  "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js",
+  "dom/nodes/moveBefore/slotchange-events.html",
+  "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
+  "dom/ranges/Range-extractContents-around-shadow.tentative.html"
+ ],
+ "bugs": [
+  {
+   "title": "Namespaced attributes act as null-namespace attributes (reflection and attribute-change steps key on the qualified/local name)",
+   "files": [
+    "dom/nodes/namespaced-attribute-mutations.html",
+    "dom/nodes/attributes.html",
+    "dom/nodes/Element-setAttribute.html",
+    "dom/nodes/Element-removeAttribute.html",
+    "dom/nodes/getElementById-namespaced-id.html"
+   ],
+   "subtests": 6,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Reflected IDL attributes read through getAttributeOf() = getAttribute(qualifiedName), which matches the first attribute with that qualified name in any namespace (spec reflects the null-namespace attribute). Attribute-change steps (style, slot, src, type, open) fire on namespaced attributes too; removeAttributeNS(ns,'style') clears the inline style declaration. Probe: id, className, title, hidden, href, src, type, open all reflect a namespaced attribute. 6 new subtests; the listed existing realGaps share the cause.",
+   "likely_file": "packages/runtime/src/attribute-access.ts (getAttributeOf should use getAttributeNS(null, name)); packages/runtime/src/dom/element.ts (removeAttributeNS/setAttributeNS go through name-based methods)",
+   "fix_size": "M: switch reflection to (null, localName) lookups and gate change hooks on a null namespace; touches many reflectors but one helper."
+  },
+  {
+   "title": "createElementNS(HTML namespace, 'prefix:name') creates HTMLUnknownElement",
+   "files": [
+    "dom/nodes/Document-createElementNS.html",
+    "dom/nodes/Node-cloneNode.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The HTML interface lookup uses the qualified name (with prefix) rather than the local name, so html:span / foo:div become HTMLUnknownElement.",
+   "likely_file": "packages/runtime/src/dom/document.ts (createElementNS ~line 1481, HTMLUnknownElement fallback ~1583) or wrapper-factory.ts",
+   "fix_size": "S: pass localName to the interface lookup."
+  },
+  {
+   "title": "Event dispatch decides 'in shadow tree' at invocation time instead of when the path is built",
+   "files": [
+    "dom/events/event-global-extra.window.js",
+    "dom/events/relatedTarget.window.js"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "window.event is set from isInShadowTree(current) when each listener runs, and the clear-targets check uses isInShadowTree(finalTarget) after dispatch. The DOM Standard records item-in-shadow-tree and the shadow-adjusted target in each path struct, so moving a node during dispatch must not change either. Also, currentWindowEvent is module-global, so every window (including iframe windows) reports the current event.",
+   "likely_file": "packages/runtime/src/events/event.ts (~1554-1690, isInShadowTree, currentWindowEvent)",
+   "fix_size": "S: store an in-shadow-tree flag per path entry and compute clearTargets from the path."
+  },
+  {
+   "title": "Body/frameset Window-reflecting event handlers are not forwarded to the Window",
+   "files": [
+    "dom/events/Body-FrameSet-Event-Handlers.html",
+    "dom/events/non-cancelable-when-passive/*.html"
+   ],
+   "subtests": 12,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "body.onblur/onerror/onfocus/onload/onresize/onscroll (content and IDL attribute) live on the element instead of the Window. Also makes the 45 non-cancelable-when-passive tests time out (they start from document.body.onload).",
+   "likely_file": "packages/runtime/src/html/sections.ts (HTMLBodyElement), event handler accessors in packages/runtime/src/events/event.ts",
+   "fix_size": "M: forward the Window-reflecting set for body and frameset elements to the node document's window; existing realGap (count stale), listed for priority."
+  },
+  {
+   "title": "Window listeners added through the test global are not passive by default",
+   "files": [
+    "dom/events/passive-by-default.html"
+   ],
+   "subtests": 8,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "defaultPassive() tests candidate.document?.defaultView === target; in the Vitest/register environment document.defaultView is the environment global, not the runtime Window, so touchstart/touchmove/wheel/mousewheel listeners on window are not passive. The runtime's own Window passes.",
+   "likely_file": "packages/runtime/src/events/event.ts (defaultPassive, ~line 2512)",
+   "fix_size": "S: test the Window brand instead of defaultView identity."
+  },
+  {
+   "title": "CSS animation events are not fired when an animation-delay change moves a running animation across an iteration or to its end",
+   "files": [
+    "dom/events/Event-dispatch-on-disabled-elements.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "After style.animationDelay = '-100s' the effect's computed timing reaches currentIteration 1 (and later finishes) but no animationiteration or animationend is dispatched. Also, getComputedTiming() still shows the old delay right after a getComputedStyle() flush.",
+   "likely_file": "packages/runtime/src/animations/animations.ts (syncCssAnimations ~2820, CSS animation event queueing)",
+   "fix_size": "M: compare phase and iteration across ticks after timing updates and queue the events."
+  },
+  {
+   "title": "Stylesheet-declared CSS animations don't start until something schedules a rendering update",
+   "files": [
+    "dom/nodes/moveBefore/continue-css-animation-left.html",
+    "dom/nodes/moveBefore/continue-css-animation-transform.html",
+    "dom/nodes/moveBefore/css-animation-commit-styles.html"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "With an animation in the page's stylesheet, animationstart never fires unless script calls requestAnimationFrame, changes style or reads computed style. Browsers run the rendering update every frame. Existing realGaps (reason says runner timeout), listed for the cause.",
+   "likely_file": "packages/runtime/src/layout/rendering.ts (frame scheduling) and animations/animations.ts",
+   "fix_size": "M: schedule a rendering update while CSS animations or pending style exist after load."
+  },
+  {
+   "title": "moveBefore() cancels running CSS transitions",
+   "files": [
+    "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html",
+    "dom/nodes/moveBefore/continue-css-transition-transform.html",
+    "dom/nodes/moveBefore/css-transition-trigger.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "A state-preserving move drops the element's (and its ::before's) running transitions, so computed style jumps to the end value. Moving into a position whose style changes left also doesn't start a transition (css-transition-trigger times out waiting for transitionstart; its final assertion still needs layout). Only the pseudo test counts as a new realGap; the other two stay needs-layout.",
+   "likely_file": "packages/runtime/src/animations/animations.ts (cancelCssAnimation / syncCssAnimations on removal) and the moveBefore path in packages/runtime/src/dom/node.ts",
+   "fix_size": "M: skip the removal-time cancel for moveBefore and restyle in place."
+  },
+  {
+   "title": "about:blank / about:srcdoc iframe documents don't inherit the parent's base URL",
+   "files": [
+    "dom/nodes/Document-cloneNode-about-base-url.window.js",
+    "dom/nodes/Document-cloneNode-about-base-url-relative.window.js",
+    "dom/nodes/Document-cloneNode-srcdoc-base-url.window.js"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The child document's fallback base URL is its own URL (about:blank/about:srcdoc) instead of the creator document's base URL.",
+   "likely_file": "packages/runtime/src/html/embedded.ts (frame document creation ~line 250-370) and base URL computation in packages/runtime/src/dom/document.ts",
+   "fix_size": "S: record the parent's base URL as the about: document's fallback base URL."
+  },
+  {
+   "title": "iframe child windows: name not taken from the name attribute, and not created in post-connection order",
+   "files": [
+    "dom/nodes/moveBefore/iframe-document-preserve.window.js",
+    "dom/nodes/insertion-removing-steps/insertion-removing-steps-iframe.window.js",
+    "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-iframe.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "contentWindow.name is \"\" for <iframe name=iframe1>. Child windows of a batch insertion exist before the earlier iframe's insertion steps finish (frames.length 2 in iframe1's load), and with dynamic scripts on, a script inserted before an iframe already sees its contentWindow (3 more subtests in Node-appendChild-script-and-iframe, hidden by the runner's script switch).",
+   "likely_file": "packages/runtime/src/html/embedded.ts (contentWindow getter creates the window lazily, ~line 245-260)",
+   "fix_size": "M: create the window in the iframe's post-connection steps in tree order, set its name from the attribute."
+  }
+ ],
+ "notes": [
+  "dom/ranges timeouts (4176 subtests, Range-insertNode/surroundContents/cloneContents/extractContents/deleteContents): each file creates two iframes, sets src='Range-test-iframe.html' and runs every test from nested actualIframe.onload/expectedIframe.onload handlers; each test then calls iframe.contentWindow.setupRangeTests()/run(), functions defined by the loaded iframe page's script. native-dom doesn't load iframe documents or run their scripts, so no test body ever runs. needs-navigation is correct for all of them. Only an iframe page loader would change it.",
+  "Document-createElement(.html, -namespace, NS): all 519 failures but one read documents loaded into iframes (/common/dummy.xml, .xhtml, .svg), so needs-navigation is right. The one exception is the createElementNS prefix bug above.",
+  "The runner (packages/bench/src/wpt/worker.ts) doesn't enable dynamic scripts (enableDynamicScripts / browser-mode inlineScripts), so 17 realGaps files and 2 rule-labeled files fail only because an inserted <script> never runs. With the switch on locally, most pass. These still fail: Node-appendChild-three-scripts(-from-fragment) (order s1,s2,s3 vs s3,s1,s2), script-in-script (s1 missing), text-in-script (nothing runs), text-and-script-in-style (1 rule vs 2), script-and-source (networkState 0 vs 3), default-style-meta (alternate sheet not applied), cereactions-vs-script and remove-next-sibling-during-replace-with (cloned or innerHTML scripts not marked). Node-appendChild-script-and-iframe then has 3 real failures (child window created early). Turning the switch on in the runner would show these as real gaps.",
+  "The runner dispatches DOMContentLoaded and load as untrusted `new Event(...)` (worker.ts), so Event-dispatch-redispatch's 'Redispatching DOMContentLoaded...' (isTrusted false) is a runner artifact. Its harness-limitation label is right, but for the wrong reason (the testdriver source rule).",
+  "The window identity split (test global vs runtime Window, docs/design/environments.md) produces '[object global]' vs '[object Window]' in 9 realGaps files and 'for Object' subtest names in passive-by-default.html, so Chromium lookups return None there.",
+  "event-global-extra's EventTarget/XMLHttpRequest and 'moving an element post-dispatch' failures: the iframe's contentWindow shares constructors with the main window, and currentWindowEvent is module-global, so otherWindow.event reports the main window's event. Kept as needs-navigation (needs a separate realm), but the module-global current event is visible in about:blank iframes that native-dom does provide.",
+  "moveBefore/css-transition-trigger.html times out because moveBefore into a new style context starts no transition (bug above), but its final assertion reads getBoundingClientRect().x, so needs-layout stays right.",
+  "Counts are failing subtests; 'stale' counts entries (0 failing subtests). ProcessingInstruction files (249 realGaps failures) were skipped as the brief says and are not counted.",
+  "Local single-file runner used for verification: /tmp/claude-0/s/996126189626/scratchpad/a_dom/run.sh <file> (the CI worker.ts copied, runtime loaded from src via tsx; DYN=1 RUNNER=runner_dyn.mts enables dynamic scripts). It reproduced the CI messages for every file checked."
+ ]
+}

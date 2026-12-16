@@ -1,0 +1,454 @@
+{
+ "group": "B_parsing (html/syntax, domparsing, shadow-dom/declarative)",
+ "files_reviewed": 310,
+ "classification_counts": {
+  "correct_label": 3264,
+  "native_dom_bug": 36,
+  "chromium_match": 153,
+  "harness_or_test_limitation": 70,
+  "stale": 8
+ },
+ "new_realGaps": [
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Contiguous character tokens (including character references and bogus tag-like sequences) coalesce into a single Text node without characterData MutationRecords",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Ignored end tags flush pending text and subsequent runs append via replace data (queueing one characterData MutationRecord per run)",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Separate document.write() calls flush pending text and append via replace data",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Appending parser text to an existing Text node inside <textarea> uses replace data and updates its raw value",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Foster-parented table text runs flush before table tokens and append to the Text node before the table via replace data",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Ignored U+0000 NULL character tokens do not flush pending text, whereas ignored non-character tokens do",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Stray DOCTYPE token in body flushes pending text before being ignored",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Comment appended to Document in 'after after body' flushes pending whitespace into <body> first",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Comment appended to Document in 'after after frameset' flushes pending whitespace into <html> first",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Whitespace run in 'after body' coalesces into a single flush",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Whitespace run in 'after after body' coalesces into a single flush",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+   "subtest": "Whitespace run in 'after after frameset' coalesces into a single Text insertion",
+   "reason": "document.write() after document.open() doesn't keep the parser open between calls: the first write parses a whole document (implied html/head/body) and later writes append a fragment to body, so text never continues in the open element and the MutationRecords differ. Chromium passes.",
+   "evidence": "The subtest writes into an about:blank iframe's contentDocument (doc.open(); doc.write(\"<!DOCTYPE html><div id='target'>\"); doc.write(\"...\")), which native-dom provides; no load, src or script in frame. Probe on createHTMLDocument('') gives the same: after write('<div id=target>') then write('abc'), target has 0 children and body is '<div id=\"target\"></div>abc'."
+  },
+  {
+   "file": "html/syntax/parsing/insert-into-nonempty-document.html",
+   "reason": "document.write() after document.open() parses each first write as a whole document: \"<!DOCTYPE html>\" alone also creates html/head/body, and it replaces a doctype or element child script appended after open() instead of dropping the parser's doctype or html element. Chromium passes.",
+   "evidence": "All 4 subtests use an about:blank iframe's contentDocument only as a Document (open(), appendChild, write()); e.g. 'it is the Document's only child' expected [DocumentType] got [DocumentType, <html><head></head><body></body>]. document.ts write() calls _replaceWithHtml(html) on the first write."
+  },
+  {
+   "file": "html/syntax/parsing/inhead-noscript-head.html",
+   "reason": "A srcdoc iframe sandboxed without allow-scripts is parsed with scripting enabled, so <noscript> content in head becomes text; Chromium parses it with scripting disabled and gets a <style> element. Chromium passes.",
+   "evidence": "assert_equals(String(iframe.contentDocument.querySelector('noscript').firstChild), '[object HTMLStyleElement]') got '[object Text]'. native-dom loads srcdoc frames (embedded.ts builds new Window(this.srcdoc)) and fires load; only the scripting flag is wrong. DOMParser on the same markup gives HTMLStyleElement."
+  },
+  {
+   "file": "domparsing/html-insertion-methods-html-element.html",
+   "subtest": "setHTMLUnsafe on the html element replaces head and body",
+   "reason": "setHTMLUnsafe() on the html element parses with a body context, so \"<head><meta name='x'></head><body><p>new</p></body>\" leaves html with <meta> and <p> children and no head or body; innerHTML on html gets this right. Chromium passes.",
+   "evidence": "assert_equals: expected <meta name=\"x\"> but got null. Probe: html.setHTMLUnsafe(...) -> <html><meta name=\"x\"><p>new</p></html>; html.innerHTML = same -> <html><head><meta name=\"x\"></head><body><p>new</p></body></html>. The srcdoc iframe in load_iframe() loads (no script in it). Currently covered by the file's 'Missing API' realGaps entry."
+  },
+  {
+   "file": "domparsing/XMLSerializer-serializeToString.html",
+   "subtest": "Attribute nodes are serialized as the empty string",
+   "reason": "XMLSerializer.serializeToString() of an Attr throws a binding error (\"Failed to convert napi value Undefined into rust type `i64`\") instead of returning the empty string. Chromium passes.",
+   "evidence": "Message is the napi conversion error; probe new XMLSerializer().serializeToString(document.createAttribute('a')) throws it. Currently covered by the file's 'XML serialization gaps' entry."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "domparsing/DOMParser-parseFromString-encoding.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "A DOMParser document takes document.characterSet from its own <meta charset> (\"latin2\") instead of always being UTF-8. Chromium passes.",
+   "why": "The failing subtest is 'HTML: meta charset': parseFromString('<meta charset=\"latin2\">','text/html').charset gives 'latin2'. The setup check that the main page is windows-1252 passes, so the runner is not the cause. document.ts characterSet reads head meta[charset] live on every document."
+  },
+  {
+   "file": "html/syntax/charset/meta-http-equiv-attribute-order.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes.",
+   "why": "native-dom already emulates the prescan for <meta charset> on a string page (DOMParser-parseFromString-encoding's setup sees windows-1252), so the http-equiv form missing is a native-dom gap, not the runner's."
+  },
+  {
+   "file": "html/syntax/charset/meta-http-equiv-double-quotes.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes.",
+   "why": "native-dom already emulates the prescan for <meta charset> on a string page (DOMParser-parseFromString-encoding's setup sees windows-1252), so the http-equiv form missing is a native-dom gap, not the runner's."
+  },
+  {
+   "file": "html/syntax/charset/meta-http-equiv-no-quotes.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes.",
+   "why": "native-dom already emulates the prescan for <meta charset> on a string page (DOMParser-parseFromString-encoding's setup sees windows-1252), so the http-equiv form missing is a native-dom gap, not the runner's."
+  },
+  {
+   "file": "html/syntax/charset/meta-http-equiv-single-quotes.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "document.characterSet follows <meta charset> but ignores a <meta http-equiv=Content-Type> charset, so it stays UTF-8 instead of ISO-8859-5. Chromium passes.",
+   "why": "native-dom already emulates the prescan for <meta charset> on a string page (DOMParser-parseFromString-encoding's setup sees windows-1252), so the http-equiv form missing is a native-dom gap, not the runner's."
+  },
+  {
+   "file": "html/syntax/parsing/meta-inhead-insertion-mode.html",
+   "old": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would.",
+   "new": "document.characterSet returns the <meta charset> label as written (\"iso-8859-15\") instead of the encoding's name (\"ISO-8859-15\"). Chromium passes.",
+   "why": "assert_equals expected 'ISO-8859-15' got 'iso-8859-15': the charset was picked up, only the label isn't mapped to the Encoding Standard name."
+  },
+  {
+   "file": "domparsing/parsed-document-origin.window.js",
+   "old": "Missing API: Document.parseHTML() and Document.parseHTMLUnsafe() are not implemented; Chromium has parseHTMLUnsafe().",
+   "new": "Documents from Document.parseHTMLUnsafe(), createDocument() and createHTMLDocument() have an empty document.domain instead of the creating document's; DOMParser documents get it right. Document.parseHTML() is not implemented. Chromium passes.",
+   "why": "parseHTMLUnsafe exists now; 3 of the 4 failures are 'expected \"web-platform.test\" but got \"\"'."
+  },
+  {
+   "file": "domparsing/unclosed-script-already-started.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe() is not implemented; Chromium has it.",
+   "new": "The control subtest needs setHTMLUnsafe({runScripts: true}) to run a <script>; native-dom never runs inserted scripts.",
+   "why": "setHTMLUnsafe exists; the failure is 'Control: closed <script> from setHTMLUnsafe({runScripts: true}) runs' (assert_true got false)."
+  },
+  {
+   "file": "domparsing/createContextualFragment.html",
+   "old": "createContextualFragment() with no argument doesn't throw a TypeError.",
+   "new": "createContextualFragment() with no argument doesn't throw a TypeError, and scripts from the fragment don't run when appended (native-dom runs no inserted scripts).",
+   "why": "2 failures now: the second is '<script>s should be run when appended to the document (but not before)'."
+  },
+  {
+   "file": "shadow-dom/declarative/declarative-shadow-dom-basic.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it.",
+   "new": "Cloning a template drops the clonable shadow roots of hosts inside a nested template's contents (cloning the host itself keeps it). Chromium passes.",
+   "why": "Only 'template containing a template containing declarative shadow root' fails: probe shows the parsed nested host has a clonable shadow root, template.content.cloneNode(true) and innerTemplate.cloneNode(true) lose it, div.cloneNode(true) keeps it."
+  },
+  {
+   "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it.",
+   "new": "Missing API: HTMLTemplateElement.shadowRootSlotAssignment (the shadowrootslotassignment attribute) is not implemented. Chromium passes.",
+   "why": "Failures: 'Missing attribute should map to named ... got undefined' and 'expected \"manual\" but got null'."
+  },
+  {
+   "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it.",
+   "new": "getHTML() doesn't serialize a manual slot assignment as shadowrootslotassignment=\"manual\" on the shadow root's template. Chromium passes.",
+   "why": "Both failures: expected '... shadowrootserializable=\"\" shadowrootslotassignment=\"manual\"...' got the template without it."
+  },
+  {
+   "file": "shadow-dom/declarative/declarative-shadow-dom-opt-in.html",
+   "old": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it.",
+   "new": "Setting srcdoc on a connected iframe fires no load event, so the 'iframe' and 'iframe, no sandbox' subtests time out (the srcdoc document itself has the shadow root). The two 'allows declarative Shadow DOM' subtests wait for a postMessage from script in a frame, which native-dom does not run.",
+   "why": "All 4 failures are 'runner timeout'. Probe: appendChild(iframe) then iframe.srcdoc = '...' fires no load; contentDocument then has the div with a shadowRoot. Better split into two subtest entries (2 bug, 2 navigation)."
+  },
+  {
+   "file": "html/syntax/serializing-xml-fragments/outerHTML.html",
+   "old": "XML serialization gaps: namespace prefixes on attributes and the xmlns declarations XMLSerializer and an XML document's outerHTML write differ from Chromium.",
+   "new": "outerHTML of an XHTML element created in an XML document (createDocument) is serialized as HTML: no xmlns=\"http://www.w3.org/1999/xhtml\" and void elements as \"<br>\" instead of \"<br xmlns=... />\". Chromium passes.",
+   "why": "All 111 failures are that one pattern (e.g. expected '<area xmlns=\"http://www.w3.org/1999/xhtml\" />' got '<area>'); the shared reason names attribute prefixes, which this file doesn't test."
+  },
+  {
+   "file": "domparsing/unsafe-and-trusted-types-external-scripts-async.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented; Chromium has it.",
+   "new": "Scripts inserted by setHTMLUnsafe() with runScripts turned on (here by a Trusted Types default policy) have async false instead of true (7), and the positional *HTMLUnsafe() methods are missing (5).",
+   "why": "window.trustedTypes exists now; messages are 'script.async is true expected true got false' and '... is not a function'."
+  },
+  {
+   "file": "domparsing/html-unsafe-external-scripts-async.html",
+   "old": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented.",
+   "new": "Missing API: the positional *HTMLUnsafe() methods are not implemented (12), and scripts from setHTMLUnsafe({runScripts: true}) have async false instead of true (3).",
+   "why": "3 of 15 failures are 'script.async is true expected true got false' from setHTMLUnsafe, which exists."
+  },
+  {
+   "file": "domparsing/positional-methods-with-parser-options.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/positional-methods-with-trusted-types-no-createParserOptions.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/positional-methods-with-trusted-types.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-adopt.tentative.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-createParserOptions-order.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-error-in-policy.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-no-createParserOptions.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-pass-trusted.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-runScripts-can-be-turned-on.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-runScripts-off.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-with-trusted-types-sanitizer.html",
+   "old": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses.",
+   "new": "Missing API: the streaming and positional HTML insertion methods are not implemented, and Trusted Types policies have no createParserOptions.",
+   "why": "window.trustedTypes and createPolicy exist now; failures are '<method> is not a function' and '*.createParserOptions is not a function' or the streaming promise rejections."
+  },
+  {
+   "file": "domparsing/stream-html-abort-unblocks-rendering.html",
+   "old": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented.",
+   "new": "The setup asserts it runs from <head> before <body> exists; the runner parses the whole page before running scripts, so the harness errors (the streaming methods are missing too).",
+   "why": "Only failure: (harness) 'assert_true: must run from <head> expected true got false'. Same for stream-html-abort-unblocks-rendering-defer.html. Low priority."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "domparsing/DOMParser-parseFromString-xml.html",
+   "detail": "All 12 failures FAIL in Chromium (XMLDocument interface for text/html-typed results, parsererror namespace). Proposed reason: 'Chromium fails these too: ' + current text."
+  },
+  {
+   "file": "domparsing/DOMParser-xml-character-entities.html",
+   "detail": "All 4 failures (parsererror for undefined HTML entities) FAIL in Chromium. Proposed reason: 'Chromium fails these too: ' + current text."
+  },
+  {
+   "file": "html/syntax/parsing/DOMContentLoaded-defer.html",
+   "detail": "The only failure FAILs in Chromium. Proposed reason: 'Chromium fails these too: ' + current text."
+  },
+  {
+   "file": "html/syntax/speculative-charset/speculative-script.tentative.html",
+   "detail": "The only failure (timeout) FAILs in Chromium. Proposed reason: 'Chromium fails these too: ' + current text."
+  },
+  {
+   "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/ (25 files)",
+   "detail": "Every failure in these files FAILs in Chromium 159 (tentative feature, IDL not exposed): shadowrootadoptedstylesheets-async-fetch-disconnect.html, shadowrootadoptedstylesheets-async-fetch-duplicate.html, shadowrootadoptedstylesheets-async-fetch-failure.html, shadowrootadoptedstylesheets-async-fetch-mutation-clear.html, shadowrootadoptedstylesheets-async-fetch-mutation-insertrule.html, shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-same.html, shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-swap.html, shadowrootadoptedstylesheets-async-fetch-mutation-remove-middle.html, shadowrootadoptedstylesheets-async-fetch-mutation-replacesync.html, shadowrootadoptedstylesheets-async-fetch-ordering.html, shadowrootadoptedstylesheets-async-fetch-shared.html, shadowrootadoptedstylesheets-async-fetch.html, shadowrootadoptedstylesheets-clonenode-async-fetch.html, shadowrootadoptedstylesheets-idl-feature-detection.html, shadowrootadoptedstylesheets-idl-reflection.html, shadowrootadoptedstylesheets-invalid-specifier.html, shadowrootadoptedstylesheets-modulepreload-async.html, shadowrootadoptedstylesheets-modulepreload-basic.html, shadowrootadoptedstylesheets-modulepreload-failure.html, shadowrootadoptedstylesheets-modulepreload-identity.html, shadowrootadoptedstylesheets-modulepreload-nested.html, shadowrootadoptedstylesheets-modulepreload-ordering.html, shadowrootadoptedstylesheets-modulepreload-shared.html, shadowrootadoptedstylesheets-nested-async.html, shadowrootadoptedstylesheets-placeholder-identity.html. Proposed reason: 'Chromium fails these too: shadowrootadoptedstylesheets (tentative) is not shipped.' The other 8 files in the folder fail at harness level with \"Unexpected token ':'\" (see notes: the runner runs <script type=importmap> as JS)."
+  },
+  {
+   "file": "rule_failures",
+   "detail": "16 rule-classified failures FAIL in Chromium too (9 speculative-parsing, 3 parser-text-node-coalescing write-in-RCDATA subtests, 2 charset bogus Content-Type, custom-element-reparenting attributeChangedCallback-parent, shadowrootadoptedstylesheets-async-fetch-disconnect-iframe); labels left as is."
+  }
+ ],
+ "stale": [
+  "domparsing/DOMParser-parseFromString-xml-doctype.html",
+  "domparsing/DOMParser-parseFromString-xml-internal-subset.html",
+  "domparsing/DOMParser-parseFromString-xml-parsererror.html",
+  "domparsing/DOMParser-parseFromString-xml-scripting-support-disabled.html",
+  "domparsing/xmldomparser.html",
+  "html/syntax/parsing/Object-prototype-names.html",
+  "shadow-dom/declarative/declarative-shadow-dom-attachment.html",
+  "shadow-dom/declarative/gethtml.html"
+ ],
+ "bugs": [
+  {
+   "title": "document.write() after document.open() is not incremental",
+   "files": [
+    "html/syntax/parsing/parser-text-node-coalescing-and-mutations.html",
+    "html/syntax/parsing/insert-into-nonempty-document.html"
+   ],
+   "subtests": 16,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Document.write() runs _replaceWithHtml(html) on the first call (a full document parse with implied html/head/body, replacing children script added after open()) and appends fragmentFromHtml() to body on later calls. There is no script-created parser with an insertion point, so open elements, pending text and the doctype/element-child checks don't carry across calls.",
+   "likely_file": "packages/runtime/src/dom/document.ts (open/write/close, ~line 2050)",
+   "fix_size": "L: needs a resumable parser (native tokenizer/tree-builder state kept between write() calls until close())."
+  },
+  {
+   "title": "Setting src/srcdoc on a connected iframe fires no load",
+   "files": [
+    "shadow-dom/declarative/declarative-shadow-dom-opt-in.html",
+    "domparsing/outerhtml-03.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The srcdoc and src setters only reset #contentWindow; load fires only from _insertionSteps. Chromium navigates and fires load in a task. (outerhtml-03 would still fail: it needs the support file's content.)",
+   "likely_file": "packages/runtime/src/html/embedded.ts (src/srcdoc setters, _insertionSteps)",
+   "fix_size": "S: on attribute change of a connected iframe with a browsing context, queue the same fireLoad task."
+  },
+  {
+   "title": "document.characterSet is a live read of <meta charset>",
+   "files": [
+    "domparsing/DOMParser-parseFromString-encoding.html",
+    "html/syntax/parsing/meta-inhead-insertion-mode.html",
+    "html/syntax/charset/meta-http-equiv-*.html (4)"
+   ],
+   "subtests": 6,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "The getter returns head.querySelector('meta[charset]')'s raw label on every document: DOMParser/created documents report it instead of UTF-8, labels aren't mapped to encoding names (iso-8859-15, latin2), and http-equiv Content-Type charset is ignored.",
+   "likely_file": "packages/runtime/src/dom/document.ts (get characterSet, ~line 892)",
+   "fix_size": "S: fix the encoding at parse time for the page only (first meta charset or http-equiv in the first 1024 bytes, mapped through the Encoding Standard label table); UTF-8 for every other document."
+  },
+  {
+   "title": "Template clone loses clonable shadow roots inside nested template contents",
+   "files": [
+    "shadow-dom/declarative/declarative-shadow-dom-basic.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Cloning a template (or a fragment holding one) copies its contents without the clone-a-node shadow root step; cloning the host directly keeps it.",
+   "likely_file": "packages/runtime/src/dom/node.ts (clone/copyCloneState) and html/scripting.ts (HTMLTemplateElement cloning steps)",
+   "fix_size": "S: run the shadow-root copy for nodes cloned into the template contents."
+  },
+  {
+   "title": "setHTMLUnsafe() on <html> parses with a body context",
+   "files": [
+    "domparsing/html-insertion-methods-html-element.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "setHTMLUnsafe on the html element yields <html><meta><p></html>; innerHTML on html yields head and body correctly, so setHTMLUnsafe uses a different (createContextualFragment-like) context.",
+   "likely_file": "packages/runtime/src/dom/element.ts (setHTMLUnsafe, ~line 705) / src/html-fragment.ts",
+   "fix_size": "S: use the element itself as the fragment-parsing context, as innerHTML does."
+  },
+  {
+   "title": "Sandboxed srcdoc frame parsed with scripting enabled",
+   "files": [
+    "html/syntax/parsing/inhead-noscript-head.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "An iframe whose sandbox lacks allow-scripts should parse its document with the scripting flag off (noscript content as markup). The parser supports the flag (parse_html_document_with_scripting).",
+   "likely_file": "packages/runtime/src/html/embedded.ts (contentWindow: new Window(this.srcdoc, url))",
+   "fix_size": "S: pass scripting=false when the sandbox attribute is present without allow-scripts."
+  },
+  {
+   "title": "shadowrootslotassignment not supported",
+   "files": [
+    "shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html",
+    "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html"
+   ],
+   "subtests": 4,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "No HTMLTemplateElement.shadowRootSlotAssignment reflection; getHTML() omits shadowrootslotassignment=\"manual\".",
+   "likely_file": "packages/runtime/src/html/scripting.ts (HTMLTemplateElement) and the getHTML serializer",
+   "fix_size": "S: enumerated reflection plus one serialized attribute (and the parser honoring it, if not already)."
+  },
+  {
+   "title": "Created documents have an empty document.domain",
+   "files": [
+    "domparsing/parsed-document-origin.window.js"
+   ],
+   "subtests": 3,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "createDocument(), createHTMLDocument() and Document.parseHTMLUnsafe() documents don't inherit the creating document's origin; DOMParser's do.",
+   "likely_file": "packages/runtime/src/dom/document.ts (domain / origin of documents without a browsing context)",
+   "fix_size": "S"
+  },
+  {
+   "title": "XMLSerializer.serializeToString(Attr) throws a napi error",
+   "files": [
+    "domparsing/XMLSerializer-serializeToString.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "'Failed to convert napi value Undefined into rust type `i64`' instead of returning \"\".",
+   "likely_file": "packages/runtime/src (XMLSerializer) -> native-core serializer binding",
+   "fix_size": "S: return \"\" for Attr before calling into native."
+  },
+  {
+   "title": "Runner: WPT worker runs non-JavaScript <script> types",
+   "files": [
+    "html/syntax/serializing-html-fragments/serializing.html",
+    "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-clonenode.html",
+    "8 more shadowrootadoptedstylesheets files"
+   ],
+   "subtests": 10,
+   "chromium": "harness-level; Chromium runs these files",
+   "cause": "worker.ts runs every document.querySelectorAll('script') as classic JS, including type=\"test\" and type=\"importmap\" -> 'Unexpected token' harness errors that hide all subtests (serializing.html is otherwise a plain innerHTML/outerHTML test).",
+   "likely_file": "packages/bench/src/wpt/worker.ts (script loop ~line 176)",
+   "fix_size": "S: skip scripts whose type is not empty or a JavaScript MIME type (keep module handling as is)."
+  },
+  {
+   "title": "Runner: load fires synchronously before scripts' microtasks, untrusted, readyState never 'complete'",
+   "files": [
+    "shadow-dom/declarative/declarative-shadow-dom-write-to-iframe.html",
+    "html/syntax/parsing/the-end.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "worker.ts dispatches DOMContentLoaded and load right after the last script, before its microtasks run, so a promise_test that awaits addEventListener('load') never resolves (probe: log order 'load, microtask, promise_test start'); readyState stays 'interactive'. With the wait removed, declarative-shadow-dom-write-to-iframe still fails on innerText whitespace ('      \\n      \\nTest\\n\\n    ' vs 'Test'): renderedInnerText doesn't collapse whitespace.",
+   "likely_file": "packages/bench/src/wpt/worker.ts (~lines 205-227); innerText: packages/runtime/src/layout/rendering.ts renderedInnerText",
+   "fix_size": "S: dispatch DOMContentLoaded/load from a setTimeout task and set readyState first."
+  }
+ ],
+ "notes": [
+  "html/syntax 'Unhandled rejection' (126): all are speculative-parsing/generated/*, which go through resources/speculative-parsing-util.js: expect_fetched_onload() awaits fetch('/html/syntax/speculative-parsing/resources/stash.py?action=take...') and compare_with_nonspeculative() loads iframes; the fetch has no WPT server, so the promise rejects. Correct label (the dedicated source rule for speculative-parsing-util.js). 9 of them FAIL in Chromium too.",
+  "html/syntax 'Check expected' (81): xmldecl-1/2/3 and charset/with-inheritance read iframe.contentDocument.characterSet of support files loaded by src (and trickle.py), which native-dom doesn't load. Correct label. charset/inheritance-bogus-meta* likewise (iframe src + .py).",
+  "srcdoc iframes DO load in native-dom (embedded.ts builds new Window(srcdoc)) but no script in them runs, and the runtime runs no inserted/written script at all (only the runner runs the page's own <script>s). All adoption-agency-reparenting-*, custom-element-reparenting*, foster-parenting-* files depend on inline scripts running inside a srcdoc frame during parsing, so needs-navigation is right for them; whether native-dom's adoption agency handles these reparenting cases can't be seen until frame scripts run.",
+  "parser-text-node-coalescing-and-mutations: 4 Chromium-PASS subtests ('Script that removes itself...', 'Foster-parenting text into an already-closed <textarea>/<style>/<title>...') also need a <script> inside document.write() markup to run; counted as harness/test limitation, not added to new_realGaps. The 3 chunked/window.stop subtests need chunked-response.py: correct label.",
+  "html/syntax/parsing-html-fragments/the-input-byte-stream-* (needs-layout, 9): offsetWidth on a box whose CSS rule matches only when the page is decoded as ISO-8859-15 from an HTTP header; needs both a byte decoder and layout. Correct label.",
+  "The needs-navigation source regexp matches '<iframe' inside serializing.html's test markup (<span><iframe><&></iframe></span>), so that file's runner harness error is labeled needs-navigation.",
+  "Stale realGaps all come from shared reasons: 5 'XML parsing gaps in DOMParser' files and 'Missing API: setHTMLUnsafe()...' gethtml.html/declarative-shadow-dom-attachment.html now pass; html/syntax/parsing/Object-prototype-names.html too. The shared 'setHTMLUnsafe()/parseHTMLUnsafe() not implemented' and 'Trusted Types not implemented' reasons are outdated: both exist now.",
+  "Local probes confirmed every native_dom_bug claim against the dist built from 629917d (packages/runtime/dist, release binding present); probes ran from the scratchpad and through packages/bench/src/wpt/worker.ts with a scratch wptRoot."
+ ]
+}

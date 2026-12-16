@@ -1,0 +1,502 @@
+[
+ {
+  "file": "css/cssom/caretPositionFromPoint-audioVideo.html",
+  "reason": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes."
+ },
+ {
+  "file": "css/cssom/caretPositionFromPoint-in-flex-container.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/cssom/caretPositionFromPoint-svg-text-scaled.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/cssom/caretPositionFromPoint-textarea.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/cssom/caretPositionFromPoint.html",
+  "reason": "Missing API: document.caretPositionFromPoint() is undefined; Chromium has it. Its results also need layout, and the file loads iframes."
+ },
+ {
+  "file": "css/cssom/caretRangeFromPoint-replace-document.tentative.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/cssom/caretRangeFromPoint-textarea-transform.tentative.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/cssom/caretRangeFromPoint.tentative.html",
+  "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+ },
+ {
+  "file": "css/selectors/invalidation/open-pseudo-class-in-has.html",
+  "reason": "The only failure is test_driver.bless() rejecting with 'element click intercepted error' (no layout to hit-test); requestClose() exists now. The entry can go: the testdriver source rule covers the file."
+ },
+ {
+  "file": "css/selectors/toplayer-transition-001.html",
+  "reason": "Focus inside a popover in the top layer still makes its ancestors outside the top layer match :focus-within; Chromium stops at the top layer element. The :hover subtest drives input through testdriver.js."
+ },
+ {
+  "file": "custom-elements/form-associated/ElementInternals-setFormValue.html",
+  "reason": "Urlencoded form submission doesn't normalize newlines: a name with \\n submits as a%0Ab where Chromium sends a%0D%0Ab (forms.ts submissionUrl). The other 47 subtests time out once a multipart submission waits for a .py echo handler the runner doesn't serve."
+ },
+ {
+  "file": "custom-elements/registries/constructor-from-another-window.window.js",
+  "reason": "Defines the element through an iframe's customElements, which the runner does not load (needs navigation); the failure reads as a missing throw because the iframe has no window of its own."
+ },
+ {
+  "file": "dom/events/Event-dispatch-bubbles-false.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-bubbles-true.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-handlers-changed.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-multiple-cancelBubble.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-multiple-stopPropagation.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-omitted-capture.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-reenter.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-target-moved.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/Event-dispatch-target-removed.html",
+  "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+ },
+ {
+  "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
+  "reason": "Runs script in srcdoc iframes and removes them; needs iframe documents and realms native-dom doesn't load. Needs navigation."
+ },
+ {
+  "file": "dom/events/event-listener-not-fully-active-callback.html",
+  "reason": "Runs script in srcdoc iframes; needs iframe documents and realms. 'Listener added from a removed iframe...' fails in Chromium too. Needs navigation."
+ },
+ {
+  "file": "dom/events/mouse-event-retarget.html",
+  "reason": "offsetX is clientX minus the target's position, which needs layout. Needs layout."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-body.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-div.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-document.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-root.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-window.html",
+  "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
+ },
+ {
+  "file": "dom/nodes/Document-characterSet-normalization-1.html",
+  "reason": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server."
+ },
+ {
+  "file": "dom/nodes/Document-characterSet-normalization-2.html",
+  "reason": "Loads encoding.py (a WPT server handler) in iframes; native-dom doesn't load iframe documents, so each contentDocument stays UTF-8. Needs navigation and the WPT server."
+ },
+ {
+  "file": "dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html",
+  "reason": "Loads a data: URL document in an iframe. Needs navigation."
+ },
+ {
+  "file": "dom/nodes/Document-contentType/contentType/xhr_responseType_document.html",
+  "reason": "Fetches a document with XMLHttpRequest from the WPT server, which the runner doesn't run. Harness limitation."
+ },
+ {
+  "file": "dom/nodes/Element-matches.html",
+  "reason": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation."
+ },
+ {
+  "file": "dom/nodes/Element-webkitMatchesSelector.html",
+  "reason": "Loads ParentNode-querySelector-All-content.html in an iframe and runs the tests from its load event; native-dom doesn't load iframe documents. Needs navigation."
+ },
+ {
+  "file": "dom/nodes/MutationObserver-document.html",
+  "reason": "Observes mutations made by the HTML parser while the page loads; the runner parses the whole page before running any script, so the observer sees none. Harness limitation."
+ },
+ {
+  "file": "dom/nodes/Node-appendChild-cereactions-vs-script.window.js",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-button-from-div.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-custom-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-default-style-meta-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-div-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-source-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-and-style.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-in-script.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-script-with-mutation-observer-takeRecords.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-and-script-in-style.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-text-in-script.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts-from-fragment.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/Node-appendChild-three-scripts.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/insertion-removing-steps/insertion-removing-steps-script.window.js",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/moveBefore/fullscreen-preserve.html",
+  "reason": "Uses test_driver.click() (element click intercepted with layout off). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
+  "reason": "3 of 4 failures read geometry (getBoundingClientRect width), which needs layout. 'moveBefore() of <slot> within the same shadow tree preserves state...': an open popover inside the moved slot is closed. Chromium passes all 4."
+ },
+ {
+  "file": "dom/nodes/moveBefore/nonce.html",
+  "reason": "Nonce hiding needs the Content-Security-Policy header from nonce.html.headers, which the runner doesn't serve. Harness limitation."
+ },
+ {
+  "file": "dom/nodes/moveBefore/stylesheet-cascade-order.html",
+  "reason": "The linked stylesheets fail to load (error event): the runner has no WPT server for CSS files. Harness limitation."
+ },
+ {
+  "file": "dom/nodes/moveBefore/stylesheet-no-refetch.html",
+  "reason": "The linked stylesheet fails to load (error event): the runner has no WPT server for CSS files. Harness limitation."
+ },
+ {
+  "file": "dom/nodes/post-connection-steps-shadow-tree.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/nodes/remove-next-sibling-during-replace-with.html",
+  "reason": "Inserts a script and expects it to run; the runner doesn't run dynamically inserted scripts (the runtime runs them only with the browser-mode inlineScripts flag). Harness limitation."
+ },
+ {
+  "file": "dom/ranges/Range-in-shadow-after-the-shadow-removed.html",
+  "reason": "The runner loads the file without its ?mode=open|closed variant, so attachShadow({mode: null}) throws. Harness limitation."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-disconnect.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-display-none.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-geometry-basic.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-geometry-complexity-and-visibility.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-geometry-multiline.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-geometry-mutations.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-interactive-basic.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-interactive-overlap-and-selection.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "dom/ranges/tentative/OpaqueRange-update-event-order.html",
+  "reason": "Missing API: createValueRange() (OpaqueRange, tentative) is undefined on input and textarea; Chromium 158 has it. The geometry subtests also need layout."
+ },
+ {
+  "file": "html/semantics/forms/form-submission-0/multipart-formdata.window.js",
+  "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
+ },
+ {
+  "file": "html/semantics/forms/form-submission-0/text-plain.window.js",
+  "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
+ },
+ {
+  "file": "html/semantics/forms/form-submission-0/urlencoded2.window.js",
+  "reason": "62 of 62 subtests time out: each submits a form into an iframe and reads the response of /FileAPI/file/resources/echo-content-escaped.py; the runner loads neither (navigation and server handler, via enctypes-helper.js). Chromium passes."
+ },
+ {
+  "file": "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html",
+  "reason": "1 of 5 subtests fail outside testdriver: 'Focus the checked radio in the focused radio group.' depends on the first subtest appending a checked radio, which never happens because that subtest stops at testdriver's action_sequence(); it would also need testdriver itself. Not a native-dom bug."
+ },
+ {
+  "file": "html/semantics/forms/the-select-element/filterable-select/filterable-select-filtered-pseudo.tentative.html",
+  "reason": "4 of 7 subtests fail: ':filtered' is not a valid selector (3, Chromium fails these too); the nested dropdown subtest fails at test_driver.click without layout (element click intercepted)."
+ },
+ {
+  "file": "selection/caret-position-should-be-correct-while-moveup-movedown.html",
+  "reason": "24 of 24 subtests fail: modify() by line needs layout. First: assert_true: expected true got false"
+ },
+ {
+  "file": "selection/modify-line-flex-column.tentative.html",
+  "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
+ },
+ {
+  "file": "selection/modify-line-flex-row.tentative.html",
+  "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
+ },
+ {
+  "file": "selection/modify-line-grid-basic.tentative.html",
+  "reason": "2 of 2 subtests fail: modify() by line needs layout. First: assert_equals: expected Text node \"Two\" but got Text node \"One\""
+ },
+ {
+  "file": "selection/move-paragraph-cross-editing-boundary.tentative.html",
+  "reason": "2 of 2 subtests fail: modify() by paragraph needs layout. First: assert_equals: expected \"P1\" but got \"World\""
+ },
+ {
+  "file": "html/syntax/charset/xhr.html",
+  "reason": "Encoding: XMLHttpRequest of a same-origin page needs the WPT server, and the file times out."
+ },
+ {
+  "file": "html/syntax/speculative-charset/speculative-script.tentative.html",
+  "reason": "Speculative charset detection: the file waits for a load the WPT server and a byte decoder drive, and times out."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-origin-idna.sub.window.js",
+  "reason": "Navigates a window to an IDNA host on the WPT server, which the runner doesn't run; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin-domain.sub.html",
+  "reason": "3 of 8 subtests expect a cross-origin Location, whose prototype is null; the runner doesn't serve the WPT server's www. host, and native-dom has no cross-origin windows."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin.sub.html",
+  "reason": "6 of 8 subtests expect a cross-origin Location, whose prototype is null; the runner doesn't serve the WPT server's www. host, and native-dom has no cross-origin windows."
+ },
+ {
+  "file": "html/browsers/history/the-history-interface/007.html",
+  "reason": "Holds the load event with /xhr/resources/delay.py, which the runner doesn't serve (harness error), so onload runs before the history.go(-1) queued during parsing. Chromium passes 8 of 8; whether native-dom passes with the server is unchecked."
+ },
+ {
+  "file": "html/browsers/history/the-history-interface/008.html",
+  "reason": "Writes a <script> from the WPT server's www. host, which the runner doesn't serve, so the file times out before its 2 subtests. Chromium passes both."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-ancestor-origins-csp-sandbox.sub.html",
+  "reason": "Loads a chain of frames from other WPT server hosts, one sandboxed by a CSP header; the runner serves no other host and native-dom loads no document into a frame. Chromium passes 1 of 1."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-ancestor-origins-inactive-document.sub.html",
+  "reason": "1 of 2 subtests navigates the iframe to another WPT server host and waits for its load; native-dom loads no document into a frame (docs/migration.md, \"Navigation\"). Chromium passes 2 of 2."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-ancestor-origins-redirect-still-mask.sub.html",
+  "reason": "Loads frames through WPT server redirects (301, 302, 307, 308) to other hosts, which the runner doesn't serve. Chromium passes 4 of 16."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-ancestor-origins.sub.html",
+  "reason": "The runner doesn't substitute {{hosts[...]}} placeholders, so new URL() throws before the tests are defined; they also load cross-origin iframes from other WPT server hosts. Chromium passes 9 of 16."
+ },
+ {
+  "file": "html/browsers/history/the-location-interface/location-prototype-setting-same-origin-domain.sub.html",
+  "reason": "The runner doesn't substitute {{host}}, so document.domain = \"{{host}}\" throws SecurityError ('{{host}}' is not a suffix), as in Chromium, before the tests are defined; they also need an iframe from the WPT server's www. host. Chromium passes 8 of 8 with the server."
+ }
+]

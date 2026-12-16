@@ -1,0 +1,446 @@
+{
+ "group": "D_meta_browsers",
+ "files_reviewed": 272,
+ "classification_counts": {
+  "correct_label": 414,
+  "chromium_match": 91,
+  "native_dom_bug": 68,
+  "harness_or_test_limitation": 90,
+  "stale": 1
+ },
+ "classification_counts_detail": {
+  "rule_failures (541)": {
+   "correct_label": 414,
+   "chromium_match": 67,
+   "native_dom_bug": 49,
+   "harness_or_test_limitation": 11
+  },
+  "realgap_failures (122)": {
+   "native_dom_bug": 19,
+   "harness_or_test_limitation": 79,
+   "chromium_match": 24
+  },
+  "note": "chromium_match in rule_failures = Chromium-FAIL/TIMEOUT/NOTRUN subtests skipped per the brief; stale counts the one stale entry."
+ },
+ "new_realGaps": [
+  {
+   "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+   "subtest": "Static name on the prototype",
+   "reason": "The test global is Node's global, so Window.prototype is not in its prototype chain: the named properties object sits directly under the global and `\"bar\" in Window.prototype` is false. Chromium passes.",
+   "evidence": "assert_true(\"bar\" in Window.prototype) fails. window.bar itself resolves (\"Static name\" passes), so the iframe is only a passive named element; the failure is the global's prototype chain (same cause as the prototype.html realGaps entry)."
+  },
+  {
+   "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+   "subtest": "constructor",
+   "reason": "window.constructor reads the named properties object before any Window.prototype, so the iframe named \"constructor\" wins over Window (and without one it is Object). Chromium passes.",
+   "evidence": "assert_equals(window.constructor, Window) gets the named iframe's window. No frame document is used; the chain is global -> named properties object -> Node's prototype, with no Window.prototype holding constructor."
+  },
+  {
+   "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+   "subtest": "duplicate property names",
+   "reason": "The named properties object is the global's own prototype, not Window.prototype's, so Object.getPrototypeOf(Object.getPrototypeOf(window)).baz is undefined. Chromium passes.",
+   "evidence": "assert_equals(gsp.baz, iframes[1].contentWindow) gets undefined: gsp is Node's global prototype here. contentWindow exists (\"Static name\" passes), so this is the prototype chain, not navigation."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-base-element/base_about_blank.html",
+   "reason": "An about:blank iframe document's baseURI is about:blank and a base element in it resolves href against about:blank, so `test` stays `test`; the fallback base URL should be the parent document's base URL. Chromium passes.",
+   "evidence": "assert_equals(b.href, location dir + 'test') gets \"test\". native-dom builds the iframe's initial about:blank document synchronously (frames[0].document works); Document.baseURI and HTMLBaseElement.href use the document URL with no creator base fallback. No load or navigation involved."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-base-element/base_srcdoc.html",
+   "reason": "An iframe srcdoc document's baseURI is about:srcdoc and a base element in it resolves href against about:srcdoc, so `test` stays `test`; a srcdoc document's fallback base URL is its container document's base URL. Chromium passes.",
+   "evidence": "assert_equals(b.href, ...) gets \"test\". native-dom parses srcdoc documents itself (contentDocument has the srcdoc markup; probe: URL about:srcdoc, baseURI about:srcdoc). Same missing fallback base URL as base_about_blank."
+  },
+  {
+   "file": "intersection-observer/root-margin-scroll-margin-units.html",
+   "reason": "IntersectionObserver rejects absolute units (cm, mm, Q, in, pt, pc) in rootMargin with a SyntaxError instead of converting them to px, and has no scrollMargin option or attribute (observer.scrollMargin is undefined). Chromium passes.",
+   "evidence": "Constructor-only tests: `new IntersectionObserver(f, {rootMargin: '10cm'})` throws 'rootMargin must use px or % lengths'; `observer.scrollMargin` is undefined for every unit, px included. No layout read."
+  },
+  {
+   "file": "intersection-observer/thresholds-frozen-array.html",
+   "reason": "IntersectionObserver.thresholds is a plain mutable array rather than a frozen array. Chromium passes.",
+   "evidence": "assert_true(Object.isFrozen(new IntersectionObserver(() => {}).thresholds)) fails; `readonly thresholds: number[]` in layout/observers.ts is never frozen. No layout read (matched only by the IntersectionObserver source rule)."
+  },
+  {
+   "file": "intersection-observer/target-in-detached-document.html",
+   "subtest": "First rAF.",
+   "reason": "An IntersectionObserver delivers an initial notification for a target in a createHTMLDocument() document, which has no browsing context to run the update steps; Chromium delivers none until the target is adopted into a rendered document. Chromium passes.",
+   "evidence": "assert_equals(entries.length, 0, 'No initial notification while in detached document.') gets 1. Without a window, scheduleObservationStep runs the step on a host timer (windowlessObservationStep), and without layout the first entry is always reported. The assertion counts callbacks, not geometry."
+  },
+  {
+   "file": "intersection-observer/root-is-table-with-overflow-scroll.html",
+   "subtest": "(harness)",
+   "reason": "The test global has an own `root` property (Node's removed alias, undefined), which shadows the named property for <table id=\"root\">, so the bare `root.getBoundingClientRect()` throws before any test is defined. Chromium resolves `root` to the table and runs the file.",
+   "evidence": "Harness ERROR \"Cannot read properties of undefined (reading 'getBoundingClientRect')\" at `var rootRect = root.getBoundingClientRect()`. Probe: with <div id=root> and <div id=GLOBAL>, `typeof root` and `typeof GLOBAL` are undefined (Window declares `readonly root = globalThis.root` and `GLOBAL`; both are in nativeDomGlobalNames). Later subtests will need layout once this is fixed."
+  },
+  {
+   "file": "intersection-observer/v2/3d-transform-flattened-preserve-3d-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/3d-transform-occlusion-2.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/3d-transform-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/3d-transform-overflow-control-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/3d-transform-z-order-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/animated-opacity.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/border-radius-shadow-occlusion-replaced.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/border-radius-shadow-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/border-shape-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/border-shape-overflow-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/box-reflect.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/box-shadow.html",
+   "subtest": "First rAF.",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/delay-test.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/inline-occlusion.html",
+   "subtest": "First rAF.",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/position-relative.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-drop-shadow-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-foreign-object-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-group-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-image-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-reference-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-root-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-shape-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/svg-text-filter-occlusion.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/text-editor-occlusion.html",
+   "subtest": "First rAF.",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/text-shadow.html",
+   "subtest": "First rAF.",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  },
+  {
+   "file": "intersection-observer/v2/z-index-changes.html",
+   "reason": "IntersectionObserver V2 is not implemented: the trackVisibility and delay options, observer.trackVisibility/delay and entry.isVisible are missing, so isVisible reads undefined. Chromium passes.",
+   "evidence": "Fails on entries[0].isVisible being undefined (assert_true/assert_false need a boolean) or on assert_implements('isVisible' in IntersectionObserverEntry.prototype)/assert_true(observer.trackVisibility), before any geometry assertion; the API is absent whatever the layout."
+  }
+ ],
+ "reason_fixes": [
+  {
+   "file": "html/semantics/document-metadata/the-link-element/document-without-browsing-context.html",
+   "old": "1 of 1 subtests fail; first: assert_unreached: Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run.",
+   "new": "2 of 2 subtests fail; first: assert_unreached: Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run.",
+   "why": "Both subtests fail now (pass-counts has 2); the count says 1 of 1."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-link-element/stylesheet-appropriate-time-to-obtain.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Loads resources from the WPT HTTP server, which the runner does not run.",
+   "new": "3 of 3 subtests time out. Loads resources from the WPT HTTP server, which the runner does not run.",
+   "why": "The file reports 3 subtests, all TIMEOUT with 'Test timed out', not one runner-timeout harness result."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-allowed.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi).",
+   "why": "Count is 2 of 2 now, and Chromium reports both NOTRUN."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi).",
+   "why": "Count is 2 of 2 now, and Chromium reports both NOTRUN."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
+   "old": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)",
+   "new": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi).",
+   "why": "Count is 2 of 2 now, and Chromium reports both NOTRUN."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
+   "old": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires",
+   "new": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires. Chromium fails these too (NOTRUN on wpt.fyi).",
+   "why": "Chromium reports both failing subtests NOTRUN, so this is a Chromium match."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-blocked.html",
+   "old": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires",
+   "new": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires. Chromium fails these too (NOTRUN on wpt.fyi).",
+   "why": "Chromium reports both failing subtests NOTRUN, so this is a Chromium match."
+  },
+  {
+   "file": "intersection-observer/observer-exceptions.html",
+   "old": "IntersectionObserver constructor validation: an invalid rootMargin throws a plain SyntaxError instead of a DOMException, and an invalid threshold throws RangeError instead of TypeError; Chromium throws the spec's types.",
+   "new": "An invalid rootMargin throws a plain SyntaxError instead of a DOMException SyntaxError; Chromium throws the DOMException. Chromium passes.",
+   "why": "Only the 6 rootMargin subtests fail now; both threshold subtests pass (pass-counts lists them as passing)."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/style_load_event.html",
+   "old": "1 of 1 subtests fail; first: assert_equals: Style element should have loaded once by now expected 1 but got 0",
+   "new": "The runner dispatches window load right after the page's scripts, before the host task in which native-dom fires the style element's load event, so loadCount is 0 at window.onload. Chromium fires a style's load before window load.",
+   "why": "Probe: two inline <style onload> elements log nothing before the runner's load event; HTMLStyleElement._queueLoadEvent fires load in a hostScheduleTask, and worker.ts dispatches load synchronously after the scripts (it waits only for images). A runner artifact, not a missing load event."
+  }
+ ],
+ "chromium_match_entries": [
+  {
+   "file": "html/semantics/document-metadata/the-link-element/link-error-fired-before-scripting-unblocked.html",
+   "detail": "1 failing subtest, Chromium FAIL. Reason already notes 'Chromium also fails some (0 of 1)'; could read 'Chromium fails this too'."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-link-element/link-load-fired-before-scripting-unblocked.html",
+   "detail": "1 failing subtest, Chromium FAIL. Same as above."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-whitespace-end.html",
+   "detail": "1 failing subtest, Chromium FAIL."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-meta-element/pragma-directives/http-equiv-lang-whitespace-start.html",
+   "detail": "1 failing subtest, Chromium FAIL."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/style-error-01.html",
+   "detail": "1 failing subtest, Chromium TIMEOUT."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-allowed.html",
+   "detail": "2 failing subtests, Chromium NOTRUN both (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html",
+   "detail": "2 failing subtests, Chromium NOTRUN both (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
+   "detail": "2 failing subtests, Chromium NOTRUN both (see reason_fixes)."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
+   "detail": "2 failing subtests, Chromium NOTRUN both."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-blocked.html",
+   "detail": "2 failing subtests, Chromium NOTRUN both."
+  },
+  {
+   "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-both-blocked.html",
+   "detail": "Partial: 'securitypolicyviolation events fire for both style-src and script-src' is Chromium TIMEOUT; 'error event fires on style module blocked by both CSPs' Chromium passes. Keep the entry."
+  }
+ ],
+ "stale": [
+  "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html"
+ ],
+ "bugs": [
+  {
+   "title": "IntersectionObserver V2 missing (trackVisibility, delay, entry.isVisible)",
+   "files": [
+    "intersection-observer/v2/3d-transform-flattened-preserve-3d-occlusion.html",
+    "intersection-observer/v2/3d-transform-occlusion-2.html",
+    "intersection-observer/v2/3d-transform-occlusion.html",
+    "intersection-observer/v2/3d-transform-overflow-control-occlusion.html",
+    "intersection-observer/v2/3d-transform-z-order-occlusion.html",
+    "intersection-observer/v2/animated-opacity.html",
+    "intersection-observer/v2/border-radius-shadow-occlusion-replaced.html",
+    "intersection-observer/v2/border-radius-shadow-occlusion.html",
+    "intersection-observer/v2/border-shape-occlusion.html",
+    "intersection-observer/v2/border-shape-overflow-occlusion.html",
+    "intersection-observer/v2/box-reflect.html",
+    "intersection-observer/v2/box-shadow.html",
+    "intersection-observer/v2/delay-test.html",
+    "intersection-observer/v2/inline-occlusion.html",
+    "intersection-observer/v2/position-relative.html",
+    "intersection-observer/v2/svg-drop-shadow-occlusion.html",
+    "intersection-observer/v2/svg-foreign-object-filter-occlusion.html",
+    "intersection-observer/v2/svg-group-filter-occlusion.html",
+    "intersection-observer/v2/svg-image-filter-occlusion.html",
+    "intersection-observer/v2/svg-reference-filter-occlusion.html",
+    "intersection-observer/v2/svg-root-filter-occlusion.html",
+    "intersection-observer/v2/svg-shape-filter-occlusion.html",
+    "intersection-observer/v2/svg-text-filter-occlusion.html",
+    "intersection-observer/v2/text-editor-occlusion.html",
+    "intersection-observer/v2/text-shadow.html",
+    "intersection-observer/v2/z-index-changes.html"
+   ],
+   "subtests": 28,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "IntersectionObserverInit has no trackVisibility/delay, the observer has no trackVisibility/delay attributes, and IntersectionObserverEntry has no isVisible. Every v2 test reads isVisible, so the remaining v2 failures (labelled needs-layout by their first geometry assertion) also need this. Occlusion itself needs layout/paint; with layout off isVisible would be false whenever isIntersecting is false.",
+   "likely_file": "packages/runtime/src/layout/observers.ts",
+   "fix_size": "M: API surface and delay throttling are small; a usable occlusion check on the native layout tree is the bulk."
+  },
+  {
+   "title": "IntersectionObserver margins: absolute units rejected, scrollMargin missing, plain SyntaxError",
+   "files": [
+    "intersection-observer/root-margin-scroll-margin-units.html",
+    "intersection-observer/observer-exceptions.html (existing realGap)"
+   ],
+   "subtests": 19,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "normalizeIntersectionRootMargin accepts only px and % (regexp marginLength) and throws `new SyntaxError`; Chromium converts cm/mm/Q/in/pt/pc to whole px (10cm -> 377px) and throws a DOMException SyntaxError for em, auto, calc() and 5 values. There is no scrollMargin option/attribute (Chromium serializes it like rootMargin).",
+   "likely_file": "packages/runtime/src/layout/observers.ts (normalizeIntersectionRootMargin)",
+   "fix_size": "S: a unit table, DOMException, and a scrollMargin attribute parsed by the same function (applying scrollMargin to clipping is separate)."
+  },
+  {
+   "title": "Test global's prototype chain lacks Window.prototype (named properties object placement)",
+   "files": [
+    "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+    "html/browsers/the-window-object/named-access-on-the-window-object/prototype.html (existing realGap)"
+   ],
+   "subtests": 7,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "_installNamedPropertiesObject puts the named properties object straight under the Node global; installRemainingWindowMembers skips `constructor`, so window.constructor is the named item or Object, Window.prototype never sees named names, and the grandparent prototype is Node's.",
+   "likely_file": "packages/runtime/src/window/window.ts (_installNamedPropertiesObject), packages/runtime/src/register-globals.ts",
+   "fix_size": "S for window.constructor === Window (a Window.prototype stand-in above the named object holding constructor); L for the full chain."
+  },
+  {
+   "title": "No fallback base URL for about:blank and about:srcdoc iframe documents",
+   "files": [
+    "html/semantics/document-metadata/the-base-element/base_about_blank.html",
+    "html/semantics/document-metadata/the-base-element/base_srcdoc.html"
+   ],
+   "subtests": 2,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "Document.baseURI falls back to the document URL and HTMLBaseElement.href resolves against ownerDocument.URL; for an about:blank document with a creator, or a srcdoc document, HTML's fallback base URL is the creator/container document's base URL. Also makes relative URLs in iframe about:blank documents unresolvable (link-load-event-alt-002 links style.css from one, though it also needs a stylesheet server).",
+   "likely_file": "packages/runtime/src/dom/document.ts (baseURI), packages/runtime/src/html/document-metadata.ts (HTMLBaseElement.href)",
+   "fix_size": "S: one fallback branch using the frame owner's document baseURI."
+  },
+  {
+   "title": "`root` and `GLOBAL` own globals shadow named elements",
+   "files": [
+    "intersection-observer/root-is-table-with-overflow-scroll.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 runs the file (wpt.fyi has its subtests, harness OK)",
+   "cause": "Window declares `readonly root = globalThis.root` and `GLOBAL = globalThis.GLOBAL` (undefined on current Node) and nativeDomGlobalNames installs them on the global, so `<div id=\"root\">` is not reachable as the bare `root` (a common id in apps).",
+   "likely_file": "packages/runtime/src/window/window.ts (lines ~588-590), packages/runtime/src/register-globals.ts (nativeDomGlobalNames)",
+   "fix_size": "S: drop the aliases, or define them only when Node has a value."
+  },
+  {
+   "title": "IntersectionObserver.thresholds not frozen",
+   "files": [
+    "intersection-observer/thresholds-frozen-array.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "thresholds is a plain sorted array; FrozenArray<double> should be Object.freeze()d (and the same object each read).",
+   "likely_file": "packages/runtime/src/layout/observers.ts (constructor, normalizeIntersectionThresholds)",
+   "fix_size": "S: Object.freeze the array once."
+  },
+  {
+   "title": "IntersectionObserver notifies targets in documents without a browsing context",
+   "files": [
+    "intersection-observer/target-in-detached-document.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "scheduleObservationStep runs windowless targets on a host timer (windowlessObservationStep) and the layout-off path always reports a first entry; Chromium runs observation steps only for documents being rendered, so a target in a createHTMLDocument() document gets no entry until it is moved into one.",
+   "likely_file": "packages/runtime/src/layout/observers.ts (scheduleObservationStep, _runObservationStep)",
+   "fix_size": "S: skip targets whose document has no browsing context and re-check them when adopted/inserted (insertion already marks targets)."
+  },
+  {
+   "title": "getComputedStyle computes styles for elements of a document without a browsing context (existing realGap)",
+   "files": [
+    "html/semantics/document-metadata/the-style-element/no-browsing-context.html"
+   ],
+   "subtests": 1,
+   "chromium": "Chromium 159 passes (wpt.fyi 2026-12-16)",
+   "cause": "window.getComputedStyle(element of createHTMLDocument()) returns rgb(255, 0, 0) from the other document's style element; Chromium returns an empty declaration (\"\").",
+   "likely_file": "packages/runtime/src/window/window.ts (getComputedStyle)",
+   "fix_size": "S: return an empty read-only declaration when the element's document has no browsing context."
+  }
+ ],
+ "notes": [
+  "Runner artifact 1 (resize-observer/entry-size-arrays-cached.html, resize-observer/zoom.html, both Chromium PASS, labelled needs-layout): document.readyState is already 'interactive' when worker.ts runs the scripts, so testharness.js's Output.resolve_log inserts <div id=\"log\"> into body at once and querySelectorAll('div') returns one extra target (2 entries instead of 1, 4 instead of 3). Chromium parses the test's script while readyState is 'loading'. Fix in the runner (e.g. setup({output:false}) or keep readyState 'loading' while running scripts). zoom.html would still need layout afterwards.",
+  "Runner artifact 2: worker.ts dispatches window load synchronously after the scripts and waits only for images; style elements' load events (native-dom fires them in a host task) arrive after it. Affects style_load_event.html (reason_fixes) and any test that counts style/link loads at window.onload.",
+  "iframe srcdoc: native-dom parses srcdoc documents (contentDocument has the markup) but changing srcdoc, by setter or setAttribute, fires no load event (probe), where Chromium navigates and fires load. Not a new realGap: window-named-properties 'Dynamic name'/'Ghost name' also need the srcdoc script to run (window.name='foo'), which the runner cannot do.",
+  "IntersectionObserver with layout off gives rootBounds null for the implicit root (intersectionRootBounds returns null for root == null); Chromium gives the viewport rect for a same-origin target, which needs no layout. empty-root-margin.html and root-margin.html fail on rootBounds.left as a TypeError. Kept as needs-layout (the assertion checks geometry), but the null is avoidable.",
+  "intersection-observer/idlharness.window.js and resize-observer/idlharness.window.js fail with 'missing script /resources/WebIDLParser.js' (sparse checkout) but are labelled needs-layout because the source mentions IntersectionObserver/ResizeObserver; same cause as the screen-orientation/idlharness realGap. Counted as harness_or_test_limitation.",
+  "The 'Cannot use import statement outside a module' message rule covers all 13 screen-orientation files and 17 module-stylesheet/2 style-element tentative files; correct, but screen-orientation also depends on testdriver/fullscreen, so it would stay unrunnable with module support.",
+  "callback-cross-realm-report-exception.html (intersection-observer and resize-observer): native-dom reports to frame0 (the observer's/target's window) instead of frame1 (the callback's realm). iframes share one JS realm in native-dom, so frames[1].Function is the same Function; kept as needs-navigation.",
+  "link-load-error-events(.https).html realGaps say 'harness ERROR (Unexpected token '{')': the cause is resources/link-load-error-events.sub.js, which the runner loads without .sub substitution. Wording could say so.",
+  "Not verified in Chromium: v2 subtest counting uses only Chromium-PASS subtests whose failure reads isVisible/trackVisibility (28). 12 more Chromium-PASS v2 subtests fail first on geometry or notification counts and keep needs-layout/needs-navigation.",
+  "All 133 meta refresh parsing.html subtests and the other refresh/base_target/cross-global files load server or support pages in iframes: labels correct. the-lang-attribute-012.html reads offsetWidth: label correct."
+ ]
+}
