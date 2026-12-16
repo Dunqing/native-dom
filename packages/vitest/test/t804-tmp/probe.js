@@ -22,7 +22,7 @@ export function probe(name) {
     src.abort();
     r.order = log.join(",");
     r.fetch = await (await fetch("data:,ok")).text();
-    console.log("T804 " + JSON.stringify(r));
+    (await import("node:fs")).appendFileSync(process.env.T804_OUT, JSON.stringify(r) + "\n");
     expect(r.fetch).toBe("ok");
   });
 }
