@@ -301,6 +301,97 @@ export class Location {
   }
 }
 
+/**
+ * The URL that pushState() or replaceState() gives the new entry: `url` parsed against the
+ * document's base URL, or the document's URL when `url` is empty. Throws a SecurityError
+ * when the document can't have its URL rewritten to it, with Chromium's message (Blink's
+ * History::StateObjectAdded).
+ */
+export function historyStateUrl(
+  location: Location,
+  url: string,
+  baseUrl: string,
+  method: "pushState" | "replaceState"
+): string {
+  const documentUrl = location.href;
+  if (url === "") {
+    return documentUrl;
+  }
+  let documentParsed: globalThis.URL | null = null;
+  try {
+    documentParsed = new HostURL(documentUrl);
+  } catch {
+    // Location keeps a URL it couldn't parse as is. A browser has no such document, so
+    // resolve against Location's fallback base and allow any URL, as before.
+  }
+  let target: globalThis.URL | null = null;
+  try {
+    target = new HostURL(
+      url,
+      documentParsed === null ? locationFallbackBase(documentUrl) : baseUrl
+    );
+  } catch {
+    // Not a URL: throws below.
+  }
+  if (
+    target !== null &&
+    (documentParsed === null || canRewriteUrl(documentParsed, location.origin, target))
+  ) {
+    return hostUrlHref.call(target);
+  }
+  // Chromium shows the URL it failed to parse as its partial result, which is empty for
+  // a relative URL ('/x' on about:blank).
+  const shown =
+    target !== null ? hostUrlHref.call(target) : /^[a-z][a-z\d+.-]*:/i.test(url) ? url : "";
+  throw new DOMException(
+    `Failed to execute '${method}' on 'History': A history state object with URL '${elideUrl(shown)}' cannot be created in a document with origin '${location.origin}' and URL '${elideUrl(documentUrl)}'.`,
+    "SecurityError"
+  );
+}
+
+/**
+ * The HTML Standard's "can have its URL rewritten", as Chromium 158 implements it (Blink's
+ * CanChangeToUrlForHistoryApi in history_util.cc). Chromium relaxes the standard twice: an
+ * opaque-origin document (about:blank, data:, a sandboxed document) may also change its
+ * query, and a document at another standard scheme (ftp:, ws:, wss:) may also change its
+ * path and query.
+ */
+function canRewriteUrl(
+  documentUrl: globalThis.URL,
+  origin: string,
+  target: globalThis.URL
+): boolean {
+  if (
+    target.protocol !== documentUrl.protocol ||
+    target.username !== documentUrl.username ||
+    target.password !== documentUrl.password ||
+    target.hostname !== documentUrl.hostname ||
+    target.port !== documentUrl.port
+  ) {
+    return false;
+  }
+  const scheme = target.protocol;
+  if (scheme === "http:" || scheme === "https:") {
+    return true;
+  }
+  const samePath = target.pathname === documentUrl.pathname;
+  if (scheme === "file:" && !samePath) {
+    return false;
+  }
+  if (origin === "null") {
+    return samePath;
+  }
+  if (scheme === "ftp:" || scheme === "ws:" || scheme === "wss:") {
+    return true;
+  }
+  return samePath && target.search === documentUrl.search;
+}
+
+/** Blink's KURL::ElidedString: a URL over 1,024 characters keeps its first 511 and last 510. */
+function elideUrl(url: string): string {
+  return url.length <= 1024 ? url : url.slice(0, 511) + "..." + url.slice(-510);
+}
+
 // resetWindow preserves application timers, but a queued hashchange belongs
 // to the previous file. Only reused windows need a reset counter.
 let hashChangeResets: WeakMap<EventTarget, number> | undefined;

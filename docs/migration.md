@@ -613,6 +613,6 @@ Each window keeps one document. Set the initial URL with `environmentOptions.nat
 - Assigning `location.href` or calling `location.assign()`, `location.replace()` or `window.open(url, "_self")` with another document's URL changes the URL only. The DOM, globals and `history.length` stay the same. No `load`, `unload` or `popstate` event fires.
 - `location.reload()` and `javascript:` URLs throw `NotSupportedError`.
 - Fragment changes fire `hashchange`. Same-document links scroll to their fragment. Links to another document do nothing.
-- `history.pushState()` and `history.replaceState()` accept same-origin URLs. GET form submissions update the URL without loading a page.
+- `history.pushState()` and `history.replaceState()` throw a `SecurityError` for a URL with another scheme, host, port or credentials, as Chromium 158 does. They parse a relative URL against the document's base URL, so on `about:blank` only `#fragment` URLs and absolute `about:blank` URLs work. GET form submissions update the URL without loading a page.
 - `history.back()`, `forward()` and nonzero `go(delta)` traverse entries in a later task. Wait for `popstate` before checking the URL or `history.state`. A microtask is too early. Out-of-range traversals fire no event. `history.go(0)` has no effect because native-dom can't reload the document.
 - `window.open(url)` with a different target opens an empty document. Iframes get an empty document at `about:blank`, their `srcdoc` or their `src` URL.

@@ -1126,7 +1126,7 @@ export class Window extends EventTarget {
     });
     this.screen = new Screen(options.width, options.height);
     this.#location = new Location(options.url, this);
-    this.history = new History(this.location, this);
+    this.history = new History(this.location, this, () => this.document.baseURI);
     this.fetch = createFetchFunction(this.location, options.timers);
     this.#document = new Document(this, options.html);
     noteWindowCreated(this);
