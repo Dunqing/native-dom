@@ -981,3 +981,6 @@ The user said, quoted: "Wait for t692 and t693" (0.0.12 waits for both). t692 ha
 
 ## 2026-12-16 (as reported by t690, worker-reported quote from its session): docs use the existing benchmark run
 The user said (per t690): "i think existing benchmark result can already update docs?" So t690's step 2 used the latest published full run 49610150164 (c379cb5) instead of waiting for 49684497892.
+
+## 2026-12-16: queue the realmPool quick start after t693
+The user said, quoted: "queue it after t693", answering the coordinator's proposal to show realmPool in the docs' quick start (the user had asked: "isn't we should change doc to use realmPool?"). Queued as t695 with depends_on t693; it starts when t693 lands and reads t693's result first.
