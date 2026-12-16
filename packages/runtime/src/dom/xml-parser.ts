@@ -76,11 +76,11 @@ const COLON = 0x3a;
 const HASH = 0x23;
 const PERCENT = 0x25;
 
-function isWhitespace(c: number): boolean {
+export function isWhitespace(c: number): boolean {
   return c === 0x20 || c === 0x0a || c === 0x09 || c === 0x0d;
 }
 
-function isXml10Char(c: number): boolean {
+export function isXml10Char(c: number): boolean {
   return (
     c === 0x09 ||
     c === 0x0a ||
@@ -108,7 +108,7 @@ function isXml11CharNotRestricted(c: number): boolean {
   );
 }
 
-function isNameStartChar(c: number): boolean {
+export function isNameStartChar(c: number): boolean {
   return (
     c === COLON ||
     (c >= 0x41 && c <= 0x5a) ||
@@ -129,7 +129,7 @@ function isNameStartChar(c: number): boolean {
   );
 }
 
-function isNameChar(c: number): boolean {
+export function isNameChar(c: number): boolean {
   return (
     isNameStartChar(c) ||
     c === HYPHEN ||

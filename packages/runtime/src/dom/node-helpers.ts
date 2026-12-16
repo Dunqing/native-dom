@@ -42,6 +42,16 @@ export const htmlNodeNames = new Map<string, string>();
  */
 export function validateAttributeName(name: unknown, method: string, interfaceName: string): void {
   const value = typeof name === "string" ? name : String(name);
+  if (!isValidAttributeLocalName(value)) {
+    throw new DOMException(
+      `Failed to execute '${method}' on '${interfaceName}': '${value}' is not a valid attribute name.`,
+      "InvalidCharacterError"
+    );
+  }
+}
+
+/** Whether `value` is a "valid attribute local name" (Blink's Document::IsValidAttributeLocalName). */
+export function isValidAttributeLocalName(value: string): boolean {
   let valid = value.length > 0;
   for (let index = 0; valid && index < value.length; index++) {
     const code = value.charCodeAt(index);
@@ -61,12 +71,7 @@ export function validateAttributeName(name: unknown, method: string, interfaceNa
       code === 0x3e
     );
   }
-  if (!valid) {
-    throw new DOMException(
-      `Failed to execute '${method}' on '${interfaceName}': '${value}' is not a valid attribute name.`,
-      "InvalidCharacterError"
-    );
-  }
+  return valid;
 }
 
 /** WebIDL's TypeError for a call with fewer than `required` arguments. */

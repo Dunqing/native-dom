@@ -44,6 +44,8 @@ new Window({ browser: "firefox" });
 
 Observer timing follows Chromium too, labeled in the runtime. Mutation observers are delivered in creation order at one checkpoint. `normalize()`, `splitText()` and Range extraction queue their records in Chromium's order (`mutation.ts`, `dom/node.ts`, `dom/character-data.ts`, `range.ts`). Resize observers are called back in creation order with a microtask checkpoint after each (`layout/observers.ts`).
 
+Processing instruction attributes follow Chromium 158 where it departs from the proposal and WPT. libxml2's start-tag rules read the data (`dom/pseudo-attributes.ts`), parsed attributes come back in the order of Blink's `HashMap` (`dom/blink-hash-order.ts`), values aren't validated, and an attribute change moves no live range. Chromium 158 fails 249 of the 891 subtests in `dom/nodes/processing-instruction-attributes*.html`. native-dom fails the same 249, plus 161 that need the HTML parser to create a processing instruction from `<?t ?>`, which it parses as a comment. Random data strings (18,000) and operation sequences (1,800) gave Chromium's result in every case without a lone surrogate, which native-dom's character data stores as U+FFFD.
+
 A mention of Chromium in the code isn't always a divergence: many say "as the DOM standard and Chromium do". Phase 1 classified every mention as a divergence, a possible divergence to probe in Playwright's Firefox first, or an agreement. Only divergences get a Firefox branch. The main divergence areas are:
 
 - native-core: the UA form-control rules, serialization patches, resolved values, prefs, 1/64 px layout units and control sizes.

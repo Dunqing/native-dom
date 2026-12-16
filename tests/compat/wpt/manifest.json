@@ -1824,11 +1824,11 @@
     },
     {
       "file": "dom/nodes/processing-instruction-attributes-clone-and-range.html",
-      "reason": "136 of 136 subtests fail; first: pi.getAttributeNames is not a function"
+      "reason": "64 of 136 subtests fail. 40 fail the same way in Chromium 158, which lists parsed attributes in its HashMap's order after cloneNode() and appendData() and moves no live range on an attribute change. The other 24 use the html-parser source: the HTML parser creates a comment for <?t ?>, where Chromium 158 creates a ProcessingInstruction."
     },
     {
       "file": "dom/nodes/processing-instruction-attributes.html",
-      "reason": "729 of 755 subtests fail; first: assert_equals: expected 7 but got 8"
+      "reason": "346 of 755 subtests fail. 209 fail the same way in Chromium 158: it doesn't validate values, checks names as attribute local names rather than XML Names, lists parsed attributes in its HashMap's order, escapes values as its serializer does and turns tabs and newlines in parsed values into spaces. The other 137 use the html-parser source: the HTML parser creates a comment for <?t ?>, where Chromium 158 creates a ProcessingInstruction."
     },
     {
       "file": "dom/nodes/querySelector-empty-id.html",

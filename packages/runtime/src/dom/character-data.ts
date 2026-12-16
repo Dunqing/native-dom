@@ -12,7 +12,13 @@ import {
 import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
 import type { HTMLSlotElement } from "../index.js";
-import { assignedSlotFor, replaceCharacterData, requireArguments } from "./node-helpers.js";
+import {
+  assignedSlotFor,
+  isValidAttributeLocalName,
+  replaceCharacterData,
+  requireArguments
+} from "./node-helpers.js";
+import { parsePseudoAttributes } from "./pseudo-attributes.js";
 import {
   installNodeMixins,
   childNodeMembers,
@@ -320,6 +326,132 @@ export class ProcessingInstruction extends CharacterData {
     requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
+
+  // Attributes read from and written to the data (WICG declarative-partial-updates), as
+  // Chromium 158 ships them (Blink's ProcessingInstruction): parsed on first read after the data
+  // changes, kept in the order Blink's HashMap gives them, and written back as name="value"
+  // pairs by the attribute methods.
+
+  /** The parsed attributes; null until the data is parsed again (Blink's attributes_dirty_). */
+  #attributes: Array<[string, string]> | null = null;
+
+  _replaceData(nextValue: string, offset: number, count: number, added: number): void {
+    this.#attributes = null;
+    super._replaceData(nextValue, offset, count, added);
+  }
+
+  _setTextContent(value: string): void {
+    this.#attributes = null;
+    super._setTextContent(value);
+  }
+
+  #parsedAttributes(): Array<[string, string]> {
+    this.#attributes ??= parsePseudoAttributes(this.data);
+    return this.#attributes;
+  }
+
+  /** Blink's UpdateDataFromAttributes: no live range moves, unlike replace data. */
+  #writeAttributes(attributes: Array<[string, string]>): void {
+    const html = this[NODE_DOCUMENT].contentType === "text/html";
+    let data = "";
+    for (const [name, value] of attributes) {
+      data += `${data === "" ? "" : " "}${name}="${escapeAttributeValue(value, html)}"`;
+    }
+    // Offset past any boundary point, so no live range moves (Blink's SetDataFromAttributeChange).
+    super._replaceData(data, 0xffffffff, 0, 0);
+    this.#attributes = attributes;
+  }
+
+  #validateName(name: string, method: string): void {
+    if (!isValidAttributeLocalName(name)) {
+      throw new DOMException(
+        `Failed to execute '${method}' on 'ProcessingInstruction': Invalid attribute name: ${name}`,
+        "InvalidCharacterError"
+      );
+    }
+  }
+
+  getAttribute(name: string): string | null {
+    requireArguments(arguments.length, 1, "getAttribute", "ProcessingInstruction");
+    const key = String(name);
+    return this.#parsedAttributes().find(([attribute]) => attribute === key)?.[1] ?? null;
+  }
+
+  hasAttribute(name: string): boolean {
+    requireArguments(arguments.length, 1, "hasAttribute", "ProcessingInstruction");
+    const key = String(name);
+    return this.#parsedAttributes().some(([attribute]) => attribute === key);
+  }
+
+  hasAttributes(): boolean {
+    return this.#parsedAttributes().length > 0;
+  }
+
+  getAttributeNames(): string[] {
+    return this.#parsedAttributes().map(([name]) => name);
+  }
+
+  setAttribute(name: string, value: string): void {
+    requireArguments(arguments.length, 2, "setAttribute", "ProcessingInstruction");
+    const key = String(name);
+    const text = String(value);
+    this.#validateName(key, "setAttribute");
+    this.#setAttribute(key, text);
+  }
+
+  #setAttribute(name: string, value: string): void {
+    const attributes = this.#parsedAttributes();
+    const existing = attributes.find(([attribute]) => attribute === name);
+    if (existing) {
+      existing[1] = value;
+    } else {
+      attributes.push([name, value]);
+    }
+    this.#writeAttributes(attributes);
+  }
+
+  removeAttribute(name: string): void {
+    requireArguments(arguments.length, 1, "removeAttribute", "ProcessingInstruction");
+    const key = String(name);
+    const attributes = this.#parsedAttributes();
+    const index = attributes.findIndex(([attribute]) => attribute === key);
+    if (index !== -1) {
+      attributes.splice(index, 1);
+      this.#writeAttributes(attributes);
+    }
+  }
+
+  // Chromium 158 returns undefined, not the boolean the proposal gives. The rest parameter
+  // keeps toggleAttribute.length at 1, as in Chromium.
+  toggleAttribute(name: string, ...[forced]: [boolean?]): void {
+    requireArguments(arguments.length, 1, "toggleAttribute", "ProcessingInstruction");
+    const key = String(name);
+    this.#validateName(key, "toggleAttribute");
+    const present = this.hasAttribute(key);
+    // IDL optional boolean: any value but undefined converts.
+    if (forced === undefined ? !present : Boolean(forced)) {
+      if (!present) {
+        this.#setAttribute(key, "");
+      }
+    } else {
+      this.removeAttribute(key);
+    }
+  }
+}
+
+/**
+ * Blink's MarkupFormatter::AppendAttributeValue: an HTML document escapes "&", U+00A0, '"', "<"
+ * and ">"; any other document escapes "&", "<", ">", '"', tab, LF and CR.
+ */
+function escapeAttributeValue(value: string, html: boolean): string {
+  const escaped = value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  return html
+    ? escaped.replaceAll("\u00a0", "&nbsp;")
+    : escaped.replaceAll("\t", "&#9;").replaceAll("\n", "&#10;").replaceAll("\r", "&#13;");
 }
 
 /** Whether `node` is a Text node, a CDATA section included. */
