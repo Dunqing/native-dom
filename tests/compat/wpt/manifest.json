@@ -637,7 +637,7 @@
     },
     {
       "file": "custom-elements/Document-createElement-customized-builtins.html",
-      "reason": "3 of 4 subtests fail; first: assert_false: expected false got true"
+      "reason": "2 of 4 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "custom-elements/Document-createElement.html",
@@ -648,20 +648,16 @@
       "reason": "2 of 3 subtests fail; first: assert_equals: prefix should be null during constructor (set after construction per step 5.1.3.9) expected (object) null but got (string) \"p\""
     },
     {
-      "file": "custom-elements/Document-createElementNS.html",
-      "reason": "1 of 4 subtests fail; first: assert_false: expected false got true"
-    },
-    {
       "file": "custom-elements/HTMLElement-attachInternals.html",
-      "reason": "2 of 4 subtests fail; first: Failed to execute 'appendChild' on 'Node': Only one element on document allowed."
+      "reason": "1 of 4 subtests fail; first: assert_throws_dom: function \"() => { undefinedCustom.attachInternals() }\" did not throw"
     },
     {
       "file": "custom-elements/HTMLElement-constructor-customized-builtins.html",
-      "reason": "2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw"
+      "reason": "2 of 2 subtests fail; first: assert_throws_js: Should not be able to construct an HTMLElement named 'button' function \"function () { new countingProxy() }\" did not throw. Chromium fails these too."
     },
     {
       "file": "custom-elements/HTMLElement-constructor.html",
-      "reason": "6 of 12 subtests fail; first: assert_throws_js: function \"function () { new HTMLElement(); }\" did not throw"
+      "reason": "4 of 12 subtests fail; first: assert_throws_js: function \"function () { new HTMLElement(); }\" did not throw"
     },
     {
       "file": "custom-elements/adopted-callback.html",
@@ -681,43 +677,27 @@
     },
     {
       "file": "custom-elements/connected-callbacks.html",
-      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\""
+      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'documentElement')\""
     },
     {
       "file": "custom-elements/custom-element-reaction-queue.html",
-      "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/customized-built-in-constructor-exceptions.html",
-      "reason": "2 of 5 subtests fail; first: assert_true: expected true got false"
+      "reason": "4 of 6 subtests fail; first: assert_equals: expected 2 but got 3"
     },
     {
       "file": "custom-elements/disconnected-callbacks.html",
-      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\""
-    },
-    {
-      "file": "custom-elements/element-internals-aria-element-reflection.html",
-      "reason": "2 of 9 subtests fail; first: assert_equals: Caching invariant for ariaControlsElements expected [Element node <div id=\"cachingInvariantElement1\"></div>, Element node <div id=\"cach…"
+      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'documentElement')\""
     },
     {
       "file": "custom-elements/element-internals-behaviors.tentative.html",
-      "reason": "14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined"
+      "reason": "14 of 15 subtests fail; first: assert_not_equals: got disallowed value undefined. Chromium fails these too."
     },
     {
       "file": "custom-elements/element-internals-shadowroot.html",
-      "reason": "4 of 7 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
-      "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"() => i.setFormValue('')\" did not throw"
+      "reason": "3 of 7 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html",
-      "reason": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined"
-    },
-    {
-      "file": "custom-elements/form-associated/ElementInternals-form.html",
-      "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => i.form\" did not throw"
+      "reason": "1 of 1 subtests fail; first: Uncaught ReferenceError: HTMLSubmitButtonBehavior is not defined"
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html",
@@ -725,27 +705,15 @@
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-setFormValue.html",
-      "reason": "ElementInternals.setFormValue() on an element that is not form-associated does not throw NotSupportedError; Chromium throws."
-    },
-    {
-      "file": "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected \"First line\\nSecond line\\nThird line\\nFourth line\" but got \"First line\\rSecond line\\r\\nThird line\\nFourth line\""
+      "reason": "Urlencoded form submission doesn't normalize newlines: a name with \\n submits as a%0Ab where Chromium sends a%0D%0Ab (forms.ts submissionUrl). The other 47 subtests time out once a multipart submission waits for a .py echo handler the runner doesn't serve."
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html",
-      "reason": "1 of 1 subtests fail; first: HTMLSubmitButtonBehavior is not defined"
+      "reason": "1 of 1 subtests fail; first: Uncaught ReferenceError: HTMLSubmitButtonBehavior is not defined"
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-submit-behavior.tentative.html",
       "reason": "HTMLSubmitButtonBehavior is not defined (tentative). Chromium 158 lacks it too."
-    },
-    {
-      "file": "custom-elements/form-associated/ElementInternals-validation.html",
-      "reason": "8 of 14 subtests fail; first: assert_false: false in DATALIST expected false got true"
-    },
-    {
-      "file": "custom-elements/form-associated/disabled-delegatesFocus.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: FocusOut event propagated through control expected true got false"
     },
     {
       "file": "custom-elements/form-associated/fieldset-elements-after-upgrade.html",
@@ -773,23 +741,23 @@
     },
     {
       "file": "custom-elements/form-associated/form-disabled-callback.html",
-      "reason": "8 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [true, false] length 2, got [] length 0"
+      "reason": "1 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [true, false, true, false, true] length 5, got [true, false, true] length 3"
     },
     {
       "file": "custom-elements/form-associated/form-disabled-legend.html",
-      "reason": "5 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0"
+      "reason": "2 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/form-associated/form-reset-callback.html",
-      "reason": "3 of 3 subtests fail; first: assert_true: expected true got false"
+      "reason": "1 of 3 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "custom-elements/form-associated/form-upgrade-reactions.html",
-      "reason": "6 of 6 subtests fail; first: assert_equals: expected Element node <form><upgrade-detached-enabled></upgrade-detached-enable... but got null"
+      "reason": "6 of 6 subtests fail; first: assert_array_equals: Upgrade reactions lengths differ, expected array [\"associated\", Element node <form><upgrade-detached-enabled></upgrade-detached-enable...]..."
     },
     {
       "file": "custom-elements/htmlconstructor/newtarget-customized-builtins.html",
-      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "10 of 10 subtests fail; first: assert_equals: Must use the HTMLParagraphElement from the realm of NewTarget expected object \"[object HTMLParagraphElement]\" but got object \"[object Object]\""
     },
     {
       "file": "custom-elements/htmlconstructor/newtarget.html",
@@ -801,11 +769,11 @@
     },
     {
       "file": "custom-elements/parser/parser-constructs-custom-element-synchronously.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected 3 but got 7"
     },
     {
       "file": "custom-elements/parser/parser-fallsback-to-unknown-element.html",
-      "reason": "4 of 4 subtests fail; first: assert_true: The fallback element created by HTML parser must be an instance of HTMLElement expected true got false"
+      "reason": "4 of 4 subtests fail; first: assert_false: HTML parser must NOT instantiate a custom element when the constructor returns a Text node expected false got true"
     },
     {
       "file": "custom-elements/parser/parser-sets-attributes-after-autonomous-constructor.html",
@@ -813,7 +781,7 @@
     },
     {
       "file": "custom-elements/parser/parser-sets-attributes-after-built-in-constructor.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
+      "reason": "7 of 9 subtests fail; first: assert_array_equals: lengths differ, expected array [\"class\", \"data-atom\", \"data-string\", \"data-empty\", \"data-duplicate\", \"is\"] length 6, got [] length 0"
     },
     {
       "file": "custom-elements/parser/parser-sets-attributes-and-children.html",
@@ -821,211 +789,139 @@
     },
     {
       "file": "custom-elements/parser/parser-uses-constructed-element.html",
-      "reason": "1 of 1 subtests fail; first: Failed to construct 'HTMLElement': this instance is already constructed"
+      "reason": "1 of 1 subtests fail; first: Uncaught TypeError: Failed to construct 'HTMLElement': this instance is already constructed"
     },
     {
       "file": "custom-elements/perform-microtask-checkpoint-before-construction.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/reactions/CSSStyleDeclaration.html",
-      "reason": "8 of 30 subtests fail; first: assert_equals: expected (string) \"border-width: 1px;\" but got (object) null"
+      "reason": "2 of 2 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "custom-elements/reactions/Document.html",
-      "reason": "9 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0"
-    },
-    {
-      "file": "custom-elements/reactions/Element.html",
-      "reason": "3 of 47 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\", \"connected\"] length 3, got [\"constructed\", \"connected\"] length 2"
-    },
-    {
-      "file": "custom-elements/reactions/HTMLAnchorElement.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/reactions/HTMLElement.html",
-      "reason": "8 of 22 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
+      "reason": "3 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/HTMLOptionElement.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
     },
     {
       "file": "custom-elements/reactions/HTMLOptionsCollection.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\""
-    },
-    {
-      "file": "custom-elements/reactions/HTMLOutputElement.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
     },
     {
       "file": "custom-elements/reactions/HTMLSelectElement.html",
-      "reason": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\""
-    },
-    {
-      "file": "custom-elements/reactions/HTMLTitleElement.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"one\". Chromium fails these too."
     },
     {
       "file": "custom-elements/reactions/ParentNode.html",
       "reason": "1 of 4 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\", \"adopted\"] length 2"
     },
     {
-      "file": "custom-elements/reactions/Range.html",
-      "reason": "1 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\"] length 2, got [\"constructed\"] length 1"
-    },
-    {
       "file": "custom-elements/reactions/ShadowRoot.html",
       "reason": "1 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0"
     },
     {
-      "file": "custom-elements/reactions/customized-builtins/HTMLTableColElement.html",
-      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
-    },
-    {
-      "file": "custom-elements/registries/Construct.html",
-      "reason": "2 of 3 subtests fail; first: assert_throws_js: function \"() => new ABElement\" did not throw"
-    },
-    {
       "file": "custom-elements/registries/CustomElementRegistry-initialize.html",
-      "reason": "13 of 13 subtests fail; first: assert_throws_dom: function \"() => window.customElements.initialize(document)\" threw object \"TypeError: window.customElements.initialize is not a func…"
+      "reason": "7 of 13 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/CustomElementRegistry-upgrade.html",
-      "reason": "4 of 5 subtests fail; first: Cannot read properties of null (reading 'nodeType')"
+      "reason": "3 of 5 subtests fail; first: Cannot read properties of null (reading 'Symbol(nativeDom.nodeDocument)')"
     },
     {
-      "file": "custom-elements/registries/Document-createElement.html",
-      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/registries/Document-createElementNS.html",
-      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
+      "file": "custom-elements/registries/Document-importNode-cross-document.window.js",
+      "reason": "importNode() into a document with a scoped registry gives the clone (and its shadow root) a registry instead of null when the source had the global registry. Chromium passes."
     },
     {
       "file": "custom-elements/registries/Document-importNode-explicit-registry.window.js",
-      "reason": "4 of 4 subtests fail; first: scopedDocRegistry.initialize is not a function"
+      "reason": "2 of 4 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/Document-importNode.html",
-      "reason": "17 of 20 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/registries/Element-attachShadow-disabled-shadow.window.js",
-      "reason": "5 of 7 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+      "reason": "10 of 20 subtests fail; first: assert_equals: expected \"HTMLElement\" but got \"GlobalSomeElement\""
     },
     {
       "file": "custom-elements/registries/Element-innerHTML.html",
-      "reason": "12 of 12 subtests fail; first: assert_true: expected true got false"
+      "reason": "3 of 12 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/ShadowRoot-init-customElementRegistry.html",
-      "reason": "13 of 13 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+      "reason": "1 of 13 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/ShadowRoot-init-declarative.html",
-      "reason": "3 of 3 subtests fail; first: Cannot read properties of null (reading 'firstElementChild')"
-    },
-    {
-      "file": "custom-elements/registries/ShadowRoot-innerHTML.html",
-      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
+      "reason": "3 of 3 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/adoption-before-upgrade.window.js",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "Upgrade after adopting into a null-registry, template-contents or scoped-registry document doesn't happen (3 subtests, Chromium passes). The 2 'reported exceptions' subtests fail in Chromium too."
     },
     {
       "file": "custom-elements/registries/adoption-global-registry.window.js",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "Adoption keeps or drops the global registry wrongly for elements in scoped or null-registry shadow roots. Chromium fails these too."
     },
     {
       "file": "custom-elements/registries/adoption-inherited-scoped-registry.window.js",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "An element with the global registry appended into a shadow root with a scoped registry keeps the global registry; Chromium gives it null."
     },
     {
       "file": "custom-elements/registries/adoption-null-registry-element.window.js",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "Null-registry elements get a registry on adoption into a null-registry shadow root, and one appended from a scoped shadow root to another document keeps null where Chromium gives the document's registry."
     },
     {
       "file": "custom-elements/registries/adoption-null-registry-shadow-root.window.js",
-      "reason": "7 of 7 subtests fail; first: (intermediate value).initialize is not a function"
+      "reason": "2 of 7 subtests fail; first: assert_equals: after adoption expected null but got object \"[object CustomElementRegistry]\""
     },
     {
-      "file": "custom-elements/registries/constructor-direct-call-fallback-registry.window.js",
-      "reason": "2 of 2 subtests fail; first: assert_true: expected true got false"
+      "file": "custom-elements/registries/adoption.window.js",
+      "reason": "Adopting an element or shadow root with the global registry into a document whose registry is scoped (createHTMLDocument() + registry.initialize()) keeps a registry instead of null. Chromium passes."
     },
     {
       "file": "custom-elements/registries/constructor-from-another-window.window.js",
       "reason": "Defines the element through an iframe's customElements, which the runner does not load (needs navigation); the failure reads as a missing throw because the iframe has no window of its own."
     },
     {
-      "file": "custom-elements/registries/constructor-reentry-createElement.window.js",
-      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/registries/constructor-reentry-with-different-definition.html",
-      "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
-    },
-    {
       "file": "custom-elements/registries/element-mutation-null-registry-removal.html",
-      "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'querySelector')"
+      "reason": "1 of 2 subtests fail; first: assert_equals: customElementRegistry should be null while in null-registry shadow root expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/element-mutation.html",
-      "reason": "15 of 15 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/registries/global-registry-access-timing.window.js",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
-    },
-    {
-      "file": "custom-elements/registries/global.window.js",
-      "reason": "5 of 5 subtests fail; first: assert_throws_dom: function \"() => customElements.initialize(contentDocument)\" threw object \"TypeError: customElements.initialize is not a function\" t…"
+      "reason": "6 of 15 subtests fail; first: assert_equals: expected object \"[object CustomElementRegistry]\" but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/per-document.html",
-      "reason": "1 of 3 subtests fail; first: navigating an iframe from about:blank must replace window.customElements"
-    },
-    {
-      "file": "custom-elements/registries/pseudo-class-defined.window.js",
-      "reason": "3 of 3 subtests fail; first: registry.initialize is not a function"
+      "reason": "2 of 4 subtests fail; first: assert_not_equals: got disallowed value object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "The customelementregistry attribute doesn't give parsed, imported or adopted subtrees a null registry, and htmlCustomElementRegistry isn't reflected. Chromium fails 9 of the 15 too."
     },
     {
       "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "The HTML parser ignores the customelementregistry attribute: elements under it, and their clones, get the global registry instead of null. Chromium passes."
     },
     {
       "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
-      "reason": "23 of 25 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+      "reason": "10 of 25 subtests fail; first: assert_equals: expected \"<span customelementregistry=\\\"\\\"></span>\" but got \"<span></span>\". Chromium fails these too."
     },
     {
       "file": "custom-elements/registries/scoped-custom-element-registry-xml-serialization.html",
-      "reason": "17 of 23 subtests fail; first: assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
+      "reason": "15 of 23 subtests fail; first: assert_equals: expected true but got false. Chromium fails these too."
     },
     {
       "file": "custom-elements/registries/scoped-registry-append.html",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "Inserting a null-registry element, or one into a shadow root with a scoped registry, assigns a registry instead of keeping null, and declarative shadowrootcustomelementregistry roots get a registry. Chromium passes."
     },
     {
       "file": "custom-elements/registries/scoped-registry-effective-global-registry.html",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry, setHTMLUnsafe()) are not implemented; Chromium has them. The file also uses other documents or iframes."
+      "reason": "A null-registry or global-registry element gets the wrong effective registry when inserted into or adopted by another document under a scoped or null-registry parent. Chromium fails 14 of the 34 too."
     },
     {
       "file": "custom-elements/registries/scoped-registry-initialize-upgrades.html",
-      "reason": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/registries/scoped-registry-initialize.html",
-      "reason": "27 of 27 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "1 of 12 subtests fail; first: assert_equals: expected null but got object \"[object CustomElementRegistry]\""
     },
     {
       "file": "custom-elements/registries/template.window.js",
-      "reason": "10 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
+      "reason": "6 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
     },
     {
       "file": "custom-elements/state/state-pseudo-class.html",
@@ -1037,35 +933,15 @@
     },
     {
       "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html",
-      "reason": "11 of 11 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "11 of 11 subtests fail; first: assert_true: Must immediately process custom element reactions for setting attributes expected true got false"
     },
     {
       "file": "custom-elements/upgrading.html",
-      "reason": "16 of 28 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "custom-elements/upgrading/Document-importNode.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/upgrading/Node-cloneNode-customized-builtins.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: A cloned custom element must be an instance of the custom element even with an inconsistent \"is\" attribute expected true got false"
-    },
-    {
-      "file": "custom-elements/upgrading/Node-cloneNode.html",
-      "reason": "1 of 10 subtests fail; first: assert_array_equals: expected property 0 to be Element node <my-custom-element-throw-exception></my-custom-element-th... but got Element node <my-custom-element"
+      "reason": "6 of 28 subtests fail; first: assert_false: Upgrading should fail. expected false got true"
     },
     {
       "file": "custom-elements/upgrading/upgrade-custom-element-error-event.html",
-      "reason": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/upgrading/upgrading-enqueue-reactions.html",
-      "reason": "5 of 5 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/upgrading/upgrading-parser-created-element.html",
-      "reason": "2 of 6 subtests fail; first: assert_true: Calling customElements.define must upgrade existing custom elements expected true got false"
+      "reason": "4 of 4 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Failed to execute 'define' on 'CustomElementRegistry': The provided value is not a constructor...."
     },
     {
       "file": "dom/events/Body-FrameSet-Event-Handlers.html",
@@ -3099,7 +2975,7 @@
     },
     {
       "file": "custom-elements/registries/Element-customElementRegistry.html",
-      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry) are not implemented; Chromium has them."
+      "reason": "A declarative shadow root with shadowrootcustomelementregistry, and its clones, give their elements the global registry instead of null. Chromium passes."
     },
     {
       "file": "html/browsers/history/the-history-interface/history-associated-with-document.window.js",
