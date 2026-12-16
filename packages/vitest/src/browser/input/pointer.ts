@@ -33,7 +33,12 @@ let hovered: Element | null = null;
 // The hovered element and its flat-tree ancestors when it was hovered: once it's removed,
 // the nearest of them still connected counts as hovered.
 let hoveredChain: Element[] = [];
+// Where the mouse rests. Chromium keeps it across tests and test files (each file's tester
+// frame is hit-tested under it), and hit-tests again when what is under it changes
+// (stationaryPointerEvents).
 let position: Point | null = null;
+// The window whose frames run stationaryPointerEvents.
+let watchedWindow: object | null = null;
 // The pointerdown target, for the click.
 let pressedTarget: Element | null = null;
 // The last press's target, which keeps it after the release: Chromium's mouse press node,
@@ -67,16 +72,30 @@ function clearHover() {
   hoveredChain = [];
 }
 
+/** Between tests: the mouse stays where it is, over what it hovers, as in Chromium. */
 export function resetPointer() {
   for (const reset of resets) reset();
-  clearHover();
-  position = null;
   pressedTarget = null;
   lastPressTarget = null;
   captureTarget = null;
   buttonsDown = 0;
   mouseHeldBack = false;
   modifierState = {};
+}
+
+/**
+ * A test file starts in a new document, as Chromium runs each file in a new tester frame:
+ * nothing in it is hovered yet, and once a frame lays it out, the resting mouse hit-tests
+ * it and fires over and enter events with no relatedTarget (measured in Chromium 158).
+ */
+export function enterNewDocument() {
+  resetPointer();
+  clearHover();
+  // A watch an earlier file left on this window, perhaps from another evaluation of this
+  // module, goes with that file's state.
+  userInputHook()?.({ type: "stationaryPointer", update: null });
+  watchedWindow = null;
+  watchStationaryPointer();
 }
 
 /** The last press's target, kept after its release (Chromium's mouse press node). */
@@ -112,6 +131,34 @@ export function ancestors(el: Element | null): Element[] {
     if (n && n.nodeType === 11 && n.host) n = n.host;
   }
   return out;
+}
+
+// Has the window's frames run stationaryPointerEvents once the mouse has a position over a
+// laid-out document. Without layout nothing can move under the mouse, and windows the mouse
+// never moved over pay nothing per frame.
+function watchStationaryPointer() {
+  const doc = w.document;
+  const window = doc?._associatedWindow;
+  if (!position || !window || window === watchedWindow || !hasLayout(doc)) return;
+  watchedWindow = window;
+  userInputHook(doc)?.({ type: "stationaryPointer", update: stationaryPointerEvents });
+}
+
+/**
+ * Chromium's fake mouse move, which the window runs at the start of a frame: once the
+ * hovered element was removed, or a frame's layout changed, the resting mouse hit-tests
+ * again and fires the boundary events of a new target, with no pointermove or mousemove.
+ * Chromium 158 sends the current buttons but no modifiers, and none while the pointer is
+ * locked. Returns null when nothing changes, so a frame costs at most one hit test, and
+ * none without a layout change.
+ */
+function stationaryPointerEvents(layoutChanged: boolean): Generator<void, unknown> | null {
+  const removed = hovered !== null && !hovered.isConnected;
+  if (!position || (!layoutChanged && !removed) || lockedTarget()) return null;
+  const doc = w.document;
+  const hit = doc ? deepElementFromPoint(doc, position.x, position.y) : null;
+  if (!hit || (hit === hovered && !removed)) return null;
+  return enterEvents(hit, position, false, -1, true);
 }
 
 // The first of `chain` (an element and its ancestors) still connected.
@@ -160,6 +207,8 @@ function hitAgain(target: Element, point: Point): Element {
   const hit = doc && hasLayout(doc) ? deepElementFromPoint(doc, point.x, point.y) : null;
   return hit ?? firstConnected(ancestors(target)) ?? doc?.body ?? target;
 }
+
+const NO_MODIFIERS = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
 
 const mousePointer = {
   pointerId: MOUSE_POINTER_ID,
@@ -299,7 +348,8 @@ function* enterEvents(
   target: Element,
   point: Point,
   mouseOnly = false,
-  button = -1
+  button = -1,
+  fake = false
 ): Generator<void, Element> {
   const capture = mouseOnly ? null : captureChange();
   if (!mouseOnly) captureTarget = capture?.target ?? null;
@@ -316,13 +366,22 @@ function* enterEvents(
   const removed = hovered !== null && !hovered.isConnected;
   const previous = removed ? firstConnected(hoveredChain) : hovered;
   const changed = previous !== next;
+  // When the hit is that ancestor itself, Chromium sends it over events with itself as the
+  // relatedTarget, and no enter events.
+  const reentered = removed && !changed;
   const left = changed ? ancestors(previous) : [];
   const entered = changed ? ancestors(next) : [];
+  const modifiers = fake ? NO_MODIFIERS : undefined;
   function* boundary(pointer: boolean) {
     const prefix = pointer ? "pointer" : "mouse";
     const make = pointer
-      ? (extra: Record<string, unknown>) => pointerInit(point, { button, ...extra })
-      : (extra: Record<string, unknown>) => init(point, extra);
+      ? (extra: Record<string, unknown>) => pointerInit(point, { button, ...modifiers, ...extra })
+      : (extra: Record<string, unknown>) => init(point, { ...modifiers, ...extra });
+    if (reentered) {
+      fire(next, `${prefix}over`, make({ relatedTarget: next }), pointer);
+      yield;
+      return;
+    }
     if (previous) {
       if (!removed) {
         fire(previous, `${prefix}out`, make({ relatedTarget: next }), pointer);
@@ -353,12 +412,12 @@ function* enterEvents(
       yield;
     }
   }
-  if (changed && !mouseOnly) yield* boundary(true);
+  if ((changed || reentered) && !mouseOnly) yield* boundary(true);
   if (capture?.got) {
     fireCapture(capture.got, point, "gotpointercapture");
     yield;
   }
-  if (changed) yield* boundary(false);
+  if (changed || reentered) yield* boundary(false);
   if (changed || removed) {
     hovered = next;
     hoveredChain = changed ? entered : ancestors(next);
@@ -431,6 +490,7 @@ function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generat
   }
   let at = yield* enterEvents(target, point, mouseOnly);
   position = point;
+  watchStationaryPointer();
   const movement = movementTo(point);
   const hit = frameHit(at, point);
   if (hit) ({ target: at, point } = hit);

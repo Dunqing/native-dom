@@ -6,7 +6,7 @@ import "@vitest/browser-playwright/dist/locators.js";
 import { Locator, selectorEngine } from "@vitest/browser/locators";
 import "@vitest/browser/dist/expect-element.js";
 import { beforeEach } from "vitest";
-import { installLocators, nativeWindowApi, resetUser } from "./commands.js";
+import { installLocators, nativeWindowApi, resetUser, resetUserForFile } from "./commands.js";
 import { runnerConfig } from "./vitest-internals.js";
 
 installLocators({ Locator, selectorEngine });
@@ -53,6 +53,7 @@ function applyConfiguredViewport() {
 }
 
 applyConfiguredViewport();
+resetUserForFile();
 
 beforeEach(() => {
   ensureTesterStyle();
