@@ -1,10 +1,8 @@
-# native-dom perf-2: coordinator handoff, r20 -> r21 (2026-12-16 ~14:40 UTC)
+# native-dom perf-2: coordinator handoff, r20 -> r21 (rewritten 2026-12-16 23:45 UTC)
 
 You replace r20 (session_018ogydb6FxaqLZ75v6xCToS), coordinator of the board Dunqing/native-dom@coord/perf-2.
-The user starts you from the app. Title "👑 native-dom perf (r21)", tags coordinator, native-dom. main is at
-8c62aee or later. The board (board.json, decisions.md, progress.md, tasks/, results/) is the source of truth; read
-its last ~15 progress.md lines tagged "(r20)" rather than trusting this file's snapshot. The user writes from
-Singapore (UTC+8).
+Title "👑 native-dom perf (r21)", tags coordinator, native-dom. The board (board.json, decisions.md, progress.md,
+tasks/, results/) is the source of truth; read its last ~20 progress.md lines. The user writes from Singapore (UTC+8).
 
 ## Setup
 
@@ -15,42 +13,52 @@ for `gh api` reads. Run every pass as a Sonnet subagent in its own fresh clone, 
 
 ## First pass
 
-Set board.json coordinator/dispatcher/report_session to your id and `handoff` to this file. Delete r20's pending
-check (the id in board.json `pending_check`; trig_0119WWWmtPvdPLE8594FRaKb, 15:25 UTC, at 14:58) if it hasn't fired; set your own ~30 min out with create_trigger
-(run_once_at, persistent_session_id = your id): a send_later from a subagent is attributed to the subagent. send_message
-each running worker your id and its item. Tell the monitor session session_018ogydZJuf3yLkN118byiQF your id. Archive r20
-once idle 30 min. Tell the user in one line you took over.
+Set board.json coordinator/dispatcher/report_session to your id and `handoff` to this file. Delete r20's pending check
+trig_01HwQ2vMeCerh5DukjydNGav (23:55 UTC) if it hasn't fired; create your own with create_trigger (run_once_at, bound
+to your session). send_message your id to each running worker (t830, t831) and to the monitor session
+session_018ogydZJuf3yLkN118byiQF. Archive r20 once idle. Tell the user in one line you took over.
 
-## State at 14:40 UTC (stale by now: verify on the board; since then t812 and t728 finished, t814, t802, t805 and
-t818 (in t728's session, vmMemoryLimit fix) started, t814-t819 were added)
+## State at 23:45 UTC
 
-Running (9): t728 (Lexical gap, profile; P4 from t729 waits on it), t776 (review of t775; idle with no result since
-14:12, fail at ~15:12 per the idle rule), t778 (realm setup; its Node 24/26 part needs the user's go), t781
-(History/iframe follow-up), t783 (::highlight()), t790 (pointer/selection; edits dom/document.ts), t792 (batch review
-t750+t751), t810 (Setup budget regression, first in queue; user-approved), t812 (run #25 real-world failures for the
-monitor session; replies to it directly; review t813 follows a fix).
-Queued next: t805 (TextTrackList proxy set trap, depends_on [] on purpose), t806 (its review), t811 (t810's review),
-t779, t767, t768, t762, t766, t801-t804, reviews t793-t797.
-Archive when idle 30 min: t800/t807 session (session_018ogydYQBdvv26g92hqQtwi), t751's worker, t782's worker, t808's
-worker (session_018ogydYAKDBvHP75Cmp1MEa).
+- Running (2): t830 session_018ogydcSPhkstJ8Hb2mzJ4t (WPT runner: --long-timeout TDZ at run.ts:934, load before
+  microtasks; bench only, not published). t831 session_018ogydZ9Pfd7mHgG5Uk2W1y (nuxt-ui intermittent unhandled
+  ReferenceError in DashboardSidebarToggle.spec.ts after project-pool teardown; runs #24 and #26; reports to r20 and
+  monitor: re-point it to you).
+- Queue empty; pending_user_items empty except the release below.
+- main HEAD 99480e2d (CI, WPT, CodSpeed green).
 
-## Landed this rotation (main, Dunqing/Dunqing)
+## Release 0.0.13 (waiting on the user)
 
-t764 c6f3d49, t799 269aea4, t798 f8922f5, t775 3102aa2, t807 72bbab3 (reason comments only), t751 0924df3 f5f9fb8
-2504f2c 8c62aee, t782 6f277b5. CI: each run was cancelled by the next push until 72bbab3/8c62aee; report the first
-head whose CI finishes. t731 investigation (wip/perf-2-t731 7acf14f). t808 negative (wip/perf-2-t808 3139cbe):
-contains/compareDocumentPosition JS ancestor walk is a no-go, bounded or not.
+- Audit report: /tmp/claude-0/s/635294300216/scratchpad/release-audit-report.md in r20's container (lost when it
+  goes; key points here). Last release v0.0.12 at 478486e0 (05:32 UTC); 115 commits since. 0.0.13 recommended (no
+  peer/engines/exports changes). `pnpm release:unified:check` passed on 99480e2d (notices current).
+- Behavior changes for the notes: nativeDom() defaults environment "native-dom" (+ realmPool() on extending inline
+  projects) 93abc14; conditional NATIVE_DOM_REALM_LEAK + NATIVE_DOM_VITEST_LEAKS=1 cccdd76/5c1d89d; suppressRealmWarnings
+  93abc14; Node's Request outside realm mode f505817 (F1/F2 documented 99480e2); docblock environment options apply
+  6414c59; Chromium-158 matches (flow-start/flow-end, %.6g numbers 4f3047e/f207645, isTrusted 5c20a96, on* 98f4d03,
+  Selection.toString, PIs, DOMParser XML errors, browser condition). CDP never shipped (added and reverted after
+  the tag): not breaking. require(esm) facade in realms b9f0098/fd8b9a8/044e8a6 fixes antd under realmPool().
+- Gate before asking the user: monitor Benchmark run #26 (49928003856, native-dom 99480e2d; summary expected
+  01:30-02:00 UTC; monitor sends new failures, pass counts, wall/memory vs #25/#23, antd entries b097b6d) and t831's
+  verdict. Then give the user a go/no-go and ask to run `pnpm release` (bumps, commits "release: native-dom v0.0.13",
+  pushes the commit and tags native-core-v0.0.13 and packages-v0.0.13 to main). Asking is required: it is a release.
+- Known so far in #26: nuxt-ui intermittent exit (t831); bits-ui browser Chromium flake (1 test in 4 rounds;
+  native-dom 1609/1609 every round on both pools).
 
-## Open with the user
+## Decided today (details in decisions.md)
 
-- Release 0.0.13: proposed (t705's Node 24 crash warning plus today's fixes); not decided.
-- t778 Node 24/26 part; t729 P4 (after t728); t731 #3 (hasAttribute meta for commandfor/popovertarget) and #4
-  (namespaceURI cache, +8 bytes per Element wrapper) not decided.
-- Remaining t754/t755/t800 should-fix and nits (rgb() alpha 0.883 vs 0.882, color-mix(in oklch) digits, color()
-  drops calc(); see progress.md) not queued.
-- Report item 11 (NATIVE_DOM_REALM_LEAK noise): fixed for realmPool(); r19 suggested asking the reporter to rerun.
-- Standing hold: no vitest-dev issues or PRs ("don't create a vitest issues/Prs now", decisions.md); t659, t654,
-  t563 and the t751 draft are on hold; t655 on hold since 2026-12-15.
+- Real-suites rule: WPT-only gaps become known gaps unless a real suite hits them (t762: 35 gaps, none matched).
+- Scoped gate (AGENTS.md 767e200) and rebase rule (df33a7f).
+- CDP support reverted (efefd4f); body handler forwarding is a known gap.
+- t829 PoC: template realm per worker is a no-go (deps+setup 0.5-13.5% of worker CPU; sharing deps broke thousands of
+  tests; no snapshot/clone API). Candidates kept, not queued: per-worker text map (Element Web -9% wall), t694 resolve
+  cache, evaluating Vitest's realm-independent runtime once per worker. FINDINGS on wip/perf-2-t829 73b68a3.
+- No vitest-dev/vitest issues or PRs until the user lifts it; upstream findings are only recorded.
+
+## Sessions to archive (unpushed_work flag set, but their work is on main; ask the worker before archiving)
+
+t827 session_018ogydcdUwuhiRsQCbbMpJk, t829 session_018ogydYDooAJJv7odX5ynw4, t762
+session_018ogydYVFjKw3b1xdVTiRES, t823 session_018ogydbgqLMb9i4RD4pyEaD, t779 session_018ogydZ56whY9ox9AaewDWs.
 
 ## Gotchas (2026-12-16)
 
@@ -64,9 +72,11 @@ contains/compareDocumentPosition JS ancestor walk is a no-go, bounded or not.
 - A pass widened t805's depends_on to every task claiming packages/runtime/src/; check real file overlap.
 - Task briefs written before a rotation name the old coordinator's id (t803 named r19 on 2026-12-16): when starting
   a task, the pass puts the current coordinator id in the brief.
+- Relays to workers quote the user's words verbatim (t804 flagged an unquoted "Go").
+- The main checkout /home/user/native-dom can end up on coord/perf-2; switch it back to the session branch.
 - Rotate near 250k context (r20 rotated at ~240k after ~1 h of heavy traffic).
 
 ## Branches for the user's cleanup
 
 wip/perf-2-t731, wip/perf-2-t808, wip/perf-2-t751, wip/perf-2-t810, wip/perf-2-t812, other wip/perf-2-t7xx/t8xx,
-wip/perf-2-handoff-r19, wip/perf-2-handoff-r20, wip/perf-2-handoff-r21, plus HANDOFF-r19.md's and r20's lists.
+wip/perf-2-handoff-r19, wip/perf-2-handoff-r20, wip/perf-2-handoff-r21, wip/perf-2-t797, t804, t823, t827, t828, t762, plus HANDOFF-r19.md's and r20's lists.
