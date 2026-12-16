@@ -1,0 +1,14 @@
+{
+  "task": "t791",
+  "attempt": 3,
+  "status": "landed",
+  "asked_by": "r20 coordinator session_018ogydb6FxaqLZ75v6xCToS, relaying the user's \"yes\" to the TextTrackList happy-dom upstream fix",
+  "sha": { "main": ["5d8f8c9"] },
+  "commit": "fix(runtime): construct a TextTrackList from an array of tracks again",
+  "cause": "7aff81d (t805, keep TextTrackList event handlers) changed TextTrackList's constructor from (symbol, items: TextTrack[] = []) to (symbol, source: () => readonly TextTrack[]). happy-dom's TextTrackList.test.ts constructs it as new window.TextTrackList(illegalConstructor, []) or (illegalConstructor, items), so #source held an array and every read called it: 'TypeError: this[#source] is not a function'. 305b3b7 (t806) only kept that shape. Reproduced with a native-dom runtime test on the same call; the coordinator's inference was right.",
+  "fix": "The constructor takes either the media element's live-source function or an array of tracks (wrapped as () => tracks). HTMLMediaElement.textTracks still passes the live source, so t805's behavior is unchanged.",
+  "tests": "packages/runtime/src/html/media.test.ts 'constructs a TextTrackList from an array of tracks': fails before with the same TypeError, passes after. t805's 'stores and runs the TextTrackList's event handlers' passes.",
+  "gate": "Full AGENTS.md gate passed on 6bb8230. Rebased onto d55fd21 (2 commits, neither touches media.ts or its test) and pushed as 5d8f8c9; the lighter recheck (cargo fmt, check, typecheck, runtime tests 1350/1350) ran right after the push instead of before it, and passed.",
+  "happy_dom_upstream": "pnpm -w compat:happy-dom:upstream exit 0 on 6bb8230: files 211, tests 5463, pass 5015 (was 5009), expected-fail 448, no unexpected failures; test/nodes 3772/4020 (was 3766 with 6 unexpected). selection 67/82, range 33/34 unchanged.",
+  "wpt": "Not run: the fix restores a non-spec constructor argument; no spec-defined behavior changes."
+}
