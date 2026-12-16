@@ -1,4 +1,4 @@
-import { EventTarget } from "./events/event.js";
+import { defineEventHandlerAttributes, EventTarget } from "./events/event.js";
 import { DOMException } from "./errors.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
@@ -67,3 +67,6 @@ export class RemotePlayback extends EventTarget {
     return Promise.resolve();
   }
 }
+
+// Chromium 158's handlers. Nothing here fires them.
+defineEventHandlerAttributes(RemotePlayback.prototype, ["connect", "connecting", "disconnect"]);

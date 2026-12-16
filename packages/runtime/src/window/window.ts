@@ -2634,6 +2634,7 @@ defineEventHandlerAttributes(Window.prototype, [
   "gotpointercapture",
   "hashchange",
   "input",
+  "installresult",
   "invalid",
   "keydown",
   "keypress",

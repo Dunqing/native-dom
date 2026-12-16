@@ -7250,11 +7250,11 @@
   "dom/events/event-global-event-targets.html": {
     "pass": [
       "An event target's _document property does not affect window.event",
+      "window.event is set when dispatching on AbortSignal",
       "window.event is set when dispatching on EventTarget",
       "window.event is set when dispatching on FileReader"
     ],
     "fail": [
-      "window.event is set when dispatching on AbortSignal",
       "window.event is set when dispatching on Performance"
     ]
   },

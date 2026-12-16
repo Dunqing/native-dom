@@ -4,6 +4,7 @@ import { typeTableGet } from "../type-table.js";
 import {
   Event,
   EventTarget,
+  eventHandlerDescriptor,
   eventListenersFor,
   eventTargetDispatchEvent,
   noteReturnedPromise,
@@ -171,7 +172,7 @@ const descriptors: PropertyDescriptorMap = {
   addEventListener: { configurable: true, writable: true, value: addEventListener },
   removeEventListener: { configurable: true, writable: true, value: removeEventListener },
   dispatchEvent: { configurable: true, writable: true, value: dispatchEvent },
-  onabort: Object.getOwnPropertyDescriptor(dom, "onabort")!
+  onabort: eventHandlerDescriptor("abort")
 };
 
 // Undici can keep the source signal in a finalization cell after VM teardown.

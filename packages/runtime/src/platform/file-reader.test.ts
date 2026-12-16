@@ -66,9 +66,8 @@ it("runs each FileReader on* handler once, with ProgressEvents, as Chromium does
   expect(events).toEqual([]);
   await window[HAPPY_DOM_API].waitUntilComplete();
 
-  // Chromium runs onload before a listener added after it: the handler-order gap all
-  // non-node targets share.
-  expect(events).toEqual(["loadstart:0/3", "progress:3/3", "listener", "onload", "loadend:3/3"]);
+  // As in Chromium, onload runs before a listener added after it.
+  expect(events).toEqual(["loadstart:0/3", "progress:3/3", "onload", "listener", "loadend:3/3"]);
 });
 
 it("aborts only a FileReader read in progress, and refuses a second read, as Chromium does", async () => {

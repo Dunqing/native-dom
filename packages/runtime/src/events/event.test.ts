@@ -681,9 +681,9 @@ it("reads on* content attributes only from elements", () => {
   const { document } = window;
   // A ProcessingInstruction has its own getAttribute() but no on* handlers.
   const pi = document.createProcessingInstruction("t", "a='1' onclick='1'");
+  expect("onclick" in pi).toBe(false);
   document.body.innerHTML = "<button onclick='window.clicks = (window.clicks ?? 0) + 1'></button>";
   const button = document.body.firstChild as unknown as HTMLElement & { onclick: unknown };
-  expect((pi as unknown as { onclick: unknown }).onclick).toBe(null);
   expect(pi.dispatchEvent(new window.Event("click"))).toBe(true);
   document.body.append(pi);
   expect(pi.dispatchEvent(new window.Event("click", { bubbles: true }))).toBe(true);
@@ -1885,6 +1885,76 @@ it("registers once listeners without touching Error hooks or reading options twi
   signal.dispatchEvent(new window.Event("abort"));
   signal.dispatchEvent(new window.Event("abort"));
   expect(calls).toEqual(["once", "listener", "second"]);
+  window.close();
+});
+
+it("defines on* handlers on the GlobalEventHandlers interfaces, not EventTarget (Chromium)", async () => {
+  const window = new Window() as any;
+  const { document } = window;
+  const onNames = (object: object) =>
+    Object.getOwnPropertyNames(object).filter((name) => name.startsWith("on"));
+  expect(onNames(window.EventTarget.prototype)).toEqual([]);
+  expect(onNames(window.Node.prototype)).toEqual([]);
+  for (const prototype of [
+    window.HTMLElement.prototype,
+    window.SVGElement.prototype,
+    window.MathMLElement.prototype,
+    window.Document.prototype
+  ]) {
+    expect(onNames(prototype)).toContain("onclick");
+  }
+  expect(onNames(window.Element.prototype)).toEqual([
+    "onbeforecopy",
+    "onbeforecut",
+    "onbeforepaste",
+    "onfullscreenchange",
+    "onfullscreenerror",
+    "onsearch",
+    "onwebkitfullscreenchange",
+    "onwebkitfullscreenerror"
+  ]);
+  const div = document.createElement("div");
+  const text = document.createTextNode("x");
+  expect([
+    "onclick" in text,
+    "onclick" in document.createDocumentFragment(),
+    "onclick" in new window.EventTarget(),
+    "onhashchange" in div,
+    "onfocusin" in div,
+    "onvisibilitychange" in document,
+    "onvisibilitychange" in div
+  ]).toEqual([false, false, false, false, false, true, false]);
+
+  // A plain property on a Text node or an EventTarget is no event handler.
+  const calls: string[] = [];
+  text.onclick = () => calls.push("text");
+  text.dispatchEvent(new window.Event("click"));
+  const target = new window.EventTarget();
+  target.onclick = () => calls.push("target");
+  target.dispatchEvent(new window.Event("click"));
+  div.onclick = () => calls.push("div");
+  div.dispatchEvent(new window.Event("click"));
+  // A content attribute runs only where the interface has the handler: onmessage is body's,
+  // frameset's and Window's, not a div's.
+  document.body.innerHTML = `<div onmessage="window.messaged = 1" onclick="window.clicked = 1"></div>`;
+  const withAttributes = document.body.firstChild;
+  withAttributes.dispatchEvent(new window.Event("message"));
+  withAttributes.dispatchEvent(new window.Event("click"));
+  expect([window.messaged, window.clicked]).toEqual([undefined, 1]);
+  const controller = new window.AbortController();
+  controller.signal.onabort = () => calls.push("abort");
+  controller.abort();
+  expect(calls).toEqual(["div", "abort"]);
+
+  // FileReader's handlers are accessors: one runs where it was set among the listeners.
+  const reader = new window.FileReader();
+  const order: string[] = [];
+  reader.onprogress = () => order.push("onprogress");
+  reader.addEventListener("progress", () => order.push("listener"));
+  const loaded = new Promise((resolve) => reader.addEventListener("loadend", resolve));
+  reader.readAsText(new window.Blob(["abc"]));
+  await loaded;
+  expect(order).toEqual(["onprogress", "listener"]);
   window.close();
 });
 

@@ -1,5 +1,6 @@
 import type { Element } from "../index.js";
 import {
+  defineEventHandlerAttributes,
   dispatchFromTask,
   EventTarget,
   eventTargetDispatchEvent,
@@ -1326,7 +1327,7 @@ const ORIENTATION_LOCK_TYPES = new Set([
  * and `change` never fires on its own.
  */
 export class ScreenOrientation extends EventTarget {
-  // The accessor comes from EventTarget's event handler attributes.
+  // The accessor is the shared event handler one (defineEventHandlerAttributes below).
   declare onchange: ((event: Event) => void) | null;
 
   constructor(symbol?: symbol) {
@@ -1369,6 +1370,8 @@ export class ScreenOrientation extends EventTarget {
 
   unlock(): void {}
 }
+
+defineEventHandlerAttributes(ScreenOrientation.prototype, ["change"]);
 
 // The attributes are accessors on the prototype, as WebIDL attributes are, so
 // `jest.spyOn(screen, "width", "get")` finds a getter to replace.

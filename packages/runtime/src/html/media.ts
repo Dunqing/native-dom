@@ -1117,3 +1117,19 @@ Object.defineProperties(HTMLTrackElement.prototype, {
 });
 
 defineEventHandlerAttributes(HTMLTrackElement.prototype, ["cuechange"]);
+// Chromium 158's handlers on these interfaces. Nothing here fires them yet.
+defineEventHandlerAttributes(TextTrack.prototype, ["cuechange"]);
+defineEventHandlerAttributes(TextTrackList.prototype, ["addtrack", "change", "removetrack"]);
+defineEventHandlerAttributes(TextTrackCue.prototype, ["enter", "exit"]);
+defineEventHandlerAttributes(MediaStreamTrack.prototype, [
+  "capturehandlechange",
+  "ended",
+  "mute",
+  "unmute"
+]);
+defineEventHandlerAttributes(MediaStream.prototype, [
+  "active",
+  "addtrack",
+  "inactive",
+  "removetrack"
+]);

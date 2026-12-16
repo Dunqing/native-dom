@@ -1,5 +1,6 @@
 // Element: attributes, shadow roots, selectors, geometry and the ARIA reflection.
 import { beginPrototypeSetup } from "../prototype-setup.js";
+import { defineEventHandlerAttributes, elementEventHandlers } from "../events/event.js";
 import {
   FLAG_HAS_ATTRIBUTES,
   FLAG_HAS_DISABLED_ATTR,
@@ -3146,6 +3147,8 @@ export interface ScrollIntoViewOptions {
   block?: "start" | "center" | "end" | "nearest";
   inline?: "start" | "center" | "end" | "nearest";
 }
+
+defineEventHandlerAttributes(Element.prototype, elementEventHandlers);
 
 installNodeMixins(
   Element.prototype,

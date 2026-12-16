@@ -81,6 +81,8 @@ import {
 } from "../events/ui-events.js";
 import {
   defineEventHandlerAttributes,
+  elementEventHandlers,
+  globalEventHandlers,
   Event,
   eventTargetDispatchEvent,
   type EventTarget,
@@ -1711,7 +1713,7 @@ export class Document extends Node {
     // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
     // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
     // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; desktop Chromium
-    // exposes neither (see eventHandlerAttributes in events/event.ts), so this runtime rejects it.
+    // exposes neither (see globalEventHandlers in events/event.ts), so this runtime rejects it.
     // Other event interfaces are only constructible.
     let event: Event;
     switch (String(eventInterface).toLowerCase()) {
@@ -4525,15 +4527,18 @@ export class Document extends Node {
 
 export const HTMLDocument = Document;
 export const XMLDocument = Document;
-// Chromium 158's Document handlers beyond GlobalEventHandlers (freeze and resume from Page
-// Lifecycle, prerenderingchange from Prerendering).
+// Chromium 158's Document handlers: GlobalEventHandlers, Element's own, and then freeze and
+// resume from Page Lifecycle, prerenderingchange from Prerendering.
+defineEventHandlerAttributes(Document.prototype, globalEventHandlers);
+defineEventHandlerAttributes(Document.prototype, elementEventHandlers);
 defineEventHandlerAttributes(Document.prototype, [
   "freeze",
   "pointerlockchange",
   "pointerlockerror",
   "prerenderingchange",
   "readystatechange",
-  "resume"
+  "resume",
+  "visibilitychange"
 ]);
 
 installNodeMixins(Document.prototype, parentNodeMembers);

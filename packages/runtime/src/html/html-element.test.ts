@@ -424,11 +424,14 @@ it("supports common reflected attributes on element, area, base, source, meter, 
   };
   element.dispatchEvent(new window.Event("animationend"));
   expect((window as unknown as { animationEnded: boolean }).animationEnded).toBe(true);
+  // onmessageerror is a WindowEventHandlers member, which only body and frameset reflect
+  // (Chromium 158): on another element the property is no event handler.
+  expect("onmessageerror" in element).toBe(false);
   handlers.onmessageerror = () => {
     (window as unknown as { messageErrored: boolean }).messageErrored = true;
   };
   element.dispatchEvent(new window.Event("messageerror"));
-  expect((window as unknown as { messageErrored: boolean }).messageErrored).toBe(true);
+  expect((window as unknown as { messageErrored?: boolean }).messageErrored).toBeUndefined();
 
   area.href = "test";
   area.alt = "map target";

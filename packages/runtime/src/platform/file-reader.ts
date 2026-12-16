@@ -1,5 +1,10 @@
 import { DOMException } from "../errors.js";
-import { type Event, EventTarget, trustedEvent } from "../events/event.js";
+import {
+  defineEventHandlerAttributes,
+  type Event,
+  EventTarget,
+  trustedEvent
+} from "../events/event.js";
 import { ProgressEvent } from "../events/ui-events.js";
 import type { Window } from "../index.js";
 
@@ -18,11 +23,12 @@ export class FileReader extends EventTarget {
   readonly LOADING = FileReader.LOADING;
   readonly DONE = FileReader.DONE;
   error: Error | null = null;
-  onabort: ((event: Event) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
-  onload: ((event: Event) => void) | null = null;
-  onloadend: ((event: Event) => void) | null = null;
-  onloadstart: ((event: Event) => void) | null = null;
+  declare onabort: ((event: Event) => void) | null;
+  declare onerror: ((event: Event) => void) | null;
+  declare onload: ((event: Event) => void) | null;
+  declare onloadend: ((event: Event) => void) | null;
+  declare onloadstart: ((event: Event) => void) | null;
+  declare onprogress: ((event: Event) => void) | null;
   result: ArrayBuffer | string | null = null;
   readyState = FileReader.EMPTY;
   readonly #timerHost: WindowTimerHost | null;
@@ -131,6 +137,16 @@ export class FileReader extends EventTarget {
     }
   }
 }
+
+// Accessors, as in Chromium 158: a handler runs where it was set among the listeners.
+defineEventHandlerAttributes(FileReader.prototype, [
+  "abort",
+  "error",
+  "load",
+  "loadend",
+  "loadstart",
+  "progress"
+]);
 
 function progressEvent(type: string, loaded: number, total: number): ProgressEvent {
   return trustedEvent(new ProgressEvent(type, { lengthComputable: true, loaded, total }));

@@ -4,6 +4,7 @@ import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection } from "../collections.js";
 import { Element } from "../dom/element.js";
+import { defineEventHandlerAttributes, globalEventHandlers } from "../events/event.js";
 import { datasetDescriptor, nonceDescriptor } from "../html/html-element.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { nextStyleOwnerOrder } from "../html/document-metadata.js";
@@ -17,6 +18,8 @@ import { SVGPreserveAspectRatio, SVGTransform } from "./transforms.js";
 import { NODE_DOCUMENT, NODE_ID, CREATION_ORDER } from "../internal-symbols.js";
 
 export class SVGElement extends Element {}
+
+defineEventHandlerAttributes(SVGElement.prototype, globalEventHandlers);
 
 // SVG element interfaces, with Chromium 158's inheritance; installSVGElementAccessors
 // puts each one's members on its prototype.

@@ -834,27 +834,22 @@ const attributeEventHandlerCache = new WeakMap<
   EventTarget,
   Map<string, { handler: EventHandler | null; source: string | null; version: number }>
 >();
+// Chromium 158's GlobalEventHandlers, which HTMLElement, SVGElement, MathMLElement and
+// Document each define; EventTarget defines none, so a Text node or a page's own EventTarget
+// has no `on*` handler. Window defines its own list (window.ts).
 // Desktop Chromium (checked in Chromium 158) exposes no ontouch* handlers: it adds them only
 // with touch input ("expose legacy touch event APIs"), and document.createEvent("TouchEvent")
 // follows the same switch. TouchEvent and Touch stay constructible.
-const eventHandlerAttributes = [
+export const globalEventHandlers = [
   "abort",
-  "afterprint",
   "animationcancel",
   "animationend",
   "animationiteration",
   "animationstart",
-  "appinstalled",
   "auxclick",
-  "beforecopy",
-  "beforecut",
   "beforeinput",
-  "beforeinstallprompt",
   "beforematch",
-  "beforepaste",
-  "beforeprint",
   "beforetoggle",
-  "beforeunload",
   "beforexrselect",
   "blur",
   "cancel",
@@ -864,20 +859,14 @@ const eventHandlerAttributes = [
   "click",
   "close",
   "command",
-  "compositionend",
-  "compositionstart",
-  "compositionupdate",
   "contentvisibilityautostatechange",
   "contextlost",
   "contextmenu",
   "contextrestored",
   "copy",
-  "cut",
   "cuechange",
+  "cut",
   "dblclick",
-  "devicemotion",
-  "deviceorientation",
-  "deviceorientationabsolute",
   "drag",
   "dragend",
   "dragenter",
@@ -890,21 +879,14 @@ const eventHandlerAttributes = [
   "ended",
   "error",
   "focus",
-  "focusin",
-  "focusout",
   "formdata",
-  "fullscreenchange",
-  "fullscreenerror",
-  "gamepadconnected",
-  "gamepaddisconnected",
   "gotpointercapture",
-  "hashchange",
   "input",
+  "installresult",
   "invalid",
   "keydown",
   "keypress",
   "keyup",
-  "languagechange",
   "load",
   "loadeddata",
   "loadedmetadata",
@@ -913,19 +895,11 @@ const eventHandlerAttributes = [
   "mousedown",
   "mouseenter",
   "mouseleave",
-  "message",
-  "messageerror",
   "mousemove",
   "mouseout",
   "mouseover",
   "mouseup",
   "mousewheel",
-  "offline",
-  "online",
-  "pagehide",
-  "pagereveal",
-  "pageshow",
-  "pageswap",
   "paste",
   "pause",
   "play",
@@ -939,26 +913,22 @@ const eventHandlerAttributes = [
   "pointerover",
   "pointerrawupdate",
   "pointerup",
-  "popstate",
   "progress",
   "ratechange",
-  "rejectionhandled",
   "reset",
   "resize",
   "scroll",
   "scrollend",
   "scrollsnapchange",
   "scrollsnapchanging",
-  "search",
   "securitypolicyviolation",
   "seeked",
   "seeking",
   "select",
-  "selectstart",
   "selectionchange",
+  "selectstart",
   "slotchange",
   "stalled",
-  "storage",
   "submit",
   "suspend",
   "timeupdate",
@@ -967,21 +937,24 @@ const eventHandlerAttributes = [
   "transitionend",
   "transitionrun",
   "transitionstart",
-  "unhandledrejection",
-  "unload",
-  "visibilitychange",
   "volumechange",
   "waiting",
   "webkitanimationend",
   "webkitanimationiteration",
   "webkitanimationstart",
-  "webkitfullscreenchange",
-  "webkitfullscreenerror",
   "webkittransitionend",
-  "webglcontextcreationerror",
-  "webglcontextlost",
-  "webglcontextrestored",
   "wheel"
+] as const;
+/** Chromium 158's handlers on Element (and Document) beyond GlobalEventHandlers. */
+export const elementEventHandlers = [
+  "beforecopy",
+  "beforecut",
+  "beforepaste",
+  "fullscreenchange",
+  "fullscreenerror",
+  "search",
+  "webkitfullscreenchange",
+  "webkitfullscreenerror"
 ] as const;
 /**
  * The handlers set through `on*` properties, per target and event type, with the content
@@ -1851,13 +1824,54 @@ function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): 
 function handlerOutsideSlot(target: EventTarget, type: string): unknown {
   const document = (target as EventTargetWithAttributeHandler)[NODE_DOCUMENT];
   if (document !== undefined) {
-    return eventHandlerTypes.has(type) && document._mayHaveEventHandlerAttribute(target)
+    return eventHandlerTypes.has(type) &&
+      document._mayHaveEventHandlerAttribute(target) &&
+      definesEventHandler(target, eventHandlerPropertyName(type))
       ? eventHandlerOf(target, type)
       : null;
   }
   return hasInterfaceEventHandlers(target)
     ? (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)]
     : null;
+}
+
+// Per prototype and `on*` name: whether its chain has the shared event handler accessor.
+const prototypeEventHandlers = new WeakMap<object, Map<string, boolean>>();
+
+/**
+ * Whether `target`'s interface has the event handler `name`, as one of its `on*` accessors
+ * (defineEventHandlerAttributes). A content attribute runs only then: Chromium 158 runs no
+ * `onmessage` attribute on a div, since only body, frameset and Window have onmessage. The
+ * answer is kept per prototype, so a page that later deletes or replaces an accessor doesn't
+ * change it, as Chromium's handlers don't depend on the prototype either.
+ */
+function definesEventHandler(target: object, name: string): boolean {
+  const prototype = Object.getPrototypeOf(target) as object | null;
+  if (prototype === null) {
+    return false;
+  }
+  let names = prototypeEventHandlers.get(prototype);
+  let result = names?.get(name);
+  if (result !== undefined) {
+    return result;
+  }
+  result = false;
+  const getter = eventHandlerDescriptors.get(name.slice(2))?.get;
+  if (getter !== undefined) {
+    for (let object: object | null = prototype; object !== null;) {
+      if (Object.getOwnPropertyDescriptor(object, name)?.get === getter) {
+        result = true;
+        break;
+      }
+      object = Object.getPrototypeOf(object) as object | null;
+    }
+  }
+  if (names === undefined) {
+    names = new Map();
+    prototypeEventHandlers.set(prototype, names);
+  }
+  names.set(name, result);
+  return result;
 }
 
 // Per prototype: whether its chain has a runtime interface below EventTarget. Filled once a
@@ -2500,37 +2514,61 @@ function defaultPassive(target: EventTarget, type: string): boolean {
   return Boolean(document && (document.documentElement === target || document.body === target));
 }
 
+/**
+ * The `on*` accessors, one descriptor per attribute name, shared by every interface that
+ * defines that handler. GlobalEventHandlers goes on four prototypes (HTMLElement, SVGElement,
+ * MathMLElement, Document) and Window repeats most of it: the lists make 655 definitions
+ * of 164 names, so each realm creates 164 get/set pairs instead of 655. Against a descriptor
+ * per definition, the screen's import-runtime counters fell from 4.69 to 4.68 MB retained and
+ * from 6.96 to 6.89 MB allocated. Chromium gives each interface its own functions; only
+ * their identity differs.
+ */
+const eventHandlerDescriptors = new Map<string, PropertyDescriptor & { name: string }>();
+
+export function eventHandlerDescriptor(attribute: string): PropertyDescriptor & { name: string } {
+  let descriptor = eventHandlerDescriptors.get(attribute);
+  if (descriptor !== undefined) {
+    return descriptor;
+  }
+  const type = legacyHandlerEventTypes[attribute] ?? attribute;
+  eventHandlerTypes.add(type);
+  descriptor = {
+    name: `on${attribute}`,
+    configurable: true,
+    enumerable: true,
+    get(this: EventTarget): EventHandler | null {
+      return eventHandlerOf(this, type);
+    },
+    set(this: EventTarget, value: unknown): void {
+      const ownHandlers = eventHandlers.get(this);
+      const handler = typeof value === "function" ? (value as EventHandler) : null;
+      const target = this as EventTargetWithAttributeHandler;
+      const table = typeTableWith(ownHandlers, type, {
+        handler,
+        attribute: eventHandlerAttributeValue(target, type),
+        version: mutationVersionForAttributeEventTarget(target)
+      });
+      if (table !== ownHandlers) {
+        eventHandlers.set(this, table);
+      }
+      if (this.constructor !== EventTarget) {
+        updateEventHandlerSlot(this, type, handler !== null);
+      }
+    }
+  };
+  eventHandlerDescriptors.set(attribute, descriptor);
+  return descriptor;
+}
+
 export function defineEventHandlerAttributes(
   prototype: object,
   attributes: readonly string[]
 ): void {
   beginPrototypeSetup(prototype);
   for (const attribute of attributes) {
-    const type = legacyHandlerEventTypes[attribute] ?? attribute;
-    eventHandlerTypes.add(type);
-    Object.defineProperty(prototype, `on${attribute}`, {
-      configurable: true,
-      enumerable: true,
-      get(this: EventTarget): EventHandler | null {
-        return eventHandlerOf(this, type);
-      },
-      set(this: EventTarget, value: unknown): void {
-        const ownHandlers = eventHandlers.get(this);
-        const handler = typeof value === "function" ? (value as EventHandler) : null;
-        const target = this as EventTargetWithAttributeHandler;
-        const table = typeTableWith(ownHandlers, type, {
-          handler,
-          attribute: eventHandlerAttributeValue(target, type),
-          version: mutationVersionForAttributeEventTarget(target)
-        });
-        if (table !== ownHandlers) {
-          eventHandlers.set(this, table);
-        }
-        if (this.constructor !== EventTarget) {
-          updateEventHandlerSlot(this, type, handler !== null);
-        }
-      }
-    });
+    const descriptor = eventHandlerDescriptor(attribute);
+    // defineProperty reads only the descriptor fields, so the extra `name` is ignored.
+    Object.defineProperty(prototype, descriptor.name, descriptor);
   }
 }
 
@@ -2631,8 +2669,6 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
     listeners.push(record);
   }
 }
-
-defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);
 
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;

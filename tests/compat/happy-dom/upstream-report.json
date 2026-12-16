@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-15T17:47:45.920Z",
+  "generatedAt": "2026-12-16T12:02:42.383Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5066,
-    "expectedFail": 397,
+    "pass": 5020,
+    "expectedFail": 443,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3818,
-        "expectedFail": 202,
+        "pass": 3772,
+        "expectedFail": 248,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 164
+        "count": 210
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -464,6 +464,12 @@
         "count": 39
       },
       {
+        "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 36
+      },
+      {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -474,6 +480,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 26
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 18
       },
       {
         "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
@@ -519,12 +531,6 @@
       },
       {
         "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 8
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 8
@@ -743,12 +749,6 @@
         "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 1
       }
     ]
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 255.905 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 322.86 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1994,40 +1994,40 @@
       "status": "expected-fail",
       "tests": {
         "total": 174,
-        "pass": 165,
-        "expectedFail": 9,
+        "pass": 155,
+        "expectedFail": 19,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 9,
+      "failureCount": 19,
       "failureSamples": [
         {
-          "fullName": "HTMLElement get ontouchcancel() Returns the event listener.",
+          "fullName": "HTMLElement get oncompositionend() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
-          "fullName": "HTMLElement set ontouchcancel() Sets the event listener.",
+          "fullName": "HTMLElement set oncompositionend() Sets the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be 1 // Object.is equality"
         },
         {
-          "fullName": "HTMLElement get ontouchend() Returns the event listener.",
+          "fullName": "HTMLElement get oncompositionstart() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
-          "fullName": "HTMLElement set ontouchend() Sets the event listener.",
+          "fullName": "HTMLElement set oncompositionstart() Sets the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be 1 // Object.is equality"
         },
         {
-          "fullName": "HTMLElement get ontouchmove() Returns the event listener.",
+          "fullName": "HTMLElement get oncompositionupdate() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
@@ -3018,7 +3018,7 @@
           "fullName": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected [ Text{ …(4) }, …(1) ] to deeply equal [ Text{ …(4) }, Comment{ …(4) }, …(1) ]"
+          "message": "AssertionError: expected [ Text{ …(5) }, …(1) ] to deeply equal [ Text{ …(5) }, Comment{ …(5) }, …(1) ]"
         },
         {
           "fullName": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"name\" attribute if assigned nodes are changed.",
@@ -3498,7 +3498,7 @@
           "fullName": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be HTMLElement{ …(6) } // Object.is equality"
+          "message": "AssertionError: expected null to be HTMLElement{ …(7) } // Object.is equality"
         },
         {
           "fullName": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
@@ -4529,17 +4529,48 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 73,
-        "pass": 73,
-        "expectedFail": 0,
+        "pass": 37,
+        "expectedFail": 36,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 36,
+      "failureSamples": [
+        {
+          "fullName": "SVGSVGElement get onafterprint() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "SVGSVGElement set onafterprint() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "SVGSVGElement get onbeforeprint() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "SVGSVGElement set onbeforeprint() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "SVGSVGElement get onbeforeunload() Returns the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be type of 'function'"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-switch-element/SVGSwitchElement.test.ts",
@@ -5907,7 +5938,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 255.905 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 322.86 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6340,6 +6371,86 @@
       "status": "expected-fail",
       "category": "runtime-error",
       "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionend() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionend() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionstart() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionstart() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionupdate() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionupdate() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get onfocusin() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set onfocusin() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get onfocusout() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set onfocusout() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -7003,7 +7114,7 @@
       "test": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected [ Text{ …(4) }, …(1) ] to deeply equal [ Text{ …(4) }, Comment{ …(4) }, …(1) ]"
+      "message": "AssertionError: expected [ Text{ …(5) }, …(1) ] to deeply equal [ Text{ …(5) }, Comment{ …(5) }, …(1) ]"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -7339,7 +7450,7 @@
       "test": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLElement{ …(6) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLElement{ …(7) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -7654,6 +7765,294 @@
       "message": "AssertionError: expected 'rgba(0, 0, 0, 0)' to be '' // Object.is equality"
     },
     {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onafterprint() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onafterprint() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onbeforeprint() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onbeforeprint() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onbeforeunload() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onbeforeunload() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ongamepadconnected() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ongamepadconnected() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ongamepaddisconnected() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ongamepaddisconnected() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onhashchange() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onhashchange() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onlanguagechange() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onlanguagechange() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onmessage() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onmessage() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onmessageerror() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onmessageerror() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onoffline() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onoffline() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ononline() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ononline() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpagehide() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpagehide() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpageshow() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpageshow() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpopstate() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpopstate() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onrejectionhandled() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onrejectionhandled() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onstorage() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onstorage() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onunhandledrejection() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onunhandledrejection() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onunload() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onunload() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
       "area": "packages/happy-dom/test/query-selector",
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
@@ -7699,7 +8098,7 @@
       "test": "QuerySelector querySelectorAll() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(5) } // Object.is equality"
+      "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(6) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",
@@ -7723,7 +8122,7 @@
       "test": "QuerySelector querySelector() Returns true for selector with CSS pseudo \":focus\" and \":focus-visible\"",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLBodyElement{ …(5) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLBodyElement{ …(6) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",

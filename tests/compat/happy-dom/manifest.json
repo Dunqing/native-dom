@@ -2438,6 +2438,236 @@
       "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
       "test": "HTMLMediaElement set muted() Remove attribute value.",
       "reason": "Setting muted to false leaves the muted content attribute (defaultMuted), as in Chromium 158 and the HTML Standard; happy-dom removes it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionend() Returns the event listener.",
+      "reason": "Chromium 158 defines no oncompositionend handler on any interface (it is not a GlobalEventHandlers member); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionend() Sets the event listener.",
+      "reason": "Chromium 158 defines no oncompositionend handler on any interface (it is not a GlobalEventHandlers member), so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionstart() Returns the event listener.",
+      "reason": "Chromium 158 defines no oncompositionstart handler on any interface (it is not a GlobalEventHandlers member); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionstart() Sets the event listener.",
+      "reason": "Chromium 158 defines no oncompositionstart handler on any interface (it is not a GlobalEventHandlers member), so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get oncompositionupdate() Returns the event listener.",
+      "reason": "Chromium 158 defines no oncompositionupdate handler on any interface (it is not a GlobalEventHandlers member); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set oncompositionupdate() Sets the event listener.",
+      "reason": "Chromium 158 defines no oncompositionupdate handler on any interface (it is not a GlobalEventHandlers member), so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get onfocusin() Returns the event listener.",
+      "reason": "Chromium 158 defines no onfocusin handler on any interface (it is not a GlobalEventHandlers member); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set onfocusin() Sets the event listener.",
+      "reason": "Chromium 158 defines no onfocusin handler on any interface (it is not a GlobalEventHandlers member), so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get onfocusout() Returns the event listener.",
+      "reason": "Chromium 158 defines no onfocusout handler on any interface (it is not a GlobalEventHandlers member); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set onfocusout() Sets the event listener.",
+      "reason": "Chromium 158 defines no onfocusout handler on any interface (it is not a GlobalEventHandlers member), so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onafterprint() Returns the event listener.",
+      "reason": "Chromium 158 defines onafterprint and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onafterprint() Sets the event listener.",
+      "reason": "Chromium 158 defines onafterprint and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onbeforeprint() Returns the event listener.",
+      "reason": "Chromium 158 defines onbeforeprint and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onbeforeprint() Sets the event listener.",
+      "reason": "Chromium 158 defines onbeforeprint and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onbeforeunload() Returns the event listener.",
+      "reason": "Chromium 158 defines onbeforeunload and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onbeforeunload() Sets the event listener.",
+      "reason": "Chromium 158 defines onbeforeunload and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ongamepadconnected() Returns the event listener.",
+      "reason": "Chromium 158 defines ongamepadconnected and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ongamepadconnected() Sets the event listener.",
+      "reason": "Chromium 158 defines ongamepadconnected and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ongamepaddisconnected() Returns the event listener.",
+      "reason": "Chromium 158 defines ongamepaddisconnected and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ongamepaddisconnected() Sets the event listener.",
+      "reason": "Chromium 158 defines ongamepaddisconnected and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onhashchange() Returns the event listener.",
+      "reason": "Chromium 158 defines onhashchange and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onhashchange() Sets the event listener.",
+      "reason": "Chromium 158 defines onhashchange and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onlanguagechange() Returns the event listener.",
+      "reason": "Chromium 158 defines onlanguagechange and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onlanguagechange() Sets the event listener.",
+      "reason": "Chromium 158 defines onlanguagechange and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onmessage() Returns the event listener.",
+      "reason": "Chromium 158 defines onmessage and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onmessage() Sets the event listener.",
+      "reason": "Chromium 158 defines onmessage and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onmessageerror() Returns the event listener.",
+      "reason": "Chromium 158 defines onmessageerror and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onmessageerror() Sets the event listener.",
+      "reason": "Chromium 158 defines onmessageerror and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onoffline() Returns the event listener.",
+      "reason": "Chromium 158 defines onoffline and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onoffline() Sets the event listener.",
+      "reason": "Chromium 158 defines onoffline and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get ononline() Returns the event listener.",
+      "reason": "Chromium 158 defines ononline and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set ononline() Sets the event listener.",
+      "reason": "Chromium 158 defines ononline and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpagehide() Returns the event listener.",
+      "reason": "Chromium 158 defines onpagehide and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpagehide() Sets the event listener.",
+      "reason": "Chromium 158 defines onpagehide and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpageshow() Returns the event listener.",
+      "reason": "Chromium 158 defines onpageshow and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpageshow() Sets the event listener.",
+      "reason": "Chromium 158 defines onpageshow and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onpopstate() Returns the event listener.",
+      "reason": "Chromium 158 defines onpopstate and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onpopstate() Sets the event listener.",
+      "reason": "Chromium 158 defines onpopstate and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onrejectionhandled() Returns the event listener.",
+      "reason": "Chromium 158 defines onrejectionhandled and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onrejectionhandled() Sets the event listener.",
+      "reason": "Chromium 158 defines onrejectionhandled and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onstorage() Returns the event listener.",
+      "reason": "Chromium 158 defines onstorage and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onstorage() Sets the event listener.",
+      "reason": "Chromium 158 defines onstorage and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onunhandledrejection() Returns the event listener.",
+      "reason": "Chromium 158 defines onunhandledrejection and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onunhandledrejection() Sets the event listener.",
+      "reason": "Chromium 158 defines onunhandledrejection and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement get onunload() Returns the event listener.",
+      "reason": "Chromium 158 defines onunload and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-svg-element/SVGSVGElement.test.ts",
+      "test": "SVGSVGElement set onunload() Sets the event listener.",
+      "reason": "Chromium 158 defines onunload and the other WindowEventHandlers only on body, frameset and Window, not on SVG elements, so the property is an expando that dispatch doesn't run; happy-dom runs it."
     }
   ],
   "knownGaps": [

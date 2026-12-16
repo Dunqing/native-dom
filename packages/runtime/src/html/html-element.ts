@@ -47,7 +47,9 @@ import {
   syncFormNamedProperties
 } from "../forms.js";
 import {
+  defineEventHandlerAttributes,
   Event,
+  globalEventHandlers,
   setClickActivation,
   setElementDispatchSteps,
   trustedEvent
@@ -1832,3 +1834,4 @@ setClickActivation({
 export const datasetDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, "dataset")!;
 Reflect.deleteProperty(Element.prototype, "dataset");
 Object.defineProperty(HTMLElement.prototype, "dataset", datasetDescriptor);
+defineEventHandlerAttributes(HTMLElement.prototype, globalEventHandlers);
