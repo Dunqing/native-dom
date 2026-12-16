@@ -16,6 +16,8 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
+    "t746",
+    "t757",
     "t720",
     "t721",
     "t722",
@@ -535,5 +537,8 @@
     "Every optimization fix brief must require a code comment at each optimized site stating the reason: the mechanism (e.g. V8 source reference) and the measurement or commit it rests on. Source: decisions.md 2026-12-15 ~18:55 UTC.",
     "Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main. Source: decisions.md 2026-12-16 ~01:40 UTC (the user: \"The most important thing is to deslop content before push to main\").",
     "Commit subjects follow main's Conventional Commit style (check git log). Source: r19 request 2026-12-16; main's recent subjects are fix(runtime):, fix(vitest):, docs:."
+  ],
+  "scheduling_notes": [
+    "Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced (coordinator rule, 2026-12-16 r19)."
   ]
 }
