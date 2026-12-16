@@ -51,17 +51,17 @@
     "t767": [
       {
         "severity": "must-fix",
-        "status": "fixed in f283983",
+        "status": "moot, reverted (b69af13 is being reverted by a separate task); f283983 landed before the scope change was read: revert it with b69af13",
         "finding": "/code-review medium: resetWindow cleared the emulation with setDeviceEmulation(window, null) without re-evaluating observed MediaQueryLists, so in a reused realm the next file's lists kept the emulated matches and fired no change (the viewport reset next to it fires resize, which does). Fix: reset through window[EMULATE_DEVICE_SYMBOL](null); regression test in window/media-queries.test.ts (fails before)."
       },
       {
         "severity": "should-fix",
-        "status": "open",
+        "status": "moot, reverted (b69af13 is being reverted by a separate task)",
         "finding": "/code-review medium, verified: emulation applies to the top window only. With print + dark + touch(2) emulated, an srcdoc iframe's matchMedia('print'), '(prefers-color-scheme: dark)', '(pointer: coarse)' and navigator.maxTouchPoints read [false, false, false, 0] on native-dom; Chromium 158 reads [true, true, true, 2] (Emulation applies to the frame tree). Fix: read the top-level window's emulation in mediaDeviceOf and the maxTouchPoints closure; mediaDeviceOf runs every style flush (performance.md rules apply), and a per-frame difference also flips the per-thread styloMediaSettings between top window and iframe flushes. Not trivial, so not landed."
       },
       {
         "severity": "nit",
-        "status": "open",
+        "status": "moot, reverted (b69af13 is being reverted by a separate task)",
         "finding": "rendering.ts emulatedMediaDevice: the comment 'Kept out of mediaDeviceOf, which runs on every style flush, so windows without emulation read one more field and no more.' states the mechanism but no measurement (brief_rules: reason and measurement). Add the measurement it rests on (e.g. b69af13's measurement screen counters)."
       }
     ]
@@ -75,5 +75,7 @@
     "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json with a new timestamp and a timing value in a known failure (336.7 -> 250.77); restore it before rebasing.",
     "Runtime unit tests run with `pnpm exec vp test run <file>` in packages/runtime; plain `vitest run` fails with 'Cannot read properties of undefined (reading 'config')'."
   ],
-  "upstream": "None."
+  "upstream": "None.",
+  "scope_change": "The coordinator's 16:51 message (b69af13 reverted; skip it, list findings as moot, don't fix) was read at 17:23, after landing. f283983 (window-reset.ts, media-queries.test.ts) uses b69af13's EMULATE_DEVICE_SYMBOL and must be reverted with b69af13. t767's 0a374ab (navigator.vibrate) was reviewed: rechecked against Chromium 158, no findings. 7143634 and 66114fb (t766) are unaffected.",
+  "last_rebase_check": "Rebase onto 767e200 brought commits touching none of the changed files: ran cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime build + tests (1361 passed), matching 767e200's scoped gate."
 }
