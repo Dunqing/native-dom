@@ -1,0 +1,3 @@
+{"pid":23554,"ms":1738,"samples":23,"max":{"rss":179904512,"used":90866496,"total":119234560,"contexts":1,"detached":0},"atPeak":{"t":1738,"rss":179904512,"used":90866496,"total":119234560,"contexts":1,"detached":0,"external":4081547}}
+{"pid":23555,"ms":1721,"samples":23,"max":{"rss":175284224,"used":82871344,"total":109989888,"contexts":1,"detached":0},"atPeak":{"t":1721,"rss":175284224,"used":78637104,"total":109989888,"contexts":1,"detached":0,"external":4084618}}
+{"pid":23561,"ms":1720,"samples":23,"max":{"rss":170430464,"used":82438624,"total":108023808,"contexts":1,"detached":0},"atPeak":{"t":1715,"rss":170430464,"used":81245384,"total":108023808,"contexts":1,"detached":0,"external":4120450}}

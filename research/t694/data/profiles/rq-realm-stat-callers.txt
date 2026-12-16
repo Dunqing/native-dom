@@ -1,0 +1,12 @@
+   775 ms  findParentPackageJSON@package_json_reader:141 < getNearestParentPackageJSON@package_json_reader:177 < trySelf@loader:609 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367
+    36 ms  stat@loader:263 < tryFile@loader:542 < finalizeEsmResolution@loader:1443 < resolveExports@loader:653 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154
+    20 ms  stat@loader:263 < tryFile@loader:542 < tryExtensions@loader:557 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359
+    17 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@index.js:0
+     6 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@utils.js:0
+     4 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@XMLHttpRequest-impl.js:0
+     4 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@interfaces.js:0
+     3 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@buffer-util.js:0
+     3 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@CustomElementRegistry-impl.js:0
+     2 ms  finalizeResolution@resolve:228 < moduleResolve@resolve:830 < defaultResolve@resolve:943 < #cachedDefaultResolve@loader:738 < resolve@loader:714 < getModuleJobForImport@loader:318 < _link@module_job:160
+     2 ms  stat@loader:263 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359 < require@vm.FGl2rw_t.js:367 < (anon)@ariaLiteralRoles.js:0
+     2 ms  stat@loader:263 < tryFile@loader:542 < tryPackage@loader:500 < (anon)@loader:682 < (anon)@loader:1345 < resolve@helpers:154 < resolve@vm.FGl2rw_t.js:359

@@ -1,0 +1,82 @@
+fork-9631.cpuprofile: 2099 ms sampled, 1944 ms busy
+fork-9632.cpuprofile: 2121 ms sampled, 1943 ms busy
+fork-9638.cpuprofile: 2093 ms sampled, 1893 ms busy
+
+All: 6312 ms, busy 5781 ms. Self time by category (% of busy):
+  node:internal                           1730 ms  29.9%
+  native/builtin                           581 ms  10.0%
+  react-dom                                578 ms  10.0%
+  vitest                                   573 ms   9.9%
+  (garbage collector)                      566 ms   9.8%
+  happy-dom                                527 ms   9.1%
+  project                                  399 ms   6.9%
+  react                                     96 ms   1.7%
+  node:fs                                   82 ms   1.4%
+  @testing-library/dom                      77 ms   1.3%
+  chai                                      55 ms   0.9%
+  aria-query                                53 ms   0.9%
+  @testing-library/react                    51 ms   0.9%
+  vite                                      46 ms   0.8%
+  (program)                                 44 ms   0.8%
+  node:path                                 44 ms   0.8%
+  node:vm                                   39 ms   0.7%
+  cssstyle                                  35 ms   0.6%
+  jsdom                                     31 ms   0.5%
+
+By owner (nearest non-Node frame), % of busy:
+  node (no JS caller)                     1181 ms  20.4%
+  vitest                                   730 ms  12.6%
+  react-dom                                677 ms  11.7%
+  (garbage collector)                      566 ms   9.8%
+  happy-dom                                540 ms   9.3%
+  jsdom                                    483 ms   8.4%
+  project                                  403 ms   7.0%
+  aria-query                               172 ms   3.0%
+  @testing-library/dom                     116 ms   2.0%
+  react                                    108 ms   1.9%
+  cssstyle                                  65 ms   1.1%
+  @testing-library/react                    64 ms   1.1%
+  chai                                      58 ms   1.0%
+  vite                                      49 ms   0.8%
+  tough-cookie                              48 ms   0.8%
+  (program)                                 44 ms   0.8%
+  expect                                    43 ms   0.7%
+  ws                                        31 ms   0.5%
+  parse5                                    30 ms   0.5%
+  dom-accessibility-api                     25 ms   0.4%
+  rrweb-cssom                               23 ms   0.4%
+  jest-diff                                 23 ms   0.4%
+  whatwg-url                                17 ms   0.3%
+  tldts                                     17 ms   0.3%
+
+Top 30 functions by self time:
+      566 ms  (garbage collector) :-1
+      543 ms  wrapSafe cjs/loader:1670
+      210 ms  internalModuleStat :-1
+      210 ms  compileSourceTextModule esm/utils:343
+      122 ms  parseSource cjs-module-lexer/lexer:84
+      112 ms  getSelectorGroups query-selector/SelectorParser.js:114
+      111 ms  parseCJS cjs-module-lexer/lexer:39
+       74 ms  readFileUtf8 :-1
+       63 ms  (anon) chunks/run.BPv-BBRv.js:1622
+       62 ms  realpathSync node:fs:2714
+       53 ms  getPackageScopeConfig :-1
+       48 ms  lstat :-1
+       45 ms  process.env.NODE_ENV.exports.jsxDEV cjs/react-jsx-dev-runtime.development.js:326
+       44 ms  (program) :-1
+       42 ms  _runInlinedModule dist/module-evaluator.js:185
+       37 ms  react_stack_bottom_frame cjs/react-dom-client.development.js:28566
+       37 ms  Script node:vm:84
+       35 ms  compileForInternalLoader bootstrap/realm:384
+       33 ms  getSelectorGroupItem query-selector/SelectorParser.js:264
+       32 ms  (anon) cjs/loader:1192
+       32 ms  (anon) lib/CSSStyleDeclaration.js:599
+       30 ms  detectModuleFormat esm/get_format:35
+       27 ms  hijackMethod chunks/index.aTZaPVhf.js:5272
+       27 ms  writeBuffer :-1
+       27 ms  (anon) cjs/loader:682
+       25 ms  open :-1
+       23 ms  runWithFiberInDEV cjs/react-dom-client.development.js:1039
+       22 ms  useBaseQuery src/useBaseQuery.ts:29
+       22 ms  runMicrotasks :-1
+       20 ms  getComputedStyle computed-style/CSSStyleDeclarationComputedStyle.js:37

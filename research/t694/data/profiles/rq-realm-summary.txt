@@ -1,0 +1,84 @@
+fork-9361.cpuprofile: 4254 ms sampled, 4150 ms busy
+fork-9362.cpuprofile: 4231 ms sampled, 4158 ms busy
+fork-9368.cpuprofile: 4355 ms sampled, 4279 ms busy
+
+All: 12840 ms, busy 12587 ms. Self time by category (% of busy):
+  (garbage collector)                     2361 ms  18.8%
+  vitest                                  1997 ms  15.9%
+  native/builtin                          1533 ms  12.2%
+  node:internal                           1204 ms   9.6%
+  @native-dom/runtime                      979 ms   7.8%
+  react-dom                                752 ms   6.0%
+  node:vm                                  751 ms   6.0%
+  project                                  503 ms   4.0%
+  aria-query                               366 ms   2.9%
+  cssstyle                                 299 ms   2.4%
+  chai                                     201 ms   1.6%
+  tldts                                    157 ms   1.2%
+  jsdom                                    142 ms   1.1%
+  @native-dom/vitest                       128 ms   1.0%
+  @testing-library/dom                     128 ms   1.0%
+  vite                                     123 ms   1.0%
+  react                                    107 ms   0.9%
+  node:fs                                   94 ms   0.7%
+  node:path                                 83 ms   0.7%
+  (program)                                 65 ms   0.5%
+  @testing-library/react                    64 ms   0.5%
+
+By owner (nearest non-Node frame), % of busy:
+  vitest                                  4967 ms  39.5%
+  (garbage collector)                     2361 ms  18.8%
+  @native-dom/runtime                     1233 ms   9.8%
+  react-dom                                757 ms   6.0%
+  project                                  506 ms   4.0%
+  aria-query                               366 ms   2.9%
+  @native-dom/vitest                       343 ms   2.7%
+  cssstyle                                 299 ms   2.4%
+  node (no JS caller)                      246 ms   2.0%
+  chai                                     210 ms   1.7%
+  tldts                                    157 ms   1.2%
+  jsdom                                    142 ms   1.1%
+  vite                                     130 ms   1.0%
+  @testing-library/dom                     128 ms   1.0%
+  react                                    108 ms   0.9%
+  (program)                                 65 ms   0.5%
+  @testing-library/react                    64 ms   0.5%
+  entities                                  54 ms   0.4%
+  parse5                                    43 ms   0.3%
+  dom-accessibility-api                     29 ms   0.2%
+  @testing-library/jest-dom                 25 ms   0.2%
+  rrweb-cssom                               22 ms   0.2%
+  expect                                    18 ms   0.1%
+  debug                                     18 ms   0.1%
+
+Top 30 functions by self time:
+     2361 ms  (garbage collector) :-1
+      918 ms  internalModuleStat :-1
+      698 ms  Script node:vm:84
+      261 ms  (anon) lib/CSSStyleDeclaration.js:599
+      192 ms  Module vm/module:96
+      154 ms  (anon) cjs/index.js:560
+      147 ms  store chunks/vm.FGl2rw_t.js:40
+      129 ms  createCachedData :-1
+      116 ms  readFileUtf8 :-1
+       97 ms  (anon) dist/index.script.js:0
+       84 ms  (anon) cjs/loader:682
+       83 ms  writeBuffer :-1
+       82 ms  dirname chunks/pathe.M-eThtNZ.Ba-7h1rE.js:471
+       80 ms  requireJson chunks/vm.FGl2rw_t.js:348
+       78 ms  compileForInternalLoader bootstrap/realm:384
+       70 ms  _compile chunks/vm.FGl2rw_t.js:263
+       65 ms  (program) :-1
+       65 ms  _loop lib/rolesMap.js:32
+       63 ms  (anon) chunks/run.BPv-BBRv.js:1622
+       59 ms  _runInlinedModule dist/module-evaluator.js:185
+       51 ms  hijackMethod chunks/index.aTZaPVhf.js:5272
+       48 ms  react_stack_bottom_frame cjs/react-dom-client.development.js:28566
+       48 ms  (anon) generated/decode-data-html.js:0
+       46 ms  realpathSync node:fs:2714
+       45 ms  findParentPackageJSON modules/package_json_reader:141
+       45 ms  normalizeString node:path:92
+       44 ms  process.env.NODE_ENV.exports.jsxDEV cjs/react-jsx-dev-runtime.development.js:326
+       44 ms  readFileSync node:fs:432
+       44 ms  (anon) cjs/loader:855
+       41 ms  use chai/index.js:4264

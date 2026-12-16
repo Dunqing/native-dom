@@ -1,0 +1,9 @@
+busy 12587 ms
+cjs-require                     4489 ms  35.7%
+cjs-resolve                     1398 ms  11.1%
+vm.Script-new                    716 ms   5.7%
+codecache-store                  278 ms   2.2%
+esm-import                       922 ms   7.3%
+fetchModule                     1053 ms   8.4%
+setupVM                          505 ms   4.0%
+gc                              2361 ms  18.8%
