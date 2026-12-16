@@ -1,0 +1,18 @@
+{
+  "status": "landed",
+  "sha": "12afe3e",
+  "gate": "passed: AGENTS.md gate on 12afe3e (rebased onto 3467229); happy-dom upstream 5,066/5,463 pass, 397 expected-fail, 0 unexpected; WPT domparsing run https://github.com/Dunqing/native-dom/actions/runs/49746958619 on d1cca74 (same parser code as 12afe3e, which adds comments only): 0 unexpected failures, 19 subtests gained (16 in DOMParser-parseFromString-xml-parsererror.html)",
+  "summary": "Chromium 158 parses XML with the xml-rs crate. xml-parser.ts is now a TS port of xml-rs 1.4.0's lexer and pull parser (+1,830 lines) plus Blink's InsertErrorMessageBlock. A malformed document keeps the nodes parsed before the first error and gets an XHTML <parsererror> (style, h3, div 'error on line L at column C: <xml-rs message>', h3). It goes first in the root, or in a new <html><body> when there is no root or the root is <svg>; the SVG case adds <head><style>, the same for image/svg+xml, application/xml, text/xml and application/xhtml+xml. Checked against Playwright Chromium 158.0.8127.88: 145 targeted cases and 16,000 mutated documents give the same tree, error text and head/body, except the two gaps below. The parser now rejects what Chromium rejects (mismatched/unclosed tags, &nbsp;, a second root, text outside the root) and expands internal-subset entities. Regression tests are in xml-parser.test.ts, plus a bullet in docs/compatibility.md that compares with jsdom 31.3.0 and happy-dom 21.0.4. A 435 KB SVG parses in 84.8 ms against 78.8 ms before (medians of 5 interleaved runs, overlapping ranges); small SVGs are unchanged.",
+  "gotchas": [
+    "xml-rs (crate `xml` 1.4.0, ParserConfig ignore_comments(false), allow_multiple_root_elements(false), ignore_end_of_stream(true), override_encoding UTF-8 with ignore_invalid_encoding_declarations) reproduces Chromium 158's XML error messages and positions exactly (83/83 probes); a cargo test binary with it is a cheap oracle.",
+    "Chromium reads xml-rs's UTF-8 message bytes as Latin-1 ('é' shows as 'Ã©').",
+    "Alternative not taken (outside t712's files): link the xml crate into native-core for parity by construction; a release test binary grew about 210 KB with it.",
+    "WPT gains are not recorded in tests/compat/wpt/pass-counts.json (outside t712's files): run --reclassify=<raw report of run 49746958619> --update-pass-counts to protect them.",
+    "Pre-existing Chromium differences found, not fixed (outside scope): (1) document.head: Chromium returns the first <head> child of any document element, native-dom only under <html>; (2) createProcessingInstruction accepts 'a‿', 'a😀', 'ǅ' that Chromium rejects (Blink IsValidName), and Chromium's XML parser drops PIs with such targets; (3) XMLSerializer writes <b/> for an element holding only an empty text node (Chromium <b></b>) and doesn't escape \\n in attribute values as &#10;; (4) outerHTML in an XML document omits xmlns (Chromium serializes as XML); (5) XHR responseXML returns the error document for malformed XML where Chromium returns null (xml-http-request.ts).",
+    "Code review (medium): round 1 had 3 findings. The entity-expansion blowup is fixed; EOF after '/', ']', '-' and '&'/';' in SYSTEM literals were refuted, since the port matches Chromium on those inputs. Round 2 on the fix diff had 3 findings, all fixed by keeping xml-rs's exact checks and capping only parameter entities inside entity values (>1,000,000 UTF-16 units is 'Entity too big'; Chromium keeps expanding). The last fix diff (-14 lines) was verified against Chromium with the reviewers' inputs, not re-reviewed."
+  ],
+  "wip_branch": "wip/perf-2-t712",
+  "question": null,
+  "plan": null,
+  "finding": null
+}
