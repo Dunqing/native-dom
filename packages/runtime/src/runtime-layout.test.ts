@@ -2106,6 +2106,21 @@ describe("range geometry and caret positions as in Chromium", () => {
     window.close();
   });
 
+  it("keeps a reused paragraph's line boxes after an incremental relayout", () => {
+    // The paragraph is rebuilt but clean, so Taffy's cache skips laying out its lines.
+    const window = page(css, "<p id=a>hello <span id=s>x</span> world</p>");
+    const { document } = window;
+    const text = document.getElementById("a")!.firstChild!;
+    const before = [...range(window, text, 0, text, 5).getClientRects()].map(round);
+    const caret = at(window, 20, 15);
+    expect(before).toHaveLength(1);
+    expect(caret).toEqual(["P#a/t0", 1]);
+    document.getElementById("s")!.textContent = "x";
+    expect([...range(window, text, 0, text, 5).getClientRects()].map(round)).toEqual(before);
+    expect(at(window, 20, 15)).toEqual(caret);
+    window.close();
+  });
+
   it("maps collapsed spaces and shifted spans", () => {
     const window = page(
       css + " #r { position: relative; top: 5px; left: 3px }",
