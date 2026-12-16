@@ -1758,20 +1758,12 @@
       "reason": "6 of 6 subtests fail; first: Cannot read properties of undefined (reading 'before')"
     },
     {
-      "file": "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"\""
-    },
-    {
       "file": "dom/ranges/Range-expand-shadow.tentative.html",
       "reason": "13 of 13 subtests fail; first: range.expand is not a function"
     },
     {
-      "file": "dom/ranges/Range-extractContents-around-shadow.tentative.html",
-      "reason": "1 of 13 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"\""
-    },
-    {
       "file": "dom/ranges/Range-in-shadow-after-the-shadow-removed.html",
-      "reason": "2 of 2 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
+      "reason": "The runner loads the file without its ?mode=open|closed variant, so attachShadow({mode: null}) throws. Harness limitation."
     },
     {
       "file": "dom/ranges/tentative/OpaqueRange-auto-disconnect.html",
