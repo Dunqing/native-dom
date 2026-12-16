@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 9,
   "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "trig_019xY1qUpZmvkxR8KrrX19LC",
+  "pending_check": "trig_01NCFasWrz965ouznQvdmY4G",
   "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -529,7 +529,9 @@
   ],
   "fix_task_flow": "decisions.md 2026-12-03 ~20:30 (the user's \"A\"), replacing the ~07:05 per-task review rule from the next fix: fix tasks (claude-opus-5-5, effort high) land on main themselves after the AGENTS.md gate (normal landing, Dunqing %an/%cn), not to wip. One batch review (claude-opus-5-5, no effort) per ~3 related landed fixes, depends_on those fixes: checks the combined diff against each done condition, reproduces the fixed bugs, runs the gate once on main, looks for new bugs; no timing unless a fix claims a speed-up. Findings go to the report session as fix questions (standing delegation ~20:15) and become fix tasks. Fixes started before ~20:30 (t225, t279, t280, t284, t287, t289) still land to wip and keep their per-task reviews (t272, t295, t296, t300, t303, t305), which land them as before; running reviews (t294) finish as they are. UPDATE 2026-12-04 ~01:25 (the user's \"A\"): lighter recheck after a rebase: after the worker's full gate has passed, if a rebase onto main brings in only commits that touch none of the worker's changed files, rerun only `cargo fmt --all -- --check`, `pnpm -w check`, `pnpm -w typecheck` and the tests of the packages the worker changed (plus `cargo test -p native_dom_native_core --features layout` if it changed native-core), not the full gate; if the rebase brings in commits touching the same files, rerun the full gate. Batch reviews and later full gates catch cross-fix conflicts. The dispatcher adds this paragraph to every worker prompt it starts. UPDATE 2026-12-04 ~01:42 (report session): fix briefs for runtime DOM API changes name `pnpm -w compat:happy-dom:upstream` (AGENTS.md 'Expensive suites'), run once per task before landing; the dispatcher adds this to every such worker prompt. UPDATE 2026-12-04 ~06:12 (the user's \"Yes\"): fix tasks that change rAF, microtask-checkpoint, timer, observer or scroll timing run the element-plus real-world suite once before landing (AGENTS.md 'Expensive suites', main e6c74dda); the dispatcher names it in such briefs.",
   "worker_model": "claude-opus-5-5",
-  "pending_user_items": [],
+  "pending_user_items": [
+    "t804 F1/F2 (results/t804-a1.json): F1 a Request a file assigns leaks to the next file under isolate:false; F2 new Request('/x') throws on non-http(s) page URLs outside realm mode and packages/vitest/README.md:27 overstates it. Coordinator recommends recording both as known gaps and fixing the README line. Worker session_018ogydbcZbsBcUMFXAizt9f is waiting on this (open ask)."
+  ],
   "handoff": "wip/perf-2-handoff-r20 4f8f240; r20 = session_018ogydb6FxaqLZ75v6xCToS (succeeds r19 = session_018ogyda9jHBE3QVcZygcAcz)",
   "coordinator": "session_018ogydb6FxaqLZ75v6xCToS",
   "pending_pass_work": [
@@ -575,7 +577,8 @@
   ],
   "scheduling_notes": [
     "Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced (coordinator rule, 2026-12-16 r19).",
-    "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16)."
+    "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16).",
+    "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha)."
   ],
-  "pending_check_due": "2026-12-16T19:50:00Z"
+  "pending_check_due": "2026-12-16T20:50:00Z"
 }
