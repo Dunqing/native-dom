@@ -8,11 +8,19 @@
   "brief": "Review of t816 (realm leak warning follow-ups). Step 0 (first, before any other work): add_repo Dunqing/dotfiles with push access, clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, read ~/.agents/AGENTS.md. Dotfiles is NOT already set up for you. Write no commit before this is done. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly into its own directory and read tasks/t817.json, decisions.md (the 2026-12-16 r20 LobeChat entry) and tasks/feedback-lobechat-realm-leak.md.\nRECORDED ALREADY: see t816's brief. Give t816's landed SHAs (results/t816-a1.json). Check each of its items (a)-(d) against its brief; re-run its false-positive and detection measurements if it changed the threshold (same numbers within the spread); run /code-review on the diff; check the docs for deslop and for consistency (README, diagnostics.md, realm-mode.md, the warning texts). Fix clear-cause findings yourself when they stay in files you read and your context is under about half full; otherwise report them as fixes to make. RULES: Conventional Commit subjects in main's style (fix(runtime):, fix(vitest):, docs:). Deslop every added or changed line of text before pushing to main (cut filler, hedges, restated summaries; numbers over adjectives; each claim with its figure and source). An optimization needs a code comment with the mechanism and measurement. No vitest-dev/vitest issues or PRs; record upstream findings in your result. Push wip to wip/perf-2-t817 as you go; hand off when context grows well past 250k tokens. You fix clear-cause findings yourself when the fix stays in files you already read and your context is under about half full.",
   "model": null,
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydb3nssa33iUmhKqyrZ",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "sha": "ec8036b",
+  "landed": {
+    "shas": [
+      "ec8036b (docs: correct two leak warning comments; review of 306cbc3)"
+    ],
+    "ci": "main head ec8036b: Changed paths success; Native core jobs skipped; Workspace Node 22/24/26, Build, Plan, Measurement screen, Benchmarks in progress at check",
+    "unfixed_findings": []
+  }
 }
