@@ -281,8 +281,9 @@ export function describeRetainer(leftovers: readonly Leftover[]): string | undef
   return undefined;
 }
 
-/** One line per source: what it left and what to change. */
-export function leftoverLine(leftover: Leftover): string {
+/** One line per source: what it left and what to change. `nodeForks`: realmPool(), which runs
+ * a file pinned to Vitest's node environment in a fork of its own. */
+export function leftoverLine(leftover: Leftover, nodeForks = false): string {
   const parts: string[] = [];
   const all = [...leftover.stayed, ...leftover.removed];
   if (all.length) {
@@ -299,8 +300,12 @@ export function leftoverLine(leftover: Leftover): string {
     parts.push(what);
     if (leftover.kind === "dependency") {
       parts.push(
-        `Mock ${leftover.source} (vi.mock) in tests that don't use it, or run the tests ` +
-          'that import it in a project with pool "forks"'
+        nodeForks
+          ? "Pin the tests that import it and use no DOM to // @vitest-environment node, " +
+              `which run in a fork of their own; in the others, mock ${leftover.source} ` +
+              '(vi.mock) where they don\'t use it, or run them in a project with pool "forks"'
+          : `Mock ${leftover.source} (vi.mock) in tests that don't use it, or run the tests ` +
+              'that import it in a project with pool "forks"'
       );
     } else if (leftover.kind === "project") {
       const it = one ? "it" : "them";

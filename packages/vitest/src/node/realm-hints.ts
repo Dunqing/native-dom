@@ -140,7 +140,11 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
         else {
           // The working directory, as the workers' sources are.
           const example = relative(reportRoot, file);
-          sources.set(leftover.key, { line: leftoverLine(leftover), files: 1, example });
+          sources.set(leftover.key, {
+            line: leftoverLine(leftover, true),
+            files: 1,
+            example
+          });
         }
       }
     },

@@ -78,6 +78,14 @@ describe("realm leftovers", () => {
         "(vi.mock) in tests that don't use it, or run the tests that import it in a project " +
         'with pool "forks".'
     );
+    // realmPool() runs a file pinned to the node environment in a fork of its own.
+    expect(leftoverLine(found[0]!, true)).toBe(
+      'opus-recorder adds process "exit" and "uncaughtException" listeners when imported; ' +
+        'native-dom removed the "uncaughtException" ones, the rest stay. Pin the tests that ' +
+        "import it and use no DOM to // @vitest-environment node, which run in a fork of their " +
+        "own; in the others, mock opus-recorder (vi.mock) where they don't use it, or run them " +
+        'in a project with pool "forks".'
+    );
     expect(leftoverLine(found[1]!)).toBe(
       'fixture/test/setup.js:1:9 adds a process "unhandledRejection" listener; native-dom removed ' +
         "it at teardown. Add it once for the run, or remove it in afterAll."

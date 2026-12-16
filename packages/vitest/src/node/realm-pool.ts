@@ -88,9 +88,23 @@ export function realmPool(): PoolRunnerInitializer {
   // new starts until those children exit, without blocking surviving workers.
   const retiring = new Set<Promise<void>>();
   const budget = new RealmBudget();
+  // Shared by the pool's workers: Vitest creates a new worker whenever one recycles (LobeChat's
+  // runs started about 165), so a cap per worker didn't bound a run's warnings.
+  const leakWarnings = new LeakWarnings(
+    (message) => process.emitWarning(message, { code: realmLeakCode }),
+    "under this realmPool()"
+  );
+  let rerunHooked = false;
   return {
     name: realmPoolName,
-    createPoolWorker: (options) => new RealmWorker(options, retiring, budget)
+    createPoolWorker: (options) => {
+      // A watch-mode rerun warns again, up to the same cap.
+      if (!rerunHooked) {
+        rerunHooked = true;
+        options.project.vitest.onTestsRerun(() => leakWarnings.reset());
+      }
+      return new RealmWorker(options, retiring, budget, leakWarnings);
+    }
   };
 }
 
@@ -410,7 +424,6 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private stopPending = false;
   private readonly otherDom?: Set<string>;
   private readonly hints?: RealmHints;
-  private leakWarnings?: LeakWarnings;
   // Without the reporter hook: the reports not yet retracted, by id (see warnLeaks()).
   private leaks?: Map<string, Leak>;
   private readonly explicitHeapLimit?: number;
@@ -430,7 +443,8 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   constructor(
     private readonly options: PoolOptions,
     private readonly retiring: Set<Promise<void>>,
-    private readonly budget: RealmBudget
+    private readonly budget: RealmBudget,
+    private readonly leakWarnings: LeakWarnings
   ) {
     super();
     this.node = options.environment.name === "node";
@@ -834,13 +848,10 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   }
 
   // Without the reporter hook, warn for the reports no retraction took back once the realm
-  // fork that sent them has stopped, at most leakWarnings times per worker as under vmThreads
-  // and vmForks. A parked realm fork still sends retractions after the node fork stops.
+  // fork that sent them has stopped, at most leakWarnings times for all of realmPool()'s
+  // workers. A parked realm fork still sends retractions after the node fork stops.
   private warnLeaks() {
     if (this.parked?.child || !this.leaks?.size) return;
-    this.leakWarnings ??= new LeakWarnings((message) =>
-      process.emitWarning(message, { code: realmLeakCode })
-    );
     for (const { file, retainer } of this.leaks.values()) this.leakWarnings.leaked(file, retainer);
     this.leaks.clear();
   }
