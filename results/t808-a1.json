@@ -1,0 +1,29 @@
+{
+  "task": "t808",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": {
+    "main": null,
+    "wip": "19c48cf perf(runtime) change + f622661 research on wip/perf-2-t808; t731 correction 0198939 on wip/perf-2-t731"
+  },
+  "wip_branch": "wip/perf-2-t808",
+  "measured_at_main": "main 3102aa2 runtime dist against 19c48cf's (only packages/runtime/src/dom/document.ts, its test and a docs line differ). Release binding 19158912 B, md5 a7d9673450fb6e16f1ad48f7b6ffd61b, built with build:native at 19c48cf (native-core as main). Machine: 4-vCPU cloud container, Intel Xeon @ 2.30 GHz, Linux x64, Node v22.23.5. One DOM side per process, 6 interleaved reps x 15 samples, no forced GC, A/A 0.97-1.01x.",
+  "gate": "Not run in full: a must-fix review finding blocks landing. Runtime node.test.ts passes (36/36); the new test fails without the change (4 native calls). WPT dom/nodes on 19c48cf passed: https://github.com/Dunqing/native-dom/actions/runs/49818070058. Screen sides built (main and 19c48cf) but the screen wasn't run, since nothing lands.",
+  "finding": "must-fix",
+  "summary": {
+    "what": "19c48cf implements t731 #1 (Document#_contains tries TreeLinks#isInclusiveAncestor, then native) and #2 (_compareDocumentPosition answers ancestor/descendant pairs from two bounded walks, else native), with reason comments, a regression test and a docs line.",
+    "review_finding": "/code-review (medium) flagged it as important: pairs where neither node contains the other walk twice and then still call native. Measured, it's a regression:",
+    "ab": "main -> 19c48cf: contains, ancestor of a button over 250 targets, 68 -> 26 ns (0.39x); compareDocumentPosition button vs ancestor 82 -> 26 ns (0.31x); adjacent <li> siblings 100 -> 147 ns (1.48x); buttons in adjacent <li>s 104 -> 163 ns (1.57x); contains near ancestor of a 16-25 deep target 70 -> 31 ns (0.44x); contains of an unrelated container for a 16-25 deep target (click-outside) 133 -> 201 ns (1.51x); deep target vs ancestor near root 163 -> 250 ns (1.54x).",
+    "cause": "TreeLinks#isInclusiveAncestor costs 4.6-5 ns per ancestor (8.6 ns for 2 steps, 26.9 for 6, 54.6 for 11); a native contains costs about 65 ns plus 3 ns per level (156-164 ns at depth 31). The walk wins only for short ancestor chains, and every case it can't answer now pays walk plus native. t731 measured only ancestor pairs near the root, so its #1/#2 proposal overstated the gain; a correction is in t731's README (0198939).",
+    "plan_options": [
+      "1 (recommended): land nothing from #1/#2 for now.",
+      "2: #1 only, with the walk bounded at 3-4 ancestors: near ancestors (delegation, menu.contains(target)) gain about 40 ns, everything else pays about 15-20 ns before native. Needs the same A/B on shallow, deep and false cases before landing.",
+      "3: a faster walk in tree-links.ts (outside t808's files: one chunk lookup per chunk change, no per-step id range check). If a step fell to about 2 ns, an unbounded JS walk would beat native at any depth and #1 would have no losing case. #2 would also need a JS tree-order compare (depths, common ancestor, bounded sibling scan) to avoid the double walk on unrelated pairs. New design, more code than proposed; needs the user's go."
+    ]
+  },
+  "gotchas": [
+    "Measure a fast path on the shapes it doesn't answer too: t731 measured only ancestor pairs near the root and missed 1.5x regressions on siblings and deep false cases.",
+    "TreeLinks#isInclusiveAncestor costs ~5 ns per step, more than native's ~3 ns per level; the 12-step bound used by isConnected is past break-even when the fallback still calls native.",
+    "drive.mjs writes summary.json in its --out dir; the console table is the only text form."
+  ]
+}
