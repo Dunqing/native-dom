@@ -1,0 +1,25 @@
+{
+  "status": "blocked",
+  "sha": "ac583a7 (landed in a1); nothing new landed in a2",
+  "wip_branch": "wip/perf-2-t781-body (e638925, body handler forwarding on main 5d8f8c9 with this round's fixes); older: wip/perf-2-t781, wip/perf-2-t781-frames (both can be deleted)",
+  "summary": "The one fix round the user approved is done on wip/perf-2-t781-body e638925, rebuilt on main 5d8f8c9. All 4 round-3 findings are fixed and checked against Chromium 158 by probe: (1) a namespaced on* set or remove leaves window.onload alone (a flag around setAttributeNS/removeAttributeNS with a namespace); (2) each document records the body or frameset whose attribute is the window's handler, so swapping in a body without the attribute keeps the handler, while a parsed body that has the attribute (innerHTML on the root) takes over; (3) the change step marks the window's entry stale and the handler compiles when read, so a syntax error is reported on read, not on setAttribute; (4) the docs now say a cloned body or a parsed second body changes nothing. Per the hard stop, /code-review medium on this round's diff (cf72c3f..e638925) found 4 new important bugs in these fixes, so I didn't land and didn't start another round.",
+  "blocked": {
+    "findings_round4": [
+      "The namespace flag is a global counter: a custom element's attributeChangedCallback that runs synchronously inside removeAttributeNS and calls body.setAttribute('onload', ...) has its change step skipped. Fix: pass the flag for the one element and name being changed, not a global.",
+      "A parsed body taking over only re-points the source. If its attribute text equals the snapshot taken when window.onload = fn ran, fn stays where Chromium installs the attribute's handler. Fix: mark the window's own entry stale on take-over, as the change step does.",
+      "The take-over rule treats any new document.body with the attribute as parsed, so a body script built earlier (change steps already ran) or a clone takes over when inserted; Chromium keeps the handler script set last. Fix: take over only for parser-created bodies or attributes, which needs a parser mark.",
+      "The source is keyed by the document at change time; after adoptNode into another document, later attribute changes on the source element change the old window's handler. Fix: snapshot the source's attribute value or drop the source on adopt."
+    ],
+    "assessment": "Each round keeps finding edge cases in the same mechanism: native-dom notices attribute changes lazily, while the HTML Standard and Chromium set the window's handler eagerly on every attribute change, parser included. A design that holds would need change steps for parser-created attributes as well (native-core reports them, or the runtime gets a hook), so the window's handler is always set at change time and the lazy document.body read goes away. That is a larger change, outside this task's files.",
+    "options": [
+      "(a) Replace: queue a task that gives parser-created body/frameset on* attributes change steps (a native-core report or a runtime hook at parse time), then forward handlers eagerly only. Estimate: one task with a native-core change.",
+      "(b) Land e638925 as is, with these 4 edge cases recorded in docs/design/internal-state.md as known differences; none occurs in the 26 real-world suites (no body on* handler use found).",
+      "(c) Trim: drop body handler forwarding and keep 005.html as a realGaps entry, which the standing rule doesn't allow without the user's go."
+    ]
+  },
+  "gate": "e638925: full AGENTS.md gate plus release:packages:pack passed; runtime tests 1352/1352, with a new test that mirrors Chromium 158 on namespaced onload, body swap, parsed body take-over and lazy syntax errors. Not run this round, since nothing lands: wpt.yml (the a1 run on a832dd2, https://github.com/Dunqing/native-dom/actions/runs/49827625505, covered forwarding with 005.html passing) and compat:happy-dom:upstream (exit 0 on a832dd2 with 18 deliberateDifferences, which this branch keeps).",
+  "gotchas": [
+    "Namespaced setAttributeNS is emulated by setting the null-namespace attribute and then restoring its previous value (element.ts #setAttributeNS), so change steps for a name see transient values; that is why the flag was needed.",
+    "Chromium 158 compiles a body on* attribute's window handler lazily: setting 'foo(' reports nothing, and reading window.onX returns null and fires one window error."
+  ]
+}
