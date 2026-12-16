@@ -160,6 +160,42 @@ class ByName extends BaseSequencer {
   }
 }
 
+// Runs root's files in one realmPool() worker with Vitest's private reporter list hidden from
+// the workers, as a Vitest without it would. realmHints() reads that list.
+async function runUnhinted(root: string) {
+  const pool = realmPool();
+  const unhinted: PoolRunnerInitializer = {
+    name: pool.name,
+    createPoolWorker(options) {
+      const vitest = options.project.vitest as { reporters?: unknown };
+      const reporters = vitest.reporters;
+      vitest.reporters = undefined;
+      try {
+        return pool.createPoolWorker(options);
+      } finally {
+        vitest.reporters = reporters;
+      }
+    }
+  };
+  const run = await startVitest([], {
+    root,
+    config: false,
+    watch: false,
+    reporters: [],
+    pool: unhinted,
+    isolate: false,
+    maxWorkers: 1,
+    execArgv: ["--expose-gc"],
+    environment: source("../index.ts"),
+    sequence: { sequencer: ByName }
+  });
+  await run.close();
+  expect(run.state.getUnhandledErrors()).toEqual([]);
+  const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+  expect(tasks.filter((task) => task.result?.state !== "pass")).toEqual([]);
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
 describe("realm leak corpus", () => {
   it(
     "collects each realm native-dom can release and keeps those hooked into the worker",
@@ -318,45 +354,74 @@ describe("realm leak corpus", () => {
             `import { it } from 'vitest';\nit('runs', () => {});`
           );
         }
-        // realmHints() reads Vitest's private reporter list. Hide it from the workers, as a
-        // Vitest without it would.
-        const pool = realmPool();
-        const unhinted: PoolRunnerInitializer = {
-          name: pool.name,
-          createPoolWorker(options) {
-            const vitest = options.project.vitest as { reporters?: unknown };
-            const reporters = vitest.reporters;
-            vitest.reporters = undefined;
-            try {
-              return pool.createPoolWorker(options);
-            } finally {
-              vitest.reporters = reporters;
-            }
-          }
-        };
-        const run = await startVitest([], {
-          root,
-          config: false,
-          watch: false,
-          reporters: [],
-          pool: unhinted,
-          isolate: false,
-          maxWorkers: 1,
-          execArgv: ["--expose-gc"],
-          environment: source("../index.ts"),
-          sequence: { sequencer: ByName }
-        });
-        await run.close();
-        expect(run.state.getUnhandledErrors()).toEqual([]);
-        const tasks = run.state.getFiles().flatMap((file) => file.tasks);
-        expect(tasks.filter((task) => task.result?.state !== "pass")).toEqual([]);
-        await new Promise((resolve) => setImmediate(resolve));
+        await runUnhinted(root);
         // All hooked realms are reported; the worker warns for the first leakWarnings of them.
         const leaks = warnings.filter((warning) => warning.code === realmLeakCode);
         expect(leaks.map((warning) => warning.message.match(/a-hook-\d/)?.[0])).toEqual(
           Array.from({ length: leakWarnings }, (_, i) => `a-hook-${i}`)
         );
         expect(leaks.at(-1)!.message).toContain("Further retained realms in this worker");
+      } finally {
+        process.off("warning", onWarning);
+        process.exitCode = exitCode;
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it(
+    "takes back a report whose realm is collected before the worker stops, without Vitest's reporter list",
+    { timeout: 60_000 },
+    async () => {
+      const root = mkdtempSync(join(fixtures, "leak-retracted-"));
+      const exitCode = process.exitCode;
+      const warnings: { code?: string; message: string }[] = [];
+      const onWarning = (warning: Error) => warnings.push(warning);
+      process.on("warning", onWarning);
+      try {
+        // A 2.5 s host timer holds each realm past its check; the last file outlives the timers.
+        for (let i = 0; i < 2; i++) {
+          writeFileSync(
+            join(root, `a-timer-${i}.test.js`),
+            `import { it } from 'vitest';
+            import vm from 'node:vm';
+            it('holds', () => {
+              vm.runInThisContext('globalThis').setTimeout(() => {}, 2500);
+            });`
+          );
+        }
+        writeFileSync(
+          join(root, "b-gc.test.js"),
+          `import { it } from 'vitest';
+          import vm from 'node:vm';
+          it('collects', async () => {
+            const host = vm.runInThisContext('globalThis');
+            for (let i = 0; i < ${leakMajorGcs}; i++) {
+              await new Promise((resolve) => setTimeout(resolve, 10));
+              host.gc();
+            }
+          });`
+        );
+        for (let i = 0; i < leakFiles; i++) {
+          writeFileSync(
+            join(root, `c-after-${i}.test.js`),
+            `import { it } from 'vitest';\nit('runs', () => {});`
+          );
+        }
+        writeFileSync(
+          join(root, "d-wait.test.js"),
+          `import { it } from 'vitest';
+          import vm from 'node:vm';
+          it('outlives the timers', async () => {
+            const host = vm.runInThisContext('globalThis');
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            host.gc();
+            // The FinalizationRegistry callbacks that send the retractions run a task later.
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          });`
+        );
+        await runUnhinted(root);
+        expect(warnings.filter((warning) => warning.code === realmLeakCode)).toEqual([]);
       } finally {
         process.off("warning", onWarning);
         process.exitCode = exitCode;

@@ -15,7 +15,7 @@ import type {
   WorkerResponse
 } from "vitest/node";
 import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
-import { LeakWarnings, realmLeakCode, type LeakMessage } from "./realm-leak-warning.js";
+import { LeakWarnings, realmLeakCode, type Leak, type LeakMessage } from "./realm-leak-warning.js";
 import { reportRoot, type Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
@@ -411,6 +411,8 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private readonly otherDom?: Set<string>;
   private readonly hints?: RealmHints;
   private leakWarnings?: LeakWarnings;
+  // Without the reporter hook: the reports not yet retracted, by id (see warnLeaks()).
+  private leaks?: Map<string, Leak>;
   private readonly explicitHeapLimit?: number;
   private rss?: number;
   private child!: ForksPoolWorker;
@@ -542,6 +544,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const child = this.parked?.child;
     if (!child) return;
     this.parked!.child = undefined;
+    this.warnLeaks();
     this.options.project.vitest.state.catchError(error, "Worker Error");
     // Vitest's stop() waits for an exit event, which a fork killed by a
     // signal has already sent (see onExit).
@@ -668,15 +671,13 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     }
     if (typeof data === "object" && data && "nativeDomRealmLeak" in data) {
       const { id, file, retainer, collected } = data.nativeDomRealmLeak as LeakMessage;
-      if (collected) this.hints?.collected(id);
-      else if (this.hints) this.hints.leaked(id, file, retainer);
-      // Without the reporter hook, warn at once, as vmThreads and vmForks do: at most
-      // leakWarnings times per worker. A later retraction can't take a warning back.
+      if (this.hints) {
+        if (collected) this.hints.collected(id);
+        else this.hints.leaked(id, file, retainer);
+      } else if (collected) this.leaks?.delete(id);
       else {
-        this.leakWarnings ??= new LeakWarnings((message) =>
-          process.emitWarning(message, { code: realmLeakCode })
-        );
-        this.leakWarnings.leaked(file && relative(reportRoot, file), retainer);
+        this.leaks ??= new Map();
+        this.leaks.set(id, { file: file && relative(reportRoot, file), retainer });
       }
       return;
     }
@@ -790,6 +791,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private onExit = (code: number | null, signal: string | null) => {
     // Vitest drops a worker whose child exited without calling stop().
     void this.releaseParked()?.catch(() => {});
+    this.warnLeaks();
     this.budget.release(this);
     clearTimeout(this.timer);
     this.recycle = true;
@@ -823,7 +825,20 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       this.child.off("message", this.onMessage);
       this.stopping = this.child.stop();
     }
+    this.warnLeaks();
     return this.stopping;
+  }
+
+  // Without the reporter hook, warn for the reports no retraction took back once the realm
+  // fork that sent them has stopped, at most leakWarnings times per worker as under vmThreads
+  // and vmForks. A parked realm fork still sends retractions after the node fork stops.
+  private warnLeaks() {
+    if (this.parked?.child || !this.leaks?.size) return;
+    this.leakWarnings ??= new LeakWarnings((message) =>
+      process.emitWarning(message, { code: realmLeakCode })
+    );
+    for (const { file, retainer } of this.leaks.values()) this.leakWarnings.leaked(file, retainer);
+    this.leaks.clear();
   }
 
   // Cancelled before the node fork started, the parked fork is the child.
@@ -861,6 +876,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     try {
       await Promise.all([this.stopChild(), parked]);
     } finally {
+      this.warnLeaks();
       this.exited!();
     }
   }
