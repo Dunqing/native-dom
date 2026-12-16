@@ -1,0 +1,24 @@
+{
+ "task": "t758",
+ "attempt": 1,
+ "status": "done",
+ "sha": "948b665",
+ "wip_branch": "wip/perf-2-t758",
+ "gate": "AGENTS.md gate plus the native-core jobs (clippy, napi release build, runtime build+test, cargo test, build, typecheck:dts, pack --dry-run, release:packages:pack) passed on e3db305 (= 948b665's code before rebase). Rebases onto main touched none of the changed files; lighter recheck (fmt, check, typecheck, cargo test 429 passed) passed on 948b665. /code-review high: 2 findings (quadratic host-children walk per flush; raw-pointer style comparison open to address reuse after the provisional reset), both fixed in e3db305.",
+ "summary": {
+  "change": "Style flushes record what the box build reads that changed (stylo/layout_changes.rs): elements whose primary style changed by pointer in the traversal, the nodes the style log names (child lists, text, attributes, control state), slots whose assignment changed, and a shadow host's children on its child-list/text changes (once per host per flush). Layout marks them and their flat-tree ancestors; the build moves the old box run of every unmarked element with the same style pointer and shifts the indices it holds (parents, children, inline atoms, inline roots, hoisted, containing blocks, Taffy oof candidates in cached outputs), so indices equal a full build's. Renumbering candidates replaces reuse.rs's old 'blocked' exclusion. contenteditable changes mark the whole subtree. Incomplete record (log overflow, re-sync, designMode) or new viewport builds everything. verify_full now also compares the box tree field by field. LBox stays 368 B (run ends are computed from parent links per layout; a 'principal' bool fits padding). Design doc: docs/design/incremental-layout.md.",
+  "measurements": "t741 breakdown.mjs, one width change among <div><span> items, median of 5 interleaved runs of 50, release bindings, f2c36ff vs 455d742, 4-core container, Node 22.23.5: build 1.52 -> 0.54 ms, flush 2.17 -> 1.14 ms at 2,000 elements; build 7.02 -> 2.02 ms, flush 9.73 -> 4.36 ms at 10,000. Insert pattern: build 1.13 -> 0.40 ms (2,000), 7.39 -> 3.07 ms (10,000). Screen (f2c36ff vs 455d742): layout probe -26% time; no counter changed by this change (an A/A with the same binding in both checkouts showed the same JS-counter offsets, so those come from the checkouts). Remaining build cost is linear: two 368 B copies per old box, carry-over, float-hazard and run-end passes (phase split at 10,000: moving 1.8 ms, carry 0.47, Option conversion 0.32, hazards 0.3).",
+  "wpt": "css/cssom, intersection-observer, resize-observer, html/semantics/forms, selection, html/interaction/focus, dom/ranges, shadow-dom/declarative: passed on f2c36ff; a run was dispatched for e3db305 (final code) but 7 of 8 shards were still queued for runners at landing: https://github.com/Dunqing/native-dom/actions/runs/49799473925. f2c36ff run: https://github.com/Dunqing/native-dom/actions/runs/49793017422 (success).",
+  "browser_mode": "monitor-native-dom c5ab77a harness, native-dom mode, e3db305 release install: vuetify 1455/1491 (0 failed, 36 skipped), bits-ui 1609/1620 (0 failed), umbraco-ui 1122/1122, bootstrap 1664/1664, preact 1486/1497 (0 failed), base-ui-solid 10169/10644 (0 failed, 475 skipped), vueuse 750/766 with 8 failures in useIDBKeyval BroadcastChannel tests that fail identically on main 455d742."
+ },
+ "known_gaps": [
+  "The WPT run on the final code (e3db305) was queued for runners at landing; f2c36ff's run passed and e3db305 only adds marks (stricter Arc::ptr_eq comparison, same host-children notes deduplicated).",
+  "A missed change now persists until something marks the element (before, the next full rebuild healed it). Debug builds and NATIVE_DOM_LAYOUT_VERIFY catch it with a box-tree diff; release builds don't check.",
+  "The build is still O(boxes) through copies and passes; making carry_over and float_hazard skip clean moved runs, or avoiding the Option<LBox> conversion, are the next steps if needed."
+ ],
+ "gotchas": [
+  "Pre-existing flake: packages/vitest src/browser/index.test.ts 'runs browser-mode tests in process' fails in full parallel `pnpm -w test` runs (touch tap gets 18 events, expects 16); it failed 1 of 2 full runs on main 455d742 too and passes in isolation.",
+  "The measurement screen across two worktrees shows JS-counter offsets (create-element jsBytesPerOp -5.3%, env-setup firstJsBytes -6%) even with identical runtime dist and binding; check with an A/A (copy one binding into both) before attributing them.",
+  "Style sharing can keep a slot's style pointer when its assigned nodes change, so pointer-change notes alone miss slot reassignment; assign_slots' moved list has to be recorded."
+ ]
+}
