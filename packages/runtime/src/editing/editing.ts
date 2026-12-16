@@ -161,11 +161,14 @@ export function controlSelectedText(control: HTMLInputElement): string {
   if (!isTextSelectionElement(control)) {
     return wholeTextSelected.has(control) ? rawText(control) : "";
   }
-  const length = (control.selectionEnd ?? 0) - (control.selectionStart ?? 0);
+  const text = control.value.slice(control.selectionStart ?? 0, control.selectionEnd ?? 0);
   if (control.localName === "input" && control.type.toLowerCase() === "password") {
-    return "\u2022".repeat(length);
+    // One bullet per code point: Chromium 158 masks "a\u{1F600}" as two.
+    let count = 0;
+    for (const _ of text) count++;
+    return "\u2022".repeat(count);
   }
-  return control.value.slice(control.selectionStart ?? 0, control.selectionEnd ?? 0);
+  return text;
 }
 
 /** The text the user edits in a text control: its value, or an email or number field's raw text. */

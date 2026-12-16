@@ -196,7 +196,7 @@ it("reports the selection of the text control it is in, as Chromium does", async
   const { document } = window;
   document.body.innerHTML =
     "<p>page text</p><input value='hello world'><textarea>hello world</textarea>" +
-    "<input type=password value=secret><input type=number value=42><div></div>";
+    "<input type=password value='secret\u{1F600}'><input type=number value=42><div></div>";
   const [input, password, number] = document.querySelectorAll(
     "input"
   ) as unknown as HTMLInputElement[];
@@ -261,7 +261,8 @@ it("reports the selection of the text control it is in, as Chromium does", async
     ["Range", "body", 1, true, "ell"],
     ["Range", "body", 2, true, "hello world"],
     ["Range", "body", 2, true, "hello world"],
-    ["Range", "body", 3, true, "\u2022".repeat(6)],
+    // One bullet per character, as Chromium 158 masks an astral one.
+    ["Range", "body", 3, true, "\u2022".repeat(7)],
     ["Range", "body", 4, true, "42"],
     ["Range", "body", 5, true, "shadow val"],
     ["Caret", "body", 1, true, ""],
