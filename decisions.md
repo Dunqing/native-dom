@@ -972,3 +972,6 @@ The user said: "i found that agents documation for people migrate to native dom 
 
 ## 2026-12-16 (user via monitor session session_018ogydZJuf3yLkN118byiQF): queue t692, t693
 Message from monitor run #22 (49684497892, native-dom 6e686c6586), sent with the user's go-ahead: "Per AGENTS.md (record each new failure as a Chromium match or fix it), queue both without asking" (t692 Vuetify browser mode 34 failures; t693 realmPool per-project workers on Lexical). Both queued first in queue_order, effort high.
+
+## 2026-12-16 (relayed by the monitor session session_018ogydZJuf3yLkN118byiQF "with the user's go-ahead"): realmPool vs isolation-off research
+Relayed, not a direct quote of the user: the user asks native-dom to explore how far realmPool is from Vitest's isolation-off baseline on speed and memory, and what could close the gap (monitor run #22, Actions 49684497892, native-dom 6e686c6586; React Query, Solid Query, Radix UI). Three questions: per-file setup/module cost (shared compiled code, realm snapshot/clone), peak memory (realms alive, freeing, recycling), and whether realmPool should honour `isolate: false` or offer an opt-in shared mode (weighed against docs/design/vitest-integration.md "Running files in one worker"; may be "no"). Queued as t694 (research, wip only, no landing on main without the user's choice), after t693 in queue_order.
