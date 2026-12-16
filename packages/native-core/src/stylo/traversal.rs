@@ -147,7 +147,8 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
         if let Some(el) = node.as_element() {
             el.sty().traversed.store(self.stamp, Ordering::Relaxed);
             let mut data = unsafe { el.ensure_data() };
-            let before = data.styles.get_primary().map(Arc::raw_ptr);
+            // Kept alive, so a new style can't take its address and compare equal.
+            let before = data.styles.get_primary().cloned();
             if data.has_styles()
                 && matches!(
                     data.restyle_kind(context.shared),
@@ -179,7 +180,11 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
             }
             // Layout builds again the boxes of elements whose style changed, by pointer,
             // as its reuse compares them (`layout/reuse.rs`).
-            if self.notes_layout && data.styles.get_primary().map(Arc::raw_ptr) != before {
+            let same = match (data.styles.get_primary(), &before) {
+                (Some(after), Some(before)) => Arc::ptr_eq(after, before),
+                (after, before) => after.is_none() && before.is_none(),
+            };
+            if self.notes_layout && !same {
                 el.shared().layout_changes.borrow_mut().note(el.0.id);
             }
             unsafe { el.unset_dirty_descendants() };

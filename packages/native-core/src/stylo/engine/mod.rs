@@ -613,7 +613,9 @@ impl StyleEngine {
             let mut layout = self.shared.layout_changes.borrow_mut();
             if full {
                 layout.note_all();
-            } else {
+            } else if !layout.all {
+                // Hosts whose children were recorded in this flush.
+                let mut hosts: Vec<NodeId> = Vec::new();
                 for change in &changes {
                     match *change {
                         StyleChange::State(_) => {}
@@ -624,7 +626,9 @@ impl StyleEngine {
                             layout.note(id);
                             // A host's children are its slots' in the flat tree: the
                             // changed child (text whose data changed) is one of them.
-                            if store.shadow_root_of(id).is_some() {
+                            // Once per host, as a flush can hold one entry per append.
+                            if store.shadow_root_of(id).is_some() && !hosts.contains(&id) {
+                                hosts.push(id);
                                 let mut child = store.node(id).ok().and_then(|n| n.first_child);
                                 while let Some(c) = child {
                                     layout.note(c);

@@ -417,7 +417,11 @@ impl LayoutEngine {
             self,
             store,
             styles,
-            moves.then_some((&mut old_boxes, &old_node_box[..], &run_ends[..])),
+            moves.then_some(build::OldTree {
+                boxes: &mut old_boxes,
+                node_box: &old_node_box,
+                run_ends: &run_ends,
+            }),
         );
         self.run_ends = run_ends;
         let new_hazard = reuse::float_hazard(&self.boxes);

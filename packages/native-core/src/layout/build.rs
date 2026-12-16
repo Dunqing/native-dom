@@ -13,15 +13,23 @@ use super::{Kind, LBox, LayoutEngine, NONE};
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 
-/// Builds the box tree. With `old` (the previous tree's boxes, box index by node slot and
-/// run ends, as `LayoutEngine::update` keeps them),
-/// an element that [`LayoutEngine::has_changed`] doesn't name gets its old run of boxes,
-/// moved over and renumbered, instead of new ones.
+/// The previous box tree, which the build moves runs of boxes from.
+pub(super) struct OldTree<'a> {
+    /// Its boxes; a moved one leaves `None`.
+    pub boxes: &'a mut Vec<Option<LBox>>,
+    /// Box index by node slot.
+    pub node_box: &'a [u32],
+    /// Per box, one past the last box of its subtree.
+    pub run_ends: &'a [u32],
+}
+
+/// Builds the box tree. With `old`, an element that [`LayoutEngine::has_changed`] doesn't
+/// name gets its old run of boxes, moved over and renumbered, instead of new ones.
 pub(super) fn build(
     engine: &mut LayoutEngine,
     store: &DocumentStore,
     styles: &StyleEngine,
-    old: Option<(&mut Vec<Option<LBox>>, &[u32], &[u32])>,
+    old: Option<OldTree<'_>>,
 ) -> Moved {
     engine.boxes.clear();
     engine.node_box.clear();
@@ -103,9 +111,8 @@ struct Builder<'a> {
     /// Whether this rebuilds one inline formatting context's atoms for a query
     /// ([`inline_sources`]): boxes are looked up, not created.
     query: bool,
-    /// The previous tree's boxes, which [`Builder::move_boxes`] takes, its box index by
-    /// node slot, and per box, one past the last box of its subtree.
-    old: Option<(&'a mut Vec<Option<LBox>>, &'a [u32], &'a [u32])>,
+    /// The previous tree, which [`Builder::move_boxes`] takes boxes from.
+    old: Option<OldTree<'a>>,
     moved: Moved,
 }
 
@@ -131,12 +138,16 @@ impl Builder<'_> {
     /// the box indices it holds. Returns the run's first box.
     ///
     /// Why: building a box costs style and flat-tree lookups, allocations and text
-    /// measurement, while moving it costs a copy and a few additions. After a one-element
-    /// change the build was 2.37 of a 3.29 ms layout at 2,000 elements and 8.5 of 12.4 ms
-    /// at 10,000 (t741, main 1904e4a, release binding); see `docs/design/incremental-layout.md`
-    /// for the measurements with moving.
+    /// measurement, while moving it costs a copy and a few additions. After one width
+    /// change among 2,000 `<div><span>` items the build fell from 1.52 to 0.54 ms, and
+    /// among 10,000 from 7.02 to 2.02 ms (t741's breakdown bench, release bindings,
+    /// f2c36ff against 455d742; `docs/design/incremental-layout.md`).
     fn move_boxes(&mut self, id: NodeId, style: &Arc<ComputedValues>, parent: u32) -> Option<u32> {
-        let (old, old_node_box, run_ends) = self.old.as_ref()?;
+        let OldTree {
+            boxes: old,
+            node_box: old_node_box,
+            run_ends,
+        } = self.old.as_ref()?;
         if self.engine.has_changed(id) {
             return None;
         }
@@ -159,7 +170,7 @@ impl Builder<'_> {
         // Indices in the run shift by `delta`, modulo 2^32.
         let delta = start.wrapping_sub(start_old);
         let shift = |i: u32| i.wrapping_add(delta);
-        let old = &mut self.old.as_mut().expect("moving").0;
+        let old = &mut self.old.as_mut().expect("moving").boxes;
         self.engine
             .boxes
             .extend(old[run].iter_mut().map(|b| b.take().expect("checked")));
