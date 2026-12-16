@@ -223,6 +223,11 @@ it("stores and runs the TextTrackList's event handlers", () => {
     expect(() => (list[1] = track)).toThrow(TypeError);
     expect(() => Object.defineProperty(list, "0", { value: 1 })).toThrow(TypeError);
     expect(Object.keys(list)).toEqual(["0"]);
+    Object.defineProperty(list, "4294967295", { value: 1, configurable: true });
+    expect(Reflect.get(list, "4294967295")).toBe(1);
+    expect(Reflect.deleteProperty(list, "4294967295")).toBe(true);
+    expect(() => delete list[0]).toThrow(TypeError);
+    expect(Reflect.deleteProperty(list, "1")).toBe(true);
     expect(list.length).toBe(1);
     expect(list[0]).toBe(track);
     expect(Object.hasOwn(list, "1")).toBe(false);
