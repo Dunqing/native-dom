@@ -11,8 +11,9 @@ All published packages move to 0.0.12: `@native-dom/native-core` and its platfor
 - **Snapshots may change** where native-dom now matches Chromium 158: the `background` shorthand serializes like Chromium (`315bf91`), and `createElementNS(svg, "clippath")` is a plain `SVGElement` that keeps its name (`943376a`).
 - **`selectionDirection` is `"forward"` outside macOS.** A selection set without a direction reads `"forward"` on Linux and Windows, as in Chromium 158, so a helper that lets the first Shift+Arrow choose the direction when it reads `"none"` (such as `@ariakit/test`'s `press()`) extends the selection the other way (`58eec0a`).
 - **`<img>` with a `data:` or `blob:` source loads by itself.** It fires `load` or `error` one or two timer tasks after insertion, as Chromium does. Tests that dispatch `load` or `error` by hand, assuming images never load as in jsdom and happy-dom, can see the real event first (`b72e402`).
-- **Element names keep their case outside HTML.** `createElementNS` with a mixed-case SVG, MathML or other non-HTML name serializes with that case (`<fooBar>`, not `<foobar>`), and a parsed lowercase `clippath` in an XML document stays `clippath`, as in Chromium 158 (`1f9b70c`).
-- **Managed forks collect garbage at teardown.** On a small heap, a managed fork runs one synchronous full GC between files instead of incremental marking: peak RSS fell 15-34% on Umbraco.UI and VueUse, for up to about 3% more wall time (`6e686c6`).
+- **Element names keep their case outside HTML.** `createElementNS` with a mixed-case SVG, MathML or other non-HTML name serializes with that case (`<fooBar>`, not `<foobar>`), and a parsed lowercase `clippath` in an XML document stays `clippath`, as in Chromium 158 (`1f9b70c`, `7242352`).
+- **Managed forks trade a little wall time for memory.** A managed fork now runs one synchronous full GC at each file's teardown instead of incremental marking. On Umbraco.UI and VueUse, peak RSS fell 15-34% and wall time rose up to 3% (`6e686c6`). On large heaps the fork collects only past a margin of 64 MB or a quarter of the live heap, and backs off when a collection frees no realm; on Element Web at 4 workers this cut fork starts from 13.5 to 9 per run and `NATIVE_DOM_REALM_LEAK` warnings from 27.5 to 16, with wall time within noise (`86e5f47`).
+- **`realmPool()` keeps its realm forks across node-environment files.** A node file between two realm files no longer stops the realm fork. On Lexical (190 of 506 files select node), realm fork starts fell from 118-124 to 12-13 per run and median wall time from 137.2 s to 126.6 s (`692735c`).
 
 ### Features
 
@@ -36,6 +37,12 @@ All published packages move to 0.0.12: `@native-dom/native-core` and its platfor
 - `matches()` shares its result table between documents (`a5447b3`); `:focus-visible` toggles skip a focus list copy (`537cb88`).
 - Event listeners are read with one load per target, so adding and removing listeners across element classes is 20-25% faster (`f529ff3`).
 - HTML element wrappers find their interface in a `Map` instead of an 81-case `switch` (`d79bb92`).
+
+### Docs
+
+- The README and getting started lead with measured results against happy-dom and jsdom, from monitor-native-dom's full run 49610150164 over 26 open-source projects' test suites (`660e630`, `6ad46fe`, `b2740c2`).
+- The quick start shows the `nativeDom()` plugin (`f531073`).
+- `docs/agents.md` has one migration flow; comparing pools is opt-in and its script moved out (`449250e`).
 
 ### Native bindings
 
