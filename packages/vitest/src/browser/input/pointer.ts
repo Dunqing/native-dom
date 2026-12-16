@@ -621,12 +621,20 @@ function lastText(root: Node): Text | null {
 // what's inside them), so a copy button or a toolbar's handler still reads it.
 const keepsSelection = (el: Element) => el.matches("button, select, a[href], area[href]");
 
+const isTextControl = (target: Element) =>
+  typeof (target as any).setSelectionRange === "function" &&
+  typeof (target as any).value === "string";
+
+const hasFocusedSelection = (target: Element) =>
+  target.ownerDocument.activeElement === target &&
+  (target as any).selectionStart !== (target as any).selectionEnd;
+
 function placeCaret(target: Element, pressCount: number) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
   const clickCount = Math.max(pressCount, 1);
   const el = target as any;
   const selection = target.ownerDocument.getSelection?.();
-  if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
+  if (isTextControl(target)) {
     if (target.ownerDocument.activeElement !== el) return;
     const value: string = el.value;
     const end = value.length;
@@ -690,10 +698,15 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed) {
     // Chromium focuses on a press of any button, before contextmenu. A right press keeps
-    // the selection it lands in (docs/design/editing.md).
+    // the selection it lands in (docs/design/editing.md). In a text control, where the press
+    // lands at the end of the value, a focused control's non-collapsed selection stands in
+    // for that; elsewhere a right press keeps the page's selection.
+    const keepSelection =
+      button === 2 && (!isTextControl(mouseTarget) || hasFocusedSelection(mouseTarget));
     if (point.frame) focusForPress(point.frame);
     focusForPress(mouseTarget);
-    if (button !== 2) placeCaret(mouseTarget, clickCount);
+    // Only repeated left presses select a word or everything in Chromium 158.
+    if (!keepSelection) placeCaret(mouseTarget, button === 0 ? clickCount : 1);
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {

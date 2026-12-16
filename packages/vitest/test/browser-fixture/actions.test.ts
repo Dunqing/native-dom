@@ -168,6 +168,32 @@ test("right and middle presses focus", async () => {
   expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]);
   await page.getByRole("textbox").click({ button: "middle" });
   expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5]);
+
+  // Into an unfocused control, a right press focuses it and puts the caret at the press (the
+  // end here), whatever it had selected: Chromium 158 gives 11 in all four cases.
+  document.body.innerHTML = `<button id=b>B</button><input id=i value="hello world">
+    <textarea id=t>hello world</textarea>`;
+  const carets: unknown[] = [];
+  for (const id of ["i", "t", "i", "t"]) {
+    const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
+    control.setSelectionRange(0, carets.length < 2 ? 0 : 5);
+    document.getElementById("b")!.focus();
+    await page.elementLocator(control).click({ button: "right" });
+    carets.push([document.activeElement!.id, control.selectionStart, control.selectionEnd]);
+  }
+  expect(carets).toEqual([
+    ["i", 11, 11],
+    ["t", 11, 11],
+    ["i", 11, 11],
+    ["t", 11, 11]
+  ]);
+  // Double right and middle presses leave the caret there too: only left ones select a word.
+  const field = document.getElementById("i") as HTMLInputElement;
+  for (const button of ["right", "middle"] as const) {
+    document.getElementById("b")!.focus();
+    await page.elementLocator(field).dblClick({ button });
+    expect([field.selectionStart, field.selectionEnd]).toEqual([11, 11]);
+  }
 });
 
 test("actions time out on elements that can't receive them", async () => {
