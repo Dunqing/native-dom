@@ -1,0 +1,15 @@
+{
+  "task": "t716",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3467229bd48ebdab7f8acd74814e7b4a46665597",
+  "measured_at_main": "8be9d88 (parent of 3467229)",
+  "gate": "AGENTS.md gate plus pnpm -w release:packages:pack passed twice: on d52881c and, after the review fix, on 10da0e5 (same tree as 3467229). happy-dom upstream: 211 files, 5,463 tests, 5,066 pass, 397 expected-fail, 0 unexpected (history 19/19). /code-review medium: 1 finding (a Location href that doesn't parse made relative pushState throw), fixed in 10da0e5 with a test. WPT html/browsers/history could not run: run https://github.com/Dunqing/native-dom/actions/runs/49746993857 (d52881c) failed at Plan with 'Unknown WPT folders: html/browsers/history', because tests/compat/wpt/manifest.json doesn't select it. The push to main started the full-manifest WPT run https://github.com/Dunqing/native-dom/actions/runs/49749612811 on 3467229.",
+  "summary": "history.pushState/replaceState now throw Chromium's SecurityError (same message; URLs over 1,024 characters elided as Blink does) when the document can't have its URL rewritten. The check follows Blink's CanChangeToUrlForHistoryApi (history_util.cc), measured in Chromium 158.0.8127.88 with Playwright: scheme, username, password, host and port must match; http(s) may change path, query and fragment; file: keeps its path; an opaque-origin document (about:blank, data:) may change only query and fragment; ftp/ws/wss may change path and query; other schemes only the fragment. The URL is parsed against document.baseURI (Chromium uses the base URL; a <base> at another origin makes relative URLs throw) instead of Location's http://localhost/ fallback. That also fixes two older bugs: '#x' on about:blank and on data: gave http://localhost/#x. The 42-row matrix is in packages/runtime/src/history.test.ts (32 tests fail without the fix). Location setters (href, assign, replace) still change the origin; a test checks it. No repo test pushed a cross-origin URL. docs/migration.md Navigation bullet updated. Code: platform.ts historyStateUrl/canRewriteUrl (next to Location, which holds the captured host URL class), History takes a base-URL getter from Window.",
+  "gotchas": [
+    "html/browsers/history isn't in tests/compat/wpt/manifest.json, so wpt.yml refuses it at Plan; adding it is a separate task.",
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json (generatedAt, timing values); restore it before committing.",
+    "Not matched: Chromium serializes the state (DataCloneError) before the URL check, while native-dom stores state as is; an about:blank iframe in Chromium inherits the parent's origin and base URL, native-dom's uses about:blank; for an absolute URL that doesn't parse, Chromium shows its partial canonical form ('http://a%20b/'), native-dom the input."
+  ],
+  "wip_branch": "wip/perf-2-t716"
+}
