@@ -1,0 +1,195 @@
+{
+  "commit": "19c48cf",
+  "node": "v22.23.5",
+  "platform": "linux-x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpus": 4,
+  "forcedGcBeforeSample": false,
+  "reps": 6,
+  "roundsPerProcess": 15,
+  "warmupPerProcess": 8,
+  "workloads": {
+    "relations-varied": {
+      "opsPerSample": 80000,
+      "native": {
+        "median": 4.787328499999944,
+        "processMedianMin": 4.72090100000014,
+        "processMedianMax": 4.915762000000086,
+        "nsPerOp": 59.8416062499993,
+        "n": 90
+      },
+      "native-aa": {
+        "median": 4.734154000000103,
+        "processMedianMin": 4.6208540000000085,
+        "processMedianMax": 4.829907999999932,
+        "nsPerOp": 59.17692500000129,
+        "n": 90
+      },
+      "proto": {
+        "median": 2.630911499999968,
+        "processMedianMin": 2.4029290000000856,
+        "processMedianMax": 2.8699759999999515,
+        "nsPerOp": 32.8863937499996,
+        "n": 90
+      },
+      "native-aa/native": {
+        "ratioOfMedians": 0.988892656938031,
+        "perRepMin": 0.9472854869703,
+        "perRepMax": 1.0128540939487143
+      },
+      "proto/native": {
+        "ratioOfMedians": 0.5495573366231289,
+        "perRepMin": 0.5024429737557276,
+        "perRepMax": 0.5929480281594317
+      }
+    },
+    "contains-varied": {
+      "opsPerSample": 20000,
+      "native": {
+        "median": 1.3517069999999194,
+        "processMedianMin": 1.3249299999999948,
+        "processMedianMax": 1.373433999999861,
+        "nsPerOp": 67.58534999999597,
+        "n": 90
+      },
+      "native-aa": {
+        "median": 1.3623885000000655,
+        "processMedianMin": 1.3358290000001034,
+        "processMedianMax": 1.4068449999999757,
+        "nsPerOp": 68.11942500000328,
+        "n": 90
+      },
+      "proto": {
+        "median": 0.5282980000000634,
+        "processMedianMin": 0.45576599999981227,
+        "processMedianMax": 0.5626959999999599,
+        "nsPerOp": 26.414900000003172,
+        "n": 90
+      },
+      "native-aa/native": {
+        "ratioOfMedians": 1.0079022302911407,
+        "perRepMin": 0.9772067678534404,
+        "perRepMax": 1.0551071085455284
+      },
+      "proto/native": {
+        "ratioOfMedians": 0.39083765934488385,
+        "perRepMin": 0.3418158691491753,
+        "perRepMax": 0.41365702758806483
+      }
+    },
+    "compare-varied": {
+      "opsPerSample": 20000,
+      "native": {
+        "median": 1.6448560000000043,
+        "processMedianMin": 1.6169150000000627,
+        "processMedianMax": 1.711236000000099,
+        "nsPerOp": 82.24280000000022,
+        "n": 90
+      },
+      "native-aa": {
+        "median": 1.661884500000042,
+        "processMedianMin": 1.6387830000001031,
+        "processMedianMax": 1.7180829999999787,
+        "nsPerOp": 83.0942250000021,
+        "n": 90
+      },
+      "proto": {
+        "median": 0.512331999999958,
+        "processMedianMin": 0.504470000000083,
+        "processMedianMax": 0.5425759999998263,
+        "nsPerOp": 25.616599999997902,
+        "n": 90
+      },
+      "native-aa/native": {
+        "ratioOfMedians": 1.0103525779764537,
+        "perRepMin": 0.9590833759924907,
+        "perRepMax": 1.0625685332871004
+      },
+      "proto/native": {
+        "ratioOfMedians": 0.3114752902381465,
+        "perRepMin": 0.29479861339993657,
+        "perRepMax": 0.33367239129327486
+      }
+    },
+    "compare-siblings": {
+      "opsPerSample": 20000,
+      "native": {
+        "median": 1.9904659999999694,
+        "processMedianMin": 1.9649500000000444,
+        "processMedianMax": 2.074431000000004,
+        "nsPerOp": 99.52329999999847,
+        "n": 90
+      },
+      "native-aa": {
+        "median": 1.9799335000000156,
+        "processMedianMin": 1.964476999999988,
+        "processMedianMax": 2.087735000000066,
+        "nsPerOp": 98.99667500000078,
+        "n": 90
+      },
+      "proto": {
+        "median": 2.93654000000015,
+        "processMedianMin": 2.869122999999945,
+        "processMedianMax": 3.468360999999959,
+        "nsPerOp": 146.8270000000075,
+        "n": 90
+      },
+      "native-aa/native": {
+        "ratioOfMedians": 0.9947085255412783,
+        "perRepMin": 0.9705466221821729,
+        "perRepMax": 1.0624875951042108
+      },
+      "proto/native": {
+        "ratioOfMedians": 1.4753027682965674,
+        "perRepMin": 1.385406889889252,
+        "perRepMax": 1.7371762604611847
+      }
+    },
+    "compare-cousins": {
+      "opsPerSample": 20000,
+      "native": {
+        "median": 2.0838540000000876,
+        "processMedianMin": 2.0629630000000816,
+        "processMedianMax": 2.146539999999959,
+        "nsPerOp": 104.19270000000438,
+        "n": 90
+      },
+      "native-aa": {
+        "median": 2.0994124999999713,
+        "processMedianMin": 2.0597660000000815,
+        "processMedianMax": 2.2176529999999275,
+        "nsPerOp": 104.97062499999856,
+        "n": 90
+      },
+      "proto": {
+        "median": 3.262053000000037,
+        "processMedianMin": 3.1396780000000035,
+        "processMedianMax": 3.97534799999994,
+        "nsPerOp": 163.10265000000186,
+        "n": 90
+      },
+      "native-aa/native": {
+        "ratioOfMedians": 1.00746621404373,
+        "perRepMin": 0.9768859597952767,
+        "perRepMax": 1.0734301410973175
+      },
+      "proto/native": {
+        "ratioOfMedians": 1.56539421667732,
+        "perRepMin": 1.4626692258239136,
+        "perRepMax": 1.9068264647221291
+      }
+    }
+  },
+  "setup": {
+    "window+parse mixedHtml": {
+      "native": 0.5037169999999378,
+      "native-aa": 0.511596499999996,
+      "proto": 0.519175500000074
+    },
+    "empty window": {
+      "native": 0.16306150000013986,
+      "native-aa": 0.16310599999997066,
+      "proto": 0.171579999999949
+    }
+  }
+}

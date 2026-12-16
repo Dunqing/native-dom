@@ -1,0 +1,7 @@
+isInclusiveAncestor 2 steps 8.7 ns
+read loop 2 steps 10.2 ns
+isInclusiveAncestor 6 steps 26.9 ns
+read loop 6 steps 31.0 ns
+isInclusiveAncestor 11 steps 54.5 ns
+read loop 11 steps 87.7 ns
+native.contains depth 31 163.9 ns
