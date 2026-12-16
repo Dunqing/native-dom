@@ -1,0 +1,25 @@
+{
+ "task": "t732",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "d668b0a",
+ "gate": "Full AGENTS.md gate passed on 33d0770's tree (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack). Squashed and rebased onto main 1741019 (no new commit touched realm-gc.ts, realm-gc.test.ts or realm-mode.md), then the lighter recheck: cargo fmt, pnpm -w check, docs:links, typecheck, runtime build, @native-dom/vitest test (169/169). No timing: no speed-up claimed.",
+ "summary": [
+  "realm-gc.ts collect(): a collection report now counts as a full GC when the context count fell, the external memory is under the 256 MB slack, or the used heap fell by collectFreedBytes (64 KB) or more. A full GC that frees no realm doubles the margin again (64 -> 128 -> 256 -> 512 MB) and restarts committedHigh from the heap it left, so releasePool sends no second, useless v8MemoryPressure. A report that only started marking still counts as neither (markRequested, margin unchanged).",
+  "Threshold measured (debug binding, Linux x64, Node 22.23.5 / 24.22.3 / 26.15.0): starting a marking (v8StartMarking) lowered used_heap_size by up to 984 bytes (155/200 starts on 22, 21/200 on 24, 128/200 on 26), never shrank total_heap_size (0/600); 1,200 full GCs through v8CollectGarbage (0 and 1,024 MB external) freed 475 KB or more each. A strict used-heap '<' would have misread marking starts as full GCs (second review's finding, confirmed by this measurement).",
+  "Regression test 'backs off when full GCs past the slack free garbage but no realm': 300 MB external, every realm kept, 100 teardowns of 65 MB: 14 collections and no memory pressure; on main 13e3946's realm-gc.ts it collected 100 times. The 'counts ... as neither' test now lowers the used heap by collectFreedBytes - 1 per marking-only report, which fails with a strict '<' check.",
+  "docs/design/realm-mode.md item 1 records the check, the measurement and the 11178ec behavior it replaces.",
+  "Reviews: /code-review medium on the diff: 1 finding (a committed-heap drop alone counted as a full GC), fixed by dropping that signal. Second review on the fix diff: 3 findings; the strict used-heap check fixed with the 64 KB threshold; two left as known gaps (below)."
+ ],
+ "known_gaps": [
+  "Pre-existing (main since t697): in the 'neither' branch a committed heap that shrank still restarts committedHigh, which could skip a pool release for pages a sweep moved to V8's pool. Not observed: 0 of 600 marking starts shrank the committed heap.",
+  "Not worse than main: past the 256 MB slack, a full GC that frees under 64 KB (an all-live heap) and no realm counts as neither, so such a fork still collects every 64 MB. Measured full GCs freed 475 KB or more.",
+  "A scavenge between the two heap reads could lower the used heap by more than 64 KB and make a marking-only report count as a full GC (margin doubles once). Only the first statistics object (~200 bytes) is allocated between the reads; not measured."
+ ],
+ "finding": "Unrelated to the fix, for the coordinator: with a steady 1,024 MB of external memory every v8CollectGarbage report ran a synchronous full GC (600/600 on Node 22, 24 and 26). Per the hard-limit formula in realm-mode.md (external memory low since the last GC + half the old generation's limit), a report stays under the limit only when the external memory has fallen since the last mark-compact by more than ~256 MB, not whenever it is >= 256 MB. The 256 MB gate is broader than needed; not changed here.",
+ "gotchas": [
+  "Squashing with `git reset --soft origin/main` after fetching a newer main stages a revert of the commits main gained; soft-reset to the old base, commit, then rebase.",
+  "Node 26 from nodejs.org/dist/latest-v26.x (sha256-checked) works for per-version loops; the experiment scripts are mark.cjs/startmark.cjs in the t732 session's scratchpad (not pushed)."
+ ],
+ "wip_branch": "wip/perf-2-t732"
+}
