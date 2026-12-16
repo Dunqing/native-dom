@@ -1617,6 +1617,21 @@
       "reason": "4 of 4 subtests fail: test environments put the named properties object in the global's prototype chain, but the global is not a Window, so it is not between Window.prototype and EventTarget.prototype. First: assert_equals: expected (object) Element node <span id=\"named1\"></span> but got (undefined) undefined"
     },
     {
+      "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+      "subtest": "Static name on the prototype",
+      "reason": "The test global is Node's global, so Window.prototype is not in its prototype chain: the named properties object sits directly under the global and `\"bar\" in Window.prototype` is false. Chromium passes."
+    },
+    {
+      "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+      "subtest": "constructor",
+      "reason": "window.constructor reads the named properties object before any Window.prototype, so the iframe named \"constructor\" wins over Window (and without one it is Object). Chromium passes."
+    },
+    {
+      "file": "html/browsers/the-window-object/named-access-on-the-window-object/window-named-properties.html",
+      "subtest": "duplicate property names",
+      "reason": "The named properties object is the global's own prototype, not Window.prototype's, so Object.getPrototypeOf(Object.getPrototypeOf(window)).baz is undefined. Chromium passes."
+    },
+    {
       "file": "html/interaction/focus/focus-management/focus-event-view.html",
       "subtest": "blur event fired at an element has the element's node document's Window as view",
       "reason": "The blur event that blur() fires has view null; Chromium sets view to the element's window. Chromium passes."
