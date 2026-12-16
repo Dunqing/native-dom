@@ -1,0 +1,21 @@
+{
+  "id": "t830",
+  "title": "WPT runner: --long-timeout TDZ (run.ts:934) and load fired before microtasks",
+  "depends_on": [],
+  "files": [
+    "packages/bench/src/wpt/"
+  ],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t830.json, decisions.md (last entries) and results/t762-a1.json (runner_findings). The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t830; hand off when context grows well past 250k tokens. Write results/t830-a1.json when done.\n\nGoal: fix two bugs in packages/bench's WPT runner, found by t762 (results/t762-a1.json runner_findings, quoted):\n1. \"packages/bench/src/wpt/run.ts:934: --long-timeout throws ReferenceError (maxTimeoutMs used before initialization) on any value; reproduced with --long-timeout=20 on 629917d.\"\n2. \"worker.ts dispatches DOMContentLoaded/load synchronously after the scripts, untrusted (new Event), before the scripts' microtasks and before style elements' load; promise_tests that wait for load time out (7 focus files per group E), style_load_event fails.\"\nFix the cause in the runner (a temporal-dead-zone ordering error in 1; for 2, dispatch DOMContentLoaded/load after the scripts' microtasks and style loads, as a browser does, trusted if the runtime has a way to do it). Chromium wins where behavior is in question.\n\nDone condition: both bugs are fixed in packages/bench's WPT runner, each with a check that fails before the fix and passes after it (show both runs); a local WPT run of one affected folder (`pnpm --filter @native-dom/bench wpt -- --folders=<folder>`, with a release binding; pick a folder from t762's group E or style_load_event's) shows no new unexpected results against the folder's baseline (pass-counts.json is not rewritten by this task unless counts improve and you say so); the scoped gate passes (this is a packages/bench change: the AGENTS.md Gate commands, not the native-core extras unless native-core changes); and the change is landed on main.\n\nOut of scope: the other runner findings in results/t762-a1.json (script type=test/importmap, inserted scripts, testharness log in the page body, helper scripts, testdriver rule, needs-navigation regexp). Record any you touch or find new in your result; do not fix them here. No runtime (packages/runtime) change unless bug 2 cannot be fixed in the runner, in which case stop and report.\n\nStanding rules (board.json brief_rules): Commit subjects follow main's Conventional Commit style (check git log, e.g. fix(bench):). Any docs or comment text you add gets a deslop pass (cut filler, hedges, intensifiers; short concrete sentences; numbers over adjectives) before each push to main. Check packages/bench/README.md pitfalls first.\n\nProcess: write each check first and confirm it fails, fix, run the gate, then /code-review at medium effort on your diff against main, fix must-fix findings, rerun the gate. Land on main per AGENTS.md (rebase right before the push; lighter recheck per board.json fix_task_flow) as Dunqing (%an/%cn): check `git config user.name`/`user.email` and use GIT_AUTHOR_*/GIT_COMMITTER_* from your recent commits if they name an agent. Write results/t830-a1.json only (status, sha, gate, summary, gotchas, wip_branch), push the board branch, retitle yourself with the done or blocked mark, send_message the coordinator (board.json \"coordinator\") \"t830 <status>\".",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "status": "running",
+  "session": "session_018ogydcSPhkstJ8Hb2mzJ4t",
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t830",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "notes": [
+    "2026-12-16 r20 (user via coordinator, \"Go\"): queued from t762 runner_findings; dispatched in the same pass."
+  ]
+}

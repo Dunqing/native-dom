@@ -15,5 +15,5 @@
   "approval": null,
   "blocked_by": null,
   "archived": false,
-  "note": "results/t804-a1.json: reviewed t801 f505817, gate passed. Findings F1 (Request assigned by a file leaks to the next file under isolate:false) and F2 (new Request('/x') throws on non-http(s) page URLs outside realm mode; README:27 overstates) are pending user decisions. Coordinator recommends: record both as known gaps and fix the README line."
+  "note": "results/t804-a1.json: reviewed t801 f505817, gate passed. Findings F1 (Request assigned by a file leaks to the next file under isolate:false) and F2 (new Request('/x') throws on non-http(s) page URLs outside realm mode; README:27 overstates) resolved 2026-12-16 r20 (user \"Go\"): record both as known gaps plus a README fix (packages/vitest/README.md:27); session session_018ogydbcZbsBcUMFXAizt9f is doing it."
 }
