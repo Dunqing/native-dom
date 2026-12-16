@@ -44,9 +44,9 @@ export const sparkplugCode = "NATIVE_DOM_REALM_NODE";
  * Whether this Node has the V8 baseline-compiler (Sparkplug) GC crash of nodejs/node#62393:
  * Node 24 before 24.22.0, which backports V8 0b94a9fd23ba (nodejs/node#65753). In the issue,
  * Node 22.23.1 and 20.20.2 crashed in 0 of 40 and 0 of 50 runs. V8 14.1 (Node 25) has the fix
- * (GHSA-j3v4-xfqw-7r96), and every Node 26 release does: 26.7.0's BaselineOutOfLinePrologue
+ * (GHSA-j3v4-xfqw-7r96), and so does Node 26's V8 14.6: 26.7.0's BaselineOutOfLinePrologue
  * matches 24.22.0's. A Jest suite crashed in 3 of 4 runs on 26.7.0 (0 of 4 with --no-sparkplug),
- * but no later 26.x V8 change touches baseline code, so no version bounds that crash.
+ * but no V8 change in 26.8.0-26.10.0 touches baseline code, so no Node 26 version bounds it.
  */
 export function sparkplugCrash(version = process.versions.node): boolean {
   const [major = 0, minor = 0] = version.split(".").map(Number);
