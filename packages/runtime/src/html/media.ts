@@ -6,7 +6,6 @@ import {
   setAttributeOf
 } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import { isObjectPrototypeMethod } from "../collections.js";
 import { Window } from "../window/window.js";
 import { HTMLElement } from "./html-element.js";
 import type { DocumentFragment } from "../dom/document-fragment.js";
@@ -92,6 +91,7 @@ export class HTMLMediaElement extends HTMLElement {
   #sinkId = "";
   #srcObject: MediaStream | null = null;
   #textTracks: TextTrack[] = [];
+  #textTrackList: TextTrackList | null = null;
   #volume = 1;
 
   get buffered(): TimeRanges {
@@ -241,7 +241,15 @@ export class HTMLMediaElement extends HTMLElement {
     }
   }
 
+  // One list per element, as Chromium's [SameObject] attribute, so handlers
+  // set on it stay; it reads the current tracks on each access.
   get textTracks(): TextTrackList {
+    return (this.#textTrackList ??= new TextTrackList(ILLEGAL_CONSTRUCTOR_SYMBOL, () =>
+      this.#currentTextTracks()
+    ));
+  }
+
+  #currentTextTracks(): TextTrack[] {
     const tracks = this.#textTracks.slice();
     for (const element of this.querySelectorAll("track")) {
       const track = element instanceof HTMLTrackElement ? element.track : null;
@@ -249,7 +257,7 @@ export class HTMLMediaElement extends HTMLElement {
         tracks.push(track);
       }
     }
-    return new TextTrackList(ILLEGAL_CONSTRUCTOR_SYMBOL, tracks);
+    return tracks;
   }
 
   get currentSrc(): string {
@@ -719,9 +727,29 @@ export class TextTrack extends EventTarget {
   }
 }
 
+// Whether `value` is a method on `object`'s prototype chain below
+// Object.prototype, as opposed to an accessor's result or an own value.
+function isClassMethod(object: object, property: string | symbol, value: unknown): boolean {
+  for (
+    let prototype = Object.getPrototypeOf(object) as object | null;
+    prototype !== null && prototype !== Object.prototype;
+    prototype = Object.getPrototypeOf(prototype) as object | null
+  ) {
+    const descriptor = Reflect.getOwnPropertyDescriptor(prototype, property);
+    if (descriptor !== undefined) {
+      return descriptor.value === value;
+    }
+  }
+  return false;
+}
+
 export class TextTrackList extends EventTarget {
   [index: number]: TextTrack | undefined;
-  readonly #items: TextTrack[];
+  readonly #source: () => TextTrack[];
+
+  get #items(): TextTrack[] {
+    return this.#source();
+  }
 
   // One handler for every list: its traps reach the list through `target`.
   static readonly #handler: ProxyHandler<TextTrackList> = {
@@ -733,14 +761,22 @@ export class TextTrackList extends EventTarget {
       const value = Reflect.get(target, property, target);
       // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
       // index and named properties count as own; the class's own methods get
-      // the target, for its private fields.
-      return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+      // the target, for its private fields. Accessor results, such as an
+      // onchange handler, come back unbound.
+      return typeof value === "function" && isClassMethod(target, property, value)
         ? value.bind(target)
         : value;
     },
     has(target, property) {
       const index = numericProxyIndex(property);
       return index !== null ? index < target.#items.length : Reflect.has(target, property);
+    },
+    // Without this trap, setters such as onchange run with the proxy as
+    // `this` and store the handler where the get trap, which reads through
+    // the target, can't find it. The list has no indexed setter, so index
+    // writes fail, a TypeError in strict mode as in Chromium 158.
+    set(target, property, value) {
+      return numericProxyIndex(property) === null && Reflect.set(target, property, value, target);
     },
     ownKeys(target) {
       return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
@@ -758,10 +794,10 @@ export class TextTrackList extends EventTarget {
     }
   };
 
-  constructor(symbol?: symbol, items: TextTrack[] = []) {
+  constructor(symbol?: symbol, source: () => TextTrack[] = () => []) {
     super();
     assertIllegalConstructor(symbol);
-    this.#items = items;
+    this.#source = source;
     return new Proxy(this, TextTrackList.#handler);
   }
 

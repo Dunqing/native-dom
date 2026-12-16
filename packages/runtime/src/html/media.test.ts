@@ -189,3 +189,40 @@ it("does not announce data for truncated, empty or revoked blobs", async () => {
     window.close();
   }
 });
+
+it("stores and runs the TextTrackList's event handlers", () => {
+  const window = new Window();
+  try {
+    const video = window.document.createElement("video") as HTMLMediaElement;
+    const track = video.addTextTrack("subtitles");
+    const list = video.textTracks;
+    for (const type of ["addtrack", "change", "removetrack"]) {
+      const property = `on${type}` as "onchange";
+      const calls: Event[] = [];
+      const handler = (event: Event) => calls.push(event);
+      video.textTracks[property] = handler;
+      expect(video.textTracks[property]).toBe(handler);
+      const event = new window.Event(type);
+      list.dispatchEvent(event);
+      expect(calls).toEqual([event]);
+      list[property] = 5 as never;
+      expect(list[property]).toBeNull();
+      list[property] = handler;
+      list[property] = null;
+      expect(list[property]).toBeNull();
+    }
+    // Chromium 158 has no indexed setter: strict-mode index writes throw.
+    expect(() => (list[0] = track)).toThrow(TypeError);
+    expect(() => (list[1] = track)).toThrow(TypeError);
+    expect(list.length).toBe(1);
+    expect(list[0]).toBe(track);
+    expect(Object.hasOwn(list, "1")).toBe(false);
+    expect(list.hasOwnProperty(0)).toBe(true);
+    // [SameObject] and live, as in Chromium 158.
+    expect(video.textTracks).toBe(list);
+    const second = video.addTextTrack("captions");
+    expect([list.length, list[1], [...list]]).toEqual([2, second, [track, second]]);
+  } finally {
+    window.close();
+  }
+});
