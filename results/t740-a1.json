@@ -1,0 +1,18 @@
+{
+  "task": "t740",
+  "attempt": 1,
+  "status": "done",
+  "sha": "455d742",
+  "gate": "Full AGENTS.md gate + pnpm -w release:packages:pack passed on 455d742 (rebased over 4566ea5, which touched realm-mode.md, so full rerun). realm-gc.test.ts 20/20 on Node 22.23.5, 24.22.3 and a sha256-checked 26.15.0 with the release binding. Screen (screen:side base 1904e4a vs head, --runs=3): no CHANGED rows. /code-review medium: 3 findings, kept as known gaps (below); fix diff (one doc sentence) self-checked.",
+  "summary": "Applied t702 option 3: managed forks collect at teardowns only under 256 MB used heap (64 MB margin, collectLiveFraction removed), large teardowns go to the dispose notification/cap; t732's back-off (used-heap full-GC check, committedHigh restart) kept and its regression test adapted (2 collections in 100 files vs 100 on 11178ec; mutation-checked). Reason comment at collectMarginBytes cites t702 numbers and research 7b1eb7b. realm-mode.md items 1-2, history paragraph tense, Linux paragraph with t702 numbers and the macOS trade, Downsides bullet. 3 tests rewritten: large teardown -> dispose notification; widen/reset under 256 MB; built-binding test small heap only.",
+  "known_gaps": [
+    "After two fruitless collections the margin is 256 MB, so a managed fork never collects under 256 MB again and has no small-heap marking fallback (documented in realm-mode.md item 1). Same as t702's measured variant (d).",
+    "Live heap 192-256 MB: teardowns under 256 MB get no hint (64 MB margin unreachable; dispose starts at 256 MB). Documented. Pre-86e5f474 behavior.",
+    "A managed fork whose first teardown is >= 256 MB (Directus translation file) takes the dispose path without setting markStarted, so its next small teardown only records a baseline: one skipped collection per such fork. Not fixed to stay with the measured variant."
+  ],
+  "gotchas": [
+    "git reset --soft onto a newer origin/main before rebasing commits the old tree and silently reverts upstream commits; reset --soft to the merge base, then rebase.",
+    "realm-gc built-binding tests need the runtime built (pnpm --filter @native-dom/runtime build) or they fail with Cannot find module @native-dom/runtime/dist/index.js."
+  ],
+  "wip_branch": "wip/perf-2-t740"
+}
