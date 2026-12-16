@@ -1178,247 +1178,250 @@
     },
     {
       "file": "dom/events/Body-FrameSet-Event-Handlers.html",
-      "reason": "2 of 5 subtests fail; first: assert_equals: Convert to function expected \"function\" but got \"object\""
+      "reason": "HTMLBodyElement and HTMLFrameSetElement don't forward their Window-reflecting event handlers (onblur, onerror, onfocus, onload, onresize, onscroll) to the Window, through the content attribute or the IDL attribute. Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-bubbles-false.html",
-      "reason": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-bubbles-true.html",
-      "reason": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-click.html",
-      "reason": "4 of 32 subtests fail; first: assert_true: expected true got false"
+      "reason": "Activating a nested <a href=\"javascript:...\"> must run its javascript: URL, a navigation native-dom does not do (times out). Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-handlers-changed.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-multiple-cancelBubble.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 1 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Document node with 2 childre…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-multiple-stopPropagation.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 1 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Document node with 2 childre…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-omitted-capture.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 7 to be object \"[object global]\" but got object \"[object Window]\" (expected array [Element node <td id=…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
+    },
+    {
+      "file": "dom/events/Event-dispatch-on-disabled-elements.html",
+      "subtest": "CSS Animation animationstart, animationiteration, animationend fire on disabled form elements",
+      "reason": "Changing animation-delay on a running CSS animation moves its timing (the effect reaches iteration 1, then finishes) but fires no animationiteration or animationend event, so the test waits forever. Not related to disabled controls. Chromium passes."
+    },
+    {
+      "file": "dom/events/Event-dispatch-on-disabled-elements.html",
+      "subtest": "CSS Animation's animationcancel event fires on disabled form elements",
+      "reason": "Times out only because the previous promise_test never finishes (no animationiteration after an animation-delay change); animationcancel itself fires in native-dom. Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-reenter.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: actual_targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[obje…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-target-moved.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/Event-dispatch-target-removed.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
-    },
-    {
-      "file": "dom/events/Event-isTrusted.any.js",
-      "reason": "1 of 1 subtests fail; first: assert_not_equals: got disallowed value undefined"
-    },
-    {
-      "file": "dom/events/EventListener-handleEvent-not-callable-after-caught-exception.html",
-      "reason": "2 of 2 subtests fail; first: record.callback.handleEvent is not a function"
-    },
-    {
-      "file": "dom/events/EventTarget-dispatchEvent.html",
-      "reason": "2 of 25 subtests fail; first: The event interface \"DeviceMotionEvent\" is not supported."
+      "reason": "Expects `window` in the event path; on the test global `window` is Node's global, while the path holds the runtime's Window (docs/design/environments.md). Test-environment design; Chromium passes."
     },
     {
       "file": "dom/events/event-global-event-targets.html",
-      "reason": "2 of 5 subtests fail; first: The \"event\" argument must be an instance of Event. Received an instance of Event"
+      "reason": "`performance` on the test global is Node's, whose dispatchEvent() rejects a native-dom Event (TypeError), so the Performance subtest fails; a test-environment artifact. Chromium passes."
+    },
+    {
+      "file": "dom/events/event-global-extra.window.js",
+      "subtest": "window.event should not be affected by nodes moving post-dispatch",
+      "reason": "native-dom decides whether a listener runs inside a shadow tree (window.event undefined) from where the node is when the listener runs, not from the event path built at dispatch, so moving a node out of the shadow tree in a listener sets window.event. Chromium passes."
     },
     {
       "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
-      "reason": "5 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'createElement')\""
+      "reason": "Runs script in srcdoc iframes and removes them; needs iframe documents and realms native-dom doesn't load. Needs navigation."
     },
     {
       "file": "dom/events/event-listener-not-fully-active-callback.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: the callback runs while the iframe is attached expected 1 but got 0"
+      "reason": "Runs script in srcdoc iframes; needs iframe documents and realms. 'Listener added from a removed iframe...' fails in Chromium too. Needs navigation."
     },
     {
       "file": "dom/events/mouse-event-retarget.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected 42 but got 50"
+      "reason": "offsetX is clientX minus the target's position, which needs layout. Needs layout."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-body.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-div.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-document.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-root.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-window.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Times out: the test starts from <body onload>, which native-dom doesn't forward to the window. Past that it drives wheel and touch input through test_driver.Actions(), which the runner lacks."
     },
     {
       "file": "dom/events/passive-by-default-non-node.html",
-      "reason": "1 of 2 subtests fail; first: The \"event\" argument must be an instance of Event. Received an instance of Event"
+      "reason": "`performance` on the test global is Node's, whose dispatchEvent() rejects a native-dom Event (TypeError); a test-environment artifact. Chromium passes."
     },
     {
       "file": "dom/events/passive-by-default.html",
-      "reason": "8 of 100 subtests fail; first: assert_equals: defaultPrevented expected false but got true"
+      "reason": "Through the test global, window.addEventListener() doesn't make touchstart, touchmove, wheel and mousewheel listeners passive by default: defaultPassive() in events/event.ts compares document.defaultView (the environment global) with the runtime Window. The runtime's own Window is passive by default. Chromium passes."
     },
     {
       "file": "dom/events/relatedTarget.window.js",
-      "reason": "6 of 6 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 1 child"
+      "reason": "3 of 4 failures fail in Chromium too. The 4th, 'Reset if target pointed to a shadow tree pre-dispatch': native-dom decides whether to clear event.target and relatedTarget from where the target is after dispatch, not from the event path, so a listener that moves the target out of the shadow tree leaves them set; Chromium passes that one."
     },
     {
       "file": "dom/events/scrolling/scrollend-event-fired-after-sequence-of-scrolls.tentative.html",
@@ -1431,26 +1434,6 @@
     {
       "file": "dom/events/scrolling/scrollend-event-for-user-scroll.html",
       "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "dom/events/shadow-relatedTarget.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected Element node <div id=\"host\"></div> but got Element node <input id=\"shadowInput\"></input>"
-    },
-    {
-      "file": "dom/events/webkit-animation-end-event.html",
-      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
-    },
-    {
-      "file": "dom/events/webkit-animation-iteration-event.html",
-      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
-    },
-    {
-      "file": "dom/events/webkit-animation-start-event.html",
-      "reason": "The harness times out: a 1ms CSS animation set through style.animation fires no events, so the tests that wait for one never finish"
-    },
-    {
-      "file": "dom/events/window-composed-path.html",
-      "reason": "the harness reports ERROR after 1 of 1 subtests pass: assert_array_equals: expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\"] got [object \"[object Window]\"])"
     },
     {
       "file": "dom/nodes/CharacterData-surrogates.html",
