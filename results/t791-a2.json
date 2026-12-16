@@ -1,0 +1,51 @@
+{
+  "task": "t791",
+  "attempt": 2,
+  "status": "landed",
+  "asked_by": "r20 coordinator session_018ogydb6FxaqLZ75v6xCToS, relaying the user's \"yes\" to sending t791's six should-fix findings back to this session",
+  "sha": {
+    "main": ["65fce80", "56f6ece"],
+    "wip": "wip/perf-2-t791 56f6ece (same as main; can be deleted)"
+  },
+  "commits": {
+    "65fce80": "fix(runtime): keep a text control's selection while the control stays (S-1, S-2, S-3)",
+    "56f6ece": "fix(runtime): serialize shadow trees, slots and inline-blocks as Chromium does (S-4, S-5, S-6)"
+  },
+  "chromium": "Chromium 158.0.8127.88 (/opt/pw-browsers/chromium-1243), Playwright page; native-dom runtime via new Window() on the built dist",
+  "findings": {
+    "S-1": {
+      "outcome": "fixed (65fce80)",
+      "detail": "Insert before the held control: Chromium Range 'hello world'; native-dom was Caret ''. The selection now keeps a collapsed live range just after the control (#textControlEnd); DOM mutations move it with the control, so the held state survives inserts before the control. Now matches."
+    },
+    "S-2": {
+      "outcome": "fixed (65fce80)",
+      "detail": "Removing a blurred held control and reinserting it: Chromium Caret ''; native-dom was Range 'hello'. The live range falls behind on removal, so the selection ends. Removing the old focused-removal release hook (releaseSelectionFromTextControl), which the live range now covers."
+    },
+    "S-3": {
+      "outcome": "fixed (65fce80)",
+      "detail": "Chromium fires selectionchange at the control on focus (at the document for a shadow-tree control), none on refocus when the selection is already held, and keeps its range then. native-dom now does the same (focus, page-selection->focus, refocus, other control->focus, shadow control, focus+setSelectionRange coalesced into one event). The editing.md known-difference line for focus was removed; select() on a focused email/number field still fires none (pre-existing, kept in the list)."
+    },
+    "S-4": {
+      "outcome": "fixed (56f6ece)",
+      "detail": "Shadow-tree text takes the host's style and the host's ancestors are checked: white-space:pre host 'a   b', visibility:hidden host '', uppercase host with two <p> 'AB\\n\\nCD', shadow inside a display:none host ''. All match Chromium."
+    },
+    "S-5": {
+      "outcome": "fixed (56f6ece)",
+      "detail": "Slotted children render where their slot is: 'visible' (not 'secretvisible') for a slot under display:none; a slot under visibility:hidden gives nothing; white-space/text-transform come from the slot ('A   B'). Matches Chromium."
+    },
+    "S-6": {
+      "outcome": "fixed (56f6ece)",
+      "detail": "inline-block/flex/grid/table start and end their own lines: 'abc' (was 'a b c'); also checked 'a b c' with spaces outside, 'a  c' for an empty inline-block, 'x\\ny\\nzw' for inline-flex with blockified children, 'a\\nb\\nc\\nd' with blocks inside, 'b' with only spaces around, ' c' for a partial selection inside. All 11 edge cases match Chromium."
+    }
+  },
+  "known_differences_recorded": "editing.md: when script hasn't read the selection since it moved into a control, Chromium's anchor differs after a node is inserted before the control (BODY 2 vs native-dom BODY 1) and after the control is removed (#text 0 vs BODY 1); type and toString() match. A read before the change gives the same anchor as native-dom (the regression test's sequence matches Chromium exactly).",
+  "tests": "range.test.ts: 'keeps the selection in a text control while the control stays' (S-1..S-3, its sequence run in Chromium 158 gives the same values) and 'serializes shadow trees, slots and inline-blocks as rendered text' (S-4..S-6, 8 cases). Each fails on its parent commit and passes after.",
+  "gate": "Full AGENTS.md gate passed on 56f6ece (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack). Landed without a rebase (main had not moved).",
+  "wpt": "wpt.yml on wip/perf-2-t791 56f6ece, folders selection, dom/ranges, html/semantics/forms, html/interaction/focus, shadow-dom/declarative: success https://github.com/Dunqing/native-dom/actions/runs/49844988979 (an earlier dispatch, run 49842986648, failed at Plan on folder names not in the manifest: editing, shadow-dom).",
+  "compat": "pnpm -w compat:happy-dom:upstream exits 1 on 56f6ece and equally on main 629917d without these commits: 6 unexpected failures in happy-dom test/nodes/html-media-element/TextTrackList.test.ts ('TypeError: this[#source] is not a function'), pre-existing (TextTrackList work, likely 305b3b7/7aff81d). selection 67/82 and range 33/34 as before.",
+  "real_world": "Release binding (19.3 MB, no overflow-check strings), monitor-native-dom 0540be6 harness, 56f6ece: lexical 11547/11833 exit 0 (139 s), tiptap 2607/2619 exit 0 (39 s); same counts as t790 on d1155cf.",
+  "gotchas": [
+    "wpt.yml folder names must be in tests/compat/wpt/manifest.json (editing and shadow-dom aren't; shadow-dom/declarative is).",
+    "pnpm -w compat:happy-dom:upstream currently fails on main (TextTrackList, 6 tests): needs a fix task for whoever owns TextTrackList."
+  ]
+}
