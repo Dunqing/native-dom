@@ -530,6 +530,8 @@ export class Window extends EventTarget {
   #frameTaskTimeoutCount = -1;
   /** The vsync time (`performance.now()`) the pending frame runs at, or null when off the grid. */
   #frameVsync: number | null = null;
+  /** When the last frame on the vsync grid started (`performance.now()`). */
+  #lastFrameStart = -Infinity;
   /** How many timeouts this window has set, to order frames after earlier timeouts. */
   #timeoutCount = 0;
   #idleCallbackHandle = 0;
@@ -1506,9 +1508,10 @@ export class Window extends EventTarget {
    */
   #scheduleVsyncFrame(): void {
     const now = this.performance.now();
-    const vsync = (Math.floor(now / VSYNC_INTERVAL) + 1) * VSYNC_INTERVAL;
+    const due = Math.max(now, this.#lastFrameStart + VSYNC_INTERVAL);
+    const vsync = Math.floor(due / VSYNC_INTERVAL) * VSYNC_INTERVAL;
     // Node's timers count whole milliseconds, so round the delay up.
-    const handle = hostSetTimeout(() => this.#runAnimationFrame(), Math.ceil(vsync - now));
+    const handle = hostSetTimeout(() => this.#runAnimationFrame(), Math.ceil(due - now));
     this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
     this.#frameTaskTimeoutCount = -1;
     this.#frameVsync = vsync;
@@ -1542,10 +1545,9 @@ export class Window extends EventTarget {
     }
     if (vsync !== null) {
       // A frame that runs late, after a long task, takes the last vsync before it runs.
-      vsync = Math.max(
-        vsync,
-        Math.floor(this.performance.now() / VSYNC_INTERVAL) * VSYNC_INTERVAL
-      );
+      const now = this.performance.now();
+      this.#lastFrameStart = now;
+      vsync = Math.max(vsync, Math.floor(now / VSYNC_INTERVAL) * VSYNC_INTERVAL);
     }
     // The step's callbacks all see its time, as in Chromium 158.
     pinDocumentTime(this.document, vsync ?? undefined);
