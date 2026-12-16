@@ -1,0 +1,18 @@
+{
+  "id": "t738",
+  "title": "Review of t736",
+  "depends_on": [
+    "t736"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t736.json, results/t736-a*.json, results/t723-a1.json and decisions.md. Review t736 (ProcessingInstruction/event.ts duck-typing) per board.json fix_task_flow: reproduce the bug it claims to fix (from t723's finding in results/t723-a1.json), check the diff against the done condition in tasks/t736.json, run /code-review on the fix's SHAs (from results/t736-a*.json) and the gate once on main, look for new bugs the fix brought in, check comment and docs text for deslop and the standing rules in tasks/t736.json. Report each finding as a fix to make (must-fix / should-fix / nit). Write results/t738-a1.json.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

@@ -1069,3 +1069,6 @@ Decision: t728 (Lexical gap, then profile), t729 (tldraw-ui own-cost profile), t
 
 ## 2026-12-16 ~10:10 UTC: realm-gc back-off fix (t704 findings)
 The coordinator relayed (r19) queuing t732 "realm-gc: back off when a full GC frees no realm (t704 findings)" with review t733, from t704's "Fix (important)" and "Fix (minor)" findings, under fix_task_flow. t732's files overlap running t702 (realm-gc.ts, realm-mode.md); the worker rebases and keeps both sides.
+
+## 2026-12-16 ~11:00 UTC: t723 findings queued (r19)
+The coordinator relayed (r19) from results/t723-a1.json: F1 (must-fix) as t736 and F2 as t737 (treated as must-fix: the unfinished half of t710's F2), each with a review (t738, t739) under fix_task_flow. F3 (HTML parser PI), F4 (stale realGaps entries) and the nits N1/N2 are not queued; F4 goes to the user.
