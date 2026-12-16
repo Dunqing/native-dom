@@ -8,7 +8,7 @@
   "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t791.json and decisions.md (2026-12-16 entry \"Trilium migration report\"). The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t791; hand off when context grows well past 250k tokens. Write results/t791-a1.json when done.\n\nReview t790 (t757 F1: a kept selection still collapses the page selection) per board.json fix_task_flow: read tasks/t790.json and results/t790-a*.json for its landed SHAs and done conditions. Reproduce F1 against Chromium 158 on the pre-fix commit and confirm the fix removes it (getSelection() anchor and toString after a left press, right press and tap on a control with onfocus=select()); check the regression test fails before and passes after, is not skipped or loosened, run /code-review on the fix's diff and the gate once on main, check reason comments and deslop of added text; look for new bugs it brought in. Report each finding as a fix to make (must-fix / should-fix / nit). Write results/t791-a1.json.\n\nStanding rules (quoted from board.json brief_rules): \"Commit subjects follow main's Conventional Commit style (check git log).\" (fix(runtime):, fix(vitest):, docs:). \"Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main.\" \"For all optimizations changes need a comment with reason.\" Chromium wins where browsers, happy-dom and jsdom disagree.\n\nAdded 2026-12-16 (r19; the user: \"Make the three merges\"): t790 now also lands the stationary-pointer flag fix (t760, t719 Q1) and Selection.toString (from t765), as separate Conventional Commits, plus F3 and N1. Review all of them (find the SHAs in results/t790-a*.json): reproduce each against Chromium 158 on the pre-fix commit. This task also replaces the review t761 of t760.",
   "model": null,
   "effort": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYjvmwvKy3fssyyWPg",
   "attempts": 2,
   "wip_branch": null,
@@ -16,25 +16,25 @@
   "blocked_by": null,
   "archived": false,
   "landed": {
+    "attempt": 2,
     "shas": [
+      "65fce80",
+      "56f6ece"
+    ],
+    "main_head": "56f6ece",
+    "author_committer": "Dunqing/Dunqing",
+    "wpt": "run 49844988979 success on 56f6ece (https://github.com/Dunqing/native-dom/actions/runs/49844988979)",
+    "ci": "at check: Plan, Changed paths, Build, WPT shards 1-8 and merge success; Workspace Node 22/24/26, Measurement screen, Benchmarks in progress; a 'Plan' job in run 49842986648 failed (other workflow, not examined)",
+    "prior_shas": [
       "e23f4a0c",
       "628d3d3e",
       "97fba813",
-      "5398ee55"
+      "5398ee55",
+      "629917d7"
     ],
-    "review_fix": "629917d7 (N-1)",
-    "main_head": "629917d7",
-    "author_committer": "Dunqing/Dunqing",
-    "ci": "pending at check: Workspace Node 22/24/26, Build, Measurement screen, Benchmarks in progress; Plan, Changed paths success; native-core jobs skipped"
+    "preexisting": "compat:happy-dom:upstream fails on main: 6 tests in TextTrackList.test.ts ('this[#source] is not a function'); likely 7aff81d (t805)"
   },
-  "unfixed_findings": [
-    "S-1 range.ts #heldTextControl: insertion before focused control drops held selection",
-    "S-2 range.ts/html-interaction.ts: removed-and-reinserted unfocused control restores its selection",
-    "S-3 range.ts #movingIntoControl: focusing a text control fires no selectionchange",
-    "S-4 selection-text.ts: selection in a shadow tree ignores host style",
-    "S-5 selection-text.ts: light child slotted into display:none shadow container serialized",
-    "S-6 selection-text.ts: inline-block treated as plain inline (edge spaces emitted)"
-  ],
-  "status_note": "should-fix S-1..S-6 approved by the user 2026-12-16 and sent to the same session as attempt 2 (expect results/t791-a2.json)",
+  "unfixed_findings": [],
+  "status_note": "attempt 2 landed S-1..S-6 (results/t791-a2.json); worker session_018ogydYjvmwvKy3fssyyWPg",
   "result": null
 }
