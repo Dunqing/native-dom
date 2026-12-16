@@ -1,0 +1,14 @@
+{
+  "task": "t815",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "698bddd",
+  "wip_branch": null,
+  "gate": "No code change, so no gate or push to main. Measured on main 698bddd (t814's landed fix; results/t814-a1.json), Node 22.23.5, debug binding: realm-leak-corpus.test.ts passed 3/3. With realm-host-handles.ts reverted to 698bddd^, it fails: all 6 abort-any rounds (timeout, listener, constructor; 2 each) keep their realms. /code-review medium on 698bddd: no important findings.",
+  "summary": "Review of t814 (698bddd, fix(vitest): release composite AbortSignal.any signals at realm teardown). No bugs found; nothing changed. Before/after: the corpus cases for both feedback variants (any([timeout, ac.signal]) + abort, a listener on any([ac.signal]) + abort) plus signal.constructor.any() retain 2/2 realms each on the pre-fix file and 0 after. Edge cases run as temporary corpus patterns on 698bddd, not committed, all released with their assertions passing: (1) any([AbortSignal.timeout(5000), AbortSignal.abort()]) + listener: aborted composite, Node never puts it in gcPersistentSignals. (2) any([AbortSignal.timeout(20), ac.signal]) + listener, no abort, timeout fires after teardown. (3) new Request(url, {signal: any([timeout, ac.signal])}) + listener on request.signal + abort; request.signal aborts. (4) any([any([timeout, ac.signal])]) + listener + abort; outer.reason === ac.signal.reason. (5) a composite whose source is a host AbortController shared on process across two realms + listener, no abort. (6) Listener order: source, addEventListener, onabort, addEventListener runs as source,a,b,c; reason 'r' passes through; s.constructor === AbortSignal. Checked against Node 22.23.5 lib/internal/abort_controller.js: kRemoveListener deletes a composite from gcPersistentSignals at size 0 while kSourceSignals is non-empty, and abortSignal() doesn't clear kSourceSignals, so the add/remove no-op works on an aborted composite. If a composite's sources are collected first, sourceSignalsCleanupRegistry deletes it from the set itself. A composite with another realm's or the host's listeners stays in the set (size > 0), as it should.",
+  "upstream": "Same Node bug as t814's result (not filed): abortSignal() deletes only the aborted signal from gcPersistentSignals, not dependents aborted through runAbort().",
+  "gotchas": [
+    "In the leak corpus, a pattern that stores the realm's AbortController on process retains its realm: AbortController is the window's runtime class, a realm object. Use vm.runInThisContext('AbortController') for a host controller shared across realms.",
+    "setup-repo leaves no native binding; run vp run --filter @native-dom/native-core build:native:debug and build runtime and vitest before running realm-leak-corpus.test.ts (about 10 s)."
+  ]
+}
