@@ -48,6 +48,7 @@ it("reports Firefox's navigator values", () => {
     vendorSub: ""
   });
   expect("userAgentData" in navigator).toBe(false);
+  expect("vibrate" in navigator).toBe(false);
   for (const name of ["buildID", "globalPrivacyControl", "oscpu", "taintEnabled"]) {
     expect(Object.getOwnPropertyDescriptor(Navigator.prototype, name)).toMatchObject({
       configurable: true,

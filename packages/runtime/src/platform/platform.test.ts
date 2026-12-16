@@ -20,6 +20,37 @@ it("exposes screen.orientation as a ScreenOrientation EventTarget, as Chromium d
   expect(orientation.unlock()).toBeUndefined();
 });
 
+it("has navigator.vibrate, which converts the pattern and returns true, as Chromium 158", () => {
+  const { navigator, Navigator } = new Window() as unknown as {
+    navigator: globalThis.Navigator;
+    Navigator: typeof globalThis.Navigator;
+  };
+  expect(Object.getOwnPropertyDescriptor(Navigator.prototype, "vibrate")).toMatchObject({
+    configurable: true,
+    enumerable: true,
+    writable: true
+  });
+  expect(Navigator.prototype.vibrate.length).toBe(1);
+  // No vibration hardware or user activation needed: every pattern returns true.
+  for (const pattern of [100, [100, 50, 100], [], "abc", -1, 1e10, new Array(200).fill(1), {}]) {
+    expect(navigator.vibrate(pattern as never)).toBe(true);
+  }
+  const failed = "Failed to execute 'vibrate' on 'Navigator': ";
+  expect(() => (navigator.vibrate as () => boolean)()).toThrow(
+    `${failed}1 argument required, but only 0 present.`
+  );
+  expect(() => navigator.vibrate(Symbol() as never)).toThrow(
+    `${failed}Cannot convert a Symbol value to a number`
+  );
+  expect(() => navigator.vibrate([1, Symbol() as never])).toThrow(
+    `${failed}Cannot convert a Symbol value to a number`
+  );
+  expect(() => navigator.vibrate({ [Symbol.iterator]: 1 } as never)).toThrow(
+    `${failed}@@iterator must be a function`
+  );
+  expect(() => Navigator.prototype.vibrate.call({}, 1 as never)).toThrow("Illegal invocation");
+});
+
 it("supports screen details and navigator beacons", async () => {
   const window = new Window();
   const fetchCalls: Array<[string, RequestInit | undefined]> = [];

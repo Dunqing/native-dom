@@ -15,6 +15,18 @@ export interface NavigatorProfile {
   readonly members: PropertyDescriptorMap;
 }
 
+let navigatorBrand: (value: unknown) => boolean = () => false;
+
+/** Whether `value` is a Navigator; profile members brand-check their receiver with it. */
+export function isNavigator(value: unknown): boolean {
+  return navigatorBrand(value);
+}
+
+/** Set once by platform.ts's Navigator, which profile modules can't import. */
+export function setNavigatorBrand(check: (value: unknown) => boolean): void {
+  navigatorBrand = check;
+}
+
 /** The host's desktop OS (Linux for any other), which picks every profile's default user agent. */
 export function hostOS(): "darwin" | "linux" | "win32" {
   const os = (globalThis as { process?: { platform?: string } }).process?.platform;

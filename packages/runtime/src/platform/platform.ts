@@ -13,7 +13,7 @@ import { DOMException, navigationError } from "../errors.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { chromiumNavigator } from "../profile/chromium.js";
 import { isFakeTimer } from "../window/host-timers.js";
-import type { NavigatorProfile } from "../profile/navigator.js";
+import { setNavigatorBrand, type NavigatorProfile } from "../profile/navigator.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
@@ -1272,6 +1272,7 @@ export class Navigator {
 
   static {
     navigatorState = (navigator) => navigator.#state;
+    setNavigatorBrand((value) => #state in Object(value));
     navigatorClipboard = (navigator) =>
       (#state in Object(navigator) ? navigator.#state.clipboard : undefined) as Clipboard;
   }
@@ -1360,6 +1361,8 @@ Object.defineProperties(Navigator.prototype, {
   vendorSub: navigatorAttribute("vendorSub", () => ""),
   webdriver: navigatorAttribute("webdriver", () => true)
 });
+// The starting profile's own members; installNavigatorProfile swaps them.
+Object.defineProperties(Navigator.prototype, navigatorProfile.members);
 
 const ORIENTATION_LOCK_TYPES = new Set([
   "any",
