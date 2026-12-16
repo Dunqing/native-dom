@@ -34,6 +34,10 @@ const touch = (type: string, touchPoints: { x: number; y: number }[]) =>
   send("Input.dispatchTouchEvent", { type, touchPoints });
 
 test("a touch tap sends pointer, touch, then the tap's mouse events and click", async () => {
+  // The mouse rests where the worker's previous file left it. Resting over #a, it gets
+  // boundary events at the next frame, before or after the touchstart, and the tap then sends
+  // no mouseover, in Chromium 158 too. So the mouse starts off the markup.
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   document.body.innerHTML = markup;
   const log = record((e) =>
     e.type.startsWith("touch")
@@ -117,13 +121,15 @@ test("touch-action: none keeps the pointer; a cancelled touchstart stops the tap
 });
 
 // Chromium 158 (Playwright's tap) keeps the selection a control's focus handler sets, and
-// otherwise puts the caret at the tap: the end of the value here.
+// otherwise puts the caret at the tap: the end of the value here. Each case taps a control
+// that was never focused. Had it focus when the button took it, Chromium would restore its
+// selection and the tap would keep it (docs/design/editing.md).
 test("a tap keeps the selection the control's focus handlers set", async () => {
-  document.body.innerHTML = `<button id=b>B</button>
-    <input id=i value="hello world" style="position:absolute;left:50px;top:50px;width:200px">`;
-  const input = document.getElementById("i") as HTMLInputElement;
   const results: unknown[] = [];
   for (const select of [true, false]) {
+    document.body.innerHTML = `<button id=b>B</button>
+    <input id=i value="hello world" style="position:absolute;left:50px;top:50px;width:200px">`;
+    const input = document.getElementById("i") as HTMLInputElement;
     input.onfocus = select ? () => input.select() : null;
     input.setSelectionRange(0, 11);
     document.getElementById("b")!.focus();
