@@ -1,0 +1,15 @@
+{
+  "task": "t706",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "162aa611bc366d7e1fe6f5ee4982091ba83ea74f",
+  "gate": "docs-only: pnpm -w fmt and pnpm -w docs:links passed on 162aa61 (624 links, none broken)",
+  "summary": "docs(migration): 7 classify rows (now 41; agents.md count updated) and sections: visualViewport.width getter TypeError (fix: defineProperty or resizeTo), Object.assign(getComputedStyle()) NoModificationAllowedError, fireEvent.change after el.value (per t707: Chromium/jsdom/happy-dom match), textarea CRLF->LF, select() focusing the control, ResizeObserver first observation landing mid-test (5 of 41 runs, from the report), DOMParser xlink:href without xmlns:xlink. Each checked in Chromium 158.0.8127.88 (Playwright) and in native-dom on main; jsdom 31.3.0 and happy-dom 21.0.4 compared. agents.md read-only contradiction fixed: navigator attributes plus document.fonts/fullscreenElement/InputEvent.dataTransfer are assignable, other getter-only members throw TypeError in strict code as in Chromium (verified: visualViewport.width, document.URL, nodeType, offsetWidth). happy-dom section: setURL() -> location.href = url (cross-origin URL changes origin; about:blank gives origin 'null'), fetch/XHR apply no same-origin policy or CORS (verified with a cross-origin local server: 200, no Origin header, mode same-origin not rejected), accessible names: load CSS via test.css before touching an assertion (verified display:flex child gives 'Open 3'), XML strictness bullet. jsdom docblock section names fake-indexeddb: reproduced with fake-indexeddb 6.2.9 under realmPool() in a jsdom-docblock file (Date fails instanceof Date and toStrictEqual; passes on forks). Install note in getting-started.md and README: ^0.0.x matches one version; Yarn npmMinimalAgeGate / pnpm minimumReleaseAge; exempt with npmPreapprovedPackages (globs, checked in @yarnpkg/plugin-npm 3.8.0) or minimumReleaseAgeExclude. Item 2 and the Vitest 5 step-0 item left out as the user said.",
+  "gotchas": [
+    "native-dom gap found, not fixed (outside files): history.pushState()/replaceState() accept a URL of another origin, including from about:blank (packages/runtime/src/history.ts #applyUrl has no origin check). Chromium 158 throws SecurityError in both cases. docs/migration.md Navigation says 'accept same-origin URLs', which reads as if others throw. Needs a runtime task (fix + test, WPT html/browsers/history).",
+    "nativeDom() selects realmPool() only when environment is a name in nativeDomEnvironments ('native-dom'); with environment set to an absolute path to vitest-environment's dist, the pool stays forks. Set test.pool: realmPool() explicitly in scratch configs.",
+    "In a scratch dir under packages/bench, import packages not in bench's deps (dom-accessibility-api, fake-indexeddb) by absolute file path; bare names don't resolve through Vite.",
+    "setup-repo then build:native (release, cold) plus runtime/vitest builds took about 4 minutes here."
+  ],
+  "wip_branch": null
+}
