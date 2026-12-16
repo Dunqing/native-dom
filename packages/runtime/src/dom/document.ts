@@ -450,6 +450,11 @@ export class Document extends Node {
   declare _animationObserved: boolean;
   /** Internal: counts animation frames, whose restyles no mutation caused. */
   declare _animationEpoch: number;
+  /**
+   * Internal: browser mode's mouse rests over this document (Window's stationary pointer),
+   * so a style-relevant change asks for a rendering frame, as a change Chromium paints does.
+   */
+  declare _stationaryPointer: boolean;
   /** Internal: cached document timeline clock state (rendering.ts). */
   declare _clock: {
     source: number;
@@ -567,6 +572,7 @@ export class Document extends Node {
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);
     defineInternal(this, "_animationEpoch", 0);
+    defineInternal(this, "_stationaryPointer", false);
     defineInternal(this, "_clock", null);
     defineInternal(this, "_framePinned", false);
     defineInternal(this, "_urlOverride", constructed ? "about:blank" : null);
@@ -3744,6 +3750,11 @@ export class Document extends Node {
       this.#styleVersion++;
       notifyIntersectionObservers();
       noteStyleMutation(this);
+      // A frame, whose start may re-hit-test the resting mouse. Only while browser mode's
+      // mouse has a position over a laid-out page; otherwise one false check.
+      if (this._stationaryPointer) {
+        this._associatedWindow._scheduleRenderingFrame();
+      }
     }
     // A change in a document with shadow trees can signal slots (slotchange).
     if (this.#shadowRootCount !== 0 && !this.#slotChangesQueued) {

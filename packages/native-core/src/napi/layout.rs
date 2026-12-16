@@ -344,6 +344,17 @@ impl NativeDocument {
         }
         Some(self.layout.as_ref().unwrap().generation() as f64)
     }
+
+    /// Lays the document out if needed and returns a fingerprint of the geometry hit testing
+    /// reads (`LayoutEngine::hit_geometry`), in 53 bits so it survives as a JS number; null
+    /// when the runtime never pushed style sheets.
+    #[napi]
+    pub fn layout_hit_geometry(&mut self, version: f64) -> Option<f64> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        Some((self.layout.as_ref().unwrap().hit_geometry() >> 11) as f64)
+    }
 }
 
 impl NativeDocument {

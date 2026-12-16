@@ -37,6 +37,7 @@ interface LayoutBinding extends StyloBinding {
   layoutDocumentSize(version: number): number[];
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
   layoutGeneration?(version: number): number | null;
+  layoutHitGeometry?(version: number): number | null;
   layoutInsets?(id: number, version: number): number[] | null;
   layoutCaretLine?(
     id: number,
@@ -168,6 +169,20 @@ export function layoutGenerationOf(element: Element): number | undefined {
     return undefined;
   }
   return native.binding.layoutGeneration(native.version) ?? undefined;
+}
+
+/**
+ * A fingerprint of the geometry hit testing reads in `element`'s document (boxes' places,
+ * sizes, transforms and clips, not `visibility` or `pointer-events`): it changes when a
+ * change can move what is under a point. `undefined` when native layout does not cover
+ * the element.
+ */
+export function hitGeometryOf(element: Element): number | undefined {
+  const native = nativeFor(element);
+  if (!native || typeof native.binding.layoutHitGeometry !== "function") {
+    return undefined;
+  }
+  return native.binding.layoutHitGeometry(native.version) ?? undefined;
 }
 
 /** Whether the binding lays the document out (false: geometry stays stubbed). */

@@ -1821,3 +1821,34 @@ fn a_space_before_an_out_of_flow_box_hangs_at_the_line_end() {
     );
     assert_eq!(doc.rect("a").0, 200.0);
 }
+
+#[test]
+fn hit_geometry_changes_with_box_geometry_only() {
+    let mut doc = layout(
+        "<div id=a style='position:absolute; left:0; top:0; width:100px; height:100px'></div>",
+        "body { margin: 0 }",
+    );
+    let start = doc.layout.hit_geometry();
+    let a = doc.id("a");
+    let base = "position:absolute; left:0; top:0; width:100px; height:100px";
+    // Chromium 158 keeps the hover of a resting mouse after these.
+    for (version, extra) in [
+        (2.0, "pointer-events: none"),
+        (3.0, "visibility: hidden"),
+        (4.0, "background: blue"),
+    ] {
+        doc.store
+            .set_attribute(a, "style", &format!("{base}; {extra}"))
+            .unwrap();
+        doc.relayout(version);
+        assert_eq!(doc.layout.hit_geometry(), start, "{extra}");
+    }
+    // And hit-tests it again after these.
+    for (version, extra) in [(5.0, "width: 10px"), (6.0, "transform: translateX(200px)")] {
+        doc.store
+            .set_attribute(a, "style", &format!("{base}; {extra}"))
+            .unwrap();
+        doc.relayout(version);
+        assert_ne!(doc.layout.hit_geometry(), start, "{extra}");
+    }
+}

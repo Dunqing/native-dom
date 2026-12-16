@@ -9,7 +9,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { inject } from "vitest";
 import { resetCaret } from "./input/caret.js";
-import { dispatchInput, moveToAsync, resetPointer } from "./input/pointer.js";
+import { dispatchInput, enterNewDocument, moveToAsync, resetPointer } from "./input/pointer.js";
 import { actInTurn, actionable, pointAt, retarget } from "./commands/actionability.js";
 import { clickAction } from "./commands/click.js";
 import { fill } from "./commands/fill.js";
@@ -56,6 +56,13 @@ export function resetUser(): void {
   resetKeyboard();
   resetCaret();
   resetPointer();
+}
+
+/** resetUser() as a test file starts, in a new document under the resting mouse (setup.ts). */
+export function resetUserForFile(): void {
+  resetKeyboard();
+  resetCaret();
+  enterNewDocument();
 }
 
 const builtins: Record<string, Handler> = {

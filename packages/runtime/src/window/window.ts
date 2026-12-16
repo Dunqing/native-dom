@@ -201,7 +201,7 @@ import {
   ResizeObserverSize,
   runWindowObservationSteps
 } from "../layout/observers.js";
-import { usedStyleValue } from "../layout/layout.js";
+import { hitGeometryOf, layoutGenerationOf, usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
 import {
   computedStyleFor,
@@ -506,6 +506,13 @@ enableComputedDeclarations(computedStyleFor, usedStyleValue);
 // The arguments of a callback that takes none; the spread call never exposes the array.
 const NO_ARGUMENTS: readonly unknown[] = [];
 
+/**
+ * Browser mode's hover update for its resting mouse, run at the start of each frame: given
+ * whether a frame's layout changed since the last update, the boundary events to dispatch
+ * (one per step), or null for none.
+ */
+export type StationaryPointerUpdate = (layoutChanged: boolean) => Iterator<void> | null;
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   /** The named properties objects of environment globals (`_installNamedPropertiesObject`). */
@@ -522,6 +529,16 @@ export class Window extends EventTarget {
    * no frame is pending or it waits for a delay (a smooth scroll's next step).
    */
   #frameTaskTimeoutCount = -1;
+  /** Browser mode's resting mouse (StationaryPointerUpdate), while it has a position. */
+  #stationaryPointer: StationaryPointerUpdate | null = null;
+  /** The layout generation at the end of the last frame, for #stationaryPointer. */
+  #stationaryPointerGeneration: number | undefined = undefined;
+  /** The hit-test geometry and viewport scroll then (hitGeometryOf). */
+  #stationaryPointerGeometry: number | undefined = undefined;
+  #stationaryPointerScrollX = 0;
+  #stationaryPointerScrollY = 0;
+  /** A frame's layout changed since the last hover update: the next frame re-hit-tests. */
+  #stationaryPointerLayoutChanged = false;
   /** How many timeouts this window has set, to order frames after earlier timeouts. */
   #timeoutCount = 0;
   #idleCallbackHandle = 0;
@@ -1375,12 +1392,22 @@ export class Window extends EventTarget {
       | { type: "clipboard"; command: ClipboardCommand }
       | { type: "pointerCapture"; pointerId: number; release?: boolean }
       | { type: "pointerHover"; target: Element | null }
+      | { type: "stationaryPointer"; update: StationaryPointerUpdate | null }
       | { type: "pointerActive"; target: Element | null }
       | { type: "keyActive"; target: Element; active: boolean }
       | { type: "click"; target: HTMLElement }
   ): boolean | "canceled" | void | Promise<void> | PointerCaptureChange {
     const document = this.document;
     if (input.type === "pointerHover") return pointerHover(input.target);
+    if (input.type === "stationaryPointer") {
+      this.#stationaryPointer = input.update;
+      this.#stationaryPointerGeneration = undefined;
+      this.#stationaryPointerGeometry = undefined;
+      // The mouse is new over this document: the next frame hit-tests it.
+      this.#stationaryPointerLayoutChanged = input.update !== null;
+      document._stationaryPointer = input.update !== null;
+      return;
+    }
     if (input.type === "click") {
       simulatedClick(input.target, true);
       return true;
@@ -1484,7 +1511,8 @@ export class Window extends EventTarget {
       this.#cancelAnimationFrameTask &&
       !hasPendingScrollWork(this) &&
       !hasPendingObservationSteps(this) &&
-      this.#focusFixups.size === 0
+      this.#focusFixups.size === 0 &&
+      this.#stationaryPointer === null
     ) {
       this.#cancelAnimationFrameTask();
       this.#cancelAnimationFrameTask = null;
@@ -1498,8 +1526,95 @@ export class Window extends EventTarget {
     }
     // The step's callbacks all see its time, as in Chromium 158.
     pinDocumentTime(this.document);
+    let events: Iterator<void> | null = null;
+    try {
+      events = this.#stationaryPointerEvents();
+    } finally {
+      if (events === null) {
+        this.#runRenderingSteps();
+      }
+    }
+    if (events !== null) {
+      this.#runHoverEvents(events);
+    }
+  }
+
+  /**
+   * Chromium's fake mouse move: at the start of a frame (before the scroll steps and the
+   * animation frame callbacks), the mouse resting over the page hit-tests again once the
+   * hovered element was removed or a frame's layout changed, and fires the boundary events
+   * of the new target. Only browser mode's pointer has a position (`stationaryPointer`
+   * input), so other windows skip this. Measured in Chromium 158 (t718).
+   */
+  #stationaryPointerEvents(): Iterator<void> | null {
+    const update = this.#stationaryPointer;
+    if (update === null) {
+      return null;
+    }
+    // A scroll since the last frame counts at once: Chromium's hover update comes before
+    // the frame's scroll events.
+    const layoutChanged = this.#stationaryPointerLayoutChanged || hasPendingScrollWork(this);
+    this.#stationaryPointerLayoutChanged = false;
+    return update(layoutChanged);
+  }
+
+  /**
+   * Chromium marks hover dirty when a frame's layout moves, resizes or transforms a box, or
+   * the viewport scrolls, for the next frame's fake mouse move; not when the frame only
+   * changes `pointer-events`, `visibility` or color (measured in Chromium 158). No frame is
+   * asked for here: as in Chromium, the update waits for the next frame something else
+   * asks for (a mutation, a callback, a scroll). Layout is lazy here, so each frame lays the
+   * page out, as Chromium's does (only a cache check when nothing changed), and compares its
+   * hit-test geometry when the layout generation moved. That is at most one layout and one
+   * pass over the boxes per frame, and only while browser mode's mouse rests over the page:
+   * on 2,000 elements, a frame after a one-element style change went from 1.17 to 31.0 ms,
+   * the cost of one getBoundingClientRect after that change, and a frame with no change from
+   * 1.09 to 1.10 ms (medians of 5 interleaved runs, release binding). Seven browser-mode
+   * suites kept their wall times within run-to-run noise (t718).
+   */
+  #noteStationaryPointerLayout(): void {
+    const root = this.document.documentElement;
+    // The generation moves when any box was laid out again, by a mutation or by a CSS
+    // animation's frame (which leaves the style version alone); the fingerprint then tells
+    // whether hit testing can see the change.
+    const generation = root ? layoutGenerationOf(root) : undefined;
+    if (generation !== this.#stationaryPointerGeneration) {
+      this.#stationaryPointerGeneration = generation;
+      const geometry = root ? hitGeometryOf(root) : undefined;
+      if (geometry !== this.#stationaryPointerGeometry) {
+        this.#stationaryPointerGeometry = geometry;
+        this.#stationaryPointerLayoutChanged = true;
+      }
+    }
+    const { scrollX, scrollY } = this;
+    if (scrollX !== this.#stationaryPointerScrollX || scrollY !== this.#stationaryPointerScrollY) {
+      this.#stationaryPointerScrollX = scrollX;
+      this.#stationaryPointerScrollY = scrollY;
+      this.#stationaryPointerLayoutChanged = true;
+    }
+  }
+
+  /** Dispatches the hover update's events, a microtask checkpoint after each, as input. */
+  #runHoverEvents(events: Iterator<void>): void {
+    let more = false;
+    try {
+      more = !this.#closed && events.next().done !== true;
+    } finally {
+      if (more) {
+        afterMicrotaskCheckpoint(() => this.#runHoverEvents(events));
+      } else {
+        this.#runRenderingSteps();
+      }
+    }
+  }
+
+  /** A rendering step after the hover update: scroll steps, animations, callbacks. */
+  #runRenderingSteps(): void {
     let handedOff = false;
     try {
+      if (this.#closed) {
+        return;
+      }
       // The scroll steps of the rendering update run before the frame's callbacks.
       runScrollSteps(this);
       if (this.#closed) {
@@ -1598,6 +1713,9 @@ export class Window extends EventTarget {
         for (const document of documents) {
           document._runFocusFixup();
         }
+      }
+      if (this.#stationaryPointer !== null) {
+        this.#noteStationaryPointerLayout();
       }
     } finally {
       releaseDocumentTime(this.document);
@@ -2156,6 +2274,7 @@ export class Window extends EventTarget {
     this.#cancelAnimationFrameTask?.();
     this.#cancelAnimationFrameTask = null;
     this.#animationFrames.clear();
+    this.#stationaryPointer = null;
     this.#cancelIdlePeriodTask?.();
     this.#cancelIdlePeriodTask = null;
     for (const entry of this.#idleCallbacks.values()) {

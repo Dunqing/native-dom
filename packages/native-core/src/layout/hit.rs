@@ -449,6 +449,36 @@ impl LayoutEngine {
     /// (only the first when `all` is false). `window_scroll` is the document's scroll
     /// offset. Elements `skip` returns true for (inert ones) are passed over, as if
     /// they had `pointer-events: none`.
+    /// A fingerprint of the geometry hit testing reads: each box's node, origin, size,
+    /// transform, clip and inline fragments, but not `visibility` or `pointer-events`.
+    /// Browser mode compares it between frames (Window's stationary pointer): Chromium 158
+    /// hit-tests the resting mouse again after a change that moves or resizes a box or
+    /// changes a transform, not after one that only changes `pointer-events`, `visibility`
+    /// or color, which the layout generation doesn't tell apart. One pass over the boxes,
+    /// run only while that mouse rests over a laid-out page and the frame changed styles.
+    pub fn hit_geometry(&self) -> u64 {
+        use std::hash::{Hash as _, Hasher as _};
+        let mut hasher = rustc_hash::FxHasher::default();
+        for (index, b) in self.boxes.iter().enumerate() {
+            b.node.hash(&mut hasher);
+            let origin = self.origins[index];
+            let size = b.layout.size;
+            for value in [origin.x, origin.y, size.width, size.height] {
+                value.to_bits().hash(&mut hasher);
+            }
+            let (transform, clip) = &self.states[self.placed[index] as usize];
+            for value in transform.0 {
+                value.to_bits().hash(&mut hasher);
+            }
+            for rect in std::iter::once(clip).chain(&b.fragments) {
+                for value in [rect.left, rect.right, rect.top, rect.bottom] {
+                    value.to_bits().hash(&mut hasher);
+                }
+            }
+        }
+        hasher.finish()
+    }
+
     pub fn hit_test(
         &self,
         x: f32,
