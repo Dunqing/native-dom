@@ -125,8 +125,10 @@ pub fn v8_start_marking(env: Env, megabytes: u32) -> napi::Result<()> {
 /// Runs a synchronous, footprint-reducing full GC now, through the public N-API: an external
 /// allocation past V8's external-memory hard limit (the external memory low since the last GC
 /// plus half the old generation's limit), reported and taken back at once. V8 then collects
-/// all garbage, finished vm contexts included, before the call returns. The caller passes a
-/// report over half the heap limit.
+/// all garbage, finished vm contexts included, before the call returns (V8 14.6
+/// `Heap::HandleExternalMemoryInterrupt` and `Heap::external_memory_hard_limit`,
+/// src/heap/heap.cc). The caller passes a report over half the heap limit. Measured in 6e686c6
+/// (docs/design/realm-mode.md, "Effect of the hints").
 #[napi]
 pub fn v8_collect_garbage(env: Env, megabytes: u32) -> napi::Result<()> {
     report_external_memory(&env, megabytes)

@@ -67,7 +67,17 @@ export const releaseMarginBytes = 32 * MB;
 export const capFactor = 1.25;
 /** Below releaseHeapBytes: marking once the used heap is this much over the live heap. */
 export const markMarginBytes = 48 * MB;
-/** Below releaseHeapBytes, a managed fork collects once the used heap is this much over the live heap. */
+/**
+ * Below releaseHeapBytes, a managed fork collects once the used heap is this much over the live heap.
+ *
+ * Reason: a managed fork's incremental marking ran across the next file's setup and freed almost
+ * none of the finished realms (7 of 9 markings freed 0 contexts in a traced Umbraco.UI run); a
+ * synchronous full GC at the teardown frees them (V8 14.6 `Heap::HandleExternalMemoryInterrupt`
+ * and `external_memory_hard_limit`, src/heap/heap.cc). Measurement (6e686c6): at 12 and 4
+ * workers, peak tree RSS fell 14.9%/17.7% and 29.9%/33.8% on Umbraco.UI/VueUse, for +3.0%/-0.1%
+ * and +1.7%/+0.7% wall; 48 MB ran up to 18 times a run and 80 or 96 MB gave up part of the saving.
+ * Details: docs/design/realm-mode.md, "Effect of the hints".
+ */
 export const collectMarginBytes = 64 * MB;
 /** The early marking: once the used heap is this times the live heap ... */
 export const earlyFactor = 1.5;
