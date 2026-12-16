@@ -20,6 +20,9 @@ pub(super) fn property_names() -> &'static [&'static str] {
             .filter_map(|id| id.as_longhand())
             .map(|longhand| longhand.name())
             .filter(|name| PropertyId::parse_enabled_for_all_content(name).is_ok())
+            // Chromium 158 doesn't list these two among the computed style's properties.
+            // The profile is fixed per process, so the cached list holds.
+            .filter(|name| !(super::profile::is_chromium() && matches!(*name, "page" | "size")))
             .collect();
         names.sort_unstable();
         names
@@ -98,6 +101,17 @@ pub(super) fn serialize_property(
     if name == "transform" {
         if let Some(matrix) = chromium_transform(styles, None) {
             return matrix;
+        }
+    }
+    // Chromium 158 keeps `size` in style rules but computes no value for it, and computes
+    // `page-break-inside` for `break-inside: avoid-page` as `avoid`, where it serializes
+    // the declaration as "" (Stylo writes "" for the latter).
+    if (name == "size" || name == "page-break-inside") && super::profile::is_chromium() {
+        if name == "size" {
+            return String::new();
+        }
+        if styles.get_column().break_inside == style::computed_values::break_inside::T::AvoidPage {
+            return "avoid".to_owned();
         }
     }
     let css = match property_id.as_shorthand() {

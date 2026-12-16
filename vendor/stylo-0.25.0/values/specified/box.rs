@@ -17,7 +17,7 @@ use crate::values::generics::box_::{
 };
 use crate::values::specified::length::{LengthPercentage, NonNegativeLength};
 use crate::values::specified::{AllowQuirks, NonNegativeNumberOrPercentage, PositiveInteger};
-use cssparser::Parser;
+use cssparser::{Parser, match_ignore_ascii_case};
 use num_traits::FromPrimitive;
 use std::fmt::{self, Write};
 use style_traits::{CssWriter, KeywordsCollectFn, ParseError /*CssString*/};
@@ -1999,12 +1999,33 @@ impl Appearance {
 )]
 #[repr(u8)]
 pub enum BreakBetween {
+    // native-dom: Chromium 158 rejects `always` and accepts the keywords marked
+    // `chromium` below (docs/design/stylo-servo-gaps.md); Gecko the reverse.
+    #[parse(condition = "not_chromium")]
     Always,
     Auto,
     Page,
     Avoid,
     Left,
     Right,
+    #[parse(condition = "chromium")]
+    AvoidPage,
+    #[parse(condition = "chromium")]
+    Recto,
+    #[parse(condition = "chromium")]
+    Verso,
+    #[parse(condition = "chromium")]
+    AvoidColumn,
+    #[parse(condition = "chromium")]
+    Column,
+}
+
+fn chromium(_: &ParserContext) -> bool {
+    crate::is_chromium()
+}
+
+fn not_chromium(_: &ParserContext) -> bool {
+    !crate::is_chromium()
 }
 
 impl BreakBetween {
@@ -2014,14 +2035,17 @@ impl BreakBetween {
     #[cfg_attr(feature = "servo", allow(unused))]
     #[inline]
     pub(crate) fn parse_legacy(_: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
-        let break_value = BreakBetween::parse(input)?;
-        match break_value {
-            BreakBetween::Always => Ok(BreakBetween::Page),
-            BreakBetween::Auto | BreakBetween::Avoid | BreakBetween::Left | BreakBetween::Right => {
-                Ok(break_value)
-            },
-            BreakBetween::Page => Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError)),
-        }
+        // native-dom: matches the keywords itself, since the Chromium profile doesn't
+        // parse `always` as a `BreakBetween`.
+        let ident = input.expect_ident()?;
+        Ok(match_ignore_ascii_case! { &ident,
+            "always" => BreakBetween::Page,
+            "auto" => BreakBetween::Auto,
+            "avoid" => BreakBetween::Avoid,
+            "left" => BreakBetween::Left,
+            "right" => BreakBetween::Right,
+            _ => return Err(ParseError::custom(StyleParseErrorKind::UnspecifiedError)),
+        })
     }
 
     /// Serialize a legacy break-between value for `page-break-*`.
@@ -2037,7 +2061,12 @@ impl BreakBetween {
                 self.to_css(dest)
             },
             BreakBetween::Page => dest.write_str("always"),
-            BreakBetween::Always => Ok(()),
+            BreakBetween::Always
+            | BreakBetween::AvoidPage
+            | BreakBetween::Recto
+            | BreakBetween::Verso
+            | BreakBetween::AvoidColumn
+            | BreakBetween::Column => Ok(()),
         }
     }
 }

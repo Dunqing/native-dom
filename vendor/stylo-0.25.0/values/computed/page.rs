@@ -39,7 +39,7 @@ impl ToComputedValue for specified::PageSize {
 
     fn to_computed_value(&self, ctx: &Context) -> Self::ComputedValue {
         match self {
-            Self::Size(s) => PageSize::Size(s.to_computed_value(ctx)),
+            Self::Size(s) => PageSize::Size(s.size.to_computed_value(ctx)),
             Self::PaperSize(p, PageSizeOrientation::Landscape) => PageSize::Size(Size2D {
                 width: p.long_edge().to_computed_value(ctx),
                 height: p.short_edge().to_computed_value(ctx),
@@ -55,7 +55,10 @@ impl ToComputedValue for specified::PageSize {
 
     fn from_computed_value(computed: &Self::ComputedValue) -> Self {
         match *computed {
-            PageSize::Size(s) => Self::Size(ToComputedValue::from_computed_value(&s)),
+            PageSize::Size(s) => Self::Size(specified::PageDimensions {
+                size: ToComputedValue::from_computed_value(&s),
+                two: true,
+            }),
             PageSize::Orientation(o) => Self::Orientation(o),
             PageSize::Auto => Self::Auto,
         }

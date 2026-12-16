@@ -298,7 +298,7 @@
     },
     {
       "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
-      "reason": "1 of 1 subtests fail; first: TypeError: style is not iterable"
+      "reason": "1 of 1 subtests fail; first: TypeError: style is not iterable. \"All properties (except 'all') can serialize their initial value (computed)\" fails in Chromium 158 too: `size` computes to \"\", which CSS.supports() rejects."
     },
     {
       "file": "css/cssom/cssom-pagerule.html",

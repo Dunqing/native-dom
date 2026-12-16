@@ -601,6 +601,60 @@ describe("style sheets that apply", () => {
     ]);
   });
 
+  it("keep paged-media properties as Chromium", () => {
+    const window = new Window(
+      `<style>.p { page-break-before: always; size: A4 portrait; widows: calc(1 + 2) }</style>` +
+        `<div style="print-color-adjust: exact; orphans: 5; page: cover"><p class=p></p></div>`
+    );
+    const { document, CSS } = window;
+    const rule = (document.querySelector("style") as HTMLStyleElement).sheet!.cssRules[0];
+    expect(rule.cssText).toBe(".p { break-before: page; size: a4; widows: calc(3); }");
+    const p = window.getComputedStyle(document.querySelector("p")!);
+    // `print-color-adjust`, `widows` and `orphans` inherit; `page` doesn't, and `size`
+    // computes to "".
+    expect(
+      [
+        "break-before",
+        "page-break-before",
+        "widows",
+        "orphans",
+        "print-color-adjust",
+        "page",
+        "size"
+      ].map((name) => p.getPropertyValue(name))
+    ).toEqual(["page", "always", "3", "5", "exact", "auto", ""]);
+    const names = Array.from({ length: p.length }, (_, i) => p.item(i));
+    expect(
+      ["break-before", "widows", "print-color-adjust", "page", "size"].map((name) =>
+        names.includes(name)
+      )
+    ).toEqual([true, true, true, false, false]);
+    const div = document.body.appendChild(document.createElement("div"));
+    div.style.cssText =
+      "break-after: always; break-after: column; widows: 0; size: 10px 10px; -webkit-print-color-adjust: exact";
+    expect(div.style.cssText).toBe(
+      "break-after: column; size: 10px 10px; print-color-adjust: exact;"
+    );
+    expect(div.style.getPropertyValue("page-break-after")).toBe("");
+    div.style.cssText = "break-inside: avoid-page";
+    expect([
+      div.style.getPropertyValue("page-break-inside"),
+      window.getComputedStyle(div).getPropertyValue("page-break-inside")
+    ]).toEqual(["", "avoid"]);
+    expect(
+      [
+        ["page-break-before", "always"],
+        ["page-break-before", "page"],
+        ["break-before", "always"],
+        ["break-before", "recto"],
+        ["widows", "1"],
+        ["orphans", "auto"],
+        ["size", "a4 landscape"],
+        ["color-adjust", "exact"]
+      ].map(([name, value]) => CSS.supports(name, value))
+    ).toEqual([true, false, false, true, true, false, true, false]);
+  });
+
   it("serialize transform matrices as Chromium", () => {
     const window = new Window(
       `<div></div><svg width=200 height=100 viewBox="0 0 50 50"><rect width=10 height=10 style="transform: translate(50%, 10%)"/>` +

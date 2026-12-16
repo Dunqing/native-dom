@@ -25,11 +25,27 @@ Limits of carrying:
 - `contain-intrinsic-*` carriers have the universal syntax, so getComputedStyle reports `1em` and `calc(3px)` as specified rather than in pixels. The logical `contain-intrinsic-block-size` and `-inline-size` don't map onto `width` and `height`.
 - `scrollbar-gutter`, `scroll-snap-type` and `scroll-snap-align` accept any value, since their multi-keyword forms have no `@property` syntax.
 
+### Paged-media properties
+
+Chromium 158 parses and serializes the paged-media properties without paginating. Real suites set them in print styles (Trilium sets `page-break-before: always`). The [vendored Stylo](../../vendor/stylo-0.25.0/properties/longhands.toml) enables Gecko's `break-before`, `break-after`, `break-inside`, `page`, `print-color-adjust` (with Chromium's alias `-webkit-print-color-adjust` in place of Gecko's `color-adjust`) and `size`, and the legacy shorthands `page-break-before`, `page-break-after` and `page-break-inside`. It adds Servo-only `widows` and `orphans`. Nothing lays them out. Stylo's own types already map the legacy shorthands and round integer `calc()`, which a custom-property carrier would have to reimplement.
+
+They match Chromium 158 in inline styles, rules, getComputedStyle and `CSS.supports()`:
+
+- `page-break-before: always` serializes as `break-before: page` in `cssText` and reads `always` through `pageBreakBefore`.
+- `break-before` and `break-after` take Chromium's keywords (`avoid-page`, `column`, `avoid-column`, `recto`, `verso`) and reject `always`, which Gecko takes. The keywords depend on the profile (`crate::is_chromium()` in `values/specified/box.rs`).
+- `size: A4 portrait` serializes as `a4`, and `size: 10px 10px` keeps both lengths. getComputedStyle reads `""` for `size` and lists neither `size` nor `page` (`serialize.rs`).
+- `widows` and `orphans` take integers of at least 1. `calc(0)` computes to `1`, and `calc(1 + 2)` serializes as `calc(3)`.
+- getComputedStyle reads `page-break-inside` as `avoid` for `break-inside: avoid-page`, while the declaration serializes as `""`.
+
+The properties live in the column style struct, not Gecko's box and page structs. ComputedValues keeps its 232 bytes, and elements that set none of them share the initial struct. The Firefox profile keeps `widows`, `orphans` and `size` in style rules, which Firefox drops.
+
+`-webkit-column-break-before`, `-webkit-column-break-after` and `-webkit-column-break-inside` stay unsupported.
+
 ### Unsupported
 
 Declarations of these properties are dropped: CSSOM does not keep them and getComputedStyle reads "". Each can be carried as above once a suite needs it.
 
-`accent-color`, `animation-range`, `break-after`, `break-before`, `break-inside`, `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`, `column-rule` and its longhands, `container`, `flood-color`, `flood-opacity`, `font-palette`, `image-orientation`, `lighting-color`, `marker`, `marker-start`, `marker-mid`, `marker-end`, `math-shift`, `offset` and its longhands, `page`, `page-break-after`, `page-break-before`, `page-break-inside`, `paint-order`, `print-color-adjust`, `scroll-timeline` and its longhands, `shape-image-threshold`, `shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`, `text-wrap` (the shorthand; `text-wrap-mode` is kept), `transform-box`, `vector-effect`, `view-timeline` and its longhands, `-webkit-font-smoothing`, `-webkit-line-clamp`, `-webkit-tap-highlight-color`, `-webkit-text-stroke`, `-webkit-text-stroke-color`.
+`accent-color`, `animation-range`, `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`, `column-rule` and its longhands, `container`, `flood-color`, `flood-opacity`, `font-palette`, `image-orientation`, `lighting-color`, `marker`, `marker-start`, `marker-mid`, `marker-end`, `math-shift`, `offset` and its longhands, `paint-order`, `scroll-timeline` and its longhands, `shape-image-threshold`, `shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`, `text-wrap` (the shorthand; `text-wrap-mode` is kept), `transform-box`, `vector-effect`, `view-timeline` and its longhands, `-webkit-font-smoothing`, `-webkit-line-clamp`, `-webkit-tap-highlight-color`, `-webkit-text-stroke`, `-webkit-text-stroke-color`.
 
 Values dropped with their declaration though the property is kept:
 

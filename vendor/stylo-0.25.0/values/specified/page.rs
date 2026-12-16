@@ -10,13 +10,36 @@ use crate::values::generics::size::Size2D;
 use crate::values::specified::length::NonNegativeLength;
 use crate::values::{CustomIdent, generics};
 use cssparser::{Parser, match_ignore_ascii_case};
-use style_traits::ParseError;
+use std::fmt::{self, Write};
+use style_traits::{CssWriter, ParseError, ToCss};
 
 pub use generics::page::PageOrientation;
 pub use generics::page::PageSizeOrientation;
 pub use generics::page::PaperSize;
 /// Specified value of the @page size descriptor
-pub type PageSize = generics::page::PageSize<Size2D<NonNegativeLength>>;
+pub type PageSize = generics::page::PageSize<PageDimensions>;
+
+/// native-dom: the `<length>{1,2}` of `size` and whether it was written with two
+/// lengths. Chromium 158 keeps `size: 10px 10px` as written in style rules, where
+/// `Size2D` folds it to `10px`; see docs/design/stylo-servo-gaps.md.
+#[derive(Clone, Debug, MallocSizeOf, PartialEq, SpecifiedValueInfo, ToShmem)]
+pub struct PageDimensions {
+    /// The width and height; one length gives both.
+    pub size: Size2D<NonNegativeLength>,
+    /// Whether the value had two lengths.
+    pub two: bool,
+}
+
+impl ToCss for PageDimensions {
+    fn to_css<W: Write>(&self, dest: &mut CssWriter<W>) -> fmt::Result {
+        if !self.two || !crate::is_chromium() {
+            return self.size.to_css(dest);
+        }
+        self.size.width.to_css(dest)?;
+        dest.write_char(' ')?;
+        self.size.height.to_css(dest)
+    }
+}
 
 impl Parse for PageSize {
     fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
@@ -35,10 +58,14 @@ impl Parse for PageSize {
             return Ok(PageSize::Orientation(orientation));
         }
         // Try to parse dimensions
-        if let Ok(size) =
-            input.try_parse(|i| Size2D::parse_with(context, i, NonNegativeLength::parse))
-        {
-            return Ok(PageSize::Size(size));
+        if let Ok(width) = input.try_parse(|i| NonNegativeLength::parse(context, i)) {
+            let height = input.try_parse(|i| NonNegativeLength::parse(context, i)).ok();
+            let two = height.is_some();
+            let height = height.unwrap_or_else(|| width.clone());
+            return Ok(PageSize::Size(PageDimensions {
+                size: Size2D::new(width, height),
+                two,
+            }));
         }
         // auto value
         input.expect_ident_matching("auto")?;

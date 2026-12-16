@@ -469,29 +469,41 @@ ignored_when_colors_disabled = true
 spec = "https://drafts.csswg.org/css-backgrounds/#box-shadow"
 affects = "overflow"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream), as Chromium keeps
+# paged-media properties; see docs/design/stylo-servo-gaps.md.
+# Moved to the column struct (Gecko: box or page) so ComputedValues doesn't grow a
+# page struct pointer (232 bytes, size_of_test) and the often-cloned box struct keeps its
+# size; elements that set no column or paged-media property share the initial struct.
 [break-after]
 type = "BreakBetween"
 initial = "computed::BreakBetween::Auto"
-struct = "box"
-engine = "gecko"
+struct = "column"
 spec = "https://drafts.csswg.org/css-break/#propdef-break-after"
 animation_type = "discrete"
 affects = "layout"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream), as Chromium keeps
+# paged-media properties; see docs/design/stylo-servo-gaps.md.
+# Moved to the column struct (Gecko: box or page) so ComputedValues doesn't grow a
+# page struct pointer (232 bytes, size_of_test) and the often-cloned box struct keeps its
+# size; elements that set no column or paged-media property share the initial struct.
 [break-before]
 type = "BreakBetween"
 initial = "computed::BreakBetween::Auto"
-struct = "box"
-engine = "gecko"
+struct = "column"
 spec = "https://drafts.csswg.org/css-break/#propdef-break-before"
 animation_type = "discrete"
 affects = "layout"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream), as Chromium keeps
+# paged-media properties; see docs/design/stylo-servo-gaps.md.
+# Moved to the column struct (Gecko: box or page) so ComputedValues doesn't grow a
+# page struct pointer (232 bytes, size_of_test) and the often-cloned box struct keeps its
+# size; elements that set no column or paged-media property share the initial struct.
 [break-inside]
 type = "BreakWithin"
 initial = "computed::BreakWithin::Auto"
-struct = "box"
-engine = "gecko"
+struct = "column"
 spec = "https://drafts.csswg.org/css-break/#propdef-break-inside"
 animation_type = "discrete"
 affects = "layout"
@@ -1571,6 +1583,28 @@ spec = "https://drafts.csswg.org/css-overflow-3/#propdef-overflow-inline"
 servo_restyle_damage = "rebuild_box"
 affects = "layout"
 
+# native-dom: Servo-only longhands (Gecko has neither), parsed as Chromium does; see
+# docs/design/stylo-servo-gaps.md.
+[orphans]
+type = "Integer"
+initial = "2"
+struct = "inherited_box"
+engine = "servo"
+parse_method = "parse_positive"
+spec = "https://drafts.csswg.org/css-break/#widows-orphans"
+animation_type = "discrete"
+affects = ""
+
+[widows]
+type = "Integer"
+initial = "2"
+struct = "inherited_box"
+engine = "servo"
+parse_method = "parse_positive"
+spec = "https://drafts.csswg.org/css-break/#widows-orphans"
+animation_type = "discrete"
+affects = ""
+
 [overflow-wrap]
 type = "OverflowWrap"
 initial = "computed::OverflowWrap::Normal"
@@ -1643,11 +1677,15 @@ spec = "https://wicg.github.io/overscroll-behavior/#overscroll-behavior-properti
 animation_type = "discrete"
 affects = "paint"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream), as Chromium keeps
+# paged-media properties; see docs/design/stylo-servo-gaps.md.
+# Moved to the column struct (Gecko: box or page) so ComputedValues doesn't grow a
+# page struct pointer (232 bytes, size_of_test) and the often-cloned box struct keeps its
+# size; elements that set no column or paged-media property share the initial struct.
 [page]
 type = "PageName"
 initial = "computed::PageName::auto()"
-struct = "page"
-engine = "gecko"
+struct = "column"
 spec = "https://drafts.csswg.org/css-page-3/#using-named-pages"
 animation_type = "discrete"
 affects = "layout"
@@ -1768,12 +1806,14 @@ animation_type = "discrete"
 spec = "https://drafts.csswg.org/css-anchor-position-1/#propdef-position-visibility"
 affects = "layout"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream), as Chromium keeps
+# paged-media properties; see docs/design/stylo-servo-gaps.md.
 [print-color-adjust]
 type = "PrintColorAdjust"
 initial = "computed::PrintColorAdjust::Economy"
 struct = "inherited_box"
-engine = "gecko"
-aliases = ["color-adjust"]
+# native-dom: Chromium aliases `-webkit-print-color-adjust`; it has no `color-adjust`.
+aliases = ["-webkit-print-color-adjust"]
 spec = "https://drafts.csswg.org/css-color-adjust/#print-color-adjust"
 animation_type = "discrete"
 affects = "paint"
@@ -1961,14 +2001,18 @@ engine = "gecko"
 spec = "https://drafts.csswg.org/css-shapes/#shape-outside-property"
 affects = "layout"
 
+# native-dom: enabled in the Servo build (Gecko-only upstream) and allowed in style
+# rules, as Chromium keeps `size` there (its computed value reads ""); in the column
+# struct like `page`. See docs/design/stylo-servo-gaps.md. Boxed because native-dom's
+# `PageDimensions` (specified/page.rs) outgrows a PropertyDeclaration's inline value.
 [size]
 type = "PageSize"
+boxed = true
 initial = "computed::PageSize::auto()"
-struct = "page"
-engine = "gecko"
+struct = "column"
 spec = "https://drafts.csswg.org/css-page-3/#page-size-prop"
 animation_type = "none"
-rule_types_allowed = ["page"]
+rule_types_allowed = ["style", "page"]
 affects = "layout"
 
 [stop-color]
