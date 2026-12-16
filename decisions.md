@@ -1045,3 +1045,7 @@ The monitor dashboard session (session_018ogydZJuf3yLkN118byiQF) asked, relayed 
 
 ## 2026-12-16 ~07:40 UTC: history.pushState/replaceState cross-origin
 t706 (162aa61) found that history.pushState/replaceState (packages/runtime/src/history.ts) accept cross-origin URLs, where Chromium throws SecurityError. The coordinator asked whether to queue a fix, noting tests that push cross-origin URLs would then fail as in Chromium. The user said, quoted: "Queue the fix". Added t716 (effort high, first in queue_order); t710 (batch review) now also depends on t716.
+
+## 2026-12-16 ~08:10 UTC: narrow t713 (node-environment files in realms)
+The user asked "i am thinking if we can make realmPool widely use?", then "is it worth?", then said "i found that most of frontend projects can't gain from this?". Reading: running node-environment files in realms helps monorepos with many node tests, not typical frontend projects; realmPool itself still gains on DOM files (median 1.47x vs each project's own pool, run 49610150164 at c379cb5). The coordinator proposed narrowing t713; the user said, quoted: "Narrow t713".
+Decision: no work on running node-environment files in realms (or other ways to avoid their per-file fork) unless a user with a large monorepo asks. t713 is retitled "nativeDom() docblock-only warning; small realm gaps": Part A is now Symbol.dispose/asyncDispose in the realm and realm Errors in process.emitWarning (fix if small, else a finding); Part B (docblock-only warning) is unchanged.
