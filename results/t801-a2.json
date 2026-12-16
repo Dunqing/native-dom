@@ -1,0 +1,27 @@
+{
+  "task": "t801",
+  "attempt": 2,
+  "status": "done",
+  "sha": "f505817",
+  "wip_branch": "wip/perf-2-t801",
+  "approval": "Option C, the user's word \"C\", relayed by the coordinator (session_018ogydb6FxaqLZ75v6xCToS).",
+  "change": "Removed the cold-worker trigger (a3a93b0) that installed the window's Request on the page's first AbortController read. Outside realm mode the page now keeps Node's Request, so undici loads on the first Request or fetch use. Its abort event fires during the source signal's abort, before the source's later listeners (undici's order, UNDICI-4). The window's Request is also no longer installed in a worker where an earlier file loaded undici. /code-review found that otherwise a file's Request and abort order would depend on which files ran before it. Realm mode still installs the window's Request during setup. Reason comments are at both sites in environment.ts. The decision and the accepted order difference are in performance.md, under \"Don't touch Node's lazy globals\".",
+  "tests": "index.test.ts: the cold-worker test checks that undici stays unloaded after new AbortController(), AbortSignal.any/timeout, instanceof AbortSignal and typeof fetch, and loads on the first fetch. It checks that Request is Node's and resolves relative URLs against the page, and asserts undici's order (['request', 'source: true']). A second test checks that a worker with undici already loaded keeps Node's Request with the same order, and that teardown restores the host. Window-Request ordering stays covered by the runtime tests and the realm fixtures. Passed on Node 22.23.5 and 24.22.3.",
+  "gate": "Full AGENTS.md gate plus release:packages:pack on 69f7888 and again on f505817 after the rebase. The rebase had no conflicts, but incoming commits touched environment.ts and native-core, so the full gate reran per df33a7f: all passed. compat:happy-dom:upstream passed on 69f7888. packages/vitest tests on Node 24.22.3: 185/185. Bench screen df33a7f vs 69f7888, --runs=3: no CHANGED row.",
+  "measurements": {
+    "setup": "Node 24.22.3, Linux 4 vCPU, release binding md5 ec0bf06d (same .node on both sides), monitor-native-dom 0540be6, happy-dom 20.9.0, isolated forks (one worker per file). Base df33a7f, head 9120ff5. Head differs from f505817 only in the reused-worker path, which isolated forks don't run.",
+    "undici_loads": "radix-ui, one run each, probe on process exit/SIGTERM: base 48 of 50 test workers loaded undici, head 0 of 50.",
+    "own_cost_native": "Two interleaved rounds, one profiled run each. radix-ui own cost 7.39/7.53 s -> 6.27/6.99 s (DOM CPU 4.95/4.82 -> 3.78/4.18 s, env 2.44/2.72 -> 2.49/2.81 s). tldraw-ui own cost 17.55/16.07 -> 15.66/14.70 s (DOM CPU 15.74/14.53 -> 13.82/13.26 s, env 1.81/1.54 -> 1.84/1.44 s). Mean change: radix-ui -0.83 s (-11%), tldraw-ui -1.63 s (-10%). t729 predicted -1.53 and -0.98 s.",
+    "happy_native_own_cost": "One happy-dom run on this machine: radix-ui 18.84 s, so 2.53x -> 2.84x; tldraw-ui 17.54 s, so 1.04x -> 1.16x. These happy-dom numbers are below t729's 20.98/24.21 s (env 14.17 vs 16.84 s, 6.68 vs 9.43 s), so the ratios aren't comparable with t729's 2.29x/1.37x.",
+    "wall_paired": "bench:real:paired, 5 rounds with an A/A control: radix-ui head/base -0.8% (A/A +2.7%), tldraw-ui +1.1% (A/A +3.2%), within noise. The saved CPU is spread over 4 workers.",
+    "pass_counts": "Unchanged in every run: radix-ui 1188 passed, the same 7 known failures; tldraw-ui 395 passed."
+  },
+  "rebase_check": "After the last rebase (onto b9f0098): full gate, because the incoming commits touched environment.ts and packages/native-core.",
+  "known_gaps": [
+    "Only radix-ui and tldraw-ui were checked locally. Other React/fetch suites (tanstack-react-query and others) weren't run; Compatibility on main covers them on its schedule.",
+    "Own cost rests on 2 profiled runs per side, with no own-cost A/A. Both rounds favor head.",
+    "In isolated forks, every new Request(url, { signal }) in a file now has undici's order, not only the first one as attempt 1's option B described."
+  ],
+  "upstream": "None new. UNDICI-4 is on the tracker. Once Node ships undici #6260, Node's own Request gets Chromium's order. No vitest-dev/vitest issues or PRs.",
+  "handoff": "Cleanup for the user: the wip/perf-2-t801 branch, and local worktrees /home/user/nd-base, /home/user/scr-base and /home/user/scr-head (container-local)."
+}
