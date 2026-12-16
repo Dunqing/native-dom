@@ -234,6 +234,8 @@ pub(crate) struct Shared {
     /// Whether any element ever received `HAS_SLOW_SELECTOR_NTH_OF` (never reset, as
     /// selector flags). Lets flushes skip `invalidate_nth_of_siblings` when unused.
     pub(crate) has_nth_of: Cell<bool>,
+    /// What the flushes since the last layout changed, for its box build.
+    pub(crate) layout_changes: std::cell::RefCell<super::LayoutChanges>,
 }
 
 /// A removed node's parent and siblings before the removal, which Gecko still has when

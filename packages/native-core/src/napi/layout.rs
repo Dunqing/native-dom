@@ -320,7 +320,7 @@ impl NativeDocument {
         Ok(())
     }
 
-    /// `[layouts, build ms, layout ms, boxes reused, boxes built]`.
+    /// `[layouts, build ms, layout ms, boxes reused, boxes in the trees, boxes moved]`.
     #[napi]
     pub fn layout_stats(&self) -> Vec<f64> {
         self.layout.as_ref().map_or_else(Vec::new, |e| {
@@ -330,6 +330,7 @@ impl NativeDocument {
                 e.stats.layout_ns as f64 / 1e6,
                 e.stats.reused_boxes as f64,
                 e.stats.built_boxes as f64,
+                e.stats.moved_boxes as f64,
             ]
         })
     }

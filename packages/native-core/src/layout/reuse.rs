@@ -1,27 +1,29 @@
 //! Incremental relayout: carrying Taffy's caches and layout results over from the previous
 //! box tree to the boxes of the new one whose subtrees are unchanged.
 //!
-//! The box tree is still rebuilt from the document on every layout, so box indices stay
-//! exactly those of a full rebuild. Each new box is matched to its predecessor: element
+//! The build ([`super::build`]) builds the boxes of changed elements and moves the
+//! others' boxes over from the previous tree, so box indices stay exactly those of a full
+//! build. Each new box is matched to its predecessor: a moved box to itself, built element
 //! boxes and inline boxes by their node, anonymous boxes by their position among their
 //! parent's anonymous children. A box is *clean* when everything the build read for it is
 //! unchanged (the same computed style, by pointer, and the same replaced content, column
-//! span, control text and inline content), it has the same parent, and all its children
-//! are clean. A clean box's subtree lays out exactly as before for the same inputs, so it
+//! span, control text and inline content; a moved box by construction), it has the same
+//! parent, and all its children are clean. A clean box's subtree lays out exactly as before for the same inputs, so it
 //! keeps its Taffy cache and the layout of its subtree from the previous pass; Taffy then
 //! only lays out again the boxes on the paths from changed boxes to the root, and the clean
 //! subtrees whose inputs changed. Debug builds and `NATIVE_DOM_LAYOUT_VERIFY` compare every
 //! incremental layout against a full one ([`LayoutEngine::verify_full`]).
 //!
-//! Two kinds of state cross a clean subtree's boundary inside Taffy, and boxes they touch
-//! are never clean:
-//! - An out-of-flow box whose containing block is outside the subtree: Taffy's cached
-//!   output of the subtree root carries the box's index as an out-of-flow candidate. When
-//!   the box's index changed, every box between it and its containing block is excluded.
-//! - Floats: a block box that lays out in its parent's block formatting context sees the
-//!   floats placed before it in that context, which Taffy's cache does not key on. When the
-//!   context has floats, in the old tree or the new one, its participating boxes are
-//!   excluded (the context's root can still be clean as a whole).
+//! Box indices in carried state follow the boxes: a box's hoisted boxes and containing
+//! block, and the out-of-flow candidates in its cached outputs (Taffy's cached output of
+//! a subtree root carries the indices of out-of-flow boxes whose containing block is
+//! outside the subtree). Those are renumbered for the new tree.
+//!
+//! Floats cross a clean subtree's boundary inside Taffy, and boxes they touch are never
+//! clean: a block box that lays out in its parent's block formatting context sees the
+//! floats placed before it in that context, which Taffy's cache does not key on. When the
+//! context has floats, in the old tree or the new one, its participating boxes are
+//! excluded (the context's root can still be clean as a whole).
 
 use style::servo_arc::Arc;
 use style::values::specified::box_::DisplayInside;
@@ -39,50 +41,105 @@ pub(super) struct Reuse {
     pub clean: Vec<bool>,
 }
 
-/// Moves the caches and layout results of `old`'s boxes to the clean boxes of `new`.
-pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32]) -> Reuse {
+/// The boxes the build moved from the previous tree ([`super::build::build`]).
+#[derive(Default)]
+pub(super) struct Moved {
+    /// Per new box, the index of the old box it is, or `NONE` for a built box. Empty when
+    /// nothing moved.
+    pub from: Vec<u32>,
+    /// The first box of each moved run, with the parent its old box had.
+    pub roots: Vec<(u32, u32)>,
+    /// Moved boxes whose containing block was outside their run, with its old index: the
+    /// build leaves those `NONE`.
+    pub containing_blocks: Vec<(u32, u32)>,
+    pub count: usize,
+}
+
+impl Moved {
+    fn from(&self, i: usize) -> u32 {
+        self.from.get(i).copied().unwrap_or(NONE)
+    }
+}
+
+/// Moves the caches and layout results of `old`'s boxes to the clean boxes of `new`, and
+/// clears those of moved boxes that are not clean. `old_hazard` and `new_hazard` are the
+/// trees' [`float_hazard`]s.
+pub(super) fn carry_over(
+    new: &mut [LBox],
+    old: &mut [Option<LBox>],
+    old_node_box: &[u32],
+    moved: &Moved,
+    old_hazard: &[bool],
+    new_hazard: &[bool],
+) -> Reuse {
     if new.is_empty() || old.is_empty() {
         return Reuse::default();
     }
-    let matched = match_boxes(new, old, old_node_box);
-    let old_blocked = blocked(old, new);
-    let new_hazard = float_hazard(new);
-    let old_hazard = float_hazard(old);
+    let matched = match_boxes(new, old, old_node_box, moved);
+    // Per moved box, the parent its run's first box had, or `NOT_ROOT`.
+    const NOT_ROOT: u32 = NONE - 1;
+    let mut old_parent_of_root = vec![];
+    if !moved.roots.is_empty() {
+        old_parent_of_root = vec![NOT_ROOT; new.len()];
+        for &(root, parent) in &moved.roots {
+            old_parent_of_root[root as usize] = parent;
+        }
+    }
     let mut clean = vec![false; new.len()];
     for i in (0..new.len()).rev() {
         let m = matched[i];
-        if m == NONE {
+        if m == NONE || new_hazard[i] || old_hazard[m as usize] {
             continue;
         }
-        let (b, o) = (&new[i], &old[m as usize]);
-        let same_parent = if b.parent == NONE {
-            o.parent == NONE
+        let b = &new[i];
+        let is_moved = moved.from(i) != NONE;
+        // A moved box keeps its parent's old index, but the root of a moved run has a
+        // parent that was built.
+        let old_parent = if !is_moved {
+            match &old[m as usize] {
+                Some(o) => o.parent,
+                None => continue,
+            }
+        } else if old_parent_of_root.get(i).is_some_and(|&p| p != NOT_ROOT) {
+            old_parent_of_root[i]
         } else {
-            o.parent != NONE && matched[b.parent as usize] == o.parent
+            // Inside a moved run: its parent moved with it.
+            matched[b.parent as usize]
         };
-        if !same_parent
-            || old_blocked[m as usize]
-            || new_hazard[i]
-            || old_hazard[m as usize]
-            || !same_inputs(new, old, i, m as usize)
-            || b.children.len() != o.children.len()
-        {
+        let same_parent = if b.parent == NONE {
+            old_parent == NONE
+        } else {
+            old_parent != NONE && matched[b.parent as usize] == old_parent
+        };
+        if !same_parent {
             continue;
         }
-        let children_clean = b
-            .children
-            .iter()
-            .zip(&o.children)
-            .all(|(&c, &oc)| clean[c as usize] && matched[c as usize] == oc);
-        if !children_clean {
-            continue;
+        if !is_moved {
+            let o = old[m as usize].as_ref().expect("matched");
+            if !same_inputs(new, old, i, m as usize) || b.children.len() != o.children.len() {
+                continue;
+            }
+            let children_clean = b
+                .children
+                .iter()
+                .zip(&o.children)
+                .all(|(&c, &oc)| clean[c as usize] && matched[c as usize] == oc);
+            let inline_clean = match (&b.inline, &o.inline) {
+                (None, None) => true,
+                (Some(a), Some(z)) => same_atoms(a, z, &matched, &clean),
+                _ => false,
+            };
+            clean[i] = children_clean && inline_clean;
+        } else {
+            // The same box: its inputs and children are those it had.
+            let targets_clean = b.inline.as_ref().is_none_or(|content| {
+                content
+                    .atoms
+                    .iter()
+                    .all(|a| a.target == NONE || clean[a.target as usize])
+            });
+            clean[i] = targets_clean && b.children.iter().all(|&c| clean[c as usize]);
         }
-        let inline_clean = match (&b.inline, &o.inline) {
-            (None, None) => true,
-            (Some(a), Some(z)) => same_atoms(a, z, &matched, &clean),
-            _ => false,
-        };
-        clean[i] = inline_clean;
     }
     // Old index to new index, for the clean boxes.
     let mut to_new = vec![NONE; old.len()];
@@ -91,26 +148,46 @@ pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32
             to_new[matched[i] as usize] = i as u32;
         }
     }
+    let renumber = |i: u32| {
+        let n = to_new[i as usize];
+        debug_assert!(
+            n != NONE,
+            "an out-of-flow candidate outside a clean subtree"
+        );
+        n
+    };
     let mut clean_boxes = 0;
     for (i, b) in new.iter_mut().enumerate() {
+        if moved.from(i) != NONE {
+            if clean[i] {
+                clean_boxes += 1;
+            } else {
+                // Lay it out as a built box would be.
+                b.cache.clear();
+                b.layout = taffy::Layout::new();
+                b.fragments.clear();
+                if let Some(rare) = b.rare.as_mut() {
+                    rare.hoisted.clear();
+                    rare.detailed = taffy::DetailedLayoutInfo::None;
+                }
+                b.containing_block = NONE;
+            }
+            continue;
+        }
         if !clean[i] {
             continue;
         }
         clean_boxes += 1;
-        let o = &mut old[matched[i] as usize];
+        let o = old[matched[i] as usize].as_mut().expect("matched");
         b.cache = std::mem::take(&mut o.cache);
+        b.cache.renumber_candidates(renumber);
         b.layout = o.layout;
         b.fragments = std::mem::take(&mut o.fragments);
         if let Some(old_rare) = o.rare.as_mut() {
             let detailed =
                 std::mem::replace(&mut old_rare.detailed, taffy::DetailedLayoutInfo::None);
             // The boxes a clean box hoisted are in its subtree, so they are clean too.
-            let hoisted: Vec<u32> = old_rare
-                .hoisted
-                .iter()
-                .map(|&h| to_new[h as usize])
-                .collect();
-            debug_assert!(!hoisted.contains(&NONE));
+            let hoisted: Vec<u32> = old_rare.hoisted.iter().map(|&h| renumber(h)).collect();
             if !hoisted.is_empty() || !matches!(detailed, taffy::DetailedLayoutInfo::None) {
                 let rare = b.rare_mut();
                 rare.detailed = detailed;
@@ -124,6 +201,11 @@ pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32
             to_new[o.containing_block as usize]
         };
     }
+    for &(i, containing_block) in &moved.containing_blocks {
+        if clean[i as usize] {
+            new[i as usize].containing_block = to_new[containing_block as usize];
+        }
+    }
     Reuse {
         root_clean: clean[0],
         clean_boxes,
@@ -132,29 +214,48 @@ pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32
 }
 
 /// The old box each new box continues, or `NONE`.
-fn match_boxes(new: &[LBox], old: &[LBox], old_node_box: &[u32]) -> Vec<u32> {
-    let mut matched = vec![NONE; new.len()];
+fn match_boxes(
+    new: &[LBox],
+    old: &[Option<LBox>],
+    old_node_box: &[u32],
+    moved: &Moved,
+) -> Vec<u32> {
+    let mut matched = if moved.from.is_empty() {
+        vec![NONE; new.len()]
+    } else {
+        moved.from.clone()
+    };
     for (i, b) in new.iter().enumerate() {
+        if matched[i] != NONE {
+            continue;
+        }
         let Some(node) = b.node else { continue };
         let Some(&m) = old_node_box.get(node.index()) else {
             continue;
         };
-        if m != NONE && old[m as usize].node == Some(node) && old[m as usize].kind == b.kind {
+        let same = m != NONE
+            && old[m as usize]
+                .as_ref()
+                .is_some_and(|o| o.node == Some(node) && o.kind == b.kind);
+        if same {
             matched[i] = m;
         }
     }
-    // Anonymous boxes, by their order among their parent's anonymous children. Parents come
-    // before their children in the box list.
+    // Anonymous boxes of built boxes, by their order among their parent's anonymous
+    // children (a moved box's are moved with it). Parents come before their children in
+    // the box list.
     for i in 0..new.len() {
         let m = matched[i];
-        if m == NONE {
+        if m == NONE || moved.from(i) != NONE {
             continue;
         }
-        let mut old_anonymous = old[m as usize]
-            .children
-            .iter()
-            .copied()
-            .filter(|&c| old[c as usize].kind == Kind::Anonymous);
+        let Some(o) = &old[m as usize] else { continue };
+        let is_anonymous = |c: &u32| {
+            old[*c as usize]
+                .as_ref()
+                .is_some_and(|b| b.kind == Kind::Anonymous)
+        };
+        let mut old_anonymous = o.children.iter().copied().filter(is_anonymous);
         for &c in &new[i].children {
             if new[c as usize].kind == Kind::Anonymous {
                 if let Some(oc) = old_anonymous.next() {
@@ -168,12 +269,15 @@ fn match_boxes(new: &[LBox], old: &[LBox], old_node_box: &[u32]) -> Vec<u32> {
 
 /// Whether everything the build read for new box `i` equals what it read for old box `m`,
 /// apart from the children.
-fn same_inputs(new: &[LBox], old: &[LBox], i: usize, m: usize) -> bool {
-    let (b, o) = (&new[i], &old[m]);
+fn same_inputs(new: &[LBox], old: &[Option<LBox>], i: usize, m: usize) -> bool {
+    let (b, o) = (&new[i], old[m].as_ref().expect("matched"));
     let same_style = if b.kind == Kind::Anonymous {
         // An anonymous box's style is its parent's anonymous box style, built anew each
         // time; the parents match (checked by the caller), so compare theirs.
-        Arc::ptr_eq(&new[b.parent as usize].style, &old[o.parent as usize].style)
+        match &old[o.parent as usize] {
+            Some(parent) => Arc::ptr_eq(&new[b.parent as usize].style, &parent.style),
+            None => false,
+        }
     } else {
         Arc::ptr_eq(&b.style, &o.style)
     };
@@ -201,33 +305,66 @@ fn same_atoms(a: &InlineContent, z: &InlineContent, matched: &[u32], clean: &[bo
         })
 }
 
-/// The boxes of the old tree that an out-of-flow candidate whose index changed passes
-/// through on its way to its containing block: from its parent up to, but not including,
-/// the containing block.
-fn blocked(boxes: &[LBox], new: &[LBox]) -> Vec<bool> {
-    let mut blocked = vec![false; boxes.len()];
-    for (i, b) in boxes.iter().enumerate() {
-        if !b.out_of_flow {
-            continue;
+/// The first field in which box `i` of an incremental build differs from box `i` of a full
+/// one, for [`super::LayoutEngine::verify_full`].
+pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'static str> {
+    let (x, y) = (&a[i], &b[i]);
+    let same_style = match x.kind {
+        // Built anew each time (an anonymous box's, a list box label's): compare the
+        // parents' styles.
+        Kind::Anonymous => {
+            x.parent != NONE
+                && Arc::ptr_eq(&a[x.parent as usize].style, &b[y.parent as usize].style)
         }
-        let same_index = new
-            .get(i)
-            .is_some_and(|n| n.node.is_some() && n.node == b.node && n.kind == b.kind);
-        if same_index {
-            continue;
+        _ => Arc::ptr_eq(&x.style, &y.style),
+    };
+    let same_atoms = match (&x.inline, &y.inline) {
+        (None, None) => true,
+        (Some(p), Some(q)) => {
+            p.atoms.len() == q.atoms.len()
+                && p.atoms.iter().zip(&q.atoms).all(|(s, t)| {
+                    s.kind == t.kind
+                        && s.width.to_bits() == t.width.to_bits()
+                        && s.break_after == t.break_after
+                        && s.joins == t.joins
+                        && s.target == t.target
+                })
         }
-        let mut a = b.parent;
-        while a != NONE && a != b.containing_block {
-            blocked[a as usize] = true;
-            a = boxes[a as usize].parent;
-        }
-    }
-    blocked
+        _ => false,
+    };
+    let rare = |b: &LBox| {
+        (
+            b.replaced(),
+            b.col_span(),
+            b.control_text().map(str::to_owned),
+            b.control_placeholder().map(str::to_owned),
+            b.rare.as_ref().is_some_and(|r| r.layout_style.is_some()),
+        )
+    };
+    [
+        ("node", x.node == y.node),
+        ("kind", x.kind == y.kind),
+        ("parent", x.parent == y.parent),
+        ("children", x.children == y.children),
+        ("principal flag", x.principal == y.principal),
+        ("style", same_style),
+        ("flags", x.flags == y.flags),
+        ("out-of-flow flag", x.out_of_flow == y.out_of_flow),
+        ("inline content", same_atoms),
+        ("inline root", x.inline_root == y.inline_root),
+        ("rare fields", rare(x) == rare(y)),
+        ("line if empty", x.line_if_empty == y.line_if_empty),
+        ("fieldset", x.fieldset == y.fieldset),
+        ("rendered legend", x.rendered_legend == y.rendered_legend),
+    ]
+    .into_iter()
+    .find(|(_, same)| !same)
+    .map(|(field, _)| field)
 }
 
 /// The boxes that lay out in a block formatting context shared with their parent whose
 /// context has floats. Parents come before their children in the box list.
-fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
+pub(super) fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
     // Whether a box lays out in its parent's context (conservatively: any in-flow child of
     // a box Taffy's block algorithm lays out, which includes table cells and boxes that
     // establish a context of their own), and the root of the context each box's children

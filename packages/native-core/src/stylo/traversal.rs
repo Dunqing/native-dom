@@ -20,6 +20,10 @@ pub(super) struct RecalcStyle<'a> {
     pub(super) stamp: u32,
     pub(super) starting_style: bool,
     pub(super) has_provisional_styles: bool,
+    /// Whether to record the elements whose primary style changes for layout
+    /// (`Shared::layout_changes`): not when verification restyles from scratch, as it
+    /// puts the incremental styles back afterwards.
+    pub(super) notes_layout: bool,
 }
 
 impl RecalcStyle<'_> {
@@ -143,6 +147,8 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
         if let Some(el) = node.as_element() {
             el.sty().traversed.store(self.stamp, Ordering::Relaxed);
             let mut data = unsafe { el.ensure_data() };
+            // Kept alive, so a new style can't take its address and compare equal.
+            let before = data.styles.get_primary().cloned();
             if data.has_styles()
                 && matches!(
                     data.restyle_kind(context.shared),
@@ -171,6 +177,15 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
             }
             if entering && self.starting_style {
                 Self::start_transitions(context, el, &mut data);
+            }
+            // Layout builds again the boxes of elements whose style changed, by pointer,
+            // as its reuse compares them (`layout/reuse.rs`).
+            let same = match (data.styles.get_primary(), &before) {
+                (Some(after), Some(before)) => Arc::ptr_eq(after, before),
+                (after, before) => after.is_none() && before.is_none(),
+            };
+            if self.notes_layout && !same {
+                el.shared().layout_changes.borrow_mut().note(el.0.id);
             }
             unsafe { el.unset_dirty_descendants() };
         }

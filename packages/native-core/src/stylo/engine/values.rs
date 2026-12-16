@@ -336,6 +336,23 @@ impl StyleEngine {
         }
     }
 
+    /// Moves the changes the flushes recorded since the last call into `into`, emptied
+    /// first, for layout's box build.
+    pub fn take_layout_changes(&self, into: &mut crate::stylo::LayoutChanges) {
+        into.clear();
+        std::mem::swap(into, &mut *self.shared.layout_changes.borrow_mut());
+    }
+
+    /// The parent of `id` in the flat tree as of the last flush, which layout's boxes
+    /// follow: a slotted node's slot, the host for a shadow root and its children, else
+    /// the parent.
+    pub fn flat_tree_parent(&self, store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+        if let Some(host) = store.shadow_host_of(id) {
+            return Some(host);
+        }
+        self.flat_parent(store, id)
+    }
+
     /// The style of an anonymous block box whose parent box has `parent`'s style.
     pub fn anonymous_box_style(&self, parent: &ComputedValues) -> Arc<ComputedValues> {
         let guard = self.shared.lock.read();

@@ -8,19 +8,37 @@ use stylo_taffy::StyleFlags;
 
 use super::inline::{Atom, ContentBuilder, TextSource};
 use super::replaced;
+use super::reuse::Moved;
 use super::{Kind, LBox, LayoutEngine, NONE};
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
 
-pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &StyleEngine) {
+/// The previous box tree, which the build moves runs of boxes from.
+pub(super) struct OldTree<'a> {
+    /// Its boxes; a moved one leaves `None`.
+    pub boxes: &'a mut Vec<Option<LBox>>,
+    /// Box index by node slot.
+    pub node_box: &'a [u32],
+    /// Per box, one past the last box of its subtree.
+    pub run_ends: &'a [u32],
+}
+
+/// Builds the box tree. With `old`, an element that [`LayoutEngine::has_changed`] doesn't
+/// name gets its old run of boxes, moved over and renumbered, instead of new ones.
+pub(super) fn build(
+    engine: &mut LayoutEngine,
+    store: &DocumentStore,
+    styles: &StyleEngine,
+    old: Option<OldTree<'_>>,
+) -> Moved {
     engine.boxes.clear();
     engine.node_box.clear();
     let root = store.document_element();
     let Some(style) = styles.computed_values(store, root) else {
-        return;
+        return Moved::default();
     };
     if style.clone_display().is_none() {
-        return;
+        return Moved::default();
     }
     let mut builder = Builder {
         store,
@@ -28,8 +46,11 @@ pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &S
         engine,
         scratch: Default::default(),
         query: false,
+        old,
+        moved: Moved::default(),
     };
     builder.element_box(root, style, NONE);
+    builder.moved
 }
 
 /// The atoms of inline formatting context root `root` as [`build`] made them, rebuilt with
@@ -54,6 +75,8 @@ pub(super) fn inline_sources(
         engine,
         scratch: Default::default(),
         query: true,
+        old: None,
+        moved: Moved::default(),
     };
     let children = builder.run_of(root)?;
     let mut content = ContentBuilder::recording();
@@ -88,6 +111,9 @@ struct Builder<'a> {
     /// Whether this rebuilds one inline formatting context's atoms for a query
     /// ([`inline_sources`]): boxes are looked up, not created.
     query: bool,
+    /// The previous tree, which [`Builder::move_boxes`] takes boxes from.
+    old: Option<OldTree<'a>>,
+    moved: Moved,
 }
 
 impl Builder<'_> {
@@ -101,7 +127,109 @@ impl Builder<'_> {
             self.engine.node_box[slot] = index;
         }
         self.engine.boxes.push(b);
+        if self.old.is_some() {
+            self.moved.from.push(NONE);
+        }
         index
+    }
+
+    /// Moves element `id`'s run of boxes from the previous tree, when nothing in its flat
+    /// subtree changed since then, to the end of the new tree under `parent`, renumbering
+    /// the box indices it holds. Returns the run's first box.
+    ///
+    /// Why: building a box costs style and flat-tree lookups, allocations and text
+    /// measurement, while moving it costs a copy and a few additions. After one width
+    /// change among 2,000 `<div><span>` items the build fell from 1.52 to 0.54 ms, and
+    /// among 10,000 from 7.02 to 2.02 ms (t741's breakdown bench, release bindings,
+    /// f2c36ff against 455d742; `docs/design/incremental-layout.md`).
+    fn move_boxes(&mut self, id: NodeId, style: &Arc<ComputedValues>, parent: u32) -> Option<u32> {
+        let OldTree {
+            boxes: old,
+            node_box: old_node_box,
+            run_ends,
+        } = self.old.as_ref()?;
+        if self.engine.has_changed(id) {
+            return None;
+        }
+        let o = *old_node_box.get(id.index())?;
+        let b = old.get(o as usize)?.as_ref()?;
+        // A list box's option rows are elements' boxes too, but not principal ones. The
+        // style check is redundant with the change record but cheap.
+        if b.node != Some(id) || !b.principal || !Arc::ptr_eq(&b.style, style) {
+            return None;
+        }
+        let (start_old, end_old) = (o, run_ends[o as usize]);
+        let old_parent = b.parent;
+        let run = start_old as usize..end_old as usize;
+        if old[run.clone()].iter().any(Option::is_none) {
+            // Taken by another run: the change record missed a change.
+            debug_assert!(false, "box run {run:?} of {id:?} was already moved");
+            return None;
+        }
+        let start = self.engine.boxes.len() as u32;
+        // Indices in the run shift by `delta`, modulo 2^32.
+        let delta = start.wrapping_sub(start_old);
+        let shift = |i: u32| i.wrapping_add(delta);
+        let old = &mut self.old.as_mut().expect("moving").boxes;
+        self.engine
+            .boxes
+            .extend(old[run].iter_mut().map(|b| b.take().expect("checked")));
+        let moved = &mut self.moved;
+        moved.from.extend(start_old..end_old);
+        let node_box = &mut self.engine.node_box;
+        for (i, m) in self.engine.boxes[start as usize..].iter_mut().enumerate() {
+            let index = start + i as u32;
+            if let Some(node) = m.node {
+                let slot = node.index();
+                if node_box.len() <= slot {
+                    node_box.resize(slot + 1, NONE);
+                }
+                node_box[slot] = index;
+            }
+            if delta != 0 {
+                m.parent = shift(m.parent);
+                for c in &mut m.children {
+                    *c = shift(*c);
+                }
+                if let Some(content) = m.inline.as_mut() {
+                    for atom in &mut content.atoms {
+                        if atom.target != NONE {
+                            atom.target = shift(atom.target);
+                        }
+                    }
+                }
+                if m.inline_root != NONE {
+                    m.inline_root = shift(m.inline_root);
+                }
+                if let Some(rare) = m.rare.as_mut() {
+                    // A box hoists out-of-flow boxes of its own subtree.
+                    for h in &mut rare.hoisted {
+                        debug_assert!((start_old..end_old).contains(h));
+                        *h = shift(*h);
+                    }
+                }
+                // Candidates bubble up from the box's subtree.
+                m.cache.renumber_candidates(shift);
+            }
+            if m.containing_block != NONE {
+                if (start_old..end_old).contains(&m.containing_block) {
+                    m.containing_block = shift(m.containing_block);
+                } else {
+                    // `reuse::carry_over` renumbers it if that box is clean.
+                    moved.containing_blocks.push((index, m.containing_block));
+                    m.containing_block = NONE;
+                }
+            }
+            // Placing sets it again.
+            m.fixed = false;
+        }
+        let root = &mut self.engine.boxes[start as usize];
+        root.parent = parent;
+        // The parent's build marks its rendered legend again.
+        root.rendered_legend = false;
+        self.moved.roots.push((start, old_parent));
+        self.moved.count += (end_old - start_old) as usize;
+        Some(start)
     }
 
     fn local_name(&self, id: NodeId) -> Option<(&str, ElementNamespace)> {
@@ -231,7 +359,17 @@ impl Builder<'_> {
         false
     }
 
+    /// Element `id`'s principal box and the boxes of its subtree, moved or built.
     fn element_box(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
+        if let Some(index) = self.move_boxes(id, &style, parent) {
+            return index;
+        }
+        let index = self.build_element_box(id, style, parent);
+        self.engine.boxes[index as usize].principal = true;
+        index
+    }
+
+    fn build_element_box(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
         let replaced = self.replaced_kind(id, &style);
         let is_button = self.store.is_html_element_named(id, "button");
         let inside = style.clone_display().inside();
