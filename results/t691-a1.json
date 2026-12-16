@@ -1,0 +1,13 @@
+{
+ "task": "t691",
+ "status": "landed",
+ "sha": "449250e9",
+ "wip_branch": "wip/perf-2-t691",
+ "gate": "docs gate: pnpm -w fmt, pnpm -w docs:links (594 links, none broken); vp fmt --check and vp lint on scripts/compare-runs.mjs; script tested on fake JSON reports (FAIL/SKIP/MISSING/UNHANDLED, --partial, missing JSON, usage)",
+ "summary": "docs/agents.md 3,534 -> 1,773 words (about 1,390 outside code): six-step flow at the top, pool comparison opt-in (1 warm + 1-2 timed pairs, 7% noise caveat from diagnostics.md, no PID log), fix rounds rerun only failing files with one final full run, compare_runs moved to scripts/compare-runs.mjs (run + compare --partial; groups SUITE errors and collapses files that ran no tests), 34-row table moved to migration.md#classify-a-failure, migration.md five steps replaced by a link to the flow, REALM_LEAK/LEFTOVER line, llms.txt updated. Inbound anchors kept (compare-vitest-worker-pools, classify-each-failure, record-the-baseline). Validation on react-hook-form 6d23cafa web project (jsdom-fixed -> @native-dom/jest-environment, packages built from main 6ad46fe3): 3 full runs (baseline 11.6 s, after 13.4 s, final 11.9 s) + 1 partial rerun of 5 files (3.7 s) = 40.6 s of test time, against about 11 full runs in the old flow (baseline, after, a full rerun per fix round, 2 pool warm-ups, 3+ timed pairs). 7 new failures: 6 fixed as Chromium behavior (fireEvent.submit at a button; 250 ms fade-in needing waitFor), 1 timing-flaky (useFieldArray 'not corrupt parent state...', passed 1 of 3 alone), all matching monitor's known-failures classification.",
+ "gotchas": [
+  "Published 0.0.11 linux-x64-gnu binding needs GLIBC_2.43 and fails to load on Ubuntu 24.04 (glibc 2.39) with 'Cannot find native binding'; the user said this requirement goes away in the next version. Validation used packages built from main.",
+  "In a repo pinned to another pnpm major, use corepack pnpm for add/exec; global pnpm refuses the store.",
+  "The first compare-runs draft printed one MISSING line per test when whole files failed to load (~2,150 lines on react-hook-form); now grouped (15 lines)."
+ ]
+}
