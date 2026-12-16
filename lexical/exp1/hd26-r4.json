@@ -1,0 +1,131 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19130200,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "afbaf17c814e50ddf565d4034fa8f8a8bd66b7ea",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "lexical": {
+      "dir": "lexical",
+      "commit": "b753a6ad65674e06784459fb7e63bdd2b1850788",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "lexical": {
+      "excludedFiles": 1,
+      "nativeDom": 237,
+      "byDom": {
+        "happy-dom": 272
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "lexical",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 87334.92734600001,
+      "peakPssMB": 3218.5,
+      "peakProcessPssMB": 3075.9,
+      "anonHugePagesAtPeakPssMB": 220,
+      "pssSamples": 175,
+      "tests": {
+        "passed": 11246,
+        "failed": 0,
+        "skipped": 572,
+        "todo": 0,
+        "total": 11833
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 86110,
+      "transformMs": 32208.862046000864,
+      "setupMs": 4693.454970000246,
+      "importMs": 44221.27331499886,
+      "testsMs": 153434.83784799997,
+      "environmentMs": 5152.237940999905,
+      "outputTail": "stderr | packages/lexical-table/src/__tests__/unit/TableRowSpanPastLastRow.test.ts > the rectangle of a table selection near a row span past the last row > a selection of an overlong cell on the last row holds only that cell\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/ContextMenuPlugin.test.tsx\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\n(node:23723) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\nstderr | packages/lexical-html/src/__tests__/unit/BlockIdDocs.test.ts > Block IDs documentation examples > Which blocks get ids\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > builds when an earlier extension sets a state holding a table during register\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > observes the table once a root element renders it\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > observes the new table DOM when the root element is replaced\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/PlaygroundNodeImporters.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\nDOMException [AbortError]: The operation was aborted.\n    at Fetch.onAsyncTaskManagerAbort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)\n    at Object.<anonymous> (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)\n    at AsyncTaskManager.abortAll (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)\n    at AsyncTaskManager.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:52:21)\n    at DetachedBrowserFrame.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:112:58)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:117:39\n    at Array.map (<anonymous>)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:117:18\n    at new Promise (<anonymous>)\n    at DetachedBrowserFrame.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:114:16)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:20)\n    at emitErrorEvent (node:internal/http/client:115:11)\n    at TLSSocket.socketErrorListener (node:internal/http/client:794:5)\n    at TLSSocket.emit (node:events:514:20)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at processTicksAndRejections (node:internal/process/task_queues:90:21)\n(node:23723) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:23723) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\nstderr | packages/lexical-playground/__tests__/unit/EquationNodeAria.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a cell that spans columns\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a cell that spans rows\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a ragged table\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has no nested text when the selection leaves the nested cell out\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/EquationNodeHTML.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\n(node:23723) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\nstderr | packages/lexical-table/src/__tests__/unit/TableRowPadLater.test.ts > rows that lost cells are padded to a width another row reaches later in the update (append)\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableRowPadLater.test.ts > rows that lost cells are padded to a width another row reaches later in the update (span)\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\n(node:23723) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "lexical\u0000happy-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 87334.92734600001,
+        "p95": 87334.92734600001,
+        "min": 87334.92734600001,
+        "max": 87334.92734600001
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 3218.5,
+        "p95": 3218.5,
+        "min": 3218.5,
+        "max": 3218.5
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 3075.9,
+        "p95": 3075.9,
+        "min": 3075.9,
+        "max": 3075.9
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 86110,
+        "p95": 86110,
+        "min": 86110,
+        "max": 86110
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 5152.237940999905,
+        "p95": 5152.237940999905,
+        "min": 5152.237940999905,
+        "max": 5152.237940999905
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 32208.862046000864,
+        "p95": 32208.862046000864,
+        "min": 32208.862046000864,
+        "max": 32208.862046000864
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 4693.454970000246,
+        "p95": 4693.454970000246,
+        "min": 4693.454970000246,
+        "max": 4693.454970000246
+      },
+      "importMs": {
+        "count": 1,
+        "median": 44221.27331499886,
+        "p95": 44221.27331499886,
+        "min": 44221.27331499886,
+        "max": 44221.27331499886
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 153434.83784799997,
+        "p95": 153434.83784799997,
+        "min": 153434.83784799997,
+        "max": 153434.83784799997
+      }
+    }
+  }
+}

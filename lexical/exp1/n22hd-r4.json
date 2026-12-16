@@ -1,0 +1,131 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19130200,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "afbaf17c814e50ddf565d4034fa8f8a8bd66b7ea",
+    "dirty": false,
+    "source": "/tmp/nd-packed"
+  },
+  "checkouts": {
+    "lexical": {
+      "dir": "lexical",
+      "commit": "b753a6ad65674e06784459fb7e63bdd2b1850788",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "lexical": {
+      "excludedFiles": 1,
+      "nativeDom": 237,
+      "byDom": {
+        "happy-dom": 272
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "lexical",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 143979.06559299998,
+      "peakPssMB": 2356.1,
+      "peakProcessPssMB": 1384.8,
+      "anonHugePagesAtPeakPssMB": 214,
+      "pssSamples": 287,
+      "tests": {
+        "passed": 11246,
+        "failed": 0,
+        "skipped": 572,
+        "todo": 0,
+        "total": 11833
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 142730,
+      "transformMs": 18453.242001,
+      "setupMs": 7782.524155000007,
+      "importMs": 116776.86478800004,
+      "testsMs": 153527.671792,
+      "environmentMs": 69932.38220900005,
+      "outputTail": "\nstderr | packages/lexical-yjs/src/__tests__/unit/TableRepairSettles.test.ts > yjs-v1, control: the same edits without the row repair go quiet\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-yjs/src/__tests__/unit/TableRepairSettles.test.ts > yjs-v2: clients with an owner-gated row repair go quiet after concurrent edits\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-yjs/src/__tests__/unit/TableRepairSettles.test.ts > yjs-v2, control: the same edits without the row repair go quiet\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-html/src/__tests__/unit/BlockIdDocs.test.ts > Block IDs documentation examples > Which blocks get ids\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/PlaygroundNodeImporters.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\nDOMException [AbortError]: The operation was aborted.\n    at Fetch.onAsyncTaskManagerAbort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)\n    at Object.<anonymous> (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)\n    at AsyncTaskManager.abortAll (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)\n    at AsyncTaskManager.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:52:21)\n    at DetachedBrowserFrame.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:112:58)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:117:39\n    at Array.map (<anonymous>)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:117:18\n    at new Promise (<anonymous>)\n    at DetachedBrowserFrame.abort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:114:16)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:519:28)\n    at emitErrorEvent (node:_http_client:108:11)\n    at TLSSocket.socketErrorListener (node:_http_client:575:5)\n    at TLSSocket.emit (node:events:519:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at processTicksAndRejections (node:internal/process/task_queues:89:21)\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > builds when an earlier extension sets a state holding a table during register\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > observes the table once a root element renders it\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableSelectionObserverBeforeDOM.test.ts > table selection observer for tables that exist before their DOM > observes the new table DOM when the root element is replaced\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a cell that spans columns\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a cell that spans rows\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has the nested text once in a ragged table\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts > the plain text of a table selection holding a nested table (#9755) > has no nested text when the selection leaves the nested cell out\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/EquationNodeAria.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableRowPadLater.test.ts > rows that lost cells are padded to a width another row reaches later in the update (append)\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-table/src/__tests__/unit/TableRowPadLater.test.ts > rows that lost cells are padded to a width another row reaches later in the update (span)\nTableNode: hasHorizontalScroll is active but theme.tableScrollableWrapper is not defined.\n\nstderr | packages/lexical-playground/__tests__/unit/EquationNodeHTML.test.ts\nWarning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "lexical\u0000happy-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 143979.06559299998,
+        "p95": 143979.06559299998,
+        "min": 143979.06559299998,
+        "max": 143979.06559299998
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2356.1,
+        "p95": 2356.1,
+        "min": 2356.1,
+        "max": 2356.1
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1384.8,
+        "p95": 1384.8,
+        "min": 1384.8,
+        "max": 1384.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 142730,
+        "p95": 142730,
+        "min": 142730,
+        "max": 142730
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 69932.38220900005,
+        "p95": 69932.38220900005,
+        "min": 69932.38220900005,
+        "max": 69932.38220900005
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 18453.242001,
+        "p95": 18453.242001,
+        "min": 18453.242001,
+        "max": 18453.242001
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 7782.524155000007,
+        "p95": 7782.524155000007,
+        "min": 7782.524155000007,
+        "max": 7782.524155000007
+      },
+      "importMs": {
+        "count": 1,
+        "median": 116776.86478800004,
+        "p95": 116776.86478800004,
+        "min": 116776.86478800004,
+        "max": 116776.86478800004
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 153527.671792,
+        "p95": 153527.671792,
+        "min": 153527.671792,
+        "max": 153527.671792
+      }
+    }
+  }
+}
