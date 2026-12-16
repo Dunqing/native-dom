@@ -253,6 +253,20 @@ describe("realm mode's GC hints", () => {
     expect(binding.calls).toEqual(["dispose:object:false", "dispose:object:false"]);
   });
 
+  it("starts a managed fork's collections after a large first teardown", () => {
+    const binding = fullBinding();
+    const w = worker(binding, false);
+    w.heap.used_heap_size = 1300 * MB;
+    w.gc.teardown(realmGlobal);
+    expect(binding.calls).toEqual(["dispose:object:false"]);
+    w.heap.used_heap_size = 100 * MB;
+    w.collect(true); // live: 100 MB
+    // The first teardown counted as the baseline, so the next small one past the margin collects.
+    w.heap.used_heap_size = 180 * MB;
+    w.gc.teardown(realmGlobal);
+    expect(binding.calls).toEqual(["dispose:object:false", "collect:2304"]);
+  });
+
   it("widens the collection margin after one that frees no realm, and resets after one that does", () => {
     const calls: string[] = [];
     let freed = 0;

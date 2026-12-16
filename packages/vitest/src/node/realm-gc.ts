@@ -277,6 +277,13 @@ export class RealmGc {
       this.markRequested = true;
       return;
     }
+    if (collect && !this.markStarted) {
+      // A managed fork's first teardown, but too large to collect: it still sets the baseline,
+      // or the next small teardown would take collect()'s first-teardown branch and skip its
+      // collection.
+      this.markStarted = true;
+      this.markPending = used;
+    }
     if (used < this.releaseLive + releaseMarginBytes) return;
     const binding = this.binding();
     if (!binding) return;
