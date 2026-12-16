@@ -1,0 +1,35 @@
+{
+  "task": "t749",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "5c20a96 fix(runtime): mark the events the runtime fires as trusted; 98f4d03 fix(runtime): define on* handlers on the interfaces Chromium has them on; 6ef1705 fix(runtime): reject a MessageEvent source or port of the wrong type (on a364f96)"
+  },
+  "verified_against": "Chromium 158.0.8127.88 (Playwright's bundled build), page served from a local http server; probes rebuilt from the task description.",
+  "summary": {
+    "item4_on_handlers": "EventTarget.prototype now has 0 on* accessors (was 144); `\"onclick\" in textNode` is false. GlobalEventHandlers (Chromium 158's 103 names, incl. oninstallresult) go on HTMLElement, SVGElement, MathMLElement and Document; Element gets Chromium's 8 (onbeforecopy, onfullscreenchange, onsearch, ...), Document those 8 plus onvisibilitychange; TextTrack, TextTrackList, TextTrackCue, MediaStream, MediaStreamTrack, RemotePlayback, ScreenOrientation and FileReader get Chromium's lists (they had inherited EventTarget's). Elements no longer have WindowEventHandlers names (onhashchange, onmessage, ...) or the ones Chromium defines nowhere (oncompositionstart/update/end, onfocusin, onfocusout). A content attribute runs only where the element's interface has the accessor (`<div onmessage>` no longer runs; checked in Chromium). AbortSignal's onabort now comes from the shared descriptor (it read EventTarget.prototype's). FileReader's handlers are accessors instead of fields, so they run in listener-slot order as in Chromium.",
+    "item4_descriptor_sharing": "One get/set pair per handler name, shared by every interface (eventHandlerDescriptor in events/event.ts): 655 definitions of 164 names create 164 pairs per realm. Against one pair per definition, import-runtime retainedBytes 4.69M -> 4.68M and jsAllocatedBytes 6.96M -> 6.89M (spread 9%).",
+    "item4_screen": "pnpm --filter @native-dom/bench screen, base 4566ea5 vs head 1a7a8d2 (same runtime code as the landed commits), 5 runs with an A/A side: import-runtime jsAllocatedBytes 6.82M -> 6.90M (+1.2%), retainedBytes 4.64M -> 4.68M (+0.9%) from 412 more accessor properties on four prototypes; env-setup jsBytesPerFile 600.4k -> 590.5k (-1.6%), retainedBytesPerFile 33.0k -> 32.9k; jest-file-cycle retainedBytesPerFile -53.0k -> -51.7k (+2.5%, base and A/A identical, so real). The commit message states these; CI's screen may flag jest-file-cycle/retainedBytesPerFile (> 2%).",
+    "item5_trusted": "isTrusted is now true, as in Chromium 158, for iframe load (about:blank, srcdoc), img load/error (data:image/png;base64,AAAA), script load/error, link and style load, and also (same bug, checked in Chromium) XHR readystatechange and progress events, FileReader events, details toggle, form reset(), document readystatechange, selectionchange, media events (mediaEvent helper) and window.postMessage's message event.",
+    "item6_message_event": "new MessageEvent(type, {source}) throws TypeError unless source is null/undefined, a window or a MessagePort; ports must be an iterable of MessagePorts (null throws), as in Chromium 158. initMessageEvent() does the same and converts its arguments before changing the event. Init members read in Web IDL order.",
+    "wpt": "Full manifest on 65911f1 (same runtime code as the landed commits before the rebase onto 1cef0d0): https://github.com/Dunqing/native-dom/actions/runs/49790363631 , 111992/127085 subtests pass (88.1%), 0 unexpected failures. Gained and recorded in pass-counts.json (local run of dom/events and html/semantics/forms: 4549/5880, 0 unexpected): reset-event.html, button-events.html (reset), event-global-event-targets.html (AbortSignal window.event). html/webappapis and html/semantics/embedded-content are not in the manifest.",
+    "happy_dom_upstream": "pnpm -w compat:happy-dom:upstream on 65911f1: 5020 pass, 443 expected-fail, 0 unexpected (was 5066/397). The 46 moved are happy-dom tests of HTMLElement oncomposition*/onfocusin/onfocusout and SVGSVGElement WindowEventHandlers accessors, recorded as deliberate differences (Chromium matches).",
+    "gate": "Full AGENTS.md gate (incl. release:packages:pack) passed on 65911f1 and on the rebased b087ebf (on 1cef0d0); pnpm -w test failed once there on the browser fixture cdp.test.ts (touch tap logged 18 events, expected 16) and passed on rerun. That flake reproduces on main 1cef0d0 without these commits (1 of 4 runs of the vitest package tests), so it is pre-existing. After the final rebase onto a364f96 (one disjoint Location commit): fmt, lint/typecheck (48 warnings, same as main) and the runtime suite (1323 tests) passed.",
+    "code_review": "/code-review medium on the diff: 2 findings, both fixed (attribute handlers ran for types the element's interface lacks; initMessageEvent mutated the event before throwing)."
+  },
+  "t730_interaction": "Per-realm setup changes: defineProperty calls for on* go from 345 to 655 (GlobalEventHandlers on 4 prototypes instead of 144 on EventTarget), get/set closures from 345 to 164 (shared descriptors). Net import-runtime +1.2% allocated / +0.9% retained (dictionary-mode property entries and AccessorPairs), env-setup per file -1.6%. If t730 moves prototype setup (e.g. lazy or snapshot-based interface installation), eventHandlerDescriptors in events/event.ts is a per-realm Map that must be created before any defineEventHandlerAttributes call, and definesEventHandler caches per prototype in a WeakMap.",
+  "follow_ups": [
+    "XMLHttpRequest(EventTarget), Screen, PermissionStatus and ScreenDetails keep on* as instance fields (Chromium: prototype accessors), so their handlers run after all listeners rather than in slot order.",
+    "HTMLBodyElement and HTMLFrameSetElement lack Chromium's own onblur/onerror/onfocus/onload/onresize/onscroll (Window-reflecting) accessors; frameset also lacks ongamepadconnected/ongamepaddisconnected.",
+    "HTMLCanvasElement defines onwebglcontextcreationerror/onwebglcontextlost/onwebglcontextrestored, which Chromium 158 doesn't have (canvas.ts), and lacks onelementgeometryupdate/onpaint.",
+    "Window's on* are on Window.prototype; Chromium has them as own properties of the window ([Global]).",
+    "A Proxy of a window passes MessageEvent's source check (isWindowLike); Chromium throws.",
+    "window.postMessage() sets the event's source to the receiving window, not the sender."
+  ],
+  "gotchas": [
+    "Pre-existing flake: packages/vitest browser fixture cdp.test.ts \"a touch tap sends pointer, touch, then the tap's mouse events and click\" fails about 1 in 4 runs on main 1cef0d0 (18 logged events vs 16 expected).",
+    "Chromium probes on about:blank throw on localStorage; serve the probe page from a local http server.",
+    "pnpm -w release:packages:pack leaves a debug binding; build:native afterwards reported 'Finished in 0.08s' but the .node was the 19 MB release one."
+  ],
+  "wip_branch": "wip/perf-2-t749 (can be deleted after landing)"
+}
