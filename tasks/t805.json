@@ -1,15 +1,7 @@
 {
   "id": "t805",
   "title": "Fix t755 F2: TextTrackList proxy has no set trap, so onaddtrack/onchange/onremovetrack read back null",
-  "depends_on": [
-    "t751",
-    "t778",
-    "t783",
-    "t766",
-    "t767",
-    "t768",
-    "t790"
-  ],
+  "depends_on": [],
   "files": [
     "packages/runtime/src/html/media.ts",
     "packages/runtime/src/html/media.test.ts"
