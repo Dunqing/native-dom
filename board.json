@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 9,
   "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "trig_01XjmDRW6v3HYnR5q23hiUXk",
+  "pending_check": "trig_01KQVCyizdAsxVWZEtEg7rBG",
   "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -18,7 +18,6 @@
   "queue_order": [
     "t822",
     "t823",
-    "t824",
     "t752",
     "t812",
     "t810",
@@ -567,7 +566,8 @@
     "Commit subjects follow main's Conventional Commit style (check git log). Source: r19 request 2026-12-16; main's recent subjects are fix(runtime):, fix(vitest):, docs:.",
     "Before investigating or fixing, check what is already recorded: the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd, readable with the claude-artifacts read_artifact tool; rows by id, data in bugs.json), the board's decisions.md and progress.md, and docs/design/ in native-dom. Reuse recorded causes, measurements and decisions; don't re-investigate them. If a task's premise is already recorded as by design, a no-go, ruled out, or fixed, report that and stop instead of redoing the work. The coordinator's passes also follow this when queuing tasks. Source: decisions.md 2026-12-16 (r19).",
     "Every review or investigation brief says that the session fixes clear-cause findings itself (including nits and missing reason comments) when the fix stays in files it already read and its context is under about half full, instead of only reporting them (task-board-coordination skill, \"Fix tasks / Where to fix\"). Apply to briefs of review tasks started from now on. Source: user, 2026-12-16 ~14:15 UTC, \"Isn't the skill already has?\" (t800 reported two missing reason comments as nits instead of adding them).",
-    "No vitest-dev/vitest issues or PRs until the user lifts this; keep drafts on the board; blocked upstream tasks stay blocked (on hold). Workers don't draft or ask to post Vitest issues/PRs; they record upstream findings in their result instead. Source: decisions.md 2026-12-16 ~14:30 UTC (r20)."
+    "No vitest-dev/vitest issues or PRs until the user lifts this; keep drafts on the board; blocked upstream tasks stay blocked (on hold). Workers don't draft or ask to post Vitest issues/PRs; they record upstream findings in their result instead. Source: decisions.md 2026-12-16 ~14:30 UTC (r20).",
+    "Real suites drive the work. A gap found only by WPT gets a fix task only if it names a real suite, or a test pattern common in real suites, that hits it; otherwise record it as a known gap with its reason. Workers apply the same test to their own findings before proposing follow-ups. (User, 2026-12-16)"
   ],
   "scheduling_notes": [
     "Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced (coordinator rule, 2026-12-16 r19).",
