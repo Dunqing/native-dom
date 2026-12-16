@@ -2,7 +2,7 @@
 
 To try native-dom, switch the environment of one test file or project. What you get:
 
-- Shorter runs. On 12 real-world suites each, happy-dom took a median 1.25× and jsdom 1.59× as long as native-dom ([benchmarks](benchmarks.md#node-mode-real-world-suites), native-dom `a3a93b0`). <!-- refresh: benchmarks.md, monitor run 49435621420 -->
+- Shorter runs. happy-dom took a median 1.19× as long as native-dom across 16 real-world suites, and jsdom 1.52× across 15 ([benchmarks](benchmarks.md#node-mode-real-world-suites), native-dom `c379cb5`). <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 - Computed styles from Stylo, and [layout](#layout) for geometry and hit testing when you turn it on.
 - CSS transitions and animations that follow Vitest and Jest fake timers.
 - [Browser-mode tests](#vitest-browser-mode) in Node, without downloading a browser.
