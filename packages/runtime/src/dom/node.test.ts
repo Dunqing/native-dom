@@ -889,3 +889,60 @@ it("puts ParentNode and ChildNode members on the interfaces that include them, a
   expect("previousElementSibling" in document.createComment("c")).toBe(true);
   expect("append" in document.createAttribute("a")).toBe(false);
 });
+
+it("answers contains and compareDocumentPosition of ancestors from the link mirror", () => {
+  resetRuntimeStats(true);
+  try {
+    const window = new Window(
+      "<main><ul><li><button>x</button></li><li id=other></li></ul></main><template><p></p></template>"
+    );
+    const { document, Node } = window;
+    const main = document.querySelector("main")!;
+    const button = document.querySelector("button")!;
+    const other = document.getElementById("other")!;
+
+    expect(main.contains(button)).toBe(true);
+    expect(button.contains(main)).toBe(false);
+    expect(other.contains(button)).toBe(false);
+    expect(button.contains(button)).toBe(true);
+    expect(button.compareDocumentPosition(main)).toBe(
+      Node.DOCUMENT_POSITION_CONTAINS | Node.DOCUMENT_POSITION_PRECEDING
+    );
+    expect(main.compareDocumentPosition(button)).toBe(
+      Node.DOCUMENT_POSITION_CONTAINED_BY | Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(getRuntimeStats().nativeCalls.contains ?? 0).toBe(0);
+    expect(getRuntimeStats().nativeCalls.compareDocumentPosition ?? 0).toBe(0);
+
+    // Sibling order and the shadow and template cases below are native's answers.
+    expect(button.compareDocumentPosition(other)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    // The walk stops after 12 ancestors and asks native.
+    let deepest: Element = main;
+    for (let depth = 0; depth < 14; depth++) {
+      deepest = deepest.appendChild(document.createElement("div"));
+    }
+    expect(main.contains(deepest)).toBe(true);
+    expect(deepest.compareDocumentPosition(main)).toBe(
+      Node.DOCUMENT_POSITION_CONTAINS | Node.DOCUMENT_POSITION_PRECEDING
+    );
+    expect(getRuntimeStats().nativeCalls.contains).toBe(1);
+
+    const host = document.createElement("section");
+    document.body.appendChild(host);
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    const inShadow = shadowRoot.appendChild(document.createElement("span"));
+    expect(host.contains(inShadow)).toBe(false);
+    expect(shadowRoot.contains(inShadow)).toBe(true);
+    expect(inShadow.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_DISCONNECTED).toBe(
+      Node.DOCUMENT_POSITION_DISCONNECTED
+    );
+
+    const template = document.querySelector("template")!;
+    const paragraph = template.content.firstChild!;
+    expect(template.contains(paragraph)).toBe(false);
+    expect(template.content.contains(paragraph)).toBe(true);
+  } finally {
+    resetRuntimeStats(false);
+  }
+});

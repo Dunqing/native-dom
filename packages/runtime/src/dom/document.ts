@@ -227,6 +227,12 @@ const wrapMetadata = new Float64Array(2);
 const MAX_DENSE_NODE_ID = 0x7fffffff;
 /** A node id's slot index plus one (`NodeId::to_js_number`). */
 const NODE_ID_INDEX_MASK = 0xffffff;
+
+const DOCUMENT_POSITION_PRECEDING = 0x02;
+const DOCUMENT_POSITION_FOLLOWING = 0x04;
+const DOCUMENT_POSITION_CONTAINS = 0x08;
+const DOCUMENT_POSITION_CONTAINED_BY = 0x10;
+
 /** Wrappers made between sweeps of detached trees (`#sweepDetachedWrappers`). */
 const WRAPPER_SWEEP_INTERVAL = 4096;
 /**
@@ -4365,7 +4371,12 @@ export class Document extends Node {
     ) {
       return this.#lastContainsResult;
     }
-    const result = this._native.contains(ancestorId, nodeId);
+    // The link mirror's parent walk answers without a napi call (62 ns bare on a 4-core
+    // container), as `isConnected` does: `contains` over 250 targets took 34 ns instead of
+    // 75 (t731, research 7acf14f). Past 12 ancestors or an unmirrored node, native answers.
+    const result =
+      this._links.isInclusiveAncestor(ancestorId, nodeId) ??
+      this._native.contains(ancestorId, nodeId);
     this.#lastContainsAncestorId = ancestorId;
     this.#lastContainsNodeId = nodeId;
     this.#lastContainsVersion = this.#treeVersion;
@@ -4381,7 +4392,18 @@ export class Document extends Node {
     ) {
       return this.#lastCompareResult;
     }
-    const result = this._native.compareDocumentPosition(leftId, rightId);
+    // An ancestor or descendant answers from the link mirror's parent walk, without the napi
+    // call (78 ns bare): 30 ns instead of 90 over 250 targets (t731, research 7acf14f).
+    // Other pairs need sibling order, which native finds.
+    let result: number | undefined;
+    if (leftId !== rightId) {
+      if (this._links.isInclusiveAncestor(rightId, leftId) === true) {
+        result = DOCUMENT_POSITION_CONTAINS | DOCUMENT_POSITION_PRECEDING;
+      } else if (this._links.isInclusiveAncestor(leftId, rightId) === true) {
+        result = DOCUMENT_POSITION_CONTAINED_BY | DOCUMENT_POSITION_FOLLOWING;
+      }
+    }
+    result ??= this._native.compareDocumentPosition(leftId, rightId);
     this.#lastCompareLeftId = leftId;
     this.#lastCompareRightId = rightId;
     this.#lastCompareVersion = this.#treeVersion;
