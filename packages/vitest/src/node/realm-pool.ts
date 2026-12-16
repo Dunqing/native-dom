@@ -636,8 +636,12 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     if (this.node) return this.child.send({ ...job, context: { ...job.context, files: [file] } });
     if (this.otherDom && job.type === "run") this.otherDom.add(file.filepath);
     if (job.type === "run") this.hints?.ran(file.filepath);
+    // A file's docblock options (environment.options, under the environment's name) go
+    // beside the config's, which Vitest's own pools drop: the environment merges them, so
+    // `{"layout": true}` keeps the config's url, html and browser-mode flags.
     const options: Record<string, unknown> = {
-      ...(environment.options ?? this.options.project.serializedConfig.environmentOptions),
+      ...this.options.project.serializedConfig.environmentOptions,
+      ...environment.options,
       "@native-dom/vitest/realmPool": true
     };
     if (process.env.NATIVE_DOM_VITEST_RETENTION === "1") {

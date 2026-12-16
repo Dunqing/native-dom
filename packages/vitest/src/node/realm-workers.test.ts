@@ -232,6 +232,70 @@ describe("realmPool() isolate", () => {
   });
 });
 
+describe("@vitest-environment-options", () => {
+  // Vitest's own pools pass a file's docblock options in place of the config's
+  // environmentOptions; realmPool() passes both, and the environment merges them.
+  test.each([
+    ["realmPool()", realmPool(), "https://config.test/"],
+    ["forks", "forks", "http://localhost:3000/"]
+  ])("apply under %s", { timeout: 60_000 }, async (_, pool, url) => {
+    const dir = mkdtempSync(join(root, "docblock-"));
+    const exitCode = process.exitCode;
+    try {
+      writeFileSync(
+        join(dir, "layout.test.js"),
+        // Not spelled out: Vitest would read it as this file's own docblock.
+        `// ${"@vitest"}-environment-options {"layout": true}
+        import { expect, it } from 'vitest';
+        it('lays out', () => {
+          document.body.innerHTML = '<div style="height: 10px"></div>';
+          expect(document.body.firstElementChild.offsetHeight).toBe(10);
+        });
+        it(location.href, () => {});`
+      );
+      const run = await createVitest(
+        "test",
+        {
+          root: dir,
+          config: false,
+          watch: false,
+          reporters: [],
+          environment: "native-dom",
+          environmentOptions: { nativeDom: { url: "https://config.test/" } },
+          pool: pool as never,
+          maxWorkers: 1
+        },
+        {
+          // Vitest resolves "native-dom" as vitest-environment-native-dom, which re-exports
+          // this package's environment.
+          resolve: {
+            alias: {
+              "vitest-environment-native-dom": fileURLToPath(
+                new URL("../index.ts", import.meta.url)
+              )
+            }
+          }
+        }
+      );
+      try {
+        await run.start();
+      } finally {
+        await run.close();
+      }
+      expect(run.state.getUnhandledErrors()).toEqual([]);
+      const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+      expect(tasks.flatMap((task) => task.result?.errors ?? [])).toEqual([]);
+      expect(tasks.map((task) => [task.name, task.result?.state])).toEqual([
+        ["lays out", "pass"],
+        [url, "pass"]
+      ]);
+    } finally {
+      process.exitCode = exitCode;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("realmPool() node files", () => {
   // Vitest keeps a finished worker only if the next queued file can reuse it.
   // A realm worker takes the node files between realm files, so they no

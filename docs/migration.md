@@ -120,7 +120,7 @@ With layout on, tests that relied on zero geometry fail as in Chromium: the body
 
 ### Libraries that take native-dom for a browser
 
-The user agent is Chrome's for the host OS (`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36` on Linux), with Chrome's `navigator.platform` and `vendor`. Libraries that check for jsdom or happy-dom, or sniff for Chrome, take their browser path, which often expects a laid-out page. Turn [layout on](#layout-is-off-by-default) for those suites.
+The user agent is Chrome's for the host OS (`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36` on Linux), with Chrome's `navigator.platform` and `vendor`. Libraries that check for jsdom or happy-dom, or sniff for Chrome, take their browser path, which often expects a laid-out page. Turn [layout on](#layout-is-off-by-default) for those suites. The [`platform` option](options.md#native-domvitest-and-vitest-environment-native-dom) pins the OS, for tests of Ctrl and ⌘ shortcuts that must pass on a Mac and on Linux CI.
 
 ### Assigning navigator properties
 

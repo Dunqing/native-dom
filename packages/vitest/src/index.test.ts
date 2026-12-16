@@ -142,7 +142,10 @@ describe("native-dom Vitest environment", () => {
 
   it.each([
     [{}, false],
-    [{ nativeDom: { layout: true } }, true]
+    [{ nativeDom: { layout: true } }, true],
+    // A file's docblock options, which Vitest passes under the environment's name.
+    [{ "native-dom": { layout: true } }, true],
+    [{ nativeDom: { layout: true }, "vitest-environment-native-dom": { layout: false } }, false]
   ])("lays documents out only with nativeDom.layout (%j)", async (options, layout) => {
     const { global, teardown } = await setupEnvironment(options);
     try {
@@ -1190,12 +1193,12 @@ describe("native-dom Vitest environment", () => {
     await expect(setupEnvironment({ nativeDom: { layuot: true } })).rejects.toThrow(
       new TypeError(
         "environmentOptions.nativeDom.layuot is not an option; did you mean " +
-          "environmentOptions.nativeDom.layout? Options: browser, layout, url, html. " +
+          "environmentOptions.nativeDom.layout? Options: browser, layout, platform, url, html. " +
           "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
       )
     );
     await expect(setupEnvironment({ nativeDom: { width: 800 } })).rejects.toThrow(
-      /^environmentOptions\.nativeDom\.width is not an option\. Options: browser, layout, url, html\./
+      /^environmentOptions\.nativeDom\.width is not an option\. Options: browser, layout, platform, url, html\./
     );
     await expect(setupEnvironment({ nativeDom: { layout: "true" } })).rejects.toThrow(
       'environmentOptions.nativeDom.layout must be true or false, not "true"'
@@ -1236,6 +1239,80 @@ describe("native-dom Vitest environment", () => {
     } finally {
       await defaultsTeardown();
     }
+  });
+
+  it("merges a file's docblock options over environmentOptions.nativeDom", async () => {
+    const { global, teardown } = await setupEnvironment({
+      nativeDom: { url: "https://example.test/app/", html: "<main id=app></main>" },
+      "native-dom": { html: "<!DOCTYPE html><p id=file></p>" }
+    });
+    try {
+      expect(global.location.href).toBe("https://example.test/app/");
+      expect(global.document.getElementById("file")).not.toBeNull();
+      expect(global.document.compatMode).toBe("CSS1Compat");
+    } finally {
+      await teardown();
+    }
+    await expect(setupEnvironment({ "native-dom": { layuot: true } })).rejects.toThrow(
+      /^@vitest-environment-options\.layuot is not an option; did you mean @vitest-environment-options\.layout\?/
+    );
+    // The config's shape, {"nativeDom": {...}}, in a docblock.
+    await expect(
+      setupEnvironment({ "native-dom": { nativeDom: { layout: true } } })
+    ).rejects.toThrow(
+      new TypeError(
+        // Split: Vitest reads the first "@vitest-environment-options" and a space in a file.
+        "@vitest-environment-options" +
+          " takes the nativeDom options themselves, without the " +
+          'nativeDom key, as in {"layout": true}. ' +
+          "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+      )
+    );
+  });
+
+  it("emulates the OS nativeDom.platform names, and the host's without it", async () => {
+    const hostPlatform =
+      process.platform === "darwin"
+        ? "MacIntel"
+        : process.platform === "win32"
+          ? "Win32"
+          : "Linux x86_64";
+    const { global: host, teardown: hostTeardown } = await setupEnvironment();
+    const hostUserAgent = host.navigator.userAgent;
+    await hostTeardown();
+    // The environment's user agent table matches the runtime's Chromium profile.
+    const { global: same, teardown: sameTeardown } = await setupEnvironment({
+      nativeDom: { platform: hostPlatform }
+    });
+    try {
+      expect(same.navigator.platform).toBe(hostPlatform);
+      expect(same.navigator.userAgent).toBe(hostUserAgent);
+    } finally {
+      await sameTeardown();
+    }
+    for (const [platform, os] of [
+      ["MacIntel", "Macintosh; Intel Mac OS X 10_15_7"],
+      ["Linux x86_64", "X11; Linux x86_64"],
+      ["Win32", "Windows NT 10.0; Win64; x64"]
+    ]) {
+      const { global, teardown } = await setupEnvironment({ "native-dom": { platform } });
+      try {
+        expect(global.navigator.platform).toBe(platform);
+        expect(global.navigator.userAgent).toBe(hostUserAgent.replace(/\([^)]*\)/, `(${os})`));
+        expect(global.navigator.appVersion).toBe(
+          global.navigator.userAgent.slice("Mozilla/".length)
+        );
+        expect(Object.keys(global.navigator)).toEqual([]);
+      } finally {
+        await teardown();
+      }
+    }
+    await expect(setupEnvironment({ nativeDom: { platform: "mac" } })).rejects.toThrow(
+      new TypeError(
+        'environmentOptions.nativeDom.platform must be "MacIntel", "Linux x86_64" or "Win32", ' +
+          'not "mac". https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing'
+      )
+    );
   });
 
   it("gives the global an unforgeable location, and keeps window and document replaceable", async () => {

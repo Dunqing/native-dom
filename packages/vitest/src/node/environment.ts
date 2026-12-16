@@ -436,12 +436,45 @@ function layoutOption(nativeDom: NativeDomOptions | undefined): boolean {
 interface NativeDomOptions {
   browser?: unknown;
   layout?: unknown;
+  platform?: unknown;
   url?: unknown;
   html?: unknown;
 }
 
+const nativeDomOptionNames = ["browser", "layout", "platform", "url", "html"];
+
+// Vitest 5 passes a file's `@vitest-environment-options` under the environment's name as
+// written: the docblock's `@vitest-environment` or the config's `environment`.
+const docblockKeys = ["native-dom", "@native-dom/vitest", "vitest-environment-native-dom"];
+
+/**
+ * The user's options: `environmentOptions.nativeDom`, with a file's docblock options over
+ * them. Vitest's own pools pass the docblock options in place of the config's; realmPool()
+ * passes both (realm-pool.ts).
+ */
 function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
-  return (options as { nativeDom?: NativeDomOptions } | undefined)?.nativeDom;
+  const record = options as Record<string, unknown> | undefined;
+  const config = record?.nativeDom as NativeDomOptions | undefined;
+  const key = docblockKeys.find((name) => record?.[name] !== undefined);
+  if (key === undefined) {
+    checkNativeDomOptions(config, "environmentOptions.nativeDom");
+    return config;
+  }
+  const docblock = record![key] as NativeDomOptions;
+  if (isRecord(docblock) && isRecord(docblock.nativeDom)) {
+    throw new TypeError(
+      "@vitest-environment-options takes the nativeDom options themselves, without the " +
+        'nativeDom key, as in {"layout": true}. ' +
+        "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+    );
+  }
+  checkNativeDomOptions(docblock, "@vitest-environment-options");
+  checkNativeDomOptions(config, "environmentOptions.nativeDom");
+  return config === undefined ? docblock : { ...config, ...docblock };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -496,10 +529,44 @@ function documentOptions(nativeDom: NativeDomOptions | undefined): { url: string
   };
 }
 
-/** Throws for an unknown or misspelled `nativeDom` option and a `layout` that isn't a boolean. */
-function checkNativeDomOptions(nativeDom: NativeDomOptions | undefined): void {
-  checkOptionNames(nativeDom, "environmentOptions.nativeDom", ["browser", "layout", "url", "html"]);
-  checkBooleanOption(nativeDom?.layout, "environmentOptions.nativeDom.layout");
+// Chromium's navigator.platform values, each with the OS part of Chromium's reduced user
+// agent on that OS, as the runtime's Chromium profile (profile/chromium.ts) builds it.
+// index.test.ts checks the host's entry against the runtime's default user agent.
+const chromiumPlatformUserAgents: Record<string, string> = {
+  MacIntel: "Macintosh; Intel Mac OS X 10_15_7",
+  "Linux x86_64": "X11; Linux x86_64",
+  Win32: "Windows NT 10.0; Win64; x64"
+};
+
+/**
+ * `environmentOptions: { nativeDom: { platform } }`: the OS to emulate, named by the
+ * navigator.platform value Chromium reports on it. The runtime derives navigator.platform
+ * and appVersion from the user agent, so this picks that OS's user agent; unset, both
+ * follow the host.
+ */
+function platformUserAgent(nativeDom: NativeDomOptions | undefined): string | undefined {
+  const platform = nativeDom?.platform;
+  if (platform === undefined) {
+    return undefined;
+  }
+  return `Mozilla/5.0 (${chromiumPlatformUserAgents[platform as string]}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`;
+}
+
+/**
+ * Throws for an unknown or misspelled `nativeDom` option, a `layout` that isn't a boolean
+ * and an unknown `platform`. `subject` names the object, as "environmentOptions.nativeDom".
+ */
+function checkNativeDomOptions(nativeDom: NativeDomOptions | undefined, subject: string): void {
+  checkOptionNames(nativeDom, subject, nativeDomOptionNames);
+  checkBooleanOption(nativeDom?.layout, `${subject}.layout`);
+  const platform = nativeDom?.platform;
+  if (platform !== undefined && !Object.hasOwn(chromiumPlatformUserAgents, String(platform))) {
+    throw new TypeError(
+      `${subject}.platform must be "MacIntel", "Linux x86_64" or "Win32", not ` +
+        `${typeof platform === "string" ? JSON.stringify(platform) : String(platform)}. ` +
+        "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+    );
+  }
 }
 
 const timerKeys = [
@@ -671,13 +738,14 @@ export const environment: Environment = {
     }
 
     const nativeDom = nativeDomOptions(options);
-    checkNativeDomOptions(nativeDom);
     const createWindowStart = mark(profile);
     const document = documentOptions(nativeDom);
+    const userAgent = platformUserAgent(nativeDom);
     const window = new r.Window({
       ...document,
       browser: browserOption(nativeDom),
       layout: layoutOption(nativeDom),
+      ...(userAgent === undefined ? {} : { settings: { navigator: { userAgent } } }),
       [integerTimerIdsOption]: integerTimerIds(options),
       [imageLoadingOption]: imageLoading(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
