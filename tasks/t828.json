@@ -1,0 +1,18 @@
+{
+  "id": "t828",
+  "title": "Review of t827 (antd under realmPool() load failures)",
+  "depends_on": [
+    "t827"
+  ],
+  "files": [],
+  "brief": "Step 0 (first, before any other work): create_session takes a single source_url, so Dunqing/dotfiles is NOT attached and is NOT already set up in this session. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. Also call add_repo for Dunqing/monitor-native-dom (read access is enough) and clone it; its docs/harness.md drives the real-suite runs. Coordinator: session_018ogydb6FxaqLZ75v6xCToS. Then clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) into its own directory and read tasks/t828.json and decisions.md. The project's AGENTS.md is loaded. Push wip to wip/perf-2-t828 as you go; hand off when context grows well past 250k tokens.\nTASK: review of t827 (antd under realmPool(), 11 files failing at load). Read tasks/t827.json and results/t827-a*.json for the fix's SHAs and done conditions. Reproduce the bug the fix claims to fix on its pre-fix commit (the 11 antd files under realmPool() with a release binding, monitor-native-dom docs/harness.md) and confirm the fix removes it. Check antd's full realmPool run collects 2008 tests like the project pool, and one other realmPool suite. Run /code-review at medium on the fix's diff, run the gate once on main, and look for new bugs the fix brought in (state leaks between realms, reset cost, leak-detector interaction with t822). Check optimization reason comments, deslop of added text, and the verification the fix brief required. If t827 ended blocked with known-failure proposals, check the evidence instead and report.\nYou fix clear-cause findings yourself (including nits and missing reason comments) when the fix stays in files you already read and your context is under about half full, instead of only reporting them. Land such fixes on main after the AGENTS.md gate (rebase rule df33a7f), Dunqing %an/%cn, Conventional Commit subjects. Report remaining findings as fixes to make, must-fix vs should-fix vs nit. No timing unless the fix claims a speed-up. No vitest-dev/vitest issues or PRs. Write results/t828-a1.json, retitle yourself (swap the leading tools emoji for a check mark or a raised hand), and send_message session_018ogydb6FxaqLZ75v6xCToS \"t828 <status>\".",
+  "model": null,
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

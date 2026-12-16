@@ -1185,3 +1185,7 @@ Decision (2026-12-16, r20): t762 scope changed. The user answered "1" to the off
 Decision (2026-12-16, r20, 17:19 pass): t801 attempt 1 was blocked (results/t801-a1.json, 16cb784f; options A/B/C). The user chose option C, in their words "C": drop the cold-worker undici trigger from a3a93b0 so undici loads on first Request/fetch. Sent back to the same session as attempt 2 (expects results/t801-a2.json).
 
 Decision (2026-12-16, r20, 17:19 pass): the repo rule landed on main as df33a7f (AGENTS.md Gate): after a rebase onto a moved main, rerun the full gate only if the rebase had conflicts or the incoming commits touch your files, their imports, native-core, Cargo files or workspace config; otherwise typecheck + changed packages' tests. The user approved with "yes". Added to board.json brief_rules.
+
+Decision (2026-12-16, r20): the user said "Yes" to "Queue the antd realmPool() investigation?". Queued as t827 (effort high; root-cause and fix of the 11 antd files failing at load under realmPool(), monitor run #25) with review t828. depends_on empty; the worker rebases on t822 if it lands first.
+
+Decision (2026-12-16, r20): t822 scope addition (the user: "do it in that session as well"): NATIVE_DOM_REALM_LEAK is silent by default and fires only on memory pressure or when a retained-size threshold is crossed; the opt-in is kept. Recorded in tasks/t822.json notes.
