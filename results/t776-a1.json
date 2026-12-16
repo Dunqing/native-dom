@@ -1,0 +1,19 @@
+{
+ "task": "t776",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "reviewed": "t775 3102aa2 (parent f8922f5)",
+ "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) passed on main 3102aa2. /code-review medium on 3102aa2: no important findings.",
+ "summary": [
+  "Root cause confirmed: test-order dependence on the resting mouse, not a dispatch race. With a scratch file that moves the CDP mouse to 100,100 run before cdp.test.ts in the same worker (maxWorkers 1, name-sorted sequencer, 200 startVitest runs in one vp process per Node version, release binding from the gate's build), the pre-fix test (f8922f5's cdp.test.ts on 3102aa2's runtime; the fix is test-only) failed 200/200 on each of Node 22.23.5, 24.24.0, 26.15.0, every failure the tap test's 18-vs-16. Main 3102aa2: 0/200 on each, all 9 tests passing. Control without the scratch file, pre-fix test, Node 22: 0/200. Matches t775's numbers and t753's observed extra events (pointerover/pointerenter/mouseover/mouseenter@a).",
+  "Not skipped, retried or loosened: the 16 tap assertions are unchanged; no skip/todo/retry in cdp.test.ts. The selection test's expected values are unchanged; its second case now uses a never-focused input, which collapses in Chromium 158 per t775's probes and t757 F2.",
+  "Reason comments present on both test changes; editing.md records the cause. Deslop: added text is concrete and sourced; one wording nit below.",
+  "No new bugs found. Findings: no must-fix. should-fix S1 (follow-up, not a t775 defect): native-dom still collapses a focused-then-blurred selection on a right press or tap where Chromium 158 keeps it (editing.md now labels it a known difference), and since t775 no test covers that sequence; a fix belongs in pointer.ts keepsPressSelection after t790 lands, with a fixture case for it. nit N1: editing.md's press bullet says the selection collapses on a control that 'later lost focus to another text control or the page's selection'; t775's probe was a page selection made after the blur, not focus lost to it. Suggested: 'or whose selection was replaced after the blur by focus in another text control or a page selection'."
+ ],
+ "gotchas": [
+  "A scratch file in packages/vitest/test/browser-fixture or a *.test.ts under packages/vitest/src gets picked up by pnpm -w test (the in-process fixture run and the browser project); keep loop harnesses out of the tree while the gate runs.",
+  "In-process startVitest loop is ~1.5 s per run, so 1200 runs take ~30 min on 4 cores."
+ ],
+ "wip_branch": null
+}
