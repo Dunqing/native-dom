@@ -62,6 +62,8 @@ contains/compareDocumentPosition JS ancestor walk is a no-go, bounded or not.
   reason comments) and small follow-ups go to the session that has the context, not a new worker (user, 14:15).
   Now in board.json brief_rules.
 - A pass widened t805's depends_on to every task claiming packages/runtime/src/; check real file overlap.
+- Task briefs written before a rotation name the old coordinator's id (t803 named r19 on 2026-12-16): when starting
+  a task, the pass puts the current coordinator id in the brief.
 - Rotate near 250k context (r20 rotated at ~240k after ~1 h of heavy traffic).
 
 ## Branches for the user's cleanup
