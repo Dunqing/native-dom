@@ -2,10 +2,11 @@
 // its whole module graph (tens of MB on a large app), so a suite that leaks one per file
 // slows down as every major GC marks more, and can run out of memory. Under realmPool() the
 // workers report each such file to the main process, which prints one NATIVE_DOM_REALM_LEAK
-// warning at the end of the run (realm-hints.ts); under vmThreads and vmForks each worker
-// warns for at most three. A report names the likely retainer kind when the leftover detector
-// knows it (realm-leftovers.ts); NATIVE_DOM_VITEST_RETENTION or a heap snapshot finds what
-// holds the realm. docs/design/realm-mode.md "Leak warning" has the thresholds' measurements.
+// warning at the end of the run (realm-hints.ts); under vmThreads and vmForks, and under
+// realmPool() without Vitest's reporter list, each worker warns for at most three. A report
+// names the likely retainer kind when the leftover detector knows it (realm-leftovers.ts);
+// NATIVE_DOM_VITEST_RETENTION or a heap snapshot finds what holds the realm.
+// docs/design/realm-mode.md "Leak warning" has the thresholds' measurements.
 
 import { relative } from "node:path";
 import { leftoverDocs } from "./realm-leftovers.js";
@@ -32,7 +33,7 @@ export const leakFiles = 3;
 export const leakMajorGcs = 3;
 /** The code of the process warning, for `process.on("warning")` and --disable-warning. */
 export const realmLeakCode = "NATIVE_DOM_REALM_LEAK";
-/** Warnings per vmThreads or vmForks worker before the rest are only counted. */
+/** Warnings per worker without the end-of-run summary before the rest are only counted. */
 export const leakWarnings = 3;
 /** Files the end-of-run summary lists. */
 export const leakListed = 10;
@@ -109,7 +110,8 @@ export class RealmLeaks {
   }
 }
 
-/** The per-worker warning of vmThreads and vmForks, which have no main-process hook. */
+/** The per-worker warning of vmThreads and vmForks, which have no main-process hook, and of
+ * realmPool() without Vitest's reporter list. */
 export class LeakWarnings {
   #warn: (message: string) => void;
   #warned = 0;

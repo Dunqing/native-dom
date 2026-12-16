@@ -15,7 +15,7 @@ import type {
   WorkerResponse
 } from "vitest/node";
 import { realmHints, warnSparkplug, type RealmHints } from "./realm-hints.js";
-import { leakSummary, realmLeakCode, type LeakMessage } from "./realm-leak-warning.js";
+import { LeakWarnings, realmLeakCode, type LeakMessage } from "./realm-leak-warning.js";
 import { reportRoot, type Leftover } from "./realm-leftovers.js";
 
 const MiB = 1024 * 1024;
@@ -410,6 +410,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private stopPending = false;
   private readonly otherDom?: Set<string>;
   private readonly hints?: RealmHints;
+  private leakWarnings?: LeakWarnings;
   private readonly explicitHeapLimit?: number;
   private rss?: number;
   private child!: ForksPoolWorker;
@@ -669,10 +670,13 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       const { id, file, retainer, collected } = data.nativeDomRealmLeak as LeakMessage;
       if (collected) this.hints?.collected(id);
       else if (this.hints) this.hints.leaked(id, file, retainer);
-      // Without the reporter hook, warn at once.
+      // Without the reporter hook, warn at once, as vmThreads and vmForks do: at most
+      // leakWarnings times per worker. A later retraction can't take a warning back.
       else {
-        const leak = { file: file && relative(reportRoot, file), retainer };
-        process.emitWarning(leakSummary([leak]), { code: realmLeakCode });
+        this.leakWarnings ??= new LeakWarnings((message) =>
+          process.emitWarning(message, { code: realmLeakCode })
+        );
+        this.leakWarnings.leaked(file && relative(reportRoot, file), retainer);
       }
       return;
     }
