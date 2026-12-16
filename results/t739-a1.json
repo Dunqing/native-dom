@@ -1,0 +1,39 @@
+{
+  "task": "t739",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "wip_branch": null,
+  "gate": "Full AGENTS.md gate passed on main 4566ea5: cargo fmt check 1 s, check 139 s, docs:links 1 s, typecheck 17 s, test 249 s, build 187 s, pack:js:check 15 s, test:consumer 53 s, release:packages:pack 2 s.",
+  "summary": "t737 (4566ea5) meets its done condition. 0 must-fix, 0 should-fix, 3 nits. Reproduced with packages/vitest `vp test run src/node/realm-leak-corpus.test.ts` after the gate built the packages. On 4566ea5 all 3 tests pass. With realm-pool.ts reverted to 4566ea5~1, the new test fails with 2 NATIVE_DOM_REALM_LEAK warnings (a-timer-0, a-timer-1), as t723 reported. Control on 4566ea5: with d-wait's 3.5 s wait cut to 0 s, so both timers are still pending when the worker stops, the deferred flush prints both warnings. Unretracted reports still warn, and retracted ones don't. The 5-hooked-realm test still expects and gets 3. The 'a retraction can't take back a printed warning' sentences are gone from realm-pool.ts and docs/design/realm-mode.md. No other doc or comment still describes the old immediate warning (grep docs, packages/vitest/src). Vitest 5.1.2's Pool stops every runner at the end of each run (exitPromises/sharedRunners in cancel()), so deferring the flush to the realm fork's stop delays warnings at most to the end of the run, watch mode included. The comment and docs text is short and concrete, with nothing to deslop. /code-review medium on 4566ea5 reported 2 'important' findings. Both are rated nit here (N1, N2): they need a retraction to arrive after Vitest's stop handshake, and the hinted path drops such retractions the same way.",
+  "findings": [
+    {
+      "id": "N1",
+      "severity": "nit",
+      "task": "t737",
+      "where": "packages/vitest/src/node/realm-pool.ts:819-830 (stopChild), :791-794 (onExit), :870-880 (stop)",
+      "fix": "None needed now. If it ever matters, keep a stopping realm fork's nativeDomRealmLeak listener until its exit and call warnLeaks() after the stop promise settles.",
+      "evidence": "/code-review flagged that stopChild() detaches onMessage and calls warnLeaks() in the same tick, so a retraction sent during the fork's shutdown is dropped. Not reachable in practice: Vitest sends a stop request and waits for the 'stopped' reply before it calls stop(), and replace() runs only after the 'stopped' reply of retireChild()'s stop. IPC is ordered, so every retraction sent before 'stopped' has been handled. A late retraction needs a GC finalizing a realm during the fork's own teardown. The hinted path (realm-hints.ts) loses such retractions through the same detached listener, so this is no regression."
+    },
+    {
+      "id": "N2",
+      "severity": "nit",
+      "task": "t737",
+      "where": "packages/vitest/src/node/realm-pool.ts:543-546 (dropParked, non-exit branch)",
+      "fix": "None needed now. Could move warnLeaks() after stopParked(child) resolves.",
+      "evidence": "/code-review flagged that a parked realm fork that emits 'error' without exiting has its reports warned before it stops. stopParked() removes onParkedMessage at once, so a later retraction can't be handled whenever warnLeaks() runs. Error path only."
+    },
+    {
+      "id": "N3",
+      "severity": "nit",
+      "task": "t737",
+      "where": "packages/vitest/src/node/realm-leak-corpus.test.ts ('takes back a report whose realm is collected before the worker stops')",
+      "fix": "Optionally assert that the realms were reported, e.g. a second runUnhinted() of the same files with d-wait's wait at 0 s expecting a-timer-0 and a-timer-1 (about 5 s more test time).",
+      "evidence": "The test expects no warning, so it would also pass if the leak check stopped reporting timer-held realms. The 0 s control in this review prints both warnings on 4566ea5, so the test passes for the right reason today."
+    }
+  ],
+  "gotchas": [
+    "In a fresh container `vp` isn't on PATH after setup-repo: use /home/user/native-dom/node_modules/.bin (pnpm -w scripts find it themselves).",
+    "A positive control for a 'no warning' test: copy the test file with sed changing the one wait (3500 -> 0) into packages/vitest/src/node and run it with -t; delete the copy afterwards."
+  ]
+}
