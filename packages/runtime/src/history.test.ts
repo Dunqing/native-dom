@@ -735,6 +735,15 @@ it("gives an about:blank frame its parent's origin", () => {
     "http://other.test"
   ]);
   expect(outer.contentWindow!.frameElement).toBe(outer);
+  // A frame that loaded a URL keeps that URL's origin when it goes to about:blank.
+  const loaded = document.createElement("iframe") as HTMLIFrameElement;
+  loaded.src = "http://third.test/";
+  document.body.append(loaded);
+  loaded.contentWindow!.location.href = "about:blank";
+  expect([loaded.contentWindow!.origin, loaded.contentWindow!.frameElement]).toEqual([
+    "null",
+    null
+  ]);
   // Removing the outer frame detaches the frames in it too.
   outer.remove();
   expect(() => frame.history.length).toThrow(expect.objectContaining({ name: "SecurityError" }));
@@ -761,6 +770,11 @@ it("relaxes document.domain to a suffix, with Chromium's errors", () => {
   expect(() => (document.domain = "sub.example.test")).toThrow(
     error("'sub.example.test' is not a suffix of 'example.test'.")
   );
+  // An about:blank frame has its parent's relaxed domain.
+  const iframe = document.createElement("iframe") as HTMLIFrameElement;
+  document.body.append(iframe);
+  expect(iframe.contentDocument!.domain).toBe("example.test");
+  iframe.remove();
   expect(() => (document.implementation.createHTMLDocument().domain = "x")).toThrow(
     error("A browsing context is required to set a domain.")
   );

@@ -273,8 +273,10 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   _detachTesterWindow(view: Window): void {
+    // Also when the iframe shows another window now: the tester stays usable on its own.
+    const tester = view.document._associatedWindow;
+    if (tester._frameOwner === this) tester._frameOwner = null;
     if (this.#contentWindow !== view) return;
-    view.document._associatedWindow._frameOwner = null;
     disconnectFocusedFrame(this);
     this.#windowFocused = false;
     this.#contentWindow = null;
@@ -339,14 +341,16 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   /**
-   * Makes `frame` this iframe's window. An about:blank or about:srcdoc document has the
-   * parent document's origin, unless the sandbox attribute leaves out allow-same-origin.
+   * Makes `frame` this iframe's window. A frame that starts at about:blank or about:srcdoc
+   * has the parent document's origin, unless the sandbox attribute leaves out
+   * allow-same-origin.
    */
   #adoptFrame(frame: Window): void {
     frameOwners.set(frame.document, this);
     frame._frameOwner = this;
     frame._inheritsOrigin =
-      !hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin");
+      frame.location.href.startsWith("about:") &&
+      (!hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin"));
     this.#contentWindow = frame;
   }
 
