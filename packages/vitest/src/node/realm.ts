@@ -210,6 +210,87 @@ export function installRealmNamespaces(vmModule: typeof import("node:vm"), conte
   });
 }
 
+// Node's require() of an ES module that has a default export and no `__esModule` export
+// returns a facade namespace that adds `__esModule: true`, so CommonJS compiled by Babel or
+// TypeScript reads `default` from it (https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require).
+// Vitest's vm loader (5.1.2, 5.2.0-beta.3) returns the namespace itself, so
+// `_interopRequireDefault(require("@ant-design/colors/es/generate")).default` is the namespace,
+// not the function, and 11 antd files failed at load in realm mode (t827). Vitest creates its
+// executor and defines it on the context in the same synchronous run that reads the context,
+// before it imports anything, so a microtask queued when it reads the context sees it. Without
+// the executor's members (another Vitest), require() keeps Vitest's result. Drop this once
+// Vitest's requireEsm returns the facade.
+interface VmExecutor {
+  cjs: { requireEsm: (path: string) => unknown };
+  esm: { requireEsModuleSync: (url: string) => object };
+  getModuleInformation: (path: string) => { url: string };
+}
+const wrappedExecutors = new WeakSet<object>();
+export function installRequireEsmFacade(
+  vmModule: typeof import("node:vm"),
+  context: Context
+): void {
+  const executor = (context as { __vitest_vm_context__?: { externalModulesExecutor?: VmExecutor } })
+    .__vitest_vm_context__?.externalModulesExecutor;
+  const requireEsm = executor?.cjs?.requireEsm;
+  if (
+    !executor ||
+    typeof requireEsm !== "function" ||
+    typeof executor.esm?.requireEsModuleSync !== "function" ||
+    typeof executor.getModuleInformation !== "function" ||
+    wrappedExecutors.has(executor)
+  )
+    return;
+  const { SourceTextModule } = vmModule as unknown as {
+    SourceTextModule: (new (
+      source: string,
+      options: { context: Context }
+    ) => {
+      linkRequests(modules: unknown[]): void;
+      instantiate(): void;
+      evaluate(): Promise<void>;
+      namespace: object;
+    }) & { prototype: { linkRequests?: unknown } };
+  };
+  // Vitest's require(esm) needs Node 24.9, which has linkRequests (from 24.8).
+  if (typeof SourceTextModule?.prototype.linkRequests !== "function") return;
+  wrappedExecutors.add(executor);
+  const { isModuleNamespaceObject } = process.getBuiltinModule("node:util").types;
+  // One facade per module, as Node caches the require() result.
+  const facades = new WeakMap<object, object>();
+  executor.cjs.requireEsm = (path) => {
+    // An object when isModuleNamespaceObject() holds, which isn't a type guard.
+    const exports = requireEsm(path) as object;
+    if (
+      !isModuleNamespaceObject(exports) ||
+      !Object.hasOwn(exports, "default") ||
+      Object.hasOwn(exports, "__esModule")
+    )
+      return exports;
+    // The module require() just evaluated, from Vitest's module cache.
+    const module = executor.esm.requireEsModuleSync(executor.getModuleInformation(path).url) as {
+      namespace: object;
+    };
+    // A "module.exports" export is the require() result as is, even another module's namespace.
+    if (module.namespace !== exports) return exports;
+    let facade = facades.get(module);
+    if (!facade) {
+      // Node's facade source (module_wrap.cc, CreateRequiredModuleFacade): live bindings.
+      const wrapper = new SourceTextModule(
+        "export * from 'm'; export { default } from 'm'; export const __esModule = true;",
+        { context }
+      );
+      wrapper.linkRequests([module]);
+      wrapper.instantiate();
+      // Synchronous: the facade has no top-level await and its source module is evaluated.
+      void wrapper.evaluate();
+      facade = wrapper.namespace;
+      facades.set(module, facade);
+    }
+    return facade;
+  };
+}
+
 // Data the runtime computes the same way in every realm (the runtime's realm-shared.ts,
 // realmSharedValue), kept once per worker. A JSON copy made here holds no realm's objects,
 // so the cache keeps no finished file's context alive.

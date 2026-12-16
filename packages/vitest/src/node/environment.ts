@@ -6,6 +6,7 @@ import {
   disposeRealm,
   installRealmNamespaces,
   installRejectionHook,
+  installRequireEsmFacade,
   loadRealmRuntime,
   type RealmRuntime
 } from "./realm.js";
@@ -707,7 +708,15 @@ export const environment: Environment = {
     const retention = managed && options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {
-      getVmContext: () => context,
+      getVmContext: () => {
+        queueMicrotask(() =>
+          installRequireEsmFacade(
+            process.getBuiltinModule("node:vm") as typeof import("node:vm"),
+            context
+          )
+        );
+        return context;
+      },
       async teardown() {
         const file = realmFile(global);
         const path = realmFilePath(global);

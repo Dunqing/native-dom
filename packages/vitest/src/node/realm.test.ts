@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, createVitest, startVitest, type TestSpecification } from "vitest/node";
+import { vmRequiresEsm } from "./realm-hints.js";
 import { otherDomWarning, realmPool } from "./realm-pool.js";
 
 const fixture = fileURLToPath(new URL("../../test/realm-fixture/", import.meta.url));
@@ -310,6 +311,90 @@ describe("realm mode (Vitest's vm pools)", () => {
           expect(names[0]![0]).toBe(names[1]![0]);
           expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
           expect(names[0]![2]).toBe(names[1]![2]);
+        } finally {
+          process.exitCode = exitCode;
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    );
+  }
+
+  for (const pool of ["realmPool", "vmThreads"] as const) {
+    // Vitest's vm loader runs require(esm) from Node 24.9 (realm-hints.ts).
+    it.skipIf(!vmRequiresEsm())(
+      `${pool}: require() of an ES module with a default export returns Node's __esModule facade`,
+      { timeout: 60_000 },
+      async () => {
+        const root = mkdtempSync(join(fixture, "..", "require-esm-"));
+        const exitCode = process.exitCode;
+        try {
+          // As @ant-design/colors: ES module files in a package without "type": "module".
+          const esm = join(root, "node_modules", "esm-files");
+          mkdirSync(join(esm, "es"), { recursive: true });
+          writeFileSync(join(esm, "package.json"), '{"name":"esm-files"}');
+          writeFileSync(
+            join(esm, "es", "generate.js"),
+            "export let count = 0; export const bump = () => ++count; export default function generate() { return 'generated'; }"
+          );
+          writeFileSync(join(esm, "es", "named.js"), "export const named = 1;");
+          writeFileSync(
+            join(esm, "es", "own.js"),
+            "export const __esModule = false; export default 'own';"
+          );
+          // Its require() result is generate.js's namespace, as is.
+          writeFileSync(
+            join(esm, "es", "result.js"),
+            "import * as ns from './generate.js'; export { ns as 'module.exports' }; export default 1;"
+          );
+          // As @ant-design/icons/lib: Babel's CommonJS output.
+          const cjs = join(root, "node_modules", "babel-output");
+          mkdirSync(cjs, { recursive: true });
+          writeFileSync(join(cjs, "package.json"), '{"name":"babel-output","main":"index.js"}');
+          writeFileSync(
+            join(cjs, "index.js"),
+            `"use strict";
+            function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
+            var _generate = _interopRequireDefault(require("esm-files/es/generate"));
+            exports.generated = (0, _generate.default)();
+            exports.facade = require("esm-files/es/generate");
+            exports.again = require("esm-files/es/generate");
+            exports.named = require("esm-files/es/named");
+            exports.own = require("esm-files/es/own");
+            exports.result = require("esm-files/es/result");`
+          );
+          writeFileSync(
+            join(root, "a.test.js"),
+            `import { expect, it } from 'vitest';
+            import { types } from 'node:util';
+            import { generated, facade, again, named, own, result } from 'babel-output';
+            it('matches Node', () => {
+              expect(generated).toBe('generated');
+              expect(types.isModuleNamespaceObject(facade)).toBe(true);
+              expect(Object.keys(facade)).toEqual(['__esModule', 'bump', 'count', 'default']);
+              expect(facade.__esModule).toBe(true);
+              expect(again).toBe(facade);
+              facade.bump();
+              expect(facade.count).toBe(1);
+              expect(Object.keys(named)).toEqual(['named']);
+              expect(own.__esModule).toBe(false);
+              expect(Object.keys(result)).toEqual(['bump', 'count', 'default']);
+            });`
+          );
+          const run = await startVitest([], {
+            root,
+            config: false,
+            watch: false,
+            reporters: [],
+            pool: pool === "realmPool" ? realmPool() : pool,
+            maxWorkers: 1,
+            environment: source("../index.ts")
+          });
+          await run.close();
+          expect(run.state.getUnhandledErrors()).toEqual([]);
+          const files = run.state.getFiles();
+          const tasks = files.flatMap((file) => [file, ...file.tasks]);
+          expect(tasks.flatMap((task) => task.result?.errors ?? [])).toEqual([]);
+          expect(files[0]!.tasks.map((task) => task.result?.state)).toEqual(["pass"]);
         } finally {
           process.exitCode = exitCode;
           rmSync(root, { recursive: true, force: true });

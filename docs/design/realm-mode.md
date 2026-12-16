@@ -137,6 +137,8 @@ On Node 24.19.0 with Vitest 5.1.2, VueUse's four `useDateFormat` timezone tests 
 
 Reka UI's three Popper bundle tests select Vitest's Node environment and invoke Vite's config bundler inside the worker. On both VM pools the bundler rejects its plugin options. The same failure reproduces without a DOM.
 
+For a CommonJS `require()` of an ES module with a default export and no `__esModule` export, Node returns a facade namespace that adds `__esModule: true`, which Babel's and TypeScript's CommonJS output reads to take `default`. Vitest 5.1.2's vm loader (and 5.2.0-beta.3) returns the namespace itself. In realm mode, `installRequireEsmFacade()` in `realm.ts` wraps the loader's `requireEsm` for each file and returns Node's facade, with live bindings and one facade per module. Without it, 11 antd files failed at load on Node 24 and 26 (`@ant-design/icons/lib` requires `@ant-design/colors/es/generate`, and `_generate.default` was the namespace, not the function), and realmPool() collected 1827 of the 2008 tests the forks pool runs (monitor run #25, t827). Vitest doesn't hand the environment its executor: it creates it after `setupVM` returns and defines it on the context in the same synchronous run that reads the context, so `getVmContext()` queues the wrap as a microtask, which runs before any module evaluates.
+
 Directus's login tests can finish while a Vue async component is still importing its dependencies. Vitest 5.1.2 then tries to resolve an external module after removing the file's worker state. The four tests pass, but their loaders reject after the file finishes. A two-file reproduction also fails on both VM pools with the node, happy-dom and jsdom environments.
 
 ### Other DOM environments
