@@ -86,8 +86,8 @@ export function nativeDom(): Plugin {
  */
 function markVmMemoryLimit(project: TestProject, vitest: Vitest): void {
   const pool = project.config.pool as string;
-  if ((pool !== "vmThreads" && pool !== "vmForks") || vitest.config.vmMemoryLimit === undefined)
-    return;
+  // Vitest treats a falsy limit as unset and falls back to its default (getWorkerMemoryLimit).
+  if ((pool !== "vmThreads" && pool !== "vmForks") || !vitest.config.vmMemoryLimit) return;
   const options = (project.config.environmentOptions ??= {}) as Record<string, unknown>;
   options[vmMemoryLimitOption] = true;
 }

@@ -107,6 +107,7 @@ describe("nativeDom plugin", () => {
       [{ pool: "vmThreads", vmMemoryLimit: "512MB" }, true],
       [{ pool: "vmForks", vmMemoryLimit: 0.25 }, true],
       [{ pool: "vmThreads" }, false],
+      [{ pool: "vmThreads", vmMemoryLimit: 0 }, false],
       [{ pool: "forks", vmMemoryLimit: "512MB" }, false],
       [{ vmMemoryLimit: "512MB" }, false]
     ] as const;
