@@ -4,7 +4,7 @@
 
 - **No-go for the template realm.** Sharing evaluated dependencies across a worker's realms breaks tests at the language level, and neither V8 nor Node can clone a context. P1 already meets the brief's stop rule: node_modules dependency evaluation plus setup files take 0.5-13.5% of realm worker CPU on the four suites, under 15% everywhere.
 - **What a perfect template could save, at most.** Dependencies, setup files, Vitest's own in-realm runtime, native-dom's in-realm modules and `setupVM` together take 9-33% of worker CPU (table below). Nothing measured here can get at that share without breaking isolation.
-- **P2 (share everything but evaluation) is mostly already in Vitest.** Vitest 5.0.0 and later share each inlined module's compiled `vm.Script` across a worker's contexts and keep a V8 code cache for externals. The per-worker transformed-text map is the one piece left. It cut Element Web's wall time by 9% (paired 0.918, 0.924 and 0.892 against A/A 1.016, 1.012 and 0.970, same tests, no peak-memory change). On the three browser projects it was within noise (0.99-1.00 against an A/A spread of 0.97-1.09).
+- **P2 (share everything but evaluation) is mostly already in Vitest.** Vitest 5.0.0, 5.1.0 and 5.1.2, the versions these suites use, share each inlined module's compiled `vm.Script` across a worker's contexts and keep a V8 code cache for externals. The per-worker transformed-text map is the one piece left. It cut Element Web's wall time by 9% (paired 0.918, 0.924 and 0.892 against A/A 1.016, 1.012 and 0.970, same tests, no peak-memory change). On the three browser projects it was within noise (0.99-1.00 against an A/A spread of 0.97-1.09).
 - **P3(a) shared instances:** realm-bound free globals break 5 Preact tests (flaky), 103 VueUse tests and 8,211 base-ui-solid tests, and make 693 of Element Web's 697 files fail. **P3(b) startup snapshot:** blocked three ways on Node 22.23.5. **P3(c) context clone:** no such API exists in V8 or Node.
 - **P4.** realmPool's context global is not the Window object. native-dom installs the window's members on a fresh `DONT_CONTEXTIFY` global, and `window`/`self`/`top`/`parent` return that global. The install costs about 1.3-1.5 ms per file, which caps the saving from making the window the global. It doesn't change instanceof across the Node boundary. Not worth it for speed.
 - **Worth pursuing instead** (all in Vitest; estimates are wall time): the per-worker text map (-9% on Element Web) and t694's other loader fixes (worker-wide `require.resolve` cache, no `codeCache.store` on a cached script). The three together measured -2 to -7% on TanStack Query and Radix UI. Then an experiment: evaluate Vitest's realm-independent runtime (chai, expect, snapshot) once per worker. Its ceiling is 1.7-9.4% of worker CPU.
@@ -25,7 +25,7 @@
 - **Prototypes.** Local, env-gated patches to each suite's installed Vitest. Off by default, so one install serves every side (`scripts/`):
   - `patch-share-deps.py` (P3a, `T829_SHARE_DEPS=1`);
   - t694's `patch-vitest.py` (P2 text map, `T694_TEXT=1`; also `T694_RESOLVE`, `T694_STORE`);
-  - `patch-worker-entry.sh` plus `fork-hook.cjs` (CPU profiles in 15 s chunks; `NODE_OPTIONS` doesn't reach realmPool's forks).
+  - `patch-worker-entry.sh` plus `fork-hook.cjs` (CPU profiles in 15 s chunks; the forks got the harness's `NODE_OPTIONS` without a `--require` passed through `--env`).
 - **Rounds.** `scripts/rounds.sh`: sides base, share, aa (base again, the A/A control) and text, in a rotating order. 3 rounds for the browser projects. Element Web had 2 rounds of all four sides plus a third of text, base and aa. One extra shared run kept its Vitest log. One harness invocation per side and round. Raw logs and the per-round summary are in `data/rounds/`; `scripts/summarize.py` builds the tables.
 
 ## P1. Cost breakdown
@@ -116,7 +116,7 @@ Setup files and project modules are evaluated per realm.
 | base-ui-solid |       113.5 |         57.5 |         0.51 | 10169 → 1958                |                      8,211 |
 | Element Web   |       205.5 |         68.8 |         0.33 | 8297 → 1184-1353            |  693 of 697 files fail     |
 
-- **Failing tests.** Every changed test went from pass to fail. The lists are in `data/share-failures-<suite>.tsv` (test name, rounds it failed in); for Element Web, `data/share-failures-element-web.txt` lists the failing files.
+- **Failing tests.** Every changed test went from pass to fail. The lists are in `data/share-failures-<suite>.tsv` (test name, rounds it failed in; tests with the same full name collapse, so base-ui-solid's list has 8,056 lines for the harness's 8,211 failures); for Element Web, `data/share-failures-element-web.txt` lists the failing files.
 - **The speed numbers are not a speed-up.** Failing tests stop early: base-ui-solid's "0.51" is 8,211 tests that no longer run their bodies. The honest upper bound for sharing is the P1 share above: 0.5-13.5% of CPU for dependencies and setup files.
 - **Freezing.** The brief's frozen sharing changes nothing here: the failures don't come from mutation.
 
