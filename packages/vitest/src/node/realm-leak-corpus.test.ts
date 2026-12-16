@@ -10,6 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { BaseSequencer, startVitest, type TestSpecification } from "vitest/node";
+import { leakFiles, leakMajorGcs, realmLeakCode } from "./realm-leak-warning.js";
 import { leftoverCode } from "./realm-leftovers.js";
 import { realmPool } from "./realm-pool.js";
 
@@ -120,6 +121,22 @@ const expectedLeftovers = [
     "the run. (2 files, such as a-signal-exit-3-0.test.js)"
 ].sort();
 
+// The leak warning's lines: each retained realm's file and what likely holds it. Sorted.
+const listeners =
+  'process "exit", "beforeExit", "warning", "message", "removeListener", "nd-custom" and ' +
+  `Symbol(nd-custom) listeners added by ${dependency}`;
+const sighup = `a process "SIGHUP" listener added by ${dependency}`;
+const expectedLeaks = [
+  "  a-graceful-fs-0.test.js (likely held by a replaced process.cwd)",
+  `  a-process-events-0.test.js (likely held by ${listeners})`,
+  `  a-process-events-1.test.js (likely held by ${listeners})`,
+  `  a-signal-exit-3-0.test.js (likely held by ${sighup})`,
+  `  a-signal-exit-3-1.test.js (likely held by ${sighup})`,
+  `  a-signal-exit-4-0.test.js (likely held by ${sighup})`,
+  `  a-signal-exit-4-1.test.js (likely held by ${sighup})`,
+  `  a-worker-global-1.test.js (likely held by a function on the worker's global ("ndLeakHook"))`
+];
+
 // Registers the realm's global with a registry of the worker's realm. A WeakRef would keep it
 // until V8 clears the objects kept during the job, which needn't happen between files.
 const register = `
@@ -189,7 +206,8 @@ describe("realm leak corpus", () => {
               rounds.map((round) => `${name}-${round}`)
             )
           )};
-          for (let i = 0; i < 20 && alive().length > expected.length; i++) {
+          // At least leakMajorGcs, so the files after this one check every realm.
+          for (let i = 0; i < 20 && (i < ${leakMajorGcs} || alive().length > expected.length); i++) {
             await new Promise((resolve) => setTimeout(resolve, 10));
             host.gc();
           }
@@ -197,6 +215,13 @@ describe("realm leak corpus", () => {
           expect(alive().sort()).toEqual(expected.sort());
         });`
         );
+        // The leak check reports a realm after leakFiles later files.
+        for (let i = 0; i < leakFiles; i++) {
+          writeFileSync(
+            join(root, `zz-after-${i}.test.js`),
+            `import { it } from 'vitest';\nit('runs', () => {});`
+          );
+        }
         class ByName extends BaseSequencer {
           override async sort(files: TestSpecification[]) {
             return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
@@ -221,7 +246,7 @@ describe("realm leak corpus", () => {
           .filter((task) => task.result?.state !== "pass")
           .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
         expect(failures).toEqual([]);
-        expect(tasks).toHaveLength(names.length * rounds + 1);
+        expect(tasks).toHaveLength(names.length * rounds + 1 + leakFiles);
         // The pool's end-of-run warning names what each pattern left and what to change.
         await new Promise((resolve) => setImmediate(resolve));
         const leftovers = warnings.filter((warning) => warning.code === leftoverCode);
@@ -230,6 +255,15 @@ describe("realm leak corpus", () => {
         const dir = `${relative(process.cwd(), root)}/`;
         const lines = leftovers[0]!.message.split("\n").slice(1);
         expect(lines.map((line) => line.replaceAll(dir, "")).sort()).toEqual(expectedLeftovers);
+        // One end-of-run leak warning, naming the realms that stay and none that were collected.
+        const leaks = warnings.filter((warning) => warning.code === realmLeakCode);
+        expect(leaks).toHaveLength(1);
+        expect(
+          leaks[0]!.message
+            .split("\n")
+            .slice(1)
+            .map((line) => line.replaceAll(dir, ""))
+        ).toEqual(expectedLeaks);
       } finally {
         process.off("warning", onWarning);
         process.exitCode = exitCode;

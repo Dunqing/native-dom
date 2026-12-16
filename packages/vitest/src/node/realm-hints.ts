@@ -1,11 +1,12 @@
 // Hints from realmPool()'s main process for problems in the project's code or its Node
 // version, not in native-dom: what files left on the workers' shared process and fs (reported
-// by each worker, docs/design/realm-mode.md "Leftover detector"), test files that failed to
-// load because Node can't require() an ES module in a realm, and a Node 24 whose V8 crashes
-// in realm mode.
+// by each worker, docs/design/realm-mode.md "Leftover detector"), files whose realms stayed in
+// memory ("Leak warning"), test files that failed to load because Node can't require() an ES
+// module in a realm, and a Node 24 whose V8 crashes in realm mode.
 
 import { relative } from "node:path";
 import type { TestModule, Vitest } from "vitest/node";
+import { leakSummary, realmLeakCode, type Leak } from "./realm-leak-warning.js";
 import {
   leftoverCode,
   leftoverLine,
@@ -24,6 +25,11 @@ export interface RealmHints {
   leftovers(file: string, leftovers: readonly Leftover[]): void;
   /** A file the pool ran in a realm. */
   ran(file: string): void;
+  /** A worker's report of a realm that outlived the leak check: its id, its file (an absolute
+   * path) and likely retainer. */
+  leaked(id: string, file: string | undefined, retainer: string | undefined): void;
+  /** A later report that the realm of report `id` was collected. */
+  collected(id: string): void;
 }
 
 /** Whether Vitest's vm loader can run a CommonJS require() of an ES module: Node 24.9+. */
@@ -116,9 +122,13 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
   if (known) return known;
   const sources = new Map<string, Source>();
   const ran = new Set<string>();
+  // The run's reports not retracted, by id: a retraction from a realm an earlier run reported
+  // finds nothing.
+  const leaks = new Map<string, Leak>();
   const clear = () => {
     sources.clear();
     ran.clear();
+    leaks.clear();
   };
   const hints: RealmHints = {
     leftovers(file, leftovers) {
@@ -134,6 +144,12 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
     },
     ran(file) {
       ran.add(file);
+    },
+    leaked(id, file, retainer) {
+      leaks.set(id, { file: file && relative(reportRoot, file), retainer });
+    },
+    collected(id) {
+      leaks.delete(id);
     }
   };
   runs.set(reporters, hints);
@@ -147,6 +163,21 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
           process.emitWarning(leftoverWarning(all.slice(0, listed), all.length), {
             code: leftoverCode
           });
+        }
+        if (leaks.size) {
+          // One line per file: a file can run in several projects' workers.
+          const files = new Map<string | undefined, Leak>();
+          for (const leak of leaks.values()) {
+            const known = files.get(leak.file);
+            if (!known) files.set(leak.file, { ...leak });
+            else known.retainer ??= leak.retainer;
+          }
+          // By code point, unnamed last.
+          const name = (leak: Leak) => leak.file ?? "\uffff";
+          const all = [...files.values()].sort((a, b) =>
+            name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0
+          );
+          process.emitWarning(leakSummary(all), { code: realmLeakCode });
         }
         if (ran.size && !vmRequiresEsm()) {
           const failed = modules

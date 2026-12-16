@@ -1,68 +1,96 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  RealmLeakWarning,
+  LeakWarnings,
+  RealmLeaks,
   leakFiles,
+  leakListed,
   leakMajorGcs,
+  leakSummary,
   leakWarnings,
   realmFile
 } from "./realm-leak-warning.js";
 
-// A worker whose major GC count the test sets, and the warnings it gets.
+// A worker whose clock and major GC marking starts the test sets, and the reports it gets.
 function worker() {
-  const host = { gcs: 0, warnings: [] as string[] };
-  const leaks = new RealmLeakWarning({
-    majorGcs: () => host.gcs,
-    warn: (message) => host.warnings.push(message)
+  const host = { now: 0, marks: [] as number[], leaks: [] as [string | undefined, string?][] };
+  const leaks = new RealmLeaks({
+    now: () => host.now,
+    majorGcsSince: (time) => host.marks.filter((mark) => mark > time).length,
+    leaked: (file, retainer) => host.leaks.push([file, retainer]),
+    retainer: (global) => (global as { held?: string }).held
   });
-  return { host, leaks };
+  // Major GCs marked after now.
+  const gc = (count = 1) => {
+    for (let i = 0; i < count; i++) host.marks.push(++host.now);
+  };
+  return { host, leaks, gc };
 }
 
-describe("RealmLeakWarning", () => {
-  it("warns once for a realm still alive enough files and major GCs later", () => {
-    const { host, leaks } = worker();
-    const kept = {};
+describe("RealmLeaks", () => {
+  it("reports once a realm still alive enough files and major GCs later", () => {
+    const { host, leaks, gc } = worker();
+    const kept = { held: 'a process "exit" listener' };
     leaks.released(kept, "a.test.ts");
     for (let i = 1; i < leakFiles; i++) leaks.released({}, `${i}.test.ts`);
-    host.gcs = leakMajorGcs;
-    expect(host.warnings).toEqual([]);
+    gc(leakMajorGcs);
+    expect(host.leaks).toEqual([]);
     leaks.released({}, "late.test.ts");
-    expect(host.warnings).toHaveLength(1);
-    expect(host.warnings[0]).toMatch(/^a\.test\.ts's realm is still in memory/);
-    expect(host.warnings[0]).toContain("NATIVE_DOM_VITEST_RETENTION=1");
+    expect(host.leaks).toEqual([["a.test.ts", 'a process "exit" listener']]);
     // Checked once: later files don't report it again.
     for (let i = 0; i < leakFiles; i++) leaks.released({}, "more.test.ts");
-    host.gcs += leakMajorGcs;
+    gc(leakMajorGcs);
     leaks.check();
-    expect(host.warnings.filter((line) => line.startsWith("a.test.ts"))).toHaveLength(1);
+    expect(host.leaks.filter(([file]) => file === "a.test.ts")).toHaveLength(1);
     expect(kept).toBeDefined();
   });
 
-  it("waits for the major GCs however many files ran", () => {
-    const { host, leaks } = worker();
+  it("counts only major GCs marked after the teardown", () => {
+    const { host, leaks, gc } = worker();
     const kept = {};
+    // The teardown's own collection, and a marking that started before the teardown, ran
+    // with the realm alive; the observer can deliver them after it.
+    host.marks.push(host.now - 1, host.now);
     leaks.released(kept, "a.test.ts");
     for (let i = 0; i < leakFiles; i++) leaks.released({}, "b.test.ts");
-    host.gcs = leakMajorGcs - 1;
+    gc(leakMajorGcs - 1);
     leaks.check();
-    expect(host.warnings).toEqual([]);
-    host.gcs = leakMajorGcs;
+    expect(host.leaks).toEqual([]);
+    gc();
     leaks.check();
-    expect(host.warnings).toHaveLength(1);
+    expect(host.leaks).toHaveLength(1);
     expect(kept).toBeDefined();
   });
+});
 
+describe("LeakWarnings", () => {
   it("names no file when it doesn't know it, and stops after its limit", () => {
-    const { host, leaks } = worker();
-    const kept = Array.from({ length: leakWarnings + 2 }, () => ({}));
-    for (const global of kept) leaks.released(global, undefined);
-    for (let i = 0; i < leakFiles; i++) leaks.released({}, "b.test.ts");
-    host.gcs = leakMajorGcs;
-    leaks.check();
-    expect(host.warnings).toHaveLength(leakWarnings);
-    expect(host.warnings[0]).toMatch(/^A finished test file's realm/);
-    expect(host.warnings.at(-1)).toContain("aren't reported");
-    expect(leaks.suppressed).toBe(2);
-    expect(kept).toHaveLength(leakWarnings + 2);
+    const warnings: string[] = [];
+    const warner = new LeakWarnings((message) => warnings.push(message));
+    for (let i = 0; i < leakWarnings + 2; i++) warner.leaked(undefined, undefined);
+    expect(warnings).toHaveLength(leakWarnings);
+    expect(warnings[0]).toMatch(/^A finished test file's realm is still in memory/);
+    expect(warnings[0]).toContain("NATIVE_DOM_VITEST_RETENTION=1");
+    expect(warnings.at(-1)).toContain("aren't reported");
+    expect(warner.suppressed).toBe(2);
+  });
+});
+
+describe("leakSummary", () => {
+  it("lists the files with their retainers, then how many more", () => {
+    const leaks = Array.from({ length: leakListed + 2 }, (_, i) => ({
+      file: `src/${String(i).padStart(2, "0")}.test.ts`,
+      retainer: i === 0 ? 'a process "exit" listener added by signal-exit' : undefined
+    }));
+    const lines = leakSummary(leaks).split("\n");
+    expect(lines[0]).toMatch(/^12 finished test files' realms stayed in memory through 3 later/);
+    expect(lines[0]).toContain("NATIVE_DOM_VITEST_RETENTION=1");
+    expect(lines.slice(1, 3)).toEqual([
+      '  src/00.test.ts (likely held by a process "exit" listener added by signal-exit)',
+      "  src/01.test.ts"
+    ]);
+    expect(lines).toHaveLength(leakListed + 2);
+    expect(lines.at(-1)).toBe("  and 2 more");
+    expect(leakSummary(leaks.slice(1, 2))).toMatch(/^1 finished test file's realm stayed/);
   });
 });
 
