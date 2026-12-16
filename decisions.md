@@ -1181,3 +1181,7 @@ Decision (2026-12-16, r20, later): on the t781 body Window handler forwarding (t
 Decision (2026-12-16, r20): the user said "revet cdp support." Revert t767's CDP commit b69af13 (Emulation.setEmulatedMedia, setTouchEmulationEnabled) on main; keep 0a374ab (navigator.vibrate). Queued as t826 (effort medium). t793 (review of t766+t767) is already running; the CDP part of that review is superseded.
 
 Decision (2026-12-16, r20): t762 scope changed. The user answered "1" to the offer to finish and land the relabeling with no follow-up fix tasks; the result lists only entries matching monitor known failures or real suites.
+
+Decision (2026-12-16, r20, 17:19 pass): t801 attempt 1 was blocked (results/t801-a1.json, 16cb784f; options A/B/C). The user chose option C, in their words "C": drop the cold-worker undici trigger from a3a93b0 so undici loads on first Request/fetch. Sent back to the same session as attempt 2 (expects results/t801-a2.json).
+
+Decision (2026-12-16, r20, 17:19 pass): the repo rule landed on main as df33a7f (AGENTS.md Gate): after a rebase onto a moved main, rerun the full gate only if the rebase had conflicts or the incoming commits touch your files, their imports, native-core, Cargo files or workspace config; otherwise typecheck + changed packages' tests. The user approved with "yes". Added to board.json brief_rules.
