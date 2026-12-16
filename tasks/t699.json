@@ -17,7 +17,7 @@
   "wip_branch": "wip/perf-2-t679-release",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "tags": [
     "worker",
     "native-dom"
