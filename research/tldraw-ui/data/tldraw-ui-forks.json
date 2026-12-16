@@ -1,0 +1,487 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19129456,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "1cef0d02ba90191ce1906e82213c627ac29cb94a",
+    "dirty": false,
+    "source": "/home/user/nd-packed"
+  },
+  "checkouts": {
+    "tldraw-ui": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tldraw-ui": {
+      "excludedFiles": 4,
+      "nativeDom": 1,
+      "byDom": {
+        "happy-dom": 1
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-ui",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 37655.981789,
+      "peakPssMB": 1360.8,
+      "peakProcessPssMB": 1194,
+      "anonHugePagesAtPeakPssMB": 56,
+      "pssSamples": 75,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "0.0.12",
+      "durationMs": 36810,
+      "transformMs": 7506.710508000175,
+      "setupMs": 2132.5346480000117,
+      "importMs": 29763.739825999808,
+      "testsMs": 62722.47992499999,
+      "environmentMs": 1857.6228659999865,
+      "nativeDomSetupCount": 26,
+      "nativeDomSetupMs": 301.64640699999006,
+      "nativeDomPopulateGlobalMs": 118.86428300001194,
+      "nativeDomCreateWindowMs": 129.70487500001093,
+      "nativeDomHostCompatMs": 5.523936000000617,
+      "outputTail": "\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":4.156283000000258,\"captureHostCompatMs\":0.10137899999972433,\"installHostCompatMs\":0.02449700000215671,\"populateGlobalMs\":5.506876999999804,\"installEventTargetMs\":1.9525530000028084,\"totalMs\":12.686535999997432,\"hostCompatKeys\":25,\"globalKeys\":627}\nstderr | src/test/ui/menuSubmenus.test.tsx > context menu submenus > stay hidden with nothing selected when an action is replaced without isEnabled\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":3.7550669999982347,\"captureHostCompatMs\":0.962918000001082,\"installHostCompatMs\":0.026601000001392094,\"populateGlobalMs\":3.747551000000385,\"installEventTargetMs\":0.35344199999963166,\"totalMs\":9.788194000000658,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":3.071395000002667,\"captureHostCompatMs\":0.0939010000001872,\"installHostCompatMs\":0.02402099999744678,\"populateGlobalMs\":5.326817000001029,\"installEventTargetMs\":0.3276240000013786,\"totalMs\":9.81477299999824,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":5.107603000000381,\"captureHostCompatMs\":0.20344900000054622,\"installHostCompatMs\":0.03595199999836041,\"populateGlobalMs\":4.2750340000020515,\"installEventTargetMs\":0.35679300000265357,\"totalMs\":11.07589100000041,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":6.9144930000038585,\"captureHostCompatMs\":0.1957540000003064,\"installHostCompatMs\":0.034381999998004176,\"populateGlobalMs\":4.558290000000852,\"installEventTargetMs\":0.398589999997057,\"totalMs\":13.014564999997674,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":2.633072999997239,\"captureHostCompatMs\":0.3116550000049756,\"installHostCompatMs\":0.021548999997321516,\"populateGlobalMs\":3.828019000000495,\"installEventTargetMs\":0.4153080000032787,\"totalMs\":8.02257400000235,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":5.033016000001226,\"captureHostCompatMs\":0.1523349999988568,\"installHostCompatMs\":0.0371000000013737,\"populateGlobalMs\":3.6170810000039637,\"installEventTargetMs\":0.4104979999974603,\"totalMs\":10.310326999999234,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":4.396656000004441,\"captureHostCompatMs\":0.21421600000030594,\"installHostCompatMs\":0.041514000004099216,\"populateGlobalMs\":4.392896000004839,\"installEventTargetMs\":0.4202999999979511,\"totalMs\":10.757047999999486,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7184,\"createWindowMs\":8.59788899999694,\"captureHostCompatMs\":0.0910409999996773,\"installHostCompatMs\":0.029816000002028886,\"populateGlobalMs\":3.417276000000129,\"installEventTargetMs\":0.39989499999501277,\"totalMs\":13.73020600000018,\"hostCompatKeys\":25,\"globalKeys\":627}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "tldraw-ui",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 44654.558741,
+      "peakPssMB": 2111.8,
+      "peakProcessPssMB": 1947,
+      "anonHugePagesAtPeakPssMB": 42,
+      "pssSamples": 89,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 43700,
+      "transformMs": 7170.012603000144,
+      "setupMs": 1942.2274210000096,
+      "importMs": 28401.41237699985,
+      "testsMs": 76761.05817999999,
+      "environmentMs": 10082.709047000008,
+      "outputTail": "When testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "tldraw-ui",
+      "dom": "happy-dom",
+      "index": 2,
+      "exitCode": 0,
+      "wallMs": 40513.95980000001,
+      "peakPssMB": 2103.4,
+      "peakProcessPssMB": 1938.8,
+      "anonHugePagesAtPeakPssMB": 44,
+      "pssSamples": 81,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 39730,
+      "transformMs": 7075.931605999954,
+      "setupMs": 1733.136984000019,
+      "importMs": 25775.255169000044,
+      "testsMs": 69336.295642,
+      "environmentMs": 9426.776808000017,
+      "outputTail": "When testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "tldraw-ui",
+      "dom": "native-dom",
+      "index": 2,
+      "exitCode": 0,
+      "wallMs": 33567.43123399999,
+      "peakPssMB": 1376.6,
+      "peakProcessPssMB": 1211.9,
+      "anonHugePagesAtPeakPssMB": 54,
+      "pssSamples": 67,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "0.0.12",
+      "durationMs": 32729.999999999996,
+      "transformMs": 7035.4846809999,
+      "setupMs": 1967.003226000018,
+      "importMs": 25817.40934700009,
+      "testsMs": 56684.855211,
+      "environmentMs": 1659.595301999988,
+      "nativeDomSetupCount": 26,
+      "nativeDomSetupMs": 305.4844089999975,
+      "nativeDomPopulateGlobalMs": 114.58941199999754,
+      "nativeDomCreateWindowMs": 122.55603199999041,
+      "nativeDomHostCompatMs": 17.332553999997344,
+      "outputTail": "act(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":3.9339229999968666,\"captureHostCompatMs\":0.18064200000299024,\"installHostCompatMs\":0.0792829999991227,\"populateGlobalMs\":6.495192000002135,\"installEventTargetMs\":0.21390299999984563,\"totalMs\":11.75718599999891,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":6.950355999997555,\"captureHostCompatMs\":0.08836999999766704,\"installHostCompatMs\":0.02388000000064494,\"populateGlobalMs\":7.436206999998831,\"installEventTargetMs\":0.32299799999964307,\"totalMs\":17.458638999996765,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":5.135461000001669,\"captureHostCompatMs\":0.17335200000161421,\"installHostCompatMs\":0.03687599999830127,\"populateGlobalMs\":4.006004999999277,\"installEventTargetMs\":0.4470020000007935,\"totalMs\":10.918745999999373,\"hostCompatKeys\":25,\"globalKeys\":627}\nstderr | src/test/ui/menuSubmenus.test.tsx > context menu submenus > stay hidden with nothing selected when an action is replaced without isEnabled\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":2.21260600000096,\"captureHostCompatMs\":0.04946099999870057,\"installHostCompatMs\":0.01763099999880069,\"populateGlobalMs\":5.83643099999972,\"installEventTargetMs\":0.1968059999999241,\"totalMs\":13.551029000002018,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":3.1589459999995597,\"captureHostCompatMs\":0.07723800000167103,\"installHostCompatMs\":0.02357300000221585,\"populateGlobalMs\":2.082845000000816,\"installEventTargetMs\":0.21638399999937974,\"totalMs\":10.540195000001404,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":7.118005999996967,\"captureHostCompatMs\":0.08841499999834923,\"installHostCompatMs\":0.0232319999995525,\"populateGlobalMs\":2.4339950000030512,\"installEventTargetMs\":3.3320610000009765,\"totalMs\":13.987833999999566,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":4.190707999998267,\"captureHostCompatMs\":0.20812699999805773,\"installHostCompatMs\":0.022957000001042616,\"populateGlobalMs\":3.6113829999994778,\"installEventTargetMs\":0.2949590000025637,\"totalMs\":9.162662999999156,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":2.9105930000005173,\"captureHostCompatMs\":0.13396300000022165,\"installHostCompatMs\":0.02069599999958882,\"populateGlobalMs\":2.1712379999989935,\"installEventTargetMs\":0.1674299999976938,\"totalMs\":6.046009999998205,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":8.367494000001898,\"captureHostCompatMs\":0.06523200000083307,\"installHostCompatMs\":0.020885999998426996,\"populateGlobalMs\":2.2340769999973418,\"installEventTargetMs\":0.23328100000071572,\"totalMs\":11.760345999999117,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7527,\"createWindowMs\":6.652116999997816,\"captureHostCompatMs\":7.223238999999012,\"installHostCompatMs\":0.06057900000087102,\"populateGlobalMs\":3.0899759999992966,\"installEventTargetMs\":0.24074499999915133,\"totalMs\":18.224911000001157,\"hostCompatKeys\":25,\"globalKeys\":627}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "tldraw-ui",
+      "dom": "native-dom",
+      "index": 3,
+      "exitCode": 0,
+      "wallMs": 33173.597545,
+      "peakPssMB": 1378.8,
+      "peakProcessPssMB": 1214,
+      "anonHugePagesAtPeakPssMB": 58,
+      "pssSamples": 67,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "0.0.12",
+      "durationMs": 32350,
+      "transformMs": 6825.762438999467,
+      "setupMs": 1878.051398000016,
+      "importMs": 25274.805753000517,
+      "testsMs": 56271.78735199999,
+      "environmentMs": 1631.2496070000032,
+      "nativeDomSetupCount": 26,
+      "nativeDomSetupMs": 215.57418600000688,
+      "nativeDomPopulateGlobalMs": 87.16098799999975,
+      "nativeDomCreateWindowMs": 92.78798400000323,
+      "nativeDomHostCompatMs": 3.7495400000059362,
+      "outputTail": "act(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to PopperContent inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Tooltip inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Presence inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to TooltipSingleton inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":4.448073000003205,\"captureHostCompatMs\":0.10791600000084145,\"installHostCompatMs\":0.030010000002221204,\"populateGlobalMs\":3.1635999999998603,\"installEventTargetMs\":0.189912000001641,\"totalMs\":8.870806999999331,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":3.63572700000077,\"captureHostCompatMs\":0.08976100000290899,\"installHostCompatMs\":0.024679999998625135,\"populateGlobalMs\":3.7451320000000123,\"installEventTargetMs\":0.18884299999990617,\"totalMs\":8.59347500000149,\"hostCompatKeys\":25,\"globalKeys\":627}\nstderr | src/test/ui/menuSubmenus.test.tsx > context menu submenus > stay hidden with nothing selected when an action is replaced without isEnabled\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":3.218022999997629,\"captureHostCompatMs\":0.05941100000200095,\"installHostCompatMs\":0.020973999999114312,\"populateGlobalMs\":2.3304360000001907,\"installEventTargetMs\":0.24177599999893573,\"totalMs\":6.602305000000342,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":4.264639999997598,\"captureHostCompatMs\":0.14244000000326196,\"installHostCompatMs\":0.03254699999888544,\"populateGlobalMs\":1.9887720000006084,\"installEventTargetMs\":0.3283480000027339,\"totalMs\":7.736821000002237,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":4.689577999997709,\"captureHostCompatMs\":0.12207900000066729,\"installHostCompatMs\":0.030573000000003958,\"populateGlobalMs\":3.8695689999985916,\"installEventTargetMs\":0.3446330000006128,\"totalMs\":10.311540999999124,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":2.766327999997884,\"captureHostCompatMs\":0.18856800000139629,\"installHostCompatMs\":0.017532000001665438,\"populateGlobalMs\":2.159164000000601,\"installEventTargetMs\":0.2029179999990447,\"totalMs\":5.9763980000025185,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":5.594874999998865,\"captureHostCompatMs\":0.12228899999900023,\"installHostCompatMs\":0.101503000001685,\"populateGlobalMs\":3.5230889999984356,\"installEventTargetMs\":0.4288410000008298,\"totalMs\":10.853024000000005,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":4.04216599999927,\"captureHostCompatMs\":0.0913220000002184,\"installHostCompatMs\":0.025180000000545988,\"populateGlobalMs\":2.393144999998185,\"installEventTargetMs\":0.331850000002305,\"totalMs\":7.8431070000006,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":3.5482709999996587,\"captureHostCompatMs\":0.08726300000125775,\"installHostCompatMs\":0.026022999998531304,\"populateGlobalMs\":4.358620999999403,\"installEventTargetMs\":0.36079400000016904,\"totalMs\":9.346368000002258,\"hostCompatKeys\":25,\"globalKeys\":627}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":7679,\"createWindowMs\":2.409440999999788,\"captureHostCompatMs\":0.05187699999805773,\"installHostCompatMs\":0.05349299999943469,\"populateGlobalMs\":2.014874000000418,\"installEventTargetMs\":0.1970469999978377,\"totalMs\":5.37200600000142,\"hostCompatKeys\":25,\"globalKeys\":627}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "tldraw-ui",
+      "dom": "happy-dom",
+      "index": 3,
+      "exitCode": 0,
+      "wallMs": 36202.230402999965,
+      "peakPssMB": 2191.6,
+      "peakProcessPssMB": 2026.9,
+      "anonHugePagesAtPeakPssMB": 42,
+      "pssSamples": 73,
+      "tests": {
+        "passed": 314,
+        "failed": 0,
+        "skipped": 2,
+        "todo": 0,
+        "total": 316
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 35330,
+      "transformMs": 6575.001667999924,
+      "setupMs": 1636.7020119999975,
+      "importMs": 24903.84975700008,
+      "testsMs": 58397.06605399999,
+      "environmentMs": 8609.729306999996,
+      "outputTail": "act(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to ForwardRef inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to ForwardRef inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to SliderThumb inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to ForwardRef inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to ForwardRef inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Popper inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/test/ui/menuSubmenus.test.tsx > context menu submenus > stay hidden with nothing selected when an action is replaced without isEnabled\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.group' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.frame-selection' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item '[object Object]' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\nMenu item 'action.pack' isn't shown in the keyboard shortcuts dialog because it doesn't have a keyboard shortcut.\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tldraw-ui\u0000native-dom": {
+      "wallMs": {
+        "count": 3,
+        "median": 33567.43123399999,
+        "p95": 37655.981789,
+        "min": 33173.597545,
+        "max": 37655.981789
+      },
+      "peakPssMB": {
+        "count": 3,
+        "median": 1376.6,
+        "p95": 1378.8,
+        "min": 1360.8,
+        "max": 1378.8
+      },
+      "peakProcessPssMB": {
+        "count": 3,
+        "median": 1211.9,
+        "p95": 1214,
+        "min": 1194,
+        "max": 1214
+      },
+      "durationMs": {
+        "count": 3,
+        "median": 32729.999999999996,
+        "p95": 36810,
+        "min": 32350,
+        "max": 36810
+      },
+      "environmentMs": {
+        "count": 3,
+        "median": 1659.595301999988,
+        "p95": 1857.6228659999865,
+        "min": 1631.2496070000032,
+        "max": 1857.6228659999865
+      },
+      "transformMs": {
+        "count": 3,
+        "median": 7035.4846809999,
+        "p95": 7506.710508000175,
+        "min": 6825.762438999467,
+        "max": 7506.710508000175
+      },
+      "setupMs": {
+        "count": 3,
+        "median": 1967.003226000018,
+        "p95": 2132.5346480000117,
+        "min": 1878.051398000016,
+        "max": 2132.5346480000117
+      },
+      "importMs": {
+        "count": 3,
+        "median": 25817.40934700009,
+        "p95": 29763.739825999808,
+        "min": 25274.805753000517,
+        "max": 29763.739825999808
+      },
+      "testsMs": {
+        "count": 3,
+        "median": 56684.855211,
+        "p95": 62722.47992499999,
+        "min": 56271.78735199999,
+        "max": 62722.47992499999
+      },
+      "nativeDomSetupCount": {
+        "count": 3,
+        "median": 26,
+        "p95": 26,
+        "min": 26,
+        "max": 26
+      },
+      "nativeDomSetupMs": {
+        "count": 3,
+        "median": 301.64640699999006,
+        "p95": 305.4844089999975,
+        "min": 215.57418600000688,
+        "max": 305.4844089999975
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 3,
+        "median": 114.58941199999754,
+        "p95": 118.86428300001194,
+        "min": 87.16098799999975,
+        "max": 118.86428300001194
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 3,
+        "median": 122.55603199999041,
+        "p95": 129.70487500001093,
+        "min": 92.78798400000323,
+        "max": 129.70487500001093
+      },
+      "nativeDomHostCompatMs": {
+        "count": 3,
+        "median": 5.523936000000617,
+        "p95": 17.332553999997344,
+        "min": 3.7495400000059362,
+        "max": 17.332553999997344
+      }
+    },
+    "tldraw-ui\u0000happy-dom": {
+      "wallMs": {
+        "count": 3,
+        "median": 40513.95980000001,
+        "p95": 44654.558741,
+        "min": 36202.230402999965,
+        "max": 44654.558741
+      },
+      "peakPssMB": {
+        "count": 3,
+        "median": 2111.8,
+        "p95": 2191.6,
+        "min": 2103.4,
+        "max": 2191.6
+      },
+      "peakProcessPssMB": {
+        "count": 3,
+        "median": 1947,
+        "p95": 2026.9,
+        "min": 1938.8,
+        "max": 2026.9
+      },
+      "durationMs": {
+        "count": 3,
+        "median": 39730,
+        "p95": 43700,
+        "min": 35330,
+        "max": 43700
+      },
+      "environmentMs": {
+        "count": 3,
+        "median": 9426.776808000017,
+        "p95": 10082.709047000008,
+        "min": 8609.729306999996,
+        "max": 10082.709047000008
+      },
+      "transformMs": {
+        "count": 3,
+        "median": 7075.931605999954,
+        "p95": 7170.012603000144,
+        "min": 6575.001667999924,
+        "max": 7170.012603000144
+      },
+      "setupMs": {
+        "count": 3,
+        "median": 1733.136984000019,
+        "p95": 1942.2274210000096,
+        "min": 1636.7020119999975,
+        "max": 1942.2274210000096
+      },
+      "importMs": {
+        "count": 3,
+        "median": 25775.255169000044,
+        "p95": 28401.41237699985,
+        "min": 24903.84975700008,
+        "max": 28401.41237699985
+      },
+      "testsMs": {
+        "count": 3,
+        "median": 69336.295642,
+        "p95": 76761.05817999999,
+        "min": 58397.06605399999,
+        "max": 76761.05817999999
+      }
+    }
+  },
+  "ownCost": {
+    "runs": [
+      {
+        "suite": "tldraw-ui",
+        "dom": "native-dom",
+        "index": 1,
+        "wallMs": 46143.549665,
+        "environmentMs": 2692.042303000008,
+        "workerProfiles": 26,
+        "workerCpuMs": 124533.08000000441,
+        "environmentSetupCpuMs": 8042.760000000003,
+        "domCpuMs": 15964.771999999964,
+        "domSelfCpuMs": 14629.461999999983,
+        "domStackCpuMs": 17751.814000000064,
+        "domInEnvironmentSetupCpuMs": 1869.941000000002,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      },
+      {
+        "suite": "tldraw-ui",
+        "dom": "happy-dom",
+        "index": 1,
+        "wallMs": 48486.754503000004,
+        "environmentMs": 11584.964204999991,
+        "workerProfiles": 26,
+        "workerCpuMs": 131777.1660000033,
+        "environmentSetupCpuMs": 16461.056000000004,
+        "domCpuMs": 14784.87199999995,
+        "domSelfCpuMs": 14328.780999999959,
+        "domStackCpuMs": 15704.713999999956,
+        "domInEnvironmentSetupCpuMs": 643.2230000000009,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      },
+      {
+        "suite": "tldraw-ui",
+        "dom": "happy-dom",
+        "index": 2,
+        "wallMs": 51376.767995,
+        "environmentMs": 12408.048787000016,
+        "workerProfiles": 26,
+        "workerCpuMs": 139793.57699999984,
+        "environmentSetupCpuMs": 17021.76000000001,
+        "domCpuMs": 15669.977999999863,
+        "domSelfCpuMs": 15180.565999999866,
+        "domStackCpuMs": 16619.40099999989,
+        "domInEnvironmentSetupCpuMs": 689.9460000000003,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      },
+      {
+        "suite": "tldraw-ui",
+        "dom": "native-dom",
+        "index": 2,
+        "wallMs": 46661.62887899997,
+        "environmentMs": 2700.2101160000243,
+        "workerProfiles": 26,
+        "workerCpuMs": 126954.6350000029,
+        "environmentSetupCpuMs": 7603.072000000027,
+        "domCpuMs": 16505.242000000035,
+        "domSelfCpuMs": 15296.396000000048,
+        "domStackCpuMs": 18446.64299999996,
+        "domInEnvironmentSetupCpuMs": 1850.3000000000027,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      }
+    ],
+    "suites": {
+      "tldraw-ui": {
+        "native-dom": {
+          "environmentMs": 1659.595301999988,
+          "domCpuMs": 15964.771999999964,
+          "domSelfCpuMs": 14629.461999999983,
+          "workerCpuMs": 124533.08000000441,
+          "profiledRuns": 2,
+          "ownCostMs": 17624.36730199995
+        },
+        "happy-dom": {
+          "environmentMs": 9426.776808000017,
+          "domCpuMs": 14784.87199999995,
+          "domSelfCpuMs": 14328.780999999959,
+          "workerCpuMs": 131777.1660000033,
+          "profiledRuns": 2,
+          "ownCostMs": 24211.64880799997
+        }
+      }
+    }
+  }
+}
