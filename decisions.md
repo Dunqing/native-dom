@@ -975,3 +975,9 @@ Message from monitor run #22 (49684497892, native-dom 6e686c6586), sent with the
 
 ## 2026-12-16 (relayed by the monitor session session_018ogydZJuf3yLkN118byiQF "with the user's go-ahead"): realmPool vs isolation-off research
 Relayed, not a direct quote of the user: the user asks native-dom to explore how far realmPool is from Vitest's isolation-off baseline on speed and memory, and what could close the gap (monitor run #22, Actions 49684497892, native-dom 6e686c6586; React Query, Solid Query, Radix UI). Three questions: per-file setup/module cost (shared compiled code, realm snapshot/clone), peak memory (realms alive, freeing, recycling), and whether realmPool should honour `isolate: false` or offer an opt-in shared mode (weighed against docs/design/vitest-integration.md "Running files in one worker"; may be "no"). Queued as t694 (research, wip only, no landing on main without the user's choice), after t693 in queue_order.
+
+## 2026-12-16 ~02:50 UTC: release 0.0.12 waits for t693 only
+The user said, quoted: "Wait for t692 and t693" (0.0.12 waits for both). t692 has landed on the monitor side (monitor-native-dom d2adeb2 + 43f6323; no native-dom bug), so the release now waits for t693 only. t692 is still running: it is adding the 30 shared failures (a2 pending).
+
+## 2026-12-16 (as reported by t690, worker-reported quote from its session): docs use the existing benchmark run
+The user said (per t690): "i think existing benchmark result can already update docs?" So t690's step 2 used the latest published full run 49610150164 (c379cb5) instead of waiting for 49684497892.
