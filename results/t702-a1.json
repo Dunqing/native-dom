@@ -1,0 +1,40 @@
+{
+ "task": "t702",
+ "attempt": 1,
+ "status": "blocked",
+ "sha": null,
+ "measured_at_main": "11178ec",
+ "gate": "Not run: nothing lands. Option diffs are drafts on wip/perf-2-t702.",
+ "summary": "Linux (this container: 4 vCPUs Intel Xeon 2.1 GHz, 15 GiB, Node 26.15.0, release bindings; Codespace unreachable, proxy refuses user/codespaces), monitor 49f15c7, realm pool, --maxWorkers=4, warmup + randomized variant order per round, bootstrap 95% CI of the median per-round ratio. Element Web (pin 2673d3f7, 5 rounds): turning off the large-heap collection while keeping the back-off (d) against 11178ec and an A/A install of it: wall -12.4% [-16.7, -1.8] and -7.5% [-12.3, -4.1], CPU -13.7% and -7.8%, faster in 10/10 pairings; peak PSS -1.4% [-9.8, +1.2] and +0.1% [-21.1, +5.7]; realm fork starts 6 -> 9, leak warnings 12 -> 18; tests 8323 passed / 152 skipped everywhere. React Query (20 rounds) within noise: d vs c wall -1.0%, vs c2 +3.1%. A logging run of 11178ec: 195 large-teardown collections, median pause 190 ms (max 434, 39.7 s in all) against 23-41 ms on the M4 Max; no report with >= 256 MB external memory, so t697's change never triggered. The large-heap collection costs time and buys no peak memory on Linux, so per the landing rule nothing lands; the user picks an option.",
+ "question": "The large-heap teardown collection costs Element Web at 4 workers +8.1-14.2% wall and +8.5-15.9% CPU on Linux, with peak PSS within noise. Which option: (1) keep it; (2) gate it to macOS; (3) revert the large-heap part, keeping the back-off?",
+ "options": [
+  {
+   "option": "1 keep",
+   "diff": "none",
+   "numbers": "Linux EW 4w: +8.1-14.2% wall, +8.5-15.9% CPU vs (d), peak PSS within noise (-1.4%/+0.1% for d), fork starts 6 vs 9, leak warnings 12 vs 18. Mac (user's): 86e5f474 within noise on EW 12w/4w, Directus 4w RSS -5.3%."
+  },
+  {
+   "option": "2 gate to macOS",
+   "diff": "wip/perf-2-t702:research/t702/option-B-gate-darwin.diff (realm-gc.ts: collect at >= 256 MB used heap only when process.platform === 'darwin', with a reason comment); realm-mode.md would add the Linux paragraph from option 3",
+   "numbers": "Linux = (d)'s numbers; Mac = 86e5f474's. The trace points at free cores (4 workers on 4 CPUs), not the OS, as the likely cause (not verified), so a 4-core Mac or a many-core Linux machine may get the other side's trade. A heap-size gate doesn't separate the cases: all 195 large collections had live heap < 512 MB."
+  },
+  {
+   "option": "3 revert the large-heap part, keep the back-off",
+   "diff": "wip/perf-2-t702:research/t702/option-C-revert-large-heap.diff (realm-gc.ts: collect only under 256 MB used heap, drop collectLiveFraction, reason comment with these numbers; realm-mode.md items 1-2 and a Linux paragraph)",
+   "numbers": "Linux = (d)'s numbers. Mac loses what the large-heap collection alone measured there: EW 12w RSS -2.4% for +2.2% wall, Directus 4w RSS -7.6%. Directus not measured on Linux."
+  }
+ ],
+ "known_gaps": [
+  "Options 2 and 3 fail 3 tests in packages/vitest/src/node/realm-gc.test.ts that assert the large-heap collection ('collects at large teardowns too...', 'widens the collection margin...', 'frees finished realm contexts synchronously through the built binding'); the landing fix rewrites them, not yet written.",
+  "No regression suite: Umbraco.UI runs only through bench:browser, which the driver doesn't drive, and VueUse isn't set up here; (c) and (d) differ only at teardowns with >= 256 MB used heap.",
+  "The user's Codespace result for 86e5f474 vs 6e686c6 (+3.6% wall, 4/4) wasn't reproduced here (-2.1%, 2/5); round-to-round drift on this container is about +-10%, so only within-round pairs count."
+ ],
+ "gotchas": [
+  "The cloud session's proxy refuses user/codespaces, so codespaces-sandbox can't run; the container (4 vCPUs, 15 GiB) is the fallback.",
+  "A background command stops at 2 h; Element Web at 4 workers takes about 300 s per run on Node 26 here, so 25 runs need two chunks. drive.py resumes from its per-run records.",
+  "Identical installs differed by -4.6% [-7.0, -2.9] in one 20-round React Query run and by -0.2% to -1.1% in a separate 10-round probe: drift, so compare every variant against both A/A installs."
+ ],
+ "wip_branch": "wip/perf-2-t702",
+ "research_sha": "7b1eb7b",
+ "finding": "Linux: large-heap collection costs time without a memory gain"
+}
