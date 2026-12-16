@@ -1,0 +1,10 @@
+{
+  "task": "t711",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8be9d884a60d7e1e783e5da1c33c101d2a216d11",
+  "gate": "docs-only: pnpm -w fmt and pnpm -w docs:links passed on 8be9d88 (634 links, none broken)",
+  "summary": "docs/agents.md: flow is now 8 steps; new 'Try realm mode' subsection after the final clean run: add nativeDom() with environment native-dom and no pool, one full run (cr run realm; cr compare final realm), keep realm mode if outcomes match, otherwise restore the original pool and report differing tests and NATIVE_DOM_REALM_* warnings for the user. Links realm causes (migration.md setup-files-that-add-process-listeners, diagnostics.md realms-that-stay-alive, happy-dom-or-jsdom-files-in-realmpool, test-files-that-fail-to-load-in-realm-mode, getting-started.md realm-mode). Skips: Jest, browser projects (keep forks, pool comparison if asked), pool/isolate/poolOptions set on purpose (comment or git log -S), Node 24 <24.22.0 (links getting-started.md#requirements from t705). Install-and-switch line 92 reworded so the original pool is for the compatibility runs only; timed pool comparison stays opt-in. Part 2: Classify requires a minimal test, a Chromium run (browser project or Playwright script; 'not run in Chromium' is not a classification) and a named source (other DOM's behavior, native-dom gap, Node/V8, Vitest or library, project setup, flaky with failure rate); no classification from reading source. Report lists kind, source and evidence per failure; speed/memory claims only from paired alternating runs; suggestions to native-dom only after the source is known; unchecked items labeled unverified with what was tried.",
+  "gotchas": [],
+  "wip_branch": "wip/perf-2-t711"
+}
