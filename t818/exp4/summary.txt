@@ -1,0 +1,15 @@
+nd-base r1 exit=0 wall=89.80s peakPss=4446MB
+nd-t818 r1 exit=0 wall=78.06s peakPss=3577MB
+hd r1 exit=0 wall=78.67s peakPss=3480MB
+nd-t818 r2 exit=0 wall=81.60s peakPss=3666MB
+hd r2 exit=0 wall=79.69s peakPss=3155MB
+nd-base r2 exit=0 wall=88.16s peakPss=4318MB
+hd r3 exit=0 wall=76.43s peakPss=3194MB
+nd-base r3 exit=0 wall=88.11s peakPss=4282MB
+nd-t818 r3 exit=0 wall=80.12s peakPss=3333MB
+nd-base r4 exit=0 wall=86.81s peakPss=4354MB
+nd-t818 r4 exit=0 wall=81.88s peakPss=3688MB
+hd r4 exit=0 wall=78.89s peakPss=3228MB
+nd-t818 r5 exit=0 wall=79.26s peakPss=3340MB
+hd r5 exit=0 wall=80.76s peakPss=3199MB
+nd-base r5 exit=0 wall=87.14s peakPss=4256MB

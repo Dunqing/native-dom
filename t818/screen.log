@@ -1,0 +1,57 @@
+
+> @native-dom/bench@0.0.0 screen /home/user/native-dom/packages/bench
+> tsx src/screen/run.ts -- --sides=base=/home/user/nd-base,head=/home/user/native-dom --runs=3
+
+probe            counter                       kind   base    head    spread  delta   verdict      
+dist             browser:commands.js           count  88.0k   88.0k   0.0%    +0.0%   within spread
+dist             browser:setup.js              count  92.3k   92.3k   0.0%    +0.0%   within spread
+dist             browser:context.js            count  90.8k   90.8k   0.0%    +0.0%   within spread
+dist             browser:locators.js           count  145     145     0.0%    +0.0%   within spread
+dist             browser:entries-closure       count  92.8k   92.8k   0.0%    +0.0%   within spread
+dist             browser:entries-closure-maps  count  0       0       0.0%    +0.0%   within spread
+dist             runtime:index-closure         count  15.3k   15.3k   0.0%    +0.0%   within spread
+dist             runtime:dist-js               count  1.89M   1.89M   0.0%    +0.0%   within spread
+import-runtime   jsAllocatedBytes              count  6.72M   6.73M   0.7%    +0.1%   within spread
+import-runtime   retainedBytes                 count  4.52M   4.53M   0.0%    +0.0%   within spread
+import-runtime   externalBytes                 count  2.11M   2.11M   0.0%    +0.0%   within spread
+import-runtime   nativeContexts                count  1       1       0.0%    +0.0%   within spread
+import-runtime   detachedContexts              count  0       0       0.0%    +0.0%   within spread
+import-runtime   scavenges                     count  3       3       0.0%    +0.0%   within spread
+import-runtime   majorGcs                      time   0       0       0.0%    +0.0%   within spread
+import-runtime   gcMs                          time   1.70    1.69    28.6%   -0.2%   within spread
+import-runtime   cpuMs                         time   57.10   55.91   5.7%    -2.1%   within spread
+import-runtime   wallMs                        time   56.61   55.59   8.0%    -1.8%   within spread
+env-setup        firstCpuMs                    time   7.19    7.47    146.9%  +3.9%   within spread
+env-setup        firstJsBytes                  count  1.33M   1.33M   7.6%    +0.0%   within spread
+env-setup        cpuMsPerFile                  time   2.55    2.40    12.5%   -5.9%   within spread
+env-setup        jsBytesPerFile                count  599.1k  599.2k  0.5%    +0.0%   within spread
+env-setup        retainedBytesPerFile          count  32.4k   32.4k   2.8%    +0.0%   within spread
+env-setup        gcMsPerFile                   time   0.07    0.09    36.7%   +29.5%  within spread
+jest-file-cycle  retainedBytesPerFile          count  -52.2k  -52.3k  0.8%    -0.2%   within spread
+jest-file-cycle  externalBytesPerFile          count  -1.38M  -1.38M  0.0%    +0.0%   within spread
+jest-file-cycle  detachedContexts              count  0       0       0.0%    +0.0%   within spread
+jest-file-cycle  nativeContexts                count  1       1       0.0%    +0.0%   within spread
+jest-file-cycle  cpuMsPerFile                  time   12.81   12.46   12.0%   -2.7%   within spread
+jest-file-cycle  jsBytesPerFile                count  4.38M   4.38M   0.2%    +0.0%   within spread
+create-element   nsPerOp                       time   3475    3425    10.5%   -1.4%   within spread
+create-element   nsPerOpMedian                 time   3641    3700    8.2%    +1.6%   within spread
+create-element   jsBytesPerOp                  count  718     718     0.0%    -0.0%   within spread
+create-element   gcMsPerKop                    time   0.18    0.20    19.3%   +12.0%  within spread
+parse            nsPerOp                       time   626.9k  615.8k  7.9%    -1.8%   within spread
+parse            nsPerOpMedian                 time   667.3k  648.6k  7.3%    -2.8%   within spread
+parse            jsBytesPerOp                  count  7654    7665    0.6%    +0.1%   within spread
+parse            gcMsPerKop                    time   12.31   10.64   41.1%   -13.6%  within spread
+style            nsPerOp                       time   7623    7466    3.7%    -2.1%   within spread
+style            nsPerOpMedian                 time   7702    7601    3.7%    -1.3%   within spread
+style            jsBytesPerOp                  count  606     606     0.0%    -0.0%   within spread
+style            gcMsPerKop                    time   0.05    0.04    53.3%   -15.4%  within spread
+layout           nsPerOp                       time   36.7k   36.3k   2.7%    -1.1%   within spread
+layout           nsPerOpMedian                 time   38.4k   37.8k   5.1%    -1.7%   within spread
+layout           jsBytesPerOp                  count  713     713     0.8%    +0.1%   within spread
+layout           gcMsPerKop                    time   0.06    0.06    29.7%   +4.8%   within spread
+events           nsPerOp                       time   1317    1302    4.0%    -1.1%   within spread
+events           nsPerOpMedian                 time   1352    1365    6.7%    +1.0%   within spread
+events           jsBytesPerOp                  count  387     387     0.2%    +0.1%   within spread
+events           gcMsPerKop                    time   0.01    0.02    13.1%   +7.7%   within spread
+events           listenerCalls                 count  1       1       0.0%    +0.0%   within spread
+screen took 23 s

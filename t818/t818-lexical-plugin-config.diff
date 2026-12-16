@@ -1,0 +1,30 @@
+diff --git a/benchmarks/realworld-configs/lexical/vitest.native-dom.config.ts b/benchmarks/realworld-configs/lexical/vitest.native-dom.config.ts
+index 90c69c8..bfde20c 100644
+--- a/benchmarks/realworld-configs/lexical/vitest.native-dom.config.ts
++++ b/benchmarks/realworld-configs/lexical/vitest.native-dom.config.ts
+@@ -1,8 +1,15 @@
+ // Copied into facebook/lexical at b753a6ad by the real-world harness. Runs only
+ // the "unit" project, which uses jsdom upstream; "unit-size" runs in node and
+ // the browser projects in Playwright.
++import { dirname, join } from "node:path";
+ import base from "./vitest.config.mts";
+ 
++// t818 measurement only: native-dom runs load the nativeDom() plugin from the installed package.
++const plugins =
++  process.env.NATIVE_DOM_REALWORLD_DOM === "native-dom"
++    ? [(await import(join(dirname(process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT!), "config.js"))).nativeDom()]
++    : [];
++
+ const unit = (base.test!.projects as any[]).find((project) => project?.test?.name === "unit");
+ unit.test.environment = process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT!;
+ unit.test.typecheck = { enabled: false };
+@@ -18,4 +25,8 @@ unit.test.exclude = [
+   "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.tsx"
+ ];
+ 
+-export default { ...base, test: { ...base.test, projects: [unit] } };
++export default {
++  ...base,
++  plugins: [...((base as any).plugins ?? []), ...plugins],
++  test: { ...base.test, projects: [unit] }
++};
