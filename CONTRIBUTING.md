@@ -32,7 +32,7 @@ Only the latest Vitest major is supported, currently Vitest 5. Don't add compati
 
 ## The gate
 
-Run before every change lands:
+The full gate, which [`AGENTS.md`](AGENTS.md#gate) matches to the change before a push:
 
 ```sh
 cargo fmt --all -- --check   # pnpm -w check doesn't cover Rust formatting

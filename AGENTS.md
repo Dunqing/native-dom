@@ -8,7 +8,16 @@ The repository doesn't use pull requests yet. Once a change passes the gate belo
 
 ## Gate
 
-Run before every push. It mirrors the `workspace` job in `.github/workflows/ci.yml`, which runs it again after the push:
+CI's `workspace` job runs the full gate on every push to `main`, so match the local check to the change. A push that turns `main` red is fixed by its pusher right away; other sessions don't land on a red `main` until then.
+
+| Change                                                                                                                                              | Before pushing                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Review or investigation with no code change                                                                                                         | Nothing beyond the tests it ran to probe findings                                                                        |
+| Docs only                                                                                                                                           | `pnpm -w fmt` and `pnpm -w docs:links`                                                                                   |
+| Code in one or two packages                                                                                                                         | `cargo fmt --all -- --check` if Rust changed, `pnpm -w check`, `pnpm -w typecheck` and the tests of the changed packages |
+| Package manifests, exports, build or release configuration, the workspace configuration files, `Cargo.toml`, `Cargo.lock` or `packages/native-core` | The full gate below, plus the native-core commands and `pnpm -w release:packages:pack` where they apply                  |
+
+The full gate mirrors the `workspace` job in `.github/workflows/ci.yml`:
 
 ```sh
 cargo fmt --all -- --check   # pnpm -w check doesn't cover Rust formatting
@@ -21,9 +30,9 @@ pnpm -w pack:js:check
 pnpm -w test:consumer
 ```
 
-After rebasing onto a `main` that moved, rerun the full gate only if the rebase had conflicts, or the incoming commits touch your files, files they import, `packages/native-core`, `Cargo.toml`, `Cargo.lock` or the workspace configuration files. Otherwise rerun `pnpm -w typecheck` and the tests of the packages you changed, then push: the `workspace` job reruns the full gate on `main`, and whoever pushed last fixes a combination that breaks it.
+After rebasing onto a `main` that moved, rerun what the table asks for your change only if the rebase had conflicts, or the incoming commits touch your files, files they import, `packages/native-core`, `Cargo.toml`, `Cargo.lock` or the workspace configuration files. Otherwise rerun `pnpm -w typecheck` and the tests of the packages you changed, then push: the `workspace` job reruns the full gate on `main`, and whoever pushed last fixes a combination that breaks it.
 
-Install the dependencies first (`vp install`, see [Setup](CONTRIBUTING.md#setup)). Without them every `pnpm -w` script fails. For a docs-only change, the gate is `pnpm -w fmt` and `pnpm -w docs:links`. They check Markdown formatting and the docs' relative links and heading anchors without rebuilding the native binding. `pnpm -w fmt` only checks, Markdown and TypeScript alike. Fix with `pnpm -w fmt:fix`.
+Install the dependencies first (`vp install`, see [Setup](CONTRIBUTING.md#setup)). Without them every `pnpm -w` script fails. For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` check Markdown formatting and the docs' relative links and heading anchors without rebuilding the native binding. `pnpm -w fmt` only checks, Markdown and TypeScript alike. Fix with `pnpm -w fmt:fix`.
 
 The workspace configuration files are `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` and `vite.config.ts`. When a change touches `packages/native-core/**`, `Cargo.toml`, `Cargo.lock` or those files, also run what the `native-core-release` and `native-core-package` jobs in `ci.yml` run:
 
