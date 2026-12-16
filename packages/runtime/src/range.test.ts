@@ -387,6 +387,61 @@ it("serializes the selection as rendered text, as Chromium does", () => {
   expect(partial).toEqual(["hello ", "llo world\n\nbo", "\n", "a", "", "Hello"]);
 });
 
+// Chromium 158 on the same markup (t791 S-4 to S-6): shadow-tree text takes its host's
+// style, text slotted into a hidden slot isn't rendered, and an inline-block's own line
+// edges drop their collapsible spaces.
+it("serializes shadow trees, slots and inline-blocks as rendered text, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const selection = window.getSelection()!;
+  const results: string[] = [];
+  const shadowText = (hostStyle: string, html: string) => {
+    document.body.innerHTML = `<div id=h style="${hostStyle}"></div>`;
+    const root = document.getElementById("h")!.attachShadow({ mode: "open" });
+    root.innerHTML = html;
+    const last = root.lastChild!;
+    const end = last.nodeType === 3 ? (last as Text).data.length : last.childNodes.length;
+    selection.setBaseAndExtent(root.firstChild!, 0, last, end);
+    results.push(selection.toString());
+  };
+  shadowText("white-space:pre", "a   b");
+  shadowText("visibility:hidden", "a b");
+  shadowText("text-transform:uppercase", "<p>ab</p><p>cd</p>");
+  const slotted = (light: string, shadow: string) => {
+    document.body.innerHTML = `<x-t id=h>${light}</x-t>`;
+    document.getElementById("h")!.attachShadow({ mode: "open" }).innerHTML = shadow;
+    selection.selectAllChildren(document.body);
+    results.push(selection.toString());
+  };
+  slotted(
+    "<span slot=hidden>secret</span>visible",
+    '<div style="display:none"><slot name=hidden></slot></div><slot></slot>'
+  );
+  slotted(
+    "<span>a   b</span>",
+    '<div style="white-space:pre;text-transform:uppercase"><slot></slot></div>'
+  );
+  for (const html of [
+    "a<span style='display:inline-block'> b </span>c",
+    "a <span style='display:inline-block'>b</span> c",
+    "x<span style='display:inline-flex'> <b> y </b> z </span>w"
+  ]) {
+    document.body.innerHTML = `<div id=c>${html}</div>`;
+    selection.selectAllChildren(document.getElementById("c")!);
+    results.push(selection.toString());
+  }
+  expect(results).toEqual([
+    "a   b",
+    "",
+    "AB\n\nCD",
+    "visible",
+    "A   B",
+    "abc",
+    "a b c",
+    "x\ny\nzw"
+  ]);
+});
+
 describe("live ranges", () => {
   function points(range: {
     startContainer: unknown;

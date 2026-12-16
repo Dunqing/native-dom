@@ -191,14 +191,16 @@ class SelectionTextWriter {
   }
 
   walk(node: Node): void {
-    if (node.nodeType !== ELEMENT_NODE) {
+    // A shadow root's text inherits from its host (t791 S-4).
+    const styled = isShadowRoot(node) ? node.host : node;
+    if (styled.nodeType !== ELEMENT_NODE) {
       this.#children(node, null, "collapse", "none", true);
       return;
     }
-    const style = computedStyleFor(node as Element);
+    const style = computedStyleFor(styled as Element);
     this.#children(
       node,
-      style,
+      node === styled ? style : null,
       style.getPropertyValue("white-space-collapse") || "collapse",
       style.getPropertyValue("text-transform") || "none",
       style.visibility !== "hidden" && style.visibility !== "collapse"
@@ -223,14 +225,30 @@ class SelectionTextWriter {
     const closedDetails = element !== null && isClosedDetails(element);
     let summarySeen = false;
     let hadText = false;
+    // A slotted child renders where its slot is: not at all under a display:none slot or
+    // ancestor in the shadow tree, and with the slot's inherited style (t791 S-5).
+    let slotStyles: Map<Element, CSSStyleDeclaration | null> | null = null;
     for (let child = node.firstChild, index = 0; ; child = child.nextSibling, index++) {
       this.#at(node, index);
       if (!child) {
         return hadText;
       }
       let rendered = true;
+      let slotStyle: CSSStyleDeclaration | null = null;
       if (shadow) {
-        rendered = assignedSlotFor(child, false) !== null;
+        const slot = assignedSlotFor(child, false);
+        if (slot) {
+          slotStyles ??= new Map();
+          if (!slotStyles.has(slot)) {
+            const style = computedStyleFor(slot);
+            slotStyles.set(
+              slot,
+              style.display !== "none" && renderedByAncestors(slot) ? style : null
+            );
+          }
+          slotStyle = slotStyles.get(slot)!;
+        }
+        rendered = slotStyle !== null;
       } else if (closedDetails) {
         rendered = !summarySeen && isSummary(child);
         summarySeen ||= rendered;
@@ -239,7 +257,15 @@ class SelectionTextWriter {
         this.#skip(child);
         continue;
       }
-      hadText = this.#visit(child, whiteSpace, transform, visible) || hadText;
+      hadText =
+        (slotStyle
+          ? this.#visit(
+              child,
+              slotStyle.getPropertyValue("white-space-collapse") || "collapse",
+              slotStyle.getPropertyValue("text-transform") || "none",
+              slotStyle.visibility !== "hidden" && slotStyle.visibility !== "collapse"
+            )
+          : this.#visit(child, whiteSpace, transform, visible)) || hadText;
     }
   }
 
@@ -276,8 +302,14 @@ class SelectionTextWriter {
     const row = display === "table-row";
     const block =
       svgText || (!cell && !display.startsWith("inline") && !INLINE_DISPLAYS.has(display));
+    // An inline-block (inline-flex, inline-grid, inline-table) is one unit of its line and
+    // has lines of its own: white space at their edges isn't rendered (t791 S-6).
+    const atomic = isAtomicInline(display);
     if (block) {
       this.#enterBlock();
+    } else if (atomic) {
+      this.#content(this.#phase === 1);
+      this.#blockEdge();
     }
     if (cell) {
       if (this.#cellInRow) {
@@ -302,6 +334,10 @@ class SelectionTextWriter {
     );
     if (row) {
       this.#cellInRow = outerCellInRow;
+    }
+    if (atomic) {
+      this.#space = null;
+      this.#atLineStart = false;
     }
     if (block) {
       const position = style.position;
@@ -413,31 +449,42 @@ function firstSummary(element: Element): Node | null {
 // Whether `node`'s ancestors render it: none is display:none, holds no text, hides its
 // content, or leaves it out (an unslotted light child, a closed <details>' content).
 function renderedByAncestors(node: Node): boolean {
-  for (
-    let child = node, parent = node.parentNode;
-    parent;
-    child = parent, parent = parent.parentNode
-  ) {
-    if (parent.nodeType !== ELEMENT_NODE) {
-      continue;
+  for (let child = node; ;) {
+    // From a shadow root on to its host, which renders the shadow tree (t791 S-4).
+    const parent = isShadowRoot(child) ? child.host : child.parentNode;
+    if (!parent) {
+      return true;
     }
-    const element = parent as Element;
-    const style = computedStyleFor(element);
-    if (
-      style.display === "none" ||
-      NO_TEXT_ELEMENTS.has(element.localName) ||
-      ATOMIC_ELEMENTS.has(element.localName) ||
-      style.getPropertyValue("content-visibility") === "hidden" ||
-      (hasShadowRoot(element) && assignedSlotFor(child, false) === null) ||
-      (isClosedDetails(element) && child !== firstSummary(element))
-    ) {
-      return false;
+    if (parent.nodeType === ELEMENT_NODE) {
+      const element = parent as Element;
+      const style = computedStyleFor(element);
+      if (
+        style.display === "none" ||
+        NO_TEXT_ELEMENTS.has(element.localName) ||
+        ATOMIC_ELEMENTS.has(element.localName) ||
+        style.getPropertyValue("content-visibility") === "hidden" ||
+        (!isShadowRoot(child) &&
+          hasShadowRoot(element) &&
+          assignedSlotFor(child, false) === null) ||
+        (isClosedDetails(element) && child !== firstSummary(element))
+      ) {
+        return false;
+      }
     }
+    child = parent;
   }
-  return true;
 }
+
+const isShadowRoot = (node: Node): node is Node & { host: Element } =>
+  node.nodeType === 11 && (node as unknown as { host?: Element }).host != null;
 
 function isInline(element: Element): boolean {
   const display = computedStyleFor(element).display;
-  return display.startsWith("inline") || INLINE_DISPLAYS.has(display);
+  return (display.startsWith("inline") && !isAtomicInline(display)) || INLINE_DISPLAYS.has(display);
 }
+
+const isAtomicInline = (display: string): boolean =>
+  display === "inline-block" ||
+  display === "inline-flex" ||
+  display === "inline-grid" ||
+  display === "inline-table";
