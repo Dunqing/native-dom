@@ -1857,12 +1857,20 @@
       "reason": "1 of 5 subtests fail; first: assert_equals: The sheet attribute of style4 should be null. expected null but got object \"[object CSSStyleSheet]\" Loads resources from the WPT HTTP server, which the runner does not run. Chromium also fails some (wpt.fyi: 4 of 5 pass)."
     },
     {
+      "file": "html/semantics/document-metadata/the-base-element/base_about_blank.html",
+      "reason": "An about:blank iframe document's baseURI is about:blank and a base element in it resolves href against about:blank, so `test` stays `test`; the fallback base URL should be the parent document's base URL. Chromium passes."
+    },
+    {
       "file": "html/semantics/document-metadata/the-base-element/base_href_specified.html",
       "reason": "2 of 2 subtests fail; first: assert_equals: The href attribute of the base element is incorrect. expected \"http://www1.{{host}}:{{ports[http][0]}}/\" but got \"http://www1.{{host}}:… Loads resources from the WPT HTTP server, which the runner does not run."
     },
     {
+      "file": "html/semantics/document-metadata/the-base-element/base_srcdoc.html",
+      "reason": "An iframe srcdoc document's baseURI is about:srcdoc and a base element in it resolves href against about:srcdoc, so `test` stays `test`; a srcdoc document's fallback base URL is its container document's base URL. Chromium passes."
+    },
+    {
       "file": "html/semantics/document-metadata/the-link-element/document-without-browsing-context.html",
-      "reason": "1 of 1 subtests fail; first: assert_unreached: Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run."
+      "reason": "2 of 2 subtests fail; first: assert_unreached: Reached unreachable code Loads resources from the WPT HTTP server, which the runner does not run."
     },
     {
       "file": "html/semantics/document-metadata/the-link-element/link-error-fired-before-scripting-unblocked.html",
@@ -1914,7 +1922,7 @@
     },
     {
       "file": "html/semantics/document-metadata/the-link-element/stylesheet-appropriate-time-to-obtain.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout) Loads resources from the WPT HTTP server, which the runner does not run."
+      "reason": "3 of 3 subtests time out. Loads resources from the WPT HTTP server, which the runner does not run."
     },
     {
       "file": "html/semantics/document-metadata/the-link-element/stylesheet-encoding-parse.html",
@@ -1966,19 +1974,19 @@
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/style_load_event.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Style element should have loaded once by now expected 1 but got 0"
+      "reason": "The runner dispatches window load right after the page's scripts, before the host task in which native-dom fires the style element's load event, so loadCount is 0 at window.onload. Chromium fires a style's load before window load."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-allowed.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi)."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi)."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-allowed.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 2 subtests do not run: the file times out. Chromium fails these too (NOTRUN on wpt.fyi)."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-blocked.html",
@@ -1994,11 +2002,11 @@
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-style-only.html",
-      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires. Chromium fails these too (NOTRUN on wpt.fyi)."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-script-src-blocked.html",
-      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires"
+      "reason": "2 of 3 subtests fail; first: TIMEOUT: Content Security Policy does not block declarative style modules, so neither the securitypolicyviolation nor the error event fires. Chromium fails these too (NOTRUN on wpt.fyi)."
     },
     {
       "file": "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-style-src-blocked-script-src-allowed.html",
