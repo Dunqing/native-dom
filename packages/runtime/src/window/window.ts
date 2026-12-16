@@ -157,7 +157,7 @@ import {
 } from "../layout/geometry.js";
 import { DOMMatrix, DOMMatrixReadOnly } from "../layout/dom-matrix.js";
 import { Blob, File } from "../platform/file.js";
-import { History } from "../history.js";
+import { bindLocationHistory, History } from "../history.js";
 import {
   focusWindow,
   notePointerPress,
@@ -588,8 +588,8 @@ export class Window extends EventTarget {
   readonly opener: Window | null = null;
   /** The iframe showing this window, for a frame an iframe made; null for a top-level one. */
   _frameOwner: HTMLIFrameElement | null = null;
-  /** The origin an about:blank or about:srcdoc frame inherits from its parent's document. */
-  _creatorOrigin: string | null = null;
+  /** Whether this frame's about:blank or about:srcdoc document has its parent's origin. */
+  _inheritsOrigin = false;
   name = "";
   readonly history: History;
   readonly [HAPPY_DOM_API]: HappyDOMDetachedWindowAPI;
@@ -1153,6 +1153,7 @@ export class Window extends EventTarget {
     this.screen = new Screen(options.width, options.height);
     this.#location = new Location(options.url, this);
     this.history = new History(this.location, this, () => this.document.baseURI);
+    bindLocationHistory(this.history);
     this.fetch = createFetchFunction(this.location, options.timers);
     this.#document = new Document(this, options.html);
     noteWindowCreated(this);
@@ -2035,11 +2036,9 @@ export class Window extends EventTarget {
   get frameElement(): HTMLIFrameElement | null {
     const owner = this._frameOwner;
     if (owner === null || this._isDetached()) return null;
+    if (this._inheritsOrigin && isAboutUrl(this)) return owner;
     const origin = this.origin;
-    if (this._creatorOrigin === null || origin !== this._creatorOrigin) {
-      if (origin === "null" || origin !== frameParent(owner)?.origin) return null;
-    }
-    return owner;
+    return origin === "null" || origin !== frameParent(owner)?.origin ? null : owner;
   }
 
   /**
@@ -2415,6 +2414,10 @@ const windowStatus = new WeakMap<Window, string>();
  * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
  * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
  */
+function isAboutUrl(window: Window): boolean {
+  return locationHref(window.location).startsWith("about:");
+}
+
 /** The window whose document holds `owner`, or null for a document without one. */
 function frameParent(owner: HTMLIFrameElement): Window | null {
   const document = owner.ownerDocument!;
@@ -2474,9 +2477,11 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
     get(this: Window) {
       // An about:blank or about:srcdoc frame's document has its parent's origin (HTML,
       // "determining the origin"), while its URL's origin, location.origin, is opaque.
-      const creator = this._creatorOrigin;
-      if (creator !== null && locationHref(this.location).startsWith("about:")) {
-        return creator;
+      // native-dom keeps the parent's document when its URL changes, so this reads the
+      // parent's origin now, as ancestorOrigins does.
+      if (this._inheritsOrigin && isAboutUrl(this)) {
+        const parent = frameParent(this._frameOwner!);
+        if (parent !== null) return parent.origin;
       }
       return this.location.origin;
     },

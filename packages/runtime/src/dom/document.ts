@@ -796,9 +796,14 @@ export class Document extends Node {
     return host;
   }
 
+  /** The host of the document's origin: the parent's for an about:blank frame. */
   #urlHost(): string {
+    let url = this.URL;
+    if (url.startsWith("about:") && this._urlOverride === null && this.defaultView !== null) {
+      url = this._associatedWindow.origin;
+    }
     try {
-      return new globalThis.URL(this.URL).hostname;
+      return new globalThis.URL(url).hostname;
     } catch {
       return "";
     }

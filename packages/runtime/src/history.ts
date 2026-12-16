@@ -18,6 +18,9 @@ interface HistoryEntry {
   url: string;
 }
 
+/** Makes `history` the session history of its Location's fragment navigations. */
+export let bindLocationHistory: (history: History) => void;
+
 /** The window a History belongs to (window.ts), or a plain EventTarget. */
 type HistoryEventTarget = EventTarget & {
   /** Whether the window's browsing context is gone, as a removed iframe's window's is. */
@@ -46,7 +49,16 @@ export class History {
     this.#eventTarget = eventTarget;
     this.#baseUrl = baseUrl;
     this.#entries = [{ state: null, url: locationHref(location) }];
-    setLocationHistory(location, (url, replace) => this.#navigateToFragment(url, replace));
+  }
+
+  static {
+    // Window's constructor, not History's: `new History(location)` from script would
+    // otherwise take the window's fragment navigations away from window.history.
+    bindLocationHistory = (history) => {
+      setLocationHistory(history.#location, (url, replace) =>
+        history.#navigateToFragment(url, replace)
+      );
+    };
   }
 
   /** Drops every entry and starts over at the location's current URL (window-reset.ts). */

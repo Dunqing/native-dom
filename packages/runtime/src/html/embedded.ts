@@ -274,6 +274,7 @@ export class HTMLIFrameElement extends HTMLElement {
 
   _detachTesterWindow(view: Window): void {
     if (this.#contentWindow !== view) return;
+    view.document._associatedWindow._frameOwner = null;
     disconnectFocusedFrame(this);
     this.#windowFocused = false;
     this.#contentWindow = null;
@@ -338,18 +339,14 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   /**
-   * Makes `frame` this iframe's window. An about:blank or about:srcdoc document gets the
+   * Makes `frame` this iframe's window. An about:blank or about:srcdoc document has the
    * parent document's origin, unless the sandbox attribute leaves out allow-same-origin.
    */
   #adoptFrame(frame: Window): void {
     frameOwners.set(frame.document, this);
     frame._frameOwner = this;
-    if (
-      frame.location.href.startsWith("about:") &&
-      (!hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin"))
-    ) {
-      frame._creatorOrigin = this[NODE_DOCUMENT]._associatedWindow.origin;
-    }
+    frame._inheritsOrigin =
+      !hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin");
     this.#contentWindow = frame;
   }
 
@@ -369,6 +366,9 @@ export class HTMLIFrameElement extends HTMLElement {
       testerWindows.delete(this);
       this.#contentWindow = tester;
       frameOwners.set(tester.document, this);
+      // The tester's own Window, which its Location and History check (`view` can be the
+      // test environment's global).
+      tester.document._associatedWindow._frameOwner = this;
       this.#windowFocused = !unfocusedDocuments.has(tester.document);
       if (this.#windowFocused) connectFocusedFrame(this);
       return;

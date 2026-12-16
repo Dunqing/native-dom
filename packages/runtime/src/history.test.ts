@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { PopStateEvent, Window } from "./index.js";
+import { type HTMLIFrameElement, PopStateEvent, Window } from "./index.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { resetWindow } from "./window-reset.js";
 
@@ -578,7 +578,7 @@ it("gives Location the HTML Standard's exotic [[SetPrototypeOf]] and [[PreventEx
   Object.setPrototypeOf(Location.prototype, Object.prototype);
   // The stringifier checks its receiver.
   expect(() => location.toString.call({})).toThrow(new TypeError("Illegal invocation"));
-  expect(`${location}`).toBe("http://localhost/start");
+  expect(String(location as unknown)).toBe("http://localhost/start");
   window.close();
 });
 
@@ -623,10 +623,11 @@ it("adds a history entry for a fragment navigation, as Chromium 158 does", async
   history.replaceState("kept", "");
   location.hash = "a";
   location.assign("#a");
-  location.href = location.href;
+  location.href = location.toString();
   expect([history.length, history.state]).toEqual([2, "kept"]);
   location.assign("#b");
   expect([history.length, history.state]).toEqual([3, null]);
+
   history.replaceState("replaced", "");
   location.replace("#c");
   expect([history.length, history.state, location.hash]).toEqual([3, null, "#c"]);
@@ -646,10 +647,18 @@ it("adds a history entry for a fragment navigation, as Chromium 158 does", async
   window.close();
 });
 
+it("records fragment navigations only in the window's own History", () => {
+  const window = new Window({ url: "http://localhost/page" });
+  const other = new window.History(window.location);
+  window.location.hash = "a";
+  expect([window.history.length, other.length]).toEqual([2, 1]);
+  window.close();
+});
+
 it("makes a removed iframe's Location do nothing and its History throw", () => {
   const window = new Window({ url: "http://localhost/top" });
   const { document } = window;
-  const iframe = document.createElement("iframe");
+  const iframe = document.createElement("iframe") as HTMLIFrameElement;
   document.body.append(iframe);
   const frame = iframe.contentWindow!;
   const { location, history } = frame;
@@ -698,9 +707,9 @@ it("makes a removed iframe's Location do nothing and its History throw", () => {
 it("gives an about:blank frame its parent's origin", () => {
   const window = new Window({ url: "http://localhost/top" });
   const { document } = window;
-  const outer = document.createElement("iframe");
+  const outer = document.createElement("iframe") as HTMLIFrameElement;
   document.body.append(outer);
-  const inner = outer.contentDocument!.createElement("iframe");
+  const inner = outer.contentDocument!.createElement("iframe") as HTMLIFrameElement;
   outer.contentDocument!.body.append(inner);
   const frame = inner.contentWindow!;
   expect([frame.origin, frame.location.origin]).toEqual(["http://localhost", "null"]);
@@ -712,11 +721,20 @@ it("gives an about:blank frame its parent's origin", () => {
   );
   frame.history.pushState(null, "", "about:blank#f");
   // A sandboxed frame without allow-same-origin keeps an opaque origin.
-  const sandboxed = document.createElement("iframe");
+  const sandboxed = document.createElement("iframe") as HTMLIFrameElement;
   sandboxed.setAttribute("sandbox", "allow-scripts");
   document.body.append(sandboxed);
   expect(sandboxed.contentWindow!.origin).toBe("null");
   expect(sandboxed.contentWindow!.frameElement).toBeNull();
+  // The frame's document has the parent's domain, and follows the parent's URL, which
+  // native-dom changes in place.
+  expect(frame.document.domain).toBe("localhost");
+  window.location.href = "http://other.test/";
+  expect([frame.origin, outer.contentWindow!.origin]).toEqual([
+    "http://other.test",
+    "http://other.test"
+  ]);
+  expect(outer.contentWindow!.frameElement).toBe(outer);
   // Removing the outer frame detaches the frames in it too.
   outer.remove();
   expect(() => frame.history.length).toThrow(expect.objectContaining({ name: "SecurityError" }));
