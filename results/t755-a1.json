@@ -1,0 +1,44 @@
+{
+  "task": "t755",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "reviewed": "5c20a96, 98f4d03, 6ef1705 (t749, on main)",
+    "main_checked": "4f3047e",
+    "probes": "wip/perf-2-t755 8f409b8 (t755-probes/: Chromium script, native-dom vitest probe, JSON results for Chromium 158, main 4f3047e and pre-fix 5c20a96^)"
+  },
+  "gate": "Full AGENTS.md gate on main 4f3047e passed: cargo fmt check, pnpm -w check (119 s), docs:links, typecheck, test (256 s), build (178 s), pack:js:check, test:consumer. No native-core change, so the native-core jobs were not run. CI, CodSpeed and WPT runs on main for 6ef1705 succeeded (actions runs 49795365606, 49795365620, 49795365855).",
+  "summary": "t749's three bugs reproduce on 5c20a96^ and are gone on main 4f3047e, matching Chromium 158.0.8127.88: EventTarget.prototype on* 144 -> 0 (Chromium 0); `\"onclick\" in textNode` true -> false; HTMLElement/SVGElement/MathMLElement have 103 on* each, Document 118, Element 8 (same as Chromium); iframe about:blank load, iframe srcdoc load and img error (data:image/png;base64,AAAA) isTrusted false -> true; new MessageEvent('message',{source:{}}) and {ports:null} no throw -> TypeError. Per-interface comparison of prototype on* lists against Chromium shows no handler lost by the change except by design (WindowEventHandlers and non-Chromium names on elements); constructible targets that had on* through EventTarget (MessagePort, BroadcastChannel, AbortSignal, FileReader, XMLHttpRequest, WebSocket, Performance, Screen) still have every Chromium name. Verification the brief required is present: full-manifest WPT run https://github.com/Dunqing/native-dom/actions/runs/49790363631 (success, on 65911f1), happy-dom upstream 5020/443/0, screen counters stated in 98f4d03's message, and CI's screen on main passed. The optimization site (shared eventHandlerDescriptors, event.ts ~2515) has a comment with mechanism and measurement. Docs line and happy-dom manifest reasons are concrete; nothing to deslop. /code-review medium on 5c20a96^..6ef1705 gave 2 findings; both reproduce (F1 is a regression, F2 predates t749). This review found one more Chromium mismatch (F3).",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "must-fix",
+      "file": "packages/runtime/src/events/event.ts:1848 (definesEventHandler)",
+      "summary": "An inline on* content attribute stops running once a page or library replaces the prototype's on* accessor before the first dispatch. definesEventHandler counts an interface as having a handler only if the getter on the chain is the runtime's shared getter (=== getter), and caches the answer per prototype. zone.js (Angular) redefines HTMLElement.prototype on* this way, as does jest.spyOn(HTMLElement.prototype, 'onclick', 'set').",
+      "repro": "Wrap HTMLElement.prototype.onclick with a get/set that calls the original; `<button onclick=\"window.hit++\">`.click(): Chromium 158 hit=1, pre-fix 5c20a96^ hit=1, main 4f3047e hit=0. Property handlers still run (both 11).",
+      "fix": "Decide from the names passed to defineEventHandlerAttributes (record the names per prototype when they are defined, and walk the prototype chain over that record), not from the current descriptor's identity. Add the zone-style regression test."
+    },
+    {
+      "id": "F2",
+      "severity": "should-fix",
+      "file": "packages/runtime/src/html/media.ts:727 (TextTrackList proxy handler)",
+      "summary": "On video.textTracks, an assigned onaddtrack/onchange/onremovetrack reads back null and can't run. The list is a Proxy with a get trap that calls getters with the unwrapped list as `this`, but no set trap, so the shared setter gets the Proxy as `this` and stores the handler under the Proxy. t749 added these accessors as Chromium's list; they don't work through the Proxy. Not a regression: pre-fix also read back null.",
+      "repro": "const fn = () => {}; video.textTracks.onaddtrack = fn; video.textTracks.onaddtrack === fn: Chromium true, pre-fix false, main false (same for onchange).",
+      "fix": "Add a set trap calling Reflect.set(target, property, value, target) (or share the handler table as MediaQueryList's LISTENER_OWNER does), with a round-trip and dispatch test."
+    },
+    {
+      "id": "F3",
+      "severity": "nit",
+      "file": "packages/runtime/src/events/event-types.ts:387 (initMessageEvent)",
+      "summary": "initMessageEvent() rejects any source that is not a window or MessagePort. Chromium 158 types that parameter as EventTarget? and accepts any EventTarget (only the constructor's dictionary member is restricted to Window/MessagePort). Before t749 it accepted a div, as Chromium does.",
+      "repro": "e.initMessageEvent('x', false, false, null, '', '', document.body): Chromium sets source to the body; main throws \"parameter 7 is not of type 'EventTarget'\". A plain object throws in both.",
+      "fix": "In initMessageEvent accept null/undefined or any EventTarget (instanceof the realm's EventTarget, or a window), keep the constructor's Window/MessagePort check."
+    }
+  ],
+  "known_follow_ups_confirmed": "t749's own follow-ups still hold on main: window Proxy passes MessageEvent source (Chromium throws); Window's on* are on Window.prototype (126) instead of own properties; HTMLBodyElement/HTMLFrameSetElement lack Chromium's own Window-reflecting accessors; HTMLCanvasElement's list differs; XMLHttpRequest/XMLHttpRequestEventTarget/Screen/PermissionStatus/ScreenDetails use instance fields. Pre-existing and unrelated to t749: HTMLMediaElement lacks onencrypted/onwaitingforkey and HTMLVideoElement onenterpictureinpicture/onleavepictureinpicture (also missing before t749).",
+  "gotchas": [
+    "Playwright's page.evaluate treats a string that starts with `function` as a function expression and fails with \"Unexpected token ';'\"; wrap probe source in an IIFE.",
+    "A runtime vitest probe can run the pre-fix runtime against main's binding by `git checkout <rev> -- packages/runtime/src` (TS only; restore with `git checkout HEAD -- packages/runtime/src`)."
+  ],
+  "wip_branch": "wip/perf-2-t755 (probes only; can be deleted)"
+}
