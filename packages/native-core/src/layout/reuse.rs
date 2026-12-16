@@ -183,6 +183,11 @@ pub(super) fn carry_over(
         b.cache.renumber_candidates(renumber);
         b.layout = o.layout;
         b.fragments = std::mem::take(&mut o.fragments);
+        // Taffy's cache hit skips `inline::compute`, which fills the line boxes that range
+        // geometry and caret hit tests read.
+        if let (Some(content), Some(old_content)) = (b.inline.as_mut(), o.inline.as_mut()) {
+            content.lines = std::mem::take(&mut old_content.lines);
+        }
         if let Some(old_rare) = o.rare.as_mut() {
             let detailed =
                 std::mem::replace(&mut old_rare.detailed, taffy::DetailedLayoutInfo::None);
