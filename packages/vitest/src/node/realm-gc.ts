@@ -7,24 +7,30 @@
 // and none can fail a test: each is skipped where the binding or the runtime lacks what it
 // needs.
 //
-// 1. Dispose notification: at a large teardown, ContextDisposedNotification with the finished
+// 1. Teardown collection (managed forks): at a teardown, once the used heap is a margin over
+//    the live heap, a synchronous, footprint-reducing full GC (v8CollectGarbage, public
+//    N-API). The margin is 64 MB or a quarter of the live heap, whichever is larger; a
+//    collection that frees no realm (the context count doesn't drop) doubles it, up to three
+//    times in a row, and one that frees a realm resets it. The heap's growth is taken as
+//    garbage, and the pause grows with the heap, so the larger of the two margins keeps the
+//    collection from running too often on a large heap. In a managed fork the incremental
+//    marking's steps run across the next file's setup and free almost none of the finished
+//    realms; a full GC at the teardown frees them before the next realm exists.
+// 2. Dispose notification: at a large teardown, ContextDisposedNotification with the finished
 //    realm's context entered (native-core's v8DisposeContext, as Blink does for a main
 //    frame). V8 empties the context's retained-maps list, resets the old-generation limit and
 //    wakes its memory reducer, so the next mark-compact comes soon and finds the realm dead.
-// 2. Heap cap, the fallback where v8DisposeContext can't reach V8's API (Windows, or a Node
+// 3. Heap cap, the fallback where v8DisposeContext can't reach V8's API (Windows, or a Node
 //    whose V8 lacks the symbols): at a large teardown, once the used heap is 1.25 times the
 //    live heap, V8's regular incremental marking starts (v8StartMarking, public N-API).
-// 3. Small-heap collection: below 256 MB, once the used heap is a margin over the live heap:
-//    a vm pool starts the same marking after 48 MB; a managed fork runs a synchronous,
-//    footprint-reducing full GC after 64 MB (v8CollectGarbage, public N-API). In a managed
-//    fork the marking's incremental steps run across the next file's setup and free almost
-//    none of the finished realms; a full GC at the teardown frees them before the next realm
-//    exists.
-// 4. Early marking: from the worker's first realm on, a GC observer starts the marking once
+// 4. Small-heap marking: below 256 MB, once the used heap is 48 MB over the live heap,
+//    starts the same marking. Hints 2-4 are a vm pool's, and a managed fork's where the
+//    binding lacks v8CollectGarbage (an older native-core).
+// 5. Early marking: from the worker's first realm on, a GC observer starts the marking once
 //    the used heap is 1.5 times the live heap and above 128 MB, inside a long file. Vitest's
 //    vm pools only: a managed fork leaves it out, since it slowed a suite with one huge file
 //    and saved nothing on the others.
-// 5. Pool release: V8 keeps the pages a mark-compact frees resident in its page pool until a
+// 6. Pool release: V8 keeps the pages a mark-compact frees resident in its page pool until a
 //    memory-reducing GC; at a teardown, once the committed heap is 64 MB under its
 //    high-water, moderate memory pressure (native-core's v8MemoryPressure) releases them.
 //
@@ -48,6 +54,8 @@ export interface RealmGcHeap {
   total_heap_size: number;
   heap_size_limit: number;
   external_memory: number;
+  /** Contexts V8 holds, the main one and every realm not yet collected. */
+  number_of_native_contexts: number;
 }
 
 export interface RealmGcHost {
@@ -68,7 +76,7 @@ export const capFactor = 1.25;
 /** Below releaseHeapBytes: marking once the used heap is this much over the live heap. */
 export const markMarginBytes = 48 * MB;
 /**
- * Below releaseHeapBytes, a managed fork collects once the used heap is this much over the live heap.
+ * A managed fork collects at a teardown once the used heap is this much over the live heap ...
  *
  * Reason: a managed fork's incremental marking ran across the next file's setup and freed almost
  * none of the finished realms (7 of 9 markings freed 0 contexts in a traced Umbraco.UI run); a
@@ -76,9 +84,17 @@ export const markMarginBytes = 48 * MB;
  * and `external_memory_hard_limit`, src/heap/heap.cc). Measurement (6e686c6): at 12 and 4
  * workers, peak tree RSS fell 14.9%/17.7% and 29.9%/33.8% on Umbraco.UI/VueUse, for +3.0%/-0.1%
  * and +1.7%/+0.7% wall; 48 MB ran up to 18 times a run and 80 or 96 MB gave up part of the saving.
+ * Large heaps collect too, by a quarter of the live heap when that is more than 64 MB (Element
+ * Web: a 2.4 GB live heap paused 282 ms at 64 MB), and a collection that frees no realm doubles
+ * the margin (React Query: graceful-fs chains keep every realm alive). Measurement: Element Web
+ * 12/4 workers, peak RSS -1.7%/-2.8%, wall +0.5%/-0.8% and CPU +0.8%/+1.2% vs 6e686c6.
  * Details: docs/design/realm-mode.md, "Effect of the hints".
  */
 export const collectMarginBytes = 64 * MB;
+/** ... or this fraction of the live heap over it, if more. */
+export const collectLiveFraction = 0.25;
+/** A collection that frees no realm doubles that margin, up to this many times in a row. */
+export const collectBackoffLimit = 3;
 /** The early marking: once the used heap is this times the live heap ... */
 export const earlyFactor = 1.5;
 /** ... and above this. */
@@ -129,8 +145,10 @@ export class RealmGc {
   private earlyPending = false;
   // Pool release state.
   private committedHigh = 0;
+  // The managed fork's collections in a row that freed no realm.
+  private fruitless = 0;
   // Whether the early marking runs (not in a managed fork). The same fork flag selects the
-  // synchronous small-heap collection in place of the incremental marking.
+  // synchronous teardown collection in place of the incremental marking.
   private readonly earlyMarking: boolean;
 
   constructor(host: RealmGcHost, earlyMarking = true) {
@@ -216,11 +234,14 @@ export class RealmGc {
   private release(global: object): void {
     const heap = this.host.heap();
     const used = heap.used_heap_size;
+    const collect = this.earlyMarking ? undefined : this.binding()?.v8CollectGarbage;
+    if (collect) {
+      this.collect(collect, heap);
+      return;
+    }
     if (used < releaseHeapBytes) {
       const binding = this.binding();
-      if (!binding) return;
-      const collect = this.earlyMarking ? undefined : binding.v8CollectGarbage;
-      if (!collect && !binding.v8StartMarking) return;
+      if (!binding?.v8StartMarking) return;
       this.watchTeardowns();
       if (!this.markStarted) {
         // The worker's first teardown: no live heap measured yet, so start from this one.
@@ -228,19 +249,8 @@ export class RealmGc {
         this.markPending = used;
         return;
       }
-      const margin = Math.max(this.releaseLive, this.markPending);
-      if (collect) {
-        // The collection reports past V8's hard limit on purpose, so canReport doesn't apply.
-        if (used < margin + collectMarginBytes) return;
-        collect(Math.ceil(heap.heap_size_limit / (2 * MB)) + collectReportSlackMegabytes);
-        this.markPending = used;
-        // V8's full GC already reduced the footprint and released the pages its pool held,
-        // so restart the pool-release high-water from the heap it left.
-        this.committedHigh = this.host.heap().total_heap_size;
-        return;
-      }
-      if (!binding.v8StartMarking || !canReport(heap)) return;
-      if (used < margin + markMarginBytes) return;
+      if (!canReport(heap)) return;
+      if (used < Math.max(this.releaseLive, this.markPending) + markMarginBytes) return;
       binding.v8StartMarking(markReportMegabytes);
       this.markPending = used;
       this.markRequested = true;
@@ -263,6 +273,35 @@ export class RealmGc {
       }
     }
     if (!notified) this.cap(binding, heap);
+  }
+
+  // A managed fork's teardown, at any heap size: one synchronous full GC once the used heap is
+  // a margin over the live heap.
+  private collect(collect: (megabytes: number) => void, heap: RealmGcHeap): void {
+    const used = heap.used_heap_size;
+    this.watchTeardowns();
+    if (!this.markStarted) {
+      // The worker's first teardown: no live heap measured yet, and no finished realm to free.
+      this.markStarted = true;
+      this.markPending = used;
+      return;
+    }
+    const live = Math.max(this.releaseLive, this.markPending);
+    const margin = Math.max(collectMarginBytes, live * collectLiveFraction) * 2 ** this.fruitless;
+    if (used < live + margin) return;
+    // The report passes V8's hard limit on purpose, so canReport doesn't apply.
+    collect(Math.ceil(heap.heap_size_limit / (2 * MB)) + collectReportSlackMegabytes);
+    this.markPending = used;
+    const after = this.host.heap();
+    // V8's full GC already reduced the footprint and released the pages its pool held, so
+    // restart the pool-release high-water from the heap it left.
+    this.committedHigh = after.total_heap_size;
+    // The finished realm's global is still the caller's, so a GC that frees a dead realm
+    // lowers the count. One that doesn't suggests the suite keeps its realms alive.
+    this.fruitless =
+      after.number_of_native_contexts < heap.number_of_native_contexts
+        ? 0
+        : Math.min(this.fruitless + 1, collectBackoffLimit);
   }
 
   private cap(binding: RealmGcBinding, heap: RealmGcHeap): void {
@@ -292,7 +331,7 @@ export class RealmGc {
 
 /**
  * The worker's hints, on Node's heap statistics and GC observer and native-core's binding.
- * A managed fork passes false for `earlyMarking` and collects synchronously on a small heap.
+ * A managed fork passes false for `earlyMarking` and collects synchronously at teardowns.
  */
 export function nodeRealmGc(earlyMarking = true): RealmGc {
   const v8 = process.getBuiltinModule("node:v8") as typeof import("node:v8");
