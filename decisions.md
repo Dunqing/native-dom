@@ -956,3 +956,6 @@ The user said: "Audit changes since last audit". Reading: the last release audit
 
 ## 2026-12-16 (user): add the 2 migration notes
 The user said: "adding the 2 notes is one small task\n\nDo this". Reading: add the two docs/migration.md notes t688 flagged (selectionDirection off macOS; self-firing data:/blob: img load/error). Queued as t689 (first in queue_order, effort low). The x:desc regression fix (t688 finding 1, 1f9b70c) was not requested and stays open.
+
+## 2026-12-16 (user): docs polish, advantages first
+The user said: "I'd like to polish docs, what native advantages are now?" and then "Can we start now, and update number later?" Reading: start the docs polish now on the current numbers; when monitor's full benchmark run 49684497892 (Dunqing/monitor-native-dom, queued 2026-12-16 00:33Z, head a85fb1f6) finishes, update the figures in a second step. Queued as t690 (first in queue_order).
