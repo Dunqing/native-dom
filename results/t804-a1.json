@@ -29,14 +29,16 @@
       "severity": "low",
       "file": "packages/vitest/src/node/environment.ts:806",
       "finding": "Outside realm mode, Request is no longer in the installed keys, so teardown doesn't restore a Request that a file assigned. With forks or threads and isolate: false, file A's `globalThis.Request = MockRequest` reaches file B. Before f505817, a warm worker (isUndiciLoaded()) and a cold worker after the page's first AbortController read installed and restored Request. Headers and Response already behave this way (leftToHost, not restored), so Request now matches them.",
-      "fix_options": "(a) Accept it and say so in performance.md, since it's the same as Headers and Response. (b) When isUndiciLoaded(), capture Request's descriptor into originals and add it to keys without replacing the value, so teardown restores it. Reading the descriptor costs nothing once undici is loaded. Not done here: it's a scope choice, and it would treat Request differently from Headers and Response."
+      "fix_options": "(a) Accept it and say so in performance.md, since it's the same as Headers and Response. (b) When isUndiciLoaded(), capture Request's descriptor into originals and add it to keys without replacing the value, so teardown restores it. Reading the descriptor costs nothing once undici is loaded. Not done here: it's a scope choice, and it would treat Request differently from Headers and Response.",
+      "resolution": "recorded as a known gap in 99480e2"
     },
     {
       "id": "F2",
       "severity": "low",
       "file": "packages/vitest/src/node/environment.ts:1335-1343; packages/vitest/README.md:27",
       "finding": "On a page whose URL isn't http(s) (environmentOptions.nativeDom.url file:///app/index.html, or about:blank), `new Request('/api')` throws 'Failed to parse URL from /api' outside realm mode. The undiciGlobalOrigin getter returns undefined for a non-http(s) href. fetch('/api') still resolves (window fetch, resolveRequestInput), and vmThreads gives file:///api. Reproduced in forks and vmThreads (wip/perf-2-t804 packages/vitest/test/t804-file). Before f505817, React files and warm workers got the window's Request and didn't hit this. README:27 says Request resolves relative URLs 'as fetch does', which no longer holds for these pages.",
-      "fix_options": "(a) Have the getter return new URL(href) for any href that can be a base, and http://localhost/ otherwise (resolveRequestInput's fallbacks). On Node 22.23.5, new Request('/api') then gives file:///api, but Node's fetch also sends `Origin: null` for a file: page where it sent no Origin before. (b) Keep the getter and narrow README:27 to http(s) page URLs. (c) Make only Request's resolution fall back: not possible without wrapping Node's Request, which loads undici. Recommend (b) unless a suite uses a non-http page URL."
+      "fix_options": "(a) Have the getter return new URL(href) for any href that can be a base, and http://localhost/ otherwise (resolveRequestInput's fallbacks). On Node 22.23.5, new Request('/api') then gives file:///api, but Node's fetch also sends `Origin: null` for a file: page where it sent no Origin before. (b) Keep the getter and narrow README:27 to http(s) page URLs. (c) Make only Request's resolution fall back: not possible without wrapping Node's Request, which loads undici. Recommend (b) unless a suite uses a non-http page URL.",
+      "resolution": "recorded as a known gap in 99480e2"
     }
   ],
   "fixed_here": "Nothing. Both findings need a behavior or scope choice. No reason comment or performance.md entry is missing.",
@@ -45,5 +47,11 @@
     "tanstack-react-query was checked for pass counts only (447/447 both sides)."
   ],
   "upstream": "None new. UNDICI-4 (Request abort order) is already on the tracker. No vitest-dev/vitest issues or PRs.",
-  "handoff": "Cleanup for the user: branch wip/perf-2-t804 (probe fixtures, 84bfe79). Container-local: worktree /home/user/nd-base and installs /tmp/nd-base-install and /tmp/nd-head-install. Nothing was pushed to main."
+  "handoff": "Cleanup for the user: branch wip/perf-2-t804 (probe fixtures, 84bfe79). Container-local: worktree /home/user/nd-base and installs /tmp/nd-base-install and /tmp/nd-head-install. Nothing was pushed to main.",
+  "docs_fix": {
+    "sha": "99480e2",
+    "decision": "F1 and F2 recorded as known gaps and README corrected, as relayed by the r20 coordinator (session_018ogydb6FxaqLZ75v6xCToS) without a quote of the user's words.",
+    "change": "packages/vitest/README.md: Request resolves relative URLs only on an http(s) page outside realm mode (F2); the reused-workers list names Request, Headers and Response as globals whose assigned values reach the next file (F1). docs/compatibility.md known gaps: relative Request URLs on non-http(s) pages (F2).",
+    "gate": "pnpm -w fmt and pnpm -w docs:links passed (679 links, none broken). Rebased onto 044e8a6 with no incoming changes to these files."
+  }
 }
