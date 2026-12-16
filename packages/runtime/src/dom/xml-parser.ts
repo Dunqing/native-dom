@@ -188,6 +188,58 @@ const CDATA_KEYWORD = "CDATA[";
 const DOCTYPE_KEYWORD = "OCTYPE";
 const MAX_ENTITY_EXPANSION_DEPTH = 10;
 const MAX_ENTITY_EXPANSION_LENGTH = 1_000_000;
+// The rest of xml-rs's limits (ParserConfig::new in reader/config.rs), which end the parse with
+// ExceededConfiguredLimit. They count UTF-8 bytes, as Rust strings do: a name of 87,383 CJK
+// characters (262,149 bytes) is an error in Chromium 158, one of 87,382 isn't.
+/** One text, comment, processing instruction's data or doctype. */
+const MAX_DATA_LENGTH = 2 ** 30;
+const MAX_ATTRIBUTE_LENGTH = 2 ** 30;
+const MAX_NAME_LENGTH = 2 ** 18;
+const MAX_ATTRIBUTES = 2 ** 16;
+/**
+ * V8's String::kMaxLength on 64-bit platforms (v8-primitive.h). A text or attribute value
+ * longer than this can't be a JavaScript string, so it ends the parse with the limit error.
+ * Chromium keeps going to 2^30 bytes: an entity of 1,000,000 characters referenced 9 times in
+ * another one, referenced 70 times (630,000,000 characters), gives Chromium a document in 6.3 s.
+ */
+const MAX_STRING_LENGTH = 2 ** 29 - 24;
+const LIMIT_MESSAGE =
+  "This document is larger/more complex than allowed by the parser's configuration";
+
+/** The UTF-8 length of a code point. */
+function utf8Length(c: number): number {
+  return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+}
+
+/** The UTF-8 length of a string without lone surrogates. */
+function utf8StringLength(text: string): number {
+  let bytes = 0;
+  for (let index = 0; index < text.length; index++) {
+    const c = text.charCodeAt(index);
+    // A surrogate pair is 4 bytes, 2 a unit.
+    bytes += c < 0x80 ? 1 : c < 0x800 || (c >= 0xd800 && c <= 0xdfff) ? 2 : 3;
+  }
+  return bytes;
+}
+
+function isSurrogatePair(text: string, index: number): boolean {
+  const high = text.charCodeAt(index);
+  const low = text.charCodeAt(index + 1);
+  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff;
+}
+
+/**
+ * The ASCII characters the lexer's normal state returns as tokens that the parser appends to
+ * text as they are, in XML 1.0 and 1.1: 1 for those. "/" and "]" depend on what follows them.
+ */
+const PLAIN_TEXT = new Uint8Array(0x80);
+for (let c = 0x20; c < 0x7f; c++) {
+  PLAIN_TEXT[c] = c === LT || c === AMPERSAND || c === SLASH || c === RIGHT_BRACKET ? 0 : 1;
+}
+PLAIN_TEXT[0x09] = 1;
+PLAIN_TEXT[0x0a] = 1;
+const PLAIN_TEXT_IN_SEGMENT = PLAIN_TEXT.slice();
+PLAIN_TEXT_IN_SEGMENT[0x0d] = 1;
 
 /** xml-rs's lexer (`reader/lexer.rs`). */
 class Lexer {
@@ -197,8 +249,25 @@ class Lexer {
   #normalState = L_NORMAL;
   /** Progress through `<![CDATA[` or `<!DOCTYPE`, or the quote of a quoted declaration string. */
   #substate = 0;
-  /** Characters to read before the input, the next one last (xml-rs's char_queue, reversed). */
+  /** Characters unread by a state, read before the segments, the next one last. */
   #pending: number[] = [];
+  /**
+   * Entity replacement texts fed back in, the innermost last, with the index of each one's next
+   * code unit. With #pending they make xml-rs's char_queue. xml-rs queues each character, and so
+   * did this port, as a number[]: an entity of 100,000 characters referenced 9 times in another
+   * one, referenced 100 times, took 12.2 s and 3.2 GB at 64a7d0f against 0.9 s in Chromium 158.
+   */
+  #segments: string[] = [];
+  #segmentIndexes: number[] = [];
+  /** Code units left in the segments. */
+  #segmentUnits = 0;
+  /**
+   * For a replacement text read as a run from its start, the length of its first run when that
+   * was ASCII and ended at a character or the text's end, not at a limit. Each reference to an
+   * entity reads its text again: with the document in MAX_STRING_LENGTH's comment, scanning the
+   * 1,000,000 characters 536 times took 2.3 s of the parse, and the parse takes 170 ms with this.
+   */
+  #plainPrefixes = new Map<string, number>();
   #headLine = 0;
   #headColumn = 0;
   line = 0;
@@ -226,8 +295,20 @@ class Lexer {
       this.column = this.#headColumn;
       this.#insideToken = true;
     }
-    while (this.#pending.length > 0) {
-      const token = this.#dispatch(this.#pending.pop()!);
+    for (;;) {
+      let c: number;
+      if (this.#pending.length > 0) {
+        c = this.#pending.pop()!;
+      } else if (this.#segments.length > 0) {
+        const top = this.#segments.length - 1;
+        const segment = this.#segments[top];
+        const index = this.#segmentIndexes[top];
+        c = segment.codePointAt(index)!;
+        this.#advanceSegment(top, index + (c > 0xffff ? 2 : 1));
+      } else {
+        break;
+      }
+      const token = this.#dispatch(c);
       if (token !== NO_TOKEN) {
         this.#insideToken = false;
         return token;
@@ -279,19 +360,204 @@ class Lexer {
     this.#reparseDepth++;
     if (
       this.#reparseDepth > MAX_ENTITY_EXPANSION_DEPTH ||
-      this.#pending.length > MAX_ENTITY_EXPANSION_LENGTH
+      this.#queuedChars() > MAX_ENTITY_EXPANSION_LENGTH
     ) {
       throw this.error("Entity too big");
     }
     this.#eofHandled = false;
-    const chars: number[] = [];
-    for (const char of markup) {
-      chars.push(char.codePointAt(0)!);
+    if (this.#pending.length > 0) {
+      // Unread characters come after the replacement text.
+      let unread = "";
+      for (let index = this.#pending.length - 1; index >= 0; index--) {
+        unread += String.fromCodePoint(this.#pending[index]);
+      }
+      this.#pending.length = 0;
+      this.#pushSegment(unread);
     }
-    for (let index = chars.length - 1; index >= 0; index--) {
-      this.#pending.push(chars[index]);
+    this.#pushSegment(markup);
+  }
+
+  #pushSegment(text: string): void {
+    this.#segments.push(text);
+    this.#segmentIndexes.push(0);
+    this.#segmentUnits += text.length;
+  }
+
+  /**
+   * The characters queued (xml-rs's char_queue.len()). It counts code points, so the segments
+   * are only counted when their code units could pass the limit: counting every replacement
+   * text took 2.8 s of 7.2 s with the document in MAX_STRING_LENGTH's comment.
+   */
+  #queuedChars(): number {
+    let chars = this.#pending.length + this.#segmentUnits;
+    if (chars <= MAX_ENTITY_EXPANSION_LENGTH) {
+      return chars;
+    }
+    for (let segment = 0; segment < this.#segments.length; segment++) {
+      const text = this.#segments[segment];
+      for (let index = this.#segmentIndexes[segment]; index < text.length - 1; index++) {
+        if (isSurrogatePair(text, index)) {
+          chars--;
+          index++;
+        }
+      }
+    }
+    return chars;
+  }
+
+  /** Moves the top segment to `index`, dropping it at its end. */
+  #advanceSegment(top: number, index: number): void {
+    this.#segmentUnits -= index - this.#segmentIndexes[top];
+    if (index >= this.#segments[top].length) {
+      this.#segments.pop();
+      this.#segmentIndexes.pop();
+    } else {
+      this.#segmentIndexes[top] = index;
     }
   }
+
+  /**
+   * Reads a run of text that the normal state turns into one token per character and the
+   * parser appends to its text unchanged, from the next segment or the input: "" when the next
+   * character needs the token path. The run's UTF-8 length goes in `runBytes`. Before a
+   * character, the run stops once it holds more than `maxBytes` bytes, as the parser's
+   * max_data_length check does, or when the character would take it past `maxUnits` code units.
+   * A token a character made #buf a rope of one-character strings, about 32 bytes a character:
+   * the document in #segments' comment (90,000,000 characters of text) took 3.2 GB at 64a7d0f
+   * and takes 328 MB and 183 ms with runs.
+   */
+  readText(xml11: boolean, maxUnits: number, maxBytes: number): string {
+    this.runBytes = 0;
+    if (this.#state !== L_NORMAL || this.#insideToken || this.#pending.length > 0) {
+      return "";
+    }
+    const inSegment = this.#segments.length > 0;
+    let source: string;
+    let start: number;
+    if (inSegment) {
+      source = this.#segments[this.#segments.length - 1];
+      start = this.#segmentIndexes[this.#segmentIndexes.length - 1];
+    } else {
+      // The input's CR LF handling takes the token path.
+      if (this.#lastWasCr) {
+        return "";
+      }
+      this.#reparseDepth = 0;
+      source = this.#input;
+      start = this.#index;
+    }
+    const end = Math.min(source.length, start + maxUnits);
+    if (inSegment && start === 0) {
+      const known = this.#plainPrefixes.get(source);
+      // The same run unless a limit stops it: ASCII is a byte a code unit, and the byte check
+      // comes before each character. Near a limit the scan below stops where it should.
+      if (known !== undefined && known <= end && known - 1 <= maxBytes) {
+        this.#advanceSegment(this.#segments.length - 1, known);
+        this.runBytes = known;
+        return source.slice(0, known);
+      }
+    }
+    // A CR in the input is read as LF; in a segment it stays.
+    const plain = inSegment ? PLAIN_TEXT_IN_SEGMENT : PLAIN_TEXT;
+    let limited = false;
+    let index = start;
+    let bytes = 0;
+    let line = this.#headLine;
+    let column = this.#headColumn;
+    while (index < end) {
+      const c = source.charCodeAt(index);
+      if (c < 0x80 && plain[c] === 1) {
+        if (bytes > maxBytes) {
+          limited = true;
+          break;
+        }
+        if (c === 0x0a) {
+          line++;
+          column = 0;
+        } else {
+          column++;
+        }
+        index++;
+        bytes++;
+        continue;
+      }
+      // Code units taken, their UTF-8 bytes, and the bytes before the last character the
+      // parser checks against maxBytes.
+      let units = 1;
+      let size: number;
+      let lead = 0;
+      if (c < 0x80) {
+        if (c === SLASH && source.charCodeAt(index + 1) === GT) {
+          units = 2; // "/>", one token
+        } else if (c === SLASH || c === RIGHT_BRACKET) {
+          // The lexer reads past these and reads the next characters again, so they're taken
+          // with the character that ends the lookahead, which leaves the same positions. "]]>"
+          // and anything after them but plain text takes the token path.
+          let next = index + 1;
+          if (c === RIGHT_BRACKET && source.charCodeAt(next) === RIGHT_BRACKET) {
+            next++;
+          }
+          const after = source.charCodeAt(next);
+          if (next >= source.length || plain[after] !== 1 || (next > index + 1 && after === GT)) {
+            break;
+          }
+          units = next - index + 1;
+          lead = units - 1;
+        } else {
+          break;
+        }
+        size = units;
+      } else if (c >= 0xd800 && c <= 0xdfff) {
+        // A lone surrogate becomes U+FFFD in the input, and an error elsewhere.
+        if (!isSurrogatePair(source, index)) {
+          break;
+        }
+        units = 2;
+        size = 4;
+      } else {
+        if (c === 0xfffe || c === 0xffff || (xml11 && c <= 0x9f && c !== 0x85)) {
+          break;
+        }
+        size = c < 0x800 ? 2 : 3;
+      }
+      if (index + units > end || bytes + lead > maxBytes) {
+        limited = true;
+        break;
+      }
+      if (size === 4) {
+        column++;
+      } else {
+        for (let unit = index; unit < index + units; unit++) {
+          if (source.charCodeAt(unit) === 0x0a) {
+            line++;
+            column = 0;
+          } else {
+            column++;
+          }
+        }
+      }
+      index += units;
+      bytes += size;
+    }
+    if (index === start) {
+      return "";
+    }
+    if (inSegment) {
+      if (start === 0 && !limited && bytes === index && (index < end || end === source.length)) {
+        this.#plainPrefixes.set(source, index);
+      }
+      this.#advanceSegment(this.#segments.length - 1, index);
+    } else {
+      this.#index = index;
+      this.#headLine = line;
+      this.#headColumn = column;
+    }
+    this.runBytes = bytes;
+    return source.slice(start, index);
+  }
+
+  /** The UTF-8 length of the last run readText returned. */
+  runBytes = 0;
 
   #moveTo(state: number): number {
     this.#state = state;
@@ -536,6 +802,37 @@ function sameName(a: QualifiedName, b: QualifiedName): boolean {
   return a.localName === b.localName && a.namespace === b.namespace && a.prefix === b.prefix;
 }
 
+/**
+ * The index of the first attribute with the namespace and local name of an earlier one, or -1
+ * (xml-rs's find_duplicate_attribute). Like xml-rs, a set from 8 attributes: comparing each
+ * pair took 8.5 s for the 65,536 attributes MAX_ATTRIBUTES allows (64a7d0f).
+ */
+function findDuplicateAttribute(attributes: Array<{ name: QualifiedName }>): number {
+  if (attributes.length >= 8) {
+    const seen = new Set<string>();
+    for (let index = 0; index < attributes.length; index++) {
+      const { namespace, localName } = attributes[index].name;
+      // A local name has no NUL, so the keys of different namespaces can't collide.
+      const key = namespace === null ? localName : `${namespace}\0${localName}`;
+      if (seen.has(key)) {
+        return index;
+      }
+      seen.add(key);
+    }
+    return -1;
+  }
+  for (let index = 1; index < attributes.length; index++) {
+    const { namespace, localName } = attributes[index].name;
+    for (let earlier = 0; earlier < index; earlier++) {
+      const other = attributes[earlier].name;
+      if (other.localName === localName && other.namespace === namespace) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
 /** What the parser reports, in document order (xml-rs's events). */
 interface XmlEventSink {
   startElement(
@@ -629,7 +926,12 @@ class XmlParser {
   #state = DOCUMENT_START;
   #stateAfterReference = OUTSIDE_TAG;
   #buf = "";
+  /** The UTF-8 length of #buf, #nameBuf, #name and the doctype, for xml-rs's limits. */
+  #bufBytes = 0;
   #nameBuf = "";
+  #nameBufBytes = 0;
+  #nameBytes = 0;
+  #doctypeBytes = 0;
   #seenPrefixSeparator = false;
   #entities = new Map<string, string>();
   /** In-scope namespace declarations, one map per open element after the defaults. */
@@ -664,8 +966,22 @@ class XmlParser {
 
   /** Parses to the end of the markup; throws an XmlSyntaxError at the first error. */
   run(): void {
+    const lexer = this.#lexer;
     for (;;) {
-      const token = this.#lexer.nextToken();
+      if (this.#state === OUTSIDE_TAG && this.#openElements.length > 0) {
+        // Text the lexer would return a character at a time, as one string: see readText.
+        const text = lexer.readText(
+          this.#xml11,
+          MAX_STRING_LENGTH - this.#buf.length,
+          MAX_DATA_LENGTH - this.#bufBytes
+        );
+        if (text !== "") {
+          this.#buf += text;
+          this.#bufBytes += lexer.runBytes;
+          continue;
+        }
+      }
+      const token = lexer.nextToken();
       if (token === EOF) {
         if (this.#openElements.length > 0) {
           throw this.#error("Unexpected end of stream: still inside the root element");
@@ -684,6 +1000,51 @@ class XmlParser {
 
   #error(message: string): XmlSyntaxError {
     return this.#lexer.error(message);
+  }
+
+  #clearBuf(): void {
+    this.#buf = "";
+    this.#bufBytes = 0;
+  }
+
+  /** Appends to #buf. Past V8's maximum string length that's the limit error. */
+  #push(text: string, bytes: number): void {
+    if (this.#buf.length + text.length > MAX_STRING_LENGTH) {
+      throw this.#error(LIMIT_MESSAGE);
+    }
+    this.#buf += text;
+    this.#bufBytes += bytes;
+  }
+
+  /** Appends to #buf after xml-rs's check of what it already holds (`buf.len() > max`). */
+  #pushChecked(text: string, bytes: number, max: number): void {
+    if (this.#bufBytes > max) {
+      throw this.#error(LIMIT_MESSAGE);
+    }
+    this.#push(text, bytes);
+  }
+
+  #pushCharChecked(c: number, max: number): void {
+    this.#pushChecked(String.fromCodePoint(c), utf8Length(c), max);
+  }
+
+  /** Appends a token's text to #buf after the check; tokens other than characters are ASCII. */
+  #pushTokenChecked(token: number, max: number): void {
+    if (token >= 0) {
+      this.#pushCharChecked(token, max);
+    } else {
+      const text = TOKEN_TEXT[token];
+      this.#pushChecked(text, text.length, max);
+    }
+  }
+
+  /** Adds a character to the entity name in #name after xml-rs's check. */
+  #pushNameChar(c: number): void {
+    if (this.#nameBytes > MAX_NAME_LENGTH) {
+      throw this.#error(LIMIT_MESSAGE);
+    }
+    this.#name += String.fromCodePoint(c);
+    this.#nameBytes += utf8Length(c);
   }
 
   #unexpectedToken(token: number): XmlSyntaxError {
@@ -770,6 +1131,7 @@ class XmlParser {
         return;
       case DOCTYPE_START:
         this.#setEncountered(SEEN_DOCTYPE);
+        this.#doctypeBytes = TOKEN_TEXT[DOCTYPE_START].length;
         this.#state = DT_BEFORE_NAME;
         return;
       case PI_START:
@@ -800,7 +1162,7 @@ class XmlParser {
       if (!this.#isValidCharNotRestricted(token)) {
         throw this.#invalidCharacter(token);
       }
-      this.#buf += String.fromCodePoint(token);
+      this.#pushCharChecked(token, MAX_DATA_LENGTH);
       return;
     }
     switch (token) {
@@ -814,7 +1176,7 @@ class XmlParser {
         if (depth === 0) {
           throw this.#error(`Unexpected characters outside the root element: ${tokenText(token)}`);
         }
-        this.#buf += tokenText(token);
+        this.#pushTokenChecked(token, MAX_DATA_LENGTH);
         return;
       case REFERENCE_START:
         if (depth > 0) {
@@ -825,7 +1187,7 @@ class XmlParser {
         break;
       case REFERENCE_END:
         if (depth > 0) {
-          this.#buf += ";";
+          this.#pushChecked(";", 1, MAX_DATA_LENGTH);
           return;
         }
         break;
@@ -843,6 +1205,7 @@ class XmlParser {
       next = COMMENT;
     } else if (token === DOCTYPE_START && this.#encountered < SEEN_DOCTYPE) {
       this.#setEncountered(SEEN_DOCTYPE);
+      this.#doctypeBytes = TOKEN_TEXT[DOCTYPE_START].length;
       next = DT_BEFORE_NAME;
     } else if (token === PI_START) {
       next = PI_NAME;
@@ -853,7 +1216,7 @@ class XmlParser {
     }
     if (this.#buf !== "") {
       const text = this.#buf;
-      this.#buf = "";
+      this.#clearBuf();
       this.#sink.characters(text);
     }
     this.#state = next;
@@ -880,7 +1243,7 @@ class XmlParser {
       replacement = String.fromCodePoint(this.#numericReference(name.slice(1)));
     }
     if (replacement !== undefined) {
-      this.#buf += replacement;
+      this.#push(replacement, utf8Length(replacement.codePointAt(0)!));
     } else {
       const value = this.#entities.get(name);
       if (value === undefined) {
@@ -889,7 +1252,7 @@ class XmlParser {
       if (this.#stateAfterReference === OUTSIDE_TAG) {
         this.#lexer.reparse(value);
       } else {
-        this.#buf += value;
+        this.#push(value, utf8StringLength(value));
       }
     }
     this.#state = this.#stateAfterReference;
@@ -914,7 +1277,7 @@ class XmlParser {
   #insideComment(token: number): void {
     if (token === COMMENT_END) {
       const data = this.#buf;
-      this.#buf = "";
+      this.#clearBuf();
       this.#state = OUTSIDE_TAG;
       this.#sink.comment(data);
       return;
@@ -922,13 +1285,13 @@ class XmlParser {
     if (token >= 0 && !this.#isValidChar(token)) {
       throw this.#invalidCharacter(token);
     }
-    this.#buf += tokenText(token);
+    this.#pushTokenChecked(token, MAX_DATA_LENGTH);
   }
 
   #insideCData(token: number): void {
     if (token === CDATA_END) {
       const data = this.#buf;
-      this.#buf = "";
+      this.#clearBuf();
       this.#state = OUTSIDE_TAG;
       this.#sink.cdata(data);
       return;
@@ -943,11 +1306,11 @@ class XmlParser {
     const inDoctype = this.#state >= DOCTYPE_FIRST;
     if (readingName) {
       if (token >= 0 && (this.#buf === "" ? isNameStartChar(token) : isNameChar(token))) {
-        this.#buf += String.fromCodePoint(token);
+        this.#pushCharChecked(token, MAX_NAME_LENGTH);
         return;
       }
       const name = this.#buf;
-      this.#buf = "";
+      this.#clearBuf();
       if (token === PI_END || (token >= 0 && isWhitespace(token))) {
         if (name === "") {
           throw this.#error("Encountered processing instruction without a name");
@@ -988,7 +1351,7 @@ class XmlParser {
       const name = this.#name;
       const data = this.#buf;
       this.#name = "";
-      this.#buf = "";
+      this.#clearBuf();
       if (inDoctype) {
         this.#state = DT_INTERNAL_SUBSET;
         return;
@@ -1000,7 +1363,7 @@ class XmlParser {
     if (token >= 0 && !this.#isValidChar(token)) {
       throw this.#invalidCharacter(token);
     }
-    this.#buf += tokenText(token);
+    this.#pushTokenChecked(token, MAX_DATA_LENGTH);
   }
 
   /**
@@ -1010,6 +1373,7 @@ class XmlParser {
   #readQualifiedName(token: number, target: number): QualifiedName | null {
     if (token === COLON && this.#nameBuf !== "" && !this.#seenPrefixSeparator) {
       this.#nameBuf += ":";
+      this.#nameBufBytes++;
       this.#seenPrefixSeparator = true;
       return null;
     }
@@ -1018,7 +1382,11 @@ class XmlParser {
       token !== COLON &&
       (this.#nameBuf === "" ? isNameStartChar(token) : isNameChar(token))
     ) {
+      if (this.#nameBufBytes > MAX_NAME_LENGTH) {
+        throw this.#error(LIMIT_MESSAGE);
+      }
       this.#nameBuf += String.fromCodePoint(token);
+      this.#nameBufBytes += utf8Length(token);
       return null;
     }
     if (
@@ -1030,6 +1398,7 @@ class XmlParser {
       this.#seenPrefixSeparator = false;
       const text = this.#nameBuf;
       this.#nameBuf = "";
+      this.#nameBufBytes = 0;
       const parts = text.split(":");
       if (parts.length === 2 && parts[0] !== "" && parts[1] !== "") {
         return { prefix: parts[0], localName: parts[1], namespace: null };
@@ -1053,10 +1422,10 @@ class XmlParser {
       } else if (this.#quote === token) {
         this.#quote = 0;
         const value = this.#buf;
-        this.#buf = "";
+        this.#clearBuf();
         return value;
       } else {
-        this.#buf += tokenText(token);
+        this.#pushTokenChecked(token, MAX_ATTRIBUTE_LENGTH);
       }
       return null;
     }
@@ -1073,7 +1442,10 @@ class XmlParser {
     }
     if (this.#quote !== 0) {
       // Attribute-value normalization: a whitespace character becomes a space.
-      this.#buf += token >= 0 && isWhitespace(token) ? " " : tokenText(token);
+      this.#pushTokenChecked(
+        token >= 0 && isWhitespace(token) ? 0x20 : token,
+        MAX_ATTRIBUTE_LENGTH
+      );
       return null;
     }
     throw this.#unexpectedToken(token);
@@ -1109,6 +1481,7 @@ class XmlParser {
           this.#attributeLine = this.#lexer.line;
           this.#attributeColumn = this.#lexer.column;
           this.#nameBuf += String.fromCodePoint(token);
+          this.#nameBufBytes += utf8Length(token);
           this.#state = ATTRIBUTE_NAME;
           return;
         }
@@ -1186,6 +1559,9 @@ class XmlParser {
         declarations.set("", value);
       }
     } else {
+      if (this.#attributes.length >= MAX_ATTRIBUTES) {
+        throw this.#error(LIMIT_MESSAGE);
+      }
       this.#attributePositions.push([this.#attributeLine, this.#attributeColumn]);
       this.#attributes.push({ name, value });
     }
@@ -1219,19 +1595,14 @@ class XmlParser {
         attributeName.namespace = attributeNamespace || null;
       }
     }
-    for (let index = 1; index < attributes.length; index++) {
-      const { namespace: ns, localName } = attributes[index].name;
-      for (let earlier = 0; earlier < index; earlier++) {
-        const other = attributes[earlier].name;
-        if (other.localName === localName && other.namespace === ns) {
-          const [line, column] = positions[index];
-          throw new XmlSyntaxError(
-            `Attribute '${nameText(attributes[index].name)}' is redefined`,
-            line,
-            column
-          );
-        }
-      }
+    const duplicate = findDuplicateAttribute(attributes);
+    if (duplicate !== -1) {
+      const [line, column] = positions[duplicate];
+      throw new XmlSyntaxError(
+        `Attribute '${nameText(attributes[duplicate].name)}' is redefined`,
+        line,
+        column
+      );
     }
     this.#state = OUTSIDE_TAG;
     this.#sink.startElement(name, attributes, this.#namespaces[this.#namespaces.length - 1]);
@@ -1390,13 +1761,18 @@ class XmlParser {
   #insideDoctype(token: number, state: number): void {
     const char = token >= 0;
     const whitespace = char && isWhitespace(token);
+    // xml-rs keeps the doctype's text, parameter entities expanded, and checks its length.
+    this.#doctypeBytes += char ? utf8Length(token) : TOKEN_TEXT[token].length;
+    if (this.#doctypeBytes > MAX_DATA_LENGTH) {
+      throw this.#error(LIMIT_MESSAGE);
+    }
     switch (state) {
       case DT_BEFORE_NAME:
         if (whitespace) {
           return;
         }
         if (char && isNameStartChar(token)) {
-          this.#buf += String.fromCodePoint(token);
+          this.#push(String.fromCodePoint(token), utf8Length(token));
           this.#state = DT_NAME;
           return;
         }
@@ -1404,18 +1780,22 @@ class XmlParser {
       case DT_NAME:
         if (token === TAG_END) {
           this.#doctypeName = this.#buf;
-          this.#buf = "";
+          this.#clearBuf();
           this.#emitDoctype();
           return;
         }
         if (whitespace) {
           this.#doctypeName = this.#buf;
-          this.#buf = "";
+          this.#clearBuf();
           this.#state = DT_OUTSIDE;
           return;
         }
         if (char && isNameChar(token)) {
-          this.#buf += String.fromCodePoint(token);
+          // xml-rs checks the doctype name after adding the character.
+          this.#push(String.fromCodePoint(token), utf8Length(token));
+          if (this.#bufBytes > MAX_NAME_LENGTH) {
+            throw this.#error(LIMIT_MESSAGE);
+          }
           return;
         }
         throw this.#unexpectedToken(token);
@@ -1423,12 +1803,12 @@ class XmlParser {
         if (char && token >= 0x41 && token <= 0x5a) {
           this.#buf += String.fromCodePoint(token);
           if (this.#buf === "SYSTEM") {
-            this.#buf = "";
+            this.#clearBuf();
             this.#state = DT_BEFORE_SYSTEM_LITERAL;
             return;
           }
           if (this.#buf === "PUBLIC") {
-            this.#buf = "";
+            this.#clearBuf();
             this.#state = DT_BEFORE_PUBLIC_ID;
             return;
           }
@@ -1444,7 +1824,7 @@ class XmlParser {
         }
         if (token === SINGLE_QUOTE || token === DOUBLE_QUOTE) {
           this.#quote = token;
-          this.#buf = "";
+          this.#clearBuf();
           this.#state = state === DT_BEFORE_SYSTEM_LITERAL ? DT_SYSTEM_LITERAL : DT_PUBLIC_ID;
           return;
         }
@@ -1464,7 +1844,7 @@ class XmlParser {
             this.#doctypePublicId = this.#buf;
             this.#state = DT_BEFORE_SYSTEM_LITERAL;
           }
-          this.#buf = "";
+          this.#clearBuf();
           return;
         }
         if (
@@ -1506,10 +1886,10 @@ class XmlParser {
           this.#refData = "%";
           this.#state = DT_PE_REFERENCE_IN_DTD;
         } else if (token === MARKUP_DECLARATION_START) {
-          this.#buf = "";
+          this.#clearBuf();
           this.#state = DT_DECLARATION_NAME;
         } else if (token === PI_START) {
-          this.#buf = "";
+          this.#clearBuf();
           this.#state = DT_PI_NAME;
         } else if (!whitespace) {
           throw this.#unexpectedToken(token);
@@ -1537,7 +1917,7 @@ class XmlParser {
         }
         if (whitespace) {
           const keyword = this.#buf;
-          this.#buf = "";
+          this.#clearBuf();
           if (keyword === "ENTITY") {
             this.#state = DT_BEFORE_ENTITY_NAME;
           } else if (keyword === "NOTATION" || keyword === "ELEMENT" || keyword === "ATTLIST") {
@@ -1550,16 +1930,18 @@ class XmlParser {
         throw this.#unexpectedToken(token);
       case DT_BEFORE_ENTITY_NAME:
         this.#name = "";
+        this.#nameBytes = 0;
         if (whitespace) {
           return;
         }
         if (token === PERCENT) {
           this.#name = "%";
+          this.#nameBytes = 1;
           this.#state = DT_PE_REFERENCE_DEFINITION_START;
           return;
         }
         if (char && isNameStartChar(token)) {
-          this.#name = String.fromCodePoint(token);
+          this.#pushNameChar(token);
           this.#state = DT_ENTITY_NAME;
           return;
         }
@@ -1571,7 +1953,7 @@ class XmlParser {
           return;
         }
         if (char && isNameChar(token)) {
-          this.#name += String.fromCodePoint(token);
+          this.#pushNameChar(token);
           return;
         }
         throw this.#unexpectedInEntity(token);
@@ -1580,13 +1962,15 @@ class XmlParser {
           return;
         }
         if (char && isNameStartChar(token)) {
+          // xml-rs doesn't check the length here.
           this.#name += String.fromCodePoint(token);
+          this.#nameBytes += utf8Length(token);
           this.#state = DT_PE_REFERENCE_DEFINITION;
           return;
         }
         throw this.#unexpectedInEntity(token);
       case DT_BEFORE_ENTITY_VALUE:
-        this.#buf = "";
+        this.#clearBuf();
         if (whitespace) {
           return;
         }
@@ -1617,7 +2001,7 @@ class XmlParser {
             this.#entities.set(this.#name, this.#buf);
           }
           this.#name = "";
-          this.#buf = "";
+          this.#clearBuf();
           this.#state = DT_SKIP_DECLARATION;
           return;
         }

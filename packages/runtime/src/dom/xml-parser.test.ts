@@ -248,6 +248,45 @@ describe("XML parse errors", () => {
     // Chromium keeps expanding past that; 10 levels would be 10^10 characters.
     expect(errorText(parse(nested(10)))).toMatch(/: Entity too big$/);
   });
+
+  const LIMIT = "This document is larger/more complex than allowed by the parser's configuration";
+
+  it("ends at xml-rs's limits on names and attributes", () => {
+    // Names hold 2^18 UTF-8 bytes, an element 2^16 attributes.
+    for (const [source, column] of [
+      [`<${"a".repeat(262_146)}/>`, 262_147],
+      [`<${"中".repeat(87_383)}/>`, 87_384],
+      [`<a ${"b".repeat(262_146)}="1"/>`, 262_149],
+      [`<a><?${"p".repeat(262_146)} x?></a>`, 262_151],
+      [`<!DOCTYPE ${"d".repeat(262_145)}><a/>`, 262_155],
+      [`<!DOCTYPE a [<!ENTITY ${"e".repeat(262_146)} "x">]><a/>`, 262_168],
+      [`<a ${Array.from({ length: 65_537 }, (_, index) => `a${index}="1"`).join(" ")}/>`, 709_799]
+    ] as const) {
+      expect(errorText(parse(source))).toBe(`error on line 1 at column ${column}: ${LIMIT}`);
+    }
+    // One character less is allowed: xml-rs checks before adding one, the doctype name after.
+    expect(parse(`<${"a".repeat(262_145)}/>`).documentElement.localName).toHaveLength(262_145);
+    expect(parse(`<${"中".repeat(87_382)}/>`).documentElement.localName).toHaveLength(87_382);
+    expect(parse(`<!DOCTYPE ${"d".repeat(262_144)}><a/>`).doctype?.name).toHaveLength(262_144);
+  });
+
+  it("expands entities in text up to V8's maximum string length", () => {
+    // A 1.0 MB document: an entity of 1,000,000 characters referenced 9 times in another one.
+    const bomb = (references: number) =>
+      `<!DOCTYPE a [<!ENTITY e "${"x".repeat(1_000_000)}"><!ENTITY f "${"&e;".repeat(9)}">]>` +
+      `<a>${"&f;".repeat(references)}</a>`;
+    expect(parse(bomb(2)).documentElement.textContent).toHaveLength(18_000_000);
+    // 630,000,000 characters: Chromium 158 returns them, a JavaScript string can't hold them.
+    expect(errorText(parse(bomb(70)))).toBe(`error on line 1 at column 1000254: ${LIMIT}`);
+    // The classic billion laughs stops at the expansion depth, as in Chromium.
+    let laughs = '<!DOCTYPE lolz [<!ENTITY lol "lol">';
+    for (let level = 1; level <= 9; level++) {
+      laughs += `<!ENTITY lol${level} "${`&lol${level === 1 ? "" : level - 1};`.repeat(10)}">`;
+    }
+    expect(errorText(parse(`${laughs}]><lolz>&lol9;</lolz>`))).toBe(
+      "error on line 1 at column 733: Entity too big"
+    );
+  });
 });
 
 it("parses well-formed XML as Chromium's xml-rs parser does", () => {
