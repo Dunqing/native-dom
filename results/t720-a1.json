@@ -1,0 +1,13 @@
+{
+  "task": "t720",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d027b502811c5aa2a4df4f4416664e00746dc96f",
+  "measured_at_main": "f449ec8 (parent of d027b50); the gate ran on 64a7d0f, and after the rebase onto f449ec8 (which only changes realm-gc.test.ts) realm-leak-corpus and realm-gc tests reran: 21 passed",
+  "gate": "Full AGENTS.md gate plus pnpm -w release:packages:pack passed on 64a7d0f + the change (workspace tests 1300/1300 in 89 files). WPT not run: no spec-defined DOM or CSS behavior changes. No optimization in the change, so no measurement comment.",
+  "summary": "F2 fixed. When realmHints() returns undefined, RealmWorker now routes nativeDomRealmLeak reports through a per-worker LeakWarnings (created on the first report), the vmThreads/vmForks path: at most leakWarnings=3 warnings per worker, the third saying further realms aren't reported. Retractions still can't take back a printed warning; docs/design/realm-mode.md 'Leak warning' and the realm-leak-warning.ts comments say so. A RealmWorker spans every child it recycles within a task, so the cap is at most the pre-5c1d89d per-child cap. Regression test in realm-leak-corpus.test.ts: a pool wrapper sets vitest.reporters to undefined around createPoolWorker, so realmHints() returns undefined; 5 files leave a function on the worker's global. Without the fix the run printed 5 warnings (a-hook-0..4); with it 3 (a-hook-0..2). Passed 5 of 5 reruns, about 0.9 s.",
+  "gotchas": [
+    "packages/vitest tests need the runtime and vitest packages built (pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/vitest build), or every file fails with 'Failed to resolve entry for package @native-dom/runtime'."
+  ],
+  "wip_branch": "wip/perf-2-t720"
+}
