@@ -1,0 +1,16 @@
+{
+  "task": "t736",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c7b809a",
+  "wip_branch": "wip/perf-2-t736",
+  "gate": "Full AGENTS.md gate plus release:packages:pack and compat:happy-dom:upstream passed on 28f3fb6, except check and typecheck. check failed on a stale napi staging dir left by a gate run I stopped. typecheck failed on a type error in the new test. After fixing both: check, typecheck and runtime tests (1310/1310) passed on 1ee21ea. After rebasing onto 1e61909 (WPT docs/manifest only), the lighter recheck passed on c7b809a: cargo fmt, check, typecheck, runtime tests 1310/1310. compat:happy-dom:upstream passed with no count changes (report diff was timestamp and message text only, reverted). WPT dom/events, dom/nodes, domparsing: run https://github.com/Dunqing/native-dom/actions/runs/49781246351 on 28f3fb6, success, 0 unexpected failures (1ee21ea and c7b809a differ from 28f3fb6 only in the test's types). Two /code-review medium rounds: details in summary.",
+  "summary": "eventHandlerAttributeValue and attributeEventHandlerFor in packages/runtime/src/events/event.ts decided a target was an element by `typeof getAttribute === \"function\"`. ProcessingInstruction now has getAttribute, so with an on* attribute in the document, pi.onclick and pi.dispatchEvent threw 'Receiver must be an instance of class Element'. Both now check `RECORDED_NAMESPACE in target`, a field every Element has (isElementTarget). Regression test 'reads on* content attributes only from elements' in event.test.ts: pi.onclick is null, pi.dispatchEvent returns true before and after the PI is in the tree, and a button's onclick attribute still compiles and runs. The test throws the TypeError against main's event.ts. Review round 1 was on a first version that used a private brand (#tagName in value). It reported that a Proxy of an element would read onclick as null. That doesn't hold: on main, proxy.onclick already throws, because Element.getAttribute uses a private method, and Chromium also throws (Illegal invocation). The field check reads through a Proxy and keeps main's Proxy behavior. Round 2 on the final diff found nothing. No other runtime code duck-types on getAttribute (rg packages/*/src).",
+  "known_gaps": [
+    "Reading onclick through a Proxy of an element with an on* attribute throws 'Receiver must be an instance of class Element', on main and after this change (Chromium throws Illegal invocation). Not changed here."
+  ],
+  "gotchas": [
+    "Stopping a gate run with TaskStop during a napi build leaves packages/.native-core.napi-stage-*/, and the next `pnpm -w check` fails formatting on it. Delete it before rerunning.",
+    "compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json (timestamp and message text) even when no counts change. Revert it unless counts moved."
+  ]
+}
