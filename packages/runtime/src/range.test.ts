@@ -191,6 +191,29 @@ it("supports basic document ranges", () => {
 
 // Chromium 158 keeps a focused text control's selection inside the control: getSelection()
 // is a caret before the control (before its shadow host), with the control's selected text.
+it("moves the real selection into a focused text control when script replaced getSelection", () => {
+  // Mattermost's utils tests replace document.getSelection with a plain object, then focus a
+  // textarea. Chromium 158's focus steps use the document's own selection.
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p>page text</p><textarea>hello</textarea>";
+  const selection = window.getSelection()!;
+  selection.selectAllChildren(document.querySelector("p")!);
+  const fake = { removeAllRanges() {}, addRange() {} };
+  (document as unknown as { getSelection: () => unknown }).getSelection = () => fake;
+  (window as unknown as { getSelection: () => unknown }).getSelection = () => fake;
+  const textarea = document.querySelector("textarea") as unknown as HTMLTextAreaElement;
+  textarea.focus();
+  expect(document.activeElement).toBe(textarea);
+  // The selection is in the control: reported as the point before it, as in Chromium.
+  expect([
+    selection.type,
+    (selection.anchorNode as Element).localName,
+    selection.anchorOffset
+  ]).toEqual(["Caret", "body", 1]);
+  window.close();
+});
+
 it("reports the selection of the text control it is in, as Chromium does", async () => {
   const window = new Window();
   const { document } = window;

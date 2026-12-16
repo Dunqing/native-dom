@@ -71,11 +71,18 @@ export function moveSelectionIntoTextControl(control: Element, keepHeld = false)
   if (!isTextControl(control)) {
     return;
   }
-  const selection = control.ownerDocument?.getSelection();
+  const document = control.ownerDocument;
+  // The document's own Selection, not getSelection(): Mattermost's tests replace that with
+  // a plain object, and focus() still moves the real selection, as in Chromium 158.
+  const selection =
+    document && !document._withoutBrowsingContext ? documentSelections.get(document) : undefined;
   if (selection) {
     moveIntoTextControl(selection, control, keepHeld);
   }
 }
+
+// Each document's Selection, which window.getSelection() returns unless script replaced it.
+const documentSelections = new WeakMap<Document, Selection>();
 
 // `node`, or the outermost shadow host holding it: its place in the document's tree.
 function documentTreeNode(node: Node): Node {
@@ -123,6 +130,7 @@ export class Selection {
 
   constructor(ownerDocument: Document) {
     this.#ownerDocument = ownerDocument;
+    documentSelections.set(ownerDocument, this);
   }
 
   get rangeCount(): number {
