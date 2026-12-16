@@ -2947,28 +2947,20 @@
       "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
-      "file": "shadow-dom/declarative/declarative-shadow-dom-attachment.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
-    },
-    {
       "file": "shadow-dom/declarative/declarative-shadow-dom-basic.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+      "reason": "Cloning a template drops the clonable shadow roots of hosts inside a nested template's contents (cloning the host itself keeps it). Chromium passes."
     },
     {
       "file": "shadow-dom/declarative/declarative-shadow-dom-opt-in.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+      "reason": "Setting srcdoc on a connected iframe fires no load event, so the 'iframe' and 'iframe, no sandbox' subtests time out (the srcdoc document itself has the shadow root). The two 'allows declarative Shadow DOM' subtests wait for a postMessage from script in a frame, which native-dom does not run."
     },
     {
       "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+      "reason": "getHTML() doesn't serialize a manual slot assignment as shadowrootslotassignment=\"manual\" on the shadow root's template. Chromium passes."
     },
     {
       "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
-    },
-    {
-      "file": "shadow-dom/declarative/gethtml.html",
-      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+      "reason": "Missing API: HTMLTemplateElement.shadowRootSlotAssignment (the shadowrootslotassignment attribute) is not implemented. Chromium passes."
     },
     {
       "file": "shadow-dom/declarative/innerhtml-before-closing-tag.html",
