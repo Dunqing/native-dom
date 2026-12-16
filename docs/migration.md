@@ -24,6 +24,12 @@ Each row gives the kind of failure: Chromium behavior (fix the test), Browser (n
 | A test assigns `innerWidth` to reach a breakpoint, and media queries don't change                                                             | Chromium  | [assigning innerWidth](#assigning-innerwidth-doesnt-resize)                                                                           |
 | A library takes its real-browser path: MUI's "anchorEl prop provided to the component is invalid", browser-only tests run                     | Chromium  | [libraries that take native-dom for a browser](#libraries-that-take-native-dom-for-a-browser)                                         |
 | A React state update outside `act()` from a `ResizeObserver`; an `IntersectionObserver` target never intersects                               | Chromium  | [observers deliver](#resizeobserver-and-intersectionobserver-deliver)                                                                 |
+| A test of a component that uses `ResizeObserver` fails in some runs only                                                                      | Chromium  | [observers deliver](#resizeobserver-and-intersectionobserver-deliver): wait for the first observation                                 |
+| `TypeError: Cannot set property width of #<VisualViewport> which has only a getter`, or another getter-only member                            | Chromium  | [assigning read-only members](#assigning-read-only-members-in-tests)                                                                  |
+| `NoModificationAllowedError` from `Object.assign(getComputedStyle(el), …)`                                                                    | Chromium  | [computed style is read-only](#computed-style-is-read-only)                                                                           |
+| `fireEvent.change(el)` after `el.value = v` doesn't call a React `onChange` on an `<input>` or `<textarea>`                                   | Chromium  | [React change events](#react-change-events-after-a-value-assignment)                                                                  |
+| A `<textarea>` value reads `\n` where the test set `\r\n`                                                                                     | Chromium  | [textarea line breaks](#textarea-values-normalize-line-breaks)                                                                        |
+| A focus handler that calls `select()` runs twice; `select()` moved `document.activeElement`                                                   | Chromium  | [select() focuses](#select-focuses-the-control)                                                                                       |
 | An expected `arialabel` attribute is `aria-label`                                                                                             | Chromium  | [ARIA reflection](#aria-reflection)                                                                                                   |
 | Code takes its Web Animations path; a test expected `element.animate` to be `undefined`                                                       | Chromium  | [Element.animate exists](#elementanimate-exists)                                                                                      |
 | A copy helper or editor calls `document.execCommand()` and gets a different result                                                            | Chromium  | [document.execCommand exists](#documentexeccommand-exists)                                                                            |
@@ -40,7 +46,8 @@ Each row gives the kind of failure: Chromium behavior (fix the test), Browser (n
 | A test expects a numeric timer id (`typeof id === "number"`, a map keyed by it)                                                               | Deviation | [timer handles](#timer-handles-are-node-timeout-objects): native-dom returns Node's `Timeout`, as Vitest's jsdom environment does     |
 | A `getBoundingClientRect` mock built with `{ ...rect }` returns `undefined` fields                                                            | Chromium  | [DOMRect in mocks](#domrect-in-mocks)                                                                                                 |
 | `window.happyDOM` is undefined; a library takes its non-happy-dom path                                                                        | Chromium  | [no window.happyDOM](#no-windowhappydom)                                                                                              |
-| Accessible names lose a space (`Open3`), or role queries find other elements than under happy-dom                                             | Chromium  | [Chromium behavior happy-dom lacks](#chromium-behavior-happy-dom-lacks)                                                               |
+| Accessible names lose a space (`Open3`), or role queries find other elements than under happy-dom                                             | Chromium  | [Chromium behavior happy-dom lacks](#chromium-behavior-happy-dom-lacks): load the app's CSS before changing the assertion             |
+| `DOMParser` returns a `parsererror` document for XML happy-dom accepted, such as `xlink:href` without `xmlns:xlink`                           | Chromium  | [Chromium behavior happy-dom lacks](#chromium-behavior-happy-dom-lacks)                                                               |
 | Browser mode: an action throws `TimeoutError`                                                                                                 | Chromium  | [actions that time out](#actions-that-time-out)                                                                                       |
 | Browser mode: a test passes only at another viewport size                                                                                     | Chromium  | [the viewport is `browser.viewport`](#the-viewport-is-browserviewport)                                                                |
 | A global that a `<script src>` should define is missing, or a script's `load` never fires                                                     | Deviation | [external scripts aren't loaded](#external-scripts-arent-loaded): evaluate the script's source in the test                            |
@@ -121,11 +128,15 @@ The user agent is Chrome's for the host OS (`Mozilla/5.0 (X11; Linux x86_64) App
 
 ### Assigning read-only members in tests
 
-The Vitest and Jest environments, browser mode included, let a test assign `document.fonts`, `document.fullscreenElement` and an `InputEvent`'s `dataTransfer`, and make `CanvasRenderingContext2D` constructible so `vitest-canvas-mock` and `jest-canvas-mock` load. Other read-only members still throw in strict code, and `register()` keeps Chromium's behavior. Reasons: [Compatibility](compatibility.md).
+The Vitest and Jest environments, browser mode included, let a test assign `document.fonts`, `document.fullscreenElement` and an `InputEvent`'s `dataTransfer`, and make `CanvasRenderingContext2D` constructible so `vitest-canvas-mock` and `jest-canvas-mock` load. Other read-only members throw a `TypeError` in strict code, ES modules included, as in Chromium 158, and `register()` keeps Chromium's behavior for all of them. Reasons: [Compatibility](compatibility.md).
+
+`visualViewport` is one of these. jsdom 31 and happy-dom 21 have none, so a suite that assigned `visualViewport.width` there assigned it on a stub of its own; native-dom has Chromium's object, whose `width` is a getter. Define the value instead (`Object.defineProperty(visualViewport, "width", { value: 500, configurable: true })`), or resize with `window.resizeTo(500, 400)`, which changes `visualViewport.width` and `innerWidth`.
 
 ### ResizeObserver and IntersectionObserver deliver
 
 Both exist and deliver an initial observation, as in Chromium. React tests can then see state updates outside `act()`, and without layout every box measures 0×0 and no target intersects. Turn layout on, wrap the work in `act()`/`waitFor`, or, for a suite written against their absence, `delete globalThis.ResizeObserver` in a setup file.
+
+A `ResizeObserver` delivers its first observation at a later rendering step, also for a 0×0, `display: none` or detached target, as in Chromium 158. A test that awaits other work can see it arrive between two assertions, so the failure comes and goes: in one migrated suite it failed 5 of 41 runs, and a single run before and after the switch can miss it. Wait for the state the observation causes (`waitFor`, `findBy*`) before the assertions that depend on it.
 
 ### ARIA reflection
 
@@ -168,6 +179,22 @@ Selectors accept the form pseudo-classes (`:required`, `:valid`, `:invalid`, `:i
 ### Setters that reject a value throw
 
 A value Chromium rejects throws here too: `input.size = 0` throws an `IndexSizeError`, and `video.srcObject = {}` a `TypeError`. Expect the error.
+
+### Computed style is read-only
+
+Assigning a property of a `getComputedStyle()` result, including through `Object.assign(getComputedStyle(el), { color: "red" })`, throws `NoModificationAllowedError`, as in Chromium 158 and jsdom 31. Set the style on the element (`el.style.color = "red"`), or mock `getComputedStyle` to return the values the test needs.
+
+### React change events after a value assignment
+
+`el.value = "b"` followed by `fireEvent.change(el)` calls no React `onChange` for an `<input>` or `<textarea>`, in Chromium 158, jsdom 31.3 and happy-dom 21.0.4 alike (React 19.3.1, Testing Library 16.3.3). React tracks values set through the `value` property, sees no change and drops the event. Pass the value with the event, `fireEvent.change(el, { target: { value: "b" } })`, or type it with `@testing-library/user-event`. A `<select>` isn't tracked, so its `onChange` runs either way.
+
+### textarea values normalize line breaks
+
+`textarea.value = "a\r\nb"` reads back `"a\nb"`: the value converts CRLF and CR to LF, as in Chromium 158 and jsdom 31. happy-dom 21 keeps `\r\n`. Expect `\n`.
+
+### select() focuses the control
+
+`input.select()` and `textarea.select()` focus the control, as in Chromium 158. jsdom 31 and happy-dom 21 leave focus where it was. A focus handler that calls `select()` therefore runs twice after a synthetic `fireEvent.focus(el)`: `select()` focuses the control, which fires a real `focus` event. Focus the control with `el.focus()` or user-event, and the handler runs once.
 
 ### Tests that wait two animation frames for a transition
 
@@ -225,11 +252,14 @@ There is no `window.happyDOM`, so libraries that detect happy-dom by it or by en
 - `@ariakit/test` skips its `getClientRects` and focus shims and waits 150 ms instead of 4 ms after each interaction ([Ariakit](#ariakit)).
 - `vite-plugin-solid` can load a second `solid-js` ("multiple instances of Solid"). Inline the dependencies that import it (`test.server.deps.inline`). This fix is not verified.
 
-Replace calls to `window.happyDOM.*` with `window.resizeTo()` or `page.viewport()`, `history.pushState()`, and `await` on your own work (or `vi.runAllTimersAsync()`) instead of `waitUntilComplete()`. Don't add `scripts/happy-dom-upstream-compat.mjs` to an application suite: it would send every library back to its happy-dom path.
+Replace calls to `window.happyDOM.*` with `window.resizeTo()` or `page.viewport()`, and `await` on your own work (or `vi.runAllTimersAsync()`) instead of `waitUntilComplete()`. Replace `happyDOM.setURL(url)` with `location.href = url`, which changes the URL, origin included, without loading a page ([Navigation](#navigation)). `location.href = "about:blank"` gives an opaque origin (`location.origin` is `"null"`). `history.pushState()` doesn't replace it: in Chromium 158 it throws a `SecurityError` for a URL of another origin.
+
+Remove `happyDOM.settings.fetch.disableSameOriginPolicy`: there is nothing to disable. `fetch()` is Node's, with relative URLs resolved against `location.href`, and neither it nor `XMLHttpRequest` applies the same-origin policy or CORS. A request to another origin succeeds without `Access-Control-Allow-Origin`, sends no `Origin` header, and `mode: "same-origin"` doesn't reject it. Vitest's jsdom environment also uses Node's `fetch`. A test that expects a CORS failure needs a [real browser](#tests-that-need-a-real-browser). Don't add `scripts/happy-dom-upstream-compat.mjs` to an application suite: it would send every library back to its happy-dom path.
 
 ### Chromium behavior happy-dom lacks
 
-- Styles apply, from the user-agent and loaded sheets. Testing Library reads computed `display` and `visibility` for roles and names, and adds a space between children only when the child isn't inline, so a name reads "Open3" where happy-dom gives "Open 3", as in Chromium.
+- Styles apply, from the user-agent and loaded sheets. Testing Library reads computed `display` and `visibility` for roles and names, and adds a space between children only when the child isn't inline, so a name reads "Open3" where happy-dom gives "Open 3", as in Chromium. The space depends on the CSS the test loads: a child styled `display: flex` or `block` in the app's stylesheet gets one. When a name's spacing differs, import the stylesheet with `test.css` set to include it before changing the assertion, and don't loosen the assertion (`\s*`) to accept both.
+- `DOMParser` returns a document with a `parsererror` element for XML (`image/svg+xml`, `application/xml`) that Chromium's XML parser rejects and happy-dom 21 accepts. One case is an `xlink:href` attribute without an `xmlns:xlink` declaration (Chromium 158: "Attribute xlink:href prefix is unbound"). jsdom 31 rejects it too. Declare the namespace in the markup, or parse markup without one as HTML.
 - `documentElement.clientWidth` is the viewport width, not 0 ([the viewport has a width](#the-viewport-has-a-width)).
 - `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys, and `appendChild()` on a `<template>` inserts into its children, not its content.
 - `:disabled` matches only [form-associated custom elements](#form-pseudo-classes-and-constraints).
@@ -491,7 +521,7 @@ Adapt: add native-dom to the name check, or check for the feature the test needs
 
 ### Environment pinned in the test file
 
-A `@vitest-environment jsdom` docblock overrides `environment: "native-dom"` for that file. n8n's `Canvas.test.ts` pins jsdom this way ([harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md)). Under `realmPool()`, such files produce the [`NATIVE_DOM_REALM_ENVIRONMENT` warning](diagnostics.md#happy-dom-or-jsdom-files-in-realmpool).
+A `@vitest-environment jsdom` docblock overrides `environment: "native-dom"` for that file. n8n's `Canvas.test.ts` pins jsdom this way ([harness guide](https://github.com/Dunqing/monitor-native-dom/blob/main/docs/harness.md)). Under `realmPool()`, such files produce the [`NATIVE_DOM_REALM_ENVIRONMENT` warning](diagnostics.md#happy-dom-or-jsdom-files-in-realmpool), and values their libraries create can come from another realm. `fake-indexeddb` is one: in a `@vitest-environment jsdom` file, a `Date` read back from its store fails `instanceof Date` and `toStrictEqual()` against the stored `Date`, and passes on `pool: "forks"` or under native-dom's environment (fake-indexeddb 6.2.9, jsdom 31.3.0, Vitest 5.1.2).
 
 Adapt: remove the docblock, or keep the file in a project that uses that DOM.
 

@@ -35,6 +35,8 @@ pnpm add -D @native-dom/jest-environment                     # Jest
 pnpm add -D @native-dom/vitest @vitest/browser-playwright    # Vitest browser mode
 ```
 
+On 0.0.x, `^0.0.12` matches only 0.0.12, so a release-age gate such as Yarn's `npmMinimalAgeGate` leaves no version to install while the newest release is inside its window. Pin the previous release or [exempt the packages](docs/getting-started.md#install).
+
 ## Quick start
 
 ### Vitest

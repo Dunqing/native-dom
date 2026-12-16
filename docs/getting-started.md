@@ -20,6 +20,8 @@ To try native-dom, switch the environment of one test file or project. What you 
 
 [Install the packages for your runner](../README.md#install). The commands use pnpm. Substitute `npm install -D` or `yarn add -D` if your project uses npm or Yarn.
 
+On 0.0.x versions, a caret range matches one version: `^0.0.12` means `>=0.0.12 <0.0.13`. A package manager that holds back new releases, such as Yarn's `npmMinimalAgeGate` or pnpm's `minimumReleaseAge`, then can't resolve a version published within its window, and has no older one to fall back on. Pin the previous release, or exempt native-dom's packages (`@native-dom/*` and `vitest-environment-native-dom`) with Yarn's `npmPreapprovedPackages` or pnpm's `minimumReleaseAgeExclude`.
+
 ## Vitest
 
 ```ts

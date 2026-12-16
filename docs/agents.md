@@ -126,7 +126,7 @@ Check configuration and layout first, and the pool and isolation for a failure t
 2. **Needs a real browser.** Pixels, exact font metrics, media playback, navigation, service workers ([list](migration.md#tests-that-need-a-real-browser)). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
 3. **native-dom gap.** native-dom differs from Chromium or throws where Chromium works. [Report it](#report-a-native-dom-gap) and keep the file on its old environment.
 
-Look up the message in [Classify a failure](migration.md#classify-a-failure), which maps 34 messages to their kind and fix. When none fits, run the test in Chromium with the second project of [Split by file name](migration.md#split-by-file-name) (`pnpm add -D @vitest/browser-playwright@5 playwright`, `pnpm exec playwright install chromium`). Failing there the same way means Chromium behavior; passing means a gap or a real-browser test. Reduce a test with Node-only APIs to its DOM calls first. Don't classify from jsdom's or happy-dom's answer.
+Look up the message in [Classify a failure](migration.md#classify-a-failure), which maps 41 messages to their kind and fix. When none fits, run the test in Chromium with the second project of [Split by file name](migration.md#split-by-file-name) (`pnpm add -D @vitest/browser-playwright@5 playwright`, `pnpm exec playwright install chromium`). Failing there the same way means Chromium behavior; passing means a gap or a real-browser test. Reduce a test with Node-only APIs to its DOM calls first. Don't classify from jsdom's or happy-dom's answer.
 
 ### Change the test
 
@@ -167,7 +167,7 @@ Prepare a [bug report](https://github.com/Dunqing/native-dom/issues) with the te
 ## What not to do
 
 - No stubs, polyfills or patches that answer as jsdom or happy-dom did, no `skip` or `todo` without a classified reason, no loosened assertions.
-- Failures around assigning `navigator` attributes or [read-only members](migration.md#assigning-read-only-members-in-tests) aren't Chromium behavior: native-dom allows both for jsdom tests.
+- Don't report a failure from assigning a [read-only member](migration.md#assigning-read-only-members-in-tests) as a gap. native-dom allows assigning `navigator` attributes, and the Vitest and Jest environments also `document.fonts`, `document.fullscreenElement` and an `InputEvent`'s `dataTransfer`. Other read-only members, such as `visualViewport.width`, throw a `TypeError` in strict code as in Chromium: that is Chromium behavior, so fix the test.
 - No `window.happyDOM`, and no `scripts/happy-dom-upstream-compat.mjs` (for happy-dom's own suite only).
 - No code for Vitest 3 or 4, older native-dom pins, edits in `node_modules` or [developer-only variables](options.md#developer-only).
 - No `isolate: false` on forks or threads to imitate realm mode: it [shares the window and modules](migration.md#reused-workers).
