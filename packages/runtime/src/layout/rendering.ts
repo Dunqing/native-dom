@@ -1763,8 +1763,9 @@ function styloAnimationTime(document: Document): number {
  * clock to now, so the transitions and animations the flush starts start now, as those a
  * computed-style read starts do (styloAnimationTime). Otherwise they started at the
  * clock's last time and `getAnimations()` could drop them as finished while they run
- * (t232 cause A). With styles unchanged, a flush starts nothing and the clock is left
- * where frames and style reads put it. Cached computed styles key on the style version,
+ * (t232 cause A). With styles unchanged, a flush starts nothing, and the read samples
+ * running animations now through styloAnimationTime, as a computed-style read does.
+ * Cached computed styles key on the style version,
  * which changed, and native layout counts a flush after the clock moved as a restyle
  * while an animation moves layout (`animating_layout`), so moving the clock needs no
  * other invalidation.
@@ -1780,6 +1781,10 @@ export function syncAnimationClockForFlush(document: Document): void {
     synced = { styleVersion, cssVersion };
     flushClockSyncs.set(document, synced);
   } else if (synced.styleVersion === styleVersion && synced.cssVersion === cssVersion) {
+    // Running animations and transitions are sampled now, as a computed-style read samples
+    // them: otherwise geometry read after one ends kept the values of the last frame that
+    // restyled (39.95 of 40px after a 300 ms height animation's `finished`, t718).
+    styloAnimationTime(document);
     return;
   } else {
     synced.styleVersion = styleVersion;
