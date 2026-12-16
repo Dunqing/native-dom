@@ -1053,3 +1053,7 @@ Decision: no work on running node-environment files in realms (or other ways to 
 ## 2026-12-16 ~09:00 UTC: stationary-mouse hover (t718)
 The monitor session (session_018ogydZJuf3yLkN118byiQF) relayed "the user says go ahead" with a plan to add Chromium's stationary-mouse hover to native-dom (relayed; t715 found it missing, bits-ui's tooltip skipDelayDuration test depends on it). The coordinator asked the user here. The user asked "is it easy to fix?" and "shall we fix? is it fit in native-dom?" (coordinator: medium, about a day mostly verification; fits; native-dom bugs get fixed), then said, quoted: "Queue t718".
 Decision: t718 added (effort high, first in queue_order) with guardrails (hit-test only with a pointer position and layout on; per-frame cost measured and commented) and a seven-project browser-mode check before landing; review task t719 added per fix_task_flow.
+
+## 2026-12-16 ~09:15 UTC: t710 should-fix findings (F1, F3)
+The coordinator asked: "Should I queue one task for F1 and F3?" The user answered, quoted: "Queue the should-fix task".
+Decision: t724 added (Node 26 Sparkplug docs/warning, WPT html/browsers/history folder; effort medium) with review t725 per fix_task_flow.

@@ -1,0 +1,18 @@
+{
+  "id": "t725",
+  "title": "Review of t724",
+  "depends_on": [
+    "t724"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: create_session takes a single source_url, so Dunqing/dotfiles is NOT attached. Call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session. Write no commit before this is done.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly (git clone -q) and read tasks/t724.json, results/t724-a*.json and decisions.md. Review t724 (fix from t710's F1 and F3) per board.json fix_task_flow: reproduce each claim (Node Sparkplug version bounds against nodejs/node#62393, GHSA-j3v4-xfqw-7r96 and the changelogs; the html/browsers/history WPT results and expectations, every failure a Chromium match or a listed gap), run /code-review and the gate once on main, check docs text for deslop and the standing rules in tasks/t724.json. Report each finding as a fix to make (must-fix / should-fix / nit). Write results/t725-a1.json.",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
