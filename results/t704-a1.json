@@ -1,0 +1,26 @@
+{
+ "task": "t704",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "reviewed": [
+  "11178ec (t697)",
+  "f449ec8 (t703)"
+ ],
+ "gate": "Full AGENTS.md gate passed on main f449ec8 (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer). Review only: nothing landed, no timing (neither fix claims a speed-up).",
+ "summary": [
+  "t697 done conditions: (1) the back-off reset/decay was measured and rejected by the user; realm-mode.md records it with intervals. (2) A marking-only report now counts as neither; it is gated on external_memory >= 256 MB. (3) Stale text is fixed on main: the releaseHeapBytes JSDoc, the markPending comment, 'hints 2-6' and the collectMarginBytes intervals.",
+  "t703 reproduced: the whole realm-gc.test.ts file, release binding, Linux, 4 cores, 200 runs each. 11178ec's test failed 10/200 on Node 24.22.3, 36/200 on Node 26.15.0 and 0/200 on Node 22.23.5. f449ec8's test failed 0/200 on each. This matches t703's counts (9/200 and 21/200; Node 24 here is 24.22.3, not 24.24.0). Correction: on Node 26, 9 of the 36 failures kept two realms ('expected 3 to be 1'), not one, so t703's 'every failure: one of the four realms kept' holds only on Node 24.",
+  "/code-review medium on 11178ec + f449ec8: 2 findings, both in t697's marking-only branch (see finding). None in t703's test change."
+ ],
+ "finding": [
+  "Fix (important), packages/vitest/src/node/realm-gc.ts collect() ~:307. The 'neither' branch keys on current external_memory >= 256 MB. A report that ran a full GC but freed no realm then never backs off. A suite that keeps its realms alive and holds >= 256 MB of Buffers runs a synchronous full GC every 64 MB for the rest of the worker; before 11178ec the margin doubled to 512 MB after three. Fix: detect a full GC directly, e.g. count the report as a full GC when after.used_heap_size fell (starting a marking frees nothing), or cap consecutive 'neither' verdicts.",
+  "Fix (minor), same branch ~:323. committedHigh restarts only when total_heap_size shrank. A full GC that ran but left the committed heap unchanged keeps the old high-water. Once the GC observer clears markRequested, releasePool sends v8MemoryPressure, a second full GC that releases nothing. The used-heap-drop check above fixes this too: restart the high-water whenever it shows a full GC ran.",
+  "Note (unverified hypothesis for t703's unidentified retainer): the Node 24/26-only, same-task-only survival that heap snapshots don't explain fits cppgc's conservative stack scan of a GC triggered with a non-empty stack. That would hold if Node 24+ allocates ContextifyContext on cppgc; not checked here. If it holds, production can occasionally see a fruitless verdict from a stale stack slot, which doubles the margin once. No change proposed without evidence."
+ ],
+ "gotchas": [
+  "vp test runs on the first node in PATH (checked with a failing process.version assertion), so prefix PATH with /opt/node22/bin, /opt/node24/bin or a downloaded Node 26 (nodejs.org/dist/latest-v26.x, sha256-checked) to loop per version.",
+  "After the full gate the binding in packages/native-core was 310 MB (not release); rebuild with build:native (19 MB) before loops or timing."
+ ],
+ "wip_branch": null
+}
