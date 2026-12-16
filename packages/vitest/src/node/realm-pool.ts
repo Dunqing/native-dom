@@ -348,10 +348,32 @@ export function otherDomWarning(paths: readonly string[], root: string): string 
 type Job = Extract<WorkerRequest, { type: "run" | "collect" }>;
 type Start = Extract<WorkerRequest, { type: "start" }>;
 
+// A realm worker's fork, kept while a node file runs in a fork of its own.
+interface Parked {
+  child?: ForksPoolWorker;
+  start: Start;
+  // Ids of the RPC calls it made, such as from a file's leftover callbacks.
+  // Vitest answers through send(), which would reach the node fork.
+  calls: Set<string>;
+  finished?: unknown;
+}
+
+// birpc's messages: a call is { t: "q", i }, its reply { t: "s", i }. An
+// event (a call without a reply) has no id.
+function rpcId(message: unknown, type: "q" | "s"): string | undefined {
+  const { t, i } = (message ?? {}) as { t?: unknown; i?: unknown };
+  return t === type && typeof i === "string" ? i : undefined;
+}
+
 class RealmWorker extends EventEmitter implements PoolWorker {
   readonly name = realmPoolName;
   readonly cacheFs = true;
-  private readonly node: boolean;
+  // Whether the current child is a Node fork, not a realm.
+  private node: boolean;
+  private parked?: Parked;
+  private finished?: unknown;
+  // Whether Vitest waits for a stopped reply.
+  private stopPending = false;
   private readonly otherDom?: Set<string>;
   private readonly hints?: RealmHints;
   private readonly explicitHeapLimit?: number;
@@ -392,11 +414,14 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     return !this.node;
   }
 
+  // A realm worker also takes a node file, which runs in a fork of its own
+  // while the realm fork waits (see park()).
   canReuse(task: PoolTask) {
+    const { name } = task.context.environment;
     return (
       !this.recycle &&
       !this.cancelled &&
-      task.context.environment.name === this.options.environment.name
+      (name === this.options.environment.name || (name === "node" && !this.node))
     );
   }
 
@@ -419,8 +444,95 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     this.child.on("exit", this.onExit);
   }
 
+  /**
+   * Run a node file in a fresh Node fork while the realm fork waits, then
+   * resume the realm fork (see replace()). Vitest keeps a finished worker only
+   * if the next queued file can reuse it, so without this every node file
+   * between two realm files cost a new realm fork. On Lexical b753a6ad (190
+   * of 506 files select node; Node 26, 4 CPUs, three interleaved runs
+   * against 86e5f474) realm forks fell from 118-124 to 12-13 and wall time
+   * from 131-142 s to 121-132 s, about 10 s per run. The waiting fork keeps
+   * its memory meanwhile: peak PSS stayed within run-to-run noise (2.4-2.8 GB
+   * against 2.5-2.6 GB).
+   */
+  private async park(environment: Job["context"]["environment"]) {
+    const { child, startRequest } = this;
+    child.off("message", this.onMessage);
+    child.off("error", this.onError);
+    child.off("exit", this.onExit);
+    child.on("message", this.onParkedMessage);
+    child.on("error", this.onParkedError);
+    child.on("exit", this.onParkedExit);
+    this.parked = { child, start: startRequest, calls: new Set() };
+    this.node = true;
+    this.replacement = "starting";
+    this.timer = setTimeout(
+      () => this.onError(new Error("Timed out replacing a realm worker")),
+      90_000
+    );
+    await this.start();
+    if (this.cancelled) return;
+    const pool = this.child.name;
+    const { context } = startRequest;
+    const config = { ...context.config, pool, isolate: true };
+    this.startRequest = { ...startRequest, context: { ...context, environment, pool, config } };
+    this.child.send(this.startRequest);
+  }
+
+  private onParkedMessage = (data: unknown) => {
+    const { parked } = this;
+    if (!parked) return;
+    const id = rpcId(data, "q");
+    if (id) parked.calls.add(id);
+    // Until the node fork exists, the realm fork answers Vitest's requests,
+    // such as a stop. After that, the node fork's handshake owns them.
+    if (parked.child === this.child || !(data as WorkerResponse)?.__vitest_worker_response__)
+      this.onMessage(data);
+  };
+
+  private onParkedError = (error: unknown) => this.dropParked(error, false);
+
+  private onParkedExit = (code: number | null, signal: string | null) =>
+    this.dropParked(
+      new Error(`Realm worker exited while a node file ran (${signal ?? code})`),
+      true
+    );
+
+  // A parked fork that fails is reported and stopped. replace() starts
+  // another realm fork when the node file ends.
+  private dropParked(error: unknown, exited: boolean) {
+    const child = this.parked?.child;
+    if (!child) return;
+    this.parked!.child = undefined;
+    this.options.project.vitest.state.catchError(error, "Worker Error");
+    // Vitest's stop() waits for an exit event, which a fork killed by a
+    // signal has already sent (see onExit).
+    if (exited) {
+      // Cancelled before the node fork started, it's still the child, and
+      // won't answer a stop sent to it.
+      if (child === this.child) {
+        this.stopping = Promise.resolve();
+        this.answerStop();
+      }
+      child.off("message", this.onParkedMessage);
+      child.off("error", this.onParkedError);
+      child.off("exit", this.onParkedExit);
+    } else void this.stopParked(child).catch(this.onError);
+  }
+
+  private stopParked(child: ForksPoolWorker) {
+    child.off("message", this.onParkedMessage);
+    child.off("error", this.onParkedError);
+    child.off("exit", this.onParkedExit);
+    return child.stop();
+  }
+
   send(message: WorkerRequest) {
-    // Vitest also forwards RPC messages through send.
+    // Vitest also forwards RPC messages through send, including replies to
+    // the waiting realm fork's calls.
+    const reply = rpcId(message, "s");
+    const parked = this.parked?.child;
+    if (reply && parked && this.parked!.calls.delete(reply)) return parked.send(message);
     if (message.__vitest_worker_request__) {
       switch (message.type) {
         case "start": {
@@ -450,6 +562,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
             Math.min(this.options.project.vitest.config.teardownTimeout || 30_000, 55_000)
           );
           this.cancelled = true;
+          this.stopPending = true;
           this.batch = undefined;
           break;
         case "cancel":
@@ -460,11 +573,24 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     }
     // Vitest can forward cancellation RPCs during the exit handshake.
     if (!this.stopping && this.child) this.child.send(message);
+    // A stop reaches no child while one is being replaced: answer it once that
+    // child has stopped.
+    else if (message.__vitest_worker_request__ && message.type === "stop")
+      void (this.stopping ?? Promise.resolve()).then(this.answerStop, this.answerStop);
   }
+
+  private answerStop = () => {
+    if (!this.stopPending) return;
+    clearTimeout(this.timer);
+    this.stopPending = false;
+    this.emit("message", { __vitest_worker_response__: true, type: "stopped" });
+  };
 
   private sendNext() {
     const job = this.batch!;
     const { environment, files } = job.context;
+    if (!this.node && environment.name === "node")
+      return void this.park(environment).catch(this.onError);
     const file = files[this.next++]!;
     if (this.node) return this.child.send({ ...job, context: { ...job.context, files: [file] } });
     if (this.otherDom && job.type === "run") this.otherDom.add(file.filepath);
@@ -517,15 +643,15 @@ class RealmWorker extends EventEmitter implements PoolWorker {
           if (!this.recycle) return this.sendNext();
           // The outer Vitest task still has files. Do the same stop/start
           // handshake between them that Vitest does between single-file tasks.
-          this.replacement = "stopping";
-          this.timer = setTimeout(
-            () => this.onError(new Error("Timed out replacing a realm worker")),
-            90_000
-          );
-          this.child.send({ __vitest_worker_request__: true, type: "stop" });
-          return;
+          return this.retireChild();
         }
         this.batch = undefined;
+        // Stop a node file's fork and resume the realm fork before Vitest sees
+        // the file finish: until then, Vitest's RPC replies go to this child.
+        if (this.parked) {
+          this.parked.finished = response;
+          return this.retireChild();
+        }
       } else if (response.type === "stopped" && this.replacement === "stopping") {
         if (response.error)
           this.options.project.vitest.state.catchError(response.error, "Teardown Error");
@@ -535,18 +661,66 @@ class RealmWorker extends EventEmitter implements PoolWorker {
         clearTimeout(this.timer);
         this.replacement = undefined;
         if (response.error) return this.onError(response.error);
+        const finished = this.finished;
+        this.finished = undefined;
+        const done = finished ?? { __vitest_worker_response__: true, type: "testfileFinished" };
         if (this.batch) this.sendNext();
-        else this.emit("message", { __vitest_worker_response__: true, type: "testfileFinished" });
+        // Cancelled while a node fork started: resume the realm fork.
+        else if (this.parked) {
+          this.parked.finished = done;
+          this.retireChild();
+        } else this.emit("message", done);
         return;
       }
     }
+    if (response?.__vitest_worker_response__ && response.type === "stopped")
+      this.stopPending = false;
     this.emit("message", data);
   };
 
+  private retireChild() {
+    this.replacement = "stopping";
+    this.timer = setTimeout(
+      () => this.onError(new Error("Timed out replacing a realm worker")),
+      90_000
+    );
+    this.child.send({ __vitest_worker_request__: true, type: "stop" });
+  }
+
   private async replace() {
     await this.stopChild();
-    if (this.cancelled) return;
+    const parked = this.batch ? undefined : this.parked;
+    if (this.cancelled) {
+      // A node file's result still reaches Vitest. stop() stops the parked fork.
+      if (parked?.finished) this.emit("message", parked.finished);
+      // A stop Vitest sent to the child replace() stopped lost its reply
+      // with the child's listeners.
+      this.answerStop();
+      return;
+    }
     this.recycle = false;
+    if (parked) {
+      this.parked = undefined;
+      this.node = false;
+      this.startRequest = parked.start;
+      const { child } = parked;
+      if (child) {
+        child.off("message", this.onParkedMessage);
+        child.off("error", this.onParkedError);
+        child.off("exit", this.onParkedExit);
+        clearTimeout(this.timer);
+        this.replacement = undefined;
+        this.child = child;
+        this.stopping = undefined;
+        child.on("message", this.onMessage);
+        child.on("error", this.onError);
+        child.on("exit", this.onExit);
+        this.emit("message", parked.finished);
+        return;
+      }
+      // The realm fork exited while it waited: start another.
+      this.finished = parked.finished;
+    }
     this.replacement = "starting";
     await this.start();
     if (!this.cancelled) this.child.send(this.startRequest);
@@ -562,6 +736,8 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   };
 
   private onExit = (code: number | null, signal: string | null) => {
+    // Vitest drops a worker whose child exited without calling stop().
+    void this.releaseParked()?.catch(() => {});
     this.budget.release(this);
     clearTimeout(this.timer);
     this.recycle = true;
@@ -578,6 +754,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   };
 
   private stopFailed(reason: string) {
+    this.stopPending = false;
     this.emit("message", {
       __vitest_worker_response__: true,
       type: "stopped",
@@ -586,7 +763,8 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   }
 
   private stopChild() {
-    this.budget.release(this);
+    // A node fork has no share of the budget; a parked realm fork keeps its own.
+    if (!this.parked) this.budget.release(this);
     if (!this.child) return Promise.resolve();
     if (!this.stopping) {
       this.child.off("exit", this.onExit);
@@ -594,6 +772,19 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       this.stopping = this.child.stop();
     }
     return this.stopping;
+  }
+
+  // Cancelled before the node fork started, the parked fork is the child.
+  private releaseParked() {
+    const child = this.parked?.child;
+    this.parked = undefined;
+    if (child && child !== this.child) return this.stopParked(child);
+    if (child) {
+      child.off("message", this.onParkedMessage);
+      child.off("error", this.onParkedError);
+      child.off("exit", this.onParkedExit);
+      child.on("error", this.onError);
+    }
   }
 
   private beginRetirement() {
@@ -614,8 +805,9 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     this.offCancel();
     clearTimeout(this.timer);
     this.beginRetirement();
+    const parked = this.releaseParked();
     try {
-      await this.stopChild();
+      await Promise.all([this.stopChild(), parked]);
     } finally {
       this.exited!();
     }

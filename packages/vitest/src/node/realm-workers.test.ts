@@ -1,6 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createVitest, type TestProject } from "vitest/node";
+import { BaseSequencer, createVitest, type TestProject, type TestSpecification } from "vitest/node";
 import { nativeDom, realmPool } from "../config.js";
 import {
   configureRealmPool,
@@ -227,5 +229,159 @@ describe("realmPool() isolate", () => {
     const shared = fake(rootServer);
     configureRealmPool(shared);
     expect(shared.config.isolate).toBe(false);
+  });
+});
+
+describe("realmPool() node files", () => {
+  // Vitest keeps a finished worker only if the next queued file can reuse it.
+  // A realm worker takes the node files between realm files, so they no
+  // longer cost it its fork.
+  test("keep the realm fork between realm files", { timeout: 60_000 }, async () => {
+    const dir = mkdtempSync(join(root, "interleaved-"));
+    const exitCode = process.exitCode;
+    try {
+      // Different environment options keep Vitest from batching the later
+      // node files with this first one, which it would run on one worker.
+      writeFileSync(
+        join(dir, "0-node.test.js"),
+        `/** @vitest-environment node
+         * @vitest-environment-options {"first":true} */
+        import { it } from 'vitest';
+        it(String(process.pid), () => {});`
+      );
+      for (const index of [1, 3, 5]) {
+        writeFileSync(
+          join(dir, `${index}-dom.test.js`),
+          `import { expect, it } from 'vitest';
+          it(String(process.pid), () => {
+            expect(globalThis).toBe(window);
+            expect(globalThis.fromOtherFile).toBeUndefined();
+            globalThis.fromOtherFile = true;
+          });`
+        );
+      }
+      for (const index of [2, 4]) {
+        writeFileSync(
+          join(dir, `${index}-node.test.js`),
+          `// @vitest-environment node
+          import { expect, it } from 'vitest';
+          it(String(process.pid), () => {
+            expect(typeof document).toBe('undefined');
+            expect(process.execArgv).not.toContain('--experimental-vm-modules');
+            expect(globalThis.__vitest_worker__.config).toMatchObject({ pool: 'forks', isolate: true });
+          });`
+        );
+      }
+      class ByName extends BaseSequencer {
+        override async sort(files: TestSpecification[]) {
+          return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
+        }
+      }
+      const run = await createVitest("test", {
+        root: dir,
+        config: false,
+        watch: false,
+        reporters: [],
+        environment: fileURLToPath(new URL("../index.ts", import.meta.url)),
+        pool: realmPool(),
+        isolate: false,
+        maxWorkers: 1,
+        sequence: { sequencer: ByName }
+      });
+      try {
+        await run.start();
+      } finally {
+        await run.close();
+      }
+      expect(run.state.getUnhandledErrors()).toEqual([]);
+      const files = run.state.getFiles();
+      const tasks = files.flatMap((file) => file.tasks);
+      expect([...files, ...tasks].flatMap((task) => task.result?.errors ?? [])).toEqual([]);
+      expect(tasks.map((task) => task.result?.state)).toEqual(Array(6).fill("pass"));
+      const pid = (name: string) => files.find((file) => file.name === name)!.tasks[0]!.name;
+      const dom = new Set(["1-dom.test.js", "3-dom.test.js", "5-dom.test.js"].map(pid));
+      const node = new Set(["0-node.test.js", "2-node.test.js", "4-node.test.js"].map(pid));
+      expect(dom.size).toBe(1);
+      expect(node.size).toBe(3);
+      expect(node.has([...dom][0]!)).toBe(false);
+    } finally {
+      process.exitCode = exitCode;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Cancelling while a node file runs beside the waiting realm fork stops
+  // both forks without waiting for a teardown timeout.
+  test("stop both forks when cancelled during a node file", { timeout: 60_000 }, async () => {
+    const dir = mkdtempSync(join(root, "cancelled-"));
+    const exitCode = process.exitCode;
+    try {
+      writeFileSync(
+        join(dir, "0-node.test.js"),
+        `/** @vitest-environment node
+         * @vitest-environment-options {"first":true} */
+        import { it } from 'vitest';
+        it(String(process.pid), () => {});`
+      );
+      writeFileSync(
+        join(dir, "1-dom.test.js"),
+        `import { expect, it } from 'vitest';
+        it(String(process.pid), () => expect(globalThis).toBe(window));`
+      );
+      writeFileSync(
+        join(dir, "2-node.test.js"),
+        `// @vitest-environment node
+        import { it } from 'vitest';
+        it(String(process.pid), () => new Promise((done) => setTimeout(done, 2000)));`
+      );
+      writeFileSync(
+        join(dir, "3-dom.test.js"),
+        `import { it } from 'vitest';
+        it(String(process.pid), () => {});`
+      );
+      class ByName extends BaseSequencer {
+        override async sort(files: TestSpecification[]) {
+          return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
+        }
+      }
+      const run: Awaited<ReturnType<typeof createVitest>> = await createVitest("test", {
+        root: dir,
+        config: false,
+        watch: false,
+        reporters: [
+          {
+            onTestModuleStart(module) {
+              if (module.moduleId.endsWith("2-node.test.js"))
+                void run.cancelCurrentRun("keyboard-input");
+            }
+          }
+        ],
+        environment: fileURLToPath(new URL("../index.ts", import.meta.url)),
+        pool: realmPool(),
+        isolate: false,
+        maxWorkers: 1,
+        teardownTimeout: 30_000,
+        sequence: { sequencer: ByName }
+      });
+      const started = Date.now();
+      try {
+        await run.start();
+      } finally {
+        await run.close();
+      }
+      expect(Date.now() - started).toBeLessThan(20_000);
+      expect(run.state.getUnhandledErrors()).toEqual([]);
+      const files = run.state.getFiles();
+      const pid = (name: string) =>
+        Number(files.find((file) => file.name === name)!.tasks[0]!.name);
+      const realm = pid("1-dom.test.js");
+      const node = pid("2-node.test.js");
+      expect(realm).not.toBe(node);
+      for (const child of [realm, node]) expect(() => process.kill(child, 0)).toThrow();
+      expect(files.find((file) => file.name === "3-dom.test.js")?.result?.state).not.toBe("pass");
+    } finally {
+      process.exitCode = exitCode;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
