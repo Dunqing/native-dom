@@ -1,0 +1,1 @@
+{"status":"landed","sha":"2758429b397b75ea93ff789930195ef29a0a4e31","gate":"pnpm -w fmt, pnpm -w docs:links passed","summary":"docs/migration.md: 'Images with data: and blob: sources load' in From jsdom (pointer in From happy-dom), ariakit selectionDirection Expect/Do bullets.","gotchas":[],"wip_branch":null,"question":null,"plan":null,"finding":null}
