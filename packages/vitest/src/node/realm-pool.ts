@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import type {
   ForksPoolWorker,
   PoolOptions,
@@ -346,6 +346,52 @@ export function configureRealmPool(project: TestProject): void {
 // Other DOM environments run in a VM realm with Vitest's VM-pool caveats. See
 // docs/design/realm-mode.md "Other DOM environments".
 const otherDomEnvironments = new Set(["happy-dom", "jsdom"]);
+// Vitest's built-in environments, which its loadEnvironment takes without a resolve.
+const builtinEnvironments = new Set(["node", "jsdom", "happy-dom", "edge-runtime"]);
+const environmentIds = new WeakMap<TestProject, Map<string, Promise<string | undefined>>>();
+
+/**
+ * The module id that Vitest's loadEnvironment resolves for a named environment
+ * such as "native-dom", resolved once per project here instead of once per file
+ * in the child. Vitest 5.1.2's loadEnvironment (vm pools) sends
+ * rpc.resolve("vitest-environment-<name>") to the main process for every file,
+ * unless the name starts with "." or "/", and then imports the resolved id. The
+ * child gets the id as the name, so it skips that round trip and imports the
+ * same module. The resolve uses the plugin container that Vitest's resolve RPC
+ * uses, so aliases and plugins resolve it the same way. undefined keeps the
+ * name: Vitest then resolves it per file as before, and reports its errors.
+ *
+ * Measured (t779, against ac583a7, packed installs, Node 22.23.5, 4 CPUs, 3
+ * workers, interleaved rounds with an A/A side, environment: "native-dom"):
+ * - 120 one-test files, 8 rounds: the round trip took 0.95 ms median per
+ *   file; environmentLoad fell from 15.7 and 16.3 ms (A/A) to 14.1 ms median.
+ * - Element Plus and Reka UI core, 5 rounds each: the round trip took
+ *   0.97-1.10 ms median and 2.27-2.37 ms mean per file; environmentLoad fell
+ *   from 17.6 to 15.6 and from 15.8 to 13.4 ms median.
+ * Wall time stayed within run-to-run noise (docs/design/realm-mode.md).
+ */
+function environmentId(project: TestProject, name: string): Promise<string | undefined> {
+  if (builtinEnvironments.has(name) || name[0] === "." || name[0] === "/")
+    return Promise.resolve(undefined);
+  let ids = environmentIds.get(project);
+  if (!ids) environmentIds.set(project, (ids = new Map()));
+  let id = ids.get(name);
+  if (!id) ids.set(name, (id = resolveEnvironmentId(project, name)));
+  return id;
+}
+
+async function resolveEnvironmentId(project: TestProject, name: string) {
+  try {
+    const container = project.vite.environments.__vitest__?.pluginContainer;
+    const id = (await container?.resolveId(`vitest-environment-${name}`))?.id;
+    // The child imports resolve(root, name). Keep only ids that resolve()
+    // returns unchanged, so it imports the module Vitest would. Windows ids
+    // (C:/...) don't start with "/" and keep the per-file resolve.
+    return id?.[0] === "/" && resolve(id) === id ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const otherDomRuns = new WeakMap<object, Set<string>>();
 const otherDomListed = 10;
 
@@ -427,6 +473,9 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   // Without the reporter hook: the reports not yet retracted, by id (see warnLeaks()).
   private leaks?: Map<string, Leak>;
   private readonly explicitHeapLimit?: number;
+  // The realm environment's module id, sent to the child as its name (see environmentId()).
+  private readonly environmentId?: Promise<string | undefined>;
+  private environmentPath?: string;
   private rss?: number;
   private child!: ForksPoolWorker;
   private startRequest!: Start;
@@ -451,6 +500,7 @@ class RealmWorker extends EventEmitter implements PoolWorker {
     const { config, vitest } = options.project;
     if (otherDomEnvironments.has(options.environment.name)) this.otherDom = otherDomFiles(vitest);
     if (!this.node) {
+      this.environmentId = environmentId(options.project, options.environment.name);
       this.hints = realmHints(vitest);
       warnSparkplug(options.execArgv);
     }
@@ -486,6 +536,8 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   async start() {
     if (this.retiring.size) await Promise.all(this.retiring);
     if (this.cancelled) return;
+    // Before the child exists, so no exit or error goes unheard while it resolves.
+    this.environmentPath ??= await this.environmentId;
     // Loaded here so importing nativeDom()'s entry doesn't load vitest/node.
     const { ForksPoolWorker, VmForksPoolWorker } = await import("vitest/node");
     if (this.cancelled) return;
@@ -669,7 +721,14 @@ class RealmWorker extends EventEmitter implements PoolWorker {
       context: {
         ...job.context,
         files: [file],
-        environment: { ...environment, options }
+        environment: {
+          ...environment,
+          name:
+            environment.name === this.options.environment.name
+              ? (this.environmentPath ?? environment.name)
+              : environment.name,
+          options
+        }
       }
     });
   }
