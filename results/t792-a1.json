@@ -1,0 +1,61 @@
+{
+  "id": "t792",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d9820b8 fix(runtime): give a srcdoc frame the page's served files before parsing; 0025e8a fix(runtime): skip an @import cycle, as Chromium does (main 883f50b..0025e8a)",
+  "wip_branch": "wip/perf-2-t792 (same two commits; can be deleted)",
+  "reviewed": "t750 6414c59; t751 0924df3 f5f9fb8 2504f2c 8c62aee. Gate run once on main 6f277b5: full AGENTS.md gate + release:packages:pack passed.",
+  "reproductions": "Each fix reverted in the tree on main 6f277b5 (release/debug binding as needed), its own test run, then restored. t750: realm-workers.test.ts '@vitest-environment-options > apply under realmPool()/forks' fail with offsetHeight 0 pre-fix, pass on main. t751 0924df3: style-declaration.test.ts alt-text test gets content \"none\" pre-fix (debug binding without the pref and the counters.rs patch), passes on main. f5f9fb8: browser/index.test.ts 'adds the browser condition' fails pre-fix, passes. 2504f2c: cargo test an_import_rule_reports_its_url_as_written gets href \"\" pre-fix, passes. 8c62aee: resource-loading.test.ts dev-server test fails pre-fix, passes. Chromium 158.0.8127.88 (Playwright, Linux), measured here: content \"x\" / \"\" computes as written, \"x\" / is invalid (CSS.supports false, computed none), \"x\" / counter(c) is accepted (native-dom rejects it, recorded in stylo-servo-gaps.md), CSSImportRule.href reads as written for dir/b.css?x, #x, HTTP://Host/a b.css and ../c\\2e css (../c.css), navigator.platform \"Linux x86_64\". All match the fixes' claims.",
+  "verification_required_by_briefs": "t750: no runtime change, so no WPT; gate and /code-review done per its result. t751: WPT branch run https://github.com/Dunqing/native-dom/actions/runs/49800595710 (bd46ee8) reported as stuck queued in t751-a2; it has since completed with conclusion success. The main push run 49818710344 (8c62aee) was cancelled by a later push. Monitor browser projects: one run per project with the harness default configs (t751-a2 says not verified separately under threads and realm). Optimization reason comments: none needed, no fix claims a speed-up; no timing run. Deslop of added docs: read; no filler found beyond the nit below.",
+  "findings": {
+    "t751": [
+      {
+        "severity": "must-fix",
+        "status": "fixed, landed",
+        "finding": "8c62aee: a <link rel=stylesheet> to a Vite-served file in a srcdoc frame's markup fired error. The frame's window parses srcdoc in its constructor and got the parent's _servedFile only afterwards (embedded.ts). Reproduced: link.sheet null. A frame navigated by a form submission (_navigate) never got the resolver at all, though resources.md says frames share their page's mapping.",
+        "fix": "fix(runtime): give a srcdoc frame the page's served files before parsing. constructFrameWindow() in window.ts hands the resolver to the window before its markup is parsed; both frame sites use it. The test now links the frame's sheet from its srcdoc markup and fails without the fix."
+      },
+      {
+        "severity": "must-fix",
+        "status": "fixed, landed",
+        "finding": "2504f2c + 8c62aee: an @import cycle (a.css -> b.css -> a.css) loaded the sheets again at each level until maxImportDepth 16. Chromium 158 skips an import whose URL (fragment ignored) is already on the import chain; measured with Playwright page.route: the inner rule's styleSheet is null and each sheet loads once. Before 2504f2c every relative @import already loaded its own sheet 16 deep (its commit message says so); file:/data: cycles were affected before t751, and served sheets made them reachable in browser mode.",
+        "fix": "fix(runtime): skip an @import cycle, as Chromium does. loadImports/loadImport in cssom.ts carry the chain of importing sheets' URLs (root: its base URL) and skip an import of one of them, also from insertRule. The test covers a.css?t=1 -> b.css -> a.css#x -> b.css and insertRule; it fails without the fix. Remaining difference, documented in resources.md: Chromium's skipped rule has styleSheet null, native-dom's an empty sheet, as for any import it doesn't load."
+      },
+      {
+        "severity": "should-fix",
+        "status": "reported, not fixed (unverified)",
+        "finding": "served-files.ts ignores Vite's `base`. With base \"/app/\", Vite serves root and public files under the prefix and `?url` gives \"/app/src/a.css\"; the resolver joins the whole pathname onto root/publicDir and finds no file. Not reproduced here: whether Vitest's node-side server applies a project's base in nativeDomBrowser() mode is unchecked.",
+        "fix": "Pass config.base in servedFiles and strip it before mapping root and public paths (null outside it). Reproduce first with a project setting base."
+      },
+      {
+        "severity": "nit",
+        "status": "fixed, landed",
+        "finding": "window-options.ts servedFileOption's comment pointed at resources.md \"Files a dev server serves\"; the heading is \"Files Vite serves\".",
+        "fix": "Comment corrected in the srcdoc commit."
+      }
+    ],
+    "t750": [
+      {
+        "severity": "nit",
+        "status": "reported (pre-existing, not from t750)",
+        "finding": "In nativeDomBrowser() projects the environment is an absolute module path (browser/index.ts: test.environment = ownModule(\"../index\")), so Vitest keys a file's @vitest-environment-options under that path, which docblockKeys doesn't list: the docblock is silently ignored under realmPool(). Under forks the docblock object replaces environmentOptions entirely, so such a file also loses the \"@native-dom/vitest/browser\" flags. docs/options.md doesn't say docblocks don't apply in browser mode.",
+        "fix": "Document it in options.md, or have nativeDomBrowser() pass its environment path to the environment so it can read that key too."
+      },
+      {
+        "severity": "nit",
+        "status": "reported (t750's own gotcha)",
+        "finding": "environment.ts copies the runtime profile's per-OS user-agent strings and Chrome/158 for the platform option; index.test.ts catches drift only for the host's entry.",
+        "fix": "Export a user-agent-per-OS helper from the runtime's Chromium profile and use it in environment.ts."
+      }
+    ],
+    "no_findings": "0924df3 (content alt text) and f5f9fb8 (browser condition): diffs match their done conditions and Chromium; no new bugs found."
+  },
+  "gate": "On main 6f277b5 before changes: full gate + release:packages:pack passed. On the fix commits (9e4073e on 6f277b5): full gate + release:packages:pack + compat:happy-dom:upstream passed. After rebasing onto 883f50b (main gained a window.ts change): full gate + release:packages:pack passed again on 0025e8a. /code-review medium on the five fixes: the 3 t751 findings above. /code-review medium on my diff: 1 finding (insertRule called loadImport without the chain -> TypeError), fixed with a default chain and a test before landing.",
+  "wpt": "https://github.com/Dunqing/native-dom/actions/runs/49824717350 on 9e4073e (= landed code before the rebase), folders css/cssom + html/semantics/document-metadata: success. An earlier run on bc874ec (before the insertRule fix) was cancelled.",
+  "summary": "Batch review of t750 and t751. All five fixes reproduce on their pre-fix code and are fixed on main; Chromium 158 matches their claims. Two must-fix bugs in t751's served-stylesheet work (srcdoc frame links, @import cycles) were fixed and landed with tests. One should-fix (Vite base) and two t750 nits are reported above. location.reload() is still the user's open decision from t750, not reviewed.",
+  "gotchas": [
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json (generatedAt and a timing value); restore it before rebasing or committing.",
+    "Running a package's tests directly needs the workspace's vp (node_modules/.bin/vp test run <file>); `pnpm exec vitest` in packages/vitest fails to load browser/index.test.ts (TypeError reading 'config').",
+    "A runtime test passes the DOM lib's CSSStyleSheet/CSSImportRule types where the runtime's are expected and fails pnpm -w check (TS2345/TS2352); type helpers with typeof of a runtime value."
+  ]
+}
