@@ -177,6 +177,7 @@ import {
   lookupNamespaceURIFor,
   normalizeSelectorForMethod,
   runAttributeChangeSteps,
+  withNamespacedAttributeChange,
   selectorReceiverName,
   validateAttributeName,
   requireArguments,
@@ -1960,13 +1961,17 @@ export class Element extends Node {
       return;
     }
     suppressedAttributeNodeSync.add(this);
-    try {
+    const set = (): void => {
       withExactAttributeName(() => setAttributeOf(this, normalizedName, value));
       if (shouldPreserveNullNamespaceAttribute) {
         withExactAttributeName(() =>
           setAttributeOf(this, normalizedName, previousNullNamespaceValue)
         );
       }
+    };
+    try {
+      if (normalizedNamespace === null) set();
+      else withNamespacedAttributeChange(set);
     } finally {
       suppressedAttributeNodeSync.delete(this);
     }
@@ -1990,7 +1995,10 @@ export class Element extends Node {
           ? null
           : { localName: normalizedLocalName, namespace: normalizedNamespace };
       try {
-        withExactAttributeName(() => removeAttributeOf(this, stored.name));
+        const remove = (): void =>
+          withExactAttributeName(() => removeAttributeOf(this, stored.name));
+        if (normalizedNamespace === null) remove();
+        else withNamespacedAttributeChange(remove);
       } finally {
         removedAttributeIdentity = outerIdentity;
         suppressedAttributeNodeSync.delete(this);

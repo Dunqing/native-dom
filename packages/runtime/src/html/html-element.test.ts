@@ -359,6 +359,37 @@ it("forwards body's and frameset's Window event handlers to the window, as Chrom
   window.close();
 });
 
+it("keeps the window's handler from body's attribute as Chromium 158 does", () => {
+  const window = new Window({ url: "http://example.com/" });
+  const { document } = window;
+  const state = window as unknown as Record<string, unknown>;
+  const text = (handler: unknown) => (handler === null ? null : String(handler));
+  // A namespaced onload is no handler, and changing it leaves the window's alone.
+  const handler = () => {};
+  state.onload = handler;
+  document.body.setAttributeNS("urn:x", "onload", "a()");
+  expect(state.onload).toBe(handler);
+  document.body.removeAttributeNS("urn:x", "onload");
+  expect(state.onload).toBe(handler);
+  // Replacing the body element keeps the handler its attribute set; a parsed body with the
+  // attribute sets a new one.
+  document.body.setAttribute("onload", "x()");
+  document.body.replaceWith(document.createElement("body"));
+  expect(text(state.onload)).toBe("function onload(event) {\nx()\n}");
+  document.documentElement.innerHTML = "<head></head><body onload='y()'></body>";
+  expect(text(state.onload)).toBe("function onload(event) {\ny()\n}");
+  document.documentElement.innerHTML = "<head></head><body></body>";
+  expect(text(state.onload)).toBe("function onload(event) {\ny()\n}");
+  // The handler is compiled when it is read, so a syntax error is reported then.
+  let errors = 0;
+  window.addEventListener("error", () => errors++);
+  document.body.setAttribute("onresize", "foo(");
+  expect(errors).toBe(0);
+  expect(state.onresize).toBeNull();
+  expect(errors).toBe(1);
+  window.close();
+});
+
 it("exposes element-specific event handler attributes on dedicated prototypes", () => {
   const window = new Window();
   const iframe = window.document.createElement("iframe") as HTMLIFrameElement;

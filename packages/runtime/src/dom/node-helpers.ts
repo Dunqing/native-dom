@@ -629,6 +629,20 @@ export function childListRecord(
  * Steps that follow every attribute change: ARIA element references, image requests, resize
  * observers and option selectedness.
  */
+// Nonzero while a namespaced attribute changes (setAttributeNS and removeAttributeNS with a
+// namespace), whose steps go through the null-namespace attribute of the same name.
+let namespacedAttributeChanges = 0;
+
+/** Runs `change`, a namespaced attribute's change, which isn't an `on*` handler's. */
+export function withNamespacedAttributeChange<T>(change: () => T): T {
+  namespacedAttributeChanges++;
+  try {
+    return change();
+  } finally {
+    namespacedAttributeChanges--;
+  }
+}
+
 export function runAttributeChangeSteps(element: Element, name: string): void {
   if (name.length > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
     ariaReferenceAttributeChanged(element, name);
@@ -660,7 +674,11 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
   if (name === "selected" && element.localName === "option") {
     optionSelectedAttributeChanged(element);
   }
-  if (name.charCodeAt(0) === 111 && name.charCodeAt(1) === 110) {
+  if (
+    namespacedAttributeChanges === 0 &&
+    name.charCodeAt(0) === 111 &&
+    name.charCodeAt(1) === 110
+  ) {
     bodyEventHandlerAttributeChanged(element, name);
   }
 }

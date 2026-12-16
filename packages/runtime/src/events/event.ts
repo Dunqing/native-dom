@@ -964,7 +964,8 @@ export const elementEventHandlers = [
  */
 const eventHandlers = new WeakMap<
   EventTarget,
-  TypeTable<{ handler: EventHandler | null; attribute: string | null; version: number }>
+  // `attribute` undefined matches no value: the content attribute applies on the next read.
+  TypeTable<{ handler: EventHandler | null; attribute: string | null | undefined; version: number }>
 >();
 /** The event types some interface has an `on*` handler for (`defineEventHandlerAttributes`). */
 const eventHandlerTypes = new Set<string>();
@@ -2684,11 +2685,29 @@ function bodyWindowOf(element: EventTargetWithAttributeHandler): Record<string, 
 }
 
 /**
- * The attribute change steps of a body or frameset element's forwarded `on*` attribute set
- * or removed by script: the window of the element's document gets the attribute's handler,
- * or none, as the HTML Standard and Chromium 158 do for any body or frameset of the
- * document, attached or not. A parsed attribute runs no change steps here; the window reads
- * document.body's when it reads the handler (`reflectingBodyOf`).
+ * Per document and forwarded event type: the body or frameset whose attribute is the
+ * window's handler, with the document's body element and its attribute when that was last
+ * checked, so a body element or attribute the parser brought since can take over.
+ */
+const bodyHandlerSources = new WeakMap<
+  object,
+  Map<
+    string,
+    {
+      element: EventTargetWithAttributeHandler;
+      body: EventTargetWithAttributeHandler | null;
+      bodyValue: string | null;
+    }
+  >
+>();
+
+/**
+ * The attribute change steps of a body or frameset element's forwarded `on*` attribute,
+ * which script set or removed without a namespace: that element's attribute becomes the
+ * window's handler, or a removal leaves the window none, as the HTML Standard and
+ * Chromium 158 do for any body or frameset of the document, attached or not. The handler
+ * is compiled when it is read, as in Chromium. Parsed attributes run no change steps; the
+ * window reads document.body's then (`reflectingBodyOf`).
  */
 export function bodyEventHandlerAttributeChanged(element: object, name: string): void {
   const type = name.slice(2);
@@ -2700,26 +2719,61 @@ export function bodyEventHandlerAttributeChanged(element: object, name: string):
   ) {
     return;
   }
-  const window = bodyWindowOf(target);
+  const window = bodyWindowOf(target) as unknown as EventTarget | null;
   if (window === null) return;
-  const source = getAttributeNSOf(element, null, name);
-  const handler =
-    source === null || source === undefined
-      ? null
-      : compileEventHandler(
-          window as unknown as EventTargetWithAttributeHandler,
-          name,
-          String(source)
-        );
-  eventHandlerDescriptor(type).set!.call(window, handler);
+  const document = target[NODE_DOCUMENT] as unknown as { body?: unknown };
+  const body = documentBodyElement(document.body, type);
+  let sources = bodyHandlerSources.get(document);
+  if (sources === undefined) {
+    sources = new Map();
+    bodyHandlerSources.set(document, sources);
+  }
+  sources.set(type, { element: target, body, bodyValue: nullNamespaceValue(body, name) });
+  if (getAttributeNSOf(element, null, name) === null) {
+    // A removal deactivates the window's handler.
+    eventHandlerDescriptor(type).set!.call(window, null);
+    return;
+  }
+  // The attribute's handler replaces whatever the property set, and takes the handler's
+  // slot among the window's listeners now, as a property set would.
+  const ownHandlers = eventHandlers.get(window);
+  const table = typeTableWith(ownHandlers, type, {
+    handler: null,
+    attribute: undefined,
+    version: -1
+  });
+  if (table !== ownHandlers) eventHandlers.set(window, table);
+  updateEventHandlerSlot(window, type, true);
+}
+
+/** `body` when it is a body or frameset element whose attribute for `type` forwards. */
+function documentBodyElement(body: unknown, type: string): EventTargetWithAttributeHandler | null {
+  const element = body as EventTargetWithAttributeHandler | null | undefined;
+  return element !== null &&
+    element !== undefined &&
+    element.namespaceURI === HTML_NAMESPACE &&
+    (element.localName === "body" || element.localName === "frameset") &&
+    forwardsAttribute(element.localName, type)
+    ? element
+    : null;
+}
+
+function nullNamespaceValue(
+  element: EventTargetWithAttributeHandler | null,
+  name: string
+): string | null {
+  if (element === null) return null;
+  const value = getAttributeNSOf(element, null, name);
+  return value === null || value === undefined ? null : String(value);
 }
 
 /**
- * The element whose content attributes are `target`'s handlers for the Window event
- * handlers body forwards: the document's body element (body or frameset) when `target` is
- * the document's window. The HTML Standard sets the window's handler when any body or
- * frameset element of the document changes the attribute; native-dom reads the body
- * element's when the handler is read, so another body element's attribute doesn't count.
+ * The element whose content attribute is `target`'s handler for a Window event handler
+ * body forwards, when `target` is its document's window: the body or frameset whose
+ * attribute script set last (`bodyEventHandlerAttributeChanged`), or the document's body
+ * element. A body element or attribute that appeared since without change steps (parsed)
+ * takes over, as Chromium's parser sets the window's handler. Replacing the body element
+ * with one that has no attribute keeps the handler, as in Chromium.
  */
 function reflectingBodyOf(
   target: EventTarget,
@@ -2740,19 +2794,29 @@ function reflectingBodyOf(
     typeof document !== "object" ||
     typeof document._mayHaveEventHandlerAttribute !== "function" ||
     // The Window, or a test environment's global, which is the document's defaultView there.
-    (document._associatedWindow !== target && document.defaultView !== target) ||
-    !document._mayHaveEventHandlerAttribute(null)
+    (document._associatedWindow !== target && document.defaultView !== target)
   ) {
     return null;
   }
-  const body = document.body;
-  return body !== null &&
-    body !== undefined &&
-    body.namespaceURI === HTML_NAMESPACE &&
-    (body.localName === "body" || body.localName === "frameset") &&
-    forwardsAttribute(body.localName, type)
-    ? body
-    : null;
+  const sources = bodyHandlerSources.get(document);
+  let source = sources?.get(type);
+  if (source === undefined && !document._mayHaveEventHandlerAttribute(null)) return null;
+  const name = eventHandlerPropertyName(type);
+  const body = documentBodyElement(document.body, type);
+  const bodyValue = nullNamespaceValue(body, name);
+  if (
+    source === undefined ||
+    (bodyValue !== null && (source.body !== body || source.bodyValue !== bodyValue))
+  ) {
+    if (bodyValue === null) return source?.element ?? body;
+    source = { element: body!, body, bodyValue };
+    if (sources === undefined) bodyHandlerSources.set(document, new Map([[type, source]]));
+    else sources.set(type, source);
+    return body;
+  }
+  source.body = body;
+  source.bodyValue = bodyValue;
+  return source.element;
 }
 
 /**
