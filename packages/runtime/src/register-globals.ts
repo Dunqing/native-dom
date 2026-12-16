@@ -284,6 +284,7 @@ export const nativeDomGlobalNames = [
   "MutationObserver",
   "MutationRecord",
   "DOMStringMap",
+  "DOMStringList",
   "DOMTokenList",
   "CSS",
   "CSSConditionRule",

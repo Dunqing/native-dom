@@ -258,11 +258,10 @@ export class HTMLIFrameElement extends HTMLElement {
       if (!this.#windowFocused) {
         unfocusedDocuments.add(frame.document);
       }
-      frameOwners.set(frame.document, this);
-      this.#contentWindow = frame;
+      this.#adoptFrame(frame);
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
-    const frame = this.#contentWindow;
+    const frame = this.#contentWindow!;
     if (frame._nativeLayout && hasNativeLayout(this) && layoutBoxOf(this)) {
       const width = this.clientWidth;
       const height = this.clientHeight;
@@ -274,6 +273,9 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   _detachTesterWindow(view: Window): void {
+    // Also when the iframe shows another window now: the tester stays usable on its own.
+    const tester = view.document._associatedWindow;
+    if (tester._frameOwner === this) tester._frameOwner = null;
     if (this.#contentWindow !== view) return;
     disconnectFocusedFrame(this);
     this.#windowFocused = false;
@@ -334,9 +336,22 @@ export class HTMLIFrameElement extends HTMLElement {
     if (!this.#windowFocused) {
       unfocusedDocuments.add(frame.document);
     }
-    frameOwners.set(frame.document, this);
-    this.#contentWindow = frame;
+    this.#adoptFrame(frame);
     this.dispatchEvent(new Event("load"));
+  }
+
+  /**
+   * Makes `frame` this iframe's window. A frame that starts at about:blank or about:srcdoc
+   * has the parent document's origin, unless the sandbox attribute leaves out
+   * allow-same-origin.
+   */
+  #adoptFrame(frame: Window): void {
+    frameOwners.set(frame.document, this);
+    frame._frameOwner = this;
+    frame._inheritsOrigin =
+      frame.location.href.startsWith("about:") &&
+      (!hasAttributeOf(this, "sandbox") || this.sandbox.contains("allow-same-origin"));
+    this.#contentWindow = frame;
   }
 
   /**
@@ -355,6 +370,9 @@ export class HTMLIFrameElement extends HTMLElement {
       testerWindows.delete(this);
       this.#contentWindow = tester;
       frameOwners.set(tester.document, this);
+      // The tester's own Window, which its Location and History check (`view` can be the
+      // test environment's global).
+      tester.document._associatedWindow._frameOwner = this;
       this.#windowFocused = !unfocusedDocuments.has(tester.document);
       if (this.#windowFocused) connectFocusedFrame(this);
       return;

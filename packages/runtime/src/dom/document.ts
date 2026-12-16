@@ -145,7 +145,7 @@ import {
   recordWrapperCreated,
   runtimeStats
 } from "../stats.js";
-import { type Location, URL } from "../platform/platform.js";
+import { type Location, locationHref, URL } from "../platform/platform.js";
 import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
 import { titleTextContent } from "../title-text.js";
@@ -340,6 +340,8 @@ export class Document extends Node {
    */
   declare readonly _serial: number;
   #children: HTMLCollection<Element> | null = null;
+  /** The domain document.domain's setter relaxed this document's to, if it did. */
+  #domain: string | null = null;
   declare readonly defaultView: Window;
   declare readonly _associatedWindow: Window;
   declare readonly implementation: DOMImplementation;
@@ -777,7 +779,7 @@ export class Document extends Node {
   declare _urlOverride: string | null;
 
   get URL(): string {
-    return this._urlOverride ?? this._associatedWindow.location.href;
+    return this._urlOverride ?? locationHref(this._associatedWindow.location);
   }
 
   get documentURI(): string {
@@ -785,11 +787,72 @@ export class Document extends Node {
   }
 
   get domain(): string {
+    const host = this.#urlHost();
+    // native-dom keeps the document when the URL changes, so a relaxed domain lasts only
+    // while it is still a suffix of the URL's host.
+    const domain = this.#domain;
+    if (domain !== null && host.endsWith(`.${domain}`)) return domain;
+    this.#domain = null;
+    return host;
+  }
+
+  /**
+   * The host of the document's origin. An about:blank or about:srcdoc frame that has its
+   * parent's origin has the parent document's domain, relaxed or not.
+   */
+  #urlHost(): string {
+    const url = this.URL;
+    if (url.startsWith("about:") && this._urlOverride === null && this.defaultView !== null) {
+      const window = this._associatedWindow;
+      const owner = window._inheritsOrigin ? window._frameOwner : null;
+      return owner === null ? "" : owner.ownerDocument!.domain;
+    }
     try {
-      return new globalThis.URL(this.URL).hostname;
+      return new globalThis.URL(url).hostname;
     } catch {
       return "";
     }
+  }
+
+  /** Drops the domain document.domain's setter relaxed to, for the next file (window-reset.ts). */
+  _resetDomain(): void {
+    this.#domain = null;
+  }
+
+  /**
+   * Relaxes the document's domain to a suffix of it, with Chromium 158's checks and messages
+   * (Document::setDomain). The getter then returns the new domain, as in Chromium. Without a
+   * public suffix list, only a single-label domain counts as a top-level domain.
+   */
+  set domain(value: string) {
+    const context = "Failed to set the 'domain' property on 'Document'";
+    const fail = (message: string): never => {
+      throw new DOMException(`${context}: ${message}`, "SecurityError");
+    };
+    if (this.defaultView === null || this._withoutBrowsingContext) {
+      fail("A browsing context is required to set a domain.");
+    }
+    const current = this.domain;
+    if (current === "") {
+      fail(`Assignment is forbidden for the '${this.URL.split(":", 1)[0]}' scheme.`);
+    }
+    const raw = String(value);
+    if (raw === "") fail("'' is an empty domain.");
+    let domain = raw;
+    if (!/[/?#\\:@]/.test(raw)) {
+      try {
+        domain = new globalThis.URL(`http://${raw}/`).hostname;
+      } catch {
+        // Not a host: no suffix of the current domain either.
+      }
+    }
+    if (domain !== current) {
+      if (!current.endsWith(`.${domain}`) || /^[\d.]+$|^\[/.test(current)) {
+        fail(`'${domain}' is not a suffix of '${current}'.`);
+      }
+      if (!domain.includes(".")) fail(`'${domain}' is a top-level domain.`);
+    }
+    this.#domain = domain === this.#urlHost() ? null : domain;
   }
 
   // An own accessor from documentLocationDescriptor.

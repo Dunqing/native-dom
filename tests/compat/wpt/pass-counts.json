@@ -21185,16 +21185,7 @@
       "(harness)"
     ]
   },
-  "html/browsers/history/the-history-interface/004.html": {
-    "pass": [
-      ".go commands should be queued until the thread has ended"
-    ],
-    "fail": [
-      "browser needs to support hashchange events for this testcase",
-      "history position should be calculated when executing, not when calling the .go command",
-      "queued .go commands should all be executed when the queue is processed"
-    ]
-  },
+  "html/browsers/history/the-history-interface/004.html": 4,
   "html/browsers/history/the-history-interface/005.html": {
     "pass": [
       "history.pushState support is needed for this testcase",
@@ -21277,9 +21268,10 @@
     ]
   },
   "html/browsers/history/the-history-interface/history_go_too_many_calls.optional.html": {
-    "pass": [],
+    "pass": [
+      "fully active check should be before rate limit check"
+    ],
     "fail": [
-      "fully active check should be before rate limit check",
       "history go too many calls"
     ]
   },
@@ -21301,18 +21293,14 @@
       "history.go(0)"
     ]
   },
-  "html/browsers/history/the-history-interface/history_properties_only_fully_active.html": {
-    "pass": [],
-    "fail": [
-      "history properties should throw SecurityError when not in a fully active Document"
-    ]
-  },
+  "html/browsers/history/the-history-interface/history_properties_only_fully_active.html": 1,
   "html/browsers/history/the-history-interface/history_pushstate_err.html": 1,
   "html/browsers/history/the-history-interface/history_pushstate_nooptionalparam.html": 1,
   "html/browsers/history/the-history-interface/history_pushstate_too_many_calls_ordering.optional.html": {
-    "pass": [],
+    "pass": [
+      "pushState checks fully active before checking the rate limit"
+    ],
     "fail": [
-      "pushState checks fully active before checking the rate limit",
       "pushState checks whether the URL can be rewritten before checking the rate limit",
       "pushState parses the URL before checking the rate limit",
       "pushState serializes state before checking the rate limit"
@@ -21328,6 +21316,7 @@
     "pass": [
       "about:blank to about:blank should  work",
       "about:blank to about:blank#newhash should  work",
+      "about:blank to about:blank?newsearch should not work",
       "about:blank to about:srcdoc should not work",
       "about:blank to http://web-platform.test:8000/blank should not work",
       "about:srcdoc to about:srcdoc?newsearch should not work",
@@ -21347,7 +21336,6 @@
       "http://web-platform.test:8000/common/blank.html to javascript:'foo' should not work"
     ],
     "fail": [
-      "about:blank to about:blank?newsearch should not work",
       "about:srcdoc to about:srcdoc should  work",
       "about:srcdoc to about:srcdoc#newhash should  work",
       "blob:(a blob URL for this origin) to blob:(a blob URL for this origin)?newsearch should not work",
@@ -21366,9 +21354,10 @@
   "html/browsers/history/the-history-interface/history_replacestate_err.html": 1,
   "html/browsers/history/the-history-interface/history_replacestate_nooptionalparam.html": 1,
   "html/browsers/history/the-history-interface/history_replacestate_too_many_calls_ordering.optional.html": {
-    "pass": [],
+    "pass": [
+      "replaceState checks fully active before checking the rate limit"
+    ],
     "fail": [
-      "replaceState checks fully active before checking the rate limit",
       "replaceState checks whether the URL can be rewritten before checking the rate limit",
       "replaceState parses the URL before checking the rate limit",
       "replaceState serializes state before checking the rate limit"
@@ -21503,12 +21492,13 @@
     ]
   },
   "html/browsers/history/the-location-interface/allow_prototype_cycle_through_location.sub.html": {
-    "pass": [],
+    "pass": [
+      "same-origin, same-window location cycle"
+    ],
     "fail": [
       "cross-origin location has null prototype",
       "cross-origin, but joined via document.domain, location cycle",
-      "same-origin, different-window location cycle",
-      "same-origin, same-window location cycle"
+      "same-origin, different-window location cycle"
     ]
   },
   "html/browsers/history/the-location-interface/assign_after_load.html": {
@@ -21556,14 +21546,7 @@
       "location.assign with initial about:blank browsing context"
     ]
   },
-  "html/browsers/history/the-location-interface/location_assign.html": {
-    "pass": [
-      "location assign"
-    ],
-    "fail": [
-      "URL that fails to parse"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location_assign.html": 2,
   "html/browsers/history/the-location-interface/location_hash_set_empty_string.html": 1,
   "html/browsers/history/the-location-interface/location_hash.html": {
     "pass": [
@@ -21603,14 +21586,7 @@
       "location.replace replaces the active session history entry"
     ]
   },
-  "html/browsers/history/the-location-interface/location_replace.html": {
-    "pass": [
-      "location replace"
-    ],
-    "fail": [
-      "URL that fails to parse"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location_replace.html": 2,
   "html/browsers/history/the-location-interface/location_search.html": 2,
   "html/browsers/history/the-location-interface/location-ancestor-origins-csp-sandbox.sub.html": {
     "pass": [],
@@ -21619,18 +21595,14 @@
     ]
   },
   "html/browsers/history/the-location-interface/location-ancestor-origins-inactive-document.sub.html": {
-    "pass": [],
+    "pass": [
+      "location.ancestorOrigins returns empty list after iframe is removed and referenced Location's relevant document is null"
+    ],
     "fail": [
-      "location.ancestorOrigins returns empty list after iframe is removed and referenced Location's relevant document is null",
       "location.ancestorOrigins returns empty list when iframe navigated away and referenced Location's relevant document is null"
     ]
   },
-  "html/browsers/history/the-location-interface/location-ancestor-origins-new-object.html": {
-    "pass": [],
-    "fail": [
-      "location.ancestorOrigins new object semantics"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-ancestor-origins-new-object.html": 1,
   "html/browsers/history/the-location-interface/location-ancestor-origins-object.sub.html": {
     "pass": [],
     "fail": [
@@ -21699,19 +21671,8 @@
       "Test that location.origin returns ASCII"
     ]
   },
-  "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": {
-    "pass": [],
-    "fail": [
-      "Set location.pathname to ?"
-    ]
-  },
-  "html/browsers/history/the-location-interface/location-prevent-extensions.html": {
-    "pass": [],
-    "fail": [
-      "Object.preventExtensions throws a TypeError",
-      "Reflect.preventExtensions returns false"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": 1,
+  "html/browsers/history/the-location-interface/location-prevent-extensions.html": 2,
   "html/browsers/history/the-location-interface/location-protocol-setter-non-broken-weird.html": {
     "pass": [
       "Set location.protocol to data",
@@ -21739,15 +21700,7 @@
       "Set data URL frame location.protocol to x"
     ]
   },
-  "html/browsers/history/the-location-interface/location-protocol-setter-sameish.html": {
-    "pass": [],
-    "fail": [
-      "Set location.protocol to %09ht%09%0AtP (percent-encoded here for clarity)",
-      "Set location.protocol to ht%0Atp (percent-encoded here for clarity)",
-      "Set location.protocol to http (percent-encoded here for clarity)",
-      "Set location.protocol to http%0A (percent-encoded here for clarity)"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-protocol-setter-sameish.html": 4,
   "html/browsers/history/the-location-interface/location-protocol-setter-with-colon.sub.html": {
     "pass": [
       "General setup"
@@ -21758,8 +21711,7 @@
     ]
   },
   "html/browsers/history/the-location-interface/location-protocol-setter.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "! (percent-encoded here for clarity) is not a scheme",
       "!X (percent-encoded here for clarity) is not a scheme",
       "!x (percent-encoded here for clarity) is not a scheme",
@@ -21791,7 +21743,6 @@
       ": (percent-encoded here for clarity) is not a scheme",
       ":X (percent-encoded here for clarity) is not a scheme",
       ":x (percent-encoded here for clarity) is not a scheme",
-      "Equivalent tests for data URL and srcdoc <iframe>s",
       "X! (percent-encoded here for clarity) is not a scheme",
       "X%00 (percent-encoded here for clarity) is not a scheme",
       "X%01 (percent-encoded here for clarity) is not a scheme",
@@ -21808,32 +21759,35 @@
       "x%C2%80 (percent-encoded here for clarity) is not a scheme",
       "x%C3%BF (percent-encoded here for clarity) is not a scheme",
       "x%E2%80%A0 (percent-encoded here for clarity) is not a scheme"
+    ],
+    "fail": [
+      "Equivalent tests for data URL and srcdoc <iframe>s"
     ]
   },
   "html/browsers/history/the-location-interface/location-prototype-no-toString-valueOf.html": 4,
   "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin-domain.sub.html": {
     "pass": [
-      "Cross-origin via document.domain: setting the prototype to its original value via Object.setPrototypeOf should not throw",
-      "Cross-origin via document.domain: setting the prototype to its original value via Reflect.setPrototypeOf should return true"
-    ],
-    "fail": [
       "Cross-origin via document.domain: setting the prototype to an empty object via Object.setPrototypeOf should throw a TypeError",
       "Cross-origin via document.domain: setting the prototype to an empty object via Reflect.setPrototypeOf should return false",
+      "Cross-origin via document.domain: setting the prototype to its original value via Object.setPrototypeOf should not throw",
+      "Cross-origin via document.domain: setting the prototype to its original value via Reflect.setPrototypeOf should return true",
+      "Cross-origin via document.domain: the prototype must still be its original value"
+    ],
+    "fail": [
       "Cross-origin via document.domain: setting the prototype to an empty object via __proto__ should throw a \"SecurityError\" DOMException",
       "Cross-origin via document.domain: setting the prototype to its original value via __proto__ should throw a \"SecurityError\" since it ends up in CrossOriginGetOwnProperty",
-      "Cross-origin via document.domain: the prototype is null",
-      "Cross-origin via document.domain: the prototype must still be its original value"
+      "Cross-origin via document.domain: the prototype is null"
     ]
   },
   "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin.sub.html": {
     "pass": [
-      "Cross-origin: setting the prototype to null via Object.setPrototypeOf should not throw",
-      "Cross-origin: setting the prototype to null via Reflect.setPrototypeOf should return true"
+      "Cross-origin: setting the prototype to an empty object via Object.setPrototypeOf should throw a TypeError",
+      "Cross-origin: setting the prototype to an empty object via Reflect.setPrototypeOf should return false"
     ],
     "fail": [
-      "Cross-origin: setting the prototype to an empty object via Object.setPrototypeOf should throw a TypeError",
-      "Cross-origin: setting the prototype to an empty object via Reflect.setPrototypeOf should return false",
       "Cross-origin: setting the prototype to an empty object via __proto__ should throw a \"SecurityError\" DOMException",
+      "Cross-origin: setting the prototype to null via Object.setPrototypeOf should not throw",
+      "Cross-origin: setting the prototype to null via Reflect.setPrototypeOf should return true",
       "Cross-origin: setting the prototype to null via __proto__ should throw a \"SecurityError\" since it ends up in CrossOriginGetOwnProperty",
       "Cross-origin: the prototype is null",
       "Cross-origin: the prototype must still be null"
@@ -21846,20 +21800,7 @@
       "(harness)"
     ]
   },
-  "html/browsers/history/the-location-interface/location-prototype-setting-same-origin.html": {
-    "pass": [
-      "Same-origin prerequisite check: the original prototype is accessible",
-      "Same-origin: setting the prototype to its original value via Object.setPrototypeOf should not throw",
-      "Same-origin: setting the prototype to its original value via Reflect.setPrototypeOf should return true",
-      "Same-origin: setting the prototype to its original value via __proto__ should not throw"
-    ],
-    "fail": [
-      "Same-origin: setting the prototype to an empty object via Object.setPrototypeOf should throw a TypeError",
-      "Same-origin: setting the prototype to an empty object via Reflect.setPrototypeOf should return false",
-      "Same-origin: setting the prototype to an empty object via __proto__ should throw a TypeError",
-      "Same-origin: the prototype must still be its original value"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-prototype-setting-same-origin.html": 8,
   "html/browsers/history/the-location-interface/location-replace-cross-site.html": {
     "pass": [],
     "fail": [
@@ -21875,73 +21816,11 @@
       "location.replace() of a same-origin iframe to a cross-site URL"
     ]
   },
-  "html/browsers/history/the-location-interface/location-stringifier.html": {
-    "pass": [
-      "Location stringifier",
-      "Location stringifier 2",
-      "Location stringifier 3",
-      "Location stringifier 4",
-      "Location stringifier 5"
-    ],
-    "fail": [
-      "Location stringifier 1"
-    ]
-  },
+  "html/browsers/history/the-location-interface/location-stringifier.html": 6,
   "html/browsers/history/the-location-interface/location-symbol-toprimitive.html": 1,
   "html/browsers/history/the-location-interface/location-tojson.html": 1,
   "html/browsers/history/the-location-interface/location-valueof.html": 1,
-  "html/browsers/history/the-location-interface/no-browsing-context.window.js": {
-    "pass": [
-      "Getting `origin` of a `Location` object sans browsing context should be \"null\"",
-      "Invoking `assign` with `about:blank` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `about:blank` on a `Location` object sans browsing context is a no-op",
-      "Setting `hash` to `#` of a `Location` object sans browsing context is a no-op",
-      "Setting `host` to `()` of a `Location` object sans browsing context is a no-op",
-      "Setting `host` to `example.com` of a `Location` object sans browsing context is a no-op",
-      "Setting `host` to `test test` of a `Location` object sans browsing context is a no-op",
-      "Setting `hostname` to `example.com` of a `Location` object sans browsing context is a no-op",
-      "Setting `pathname` to `/` of a `Location` object sans browsing context is a no-op",
-      "Setting `pathname` to `x` of a `Location` object sans browsing context is a no-op",
-      "Setting `port` to `443` of a `Location` object sans browsing context is a no-op",
-      "Setting `port` to `80` of a `Location` object sans browsing context is a no-op",
-      "Setting `port` to `` of a `Location` object sans browsing context is a no-op",
-      "Setting `port` to `notaport` of a `Location` object sans browsing context is a no-op",
-      "Setting `protocol` to `about` of a `Location` object sans browsing context is a no-op",
-      "Setting `protocol` to `http` of a `Location` object sans browsing context is a no-op",
-      "Window and Location are 1:1 after browsing context removal"
-    ],
-    "fail": [
-      "Getting `ancestorOrigins` of a `Location` object sans browsing context should be []",
-      "Invoking `assign` with `/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `assign` with `chrome:fail` on a `Location` object sans browsing context is a no-op",
-      "Invoking `assign` with `http://test:test/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `assign` with `https://example.com/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `assign` with `test test` on a `Location` object sans browsing context is a no-op",
-      "Invoking `assign` with `test:test` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `about:blank` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `chrome:fail` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `http://test:test/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `https://example.com/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `test test` on a `Location` object sans browsing context is a no-op",
-      "Invoking `reload` with `test:test` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `chrome:fail` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `http://test:test/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `https://example.com/` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `test test` on a `Location` object sans browsing context is a no-op",
-      "Invoking `replace` with `test:test` on a `Location` object sans browsing context is a no-op",
-      "Setting `hash` to `test` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `/` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `chrome:fail` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `http://test:test/` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `https://example.com/` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `test test` of a `Location` object sans browsing context is a no-op",
-      "Setting `href` to `test:test` of a `Location` object sans browsing context is a no-op",
-      "Setting `protocol` to `test` of a `Location` object sans browsing context is a no-op",
-      "Setting `search` to `test` of a `Location` object sans browsing context is a no-op"
-    ]
-  },
+  "html/browsers/history/the-location-interface/no-browsing-context.window.js": 46,
   "html/browsers/history/the-location-interface/per-global.window.js": {
     "pass": [
       "Discarding the browsing context must not change window.location",

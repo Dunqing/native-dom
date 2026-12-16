@@ -61,6 +61,7 @@ export function resetWindow(window: Window): WindowPendingTasks {
   // The removed images' loads and the list of available images belong to the last file.
   abortImageLoads(document);
   document._clearCookies();
+  document._resetDomain();
 
   const initial = internals.initialState(window);
   invalidateHashChanges(window);
