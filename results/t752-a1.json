@@ -1,0 +1,10 @@
+{
+  "status": "landed",
+  "sha": "7514ab24d4609c4bfd8685f276ca45a80cc41b6f",
+  "gate": "docs-only: pnpm -w fmt pass, pnpm -w docs:links pass (661 links, none broken) on 7514ab2; /code-review medium: no important findings; WPT: none (docs only)",
+  "summary": "docs: add Trilium migration findings (7514ab2 on main). migration.md 'Chromium behavior happy-dom lacks': navigator.platform (points to t750's platform option), iframe load (no src, srcdoc, unfetched src), blur/focusout on removing the focused element, Chromium serialization in plain toBe() (rgb(), 0px, inset, calc(-10%), form.method lowercase), CSS.highlights stub on Object.getPrototypeOf(CSS) = Object.prototype. 'Tests calibrated to zero geometry': BaseSequencer sorts by project name before duration (Trilium client-layout 30.8-33.2 s vs a-layout 22.4 s). 'Linked style sheets' and README browser-mode CSS bullet updated to t751's final behavior (plain .css Vite serves loads, incl. ?url hrefs; .scss/.less, CSS modules, package @import don't). README: setup files rerun per file under isolate:false (globals must be configurable), non-native-dom projects keep Vitest's forks default. Verified on Chromium 158.0.8127.88 and native-dom (main 9bd788e, release binding, register()): all items match; happy-dom 21.0.4: platform 'X11; Linux x64', load only for srcdoc, no blur on removal, getPrototypeOf(CSS) is CSS.prototype. BaseSequencer order checked in Vitest 5.1.2 source (groupOrder, then project name, then isolate, failed, duration).",
+  "gotchas": [
+    "@native-dom/runtime/register: import alone installs nothing; call register()."
+  ],
+  "wip_branch": "wip/perf-2-t752 (7514ab2, same as main; can be deleted)"
+}
