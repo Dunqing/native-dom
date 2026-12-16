@@ -1,0 +1,15 @@
+{
+  "task": "t705",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "1dc0248",
+  "gate": "Full AGENTS.md gate passed on the pre-rebase commit (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) plus release:packages:pack. After rebasing onto main 3a2bc1e (whose new commits touch none of the changed files): cargo fmt check, pnpm -w check, pnpm -w typecheck, @native-dom/vitest tests (13 files, 163 tests) passed; realm-hints.test.ts 3/3. /code-review medium: no important findings.",
+  "summary": "realmPool() prints one NATIVE_DOM_REALM_NODE warning when it starts a realm worker on Node >=24.0.0 <24.22.0 and the project's execArgv doesn't turn Sparkplug off. The warning names nodejs/node#62393, 24.22.0 and `test.execArgv: [\"--no-sparkplug\"]`. Check in realm-hints.ts (sparkplugCrash, sparkplugOff, warnSparkplug), call in the RealmWorker constructor for non-node files, test in realm-hints.test.ts. Adds a requirements line in docs/getting-started.md and the decision in docs/design/realm-mode.md 'Node 24 Sparkplug crash'. engines unchanged.",
+  "finding": "Source check of the feedback's claims: 24.22.0 (2026-10-14) carries 'deps: V8: backport 0b94a9fd23ba' (nodejs/node#65753); 24.21.0 still crashed 3/10 in the issue. --no-sparkplug stopped it (0/40 on 24.18.0) but Node rejects it in NODE_OPTIONS (checked locally), so the workaround is Vitest test.execArgv. Corrected: GHSA-j3v4-xfqw-7r96 is an advisory for npm @enclave-vm/core, not Node; the docs cite it only for the trigger (one compiled vm.Script run in several contexts, which realm.ts does with the runtime bundle). Node 22 unaffected rests on one commenter's runs (22.23.1 0/40, 20.20.2 0/50). Node 25+ fixed rests on one commenter's V8 table (25 = V8 14.1, 26 = 14.6); one crash report on 26.7.0 is unexplained, and no 26.x release note names the backport. Node 25 is EOL. So the warning covers only Node 24 <24.22.",
+  "gotchas": "process.emitWarning emits on the next tick: a test must await a tick before detaching its 'warning' listener. vp isn't on PATH after setup-repo: export PATH=$HOME/.vite-plus/bin:$PATH. Added the test to realm-hints.test.ts, which is outside the task's file list but beside realm-hints.ts.",
+  "known_gaps": [
+    "Not run on an affected Node 24 (container has Node 22.23.5); the warning text and once-per-process behaviour are covered by unit tests with an injected version.",
+    "Node 26 isn't warned about despite the one 26.7.0 crash report."
+  ],
+  "wip_branch": "wip/perf-2-t705"
+}
