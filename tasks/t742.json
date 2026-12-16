@@ -18,7 +18,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "extra_commits": [
     "a364f96 fix(runtime): ignore location.protocol changes to non-HTTP(S) schemes (the ftp fix)"
   ]
