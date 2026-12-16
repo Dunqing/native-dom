@@ -521,20 +521,12 @@
       "reason": "1 of 2 subtests fail; first: TIMEOUT: a stylesheet link whose disabled attribute is removed loads its data: URL sheet without a load event"
     },
     {
-      "file": "css/selectors/active-toplayer-001.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
-    },
-    {
       "file": "css/selectors/attribute-selectors/attribute-case/semantics.html",
-      "reason": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). Firefox parses it."
+      "reason": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). 4 subtests Chromium passes fail on native-dom bugs: an attribute selector with an @namespace prefix ([x|lang='A']) never matches in a stylesheet, and [*|foo='bar' i] checks only one of the attributes named foo. The quirks-mode and XHTML iframes are not loaded."
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
-      "reason": "Selector parsing: '[foo i ='bar']' and two similar forms with whitespace before '=' are accepted; Chromium throws SyntaxError. The quirks-mode and XHTML iframes are not loaded, so their subtests fail too."
-    },
-    {
-      "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
-      "reason": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). Firefox parses it."
+      "reason": "Chromium 158 doesn't parse the `s` attribute flag, so selectors with it throw SyntaxError there and in native-dom (docs/design/selector-engine.md); Firefox parses it. native-dom also accepts '[foo i ='bar']' and two similar forms with whitespace before '=', where Chromium throws SyntaxError. The quirks-mode and XHTML iframes don't load, so their subtests fail too."
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/value-case-sensitivity-svg.html",
@@ -542,27 +534,27 @@
     },
     {
       "file": "css/selectors/class-prefix-selector-has-invalidation.tentative.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\""
+      "reason": "8 of 8 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too."
     },
     {
       "file": "css/selectors/class-prefix-selector-has-matching.tentative.html",
-      "reason": "8 of 8 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': ':has(.foo-*)' is not a valid selector."
+      "reason": "8 of 8 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': ':has(.foo-*)' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/class-prefix-selector-invalidation.tentative.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\""
+      "reason": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(1, 2, 3)\" but got \"rgb(0, 0, 0)\". Chromium fails these too."
     },
     {
       "file": "css/selectors/class-prefix-selector-matching-quirks.tentative.html",
-      "reason": "3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector."
+      "reason": "3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/class-prefix-selector-matching.tentative.html",
-      "reason": "18 of 18 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector."
+      "reason": "18 of 18 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/class-prefix-selector-queryselector.tentative.html",
-      "reason": "6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector."
+      "reason": "6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/dir-pseudo-on-input-element.html",
@@ -573,36 +565,12 @@
       "reason": "3 of 46 subtests fail; first: assert_equals: expected true but got false"
     },
     {
-      "file": "css/selectors/focus-display-none-001.html",
-      "reason": "2 of 2 subtests fail; first: assert_false: Check input doesn't match ':focus' after getting 'display: none' expected false got true"
-    },
-    {
       "file": "css/selectors/focus-visible-009.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: Should have correct focused element expected Element node <button id=\"button\" autofocus=\"\" tabindex=\"-1\">I will be ... but got Element …"
     },
     {
-      "file": "css/selectors/focus-visible-017-2.html",
-      "reason": "37 of 38 subtests fail; first: assert_equals: outline-style for ABBR should be auto expected \"auto\" but got \"none\""
-    },
-    {
-      "file": "css/selectors/focus-visible-017.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: outline-style for DIV#target should be auto expected \"auto\" but got \"none\""
-    },
-    {
       "file": "css/selectors/focus-visible-020.html",
       "reason": "1 of 2 subtests fail; first: assert_not_equals: backgroundColor for DIV#host should NOT be red got disallowed value \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/focus-within-009.html",
-      "reason": "1 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\", \"test\", \"container2\", \"target1\"] length 5"
-    },
-    {
-      "file": "css/selectors/focus-within-display-none-001.html",
-      "reason": "2 of 2 subtests fail; first: assert_false: Check input doesn't match ':focus-within' after getting 'display: none' expected false got true"
-    },
-    {
-      "file": "css/selectors/focus-within-focus-move.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: activeElement after trying to focus sibling expected Element node <input id=\"outside\"></input> but got Element node <input id=\"tab\"></input>"
     },
     {
       "file": "css/selectors/focus-within-toplayer-001.html",
@@ -610,31 +578,23 @@
     },
     {
       "file": "css/selectors/heading-prefixed.html",
-      "reason": "6 of 6 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading(1)' is not a valid selector."
+      "reason": "6 of 6 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading(1)' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/heading.html",
-      "reason": "182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/hover-toplayer-001.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
-    },
-    {
-      "file": "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html",
-      "reason": "37 of 37 subtests fail; first: assert_equals: expected (string) \"rgb(255, 255, 255)\" but got (undefined) undefined"
+      "reason": "182 of 182 subtests fail; first: Failed to execute 'matches' on 'HTMLHeadingElement': ':heading' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html",
-      "reason": "23 of 56 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\""
+      "reason": "23 of 56 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
     },
     {
       "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-slot-reassignment.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
+      "reason": "13 of 39 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
     },
     {
       "file": "css/selectors/invalidation/heading-pseudo-class-in-has.html",
-      "reason": "17 of 72 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\""
+      "reason": "17 of 72 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\". Chromium fails these too."
     },
     {
       "file": "css/selectors/invalidation/host-context-pseudo-class-in-has.html",
@@ -642,7 +602,7 @@
     },
     {
       "file": "css/selectors/invalidation/host-has-shadow-tree-element-at-nonsubject-position.html",
-      "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
+      "reason": "16 of 26 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
       "file": "css/selectors/invalidation/link-pseudo-class-in-has.html",
@@ -650,19 +610,15 @@
     },
     {
       "file": "css/selectors/invalidation/media-loading-pseudo-classes-in-has.sub.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 2 subtests fail; first: assert_implements: :stalled is not supported undefined"
     },
     {
       "file": "css/selectors/invalidation/media-pseudo-classes-in-has.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 0, 0)\" but got \"\""
+      "reason": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined"
     },
     {
       "file": "css/selectors/invalidation/open-pseudo-class-in-has.html",
-      "reason": "Missing API: HTMLDialogElement.prototype.requestClose() is undefined; Chromium has it."
-    },
-    {
-      "file": "css/selectors/invalidation/option-disabled-when-ancestor-changes.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: option color after disabling select expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\""
+      "reason": "The only failure is test_driver.bless() rejecting with 'element click intercepted error' (no layout to hit-test); requestClose() exists now. The entry can go: the testdriver source rule covers the file."
     },
     {
       "file": "css/selectors/invalidation/part-dir.html",
@@ -674,11 +630,11 @@
     },
     {
       "file": "css/selectors/invalidation/quirks-mode-stylesheet-dynamic-add-001.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgba(0, 0, 0, 0)\""
+      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
       "file": "css/selectors/invalidation/target-pseudo-in-has.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: assert_equals: parent3 should be grey without :target expected \"rgb(128, 128, 128)\" but got \"rgb(0, 128, 0)\""
     },
     {
       "file": "css/selectors/is-where-shadow.html",
@@ -686,27 +642,27 @@
     },
     {
       "file": "css/selectors/media/media-loading-state-timing.sub.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: assert_implements: :stalled is not supported undefined"
     },
     {
       "file": "css/selectors/media/media-loading-state.sub.html",
-      "reason": "3 of 3 subtests fail; first: assert_unreached: :buffering is not supported Reached unreachable code"
+      "reason": "2 of 3 subtests fail; first: assert_implements: :stalled is not supported undefined"
     },
     {
       "file": "css/selectors/media/media-playback-state-timing.html",
-      "reason": "3 of 3 subtests fail; first: Failed to execute 'matches' on 'HTMLVideoElement': ':playing' is not a valid selector."
+      "reason": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined"
     },
     {
       "file": "css/selectors/media/media-playback-state.html",
-      "reason": "5 of 5 subtests fail; first: assert_unreached: :playing is not supported Reached unreachable code"
+      "reason": "4 of 5 subtests fail; first: assert_implements: :playing is not supported undefined"
     },
     {
       "file": "css/selectors/media/media-playing-paused-style-invalidation.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: :playing rule must apply after play() expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
+      "reason": "3 of 3 subtests fail; first: assert_implements: :playing is not supported undefined"
     },
     {
       "file": "css/selectors/media/sound-state.html",
-      "reason": "5 of 5 subtests fail; first: assert_unreached: :muted is not supported Reached unreachable code"
+      "reason": "4 of 5 subtests fail; first: assert_implements: :muted is not supported undefined"
     },
     {
       "file": "css/selectors/nth-of-type-namespace.html",
@@ -714,23 +670,23 @@
     },
     {
       "file": "css/selectors/parsing/parse-class-prefix.tentative.html",
-      "reason": "11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector."
+      "reason": "11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/parsing/parse-has-class-prefix.tentative.html",
-      "reason": "13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector."
+      "reason": "13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/parsing/parse-has-slotted.tentative.html",
-      "reason": "19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector."
+      "reason": "19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/parsing/parse-heading.html",
-      "reason": "10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector."
+      "reason": "10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector. Chromium fails these too."
     },
     {
       "file": "css/selectors/parsing/parse-part.html",
-      "reason": "4 of 32 subtests fail; first: Failed to parse the rule '::part(foo)::first-line{}'."
+      "reason": "2 of 32 subtests fail; first: Failed to parse the rule '::part(foo)::first-line{}'."
     },
     {
       "file": "css/selectors/selectors-4/lang-singleton-subtag-matching.html",
@@ -738,7 +694,22 @@
     },
     {
       "file": "css/selectors/toplayer-transition-001.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+      "reason": "Focus inside a popover in the top layer still makes its ancestors outside the top layer match :focus-within; Chromium stops at the top layer element. The :hover subtest drives input through testdriver.js."
+    },
+    {
+      "file": "css/selectors/user-action-pseudo-top-layer.html",
+      "subtest": "User action pseudo-classes on dialog (modal)",
+      "reason": "Focus inside a modal dialog still makes its ancestors outside the top layer match :focus-within; Chromium stops at the top layer element. Chromium passes."
+    },
+    {
+      "file": "css/selectors/user-invalid.html",
+      "subtest": ":user-invalid selector properly interacts with submit & reset buttons",
+      "reason": ":user-invalid never matches, so clicking a submit button with invalid required controls doesn't make them :user-invalid (docs/design/stylo-servo-gaps.md); Chromium sets the user-validity flag on a submission attempt. Chromium passes."
+    },
+    {
+      "file": "css/selectors/user-valid.html",
+      "subtest": ":user-valid selector properly interacts with submit & reset buttons",
+      "reason": ":user-valid and :user-invalid never match, so a submission attempt through a submit button's click() doesn't validate the controls (docs/design/stylo-servo-gaps.md). Chromium passes."
     },
     {
       "file": "css/selectors/webkit-pseudo-element.html",
