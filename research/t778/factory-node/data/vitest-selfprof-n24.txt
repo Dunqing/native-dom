@@ -1,0 +1,31 @@
+factory: 925.4 ms in 2 profiles, 11.568 ms/call
+-- self by leaf (ms/call)
+  5.558 (anon) [index.script.js]
+  1.829 defineStyleAttributes [index.script.js]
+  0.585 defineEventHandlerAttributes [index.script.js]
+  0.295 installIndexedCollectionAccessors [index.script.js]
+  0.235 beginPrototypeSetup [index.script.js]
+  0.227 defineSVGConstants [index.script.js]
+  0.219 eventHandlerDescriptor [index.script.js]
+  0.171 installSVGElementAccessors [index.script.js]
+  0.145 defineReflectedAttributes [index.script.js]
+  0.141 set TextDecoder []
+  0.122 defineHTMLElementForwarders [index.script.js]
+  0.118 parse []
+  0.098 addMethods [index.script.js]
+  0.098 defineToStringTags [index.script.js]
+-- direct child of factory (ms/call, inclusive)
+  5.420 (factory self)
+  1.892 defineStyleAttributes
+  0.857 defineEventHandlerAttributes
+  0.727 installSVGElementAccessors
+  0.504 platformBinary
+  0.428 defineReflectedAttributes
+  0.295 installIndexedCollectionAccessors
+  0.170 createRequire
+  0.154 (anon)
+  0.153 defineHTMLElementForwarders
+  0.099 installNodeMixins
+  0.098 defineToStringTags
+  0.093 installNumericElementAccessors
+  0.089 defineEventConstants

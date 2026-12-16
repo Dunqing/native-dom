@@ -1,0 +1,12 @@
+{"node": "v22.23.5", "round": 1, "envLoad": 13.08, "setupVM": 11.52, "factory": 5.92, "files": 120}
+{"node": "v24.24.0", "round": 1, "envLoad": 19.6, "setupVM": 17.75, "factory": 9.52, "files": 120}
+{"node": "v26.15.0", "round": 1, "envLoad": 18.74, "setupVM": 16.6, "factory": 8.6, "files": 120}
+{"node": "v22.23.5", "round": 2, "envLoad": 13.21, "setupVM": 11.69, "factory": 6.14, "files": 120}
+{"node": "v24.24.0", "round": 2, "envLoad": 19.92, "setupVM": 17.27, "factory": 9.59, "files": 120}
+{"node": "v26.15.0", "round": 2, "envLoad": 18.27, "setupVM": 16.77, "factory": 9.6, "files": 120}
+{"node": "v22.23.5", "round": 3, "envLoad": 13.47, "setupVM": 11.65, "factory": 6.0, "files": 120}
+{"node": "v24.24.0", "round": 3, "envLoad": 17.59, "setupVM": 15.9, "factory": 8.53, "files": 120}
+{"node": "v26.15.0", "round": 3, "envLoad": 16.36, "setupVM": 14.91, "factory": 7.94, "files": 120}
+{"node": "v22.23.5", "round": 4, "envLoad": 14.02, "setupVM": 11.8, "factory": 6.18, "files": 120}
+{"node": "v24.24.0", "round": 4, "envLoad": 18.26, "setupVM": 15.96, "factory": 8.65, "files": 120}
+{"node": "v26.15.0", "round": 4, "envLoad": 17.95, "setupVM": 15.91, "factory": 8.47, "files": 120}

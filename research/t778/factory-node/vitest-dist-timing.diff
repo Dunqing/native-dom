@@ -1,0 +1,8 @@
+183c183
+< 		values = script.runInContext(context)(createRequire, scriptUrl);
+---
+> 		const __f = script.runInContext(context); const __t0 = performance.now(); values = __f(createRequire, scriptUrl); globalThis.__t778factory = performance.now() - __t0;
+1228a1229
+> 		const __s0 = performance.now();
+1293a1295
+> 		if (process.env.T778_FILE) process.getBuiltinModule("node:fs").appendFileSync(process.env.T778_FILE, JSON.stringify({ setupVM: performance.now() - __s0, factory: globalThis.__t778factory }) + "\n");

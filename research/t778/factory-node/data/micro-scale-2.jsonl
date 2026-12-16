@@ -1,0 +1,108 @@
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"","medianMs":0.6902}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"","medianMs":1.037}
+{"node":"v22.23.5","case":"closures x1600","flags":"","medianMs":0.1541}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"","medianMs":0.2116}
+{"node":"v22.23.5","case":"nothing x1600","flags":"","medianMs":0.0021}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":" same-context","medianMs":0.6168}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":" same-context","medianMs":0.9224}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"--jitless","medianMs":0.7324}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"--jitless","medianMs":0.784}
+{"node":"v22.23.5","case":"closures x1600","flags":"--jitless","medianMs":0.2373}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.2741}
+{"node":"v22.23.5","case":"nothing x1600","flags":"--jitless","medianMs":0.0029}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"","medianMs":1.3056}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"","medianMs":1.2772}
+{"node":"v24.24.0","case":"closures x1600","flags":"","medianMs":0.177}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"","medianMs":0.1914}
+{"node":"v24.24.0","case":"nothing x1600","flags":"","medianMs":0.0012}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":" same-context","medianMs":1.3215}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.5893}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"--jitless","medianMs":1.3187}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.917}
+{"node":"v24.24.0","case":"closures x1600","flags":"--jitless","medianMs":0.2743}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.3107}
+{"node":"v24.24.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0059}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"","medianMs":1.0536}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"","medianMs":1.8598}
+{"node":"v26.15.0","case":"closures x1600","flags":"","medianMs":0.3124}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"","medianMs":0.418}
+{"node":"v26.15.0","case":"nothing x1600","flags":"","medianMs":0.0052}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":" same-context","medianMs":1.4505}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.9706}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"--jitless","medianMs":0.8537}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.0971}
+{"node":"v26.15.0","case":"closures x1600","flags":"--jitless","medianMs":0.194}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.2256}
+{"node":"v26.15.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0028}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"","medianMs":0.7617}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"","medianMs":0.7724}
+{"node":"v22.23.5","case":"closures x1600","flags":"","medianMs":0.1083}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"","medianMs":0.1452}
+{"node":"v22.23.5","case":"nothing x1600","flags":"","medianMs":0.0013}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":" same-context","medianMs":0.6324}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":" same-context","medianMs":0.8705}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"--jitless","medianMs":0.6886}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"--jitless","medianMs":1.0295}
+{"node":"v22.23.5","case":"closures x1600","flags":"--jitless","medianMs":0.2328}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.2394}
+{"node":"v22.23.5","case":"nothing x1600","flags":"--jitless","medianMs":0.0048}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"","medianMs":1.2722}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"","medianMs":1.3649}
+{"node":"v24.24.0","case":"closures x1600","flags":"","medianMs":0.2013}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"","medianMs":0.2117}
+{"node":"v24.24.0","case":"nothing x1600","flags":"","medianMs":0.0013}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":" same-context","medianMs":1.1457}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.2853}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"--jitless","medianMs":0.9082}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.1281}
+{"node":"v24.24.0","case":"closures x1600","flags":"--jitless","medianMs":0.1647}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.1979}
+{"node":"v24.24.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0024}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"","medianMs":0.9675}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"","medianMs":1.1614}
+{"node":"v26.15.0","case":"closures x1600","flags":"","medianMs":0.2057}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"","medianMs":0.2168}
+{"node":"v26.15.0","case":"nothing x1600","flags":"","medianMs":0.0013}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":" same-context","medianMs":0.8757}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.4169}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"--jitless","medianMs":0.9003}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.0167}
+{"node":"v26.15.0","case":"closures x1600","flags":"--jitless","medianMs":0.1907}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.1996}
+{"node":"v26.15.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0025}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"","medianMs":0.6274}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"","medianMs":0.9259}
+{"node":"v22.23.5","case":"closures x1600","flags":"","medianMs":0.1601}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"","medianMs":0.1881}
+{"node":"v22.23.5","case":"nothing x1600","flags":"","medianMs":0.0031}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":" same-context","medianMs":0.7919}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":" same-context","medianMs":1.1172}
+{"node":"v22.23.5","case":"emptyClass x1600","flags":"--jitless","medianMs":0.9897}
+{"node":"v22.23.5","case":"methodsClass x1600","flags":"--jitless","medianMs":1.226}
+{"node":"v22.23.5","case":"closures x1600","flags":"--jitless","medianMs":0.1442}
+{"node":"v22.23.5","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.1951}
+{"node":"v22.23.5","case":"nothing x1600","flags":"--jitless","medianMs":0.0031}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"","medianMs":0.992}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"","medianMs":1.7519}
+{"node":"v24.24.0","case":"closures x1600","flags":"","medianMs":0.1541}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"","medianMs":0.1884}
+{"node":"v24.24.0","case":"nothing x1600","flags":"","medianMs":0.002}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":" same-context","medianMs":1.2625}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.6774}
+{"node":"v24.24.0","case":"emptyClass x1600","flags":"--jitless","medianMs":0.9792}
+{"node":"v24.24.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.2128}
+{"node":"v24.24.0","case":"closures x1600","flags":"--jitless","medianMs":0.1657}
+{"node":"v24.24.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.1873}
+{"node":"v24.24.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0024}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"","medianMs":0.8482}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"","medianMs":1.0657}
+{"node":"v26.15.0","case":"closures x1600","flags":"","medianMs":0.1717}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"","medianMs":0.1914}
+{"node":"v26.15.0","case":"nothing x1600","flags":"","medianMs":0.001}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":" same-context","medianMs":0.9347}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":" same-context","medianMs":1.3438}
+{"node":"v26.15.0","case":"emptyClass x1600","flags":"--jitless","medianMs":0.8382}
+{"node":"v26.15.0","case":"methodsClass x1600","flags":"--jitless","medianMs":1.0587}
+{"node":"v26.15.0","case":"closures x1600","flags":"--jitless","medianMs":0.1978}
+{"node":"v26.15.0","case":"objectLiterals x1600","flags":"--jitless","medianMs":0.2599}
+{"node":"v26.15.0","case":"nothing x1600","flags":"--jitless","medianMs":0.0028}

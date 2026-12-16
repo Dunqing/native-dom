@@ -1,0 +1,47 @@
+factory: 3402.1 ms in 2 profiles, 7.732 ms/call
+-- self by leaf (ms/call)
+  3.988 (anon) [index.script.js]
+  0.712 defineStyleAttributes [index.script.js]
+  0.393 defineEventHandlerAttributes [index.script.js]
+  0.275 installIndexedCollectionAccessors [index.script.js]
+  0.221 beginPrototypeSetup [index.script.js]
+  0.208 installSVGElementAccessors [index.script.js]
+  0.161 defineSVGConstants [index.script.js]
+  0.128 eventHandlerDescriptor [index.script.js]
+  0.116 defineReflectedAttributes [index.script.js]
+  0.111 defineHTMLElementForwarders [index.script.js]
+  0.092 set toTemporalInstant []
+  0.086 defineToStringTags [index.script.js]
+  0.068 reflectedDescriptor [index.script.js]
+  0.045 defineSVGMembers [index.script.js]
+  0.045 defineSVGMethods [index.script.js]
+  0.041 defineMembers [index.script.js]
+  0.040 (anon) [loader]
+  0.039 descriptorFor [index.script.js]
+  0.037 readFileUtf8 []
+  0.037 defineEventConstants [index.script.js]
+  0.035 installElementInternalsReflectionProperties [index.script.js]
+  0.032 installNumericElementAccessors [index.script.js]
+-- direct child of factory (ms/call, inclusive)
+  3.865 (factory self)
+  0.732 defineStyleAttributes
+  0.593 installSVGElementAccessors
+  0.584 defineEventHandlerAttributes
+  0.331 defineReflectedAttributes
+  0.320 platformBinary
+  0.275 installIndexedCollectionAccessors
+  0.142 (anon)
+  0.137 defineHTMLElementForwarders
+  0.093 createRequire
+  0.086 defineToStringTags
+  0.049 installHTMLElementIDLAttributes
+  0.044 seedCommonAttributeNames
+  0.041 defineMembers
+  0.037 installElementInternalsReflectionProperties
+  0.037 defineEventConstants
+  0.032 installNumericElementAccessors
+  0.031 installNodeMixins
+  0.029 get
+  0.025 installAriaElementReferenceProperties
+  0.021 createRuntimeStats
+  0.018 takeNodeMembers

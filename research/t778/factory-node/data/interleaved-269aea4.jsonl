@@ -1,0 +1,15 @@
+{"node":"v22.23.5","v8":"12.4.254.21-node.57","iters":200,"shared":true,"factoryMedianMs":4.498,"windowMedianMs":1.993}
+{"node":"v24.24.0","v8":"13.6.233.17-node.66","iters":200,"shared":true,"factoryMedianMs":7.539,"windowMedianMs":2.808}
+{"node":"v26.15.0","v8":"14.6.202.34-node.58","iters":200,"shared":true,"factoryMedianMs":7.399,"windowMedianMs":2.849}
+{"node":"v22.23.5","v8":"12.4.254.21-node.57","iters":200,"shared":true,"factoryMedianMs":5.411,"windowMedianMs":2.32}
+{"node":"v24.24.0","v8":"13.6.233.17-node.66","iters":200,"shared":true,"factoryMedianMs":5.312,"windowMedianMs":2.034}
+{"node":"v26.15.0","v8":"14.6.202.34-node.58","iters":200,"shared":true,"factoryMedianMs":7.196,"windowMedianMs":2.747}
+{"node":"v22.23.5","v8":"12.4.254.21-node.57","iters":200,"shared":true,"factoryMedianMs":5.312,"windowMedianMs":2.422}
+{"node":"v24.24.0","v8":"13.6.233.17-node.66","iters":200,"shared":true,"factoryMedianMs":7.353,"windowMedianMs":2.759}
+{"node":"v26.15.0","v8":"14.6.202.34-node.58","iters":200,"shared":true,"factoryMedianMs":5.898,"windowMedianMs":2.264}
+{"node":"v22.23.5","v8":"12.4.254.21-node.57","iters":200,"shared":true,"factoryMedianMs":5.338,"windowMedianMs":2.385}
+{"node":"v24.24.0","v8":"13.6.233.17-node.66","iters":200,"shared":true,"factoryMedianMs":7.596,"windowMedianMs":2.807}
+{"node":"v26.15.0","v8":"14.6.202.34-node.58","iters":200,"shared":true,"factoryMedianMs":5.934,"windowMedianMs":2.332}
+{"node":"v22.23.5","v8":"12.4.254.21-node.57","iters":200,"shared":true,"factoryMedianMs":5.343,"windowMedianMs":2.409}
+{"node":"v24.24.0","v8":"13.6.233.17-node.66","iters":200,"shared":true,"factoryMedianMs":6.863,"windowMedianMs":2.641}
+{"node":"v26.15.0","v8":"14.6.202.34-node.58","iters":200,"shared":true,"factoryMedianMs":6.15,"windowMedianMs":2.556}

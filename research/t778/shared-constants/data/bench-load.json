@@ -1,0 +1,56 @@
+{
+  "sides": [
+    {
+      "label": "base",
+      "root": "/home/user/side-base",
+      "binding": "/home/user/side-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node",
+      "commit": "269aea4"
+    },
+    {
+      "label": "head",
+      "root": "/home/user/side-head",
+      "binding": "/home/user/side-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node",
+      "commit": "96a62b2"
+    }
+  ],
+  "rounds": 40,
+  "node": "v22.23.5",
+  "modes": {
+    "browser": {
+      "base": {
+        "importMs": 38.795875000000024,
+        "setupMs": 5.319043500000134,
+        "totalMs": 44.25530700000013,
+        "totalP25Ms": 41.149546999999984,
+        "totalP75Ms": 49.27497499999981,
+        "samples": 40
+      },
+      "head": {
+        "importMs": 39.60307950000015,
+        "setupMs": 5.631791999999848,
+        "totalMs": 45.49831900000004,
+        "totalP25Ms": 41.88153700000021,
+        "totalP75Ms": 50.239212999999836,
+        "samples": 40
+      }
+    },
+    "node": {
+      "base": {
+        "importMs": 40.45441600000049,
+        "setupMs": 5.4455504999996265,
+        "totalMs": 46.00332800000069,
+        "totalP25Ms": 42.91722800000025,
+        "totalP75Ms": 51.36185000000114,
+        "samples": 40
+      },
+      "head": {
+        "importMs": 38.4450125000003,
+        "setupMs": 5.342942000000221,
+        "totalMs": 43.64356099999986,
+        "totalP25Ms": 41.187825999999404,
+        "totalP75Ms": 55.20226399999956,
+        "samples": 40
+      }
+    }
+  }
+}
