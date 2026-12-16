@@ -1043,8 +1043,19 @@ function resolveURL(href: string, base: string | null): string | null {
   }
 }
 
-// Imports nested deeper than this don't load, which also ends an import cycle.
+// Imports nested deeper than this don't load.
 const maxImportDepth = 16;
+
+/** The import chain of a sheet at the top: its own URL (`base`), if it has one. */
+function rootChain(base: string | null): readonly string[] {
+  return base === null ? [] : [withoutFragment(base)];
+}
+
+/** `url` without its fragment, as Chromium compares the sheets of an import chain. */
+function withoutFragment(url: string): string {
+  const hash = url.indexOf("#");
+  return hash === -1 ? url : url.slice(0, hash);
+}
 
 /** Loads the @import rules among the top-level rules of `native` (a sheet `text` set). */
 function loadImports(
@@ -1052,14 +1063,15 @@ function loadImports(
   native: NativeStyleSheet,
   text: string,
   base: string | null,
-  depth: number
+  depth: number,
+  chain: readonly string[] = rootChain(base)
 ): void {
   if (importedSheetReader === null || depth >= maxImportDepth || !/@import/i.test(text)) {
     return;
   }
   const count = native.ruleCount([]);
   for (let index = 0; index < count; index++) {
-    if (!loadImport(root, native, index, base, depth)) {
+    if (!loadImport(root, native, index, base, depth, chain)) {
       // Only @layer statements may sit between @import rules.
       if (native.ruleKind([index]) !== "layer-statement") {
         break;
@@ -1074,7 +1086,8 @@ function loadImport(
   native: NativeStyleSheet,
   index: number,
   base: string | null,
-  depth: number
+  depth: number,
+  chain: readonly string[] = rootChain(base)
 ): boolean {
   const info = native.importInfo([index]);
   if (info === null) {
@@ -1086,14 +1099,17 @@ function loadImport(
     return true;
   }
   const url = resolveURL(info[0] ?? "", base);
-  if (url === null) {
+  // `chain` holds the URLs of the importing sheets, the root's base URL first. An @import of
+  // one of them is a cycle, which Chromium 158 skips, leaving the rule without a sheet
+  // (StyleRuleImport::RequestStyleSheet).
+  if (url === null || chain.includes(withoutFragment(url))) {
     return true;
   }
   const css = importedSheetReader?.(url, root) ?? null;
   const imported = css === null ? null : native.importSheet([index]);
   if (css !== null && imported) {
     imported.replace(css);
-    loadImports(root, imported, css, url, depth + 1);
+    loadImports(root, imported, css, url, depth + 1, [...chain, withoutFragment(url)]);
   }
   return true;
 }

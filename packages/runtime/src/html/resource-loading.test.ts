@@ -83,7 +83,8 @@ describe("<link rel=stylesheet>", () => {
   it("loads .css files a dev server serves on the document's origin, with their imports", async () => {
     const dir = mkdtempSync(join(tmpdir(), "nd-served-"));
     writeFileSync(join(dir, "a.css"), "@import url(b.css); #box { color: red; }");
-    writeFileSync(join(dir, "b.css"), "#box { background-color: blue; }");
+    // b.css imports a.css again: Chromium 158 skips an import of a sheet on the chain.
+    writeFileSync(join(dir, "b.css"), "@import url(a.css#x); #box { background-color: blue; }");
     writeFileSync(join(dir, "c.scss"), "#box { color: green; }");
     const asked: string[] = [];
     // Serves /files/<name> from dir, as Vite serves its root.
@@ -114,6 +115,15 @@ describe("<link rel=stylesheet>", () => {
       const style = window.getComputedStyle(box);
       expect([style.color, style.backgroundColor]).toEqual(["rgb(255, 0, 0)", "rgb(0, 0, 255)"]);
       expect(sheet.href).toBe("http://localhost:3000/files/a.css?t=1");
+      // a.css?t=1 -> b.css -> a.css#x (another URL than a.css?t=1) -> b.css, a cycle.
+      type Sheet = typeof sheet;
+      const importedSheet = (parent: Sheet) =>
+        (parent.cssRules[0] as unknown as { styleSheet: Sheet }).styleSheet;
+      const b = importedSheet(sheet);
+      expect([b.cssRules.length, importedSheet(b).cssRules.length]).toEqual([2, 2]);
+      // Chromium's rule has no sheet (null); native-dom's has an empty one, as for any
+      // import it doesn't load.
+      expect(importedSheet(importedSheet(b)).cssRules).toHaveLength(0);
       // Other origins aren't asked, and a file the server would compile isn't read.
       for (const href of ["http://127.0.0.1:3000/files/a.css", "/files/c.scss", "/other/a.css"]) {
         expect(link(href).sheet).toBe(null);
@@ -128,18 +138,23 @@ describe("<link rel=stylesheet>", () => {
       expect(asked).toEqual([
         "http://localhost:3000/files/a.css?t=1",
         "http://localhost:3000/files/b.css",
+        "http://localhost:3000/files/a.css#x",
         "http://localhost:3000/files/c.scss",
         "http://localhost:3000/other/a.css"
       ]);
-      // A srcdoc frame, whose origin is opaque, shares the page's server.
+      // insertRule loads an import too, and skips a cycle: b.css imports a.css#x, which
+      // imports b.css.
+      sheet.insertRule("@import url(b.css)", 0);
+      expect(importedSheet(importedSheet(importedSheet(sheet))).cssRules).toHaveLength(0);
+      // A srcdoc frame, whose origin is opaque, shares the page's server, also for a link in
+      // its markup, which the frame's window parses before its constructor returns.
       const frame = window.document.createElement("iframe") as HTMLIFrameElement;
-      frame.srcdoc = "<!DOCTYPE html><div id=box></div>";
+      frame.srcdoc =
+        '<!DOCTYPE html><link rel=stylesheet href="http://localhost:3000/files/a.css">' +
+        "<div id=box></div>";
       window.document.body.append(frame);
       const frameDocument = frame.contentWindow!.document;
-      const frameLink = frameDocument.createElement("link") as HTMLLinkElement;
-      frameLink.rel = "stylesheet";
-      frameLink.href = "http://localhost:3000/files/a.css";
-      frameDocument.head.append(frameLink);
+      expect((frameDocument.querySelector("link") as HTMLLinkElement).sheet).not.toBe(null);
       const frameBox = frameDocument.getElementById("box")!;
       expect(frame.contentWindow!.getComputedStyle(frameBox).color).toBe("rgb(255, 0, 0)");
     } finally {
