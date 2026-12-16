@@ -1,0 +1,107 @@
+{
+  "task": "t791",
+  "attempt": 1,
+  "status": "landed",
+  "reviewed": {
+    "e23f4a0": "fix(vitest): move the page selection into a control that keeps its own (F1)",
+    "628d3d3": "fix(runtime): report a focused text control's selection from getSelection() (N1 + F3)",
+    "97fba81": "fix(vitest): take the layout as the hover baseline when the mouse moves (t760 / t719 Q1)",
+    "5398ee5": "fix(runtime): serialize getSelection().toString() as rendered text (t765 Selection.toString)"
+  },
+  "landed": {
+    "sha": "ddaa854",
+    "subject": "fix(runtime): mask a password's selected text with one bullet per character",
+    "finding": "N-1 below"
+  },
+  "chromium": "Chromium 158.0.8127.88 (/opt/pw-browsers/chromium-1243), Playwright 1.63 page, no Vitest",
+  "repro": {
+    "F1": "Markup <button id=b><p id=t>page text</p><input id=c value='hello world' onfocus='this.select()'>; b.focus(); getSelection().selectAllChildren(t); then press on c. Chromium 158: left, right and tap all give c [0,11], type Range, anchor BODY 2, toString 'hello world' (as the brief). native-dom: the actions.test.ts and cdp.test.ts cases now assert anchor, type and toString and pass on main 5398ee5.",
+    "F3": "Chromium 158: focused c with [6,11], tap mid-value -> [6,11] Range 'world'; [0,5] -> [11,11] Caret ''. cdp.test.ts case matches.",
+    "N1": "Chromium 158 after focus + select(): Range, BODY 1, 'hello world'; native-dom main the same.",
+    "PartA": "first-move-fixture z-index case: fails on pre-fix sources, passes on main (gate).",
+    "PartB": "<p>intro</p><div style=display:none>a1</div><p>b</p>: Chromium 'intro\\n\\nb'; native-dom main the same."
+  },
+  "fails_before_passes_after": "Pre-fix = 7514ab2 sources of packages/runtime/src and packages/vitest/src with main's tests, runtime dist rebuilt from them. Runtime range.test.ts: 2 new tests fail (text-control selection, rendered text). Browser fixtures (vitest src/browser/index.test.ts): fail 'right and middle presses focus' (actions), 'a tap keeps the selection the control's focus handlers set' and 'a tap into a focused control keeps a selection it lands in' (cdp), selection-text.test.ts, and the first-move z-index case. All pass on main 5398ee5 (gate). No test skipped or loosened: the changed expectations only add anchor/type/toString columns.",
+  "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on main 5398ee5, and again on ddaa854 before pushing.",
+  "code_review": "/code-review medium on 7514ab2..5398ee5: 8 findings; each probed in Chromium 158 and native-dom's runtime (new Window, main build). 6 confirmed (below), 2 rejected: white-space-collapse: preserve-spaces (both give 'a b'); a new Range per focused-control selection change (Chromium also returns a new Range: getRangeAt(0) identity false in both).",
+  "findings": [
+    {
+      "id": "S-1",
+      "severity": "should-fix",
+      "commit": "628d3d3",
+      "where": "packages/runtime/src/range.ts #heldTextControl",
+      "summary": "Inserting a node right before the focused control drops the held selection. #heldTextControl matches by caret position, and an insertion at the caret's offset leaves the caret before the new node.",
+      "repro": "<p>x</p><input id=c value='hello world'>; c.focus(); c.select(); c.parentNode.insertBefore(span, c). Chromium 158: Range, 'hello world', BODY 2. native-dom: Caret, '', BODY 1.",
+      "fix": "Track the control rather than the caret position (e.g. re-collapse before the control's tree node when a mutation inserts at the caret, or derive anchor/type/toString from the control while #textControl is set and the control is connected), and add this case to range.test.ts."
+    },
+    {
+      "id": "S-2",
+      "severity": "should-fix",
+      "commit": "628d3d3",
+      "where": "packages/runtime/src/range.ts, html-interaction.ts releaseSelectionFromTextControl",
+      "summary": "Removing a held control that has lost focus and putting it back at the same index brings its selection back; editing.md says removing or moving the control ends it. Only removal of the focused element releases it.",
+      "repro": "<p>x</p><input id=c value='hello world'><button id=b>; c.focus(); c.setSelectionRange(0,5); b.focus(); c.remove(); parent.insertBefore(c, next). Chromium 158: Caret, ''. native-dom: Range, 'hello'. (After the removal alone, Chromium's anchor is #text 0, native-dom's BODY 1.)",
+      "fix": "Release on any removal of the held control or its tree host (a removal hook in the live-range removal steps, or record the control's connected generation), with a range.test.ts case."
+    },
+    {
+      "id": "S-3",
+      "severity": "should-fix",
+      "commit": "628d3d3",
+      "where": "packages/runtime/src/range.ts #movingIntoControl",
+      "summary": "Focusing a text control now moves the page selection with no selectionchange at all. Chromium fires one at the control (bubbling to document). editing.md records it as a known difference, but it is new since this commit: before, focus didn't move the selection. A selectionchange-driven editor keeps a stale range.",
+      "repro": "Capture listener on document; select a <p>; c.focus(). Chromium 158: 'selectionchange' with target c. native-dom: none. (select() on the focused control fires target c in both.)",
+      "fix": "Fire the move's selectionchange at the control (as select() already does) instead of suppressing it; drop the known-difference line."
+    },
+    {
+      "id": "S-4",
+      "severity": "should-fix",
+      "commit": "5398ee5",
+      "where": "packages/runtime/src/editing/selection-text.ts selectionText/renderedByAncestors",
+      "summary": "A selection inside a shadow tree ignores the host's style: the scope stops at the ShadowRoot, walk() starts from default white-space/text-transform/visibility, and renderedByAncestors doesn't continue from the host.",
+      "repro": "Host style white-space:pre, shadow text 'a   b' selected: Chromium '\"a   b\"', native-dom 'a b'. Host visibility:hidden, shadow 'a b': Chromium '', native-dom 'a b'.",
+      "fix": "When the scope or an ancestor is a ShadowRoot, continue from its host for inherited style and the rendered check."
+    },
+    {
+      "id": "S-5",
+      "severity": "should-fix",
+      "commit": "5398ee5",
+      "where": "packages/runtime/src/editing/selection-text.ts (slotted children)",
+      "summary": "A light child slotted into a slot inside a display:none shadow container is serialized.",
+      "repro": "<x-t><span slot=hidden>secret</span>visible</x-t>, shadow <div style=display:none><slot name=hidden></slot></div><slot></slot>, selectAllChildren(body): Chromium 'visible', native-dom 'secretvisible'.",
+      "fix": "For a slotted child, check the assigned slot's flat-tree ancestors up to the host and take inherited style from the slot's parent."
+    },
+    {
+      "id": "S-6",
+      "severity": "should-fix",
+      "commit": "5398ee5",
+      "where": "packages/runtime/src/editing/selection-text.ts isInline / white-space handling",
+      "summary": "inline-block (and other atomic inline displays) are treated as plain inline text, so spaces at the inline-block's own line edges are emitted.",
+      "repro": "<div>a<span style='display:inline-block'> b </span>c</div> selected: Chromium 'abc', native-dom 'a b c'.",
+      "fix": "Treat inline-block/inline-flex/inline-grid/inline-table as their own formatting context: strip leading/trailing collapsible space on entry/exit, no line break."
+    },
+    {
+      "id": "N-1",
+      "severity": "nit",
+      "commit": "628d3d3",
+      "status": "fixed in ddaa854",
+      "summary": "Password selection masked one bullet per UTF-16 code unit. Chromium 158: 'a\\u{1F600}' -> 2 bullets; native-dom gave 3. Fixed (count code points); range.test.ts's password value now ends with U+1F600 and expects 7 bullets; fails without the fix."
+    },
+    {
+      "id": "N-2",
+      "severity": "nit",
+      "commit": "97fba81",
+      "where": "packages/runtime/src/window/window.ts pointerMoved",
+      "summary": "Each real move now calls #noteStationaryPointerLayout, which runs a hit-geometry pass when the layout generation moved (0.11 ms at 2,000 elements, t741). The comment gives the reason but not this per-move cost. Add the figure to the comment; no change in behavior."
+    }
+  ],
+  "checked_ok": [
+    "Commit subjects follow main's Conventional Commit style; author and committer Dunqing on all four.",
+    "Reason comments: document.ts flag check now states the cost (646 vs 718 ns, A/A 696 ns, 15 runs); Part A and F1 comments give the Chromium reason.",
+    "Deslop of added docs/comments in editing.md (press bullet, text-control bullet, Selection.toString section): short concrete sentences with Chromium figures; nothing to cut.",
+    "editing.md records each decision in the commit that makes it."
+  ],
+  "fix_task_needed": "Yes: S-1 to S-3 (runtime/src/range.ts, html-interaction.ts) and S-4 to S-6 (editing/selection-text.ts), each with a range.test.ts case checked against Chromium 158. Not fixed here: each needs a design choice and code this review didn't read in full.",
+  "gotchas": [
+    "src/browser/index.test.ts's browser-fixture run aliases @native-dom/runtime to src for Vite-transformed code, but the environment imports the built runtime dist. To test pre-fix runtime sources, rebuild the runtime (`pnpm --filter @native-dom/runtime build`) first, or the run mixes pre-fix pointer.ts with the current runtime and fixed tests pass."
+  ]
+}
