@@ -1,0 +1,19 @@
+{
+ "task": "t737",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "4566ea5a6ab811d99584b8689ff03e742a533871",
+ "wip_branch": "wip/perf-2-t737",
+ "gate": "Full AGENTS.md gate passed on c05ce2b (rebased on 1904e4a): cargo fmt check 1 s, check 14 s, docs:links 0 s, typecheck 14 s, test 208 s, build 171 s, pack:js:check 14 s, test:consumer 51 s, release:packages:pack 2 s. After the deslop edits (comment and docs text only) and the rebase onto c7b809a (which touched runtime event.ts and WPT files, none of t737's files), the lighter recheck passed: cargo fmt check, pnpm -w check, pnpm -w typecheck, and the runtime build plus @native-dom/vitest tests (170 passed). realm-leak-corpus.test.ts passed 3/3 on the final code. /code-review medium on the full diff found 2 important issues, both fixed. A second review on the fix diff only found none.",
+ "summary": "Without Vitest's reporter list, RealmWorker now keeps each unretracted leak report by id in this.leaks. A `collected` message deletes the report. warnLeaks() passes what is left through LeakWarnings (at most leakWarnings = 3 per worker) once the realm fork that sent the reports has stopped: from stopChild(), onExit, dropParked() and stop()'s finally block. It waits while a parked realm fork is alive, because that fork can still send retractions after the node fork stops. The regression test 'takes back a report whose realm is collected before the worker stops' runs a-timer-0/1 (a 2.5 s host setTimeout holds each realm), b-gc, c-after-0..2, and d-wait (waits 3.5 s, then gc()), and expects no NATIVE_DOM_REALM_LEAK warning. It printed 2 warnings (a-timer-0, a-timer-1) on main's realm-pool.ts. The 5-hooked-realm test still expects 3 and passes; both tests now share a runUnhinted() helper. The 'a retraction can't take back a printed warning' sentences are gone from realm-pool.ts and docs/design/realm-mode.md, which now describes the deferred warning and the new test.",
+ "review_findings_fixed": [
+  "A node fork's stopChild() flushed the parked realm fork's reports before that fork could retract them. Fixed: warnLeaks() returns while this.parked?.child is set.",
+  "Reports could be dropped when dropParked() set `stopping` before stop(), because stopChild() flushed only when it started the stop. Fixed: stopChild() flushes on every call, and dropParked() and stop()'s finally block flush as well."
+ ],
+ "known_gaps": [
+  "Without the reporter list, warnings now print when the realm fork stops (at recycle or at the end of the run), not when the realm is reported."
+ ],
+ "gotchas": [
+  "A plain `git push` from a local branch whose name differs from its upstream's (t737 tracking wip/perf-2-t737) pushes nothing under push.default=simple, and -q hides that. Push with HEAD:<branch>. The stop hook also checks for a remote branch with the local branch's name, so name the local branch after the wip branch."
+ ]
+}
