@@ -1,0 +1,25 @@
+{
+ "task": "t775",
+ "attempt": 1,
+ "status": "landed",
+ "sha": [
+  "3102aa2"
+ ],
+ "main_before": "f8922f5",
+ "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on a6f6afd (on 269aea4). Main then gained two disjoint native-core commits (f207645, f8922f5); after the rebase to 3102aa2, pnpm -w check, docs:links and pnpm -w test passed again. /code-review medium on the diff: no important findings. WPT and real-world suites: not run (test and docs only, no runtime change).",
+ "summary": [
+  "Root cause: a test-order dependence, not a race in native-dom's dispatch. A realm-pool worker's files share the resting mouse. When the previous file in cdp.test.ts's worker left the mouse over #a (50..150), the next frame sent the resting mouse's pointerover, pointerenter, mouseover and mouseenter at #a, and the tap's compatibility mouse events then sent no mouseover or mouseenter: 18 events, 16 expected. Whether that happened depended on which file the pool ran before cdp.test.ts, hence about 1 gate run in 4.",
+  "Chromium 158.0.8127.88 (Playwright CDP, mouse moved to 100,100 before the markup) also sends the resting mouse's boundary events, before or after the touchstart depending on timing (both orders seen), so the original test fails there too with the mouse over #a. With the mouse at 0,0 first, Chromium gives exactly the test's 16 entries.",
+  "Fix (3102aa2): the tap test moves the mouse to 0,0 (CDP mouseMoved) before laying out its markup. All 16 assertions unchanged.",
+  "Loops (forced precondition: a scratch fixture file moved the mouse to 100,100, then cdp.test.ts ran in the same worker; maxWorkers 1, name-sorted sequencer; fresh vp process per run; debug binding like the gate). Before, main 4f3047e: 200/200 failures on each of Node 22.23.5, 24.24.0, 26.15.0, every one the 18-vs-16 tap failure, no other failure. After, a6f6afd's test on 4f3047e: 0/200 on each. A loop of the whole fixture in isolation (no forced order) gave 0/25 on Node 22 before, so unforced loops can't measure the gate's rate.",
+  "F2 (t757) confirmed in Chromium 158: the tap selection test's second case set 0,11 while the input was focused (focused by the first case's tap), then focused the button; Chromium's tap keeps 0,11, the test expected 11,11. Also verified: right press keeps 0,11, left press gives 11,11, never-focused control 11,11, blur() instead of a button keeps 0,11, focus moved to another input 11,11, a page selection made after the blur 11,11, focused-then-set 6,11 kept. The test now builds a fresh, never-focused input for each case (Chromium: [i,0,11], [i,11,11], with and without 1 s between taps); docs/design/editing.md's press bullet now states Chromium's restore-and-keep behavior and native-dom's difference (places the caret).",
+  "editing.md's resting-mouse bullet records the cause: a test that logs boundary events moves the mouse off its markup first."
+ ],
+ "notes": [
+  "Not fixed (scope): native-dom still collapses the focused-then-blurred selection on a right press or tap (Chromium keeps it); editing.md labels it a known difference. Matching Chromium would change pointer.ts keepsPressSelection, which t790 is editing for F1.",
+  "Observed, not changed: with the record() listeners only on document, Chromium 158 reports the touchstart as cancelable false (document-level touch listeners default to passive); the test expects true. touch.ts lines 23-24 already document this as a known difference.",
+  "Chromium double-tap gotcha for future probes: two taps at one point within about 300 ms change the second result (setSelectionRange(0,5) case gave 0,11 at 50 ms apart, 11,11 at 1 s). Use a fresh context or 1 s between taps.",
+  "Node 24.24.0 and 26.15.0 installed via /opt/devtools/lib.sh pin into /opt/devtools/node-<v>.",
+  "WIP branch to delete: wip/perf-2-t775 (same commit as main 3102aa2)."
+ ]
+}
