@@ -950,3 +950,6 @@ The user said: "4 cancel". It answers question (4): t190 "Release re-prep 0.0.11
 
 ## 2026-12-15 ~23:35 UTC (user): triage ariakit first
 The user said: "triage ariakit first" (before releasing 0.0.12). Release 0.0.12 waits for t687's verdict on ariakit's 3 selection-direction failures (layout off, main 7fd298f).
+
+## 2026-12-16 (user): audit changes since last audit
+The user said: "Audit changes since last audit". Reading: the last release audit (t679) covered 179e5f4e..19d4b60 and the last independent review (t682) covered cd8b2b4c^..92a04782; main is now 6e686c65. Queued as t688 (started first): review 92a04782..main, refresh the release audit and draft on wip/perf-2-t679-release; no tag, publish, push to main or merge.
