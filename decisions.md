@@ -1099,3 +1099,7 @@ Decision: t741 done, "A (keep), C queued", landing nothing. Queued t758 (C, effo
 ## 2026-12-16 ~11:50 UTC: t719 Q1 fix (r19 pass)
 The coordinator asked: "Should I queue a small fix for Q1?" (Q1: the stale first-hit-test flag, results/t719-a1.json.) The user answered, quoted: "Yes".
 Decision: queued t760 (fix, effort medium; regression test checked against Chromium 158; rerun of t718's bits-ui tooltip singleton test and the hover tests; document.ts:3753 figure if cheap) and its review t761 (depends_on t760). t760 depends_on t753 (running; both edit packages/vitest/src/browser/input/pointer.ts). The run is at the limit (9 running), so it stays todo.
+
+## 2026-12-16 UTC: WPT expectation audit (r19 pass)
+The coordinator proposed: "Audit the realGaps and 'needs navigation' lists for entries that are really native-dom bugs, as t734 did for history" (t734's relabeling took history's real gaps from 76 to 156). The user answered, quoted: "Queue the WPT gap audit".
+Decision: queued t762 (expectation-only audit and relabel, effort high; reports bugs and proposed manifest additions, fixes nothing) and its review t763 (depends_on t762). t762 depends_on t742 and t743 (both running, both edit tests/compat/wpt/manifest.json; t742 also its README). Added t728-t731, t762, t760 to queue_order in that order. The run is at the limit (9 running), so t762 stays todo. Fixes for the bugs it finds are queued only after the user is asked.
