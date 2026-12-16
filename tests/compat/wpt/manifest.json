@@ -3333,6 +3333,62 @@
     {
       "file": "custom-elements/registries/Element-customElementRegistry.html",
       "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry) are not implemented; Chromium has them."
+    },
+    {
+      "file": "html/browsers/history/the-history-interface/history_properties_only_fully_active.html",
+      "reason": "History getters on a removed iframe's window don't throw SecurityError: native-dom doesn't track whether a document is fully active."
+    },
+    {
+      "file": "html/browsers/history/the-history-interface/history-associated-with-document.window.js",
+      "reason": "2 of 4 subtests navigate an iframe from about:blank and expect a new History object; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
+    },
+    {
+      "file": "html/browsers/history/the-history-interface/history-state-after-bfcache.window.js",
+      "reason": "Navigates a window away and back through the back/forward cache; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/create-script-set-location.html",
+      "reason": "Uses the Navigation API (`navigation`), which native-dom doesn't implement."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location_assign.html",
+      "reason": "location.assign(\"http://:\") doesn't throw SyntaxError: Location resolves an unparsable URL to the raw string."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location_replace.html",
+      "reason": "location.replace(\"//\") doesn't throw SyntaxError: Location resolves an unparsable URL to the raw string."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-origin-idna.sub.window.js",
+      "reason": "Navigates a window to an IDNA host on the WPT server, which the runner doesn't run; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-prevent-extensions.html",
+      "reason": "Location is an ordinary object, so Object.preventExtensions(location) succeeds; the HTML Standard's Location [[PreventExtensions]] returns false."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-protocol-setter.html",
+      "reason": "47 of 48 subtests: setting location.protocol to an invalid scheme doesn't throw SyntaxError (the URL setter ignores it); the last needs an iframe navigation and times out."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin-domain.sub.html",
+      "reason": "3 of 6 failures: Location's [[SetPrototypeOf]] accepts a new prototype; the rest need a cross-origin iframe."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-prototype-setting-cross-origin.sub.html",
+      "reason": "3 of 6 failures: Location's [[SetPrototypeOf]] accepts a new prototype; the rest need a cross-origin iframe."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-prototype-setting-same-origin.html",
+      "reason": "4 of 4 failures: Location's [[SetPrototypeOf]] accepts a new prototype instead of keeping Location.prototype."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-stringifier.html",
+      "reason": "Location.prototype.toString.call() with a non-Location receiver doesn't throw TypeError."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/per-global.window.js",
+      "reason": "1 of 4 subtests navigates an iframe from the initial about:blank; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     }
   ]
 }
