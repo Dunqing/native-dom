@@ -1007,3 +1007,6 @@ Relayed by the monitor dashboard session session_018ogydZJuf3yLkN118byiQF "at th
 
 ## 2026-12-16 ~05:05 UTC: release 0.0.12 includes t696
 The user: "What status now, going to release a version", then "Can we get 696 ship now". Reading: release 0.0.12 including t696 (isolate:false keeps Vitest's pool); t697 and t698 go to 0.0.13. Queued t699 (release worker): prepares notes now, waits for t696 to land and green CI/WPT/CodSpeed, then blocks with the exact release plan for the user to approve in its session.
+
+## 2026-12-16 ~05:25 UTC: migration note on suites that assume their DOM (t700), relayed
+Relayed by the monitor dashboard session session_018ogydZJuf3yLkN118byiQF "at the user's request" (not the user's own words): a docs task for a migration note on what real test suites assume about their DOM and what users hit when switching to native-dom. Queued as t700 (docs/migration.md only, effort low).
