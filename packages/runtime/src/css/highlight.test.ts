@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vite-plus/test";
 import { Window } from "../index.js";
 import { register, unregister } from "../register-globals.js";
+import { resetWindow } from "../window-reset.js";
 
 interface HighlightLike extends Iterable<unknown> {
   priority: number;
@@ -183,4 +184,17 @@ it("gives each window its own registry", () => {
   const second = register();
   expect(highlightApi(second).registry).not.toBe(registry);
   expect(highlightApi(second).registry.size).toBe(0);
+});
+
+it("empties the registry when the window is reset for the next file", () => {
+  // Vitest's isolate: false reuses the window; the last file's ranges must not carry over.
+  const window = register();
+  // As the Vitest environment does, which makes activeWindow() return the global.
+  const global = { document: window.document };
+  Object.defineProperty(window.document, "defaultView", { configurable: true, get: () => global });
+  const { Highlight, registry } = highlightApi(window);
+  registry.set("search", new Highlight(window.document.createRange()));
+  resetWindow(window);
+  expect(highlightApi(window).registry).toBe(registry);
+  expect(registry.size).toBe(0);
 });

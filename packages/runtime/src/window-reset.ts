@@ -2,6 +2,7 @@
 // several test files in a reused worker (Vitest's `isolate: false`). See
 // docs/design/vitest-integration.md, "Running files in one worker".
 import { abortImageLoads } from "./html/image-loading.js";
+import { clearHighlights } from "./css/highlight.js";
 import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
 import { EMULATE_DEVICE_SYMBOL, happyDOMApiOf } from "./internal-symbols.js";
@@ -33,9 +34,9 @@ export function setWindowInternals(value: WindowInternals): void {
  * Returns the window's own state to how it started, for the next test file: the document
  * back to an empty `<html><head></head><body></body></html>` (keeping the same document,
  * `<html>`, `<head>` and `<body>` objects, and the style sheets in `<head>`), the starting
- * URL with a one-entry history, empty storage and cookies, no selection or focus, and the
- * starting scroll position and viewport. Returns the work still scheduled, which it leaves
- * alone.
+ * URL with a one-entry history, empty storage and cookies, no selection, custom highlights
+ * or focus, and the starting scroll position and viewport. Returns the work still
+ * scheduled, which it leaves alone.
  *
  * It resets only state that test code sets and libraries don't keep in module state. A
  * reused worker keeps its modules, so what libraries set up lazily, on first use, must
@@ -49,6 +50,8 @@ export function resetWindow(window: Window): WindowPendingTasks {
   const document = window.document;
 
   window.getSelection().removeAllRanges();
+  // Its highlights hold ranges over the last file's nodes, as the selection does.
+  clearHighlights(window);
   const active = document.activeElement as (Element & { blur?: () => void }) | null;
   if (active && active !== document.body) {
     active.blur?.();

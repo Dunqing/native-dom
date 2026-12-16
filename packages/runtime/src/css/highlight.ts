@@ -235,6 +235,14 @@ defineToStringTags({ Highlight, HighlightRegistry });
 // the next file's window.
 const registries = new WeakMap<object, HighlightRegistry>();
 
+/**
+ * Empties the window's registry, keeping the object, for the next test file in a reused
+ * worker (window-reset.ts).
+ */
+export function clearHighlights(window: { readonly document: object }): void {
+  registries.get(window.document)?.clear();
+}
+
 setHighlightRegistryResolver(() => {
   const window = activeWindow();
   if (window === null) {
@@ -242,10 +250,12 @@ setHighlightRegistryResolver(() => {
     // holds nothing past it: a kept one would keep its ranges' documents for the worker's life.
     return new HighlightRegistry(ILLEGAL_CONSTRUCTOR_SYMBOL);
   }
-  let registry = registries.get(window);
+  // Keyed by the document: in Vitest activeWindow() returns the global, whose document is the
+  // Window's, and resetWindow() gets the Window.
+  let registry = registries.get(window.document);
   if (registry === undefined) {
     registry = new HighlightRegistry(ILLEGAL_CONSTRUCTOR_SYMBOL);
-    registries.set(window, registry);
+    registries.set(window.document, registry);
   }
   return registry;
 });
