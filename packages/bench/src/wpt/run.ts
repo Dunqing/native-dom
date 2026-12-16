@@ -81,6 +81,10 @@ const passCountsPath = join(compatRoot, "pass-counts.json");
 const subtestRecords: SubtestRecords = existsSync(passCountsPath)
   ? (JSON.parse(readFileSync(passCountsPath, "utf8")) as SubtestRecords)
   : {};
+// parseArguments reads this, so it comes before the call below.
+// setTimeout clamps longer delays to 1 ms; runFile adds 5 s to the timeout.
+const maxTimeoutMs = 2 ** 31 - 1 - 5_000;
+
 const options = parseArguments(process.argv.slice(2));
 const wptRoot = join(projectRoot, ".cache", "wpt");
 // The committed report keeps its raw failures out of the tree; any other
@@ -925,9 +929,6 @@ function git(cwd: string, ...args: string[]): void {
 function percent(part: number, whole: number): string {
   return whole === 0 ? "-" : `${((part / whole) * 100).toFixed(1)}%`;
 }
-
-// setTimeout clamps longer delays to 1 ms; runFile adds 5 s to the timeout.
-const maxTimeoutMs = 2 ** 31 - 1 - 5_000;
 
 function parseMilliseconds(name: string, value: string): number {
   const ms = Number(value);
