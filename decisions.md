@@ -1001,3 +1001,6 @@ The user said, quoted: "Queue the follow-up": added t697 (realm-gc follow-up to 
 
 ## 2026-12-16 ~04:35 UTC: t693 blocked plan, option A
 On t693's blocked plan (results/t693-a1.json, options A/B/C) the user said, quoted: "We need to fix root cause, change order is so risky, is it a vitest bug?". Option A chosen (fix RealmWorker park/resume, the 3 review findings, cancel test); option B rejected. The coordinator asked t693 to answer whether Vitest's queue[0]-only reuse is a bug or by design, with a draft upstream paragraph (not to be posted; issues on hold). t693 set back to running (attempt 1 continues in the same session). Open user question: release 0.0.12 now from 86e5f474 (green), leaving t693/t697 for 0.0.13, or wait.
+
+## 2026-12-16 ~04:50 UTC: animation-frame timing (t698), relayed
+Relayed by the monitor dashboard session session_018ogydZJuf3yLkN118byiQF "at the user's request" (not the user's own words): queue a native-dom task so requestAnimationFrame spaces frames like a browser (~16.7 ms) instead of one per macrotask (~1.7 ms). Queued as t698, started. Monitor 075cd1c now skips both Vuetify carousel tests in every mode (replacing 4dc5890's runInPlace entries). The worker tells the monitor session on landing so it can remove the reversed-loop skip.

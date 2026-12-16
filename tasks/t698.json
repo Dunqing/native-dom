@@ -1,0 +1,23 @@
+{
+ "id": "t698",
+ "title": "\ud83d\udee0\ufe0f native-dom t698 browser-like animation frame timing",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src/ (rendering and animation-frame scheduling files)",
+  "docs/design/"
+ ],
+ "brief": "Before anything else, attach Dunqing/dotfiles yourself: add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Dotfiles is NOT already set up in this session.\n\nThen clone the board branch (Dunqing/native-dom@coord/perf-2) quietly and read tasks/t698.json and decisions.md. The project's AGENTS.md is loaded. Push work in progress to wip/perf-2-t698; hand off when context grows well past 250k tokens. Main is at 692735c2; t696 (packages/vitest config) runs in parallel and does not touch the runtime.\n\nGoal: native-dom runs each requestAnimationFrame callback on the next macrotask (~1.7 ms apart, sometimes ~0.5 ms). Chromium spaces frames ~16.7 ms (vsync). Timing-dependent tests that expect frames to advance time behave differently: Vuetify \"VInfiniteCarousel > runs the loop the other way when reversed\" parks the loop 1 ms before rollover and expects two frames to pass it; 2 of 60 realm runs time out (t692). Monitor 075cd1c now skips both Vuetify carousel tests in every mode (replacing 4dc5890's runInPlace entries); on landing, tell the monitor dashboard session session_018ogydZJuf3yLkN118byiQF with send_message so it can remove the reversed-loop skip. Source: request relayed by that monitor session \"at the user's request\" (decisions.md).\n\nDesign: frame timestamps and frame scheduling advance like a browser's (minimum frame interval ~16.7 ms, aligned frame times for performance.now() and rAF timestamps), in plain environments and in browser mode. Interaction with Vitest/Jest fake timers: frames must still be driven by fake timers as today (docs/design animation-timing and why-native-dom \"Animations under fake timers\"). First check docs/design for prior decisions on frame timing (grep requestAnimationFrame, rendering step, frame) and follow Chromium (AGENTS.md); keep Chromium-specific behavior labeled. Find the rendering/animation-frame scheduling files in packages/runtime/src yourself.\n\nMeasure: suites that wait on frames could slow down. Run the real-world suites that use rAF heavily (per monitor-native-dom's harness guide) plus the extended suite:element-plus (AGENTS.md requires it for rAF/microtask/timer/observer changes), plus WPT html/webappapis/update-rendering and animation-frames folders if present, via wpt.yml. Report wall-time changes per suite with commits. If a 16.7 ms interval costs real wall time, propose the smallest change that makes timestamps advance like a browser's without waiting (for example virtual frame times) and measure that too. If the cost is material, report the options to the user (write status \"blocked\" with the options and numbers) before landing.\n\nRules:\n- Every optimization fix brief must require a code comment at each optimized site stating the reason: the mechanism (e.g. V8 source reference) and the measurement or commit it rests on. Source: decisions.md 2026-12-15 ~18:55 UTC.\n- Every docs or user-facing-text task does a deslop pass (cut filler, hedges, intensifiers, marketing tone, restated summaries; short concrete sentences; numbers over adjectives; every claim with figure and source) over its added/changed lines before each push to main. Source: decisions.md 2026-12-16 ~01:40 UTC (the user: \"The most important thing is to deslop content before push to main\").\n\nGate: the AGENTS.md gate plus the native-core extras if native-core is touched, then /code-review at medium on the diff, fix must-fix findings, rerun the gate, rebase on latest main and land as the user (Dunqing %an/%cn). Files: packages/runtime/src animation-frame/rendering scheduling files and their tests, docs/design. Then write results/t698-a1.json, retitle yourself and message the coordinator per the worker brief.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false,
+ "tags": [
+  "worker",
+  "native-dom"
+ ]
+}
