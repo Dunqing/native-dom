@@ -1,0 +1,22 @@
+{
+ "task": "t802",
+ "attempt": 1,
+ "status": "blocked",
+ "sha": null,
+ "wip_branch": "wip/perf-2-t802",
+ "wip_sha": "a0e70f8",
+ "gate": "Not run: nothing lands. Regression test (937d851) passes on base 2b93c39 and on the change 1f650c3; native-core test takes_offered_inline_style_blocks passes. Measured on native-dom 2b93c39 (base) vs 1f650c3 (change), release bindings 19.26/19.27 MB, monitor-native-dom c5ab77a, Node 24.22.3, Linux 4 vCPU. Write-up: research/t802/FINDINGS.md on wip/perf-2-t802.",
+ "summary": "Negative finding; nothing lands. Built the handoff: native-core serializes the block and sets the style attribute at insertion (no JS string), and every write of a block's text offers a copy of the block that Stylo's next sync takes instead of parsing the text (ParsedInlineStyles, text-equality guarded, url()/image-set()/escapes excluded). It works: in one instrumented tldraw-ui worker, Stylo took 10,868 of 12,732 offered blocks (85%), and a regression test shows computed styles, getAttribute, cssText, outerHTML, clones, mutation records and attribute order unchanged. But it gains nothing measurable. tldraw-ui DOM CPU, 10 profiled runs per side: median 14.73 s base vs 15.13 s change (paired median +0.20 s, noise 0.5-1 s); radix-ui 4.52-5.64 s vs 4.37-4.92 s, no difference. Profile diff: appendPendingElementInit -82 ms; the skipped parses don't show in the Stylo flushes. Rust timings for 6 declarations: css_text 2.0 us, parse 2.3 us, block copy 0.12 us. t729's 0.57 s materialize step is mostly css_text (0.45 s), which the change still runs; the JS string round trip is about 0.1 s, and the copy and offer cost about as much.",
+ "decision_needed": "Close t802 as negative (recommended), or approve serializing inline style text only when read. That needs Stylo's sync to work from the block without text (version-based change detection, serializing first when sheets have a [style] dependency, mirror flags and may-animate from the block), native-core to own a copy of the CSSOM declarations (the runtime's 256-entry dirty list flushes text on overflow, and a collected wrapper would take its declarations with it), and every native reader of the attribute to serialize first. Cost: large. Gain: at most about 0.45 s on tldraw-ui (3% of DOM CPU), and verifying it needs about 10 runs per side.",
+ "known_gaps": [
+  "Offer/take counts come from one instrumented worker (only one wrote its counter file), not the whole suite.",
+  "Own cost is noisy here: the same base ranged 13.75-15.53 s on tldraw-ui. The 0.4 s median difference is within noise, so the change may be neutral rather than slower.",
+  "Node 24.22.3 and monitor c5ab77a as in t729, but base is main 2b93c39, not t729's 1cef0d0."
+ ],
+ "gotchas": [
+  "The inline style parse isn't what costs: unique inline styles defeat Stylo's style sharing, so the cascade dominates the flush (5 us per element with 4 declarations, against 0.45 us without a style attribute), and the four style.x writes (about 6.5 us) cost more than serializing (about 2 us).",
+  "tldraw-ui DOM CPU drifts 1-2 s over an hour on this 4 vCPU container: compare sides in interleaved rounds on separate install roots (NATIVE_DOM_REALWORLD_INSTALL; research/t802/interleave.sh), never one side's runs after the other's.",
+  "In the runtime package, vitest must run as `pnpm exec vp test run <file>`; `pnpm exec vitest run` fails with 'Vitest failed to find the current suite'.",
+  "Node 24.22.3 is at /opt/node24/bin; the default node is 22."
+ ]
+}
