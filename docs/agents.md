@@ -71,7 +71,7 @@ For browser mode, note each instance's setup files and viewport and [move them t
 
 ### Record the baseline
 
-[`compare-runs.mjs`](../scripts/compare-runs.mjs) needs only Node. `run` appends `--outputFile` and saves the log, exit code and wall time even when the runner writes no JSON. Keep `.native-dom/` out of commits.
+[`compare-runs.mjs`](../scripts/compare-runs.mjs) needs only Node. `run` appends `--outputFile` and saves the log, exit code and wall time even when the runner writes no JSON. Keep `.native-dom/` out of commits. In a monorepo, `cr run <name> --cwd <dir> -- <command>` runs the command in a package directory; the files stay in `.native-dom/` under the current directory.
 
 ```sh
 mkdir -p .native-dom
@@ -104,8 +104,11 @@ It checks exit codes and unhandled errors as well as test statuses, since every 
 
 - **FAIL**, **SKIP**: more failures or skips (including pending and todo) for a test.
 - **MISSING**: fewer occurrences, or one line for a file that ran no tests. Check moved files, renamed tests, filters and collection errors.
+- **NEW**, **RENAMED?**: when a file loses titles and gains new ones, a RENAMED? line gives its pass, fail and skip counts in both runs, then the lost (MISSING) and new titles in pairs.
 - **SUITE**: files that failed with no failed test, such as a failing `beforeAll` or a load error, grouped by error. Search the log for the file.
 - **UNHANDLED**: more [unhandled errors](migration.md#uncaught-errors-fail-the-test), read from Vitest's default English summary.
+
+FAIL, SKIP, MISSING and NEW lines are grouped under their file. Titles that differ only in `it.each` formatting count as the same test: Vitest 5 drops the quotes Vitest 4 put around strings and truncates at a different length.
 
 Also read the log for retries and teardown errors.
 
