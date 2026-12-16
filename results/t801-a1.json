@@ -1,0 +1,24 @@
+{
+  "task": "t801",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": null,
+  "gate": "Not run: no code change. The brief says to stop without landing when the deferral cannot keep the signal ordering. Checks ran on Node 24.22.3 (the t729 version; bundled undici 7.30.2) against native-dom main de9e465, with react-dom 19.3.0 (radix-ui, tldraw checkouts at their monitor-native-dom pins) and 19.3.1 (native-dom's node_modules).",
+  "summary": "Deferring undici to the first Request or fetch use cannot keep today's behavior. The window's Request must extend Node's Request, and on Node 24.22.3 the lazy global gives no way to intercept a read of Request and still reach Node's class later. The fallback trigger (a page's first read of a controller's signal) saves nothing in React 19 files and changes the class of the first inline new Request(url, { signal: c.signal }).",
+  "findings": [
+    "F1 Node 24.22.3 loads undici on any Object.defineProperty / defineProperties of globalThis.Request, data or accessor, as on getOwnPropertyDescriptor(s). Only delete leaves it unloaded (checked with process.moduleLoadList). This contradicts t729's note that defineProperty over the lazy Request doesn't load undici. A Request getter therefore needs delete first, and after the delete nothing reaches undici's Request: no builtin module exports it (scanned every builtinModules export, one level deep), vm contexts have no Request, and Response, Headers, fetch, WebSocket and EventSource expose no Request object. createRequestConstructor needs that class: `class extends globalThis.Request`, which Node's fetch also needs for its brand checks.",
+    "F2 The fallback trigger 'first page read of a window AbortController's signal' gives no gain in the target suites. React 19 dev builds read cache.controller.signal.aborted in retainCache (react-dom-client.development.js:5987-5989), and createFiberRoot calls createCache() and retainCache() for every root (line ~26002). So every React test file that renders reads a signal. radix-ui and tldraw both run react-dom 19.3.0.",
+    "F3 Every trigger later than the AbortController read changes behavior. In `new Request(url, { signal: c.signal })` the Request identifier is evaluated before the arguments. If the signal read or handoff fires the trigger, that first Request is still Node's class with undici's ordering: its abort runs synchronously during the source's abort, before the source's later listeners. The 'handed to a Request' trigger is the same case: undici registers its abort listener inside Node's Request constructor, after the instance exists. Code that reads Request after AbortController but before any signal (module-scope captures) also changes class. Today it gets the window's Request.",
+    "F4 What would unblock it: undici's fix for UNDICI-4 (#6260, unreleased; Node 24.22.3 bundles undici 7.30.2). Once Node ships it, Node's own Request has browser ordering. The cold-worker AbortController trigger (environment.ts:1309-1331) and the dependent-signal subclass could then go, which gives t729's full F1 gain: tldraw-ui -0.98 s, radix-ui -1.53 s."
+  ],
+  "options_for_user": [
+    "A (no change, recommended): keep the AbortController-read trigger until Node ships undici with #6260; record t801 as blocked on UNDICI-4.",
+    "B: trigger on the first page read of a controller's signal, skipping reads from React's retainCache/releaseCache by call-site function name (a name heuristic like the existing vitest/dist filter). Keeps the t729 gain in React 19 suites. The first inline `new Request(url, { signal: c.signal })` in a file then gets Node's Request with undici's ordering. Today it gets the window's.",
+    "C: drop the cold-worker trigger: Request stays Node's until something else loads undici. Full gain; cold workers lose dependent-signal ordering. Per the real-suites rule this needs a real suite that depends on the ordering to be refused. a3a93b0, which added the trigger, names no suite."
+  ],
+  "measurements": "None: no change to measure. t729 baselines unchanged: tldraw-ui forks happy/native 24.21/17.62 s, radix-ui forks 20.98/9.18 s (1cef0d0).",
+  "upstream": "UNDICI-4 is already on the tracker; nothing new to file. No vitest-dev/vitest issues or PRs.",
+  "follow_ups": "If the user picks B or C, the fix stays in packages/vitest/src/node/environment.ts plus index.test.ts and the performance.md bullet 'Don't touch Node's lazy globals'. That bullet should also say that on Node 24.22.3 defineProperty loads undici (F1).",
+  "handoff": "Scratch: monitor-native-dom cloned at 0540be6, with radix-ui and tldraw set up under /tmp/native-dom-realworld; Node 24.22.3 installed at /opt/devtools/node-24.22.3. No wip branch pushed."
+}
