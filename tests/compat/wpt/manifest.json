@@ -1741,20 +1741,27 @@
       "reason": "4 of 4 subtests fail: test environments put the named properties object in the global's prototype chain, but the global is not a Window, so it is not between Window.prototype and EventTarget.prototype. First: assert_equals: expected (object) Element node <span id=\"named1\"></span> but got (undefined) undefined"
     },
     {
+      "file": "html/interaction/focus/focus-management/focus-event-view.html",
+      "subtest": "blur event fired at an element has the element's node document's Window as view",
+      "reason": "The blur event that blur() fires has view null; Chromium sets view to the element's window. Chromium passes."
+    },
+    {
+      "file": "html/interaction/focus/focus-management/focus-event-view.html",
+      "subtest": "focus event fired at an element has the element's node document's Window as view",
+      "reason": "The focus event that focus() fires has view null; Chromium sets view to the element's window. Chromium passes."
+    },
+    {
       "file": "html/interaction/focus/focus-selection.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: Selection range should have offset just before element after focusing input type = text expected 5 but got 0"
-    },
-    {
-      "file": "html/interaction/focus/focusgroup/tentative/ax-role-inference-top-layer.html",
-      "reason": "2 of 2 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: get_computed_role is a testdriver.js function which cannot be run in this context.\""
-    },
-    {
-      "file": "html/interaction/focus/focusgroup/tentative/focusgroupstart-scope-owners.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
+      "reason": "1 of 2 subtests fail: focusing a contenteditable element leaves the selection where it was; Chromium collapses it to the start of the element's first text node. Chromium passes."
     },
     {
       "file": "html/interaction/focus/focusgroup/tentative/idl-reflection.html",
       "reason": "20 of 21 subtests fail; first: assert_true: focusGroup should be a DOMTokenList instance expected true got false"
+    },
+    {
+      "file": "html/interaction/focus/focusgroup/tentative/opt-out-barriers/complex-nested-opt-out.html",
+      "subtest": "Outer focusgroup membership excludes opted-out and nested scope items",
+      "reason": "window.root is a Node alias that native-dom's Window defines (undefined), so it hides the named element <div id=root>; Chromium resolves root to the element. Chromium passes."
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-basic.tentative.html",
@@ -1762,7 +1769,7 @@
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
-      "reason": "7 of 13 subtests fail; first: assert_equals: focusreset is fired, as focus wasn't explicitly updated expected 1 but got 0"
+      "reason": "4 of 13 subtests fail: focusreset never fires. Chromium fails these too."
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-moveBefore.tentative.html",
@@ -1778,11 +1785,16 @@
     },
     {
       "file": "html/interaction/focus/processing-model/legend-focusable.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "Harness error: the legend's inline onfocus handler cannot see the page's top-level `const t`, because content-attribute handlers resolve every name on the window first. Chromium passes."
     },
     {
       "file": "html/interaction/focus/processing-model/preventScroll-textarea.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes."
+    },
+    {
+      "file": "html/interaction/focus/sequential-focus-navigation-and-the-tabindex-attribute/tabindex-getter-frame.html",
+      "subtest": "disconnected frame element .tabIndex should return 0 by default",
+      "reason": "A <frame> element's tabIndex defaults to -1; Chromium returns 0, as for iframe. Chromium passes."
     },
     {
       "file": "html/interaction/focus/setSequentialFocusStartingPoint.tentative.html",
@@ -1790,15 +1802,15 @@
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-area.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "autofocus is not implemented: the <area autofocus> is never focused and activeElement stays <body>. Chromium passes."
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-not-processed-when-top-document-has-focused-element.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "Times out: the runner fires load before the test's promise_test starts listening for it. Chromium passes."
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/autofocus-on-stable-document.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so the inserted <input autofocus> is never focused. Chromium passes."
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/first-reconnected.html",
@@ -1830,7 +1842,7 @@
     },
     {
       "file": "html/interaction/focus/the-autofocus-attribute/spin-by-blocking-style-sheet.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "Times out because the runner fires load before the promise_test listens for it. Past that it still fails: autofocus is not implemented, so activeElement.id is ''. Chromium passes."
     },
     {
       "file": "html/semantics/document-metadata/interactions-of-styling-and-scripting/conditionally-block-rendering-on-link-media-attr.html",
