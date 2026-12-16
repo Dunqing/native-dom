@@ -630,8 +630,8 @@ const isTextControl = (target: Element) =>
 const controlSelection = (target: Element): [number, number] | null =>
   isTextControl(target) ? [(target as any).selectionStart, (target as any).selectionEnd] : null;
 
-// Whether a press leaves the selection alone instead of moving the caret, as Chromium 158
-// does (docs/design/editing.md). Outside a text control, a right press keeps the page's
+// Whether a press keeps the selection instead of moving the caret, as Chromium 158 does
+// (docs/design/editing.md). Outside a text control, a right press keeps the page's
 // selection. In one, a left or right press or a tap keeps a non-collapsed selection that the
 // focus handlers of a press into an unfocused control set (onfocus="this.select()"), and a right
 // press keeps one it lands in. native-dom's press lands at the end of the value, so that is
@@ -650,7 +650,9 @@ function keepsPressSelection(
   return button === 2 && selection[1] === (target as any).value.length;
 }
 
-function placeCaret(target: Element, pressCount: number) {
+// With `keep` (keepsPressSelection), a text control keeps its selection, but the page's
+// selection still moves into it, as Chromium 158's does.
+function placeCaret(target: Element, pressCount: number, keep: boolean) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
   const clickCount = Math.max(pressCount, 1);
   const el = target as any;
@@ -661,7 +663,7 @@ function placeCaret(target: Element, pressCount: number) {
     const end = value.length;
     const start = clickCount % 3 === 0 ? 0 : clickCount % 3 === 2 ? wordStart(value, end) : end;
     try {
-      el.setSelectionRange(start, end);
+      if (!keep) el.setSelectionRange(start, end);
     } catch {
       // Input types without a selection (checkbox, number, email...) keep the page's.
       return;
@@ -674,7 +676,7 @@ function placeCaret(target: Element, pressCount: number) {
     }
     return;
   }
-  if (!selection || ancestors(target).some(keepsSelection)) return;
+  if (keep || !selection || ancestors(target).some(keepsSelection)) return;
   if (target.ownerDocument.defaultView?.getComputedStyle(target).userSelect === "none") return;
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
@@ -723,9 +725,8 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
     if (point.frame) focusForPress(point.frame);
     const selectionSet = focusForPress(mouseTarget);
     // Only repeated left presses select a word or everything in Chromium 158.
-    if (!keepsPressSelection(mouseTarget, button, wasFocused, selectionSet)) {
-      placeCaret(mouseTarget, button === 0 ? clickCount : 1);
-    }
+    const keep = keepsPressSelection(mouseTarget, button, wasFocused, selectionSet);
+    placeCaret(mouseTarget, button === 0 ? clickCount : 1, keep);
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {
@@ -827,7 +828,7 @@ export function tap(
     if (allowed) {
       const wasFocused = target.ownerDocument.activeElement === target;
       const selectionSet = focusForPress(target);
-      if (!keepsPressSelection(target, 0, wasFocused, selectionSet)) placeCaret(target, 1);
+      placeCaret(target, 1, keepsPressSelection(target, 0, wasFocused, selectionSet));
     }
     buttonsDown &= ~1;
     fire(target, "mouseup", init(point, extra), false);

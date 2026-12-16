@@ -213,7 +213,8 @@ test("right and middle presses focus", async () => {
   ]);
   // A selection the control's focus handlers set during a left or right press stays,
   // wherever the press lands, as in Chromium 158, also when it was already selected (the left
-  // press after the right one); a collapsed one doesn't.
+  // press after the right one); a collapsed one doesn't. Either way the page's selection
+  // moves to the control: Chromium's getSelection() is then collapsed before it.
   const selected: unknown[] = [];
   for (const id of ["i", "t"]) {
     const control = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
@@ -225,20 +226,31 @@ test("right and middle presses focus", async () => {
     ] as const) {
       control.onfocus = () => control.setSelectionRange(start, end);
       document.getElementById("b")!.focus();
+      getSelection()!.selectAllChildren(document.getElementById("b")!);
       await page.elementLocator(control).click({ button });
+      const { anchorNode, anchorOffset } = getSelection()!;
       selected.push([id, button, control.selectionStart, control.selectionEnd]);
+      selected.push([name(anchorNode), anchorOffset]);
     }
     control.onfocus = null;
   }
   expect(selected).toEqual([
     ["i", "right", 0, 11],
+    ["body", 1],
     ["i", "left", 0, 11],
+    ["body", 1],
     ["i", "right", 0, 5],
+    ["body", 1],
     ["i", "right", 11, 11],
+    ["body", 1],
     ["t", "right", 0, 11],
+    ["body", 3],
     ["t", "left", 0, 11],
+    ["body", 3],
     ["t", "right", 0, 5],
-    ["t", "right", 11, 11]
+    ["body", 3],
+    ["t", "right", 11, 11],
+    ["body", 3]
   ]);
   // Double right and middle presses leave the caret there too: only left ones select a word.
   const field = document.getElementById("i") as HTMLInputElement;

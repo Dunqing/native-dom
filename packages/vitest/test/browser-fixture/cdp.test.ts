@@ -133,13 +133,19 @@ test("a tap keeps the selection the control's focus handlers set", async () => {
     input.onfocus = select ? () => input.select() : null;
     input.setSelectionRange(0, 11);
     document.getElementById("b")!.focus();
+    getSelection()!.selectAllChildren(document.getElementById("b")!);
     await touch("touchStart", [{ x: 150, y: 60 }]);
     await touch("touchEnd", []);
+    const { anchorNode, anchorOffset } = getSelection()!;
     results.push([document.activeElement!.id, input.selectionStart, input.selectionEnd]);
+    // The page's selection moves to the input, also when the input keeps its own.
+    results.push([anchorNode!.nodeName, anchorOffset]);
   }
   expect(results).toEqual([
     ["i", 0, 11],
-    ["i", 11, 11]
+    ["BODY", 2],
+    ["i", 11, 11],
+    ["BODY", 2]
   ]);
 });
 
