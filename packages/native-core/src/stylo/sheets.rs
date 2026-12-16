@@ -997,7 +997,7 @@ impl CssomSheet {
             .as_ref()
             .is_none_or(|supports| supports.enabled);
         Some(ImportInfo {
-            href: rule.url.as_str().to_owned(),
+            href: import_href(&rule.url),
             media,
             layer,
             supports,
@@ -1660,6 +1660,21 @@ mod tests {
     }
 
     #[test]
+    fn an_import_rule_reports_its_url_as_written() {
+        // Relative URLs don't resolve against about:blank; the runtime resolves them.
+        let sheet = CssomSheet::new(
+            r##"@import url("dir/b.css?x"); @import "../c\2e css"; @import "data:text/css,p{}";
+            @import "#x"; @import "HTTP://Host/a b.css";"##,
+        );
+        let href = |index: u32| sheet.import_info(&[index]).unwrap().href;
+        assert_eq!(href(0), "dir/b.css?x");
+        assert_eq!(href(1), "../c.css");
+        assert_eq!(href(2), "data:text/css,p{}");
+        assert_eq!(href(3), "#x");
+        assert_eq!(href(4), "HTTP://Host/a b.css");
+    }
+
+    #[test]
     fn reading_a_rule_block_keeps_the_contents_shared() {
         use super::super::declarations::Declarations;
         let css = long_css("read");
@@ -2151,4 +2166,18 @@ mod tests {
             0
         );
     }
+}
+
+/// The URL an @import rule names, as written, as Chromium's `CSSImportRule.href` gives it.
+/// Sheets parse against about:blank (`url_data`), where `CssUrl::as_str` is empty for a relative
+/// URL and `about:blank#x` for a fragment; the runtime resolves the written URL against the
+/// importing sheet's (cssom.ts, `loadImport`). An empty href resolved to the sheet itself, so a
+/// relative @import loaded its own sheet, 16 levels deep.
+fn import_href(url: &CssUrl) -> String {
+    let css = style_traits::ToCss::to_css_string(url);
+    let mut input = cssparser::Parser::new(&css);
+    input
+        .expect_url()
+        .map(|written| written.as_ref().to_owned())
+        .unwrap_or_else(|_| url.as_str().to_owned())
 }

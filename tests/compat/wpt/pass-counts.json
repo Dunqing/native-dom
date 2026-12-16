@@ -2022,6 +2022,7 @@
       "<style>: title reflects the style element's title attribute",
       "<style>: type is 'text/css'",
       "@import: imported sheet disabled is false initially",
+      "@import: imported sheet href is the resolved URL",
       "@import: imported sheet media is empty when @import has no media query",
       "@import: imported sheet ownerNode is null",
       "@import: imported sheet ownerRule is the CSSImportRule",
@@ -2029,6 +2030,7 @@
       "@import: imported sheet title is null",
       "@import: imported sheet type is 'text/css'",
       "Programmatically setting title on a <style> element is reflected in sheet.title",
+      "Removing a <style> element nulls ownerNode, parentStyleSheet, and ownerRule",
       "StyleSheet and CSSStyleSheet properties"
     ],
     "fail": [
@@ -2044,9 +2046,7 @@
       "<link>: title reflects the link element's title attribute",
       "<link>: type is 'text/css'",
       "@import: imported sheet cssRules is a CSSRuleList with rules",
-      "@import: imported sheet href is the resolved URL",
-      "Removing a <link> element nulls ownerNode, parentStyleSheet, and ownerRule",
-      "Removing a <style> element nulls ownerNode, parentStyleSheet, and ownerRule"
+      "Removing a <link> element nulls ownerNode, parentStyleSheet, and ownerRule"
     ]
   },
   "css/cssom/stylesheet-same-origin.sub.html": {
