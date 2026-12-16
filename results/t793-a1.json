@@ -1,0 +1,79 @@
+{
+  "task": "t793",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "f283983, 7143634, 66114fb (main 767e200..66114fb)",
+    "wip": "wip/perf-2-t793 66114fb (same as main; can be deleted)"
+  },
+  "reviewed": {
+    "t766": "d55fd21 (ec8036b..d55fd21)",
+    "t767": "0a374ab, b69af13 (5d8f8c9..b69af13)"
+  },
+  "gate_on_main": "Full AGENTS.md gate + clippy -D warnings + native-core typecheck:dts + release:packages:pack passed on main b69af13 (both fixes). CI on b69af13 all green: Workspace Node 22/24/26, Build, Benchmarks, Measurement screen, Native core release/package, WPT merge. d55fd21's own CI was cancelled by the next push; b69af13 contains it.",
+  "repro": {
+    "t766": "Regression tests 'applies a sheet that mentions an animation in a document never styled' and 'loads blob: sheets asynchronously' fail with ec8036b's runtime sources and pass on main. Blob behavior also checked in Chromium 158.0.8127.88.",
+    "t767": "Pre-fix 5d8f8c9: cdp-send.ts has no Emulation case (NeedsBrowserError default), no vibrate in runtime/src. Chromium 158.0.8127.88 rechecked: touch on -> pointer coarse, hover none, maxTouchPoints = param; off -> pointer none; print media; vibrate([]) true, length 1, 'Failed to execute 'vibrate' on 'Navigator': 1 argument required, but only 0 present.' All match the landed behavior (cdp.test.ts browser fixture passes in the gate)."
+  },
+  "findings": {
+    "t766": [
+      {
+        "severity": "must-fix",
+        "status": "fixed in 7143634",
+        "finding": "A blob: link removed while its read is pending and inserted again never gets a sheet or an event: finish() returned on !isConnected but kept #sheetSource, so _processStylesheet saw the same source on reinsertion and started nothing. Chromium 158: load once after reinsertion, sheet applied. Also found by /code-review medium. Fix: finish() on a disconnected link clears #blobLoad, #sheetSource and #sheetCheckedIn; regression test 'loads a blob: sheet whose read finished while the link was out of the document' (fails before)."
+      },
+      {
+        "severity": "should-fix",
+        "status": "fixed in 66114fb (data: only)",
+        "finding": "t766 follow-up, quoted: \"Pre-existing: a data: link with a non-CSS type (e.g. `data:,...`) fires error with no sheet in no-quirks mode; Chromium 158 fires load with an empty sheet (resource-loading.test.ts 'fires error without a sheet...' asserts native-dom's behavior; resources.md says 'refused').\" Rechecked in Chromium 158 (data:,... and data:text/plain,...: load, 0 rules). readLinkedStylesheet returns an empty sheet; test and resources.md updated. A file: link without .css is still refused: the Chromium check of file: links was inconclusive (page closed before link events), so not changed."
+      },
+      {
+        "severity": "should-fix",
+        "status": "open (pre-existing, documented)",
+        "finding": "Quoted: \"Pre-existing, documented as a known gap: an href/rel/type change on a connected link is processed only at the next sheet/style read, so its load/error waits for one; Chromium starts the load at the change. Fixing it adds href/type/title to runAttributeChangeSteps' change-step set (hot path for <a href>/<input type> writes); not done.\""
+      },
+      {
+        "severity": "should-fix",
+        "status": "open (documented)",
+        "finding": "Quoted: \"@import of a blob: URL leaves its sheet empty (imports load synchronously); Chromium 158 loads it asynchronously. Documented.\""
+      },
+      {
+        "severity": "nit",
+        "status": "open",
+        "finding": "Quoted: \"A revoked blob: link: Chromium keeps a sheet object (cssRules throws SecurityError); native-dom leaves link.sheet null, as on its other errors.\""
+      },
+      {
+        "severity": "nit",
+        "status": "open",
+        "finding": "Quoted: \"An @import'ed sheet's text isn't passed to _noteAnimationText (only the link/style text is); not observed to matter.\""
+      }
+    ],
+    "t767": [
+      {
+        "severity": "must-fix",
+        "status": "fixed in f283983",
+        "finding": "/code-review medium: resetWindow cleared the emulation with setDeviceEmulation(window, null) without re-evaluating observed MediaQueryLists, so in a reused realm the next file's lists kept the emulated matches and fired no change (the viewport reset next to it fires resize, which does). Fix: reset through window[EMULATE_DEVICE_SYMBOL](null); regression test in window/media-queries.test.ts (fails before)."
+      },
+      {
+        "severity": "should-fix",
+        "status": "open",
+        "finding": "/code-review medium, verified: emulation applies to the top window only. With print + dark + touch(2) emulated, an srcdoc iframe's matchMedia('print'), '(prefers-color-scheme: dark)', '(pointer: coarse)' and navigator.maxTouchPoints read [false, false, false, 0] on native-dom; Chromium 158 reads [true, true, true, 2] (Emulation applies to the frame tree). Fix: read the top-level window's emulation in mediaDeviceOf and the maxTouchPoints closure; mediaDeviceOf runs every style flush (performance.md rules apply), and a per-frame difference also flips the per-thread styloMediaSettings between top window and iframe flushes. Not trivial, so not landed."
+      },
+      {
+        "severity": "nit",
+        "status": "open",
+        "finding": "rendering.ts emulatedMediaDevice: the comment 'Kept out of mediaDeviceOf, which runs on every style flush, so windows without emulation read one more field and no more.' states the mechanism but no measurement (brief_rules: reason and measurement). Add the measurement it rests on (e.g. b69af13's measurement screen counters)."
+      }
+    ]
+  },
+  "verification_required_by_briefs": {
+    "t766": "Complete: WPT run 49840273023 on 27b6420 (css/cssom, html/semantics/document-metadata; 0 unexpected), seven browser projects threads+realm (0 failed), ckeditor5 repros 6/6 on native-dom and Chromium 158. Deslop of resources.md lines: no filler found.",
+    "t767": "Complete: WPT runs 49837056063 and 49839949716 (css/cssom, css/selectors; css/mediaqueries, html/webappapis not in the manifest), seven browser projects threads+realm (0 failed), Trilium 4 specs 28->46 pass of 85, CI Node 22/24/26 green on b69af13, measurement screen green. Deslop of docs lines (vitest-integration.md, stylo-servo-gaps.md, browser-profiles.md, compatibility.md, migration.md, README): no filler found; docs compare only with Chromium as the reference."
+  },
+  "own_verification": "Full AGENTS.md gate + pnpm -w release:packages:pack + pnpm -w compat:happy-dom:upstream passed on 5de7d34 (main b69af13 + the 3 fixes). WPT css/cssom,html/semantics/document-metadata: https://github.com/Dunqing/native-dom/actions/runs/49855801643 success on 7b05c04 (runtime identical to landed 66114fb). Rebase onto main 767e200 brought 5 commits touching none of the changed files: lighter recheck (cargo fmt, check, typecheck, runtime build + 1361 runtime tests) passed on 35c12b3; 767e200 itself is docs-only. Monitor browser projects not rerun: the fixes change blob: reinsertion, non-CSS data: links and the realm reset after cdp() emulation; t766/t767 ran them on the base behavior. No timing (no speed-up claimed).",
+  "gotchas": [
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json with a new timestamp and a timing value in a known failure (336.7 -> 250.77); restore it before rebasing.",
+    "Runtime unit tests run with `pnpm exec vp test run <file>` in packages/runtime; plain `vitest run` fails with 'Cannot read properties of undefined (reading 'config')'."
+  ],
+  "upstream": "None."
+}
