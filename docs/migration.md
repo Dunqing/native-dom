@@ -179,6 +179,10 @@ Text edits behave as in Chromium 158 ([Editing](design/editing.md)). A `Keyboard
 
 `setTimeout()` and `setInterval()` return Node `Timeout` objects, as under Vitest's jsdom and happy-dom environments, not Chromium's integer ids, also when called without `window.`. A test that checks `typeof id === "number"` or keys a map by the id fails. Use `Number(id)` for the integer id. There is no option for integer ids, because Node code that calls `.unref()` on timer handles (database clients, `ws`, `node-fetch`) would throw. Browser mode returns integer ids. Reasons: [Compatibility](compatibility.md).
 
+### Images with data: and blob: sources load
+
+A `data:` or `blob:` `<img>` fires `load` or `error` itself ([Image loading](design/image-loading.md)), as in Chromium. A test that fires `load` or `error` by hand, or that assumes such an image never loads, can race the real event. Don't fire them by hand for `data:` and `blob:` sources, or await the real event.
+
 ### DOMRect in mocks
 
 `DOMRect`'s members are prototype getters, so `{ ...rect, left: 10 }` drops them, as in Chromium. Build a mock with `new DOMRect(x, y, width, height)` or list every field.
@@ -204,6 +208,10 @@ Replace calls to `window.happyDOM.*` with `window.resizeTo()` or `page.viewport(
 - Snapshots differ in [CSS serialization](#chromium-css-serialization-in-snapshots) and [attribute escaping](#attribute-escaping-in-snapshots).
 - A `new Window()` without a doctype is in quirks mode: class and ID selectors ignore case and `style` accepts `width: 100`. Add `<!doctype html>`. The Vitest and Jest environments start with one.
 - Resize observations are gathered at the rendering step, so an observer re-attached from a frame callback reports a frame later. Wait for the value to settle instead of counting updates.
+
+### Images load
+
+`data:` and `blob:` images fire `load` or `error` themselves ([images with data: and blob: sources load](#images-with-data-and-blob-sources-load)).
 
 ### Linked style sheets
 
@@ -451,6 +459,8 @@ Exact HTML comparisons can fail on attribute order alone. In a Lexical editor ro
 
 - Expect: `@ariakit/test` takes native-dom for a browser ([no window.happyDOM](#no-windowhappydom)), so with layout off its queries find elements hidden or unfocusable, and its 150 ms wait per interaction about doubles wall time. Also Chromium's [validation messages](#validation-messages), a defined [`window.event`](#windowevent), and scroll-lock gutters of 0.
 - Do: try [layout on](#layout-is-off-by-default). Whether it fixes those tests is not measured, and it adds three untriaged failures.
+- Expect: `selectionDirection` reads `"forward"` for a selection without a direction, as Chromium 158 on Linux and Windows ([Editing](design/editing.md)). `@ariakit/test`'s `press()` lets the first Shift+Arrow choose the direction only when it reads `"none"`, as on macOS and in happy-dom, so tests written for macOS values fail.
+- Do: expect Chromium's values off macOS, or mark those tests macOS-specific.
 
 ### MUI
 
