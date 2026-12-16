@@ -109,8 +109,8 @@ export const collectBackoffLimit = 3;
  * A collection report that lowers the used heap by this much ran a full GC.
  *
  * Reason: starting a marking lowers the used heap too, by up to 984 bytes (155 of 200 starts
- * on Node 22.23.5, 128 of 200 on 26.15.0), while 1,200 full GCs through the report freed
- * 475 KB or more each (Node 22.23.5, 24.22.3 and 26.15.0, Linux x64, t732).
+ * on Node 22.23.5, 21 of 200 on 24.22.3, 128 of 200 on 26.15.0), while 1,200 full GCs through
+ * the report freed 475 KB or more each (Node 22.23.5, 24.22.3 and 26.15.0, Linux x64, t732).
  */
 export const collectFreedBytes = 64 * 1024;
 /** The early marking: once the used heap is this times the live heap ... */
@@ -336,10 +336,11 @@ export class RealmGc {
       this.committedHigh = after.total_heap_size;
       this.fruitless = freed ? 0 : Math.min(this.fruitless + 1, collectBackoffLimit);
     } else {
-      // Only a marking started. Counting it as fruitless widened the margin on a guess, so it
-      // counts as neither, and the pool release waits for the marking's major GC, as V8
-      // ignores memory pressure while it marks. Not timed: under 256 MB of external memory
-      // nothing changes.
+      // No full GC showed in the report: a marking started, or a full GC found every realm live
+      // and freed under collectFreedBytes. Counting it as fruitless widened the margin on a
+      // guess, so it counts as neither, and the pool release waits for the marking's major GC,
+      // as V8 ignores memory pressure while it marks. Not timed: under 256 MB of external
+      // memory nothing changes.
       this.markRequested = true;
       // A committed heap that shrank without a used-heap drop doesn't count as a full GC: the
       // sweep a marking start finishes may release empty pages (0 of the 600 starts measured
