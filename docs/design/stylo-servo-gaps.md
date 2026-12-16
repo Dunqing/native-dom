@@ -92,12 +92,13 @@ Limits:
 
 Stylo's Servo build puts many properties Chromium ships behind Servo prefs, off by default. `init_prefs` (`stylo/mod.rs`) turns on the ones Stylo parses, computes and serializes as Chromium does:
 
-`zoom`, `text-emphasis` and its longhands, `counter-reset`, `counter-increment`, `counter-set`, `writing-mode`, `text-orientation`, `text-overflow`, `hyphens`, `hyphenate-character`, `hyphenate-limit-chars`, `-webkit-text-fill-color`, `text-underline-position`, `text-combine-upright`, `text-autospace`, `text-box` and its longhands, `text-decoration-inset`, `initial-letter`, `scrollbar-color`, `scrollbar-width`, `font-synthesis` and its longhands, `font-size-adjust`, `font-variant-emoji`, the `font-variant-caps` values past `small-caps`, `forced-color-adjust`, `math-depth`, `math-style`, `appearance` (with `-webkit-appearance`), `view-transition-name`, `view-transition-class`, `animation-timeline`, `animation-range-start`, `animation-range-end`, `offset-path`, the `corner-*-shape` properties, `flex-line-count`, and the legacy `word-break: break-word`.
+`zoom`, `text-emphasis` and its longhands, `counter-reset`, `counter-increment`, `counter-set`, `writing-mode`, `text-orientation`, `text-overflow`, `hyphens`, `hyphenate-character`, `hyphenate-limit-chars`, `-webkit-text-fill-color`, `text-underline-position`, `text-combine-upright`, `text-autospace`, `text-box` and its longhands, `text-decoration-inset`, `initial-letter`, `scrollbar-color`, `scrollbar-width`, `font-synthesis` and its longhands, `font-size-adjust`, `font-variant-emoji`, the `font-variant-caps` values past `small-caps`, `forced-color-adjust`, `math-depth`, `math-style`, `appearance` (with `-webkit-appearance`), `view-transition-name`, `view-transition-class`, `animation-timeline`, `animation-range-start`, `animation-range-end`, `offset-path`, the `corner-*-shape` properties, `flex-line-count`, alternative text for `content` (`content: "\ea50" / ""`, which keeps a glyph out of the accessible name), and the legacy `word-break: break-word`.
 
 Differences from Chromium that come with them:
 
 - `font-synthesis` sets four longhands where Chromium sets three, since `font-synthesis-position` parses too.
 - `appearance: base-select` does not parse.
+- After the `/`, `content` takes strings and `attr()`. Chromium also takes `counter()` and `counters()`, so `content: "x" / counter(c)` is invalid in native-dom. A `/` with nothing after it is invalid in both, through a local patch (`values/specified/counters.rs`): Stylo accepted `"x" /`.
 - `zoom` has no layout effect without layout; getComputedStyle unzooms lengths as Chromium does, and `Element.currentCSSZoom` is 1 without layout (`layout-precision.md`).
 
 Prefs left off:

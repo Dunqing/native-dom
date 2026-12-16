@@ -854,6 +854,30 @@ it("computes pseudo-element styles for getComputedStyle's pseudoElt", () => {
   expect(window.getComputedStyle(div, "::unknown")).toHaveLength(0);
 });
 
+it("parses and computes content's alternative text as Chromium does", () => {
+  // Expected values measured in Chromium 158.
+  const window = new Window();
+  const { document } = window;
+  const style = document.createElement("style");
+  style.textContent =
+    '#a::after { content: "x" / "" } #b::before { content: "\\ea50" / "Arrow" }' +
+    ' @supports (content: "x" / "") { #c::after { content: "y" / "" } }';
+  document.head.append(style);
+  document.body.innerHTML = "<p id=a></p><p id=b></p><p id=c></p>";
+  const content = (id: string, pseudo: string) =>
+    window.getComputedStyle(document.getElementById(id)!, pseudo).content;
+
+  expect(content("a", "::after")).toBe('"x" / ""');
+  expect(content("b", "::before")).toBe('"\uea50" / "Arrow"');
+  expect(content("c", "::after")).toBe('"y" / ""');
+  expect(window.CSS.supports('content: "x" / ""')).toBe(true);
+  // Alternative text needs an item after the slash.
+  expect(window.CSS.supports('content: "x" /')).toBe(false);
+  const element = document.createElement("div");
+  element.style.content = '"x"/"y"';
+  expect(element.style.content).toBe('"x" / "y"');
+});
+
 it("parses getComputedStyle's pseudoElt as Chromium does", () => {
   const window = new Window();
   const { document } = window;

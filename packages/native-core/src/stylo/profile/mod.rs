@@ -58,6 +58,9 @@ pub(in crate::stylo) fn init_prefs() {
         stylo_static_prefs::set_pref!("layout.css.writing-mode.text-orientation.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-overflow.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.hyphens.enabled", true);
+        // `content: "x" / "alt"`. Chromium parses it; libraries use an empty alternative
+        // to keep an icon glyph out of the accessible name (t751: Trilium's heading arrows).
+        stylo_static_prefs::set_pref!("layout.css.content.alt-text.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-underline-position.enabled", true);
         stylo_static_prefs::set_pref!("layout.css.text-combine-upright.enabled", true);
