@@ -1,5 +1,14 @@
 # Getting started
 
+To try native-dom, switch the environment of one test file or project. What you get:
+
+- Shorter runs. On 12 real-world suites each, happy-dom took a median 1.25× and jsdom 1.59× as long as native-dom ([benchmarks](benchmarks.md#node-mode-real-world-suites), native-dom `a3a93b0`). <!-- refresh: benchmarks.md, monitor run 49435621420 -->
+- Computed styles from Stylo, and [layout](#layout) for geometry and hit testing when you turn it on.
+- CSS transitions and animations that follow Vitest and Jest fake timers.
+- [Browser-mode tests](#vitest-browser-mode) in Node, without downloading a browser.
+
+[Why native-dom](why-native-dom.md) has the details and where it loses. The [migration guide](migration.md) lists the differences you may meet.
+
 ## Requirements
 
 - Vitest 5 or Jest 30. native-dom doesn't support Vitest 4 or earlier, so upgrade an older Vitest first.

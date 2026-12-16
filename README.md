@@ -1,12 +1,21 @@
 # native-dom
 
-native-dom is a DOM for Vitest and Jest. It can stand in for jsdom or happy-dom, with [some differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node without launching a browser.
-
-Computed styles, focus and input follow Chromium. Vitest and Jest fake timers drive CSS transitions and animations.
+native-dom is a DOM for Vitest and Jest. A Rust binding holds the tree, matches selectors, computes styles and lays out boxes. It replaces jsdom or happy-dom, with [some differences to check when you switch](docs/migration.md), and runs [Vitest browser-mode tests](#vitest-browser-mode) in Node without launching a browser.
 
 Requires Vitest 5 or Jest 30 and Node `^22.12.0 || ^24.0.0 || >=26.0.0`. Prebuilt bindings cover macOS, Windows and Linux (glibc and musl) on x64 and arm64.
 
 [Why native-dom](docs/why-native-dom.md) · [Compare Vitest setups](docs/why-native-dom.md#how-the-vitest-setups-compare) · [Quick start](#quick-start) · [Results](#results) · [Limitations](#what-isnt-supported) · [Documentation](#documentation)
+
+## Results
+
+- **Faster test runs.** On 12 real-world suites each, happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long, with the same worker settings (daily run on 2026-12-15, native-dom `a3a93b0`, Node 26). <!-- refresh: benchmarks.md, monitor run 49435621420 -->
+- **Less time in the DOM.** Environment setup plus DOM work cost 1.67-5.34× as much in happy-dom and 1.99-12.17× in jsdom (full run at `eba6ce61c`). Setting up a test file takes about 75 ms, against about 316 ms for happy-dom and 898 ms for jsdom (`38230ac`). <!-- refresh: benchmarks.md, monitor run 49318076056 -->
+- **Less memory on a large suite.** Supabase Studio's 3,107 tests took 399 s and peaked at 1,456 MB, against 651 s and 2,033 MB on jsdom (`0f0b83f`).
+- **Browser-mode tests in Node.** On four projects' browser tests, `realmPool()` finished sooner than Chromium on all four. It used less memory than Chromium on two and more on the other two. Isolated threads used less memory than Chromium on all four but were slower on three. See the [table](docs/benchmarks.md#browser-mode-vs-chromium). <!-- refresh: benchmarks.md, monitor runs 49318076056 and 49333323119 -->
+- **Closer to Chromium.** native-dom passes 87.7% of 126,684 web-platform subtests, and every failure is classified (`2ea2d75`). In the last comparison of the three DOMs it passed 88.3%, against 79.9% for jsdom and 11.0% for happy-dom. [Stylo](docs/compatibility.md#css) computes styles, so `getComputedStyle()` returns `84px` for `calc(100px - 1rem)`. <!-- refresh: compatibility.md, WPT on main -->
+- **Layout when you ask for it.** Set [`layout: true`](docs/getting-started.md#layout) for box sizes, hit testing and scrolling. Vitest and Jest fake timers drive CSS transitions and animations.
+
+happy-dom finished Ariakit, Lexical and Svelte sooner or in about the same time. Worker reuse with `realmPool()` cut wall time in all 10 Vitest suites with valid runs on both pools and raised peak memory in 9. The [benchmark dashboard](https://monitor-native-dom.void.app/) shows every daily run of [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom) against happy-dom, jsdom and Chromium. <!-- refresh: benchmarks.md, monitor run 49435621420 -->
 
 ## Install
 
@@ -98,16 +107,6 @@ The plugin runs tests in Node with layout on. You can skip `playwright install`.
 In plain Vitest and Jest tests, boxes have zero dimensions by default, as in jsdom. Set [`layout: true`](docs/getting-started.md#layout) for geometry, hit testing and scrolling.
 
 Both Vitest plugins default to [`realmPool()`](docs/getting-started.md#realm-mode). Each DOM test file gets a fresh JavaScript context, but files in one worker share process state. Set `pool: "forks"` for Vitest's usual isolation.
-
-## Results
-
-In the [daily benchmark run](docs/benchmarks.md#node-mode-real-world-suites) on 2026-12-15 (Node 26, native-dom `a3a93b0`), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long with the same worker settings, across 12 valid comparisons each.
-
-The [benchmark dashboard](https://monitor-native-dom.void.app/) shows every run of [monitor-native-dom](https://github.com/Dunqing/monitor-native-dom), which times native-dom's `main` against happy-dom, jsdom and Chromium every day.
-
-In the same run, switching native-dom to `realmPool()` reduced median wall time in all 10 Vitest suites with valid runs on both pools and raised peak memory in 9.
-
-[Preact's browser tests](docs/benchmarks.md#browser-mode-vs-chromium) show the trade-off. At `198161fc4`, the same 1,486 tests took 9.84 s in Chromium, 14.08 s on native-dom with isolated threads and 7.78 s with managed forks. Peak memory was 1,067 MB, 658 MB and 1,198 MB respectively.
 
 ## What isn't supported
 

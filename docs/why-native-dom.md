@@ -1,6 +1,20 @@
 # Why native-dom
 
-With native-dom you can test where a click lands or how far a transition has progressed without starting a browser. [Try it on one Vitest file](getting-started.md#vitest).
+native-dom runs DOM tests faster than happy-dom and jsdom, closer to Chromium, and can run Vitest browser-mode tests in Node. [Try it on one Vitest file](getting-started.md#vitest).
+
+## What it does better
+
+- **Speed.** In the [daily run on 2026-12-15](benchmarks.md#node-mode-real-world-suites) (native-dom `a3a93b0`, Node 26.13.1), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long, across 12 real-world suites each, on each project's own worker settings. <!-- refresh: benchmarks.md, monitor run 49435621420 -->
+- **DOM cost.** Environment setup plus DOM work cost 1.67-5.34× as much in happy-dom and 1.99-12.17× in jsdom ([full run at `eba6ce61c`](benchmarks.md#where-the-time-goes)). Per-file setup takes about 75 ms, against about 316 ms and 898 ms (`38230ac`). <!-- refresh: benchmarks.md, monitor run 49318076056 -->
+- **Memory.** Supabase Studio's [3,107 tests](benchmarks.md#supabase-studio) peaked at 1,456 MB against jsdom's 2,033 MB, and finished in 399 s against 651 s (`0f0b83f`).
+- **Standards.** [web-platform-tests](compatibility.md#web-platform-tests): 87.7% of 126,684 subtests pass, with every failure classified (`2ea2d75`). In the last three-DOM comparison, 88.3% against jsdom's 79.9% and happy-dom's 11.0%. happy-dom's own tests: 5,066 of 5,463 pass, and the rest follow Chromium on purpose or are known gaps (`943376a`). <!-- refresh: compatibility.md, WPT on main -->
+- **Styles and layout.** [Stylo computes styles](#computed-styles-and-hit-testing), and [Taffy lays out boxes](getting-started.md#layout) when you turn layout on, for geometry, hit testing and scrolling.
+- **Animations under fake timers.** Vitest and Jest fake timers drive [CSS transitions and animations](#animation-timing).
+- **Browser mode in Node.** [`nativeDomBrowser()`](getting-started.md#vitest-browser-mode) runs `page`, locators and `userEvent` without a browser. On [four projects](benchmarks.md#browser-mode-vs-chromium), managed forks finished sooner than Chromium on all four. <!-- refresh: benchmarks.md, monitor runs 49318076056 and 49333323119 -->
+- **Leak reports.** In realm mode, the [leak and leftover warnings](diagnostics.md#realms-that-stay-alive) name the file, and often the listener or patch, that keeps a finished file's memory alive.
+- **Runners and platforms.** Vitest 5 and Jest 30, on Node 22, 24 and 26, with prebuilt bindings for macOS, Windows and Linux (glibc and musl) on x64 and arm64.
+
+Where it loses: happy-dom finished Ariakit, Lexical and Svelte sooner or in about the same time. Worker reuse with `realmPool()` trades memory for speed ([below](#runtime-and-memory)). Some tests [stay on a real browser](#what-stays-on-a-real-browser).
 
 ## How the Vitest setups compare
 
@@ -34,13 +48,13 @@ With Vitest or Jest fake timers, you can [check opacity halfway through a fade](
 
 The runtime reuses [compiled code](design/performance.md#code-caching) and shares parsed style sheets across windows. [Selector matching](design/architecture.md#the-javascript-and-rust-split) runs in Rust, so `querySelectorAll()` can search the tree without creating a JavaScript wrapper for every node it visits.
 
-In the [Node benchmarks](benchmarks.md#node-mode-real-world-suites), happy-dom took a median 1.25× as long as native-dom and jsdom 1.59× as long with the same worker settings, across 12 valid comparisons each. These come from the daily run on 2026-12-15, on Linux with Node 26.13.1 and native-dom `a3a93b0`. The [benchmark dashboard](https://monitor-native-dom.void.app/) has current numbers for each project.
-
-If [loading modules](benchmarks.md#where-the-time-goes) takes most of the run, try reusing workers. In the same run, switching native-dom to [`realmPool()`](getting-started.md#realm-mode) reduced median wall time in all 10 Vitest suites with valid runs on both pools and increased peak memory in 9. VueUse went from 21.58 s to 7.61 s, while peak memory rose from 518 MB to 1,545 MB.
+If [loading modules](benchmarks.md#where-the-time-goes) takes most of the run, try reusing workers. In the daily run, switching native-dom to [`realmPool()`](getting-started.md#realm-mode) reduced median wall time in all 10 Vitest suites with valid runs on both pools and increased peak memory in 9. VueUse went from 21.58 s to 7.61 s, while peak memory rose from 518 MB to 1,545 MB. <!-- refresh: benchmarks.md, monitor run 49435621420 -->
 
 Both `nativeDom()` and `nativeDomBrowser()` select `realmPool()` unless you set a pool. Each DOM file gets a fresh window and JavaScript context, but files in a worker share `process.env`. Use `pool: "forks"` with `isolate: true` for a fresh process per file. [Compare both pools](agents.md#compare-vitest-worker-pools) on the same tests and check peak memory against your CI limit.
 
-On [Preact's 1,486 browser tests](benchmarks.md#browser-mode-vs-chromium), isolated threads took 14.08 s and peaked at 658 MB. Managed forks took 7.78 s and peaked at 1,198 MB. Chromium fell between them at 9.84 s and 1,067 MB. These are medians of five rounds on Linux with Node 26.13.1 and a release build at `198161fc4`. A [separate six-file comparison](benchmarks.md#managed-forks-vs-happy-dom) shows how enabling the browser API changed the result against happy-dom.
+In [browser mode](benchmarks.md#browser-mode-vs-chromium), the pool decides the trade-off. Managed forks finished sooner than Chromium on all four projects, with more peak memory on Preact and Umbraco.UI and less on Bootstrap and VueUse. Isolated threads used less memory than Chromium on all four, but were slower on three. On Preact's 1,486 tests, isolated threads took 14.08 s at 658 MB, managed forks 7.78 s at 1,198 MB, and Chromium 9.84 s at 1,067 MB (`198161fc4`). <!-- refresh: benchmarks.md, monitor run 49333323119 -->
+
+Managed forks [collect finished realms](design/realm-mode.md#effect-of-the-hints) at file boundaries. On Umbraco.UI and VueUse browser tests, that cut peak RSS 15-18% at 12 workers and 30-34% at 4 workers, for at most 3% more wall time (M4 Max, against managed forks without the collection hints).
 
 ## Migration
 
