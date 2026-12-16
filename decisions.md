@@ -1113,3 +1113,7 @@ t742 landed (afbaf17 on main, results/t742-a1.json); t751 done. t746 (review of 
 
 Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced. Recorded in board.json `scheduling_notes`; t746 and t757 moved to the front of queue_order.
 - 2026-12-16 ~12:30 UTC (r19): t751's worker (session_018ogydaTJxewzsaMCgxLo8Z) reported that the user, in its own session, answered its decisions with "go ahead" (relayed by the worker, not seen by the coordinator; the user approved the same work in the coordinator's session too). t751 is back to running (attempt 2) and implements itself: (1) client resolve conditions in nativeDomBrowser(), (2) the Stylo content alt-text pref (Vitest issue text drafted in results/t751-a2.json, not posted until the user approves the exact text), (3) Vite-served stylesheets. Scope split to remove duplication: t765 narrowed to Selection.toString and navigator.vibrate; t766 narrowed to the first-flush linked-sheet drop and blob: sheets, depends_on t751; t767 and t768 unchanged. t774 reviews t751's landings (depends_on t751). Each landing needs the gate, WPT and the seven monitor browser projects (threads and realm).
+
+## 2026-12-16 12:35 UTC: Flaky touch tap
+
+The coordinator asked: "Should I queue a fix for the flaky touch-tap test?" The user answered: "Yes". Queued t775 (fix, effort high) with review t776; t775 sits right after the ready reviews in queue_order because it is a CI-reliability fix. Source: t749 report (results/t749-a1.json).
