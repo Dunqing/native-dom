@@ -1,0 +1,22 @@
+{
+  "task": "t821",
+  "attempt": 1,
+  "status": "done",
+  "verdict": "t820 (de9e465) confirmed: no findings, no change made.",
+  "gate": "Not run: no code change. No rebase.",
+  "summary": [
+    "Setup: release alloc-counter sides from screen:side, 3467229 (the commit before t810's cause 12afe3e) vs de9e465 (main with the fix); binding md5s differ (03ee131e vs eb1c1f0f). Old harness (de9e465^'s load.ts) and new harness alternated, 3 runs x 30 rounds each, per Node version, 4-core container. Means of per-run medians below.",
+    "Node 24.24.0, old harness: browser setup 6.1 vs 7.7 ms, total 42.1 vs 45.8 ms (+8.9%); node total 43.5 vs 46.9 ms (+7.8%). The regression reproduces.",
+    "Node 24.24.0, new harness: browser setup 5.6 vs 5.8 ms, total 41.1 vs 41.2 ms (+0.3%); node total 40.3 vs 41.0 ms (+1.7%). It disappears.",
+    "Node 22.23.5: old harness browser total 38.8 vs 41.5 ms (+6.9%), node 39.8 vs 41.6 ms (+4.4%), mostly in import; new harness browser 33.4 vs 34.4 ms (+3.0%, setup 4.6 vs 4.9), node 34.7 vs 34.7 ms (0%). Node 22 numbers aren't distorted: both deltas shrink and stay under the 5% threshold.",
+    "Absolute import times drop about 4-5 ms with the new harness because modules shared with vitest/worker (chai, Vitest chunks) are already loaded, as in a real worker. The budget compares baseline and head within one run, so setup-budget.json needs no change.",
+    "vitest/worker (dist/worker.js) imports the same base chunk and module list as Vitest 5.1.2's dist/workers/threads.js, so the preload matches a real threads worker's heap.",
+    "/code-review medium on de9e465: no important findings.",
+    "Reason text (load.ts comment, CONTRIBUTING.md paragraph, commit message) is short and concrete, with mechanism, figures and source; nothing to deslop. benchmarks/setup-budget.json is unchanged by de9e465."
+  ],
+  "follow_ups": [],
+  "gotchas": [
+    "packages/bench has no local node_modules/.bin/tsx; run a copied harness with `pnpm exec tsx` from packages/bench (not `node <root>/node_modules/.bin/tsx`, which is a shell shim)."
+  ],
+  "wip_branch": null
+}
