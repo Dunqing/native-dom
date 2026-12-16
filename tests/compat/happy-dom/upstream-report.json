@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-16T12:30:36.804Z",
+  "generatedAt": "2026-12-16T15:03:48.583Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5015,
-    "expectedFail": 448,
+    "pass": 4997,
+    "expectedFail": 466,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3772,
-        "expectedFail": 248,
+        "pass": 3754,
+        "expectedFail": 266,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 210
+        "count": 228
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -480,6 +480,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 26
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 18
       },
       {
         "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
@@ -741,12 +747,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/svg-style-element/SVGStyleElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 336.7 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 357.045 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1713,17 +1713,48 @@
     {
       "path": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 37,
-        "pass": 37,
-        "expectedFail": 0,
+        "pass": 19,
+        "expectedFail": 18,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 18,
+      "failureSamples": [
+        {
+          "fullName": "HTMLBodyElement set onafterprint() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLBodyElement set onbeforeprint() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLBodyElement set onbeforeunload() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLBodyElement set onhashchange() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLBodyElement set onlanguagechange() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-br-element/HTMLBRElement.test.ts",
@@ -5968,7 +5999,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 336.7 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 357.045 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6273,6 +6304,150 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onafterprint() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onbeforeprint() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onbeforeunload() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onhashchange() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onlanguagechange() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onmessage() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onmessageerror() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onoffline() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set ononline() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpagehide() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpageshow() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onpopstate() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement get onrejectionhandled() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onrejectionhandled() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onstorage() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement get onunhandledrejection() Returns the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onunhandledrejection() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-body-element/HTMLBodyElement.test.ts",
+      "test": "HTMLBodyElement set onunload() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

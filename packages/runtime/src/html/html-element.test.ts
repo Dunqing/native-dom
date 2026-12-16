@@ -297,6 +297,28 @@ it("forwards body's and frameset's Window event handlers to the window, as Chrom
   const frameset = document.createElement("frameset") as unknown as Record<string, unknown>;
   frameset.onmessage = handler;
   expect(state.onmessage).toBe(handler);
+  // Script setting or removing the attribute on any body or frameset of the document sets the
+  // window's handler, as in Chromium 158, a detached one too.
+  const detached = document.createElement("body") as unknown as Record<string, unknown> &
+    HTMLBodyElement;
+  detached.setAttribute("onpagehide", "pagehide = 1");
+  expect([String(state.onpagehide), detached.onpagehide]).toEqual([
+    "function onpagehide(event) {\npagehide = 1\n}",
+    state.onpagehide
+  ]);
+  (detached.onpagehide as (event: Event) => void)(new window.Event("pagehide"));
+  expect(state.pagehide).toBe(1);
+  state.onpagehide = handler;
+  detached.removeAttribute("onpagehide");
+  expect(state.onpagehide).toBeNull();
+  // Chromium 158 keeps the gamepad handlers body's own, and ignores the
+  // onunhandledrejection attribute though its property forwards.
+  detached.ongamepadconnected = handler;
+  expect([state.ongamepadconnected, detached.ongamepadconnected]).toEqual([null, handler]);
+  detached.setAttribute("onunhandledrejection", "rejected()");
+  expect(state.onunhandledrejection).toBeNull();
+  detached.onunhandledrejection = handler;
+  expect(state.onunhandledrejection).toBe(handler);
   const windowless = document.implementation.createHTMLDocument().body as HTMLBodyElement;
   const windowlessHandlers = windowless as unknown as Record<string, unknown>;
   windowless.setAttribute("onload", "loaded()");

@@ -2594,8 +2594,9 @@ export function defineEventHandlerAttributes(
 
 /**
  * The event handlers body and frameset elements forward to their document's window: the
- * HTML Standard's Window-reflecting body element event handler set and WindowEventHandlers,
- * as Chromium 158 lists them on HTMLBodyElement and HTMLFrameSetElement.
+ * HTML Standard's Window-reflecting body element event handler set and WindowEventHandlers.
+ * Chromium 158 keeps ongamepadconnected and ongamepaddisconnected as the element's own
+ * handlers, so sections.ts and obsolete.ts define those two as ordinary ones.
  */
 export const windowReflectingBodyEventHandlers: readonly string[] = [
   "blur",
@@ -2607,8 +2608,6 @@ export const windowReflectingBodyEventHandlers: readonly string[] = [
   "afterprint",
   "beforeprint",
   "beforeunload",
-  "gamepadconnected",
-  "gamepaddisconnected",
   "hashchange",
   "languagechange",
   "message",
@@ -2624,6 +2623,25 @@ export const windowReflectingBodyEventHandlers: readonly string[] = [
   "unload"
 ];
 const windowReflectedTypes = new Set(windowReflectingBodyEventHandlers);
+
+/**
+ * Whether a body's or frameset's content attribute for `type` sets the window's handler.
+ * Chromium 158 ignores the onrejectionhandled and onunhandledrejection attributes, and
+ * frameset's onmessageerror (Blink's HTMLBodyElement and HTMLFrameSetElement
+ * ParseAttribute don't list them), though their properties forward.
+ */
+function forwardsAttribute(localName: string | undefined, type: string): boolean {
+  return (
+    windowReflectedTypes.has(type) &&
+    type !== "rejectionhandled" &&
+    type !== "unhandledrejection" &&
+    (type !== "messageerror" || localName === "body")
+  );
+}
+/** Their `on*` names, whose attributes run change steps (dom/element.ts). */
+export const windowReflectingEventHandlerNames: ReadonlySet<string> = new Set(
+  windowReflectingBodyEventHandlers.map((type) => `on${type}`)
+);
 
 /**
  * Defines body's or frameset's forwarded `on*` properties: they read and set the handler of
@@ -2666,6 +2684,37 @@ function bodyWindowOf(element: EventTargetWithAttributeHandler): Record<string, 
 }
 
 /**
+ * The attribute change steps of a body or frameset element's forwarded `on*` attribute set
+ * or removed by script: the window of the element's document gets the attribute's handler,
+ * or none, as the HTML Standard and Chromium 158 do for any body or frameset of the
+ * document, attached or not. A parsed attribute runs no change steps here; the window reads
+ * document.body's when it reads the handler (`reflectingBodyOf`).
+ */
+export function bodyEventHandlerAttributeChanged(element: object, name: string): void {
+  const type = name.slice(2);
+  const target = element as unknown as EventTargetWithAttributeHandler;
+  if (
+    target.namespaceURI !== HTML_NAMESPACE ||
+    (target.localName !== "body" && target.localName !== "frameset") ||
+    !forwardsAttribute(target.localName, type)
+  ) {
+    return;
+  }
+  const window = bodyWindowOf(target);
+  if (window === null) return;
+  const source = getAttributeNSOf(element, null, name);
+  const handler =
+    source === null || source === undefined
+      ? null
+      : compileEventHandler(
+          window as unknown as EventTargetWithAttributeHandler,
+          name,
+          String(source)
+        );
+  eventHandlerDescriptor(type).set!.call(window, handler);
+}
+
+/**
  * The element whose content attributes are `target`'s handlers for the Window event
  * handlers body forwards: the document's body element (body or frameset) when `target` is
  * the document's window. The HTML Standard sets the window's handler when any body or
@@ -2700,7 +2749,8 @@ function reflectingBodyOf(
   return body !== null &&
     body !== undefined &&
     body.namespaceURI === HTML_NAMESPACE &&
-    (body.localName === "body" || body.localName === "frameset")
+    (body.localName === "body" || body.localName === "frameset") &&
+    forwardsAttribute(body.localName, type)
     ? body
     : null;
 }
