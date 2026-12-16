@@ -1,0 +1,47 @@
+{
+  "task": "t796",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b206c2f",
+  "wip_branch": "wip/perf-2-t796",
+  "reviewed": {
+    "t764": "c6f3d496",
+    "t778": "9bd788e",
+    "t779": "4d0e507"
+  },
+  "gate": "Full AGENTS.md gate (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on main de9e465 before any change. The review fix passed it again at 22fb33d, and again after the rebase onto efefd4f, as cbf95f3, because the incoming commits touch native-core. Rebased onto 93abc14 (no overlap with realm-gc.ts or its imports): typecheck and the vitest package tests (15 files, 196 tests) passed, then pushed as b206c2f. CI on b206c2f not yet checked. realm-gc.test.ts 23/23 on Node 22.23.5, 24.22.3 and 26.15.0.",
+  "summary": "All three fixes meet their done conditions; no must-fix. One should-fix found in t764's area was fixed and landed (F1). t764 (c6f3d496): reproduced with a fake host driving RealmGc from c6f3d496^ and c6f3d496: after a 1.3 GB first teardown and a major GC to 100 MB, a teardown at 180 MB sent ['dispose'] before the fix and ['dispose', 'collect:2304'] after it. /code-review medium: no important findings. Its brief's checks (gate, Node 22/24/26, no WPT, no timing) are in results/t764-a1.json. t778 (9bd788e): re-timed because it claims a speed-up, with t778's realm-bench.mjs/ab.sh, 305b3b7 against 9bd788e, one release binding on both sides (md5 327b7a17), Node 22.23.5, 8 interleaved rounds of 200 realms: per-realm setupVM median 9.19 -> 8.39 ms, paired median -0.78 ms, lower in 8 of 8 rounds (t778 reported -0.64 ms paired median, 15 of 20 rounds). /code-review medium raised 2 findings; both are rejected (R1, R2). The reason comments name the mechanism and the measurement. The realm-mode.md text reads cleanly and its numbers match results/t778-a1.json. t779 (4d0e507): checked the mechanism with a plugin counting resolveId('vitest-environment-native-dom') on the __vitest__ container during a 7-file realmPool() run with environment 'native-dom'. With 4d0e507^'s realm-pool.ts it ran 7 times, with 4d0e507's once. All 7 files passed on both sides, including one with @vitest-environment-options {\"url\"}. Vitest 5.1.2's rpc.resolve is __vitest__'s pluginContainer.resolveId(id, undefined), as the change calls it. The child reads ctx.environment.name only in loadEnvironment and one error message (vm.DNr3Eju_.js:1226-1236). /code-review medium: no important findings. The doc's brackets are min/max over rounds (monitor-native-dom src/realworld-paired.ts stats()), as the doc says. Its timing was not re-run: the brief's real-suite A/A runs are in results/t779-a1.json, and the resolve count confirms the mechanism.",
+  "findings": [
+    {
+      "id": "F1",
+      "fix": "t764",
+      "severity": "should-fix",
+      "status": "fixed, landed",
+      "title": "A large first teardown still skips the next small-heap marking in vm-pool workers",
+      "detail": "c6f3d496 sets markStarted only when collect exists (managed forks). A worker with the early marking (vmThreads/vmForks) whose first teardown is 256 MB or more still leaves it unset. Its next small teardown takes the first-teardown branch and skips one v8StartMarking. Reproduced: after a 1.3 GB first teardown and a major GC to 100 MB, a teardown at 149 MB sent no hint; with the fix it sends 'mark:128'. The same case as t744 F1, which the fix limited to managed forks. Fix: release() sets the baseline when collect or v8StartMarking exists; regression test 'starts the small-heap marking after a large first teardown' fails without the fix."
+    }
+  ],
+  "rejected": [
+    {
+      "id": "R1",
+      "fix": "t778",
+      "source": "/code-review medium",
+      "title": "interface-tags.ts:411 tags by the cached names without isInterfaceClass in later realms",
+      "reason": "Every one of the 175 names is a `readonly X = X` field of Window set unconditionally in the constructor before installInterfaceTags (DOMParser is built by createDOMParserConstructor(this) at window.ts:1184), so no option or realm kind puts a host class under a cached name. t778's worker rejected the same finding for the same reason."
+    },
+    {
+      "id": "R2",
+      "fix": "t778",
+      "source": "/code-review medium",
+      "title": "environment.ts:1123 one realmWindowProtoMetadata for every realm of a worker",
+      "reason": "Window.prototype's chain is built at the runtime module's top level (defineEventHandlerAttributes and takeWindowMember at window.ts:2424-2647 run once per runtime evaluation, with no option input), and a worker loads one runtime script (realm.ts `loaded ??=`), so every realm's chain has the same names."
+    }
+  ],
+  "nits": [],
+  "proposed_tasks": [],
+  "gotchas": [
+    "The main checkout's .node after `pnpm -w build` + `release:packages:pack` was 312 MB (a debug build); rebuild with build:native (19.3 MB) before timing, as AGENTS.md says.",
+    "A worktree needs packages/native-core/index.js and index.d.ts (napi build outputs, ignored by git) copied in alongside the .node, or the runtime can't load the binding.",
+    "To count an environment resolve, a Vite plugin with enforce 'pre' must resolve the id itself: resolve.alias runs first and hides the bare name."
+  ]
+}
