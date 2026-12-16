@@ -1,0 +1,15 @@
+{
+  "task": "t828",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "044e8a6",
+  "summary": "t823's finding at realm.ts:265 (Object.hasOwn on a require(esm) namespace reads the binding and can throw in TDZ) is fixed in 044e8a6: the checks use `in`, which doesn't read bindings. A namespace's prototype is null, so `in` sees own exports only. There is no regression test, because no test can reach the throw on Vitest 5.1.2: its reuseSyncModule throws for any cached module that isn't 'evaluated', and probes of both require-cycle shapes on Node 26 (CJS -> ESM -> CJS -> same ESM, from the sync require path and from the async import path) never handed the wrapper an evaluating namespace. The change guards against a later Vitest that does.",
+  "gate": "Scoped gate on 044e8a6's code (rebased onto cccdd76 without conflicts; the incoming commit doesn't touch realm.ts): pnpm -w check, pnpm -w typecheck, the vitest package's tests (15 files, 199 passed, 2 skipped on Node 22), and realm.test.ts on Node 26.15.0 (17/17, including the require(esm) facade tests).",
+  "findings": [
+    "Upstream (Vitest 5.1.2, not filed per the rules): in a require cycle (CJS requires ESM E, E imports CJS Y, Y requires E), Vitest evaluates a second, complete instance of E for Y's require instead of throwing ERR_REQUIRE_CYCLE_MODULE as Node does. Seen from both the sync require path and the async import path. No real suite is known to hit it."
+  ],
+  "rejected": [],
+  "nits": [],
+  "proposed_tasks": [],
+  "gotchas": []
+}
