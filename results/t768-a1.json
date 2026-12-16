@@ -1,0 +1,24 @@
+{
+  "task": "t768",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "dac9be8 feat(runtime): add range geometry and caretPositionFromPoint (main de9e465..dac9be8)",
+    "wip": "wip/perf-2-t768 (= dac9be8)"
+  },
+  "gate": "Full AGENTS.md gate + native-core jobs + release:packages:pack passed (17/17) on f69a738 (rebased on b69af13, shared docs/window.ts), and before that on 48e7feb. Final rebase onto de9e465 touched none of the changed files: lighter recheck passed on dac9be8 (fmt, check, typecheck, runtime build+test 1359/1359, cargo test 432 passed). /code-review medium: 8 findings, all fixed (CaretPosition in Vitest/Jest globals, password/email/number shown text, input scroll offset, designMode, control getClientRect, layout-off element-only ranges, text-align, textless widgets).",
+  "summary": {
+    "change": "Range.getClientRects()/getBoundingClientRect() with layout follow Chromium's GetBorderAndTextQuads: selected elements' client rects plus per-line text rects (font ascent/descent tall, left floored and right ceiled to 1/64 px, hanging soft-wrap spaces excluded, collapsed range = zero-width caret rect). document.caretPositionFromPoint()/caretRangeFromPoint() and the CaretPosition interface: hit test, then Chromium's PositionForPoint descent (block: first child ending below the point; line under the point; above first line = start, below last = end; image halves; editability boundaries for blocks and AdjustForEditingBoundary for non-editable inline widgets; text controls give offsets into shown text incl. text-align, scroll, password bullets). Layout stores line top/bottom/baseline per IFC (12 B/line). Layout off: empty rects, null positions. U+2022 is 0.35 em (was the 0.556 em default).",
+    "chromium_158": "Probe harness (Playwright vs native-dom, Arial 16px) over ~230 values: all match except monospace font metrics (already a known difference: 18 vs 19 px), a 1/64 px rounding in text-control carets, one Arial line with kerning (known), and points within 0.5 px of an atomic inline's edge (Chromium appears to pixel-snap hit-test edges; documented).",
+    "ckeditor5_repro": "wip/perf-2-t751 repro/src/e-geometry.spec.ts in Vitest 5.1.2 browser mode, packed dac9be8-equivalent a638e5e: Chromium 158 caretStart [67,0,0,19], rangeRects 3 line rects, hit/pos ['#text',19]; native-dom now caretStart [67,1,0,18], 3 line rects, hit/pos ['#text',19] (before: [0,0,0,0], [], not a function). Remaining 1 px = monospace metrics. Full Trilium suite not rerun.",
+    "wpt": "dom/ranges, selection, html/semantics/forms, dom/nodes, css/cssom (css/cssom-view is not in the manifest): https://github.com/Dunqing/native-dom/actions/runs/49847545789 on 48e7feb, success (no unexpected failures); earlier run 49844387291 on d5d4f6d also success.",
+    "monitor": "bench:browser native-dom mode, installed a638e5e (release, layout): threads and realm both 0 failures on all 7: vuetify 1455/1491 (36 skipped), bits-ui 1609/1620, umbraco-ui 1122/1122, bootstrap 1664/1664, preact 1486/1497, vueuse 741/749, base-ui-solid 10169/10644 (475 skipped). Same pass counts as t751's main numbers for vuetify, bits-ui, umbraco-ui, bootstrap, preact, base-ui-solid.",
+    "screen": "pnpm --filter @native-dom/bench screen 7514ab2 -> a638e5e (alloc-counter release sides, --runs=3): no counter changed by more than 2%."
+  },
+  "gotchas": [
+    "Chromium's caret/range numbers depend on margins; measure the exact test markup in Chromium (Playwright with /opt/pw-browsers) rather than reusing probe values.",
+    "monitor-native-dom's harness refuses an install whose checkout dist/binding changed: run the gate in a separate worktree (own CARGO_TARGET_DIR) while browser projects run.",
+    "Collapsed whitespace and hanging spaces map to DOM offsets differently: a space hanging at a soft wrap ends its line's item, one at the end of the last line is collapsed away (Chromium removes it)."
+  ],
+  "wip_branch": "wip/perf-2-t768 (can be deleted; equals main dac9be8)"
+}
