@@ -1,0 +1,171 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19298200,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "daf4918fb1cd5a845e37fdf987e34e2040651b1a",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "element-web": {
+      "dir": "element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "element-web": {
+      "excludedFiles": 0,
+      "nativeDom": 155,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "element-web",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 184762.271844,
+      "peakPssMB": 3915,
+      "peakProcessPssMB": 2646,
+      "anonHugePagesAtPeakPssMB": 20,
+      "pssSamples": 369,
+      "tests": {
+        "passed": 8297,
+        "failed": 0,
+        "skipped": 178,
+        "todo": 0,
+        "total": 8475
+      },
+      "domVersion": "0.0.12",
+      "durationMs": 182810,
+      "transformMs": 26078.276770002656,
+      "setupMs": 138452.71346499908,
+      "importMs": 136025.6312499984,
+      "testsMs": 196410.60770599986,
+      "environmentMs": 9032.035826000096,
+      "nativeDomSetupCount": 697,
+      "nativeDomSetupMs": 3004.460180999813,
+      "nativeDomPopulateGlobalMs": 695.8530199998978,
+      "nativeDomCreateWindowMs": 1677.5918400000787,
+      "nativeDomHostCompatMs": 43.38606600010809,
+      "outputTail": "    at async tryLoadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:177:9)\n    at async Module.loadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:238:16)\n    at async MatrixChat.initSession (/tmp/native-dom-realworld/element-web/apps/web/src/components/structures/MatrixChat.tsx:372:32)\n\nstderr | src/components/structures/MatrixChat.test.tsx > <MatrixChat /> > blacklistUnverifiedDevices settings > should update globalBlacklistUnverifiedDevices on device-level updates\nidbClear failed for account Error: IndexedDB not available\n    at idbInit (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:31:15)\n    at Module.idbClear (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:131:15)\n    at Module.clearStorage (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:1225:33)\n    at /tmp/native-dom-realworld/element-web/apps/web/src/components/structures/MatrixChat.test.tsx:277:15\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at wrapper (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2055:37)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3669:52\n\nstderr | src/components/structures/MatrixChat.test.tsx > <MatrixChat /> > blacklistUnverifiedDevices settings > should update globalBlacklistUnverifiedDevices on device-level updates\nStorageManager.idbLoad failed for account:mx_access_token Error: IndexedDB not available\n    at idbInit (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:31:15)\n    at Module.idbLoad (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:83:15)\n    at getStoredToken (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:585:37)\n    at getStoredSessionVars (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:625:31)\n    at restoreSessionFromStorage (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:713:15)\n    at tryLoadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:177:15)\n    at Module.loadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:238:22)\n    at /tmp/native-dom-realworld/element-web/apps/web/src/components/structures/MatrixChat.tsx:585:34\n    at async MatrixChat.initSession (/tmp/native-dom-realworld/element-web/apps/web/src/components/structures/MatrixChat.tsx:372:32)\n\nstderr | src/components/structures/MatrixChat.test.tsx > <MatrixChat /> > blacklistUnverifiedDevices settings > should update globalBlacklistUnverifiedDevices on device-level updates\nStorageManager.idbLoad failed for account:mx_refresh_token Error: IndexedDB not available\n    at idbInit (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:31:15)\n    at Module.idbLoad (/tmp/native-dom-realworld/element-web/apps/web/src/utils/StorageAccess.ts:83:15)\n    at getStoredToken (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:585:37)\n    at getStoredSessionVars (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:626:32)\n    at async restoreSessionFromStorage (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:713:9)\n    at async tryLoadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:177:9)\n    at async Module.loadSession (/tmp/native-dom-realworld/element-web/apps/web/src/Lifecycle.ts:238:16)\n    at async MatrixChat.initSession (/tmp/native-dom-realworld/element-web/apps/web/src/components/structures/MatrixChat.tsx:372:32)\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":29127,\"totalMs\":0.6112080000166316,\"globalKeys\":613}\nstderr | src/vector/platform/PWAPlatform.test.ts > PWAPlatform > setNotificationCount > should handle Navigator::setAppBadge rejecting gracefully\nFailed to update PWA app badge Error: \n    at /tmp/native-dom-realworld/element-web/apps/web/src/vector/platform/PWAPlatform.test.ts:51:63\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should fall back to camelCase keys when needed\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should only log camelCase warning once per key\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\nstderr | src/utils/SnakedObject.test.ts > SnakedObject > should only log camelCase warning once per key, even with different instances\nUsing deprecated camelCase config camelCase\nSee https://github.com/vector-im/element-web/blob/develop/docs/config.md#-deprecation-notice\n\n(node:28445) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so these add up: each runs for later files, and one that stays keeps its file's realm in memory. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):\n  opus-recorder adds process \"uncaughtException\" and \"unhandledRejection\" listeners when imported; native-dom removed them at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock opus-recorder (vi.mock) where they don't use it, or run them in a project with pool \"forks\". (524 files, such as src/components/views/dialogs/InviteDialog.test.tsx)\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:28445) [NATIVE_DOM_REALM_LEAK] Warning: 9 finished test files' realms stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms), which finds process and fs references only; where it prints nothing, take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot):\n  src/SecurityManager.test.ts\n  src/components/structures/RoomView.test.tsx\n  src/components/structures/ThreadView.test.tsx\n  src/components/structures/TimelinePanel.test.tsx\n  src/components/views/dialogs/InviteDialog.test.tsx\n  src/components/views/rooms/MessageComposer.test.tsx\n  src/components/views/rooms/wysiwyg_composer/EditWysiwygComposer.test.tsx\n  src/components/views/rooms/wysiwyg_composer/SendWysiwygComposer.test.tsx\n  src/components/views/settings/devices/DeviceTile.test.tsx\n",
+      "unhandledErrors": false,
+      "realmLeakWarnings": 1,
+      "realmLeakCapped": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "element-web\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 184762.271844,
+        "p95": 184762.271844,
+        "min": 184762.271844,
+        "max": 184762.271844
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 3915,
+        "p95": 3915,
+        "min": 3915,
+        "max": 3915
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2646,
+        "p95": 2646,
+        "min": 2646,
+        "max": 2646
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 182810,
+        "p95": 182810,
+        "min": 182810,
+        "max": 182810
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 9032.035826000096,
+        "p95": 9032.035826000096,
+        "min": 9032.035826000096,
+        "max": 9032.035826000096
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 26078.276770002656,
+        "p95": 26078.276770002656,
+        "min": 26078.276770002656,
+        "max": 26078.276770002656
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 138452.71346499908,
+        "p95": 138452.71346499908,
+        "min": 138452.71346499908,
+        "max": 138452.71346499908
+      },
+      "importMs": {
+        "count": 1,
+        "median": 136025.6312499984,
+        "p95": 136025.6312499984,
+        "min": 136025.6312499984,
+        "max": 136025.6312499984
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 196410.60770599986,
+        "p95": 196410.60770599986,
+        "min": 196410.60770599986,
+        "max": 196410.60770599986
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 697,
+        "p95": 697,
+        "min": 697,
+        "max": 697
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 3004.460180999813,
+        "p95": 3004.460180999813,
+        "min": 3004.460180999813,
+        "max": 3004.460180999813
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 695.8530199998978,
+        "p95": 695.8530199998978,
+        "min": 695.8530199998978,
+        "max": 695.8530199998978
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 1677.5918400000787,
+        "p95": 1677.5918400000787,
+        "min": 1677.5918400000787,
+        "max": 1677.5918400000787
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 43.38606600010809,
+        "p95": 43.38606600010809,
+        "min": 43.38606600010809,
+        "max": 43.38606600010809
+      }
+    }
+  }
+}

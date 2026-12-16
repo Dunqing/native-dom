@@ -1,0 +1,294 @@
+{
+ "preact": {
+  "base": {
+   "n": 3,
+   "wallMedianS": 4.8,
+   "wallMinS": 4.5,
+   "wallMaxS": 5.2,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 807.8,
+   "passed": [
+    1486
+   ],
+   "total": 1497
+  },
+  "aa": {
+   "n": 3,
+   "wallMedianS": 4.9,
+   "wallMinS": 4.9,
+   "wallMaxS": 5.2,
+   "ratioToBase": 1.021,
+   "pssMedianMB": 830.6,
+   "passed": [
+    1486
+   ],
+   "total": 1497,
+   "pairedRatios": [
+    1.0,
+    1.089,
+    1.021
+   ]
+  },
+  "text": {
+   "n": 3,
+   "wallMedianS": 4.8,
+   "wallMinS": 4.7,
+   "wallMaxS": 5.1,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 814.3,
+   "passed": [
+    1486
+   ],
+   "total": 1497,
+   "pairedRatios": [
+    0.981,
+    1.067,
+    0.979
+   ]
+  },
+  "share": {
+   "n": 3,
+   "wallMedianS": 5.1,
+   "wallMinS": 5.0,
+   "wallMaxS": 5.4,
+   "ratioToBase": 1.062,
+   "pssMedianMB": 868.2,
+   "passed": [
+    1481,
+    1486
+   ],
+   "total": 1497,
+   "pairedRatios": [
+    0.981,
+    1.2,
+    1.042
+   ]
+  },
+  "vitestShares": {
+   "environment": 13.0,
+   "import": 5.0,
+   "setup": 17.0,
+   "tests": 22.5,
+   "transform": 11.5,
+   "worker": 31.5
+  }
+ },
+ "vueuse": {
+  "base": {
+   "n": 3,
+   "wallMedianS": 6.8,
+   "wallMinS": 6.8,
+   "wallMaxS": 7.1,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 625.3,
+   "passed": [
+    741
+   ],
+   "total": 749
+  },
+  "aa": {
+   "n": 3,
+   "wallMedianS": 6.9,
+   "wallMinS": 6.7,
+   "wallMaxS": 7.1,
+   "ratioToBase": 1.015,
+   "pssMedianMB": 639.0,
+   "passed": [
+    741
+   ],
+   "total": 749,
+   "pairedRatios": [
+    1.044,
+    0.972,
+    0.985
+   ]
+  },
+  "text": {
+   "n": 3,
+   "wallMedianS": 6.8,
+   "wallMinS": 6.5,
+   "wallMaxS": 6.8,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 632.7,
+   "passed": [
+    741
+   ],
+   "total": 749,
+   "pairedRatios": [
+    1.0,
+    0.915,
+    1.0
+   ]
+  },
+  "share": {
+   "n": 3,
+   "wallMedianS": 5.6,
+   "wallMinS": 5.6,
+   "wallMaxS": 5.6,
+   "ratioToBase": 0.824,
+   "pssMedianMB": 631.6,
+   "passed": [
+    638
+   ],
+   "total": 749,
+   "pairedRatios": [
+    0.824,
+    0.789,
+    0.824
+   ]
+  },
+  "vitestShares": {
+   "environment": 8.0,
+   "import": 7.5,
+   "setup": 16.0,
+   "tests": 59.0,
+   "transform": 1.5,
+   "worker": 9.0
+  }
+ },
+ "base-ui-solid": {
+  "base": {
+   "n": 3,
+   "wallMedianS": 114.8,
+   "wallMinS": 112.2,
+   "wallMaxS": 115.5,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 2257.9,
+   "passed": [
+    10169
+   ],
+   "total": 10644
+  },
+  "aa": {
+   "n": 3,
+   "wallMedianS": 114.6,
+   "wallMinS": 114.2,
+   "wallMaxS": 117.9,
+   "ratioToBase": 0.998,
+   "pssMedianMB": 2279.4,
+   "passed": [
+    10169
+   ],
+   "total": 10644,
+   "pairedRatios": [
+    0.995,
+    1.051,
+    0.992
+   ]
+  },
+  "text": {
+   "n": 3,
+   "wallMedianS": 112.5,
+   "wallMinS": 110.0,
+   "wallMaxS": 112.7,
+   "ratioToBase": 0.98,
+   "pssMedianMB": 2137.4,
+   "passed": [
+    10169
+   ],
+   "total": 10644,
+   "pairedRatios": [
+    0.98,
+    1.004,
+    0.952
+   ]
+  },
+  "share": {
+   "n": 3,
+   "wallMedianS": 58.3,
+   "wallMinS": 56.8,
+   "wallMaxS": 59.7,
+   "ratioToBase": 0.508,
+   "pssMedianMB": 1923.4,
+   "passed": [
+    1958
+   ],
+   "total": 10644,
+   "pairedRatios": [
+    0.495,
+    0.52,
+    0.517
+   ]
+  },
+  "vitestShares": {
+   "environment": 2.0,
+   "import": 6.0,
+   "setup": 8.0,
+   "tests": 80.0,
+   "transform": 2.0,
+   "worker": 3.0
+  }
+ },
+ "element-web": {
+  "base": {
+   "n": 3,
+   "wallMedianS": 205.49,
+   "wallMinS": 201.36,
+   "wallMaxS": 209.41,
+   "ratioToBase": 1.0,
+   "pssMedianMB": 2372.0,
+   "passed": [
+    8297
+   ],
+   "total": 8475
+  },
+  "aa": {
+   "n": 3,
+   "wallMedianS": 204.57,
+   "wallMinS": 203.13,
+   "wallMaxS": 207.95,
+   "ratioToBase": 0.996,
+   "pssMedianMB": 2461.0,
+   "passed": [
+    8297
+   ],
+   "total": 8475,
+   "pairedRatios": [
+    1.016,
+    1.012,
+    0.97
+   ]
+  },
+  "text": {
+   "n": 3,
+   "wallMedianS": 186.75,
+   "wallMinS": 184.76,
+   "wallMaxS": 189.79,
+   "ratioToBase": 0.909,
+   "pssMedianMB": 2502.0,
+   "passed": [
+    8297
+   ],
+   "total": 8475,
+   "pairedRatios": [
+    0.918,
+    0.924,
+    0.892
+   ]
+  },
+  "share": {
+   "n": 2,
+   "wallMedianS": 68.78,
+   "wallMinS": 63.3,
+   "wallMaxS": 74.26,
+   "ratioToBase": 0.335,
+   "pssMedianMB": 1727.5,
+   "passed": [
+    1184,
+    1353
+   ],
+   "total": 1362,
+   "pairedRatios": [
+    0.369,
+    0.308
+   ]
+  },
+  "phaseSums": {
+   "env": 11.190000000000001,
+   "transform": 28.064999999999998,
+   "setup": 156.945,
+   "import": 164.235,
+   "tests": 199.56
+  }
+ }
+}

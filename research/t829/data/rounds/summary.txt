@@ -28,3 +28,22 @@
 18:43:44 base-ui-solid r1 text:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=112.5s peakPss=2045.6MB 
 18:44:43 base-ui-solid r2 share:   [native-dom] run 1: exit=1 1958/10644 passed, 8211 failed, 475 skipped wall=58.3s peakPss=1900.2MB 
 18:46:42 base-ui-solid r2 aa:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=117.9s peakPss=2133.4MB 
+18:48:35 base-ui-solid r2 text:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=112.7s peakPss=2137.4MB 
+18:50:28 base-ui-solid r2 base:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=112.2s peakPss=2274.9MB 
+18:52:23 base-ui-solid r3 aa:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=114.6s peakPss=2346.5MB 
+18:54:13 base-ui-solid r3 text:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=110.0s peakPss=2151.4MB 
+18:56:09 base-ui-solid r3 base:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=115.5s peakPss=2257.9MB 
+18:57:10 base-ui-solid r3 share:   [native-dom] run 1: exit=1 1958/10644 passed, 8211 failed, 475 skipped wall=59.7s peakPss=1923.4MB 
+19:00:32 element-web r1 base: [native-dom] run 1: exit=0 passed=8297/8475 wall=201.36s peakPss=2372MB peakProcPss=1249MB anonHugeAtPeak=42MB duration=199.68s env=11.10s transform=28.13s setup=153.18s import=162.70s tests=196.34s ndSetups=697 ndSetup=3.78s ndPopulate=846ms rtProfiles=- rtWr
+19:01:46 element-web r1 share: [native-dom] run 1: exit=1 passed=1353/1362 failed=693 wall=74.26s peakPss=1908MB peakProcPss=1068MB anonHugeAtPeak=20MB duration=72.51s env=10.79s transform=5.40s setup=48.04s import=16.18s tests=46.79s ndSetups=697 ndSetup=3.53s ndPopulate=758ms rtProfiles=-
+19:05:12 element-web r1 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=204.57s peakPss=2681MB peakProcPss=1432MB anonHugeAtPeak=20MB duration=202.83s env=11.00s transform=28.00s setup=157.55s import=161.43s tests=199.87s ndSetups=697 ndSetup=3.43s ndPopulate=790ms rtProfiles=- rtWr
+19:08:17 element-web r1 text: [native-dom] run 1: exit=0 passed=8297/8475 wall=184.76s peakPss=3915MB peakProcPss=2646MB anonHugeAtPeak=20MB duration=182.81s env=9.03s transform=26.08s setup=138.45s import=136.03s tests=196.41s ndSetups=697 ndSetup=3.00s ndPopulate=696ms rtProfiles=- rtWra
+19:09:21 element-web r2 share: [native-dom] run 1: exit=1 passed=1184/1193 failed=694 wall=63.30s peakPss=1547MB peakProcPss=697MB anonHugeAtPeak=20MB duration=61.59s env=10.99s transform=4.59s setup=46.92s import=15.16s tests=14.56s ndSetups=697 ndSetup=3.66s ndPopulate=748ms rtProfiles=- 
+19:12:49 element-web r2 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=207.95s peakPss=2461MB peakProcPss=1107MB anonHugeAtPeak=32MB duration=206.14s env=11.49s transform=28.98s setup=159.89s import=166.96s tests=199.68s ndSetups=697 ndSetup=3.49s ndPopulate=827ms rtProfiles=- rtWr
+19:16:00 element-web r2 text: [native-dom] run 1: exit=0 passed=8297/8475 wall=189.79s peakPss=2502MB peakProcPss=1184MB anonHugeAtPeak=38MB duration=188.06s env=9.40s transform=27.62s setup=145.02s import=142.10s tests=196.61s ndSetups=697 ndSetup=2.98s ndPopulate=674ms rtProfiles=- rtWra
+19:19:26 element-web r2 base: [native-dom] run 1: exit=0 passed=8297/8475 wall=205.49s peakPss=2363MB peakProcPss=1137MB anonHugeAtPeak=28MB duration=203.78s env=12.13s transform=27.34s setup=155.39s import=165.32s tests=200.92s ndSetups=697 ndSetup=3.75s ndPopulate=959ms rtProfiles=- rtWr
+ALLDONE
+19:24:11 element-web r3 text: [native-dom] run 1: exit=0 passed=8297/8475 wall=186.75s peakPss=2398MB peakProcPss=1592MB anonHugeAtPeak=8MB duration=184.98s env=9.25s transform=26.09s setup=144.17s import=139.99s tests=191.94s ndSetups=697 ndSetup=2.94s ndPopulate=668ms rtProfiles=- rtWrap
+19:27:41 element-web r3 base: [native-dom] run 1: exit=0 passed=8297/8475 wall=209.41s peakPss=2641MB peakProcPss=1283MB anonHugeAtPeak=34MB duration=207.75s env=11.17s transform=28.85s setup=163.42s import=169.77s tests=199.44s ndSetups=697 ndSetup=3.66s ndPopulate=857ms rtProfiles=- rtWr
+19:31:05 element-web r3 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=203.13s peakPss=2297MB peakProcPss=1179MB anonHugeAtPeak=24MB duration=201.33s env=11.21s transform=27.72s setup=156.34s import=163.15s tests=196.54s ndSetups=697 ndSetup=3.47s ndPopulate=721ms rtProfiles=- rtWr
+ALLDONE3
