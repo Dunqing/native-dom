@@ -1,0 +1,1 @@
+{"status":"landed","sha":"69658a3","gate":"pnpm -w fmt, pnpm -w docs:links pass","summary":"docs/agents.md: cr run --cwd in Record the baseline; NEW/RENAMED? bullet, per-file grouping and it.each quote/truncation matching in Compare the runs.","gotchas":[],"wip_branch":"wip/perf-2-t717"}
