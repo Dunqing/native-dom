@@ -17,5 +17,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "notes": " User 2026-12-16 (r20): scope changed; the user said \"1\" = finish and land the relabeling with no follow-up fix tasks; list only entries matching monitor known failures or real suites."
 }
