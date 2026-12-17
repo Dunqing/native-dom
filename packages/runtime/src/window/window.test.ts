@@ -1292,3 +1292,27 @@ it("unpins the document timeline if a rendering-step observation throws", async 
   expect((document.timeline.currentTime as number) - before).toBeGreaterThan(0);
   window.close();
 });
+
+it("a quirks-mode document scrolls through its body unless the body can scroll", () => {
+  // Chromium 158, for a document written into an iframe.
+  const window = new Window();
+  const cases: Array<[string, string, string]> = [
+    ["", "", "body"],
+    ["", "html, body { overflow: hidden }", "null"],
+    ["", "body { overflow: hidden }", "body"],
+    ["", "html { overflow: hidden }", "body"],
+    ["", "html { overflow: clip } body { overflow: hidden }", "null"],
+    ["", "html, body { overflow: hidden } body { display: none }", "body"],
+    ["<!doctype html>", "html, body { overflow: hidden }", "html"]
+  ];
+  for (const [doctype, css, expected] of cases) {
+    const frame = window.document.createElement("iframe") as HTMLIFrameElement;
+    window.document.body.append(frame);
+    const doc = frame.contentDocument!;
+    doc.open();
+    doc.write(`${doctype}<html><style>${css}</style><body>x</body></html>`);
+    doc.close();
+    expect([css, doc.scrollingElement?.localName ?? "null"]).toEqual([css, expected]);
+    frame.remove();
+  }
+});

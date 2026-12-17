@@ -144,7 +144,12 @@ import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
 import { CaretPosition, Range, type Selection } from "../range.js";
 import { caretFromPoint, controlOffsetAt } from "../layout/layout.js";
-import { flushStyloControls, noteMayAnimate, noteStyleMutation } from "../layout/rendering.js";
+import {
+  computedStyleFor,
+  flushStyloControls,
+  noteMayAnimate,
+  noteStyleMutation
+} from "../layout/rendering.js";
 import {
   prepareNativeDocument,
   recordNativeCall,
@@ -1387,7 +1392,13 @@ export class Document extends Node {
     return this.#currentScript;
   }
 
-  get scrollingElement(): Element {
+  get scrollingElement(): Element | null {
+    // CSSOM View: a quirks-mode document scrolls through its body, and has no scrolling
+    // element when the body is potentially scrollable (Chromium 158 follows this).
+    if (this._native.isQuirksMode()) {
+      const body = this.body;
+      return body && !isPotentiallyScrollable(body) ? body : null;
+    }
     return this.documentElement;
   }
 
@@ -4728,4 +4739,26 @@ function creationIsValue(
   if (is === undefined) return undefined;
   if (typeof is === "symbol") throw new TypeError("Cannot convert a Symbol value to a string");
   return String(is);
+}
+
+/**
+ * CSSOM View's "potentially scrollable" body: it has a box, and both it and its parent have
+ * `overflow` other than `visible` on an axis. The spec also excludes `clip`; Chromium 158
+ * doesn't (`html { overflow: clip } body { overflow: hidden }` has no scrolling element).
+ */
+function isPotentiallyScrollable(body: Element): boolean {
+  const parent = body.parentElement;
+  if (!parent) {
+    return false;
+  }
+  const clips = (element: Element) => {
+    const style = computedStyleFor(element);
+    const scrolls = (value: string) => value !== "visible";
+    return (
+      scrolls(style.getPropertyValue("overflow-x")) || scrolls(style.getPropertyValue("overflow-y"))
+    );
+  };
+  return (
+    computedStyleFor(body).getPropertyValue("display") !== "none" && clips(parent) && clips(body)
+  );
 }
