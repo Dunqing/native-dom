@@ -20,10 +20,33 @@ export function setFormEntryList(steps: FormEntryList): void {
   formEntryList = steps;
 }
 
-export class FormData {
+// Node's FormData, once linked (linkHostFormData).
+let HostFormData: (new () => object) | undefined;
+
+// Makes the object a FormData keeps its entries on. Undici 8 (Node 26) takes a FormData body
+// only if it has undici's own private fields (`#state in body`), which only Node's FormData
+// constructor adds. So once linked, Node's constructor makes the object, with the window's
+// prototype, and FormData adds its own fields to it, as a subclass does to any object its
+// base class returns.
+class FormDataObject {
+  constructor() {
+    if (HostFormData) return Reflect.construct(HostFormData, [], new.target) as FormDataObject;
+  }
+}
+
+let isUnlinkedFormData: (value: object) => boolean;
+
+export class FormData extends FormDataObject {
   readonly #entries: Array<[string, FormDataEntryValue]> = [];
+  // Whether Node's constructor made this object (FormDataObject), so undici takes it.
+  readonly #linked = HostFormData !== undefined;
+
+  static {
+    isUnlinkedFormData = (value) => #entries in value && !(value as FormData).#linked;
+  }
 
   constructor(form?: HTMLElement, submitter?: HTMLElement | null) {
+    super();
     if (!form) {
       return;
     }
@@ -147,33 +170,33 @@ export class FormData {
   }
 }
 
-let linkedHostFormData = false;
-
 /**
- * Puts Node's FormData.prototype on the window's FormData's prototype chain, as One Blob does
- * for Blob (docs/design/environments.md, "One FormData"). Undici 7 (Node 24 and later) takes
- * a FormData body only if it is an instance of its own FormData by the ordinary check, and
- * otherwise sends the body's string, "[object FormData]". It then reads the entries through
- * Symbol.iterator, so the window's FormData needs nothing else from Node's.
+ * Links the window's FormData to Node's, so that undici takes it as a body (docs/design/
+ * environments.md, "One FormData"). Undici 7 (Node 24) checks a FormData body with the
+ * ordinary instanceof, so Node's FormData.prototype goes on the window's prototype chain.
+ * Undici 8 (Node 26) checks for its own private fields, so from now on Node's constructor
+ * makes each FormData's object (FormDataObject). Both read the entries through
+ * Symbol.iterator, which stays the window's. A body that fails either check is sent as its
+ * string, "[object FormData]", as text/plain.
  *
- * Takes Node's FormData from the caller: reading Node's global FormData loads undici
- * (30-42 ms on Node 24.22.3, t838), so callers pass it only once undici is loaded. Does nothing for a value
- * that isn't a class other than the window's FormData, such as the window's own FormData
- * installed on the global.
+ * Takes Node's FormData from the caller: reading Node's global FormData loads undici (30-42
+ * ms on Node 24.22.3, t838), so callers pass it only once undici is loaded. Does nothing for
+ * a value that isn't a class other than the window's FormData, such as the window's own
+ * FormData installed on the global.
  */
-export function linkHostFormData(HostFormData: unknown): void {
+export function linkHostFormData(Host: unknown): void {
   if (
-    linkedHostFormData ||
-    typeof HostFormData !== "function" ||
-    HostFormData === FormData ||
-    typeof HostFormData.prototype !== "object" ||
-    HostFormData.prototype === null ||
-    FormData.prototype.isPrototypeOf(HostFormData.prototype)
+    HostFormData !== undefined ||
+    typeof Host !== "function" ||
+    Host === FormData ||
+    typeof Host.prototype !== "object" ||
+    Host.prototype === null ||
+    FormData.prototype.isPrototypeOf(Host.prototype)
   ) {
     return;
   }
-  Object.setPrototypeOf(FormData.prototype, HostFormData.prototype as object);
-  linkedHostFormData = true;
+  Object.setPrototypeOf(FormData.prototype, Host.prototype as object);
+  HostFormData = Host as new () => object;
 }
 
 /**
@@ -181,21 +204,20 @@ export function linkHostFormData(HostFormData: unknown): void {
  * be: a test environment that installed the window's FormData there leaves nothing to link.
  */
 export function linkGlobalHostFormData(): void {
-  if (!linkedHostFormData) linkHostFormData((globalThis as { FormData?: unknown }).FormData);
-}
-
-/** Whether the window's FormData is linked to Node's (linkHostFormData). */
-export function isHostFormDataLinked(): boolean {
-  return linkedHostFormData;
+  if (HostFormData === undefined) {
+    linkHostFormData((globalThis as { FormData?: unknown }).FormData);
+  }
 }
 
 /**
- * A fetch body for `body` that undici sends as Chromium sends it: the window's FormData,
- * when it isn't linked to Node's (linkHostFormData), becomes its multipart/form-data
- * encoding as a Blob whose type carries the boundary. Any other body comes back as it is.
+ * A body undici sends as Chromium sends `body`: a window FormData that Node's constructor
+ * didn't make (made before the link, or never linked) becomes its multipart/form-data
+ * encoding, as a Blob whose type carries the boundary. Any other body comes back as it is.
  */
 export function hostFetchBody(body: unknown): unknown {
-  return !linkedHostFormData && body instanceof FormData ? multipartBlob(body) : body;
+  return typeof body === "object" && body !== null && isUnlinkedFormData(body)
+    ? multipartBlob(body as FormData)
+    : body;
 }
 
 const boundaryAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";

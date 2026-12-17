@@ -9,7 +9,7 @@
 // the host's global alone where the window's value would be the same
 // (`isUntouchedHostGlobal`), and never read the names below on the host
 // global, since reading one is what loads it.
-import { linkGlobalHostFormData } from "./platform/form-data.js";
+import { hostFetchBody, linkGlobalHostFormData } from "./platform/form-data.js";
 import { createRequestConstructor } from "./window-options.js";
 
 /**
@@ -99,6 +99,21 @@ function withHostFormData(
   };
 }
 
+// Node's Response, taking a FormData made before the link as its multipart encoding
+// (form-data.ts). A proxy keeps Response.prototype, so instanceof still matches the
+// Responses fetch() returns.
+function hostResponse(): unknown {
+  const Host = (globalThis as { Response?: unknown }).Response;
+  if (typeof Host !== "function") return Host;
+  const Response: object = new Proxy(Host, {
+    construct(target, args, newTarget): object {
+      if (args.length > 0) args[0] = hostFetchBody(args[0]);
+      return Reflect.construct(target, args, newTarget === Response ? target : newTarget);
+    }
+  });
+  return Response;
+}
+
 /** Applied to each Window in its constructor. */
 export const windowLazyHostProperties: PropertyDescriptorMap = {
   Headers: lazyHostDescriptor("Headers", hostValue("Headers")),
@@ -107,7 +122,7 @@ export const windowLazyHostProperties: PropertyDescriptorMap = {
     "Request",
     withHostFormData((window) => createRequestConstructor(window.location))
   ),
-  Response: lazyHostDescriptor("Response", withHostFormData(hostValue("Response"))),
+  Response: lazyHostDescriptor("Response", withHostFormData(hostResponse)),
   BroadcastChannel: lazyHostDescriptor("BroadcastChannel", hostValue("BroadcastChannel")),
   MessageChannel: lazyHostDescriptor("MessageChannel", hostValue("MessageChannel")),
   MessagePort: lazyHostDescriptor("MessagePort", hostValue("MessagePort")),

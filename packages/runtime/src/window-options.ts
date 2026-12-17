@@ -1,11 +1,7 @@
 import { Event, trustedEvent } from "./events/event.js";
 import { notifyIntersectionObservers } from "./layout/observers.js";
 import { type Location, setLocationHref } from "./platform/platform.js";
-import {
-  hostFetchBody,
-  isHostFormDataLinked,
-  linkGlobalHostFormData
-} from "./platform/form-data.js";
+import { hostFetchBody, linkGlobalHostFormData } from "./platform/form-data.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 import { checkBrowserOption } from "./errors.js";
 
@@ -340,7 +336,8 @@ export function createRequestConstructor(location: { href: string }): typeof glo
               get(target, key) {
                 const value = Reflect.get(target, key, target);
                 if (key === "signal" && value !== undefined) source = value;
-                return value;
+                // A FormData made before the link (form-data.ts).
+                return key === "body" ? hostFetchBody(value) : value;
               }
             })
           : init;
@@ -437,15 +434,16 @@ function rethrowInRealm(error: unknown): never {
 }
 
 /**
- * The caller's init, with a FormData body undici 7 takes (form-data.ts). Node's fetch loads
- * undici, so linking the window's FormData to Node's adds no load here. Where a test
- * environment installed the window's FormData on the global, nothing is left to link, and
- * the body is read through and replaced by its multipart encoding, once, during undici's
- * dictionary conversion.
+ * The caller's init, with a FormData body undici takes (form-data.ts). Node's fetch loads
+ * undici, so linking the window's FormData to Node's adds no load here. A FormData that
+ * Node's constructor didn't make, because it was made before the link, or because a test
+ * environment installed the window's FormData on the global and left nothing to link, is
+ * read through and replaced by its multipart encoding, once, during undici's dictionary
+ * conversion.
  */
 function withHostBody(init: RequestInit | undefined): RequestInit | undefined {
   linkGlobalHostFormData();
-  if (init === null || typeof init !== "object" || isHostFormDataLinked()) {
+  if (init === null || typeof init !== "object") {
     return init;
   }
   return new Proxy(init, {
