@@ -1,14 +1,15 @@
 //! A simplified automatic table layout (CSS 2.1 §17.5.2.2): column widths from the cells'
 //! min- and max-content widths, `colspan`, separated borders with `border-spacing`, and
 //! rows as tall as their tallest cell. `rowspan`, captions, collapsed borders and
-//! `table-layout: fixed` are approximated or ignored.
+//! `table-layout: fixed` are approximated or ignored. A table without rows holds its
+//! children in one anonymous cell ([`anonymous_cell`]).
 
 use style::computed_values::border_collapse::T as BorderCollapse;
 use style::values::specified::box_::Display;
 use taffy::{
-    AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput, LayoutOutput,
-    LayoutPartialTree as _, MaybeResolve as _, NodeId, Point, RequestedAxis, ResolveOrZero as _,
-    RunMode, Size, SizingMode,
+    compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput,
+    LayoutOutput, LayoutPartialTree as _, MaybeResolve as _, NodeId, Point, RequestedAxis,
+    ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
 use stylo_taffy::CopyStyleGetters as _;
@@ -44,7 +45,7 @@ pub(crate) fn compute(
         }
         rows.push(Row { row, group, cells });
     };
-    for child in children {
+    for &child in &children {
         let display = pass.lbox(node(child)).style.clone_display();
         if display == Display::TableRow {
             push_row(pass, child, None, &mut rows);
@@ -57,6 +58,9 @@ pub(crate) fn compute(
                 push_row(pass, row, Some(child), &mut rows);
             }
         }
+    }
+    if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
+        return anonymous_cell(pass, table, inputs);
     }
     let columns = rows
         .iter()
@@ -355,6 +359,122 @@ pub(crate) fn compute(
         width: size.width.max(pb.horizontal_axis_sum()),
         height: size.height.max(pb.vertical_axis_sum()),
     })
+}
+
+/// Whether table children `children`, none of them a row or row group, would sit in an
+/// anonymous cell: an in-flow child that isn't a cell, caption or column. Cells without a
+/// row keep their old layout (see `docs/design/layout-precision.md`).
+fn has_anonymous_cell(pass: &LayoutPass<'_>, children: &[u32]) -> bool {
+    let mut any = false;
+    for &child in children {
+        let b = pass.lbox(node(child));
+        match b.style.clone_display() {
+            Display::TableCell
+            | Display::TableCaption
+            | Display::TableColumn
+            | Display::TableColumnGroup => return false,
+            _ => any |= !b.out_of_flow,
+        }
+    }
+    any
+}
+
+/// A table without rows: CSS 2.1 §17.2.1 wraps its in-flow children in an anonymous row
+/// and cell, so the table lays out as a block container as wide as an automatic table of
+/// one column (CKEditor 5's `<figure class="table">` is `display: table` around a
+/// `<table>`; Chromium 158 gives the figure the inner table's size, native-dom gave 0×0).
+/// The anonymous row and cell get no boxes, and `border-spacing` around the cell is
+/// ignored.
+fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput) -> LayoutOutput {
+    let style = pass.style(table);
+    let parent = inputs.parent_size;
+    let pb = style.padding().resolve_or_zero(parent.width, resolve_calc)
+        + style.border().resolve_or_zero(parent.width, resolve_calc);
+    let content_box = style.box_sizing() == BoxSizing::ContentBox;
+    let specified_width = style
+        .size()
+        .width
+        .maybe_resolve(parent.width, resolve_calc)
+        .map(|w| {
+            if content_box {
+                w
+            } else {
+                w - pb.horizontal_axis_sum()
+            }
+        });
+    // The cell's min- and max-content widths: its in-flow children's, with their margins.
+    let (mut min, mut max) = (0.0f32, 0.0f32);
+    for child in pass.lbox(table).children.clone() {
+        if pass.lbox(node(child)).out_of_flow {
+            continue;
+        }
+        let margin = pass
+            .style(node(child))
+            .margin()
+            .resolve_or_zero(None, resolve_calc)
+            .horizontal_axis_sum();
+        let mut measure = |space: AvailableSpace| {
+            pass.compute_child_layout(
+                node(child),
+                LayoutInput {
+                    known_dimensions: Size::NONE,
+                    parent_size: Size::NONE,
+                    available_space: Size {
+                        width: space,
+                        height: AvailableSpace::MaxContent,
+                    },
+                    axis: RequestedAxis::Horizontal,
+                    run_mode: RunMode::ComputeSize,
+                    ..inputs
+                },
+            )
+            .size
+            .width
+        };
+        let cmin = measure(AvailableSpace::MinContent);
+        let cmax = measure(AvailableSpace::MaxContent).max(cmin);
+        min = min.max(cmin + margin);
+        max = max.max(cmax + margin);
+    }
+    let available = match inputs.available_space.width {
+        AvailableSpace::Definite(w) => Some(w - pb.horizontal_axis_sum()),
+        AvailableSpace::MinContent => Some(0.0),
+        AvailableSpace::MaxContent => None,
+    };
+    let known = inputs
+        .known_dimensions
+        .width
+        .map(|w| w - pb.horizontal_axis_sum());
+    let content_width = match (specified_width.or(known), available) {
+        (Some(w), _) => w.max(min),
+        (None, Some(a)) => a.min(max).max(min),
+        (None, None) => max,
+    };
+    let width = inputs
+        .known_dimensions
+        .width
+        .unwrap_or(content_width + pb.horizontal_axis_sum());
+    if inputs.run_mode == RunMode::ComputeSize && inputs.axis == RequestedAxis::Horizontal {
+        return LayoutOutput::from_outer_size(Size { width, height: 0.0 });
+    }
+    // The cell is a block formatting context root: no margin collapses through the table.
+    compute_block_layout(
+        pass,
+        table,
+        LayoutInput {
+            known_dimensions: Size {
+                width: Some(width),
+                height: inputs.known_dimensions.height,
+            },
+            available_space: Size {
+                width: AvailableSpace::Definite(width),
+                height: inputs.available_space.height,
+            },
+            vertical_margins_are_collapsible: taffy::Line::FALSE,
+            ..inputs
+        },
+        None,
+    )
 }
 
 /// The height a cell asks of its row. Chromium takes a cell's `height` as its border-box
