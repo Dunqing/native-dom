@@ -4,9 +4,10 @@
   "status": "done",
   "landed": [
     "07b9133",
-    "48f0940"
+    "48f0940",
+    "f97a5d5"
   ],
-  "branch": "wip/perf-2-t838 (48f0940, same as main)",
+  "branch": "wip/perf-2-t838 (f97a5d5, same as main; can be deleted)",
   "decision": "N4: no setup cost. Linking the window's FormData.prototype to Node's FormData.prototype once undici is loaded fixes realmPool, Vitest VM pools and Jest for free. Outside realm mode (plain forks/threads), the window's fetch/XHR send the multipart encoding as a Blob; Node's own Request/Response with a window FormData remain text/plain on Node >= 24 (known gap, recorded in docs/design/environments.md 'One FormData'). The coordinator was asked (N1 vs N4) and gave no answer; N1 (read Node's FormData at setup, 30-42 ms/file) violates the brief's constraint.",
   "cause": "undici 7 webidl.is.FormData = FunctionPrototypeSymbolHasInstance(FormData, V) (ordinary instanceof); undici 6 accepted FormData-like objects. Undici iterates the body with Symbol.iterator, so the prototype link is enough. Outside realm mode the Vitest env deletes Node's lazy FormData without loading undici; afterwards no synchronous path reaches undici's FormData (any read, descriptor lookup or defineProperty loads it; formData() is async).",
   "evidence": {
@@ -31,6 +32,9 @@
     "cause": "07b9133 turned main red on the Workspace (Node 26) job: undici 8.14.1 (Node 26.15.0) checks a FormData body with `#state in body` (its private field), not instanceof, so the prototype link only satisfied undici 7.",
     "fix": "48f0940: once linked, Node's FormData constructor makes each window FormData's object (a base class returns Reflect.construct(NodeFormData, [], new.target); the window's class adds its fields). A FormData made before the link becomes a multipart Blob in the window's fetch, Request (init proxy) and Response (construct proxy over Node's, instanceof kept).",
     "verification": "form-data.test.ts unchanged. fmt, check, docs:links, typecheck passed; runtime 1371, vitest 210, jest 32 passed on Node 26.15.0 and 24.22.3; FormData tests also on 22.23.5. WPT html/semantics/forms at 48f0940: run 50040253274, 3890/5039, 0 unexpected. Screen not rerun for 48f0940 (construction changes only after the link; CI's screen job checks it).",
-    "note": "structuredClone of a linked FormData now throws DataCloneError (undici marks it uncloneable), as Chromium does; before, it cloned to a plain object."
-  }
+    "note": "structuredClone of a linked FormData now throws DataCloneError (undici marks it uncloneable), as Chromium does; before, it cloned to a plain object.",
+    "screen": "CI screen 07b9133 vs 48f0940 (run 50042075594): no CHANGED rows; env-setup jsBytesPerFile 611.3k/611.5k, firstJsBytes +8.2% within 12.6% spread.",
+    "proxy_check": "Node 24.22.3 and 26.15.0, plain env and realmPool: prototype identity, instanceof (new, fetch() results, Response.json(), clone()) and Response.name hold. Request is the existing subclass, not a proxy; Response is the construct proxy."
+  },
+  "request_name_fix": "f97a5d5: in realm mode the window's Request.name was 'NativeDOMRequest' (pre-existing); now 'Request'. Realm fixture asserts Request.name and Response.name. CI run 50045499016 green on Node 22/24/26; screen 48f0940 vs f97a5d5 no CHANGED rows."
 }
