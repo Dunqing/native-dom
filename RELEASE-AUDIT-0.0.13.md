@@ -1,9 +1,9 @@
-# native-dom release audit: v0.0.12 to origin/main
+# native-dom release audit: v0.0.12 to the v0.0.13 release commit
 
 Audited 2026-12-16 ~23:30 UTC, read-only, in a fresh clone at `/tmp/claude-0/s/635294300216/scratchpad/release-audit`.
 
 - Last release: `native-core-v0.0.12` / `packages-v0.0.12` at `478486e0` (2026-12-16 05:32 UTC). Release workflows on that tag passed: Native Core 05:35, JS Packages 05:42, Published Smoke on `674dc5dc` 05:49.
-- `origin/main` HEAD is `99480e2d`, 115 commits ahead.
+- Draft notes base: the release commit `20391d90` (`release: native-dom v0.0.13`, on `5bc70b65`). The audit itself ran at `99480e2d`.
 - Nothing was tagged, pushed, published or released.
 
 ## Summary
@@ -301,6 +301,8 @@ All published packages move to 0.0.13: `@native-dom/native-core` and its platfor
 - Vitest: in realms, `require()` of an ES module returns Node's `__esModule` facade (`b9f0098`, `fd8b9a8`, `044e8a6`).
 - Vitest: Node APIs accept a realm's errors (`89cbbd1`).
 - Vitest: `AbortSignal.any` composites are released at realm teardown (`698bddd`).
+- Vitest: in-flight work (such as an unawaited dynamic import) finishes before project-pool teardown restores globals. Fixes an intermittent unhandled ReferenceError in nuxt-ui (`04343e1`).
+- Vitest: `nativeDom()` gives `node` back to a sibling project whose pool another plugin sets, for example `@cloudflare/vitest-plugin` (`6c477a6`).
 - Runtime: focusing a text control uses the document's own Selection when a page mocks `getSelection` (`daf4918`).
 - Runtime: Location, History and frame origins follow Chromium (`3467229`, `a364f96`, `afbaf17`, `ac583a7`, `b39a1d1`).
 - Runtime: style sheet fixes for `blob:` and `data:` sheets, `@import` cycles and `@import` URLs (`d55fd21`, `7143634`, `66114fb`, `0025e8a`, `2504f2c`).
