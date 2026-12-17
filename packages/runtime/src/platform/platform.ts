@@ -1,13 +1,14 @@
 import type { Element } from "../index.js";
 import {
   defineEventHandlerAttributes,
+  dispatchAtWindowWithDocumentTarget,
   dispatchFromTask,
   EventTarget,
   eventTargetDispatchEvent,
   type Event,
   trustedEvent
 } from "../events/event.js";
-import { HashChangeEvent } from "../events/event-types.js";
+import { BeforeUnloadEvent, HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
@@ -18,6 +19,8 @@ import { setNavigatorBrand, type NavigatorProfile } from "../profile/navigator.j
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
   setTimeout?: (handler: () => void, timeout?: number) => unknown;
+  /** Window: its document, which beforeunload's target is. */
+  document?: EventTarget;
   /** Window: whether its browsing context is gone, as a removed iframe's window's is. */
   _isDetached?: () => boolean;
   /** Window: the origins of the windows its frame is nested in, innermost first. */
@@ -172,6 +175,8 @@ class LocationImpl extends LocationProxy {
   #canonical: boolean;
   #parsedUrl: globalThis.URL | null = null;
   readonly #eventTarget: LocationEventTarget | null;
+  /** Whether reload() is firing beforeunload, so a reload() from a listener does nothing. */
+  #unloading = false;
   #onFragmentNavigation: ((url: string, replace: boolean) => void) | null = null;
   #ancestorOrigins: DOMStringList | null = null;
   #ancestorOriginsKey = "";
@@ -372,11 +377,28 @@ class LocationImpl extends LocationProxy {
   }
 
   /**
-   * Reloading loads the document again, which native-dom can't do: NotSupportedError. A
-   * window without a browsing context does nothing, as in Chromium (Location::reload).
+   * Reloading loads the document again, which native-dom can't do. It fires beforeunload at
+   * the window first, as Chromium 158 does before reload() returns, so a test can see the
+   * reload, then throws NotSupportedError whether or not a listener canceled the event:
+   * headless Chromium accepts the confirmation prompt a canceled event asks for and reloads.
+   * A reload() from a beforeunload listener does nothing, as in Chromium. A window without a
+   * browsing context does nothing either (Location::reload). See docs/design/environments.md.
    */
   reload(): void {
-    if (this.#detached()) return;
+    if (this.#detached() || this.#unloading) return;
+    const target = this.#eventTarget;
+    if (target !== null) {
+      this.#unloading = true;
+      try {
+        // BeforeUnloadEvent's returnValue is a string, so TypeScript doesn't take it as an Event.
+        const event = trustedEvent(
+          new BeforeUnloadEvent("beforeunload", { cancelable: true }) as unknown as Event
+        );
+        dispatchAtWindowWithDocumentTarget(target, event, target.document ?? target);
+      } finally {
+        this.#unloading = false;
+      }
+    }
     throw navigationError("Failed to execute 'reload' on 'Location'", this.#href, "reload");
   }
 

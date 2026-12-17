@@ -173,6 +173,78 @@ it("supports location and history state basics", async () => {
   expect(hashChanges[0]).toBeInstanceOf(window.HashChangeEvent);
 });
 
+type UnloadWindow = { event: unknown; onbeforeunload: unknown; BeforeUnloadEvent: unknown };
+type UnloadEvent = { returnValue: string };
+
+it("fires beforeunload inside reload() before throwing, as Chromium 158 does", () => {
+  const window = new Window({ url: "http://localhost/page" });
+  const view = window as unknown as UnloadWindow;
+  const document = window.document;
+  const log: unknown[] = [];
+  const errors: unknown[] = [];
+  window.addEventListener("error", (event) =>
+    errors.push((event as unknown as { message: string }).message)
+  );
+  window.addEventListener(
+    "beforeunload",
+    (event) => {
+      log.push("capture");
+      expect(event.eventPhase).toBe(event.AT_TARGET);
+    },
+    true
+  );
+  window.addEventListener("beforeunload", (event) => {
+    // Chromium's legacy target: the document, while the window's listeners run.
+    expect(event).toBeInstanceOf(view.BeforeUnloadEvent as typeof Event);
+    expect([event.isTrusted, event.cancelable, event.bubbles, event.composed]).toEqual([
+      true,
+      true,
+      false,
+      false
+    ]);
+    expect([event.target, event.currentTarget, view.event]).toEqual([document, window, event]);
+    expect((event as unknown as UnloadEvent).returnValue).toBe("");
+    log.push("bubble");
+    // A reload() from a listener does nothing and fires nothing again.
+    window.location.reload();
+    log.push("nested returned");
+  });
+  window.addEventListener("beforeunload", () => {
+    throw new Error("boom");
+  });
+  expect(() => window.location.reload()).toThrow(
+    expect.objectContaining({ name: "NotSupportedError" })
+  );
+  // A listener's error is reported and doesn't stop the reload.
+  expect(log).toEqual(["capture", "bubble", "nested returned"]);
+  expect(errors).toEqual(["Uncaught Error: boom"]);
+  expect(view.event).toBeUndefined();
+  expect(document.defaultView).toBe(window);
+});
+
+it("still throws from reload() when beforeunload is canceled", () => {
+  // Headless Chromium accepts the prompt a canceled beforeunload asks for, and reloads.
+  const window = new Window({ url: "http://localhost/page" });
+  const seen: [boolean, string][] = [];
+  (window as unknown as UnloadWindow).onbeforeunload = () => "unsaved";
+  window.addEventListener("beforeunload", (event) => {
+    event.preventDefault();
+    seen.push([event.defaultPrevented, (event as unknown as UnloadEvent).returnValue]);
+  });
+  window.addEventListener("beforeunload", (event) => {
+    seen.push([event.defaultPrevented, (event as unknown as UnloadEvent).returnValue]);
+  });
+  expect(() => window.location.reload()).toThrow(
+    expect.objectContaining({ name: "NotSupportedError" })
+  );
+  // The handler ran first, from its slot: its return value set returnValue.
+  expect(seen).toEqual([
+    [true, "unsaved"],
+    [true, "unsaved"]
+  ]);
+  expect(window.location.href).toBe("http://localhost/page");
+});
+
 it("traverses queued entries in order and updates state and URL before popstate", async () => {
   const window = new Window({ url: "https://example.test/start" });
   const { history, location } = window;
@@ -688,7 +760,10 @@ it("makes a removed iframe's Location do nothing and its History throw", () => {
   location.href = "http://localhost/elsewhere";
   location.assign("http://:");
   location.replace("/x");
+  const beforeUnload = vi.fn();
+  frame.addEventListener("beforeunload", beforeUnload);
   location.reload();
+  expect(beforeUnload).not.toHaveBeenCalled();
   location.hash = "next";
   location.protocol = "https";
   location.pathname = "/y";

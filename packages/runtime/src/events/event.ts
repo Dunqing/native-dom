@@ -1787,6 +1787,37 @@ export function dispatchFromTask(target: EventTarget, event: Event): void {
 const emptyListenerRecords: readonly ListenerRecord[] = [];
 
 /**
+ * Dispatches `event` at a window, whose path is itself, with `target` set to the window's
+ * document: the DOM Standard's legacy target override, which Chromium 158 also applies to
+ * beforeunload (target the document, currentTarget the window). Returns false when the event
+ * was canceled.
+ */
+export function dispatchAtWindowWithDocumentTarget(
+  window: EventTarget,
+  event: Event,
+  document: EventTarget
+): boolean {
+  event._startDispatch(window, [window]);
+  event._setTarget(document);
+  event._setCurrentTarget(window);
+  event._setEventPhase(Event.AT_TARGET);
+  const previousWindowEvent = currentWindowEvent;
+  currentWindowEvent = event;
+  try {
+    if (!event._propagationStopped) {
+      window._invoke(event, true);
+    }
+    if (!event._propagationStopped) {
+      window._invoke(event, false);
+    }
+  } finally {
+    currentWindowEvent = previousWindowEvent;
+    event._finishDispatch();
+  }
+  return !event._canceled;
+}
+
+/**
  * Runs a trusted animation or transition event's listeners of its legacy type when the target
  * has none of its own type, which an attribute-only handler counts as in the capture phase.
  */
