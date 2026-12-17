@@ -1,0 +1,65 @@
+{
+ "cols": [
+  "ct:0,0,400,22",
+  "c1:0,0,100,22",
+  "c2:100,0,300,22",
+  "ct2:0,22,303.28,22",
+  "c3:0,22,150,22",
+  "c4:150,22,153.28,22",
+  "ct3:0,44,400,22",
+  "c5:0,44,100,22",
+  "c6:100,44,300,22"
+ ],
+ "pseudoH": {
+  "left": "274px",
+  "right": "0px",
+  "top": "15px",
+  "width": "24px",
+  "height": "24px",
+  "marginLeft": "2px"
+ },
+ "pseudoH2": {
+  "left": "276px",
+  "right": "0px",
+  "top": "13px",
+  "width": "24px",
+  "height": "24px",
+  "marginLeft": "0px"
+ },
+ "pseudoLi": {
+  "left": "-30px",
+  "right": "324.812px",
+  "top": "2px",
+  "width": "19.1875px",
+  "height": "19.1875px",
+  "marginLeft": "0px"
+ },
+ "lhSupported": true,
+ "liRect": [
+  100,
+  99.78,
+  314,
+  20
+ ],
+ "hitLiBefore": "li",
+ "caret": {
+  "pa@0.1,0.8": "#text:Alpha te:5",
+  "pa@0.5,0.5": "#text:Alpha te:10",
+  "pa@0.95,0.2": "#text:Alpha te:10",
+  "pb@0.1,0.8": "#text:Beta:4",
+  "pb@0.5,0.5": "#text:Beta:4",
+  "pb@0.95,0.2": "#text:Beta:4",
+  "pc@0.1,0.8": "#text:c1:2",
+  "pc@0.5,0.5": "#text:c1:2",
+  "pc@0.95,0.2": "#text:c1:2"
+ },
+ "dragEvents": [
+  "dragstart@src",
+  "dragenter@ta",
+  "dragover@ta",
+  "drop@ta",
+  "dragend@src"
+ ],
+ "taValue": "New notedragged words",
+ "srcText": "dragged words"
+}

@@ -1,0 +1,44 @@
+{
+ "supportsViewTimeline": false,
+ "supportsAnimationTimeline": true,
+ "capDisplay": "table-caption",
+ "capSide": "top",
+ "figureDisplay": "table",
+ "figure": [
+  152.19,
+  114.39,
+  95.59,
+  150.8
+ ],
+ "caption": [
+  152.19,
+  114.39,
+  95.6,
+  32.4
+ ],
+ "table": [
+  152.19,
+  146.79,
+  95.59,
+  118.39
+ ],
+ "thead": [
+  153.19,
+  147.79,
+  93.6,
+  38.8
+ ],
+ "theadAnim": "none",
+ "bare": [
+  "table:0,0,25.78,56",
+  "caption:0,0,25.78,36",
+  "td:0,36,25.78,20",
+  "table:0,56,48.02,38",
+  "caption:0,76,48.02,18",
+  "td:0,56,48.02,20",
+  "div:0,94,10.67,36",
+  "div:0,94,10.67,18",
+  "div:0,112,10.67,18",
+  "div:0,112,10.67,18"
+ ]
+}
