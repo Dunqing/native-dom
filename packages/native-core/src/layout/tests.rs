@@ -2069,3 +2069,40 @@ fn hit_geometry_changes_with_box_geometry_only() {
         assert_ne!(doc.layout.hit_geometry(), start, "{extra}");
     }
 }
+
+/// A table without rows holds its children in one anonymous cell (CSS 2.1 §17.2.1): as
+/// wide as an automatic table of one column, a block container inside. Chromium 158.
+#[test]
+fn a_table_without_rows_wraps_its_children_in_an_anonymous_cell() {
+    let doc = layout(
+        "<figure id=f1 style='display:table;margin:0'><table id=t1 style='border-spacing:0'>\
+         <tr><td>abc</td><td>de</td></tr></table></figure>\
+         <div id=o2 style='display:table'><div id=i2 style='display:table'>\
+         <div style='display:table-row'><div style='display:table-cell'>abc</div></div></div></div>\
+         <div id=o3 style='display:table'><div id=d3>x</div>\
+         <table id=t3 style='border-spacing:0'><tr><td>abcdef</td></tr></table></div>\
+         <div id=o4 style='display:table;width:200px;padding:3px;border:2px solid'>\
+         <div id=d4 style='margin:5px 10px'>x</div></div>\
+         <div id=o5 style='display:table;position:relative'><div id=a5 \
+         style='position:absolute;left:0;top:0;width:4px;height:4px'></div>\
+         <p id=p5 style='margin:6px 0'>long words here</p></div>",
+        "body { margin: 0; font: 16px/20px Arial } td { padding: 1px }",
+    );
+    let expected = [
+        ("f1", (0.0, 0.0, 47.59375, 22.0)),
+        ("t1", (0.0, 0.0, 47.59375, 22.0)),
+        ("o2", (0.0, 22.0, 25.796875, 20.0)),
+        ("i2", (0.0, 22.0, 25.796875, 20.0)),
+        ("o3", (0.0, 42.0, 50.046875, 42.0)),
+        ("d3", (0.0, 42.0, 50.046875, 20.0)),
+        ("t3", (0.0, 62.0, 50.046875, 22.0)),
+        ("o4", (0.0, 84.0, 210.0, 40.0)),
+        ("d4", (15.0, 94.0, 180.0, 20.0)),
+        ("o5", (0.0, 124.0, 113.84375, 32.0)),
+        ("a5", (0.0, 124.0, 4.0, 4.0)),
+        ("p5", (0.0, 130.0, 113.84375, 20.0)),
+    ];
+    for (id, rect) in expected {
+        assert_eq!(doc.rect(id), rect, "{id}");
+    }
+}
