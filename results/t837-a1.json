@@ -94,5 +94,13 @@
  },
  "gate": "Full gate + native-core jobs (clippy, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack, release:packages:pack) passed on 8a767aa (= the two commits on 091d62b). Rebased onto 32e9299 (packages/vitest only): pnpm -w typecheck, runtime tests and native-core tests passed, pushed f07598e.",
  "wpt": "intersection-observer on wip/perf-2-t837 5ddfb62 (same runtime change): run 50026690204 success. No manifest folder covers table layout or cssom-view.",
- "monitor": "Monitor browser projects not run locally (context budget); the table change affects only display: table boxes without row/row-group children, which laid out at 0x0 before. Monitor's scheduled Compatibility run on main will cover them."
+ "monitor": "Monitor browser projects not run locally (context budget); the table change affects only display: table boxes without row/row-group children, which laid out at 0x0 before. Monitor's scheduled Compatibility run on main will cover them.",
+ "coordinator_items_r20": {
+  "item4_display_table": "Confirmed and fixed for block and <table> children (54d57e2). A display:table whose children include a display:table-cell without a row still takes the old path (cells without a row: documented 0x0); not hit by this suite's failures, left as a gap.",
+  "item5_cell_geometry": "Not checked here. Collapsed borders are a documented approximation (layout-precision.md). The border-spacing:0 height case (Chromium 42x22, native-dom 42x20) is not tied to a failing test; worth a minimal test in a follow-up.",
+  "item6_locators": "Agrees with this task's classification (C16). Recommendation for the decision: in Chromium mode, actions (click/hover) resolve locators in Playwright, which reads content alt text, while expect.element resolves them with ivya in the page, which doesn't (t751: Chromium's ivya also fails these names). To match Chromium mode, native-dom's action path (packages/vitest/src/browser/commands/locate.ts) would apply Playwright's alt-text rule when it computes pseudo-element content for role names, leaving expect.element on ivya. That fixes the 9 collapsible_headings tests and about 120 s of timeouts in this suite. It is native-dom code, but it reproduces a Playwright rule inside Vitest's selector engine. Not implemented; needs the user's go.",
+  "item7_content_strings": "Not checked here (no failing test pointed to it).",
+  "item9_remaining": "This run (Trilium 30d9a544, Linux) has no emoji_mention failures; the rest of the agent's groups match the ones in classification_remaining_71.",
+  "platform": "Consistent: this run is on Linux, where Chromium passes all 3,324 tests, so no Ctrl-shortcut failures appear on either side."
+ }
 }
