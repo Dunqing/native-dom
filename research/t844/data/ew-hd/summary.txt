@@ -1,0 +1,4 @@
+round=1 side=base-happy-dom exit=0 passed=8297/8475 wall=617.25s peakPss=1607MB treeCpu=1992.8s
+round=1 side=head-happy-dom exit=0 passed=8297/8475 wall=614.04s peakPss=1686MB treeCpu=2005.62s
+round=2 side=head-happy-dom exit=0 passed=8297/8475 wall=607.46s peakPss=3034MB treeCpu=1976.97s
+round=2 side=base-happy-dom exit=0 passed=8297/8475 wall=662.56s peakPss=1688MB treeCpu=2167.2s

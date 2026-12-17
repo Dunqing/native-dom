@@ -1,0 +1,6 @@
+native-dom wall base-build n=6 median=21.4 range=20.7-22.7 | head n=3 median=20.9 range=20.4-21.4 | ratio of medians 0.974 | per-round 0.943, 0.947, 1.035 | head<base pairs 13/18
+native-dom cpu  base-build n=6 median=62.7 range=60.2-66.9 | head n=3 median=61.3 range=60.3-63.3 | ratio of medians 0.977 | per-round 0.955, 0.949, 1.049 | head<base pairs 10/18
+native-dom pss  base-build n=6 median=548.5 range=529.0-555.0 | head n=3 median=542.0 range=529.0-544.0 | ratio of medians 0.988 | per-round 1.000, 0.970, 0.988 | head<base pairs 14/18
+happy-dom  wall base-build n=6 median=28.6 range=27.6-30.4 | head n=3 median=25.9 range=25.2-26.9 | ratio of medians 0.907 | per-round 0.887, 0.968, 0.856 | head<base pairs 18/18
+happy-dom  cpu  base-build n=6 median=92.0 range=89.0-98.5 | head n=3 median=84.1 range=82.1-87.4 | ratio of medians 0.914 | per-round 0.897, 0.975, 0.856 | head<base pairs 18/18
+happy-dom  pss  base-build n=6 median=556.0 range=550.0-564.0 | head n=3 median=572.0 range=555.0-587.0 | ratio of medians 1.029 | per-round 1.055, 1.027, 0.998 | head<base pairs 3/18

@@ -1,0 +1,23 @@
+== vueuse-forks
+native-dom wall median=21.9 range=20.7-26.9 | head n=5 median=20.9 range=19.9-23.2 | ratio of medians 0.956 | per-round 0.902, 0.935, 0.943, 0.939, 0.975 | head<base pairs 38/50
+native-dom cpu  median=63.9 range=59.7-75.2 | head n=5 median=61.2 range=58.1-68.7 | ratio of medians 0.958 | per-round 0.937, 0.932, 0.951, 0.944, 0.975 | head<base pairs 37/50
+native-dom pss  median=543.0 range=526.0-673.0 | head n=5 median=550.0 range=534.0-563.0 | ratio of medians 1.013 | per-round 0.939, 1.026, 0.967, 1.019, 1.004 | head<base pairs 19/50
+happy-dom  wall median=27.7 range=26.3-33.2 | head n=5 median=25.6 range=23.4-27.6 | ratio of medians 0.922 | per-round 0.859, 0.939, 0.928, 0.870, 0.838 | head<base pairs 45/50
+happy-dom  cpu  median=89.0 range=84.6-107.2 | head n=5 median=82.9 range=75.6-88.7 | ratio of medians 0.931 | per-round 0.853, 0.945, 0.936, 0.874, 0.832 | head<base pairs 45/50
+happy-dom  pss  median=555.0 range=545.0-565.0 | head n=5 median=544.0 range=517.0-552.0 | ratio of medians 0.980 | per-round 0.980, 0.988, 0.978, 0.930, 0.980 | head<base pairs 44/50
+== preact-threads
+native-dom wall median=10.2 range=9.3-13.6 | head n=5 median=10.1 range=9.8-10.9 | ratio of medians 0.985 | per-round 0.862, 1.009, 1.016, 1.047, 0.985 | head<base pairs 24/50
+native-dom cpu  median=31.3 range=28.7-40.5 | head n=5 median=30.6 range=29.7-33.4 | ratio of medians 0.979 | per-round 0.865, 1.022, 1.019, 1.014, 0.979 | head<base pairs 25/50
+native-dom pss  median=326.5 range=297.0-571.0 | head n=5 median=328.0 range=299.0-332.0 | ratio of medians 1.005 | per-round 0.742, 1.006, 0.882, 0.985, 1.019 | head<base pairs 28/50
+== bus-threads
+native-dom wall median=199.6 range=192.9-210.3 | head n=3 median=194.1 range=192.7-202.3 | ratio of medians 0.973 | per-round 1.032, 0.981, 0.922 | head<base pairs 14/18
+native-dom cpu  median=597.2 range=572.8-634.3 | head n=3 median=580.2 range=568.6-606.2 | ratio of medians 0.972 | per-round 1.046, 0.980, 0.907 | head<base pairs 13/18
+native-dom pss  median=1485.5 range=1378.0-1948.0 | head n=3 median=1474.0 range=1449.0-1514.0 | ratio of medians 0.992 | per-round 0.852, 1.008, 1.003 | head<base pairs 10/18
+== ew-nd
+native-dom wall median=562.2 range=521.1-604.8 | head n=3 median=511.4 range=508.5-560.4 | ratio of medians 0.910 | per-round 0.868, 1.040, 0.907 | head<base pairs 15/18
+native-dom cpu  median=1812.8 range=1685.4-1934.7 | head n=3 median=1644.8 range=1635.5-1805.0 | ratio of medians 0.907 | per-round 0.868, 1.038, 0.902 | head<base pairs 15/18
+native-dom pss  median=1702.5 range=1553.0-1896.0 | head n=3 median=3102.0 range=3055.0-3122.0 | ratio of medians 1.822 | per-round 1.697, 1.822, 1.904 | head<base pairs 0/18
+== ew-hd
+happy-dom  wall median=639.9 range=617.2-662.6 | head n=2 median=610.8 range=607.5-614.0 | ratio of medians 0.954 | per-round 0.995, 0.917 | head<base pairs 4/4
+happy-dom  cpu  median=2080.0 range=1992.8-2167.2 | head n=2 median=1991.3 range=1977.0-2005.6 | ratio of medians 0.957 | per-round 1.006, 0.912 | head<base pairs 3/4
+happy-dom  pss  median=1647.5 range=1607.0-1688.0 | head n=2 median=2360.0 range=1686.0-3034.0 | ratio of medians 1.432 | per-round 1.049, 1.797 | head<base pairs 1/4

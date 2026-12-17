@@ -1,0 +1,9 @@
+round=1 side=base-native-dom exit=0 10166/10644 passed, 0 failed wall=196.3s peakPss=1948.8MB treeCpu=575.989s
+round=1 side=aa-native-dom exit=0 10166/10644 passed, 0 failed wall=195.6s peakPss=1605.6MB treeCpu=583.274s
+round=1 side=head-native-dom exit=0 10166/10644 passed, 0 failed wall=202.3s peakPss=1514.7MB treeCpu=606.174s
+round=2 side=aa-native-dom exit=0 10166/10644 passed, 0 failed wall=202.8s peakPss=1498MB treeCpu=611.053s
+round=2 side=head-native-dom exit=0 10166/10644 passed, 0 failed wall=194.1s peakPss=1449MB treeCpu=580.154s
+round=2 side=base-native-dom exit=0 10166/10644 passed, 0 failed wall=192.9s peakPss=1378.2MB treeCpu=572.818s
+round=3 side=head-native-dom exit=0 10166/10644 passed, 0 failed wall=192.7s peakPss=1474.9MB treeCpu=568.63s
+round=3 side=base-native-dom exit=0 10166/10644 passed, 0 failed wall=207.6s peakPss=1473.7MB treeCpu=619.151s
+round=3 side=aa-native-dom exit=0 10166/10644 passed, 0 failed wall=210.3s peakPss=1466.7MB treeCpu=634.259s

@@ -1,0 +1,8 @@
+base-1: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1302MB maxThreads=33
+head-1: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1583MB maxThreads=31
+headoff-1: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1579MB maxThreads=31
+base-2: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1741MB maxThreads=30
+head-2: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1605MB maxThreads=30
+headoff-2: Tests  102 failed | 2712 passed | 1 skipped  maxPss=1636MB maxThreads=30
+full-head: Tests  153 failed | 8299 passed | 23 skipped  maxPss=1993MB maxThreads=30
+full-base: Tests  153 failed | 8299 passed | 23 skipped  maxPss=2194MB maxThreads=30
