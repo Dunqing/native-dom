@@ -1,0 +1,73 @@
+{
+ "task": "t842",
+ "attempt": 1,
+ "status": "landed",
+ "landed": {
+  "main": "9e5b721a",
+  "commits": {
+   "29ca675a": "fix(vitest): resolve action locators with Playwright's pseudo-element content names",
+   "2d2e57a3": "fix(native-core): lay out table captions above and below the grid",
+   "9e5b721a": "docs(compatibility): list table column widths, pseudo-element boxes and three other gaps"
+  }
+ },
+ "setup": "TriliumNext/Trilium 30d9a544 (still main's head on 2026-12-17), packages/ckeditor5 + packages/commons + tsconfig.base.json in a standalone pnpm workspace (nodeLinker: hoisted; vitest, @vitest/browser, @vitest/browser-playwright 5.1.2, playwright 1.66.0, vite 8.4.2, katex 0.19.1, bootstrap 5.3.9), as t837. Chromium 158.0.8127.88 (headless shell 1243 linked as 1259). Node 22.23.5, 4 vCPU cloud container. native-dom: release binding (19.3 MB, build:native), runtime and vitest packed per build under unique tarball names, native-core linked. Config: vitest.native.config.ts = Trilium's test options + nativeDomBrowser() + pool: 'forks' + json reporter. Probes: src/dbg/*.spec.ts in the same package, run in both modes and written out with commands.writeFile. Scratch only; nothing posted.",
+ "runs": {
+  "before_main_f97a5d5": "3,253 pass / 71 fail, 183 s wall (the first run in the fresh copy; same failure set as t837's 71)",
+  "after_part_a_5e3861c": "3,259 pass / 65 fail, 134 s wall. Test by test against before: 7 fail->pass (collapsible_headings_read_only 4, collapsible_headings_ui 3), 1 pass->fail (scrollable_bar 'stops a hold at the edge', 171 vs 172: timing-dependent, it fails in t837's run and passes in this task's first run)",
+  "after_captions_8d97822b": "3,260 pass / 65 fail, 134 s (3,260 includes one probe spec): no test changes; the sticky-header tests now fail on the view-timeline styles instead of the 0x0 captioned figure",
+  "note": "Single runs, not interleaved; wall times indicative only. The 183 -> 134 s drop is the 7 x 15 s actionability timeouts that no longer happen. The Trilium runs used 5e3861c and 8d97822b, which differ from the landed 29ca675a/2d2e57a3 only by formatting and type annotations."
+ },
+ "part_a_alt_text": {
+  "commit": "29ca675a fix(vitest): resolve action locators with Playwright's pseudo-element content names",
+  "what": "packages/vitest/src/browser/commands/pseudo-content.ts reimplements Playwright 1.66's parseCSSContentPropertyAsString (injected roleUtils getCSSContent): alternative text after '/', strings and attr(name) joined, any other item gives no text, display:none / visibility:hidden pseudos give none. locate.ts resolves actions (resolveSelector, waitForSelector, so click, hover, fill, type, drag targets and actionability) with a locator subclass whose elements()/query() run ivya with the window's getComputedStyle answering ::before/::after content as Playwright's result in one quoted string (restored after each synchronous lookup). expect.element and the locator methods keep ivya's rule, as Chromium mode does. The element's own `content` (not a pseudo's), which Playwright also reads, isn't covered: ivya never reads it.",
+  "evidence": "Names from Playwright 1.66 + Chromium 158 (locator.ariaSnapshot and getByRole exact counts) for 9 content values. test/browser-fixture/pseudo-names.test.ts (10 tests: 8 names on the action path, hover, and expect.element/query keeping ivya's names plus the restored getComputedStyle) passes unchanged in Vitest's Chromium mode (Vitest 5.1.2, Playwright 1.66, Chromium 158) and on native-dom; with locate.ts reverted, the alt, attr and multi-string cases, hover and the restore test time out. Trilium: 7 collapsible_headings tests fail->pass (the brief's 9 was an estimate; the other 2 are pseudo-element geometry, below).",
+  "docs": "docs/design/vitest-integration.md Browser mode bullet 'Locator names in actions'; docs/compatibility.md one line under Browser mode.",
+  "tracker": "C16 can be marked fixed on native-dom's side (actions); expect.element keeps Chromium mode's ivya behavior by design."
+ },
+ "vitest_finding_ivya": "Upstream, recorded only (no issue/PR): Vitest 5.1.2's ivya (dist/locators-*.js, the pseudo-content reader `Nt`) takes a pseudo's computed `content` and, if it starts and ends with a quote, drops the first and last character. For `content: \"\\ea50\" / \"\"` (serialized `\"\\uea50\" / \"\"` in Chromium 158 and native-dom) the name gets `\\uea50\" / \"`; `\"a\\\"b\" \"c\"` gives `a\\\"b\" \"c`. Playwright tokenizes the value, reads the alternative text after '/', joins strings and attr(), and skips hidden pseudos. So in Chromium mode the same getByRole locator finds the element for userEvent/locator actions (Playwright) and not for expect.element (ivya).",
+ "fix_captions": {
+  "commit": "2d2e57a3 fix(native-core): lay out table captions above and below the grid",
+  "what": "Captions were 0x0 (documented approximation), and has_anonymous_cell returned false when a row-less table had a caption child, so CKEditor's <figure class='table'><table>...</table><figcaption></figure> (figcaption is display: table-caption) laid out the whole figure and table at 0x0. Captions now sit above (caption-side: top, document order) or below the grid and its borders, as wide as the table, and widen the table to their min-content width; the anonymous cell lays out the non-caption children only (the table's child list is swapped during compute_block_layout).",
+  "evidence": "Minimal test (sticky probe): figure.table with a caption in Trilium's styles: Chromium 158 figure 92.56x146.72, caption 32.38 tall above the table; native-dom before 0x0 for figure, caption, table and thead; after 95.59x150.8 (the rest is the documented collapsed-border and kerning differences). Regression test layout/tests.rs captions_sit_above_and_below_the_grid_as_wide_as_the_table: 14 rects equal to Chromium 158's exactly. docs/design/layout-precision.md updated.",
+  "suite_effect": "No pass/fail change in this suite (the sticky-header tests that hit it also need view-timeline); their first assertions (header start > 10 px below the figure) now pass."
+ },
+ "classification": {
+  "already_classified_by_t837 (16, not redone)": "multicolumn @container 4, aside float line boxes 4, table_scroll_read_only max-width: stretch 4 (still 900 vs 600 here), math anchor positioning 1 (math_input_view:305), vim_shell resource timing 1, theme/tables + resizable_widgets reverted CDP 2.",
+  "native_dom_gap_scroll_driven_animations (9)": "table_sticky_header_read_only 7, table_sticky_header 1, table_touch_selection 'hides the cells under the stuck header rows' 1. Trilium's sticky headers are inside @supports (view-timeline-name: --table-header). Minimal: CSS.supports('view-timeline-name: --a') Chromium 158 true, native-dom false (CSS.supports('animation-timeline: scroll()') true in both); thead animation-name Chromium 'table-header-stick, table-header-stuck', native-dom 'none'. Large: needs Stylo's view-timeline properties and scroll-driven animation timing. Known gap.",
+  "native_dom_gap_col_widths (8, likely 9)": "table_column_bar resize tests at lines 390, 481, 496, 527, 562, 595, 671, 745 (expectNear of a column edge, off by 2-149 px), likely 648 too. The resize preview writes <colgroup><col style='width:Npx'>. Minimal: 400 px table, cols 100/300 px: Chromium 158 cells 100/300, native-dom 200/200; auto table with cols 150/50: Chromium 150/153.28 (table 303.28), native-dom 37.59/153.28; cols 25%/auto in 400 px: Chromium 100/300, native-dom 200/200. Documented approximation (layout-precision.md). Clear cause; the fix is Chromium's auto-layout distribution with constrained (fixed-width) and percent columns from <col>/<colgroup> and cell widths. Not done here (context budget): candidate follow-up.",
+  "native_dom_gap_pseudo_element_boxes (5)": "collapsible_headings 'takes a press right after the text with the plain heading style' and 'isOnHeadingArrow ... without an underline' (the plugin reads getComputedStyle(h, '::after').left with inset-inline-end: 0: Chromium '274px', native-dom 'auto', so the hit test gets NaN); collapsible_list_items 3 (the arrow is li::before outside the li's box: elementFromPoint there gives the li in Chromium, not in native-dom; the tests also read ::before left/width). Documented: '::before and ::after generate no layout boxes' (layout-precision.md). Large.",
+  "native_dom_gap_selection_drag (1)": "drag_out_of_editor 'moves the text into a text box outside the editor'. Minimal: select a <p>'s text, userEvent.dragAndDrop(p, textarea): Chromium fires dragstart@p, dragenter/dragover/drop@textarea, dragend@p and the value becomes 'New notedragged words'; native-dom fires no drag events and drops nothing (it drags only draggable sources). Medium.",
+  "native_dom_gap_svg_image_size (1)": "content_embed_caret 'enters with Up from a line that ends with an image of no size'. Minimal: <span style='display:inline-flex'><img src='data:image/svg+xml,...width=40 height=40'></span>: naturalWidth/Height 40x40 in both, wrapper Chromium 40x40, native-dom 0x0. Cause not traced (SVG intrinsic size not reaching layout, or the flex item); likely clear once traced.",
+  "native_dom_gap_quirks_scrolling_element (1)": "block_reference_read_only 'scrolls the root of a page that has no scrolling element': t837's analysis (5e4c67f dropped; needs quirks-mode body.scrollTop mapped to the viewport). Not re-landed.",
+  "timing_dependent (1)": "scrollable_bar 'stops a hold at the edge ...' 171 vs 172: passed in the first run here, failed in the next two and in t837's.",
+  "unverified (23, no Chromium-checked minimal test)": {
+   "inline_widget_caret 6": "an inline chip wraps over 4 lines where the spec expects 3 (and caret paths follow). Plain 'lorem ' x14 in a 30ch monospace box wraps to 3 lines in both engines (30ch: Chromium 288.98, native-dom 288.05, the documented monospace metrics), so the difference is in the chip's inline box (padding/border) or its label; needs a reduction.",
+   "format_painter_ui 2": "after userEvent.click / a drag selection the model selection isn't in the clicked paragraph (expected path 1, got 0); caret placement from a click (t768 area); not reduced.",
+   "hidden_blocks 4": "a dragged section is removed but not inserted at the drop (synthetic DragEvents, constructed DataTransfer). caretRangeFromPoint matches Chromium on plain paragraphs (9 points), so the cause is elsewhere (likely the plugin's drop-target lookup by block geometry); not reduced.",
+   "collapsible/open_state 1": "'keeps the arrow's aria-expanded in sync' times out at 15 s even with the file alone; the test body is synchronous, so a hook or the previous test's cleanup hangs; not traced.",
+   "table group 5": "table_column_bar 305 (no room element while touch is in use) and 648 (scroll near the ends; likely col widths), table_touch_selection 130 (getAnimations() empty for the fade-in), table_distribute_columns 'measures right-to-left content' ([] vs 3 widths), table_scroll 338 (366 > 366).",
+   "math 5": "main_form_view 2 (MathLive field heights 92.39 vs 100, tall formula 60 vs > 80: shadow-DOM layout with KaTeX web fonts, probably needs real font metrics), math_command 1 (balloon arrow_nw vs arrow_s: fits-below check), math_input_view 'lets a theme draw the menu headings' (computed-style tuple differs; values not printed by Vitest's diff), math_input_view_unavailable (notice text '' vs 'Math editor unavailable')."
+  }
+ },
+ "final_native_dom_only": "65 failing (of 3,324) after Part A, all passing on Chromium 158; 64 without the timing-dependent scrollable_bar test. By class: 16 classified by t837, 9 scroll-driven animations, 8-9 <col> widths, 5 pseudo-element boxes, 1 selection drag, 1 SVG image size, 1 quirks scrollingElement, 1 timing-dependent, 23 unverified (see above; some table ones are likely <col> widths).",
+ "known_gaps_docs": "docs/compatibility.md Known gaps (9e5b721a), one line each: table column widths, pseudo-element boxes, scroll-driven animations, dragging a text selection, SVG images in a flex wrapper. The deslop pass covered the added lines.",
+ "gate": "Full gate + native-core jobs (cargo fmt, fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack) passed on 9e5b721a (on f97a5d5, main unmoved); pushed to main f97a5d5f..9e5b721a.",
+ "wpt": "Not run: Part A changes only the Vitest browser-mode action path; the caption change is CSS table layout, which no WPT manifest folder covers (t837).",
+ "monitor": "Not run locally (context budget). The caption change affects only tables with display: table-caption children (before: 0x0 captions, and 0x0 row-less tables with a caption); browser projects with captioned tables (Bootstrap's table docs tests, Vuetify data tables) are the ones it can reach. Monitor's scheduled Compatibility run on main will cover them.",
+ "wip_branch": "wip/perf-2-t842",
+ "follow_ups": [
+  "<col>/<colgroup> and cell widths in table layout (8-9 table_column_bar tests): Chromium's auto-layout distribution with fixed and percent columns; minimal values above.",
+  "SVG data-URL image at 0x0 in an inline-flex wrapper (content_embed_caret 1): trace and fix.",
+  "Reduce the 23 unverified failures, starting with inline_widget_caret (6) and hidden_blocks (4)."
+ ],
+ "gotchas": [
+  "Probe output: commands.writeFile with a path inside the project root (./test-output/...); an absolute scratch path is refused by Vite's server.fs, in Chromium mode and native-dom alike. native-dom's server.provider reports 'playwright', so name the output per run, not per provider.",
+  "pnpm 10 ignores package.json pnpm.overrides when pnpm-workspace.yaml exists, and a link: override isn't hoisted under nodeLinker: hoisted; add @native-dom/native-core as a direct link: devDependency instead.",
+  "Trilium's own main is still 30d9a544; fetch it by a deepened main (git fetch --depth 100 origin main), as a short SHA can't be fetched."
+ ],
+ "research_branch": "wip/perf-2-t842-research (c3225ce2): probe specs, configs, scripts and run summaries",
+ "branches_for_cleanup": [
+  "wip/perf-2-t842 (= main 9e5b721a)",
+  "wip/perf-2-t842-research (c3225ce2)"
+ ]
+}
