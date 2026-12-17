@@ -280,7 +280,35 @@ impl DocumentStore {
 
     /// [`Self::observe_style_attribute`] for the nodes being serialized or cloned.
     pub(crate) fn observe_style_attributes_in(&self, root: NodeId, include_root: bool) {
-        self.unsynced_style_attributes.borrow_mut().retain(|&id| {
+        let mut unsynced = self.unsynced_style_attributes.borrow_mut();
+        if unsynced.is_empty() {
+            return;
+        }
+        // Walk the subtree first, removing its entries: a cloned template or a serialized
+        // element is usually far smaller than the set, which keeps every element whose
+        // inline style script wrote and never read. Scanning the set costs an ancestor
+        // walk per entry on every deep clone, and Solid clones a template per component:
+        // on base-ui-solid under realmPool the scan was 0.5 s of 14 s of Rust, and the walk
+        // took cloneNode's CPU from 1.07 to 0.34 s (t832, profiles at 04343e1, release
+        // bindings). Past a budget the subtree is large, so the scan finishes the job.
+        let mut budget = unsynced.len().saturating_mul(8);
+        let mut next = if include_root {
+            Some(root)
+        } else {
+            self.node(root).ok().and_then(|node| node.first_child)
+        };
+        while let Some(id) = next {
+            if budget == 0 {
+                break;
+            }
+            budget -= 1;
+            unsynced.remove(&id);
+            next = self.next_in_tree_order(root, id).ok().flatten();
+        }
+        if next.is_none() || unsynced.is_empty() {
+            return;
+        }
+        unsynced.retain(|&id| {
             if id == root {
                 !include_root
             } else {
