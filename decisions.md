@@ -1197,3 +1197,5 @@ Decision (2026-12-16, r20, user "Go" on three pending items): (1) t763 (review o
 Decision (2026-12-17, r20): release 0.0.13 is done (20391d90; tags packages-v0.0.13 and native-core-v0.0.13 created by the user; Release: native core run 49991758343, Release: JS packages run 49992987517; npm 0.0.13 for every package). Cloud sessions can't create tags (403 on gh api git/refs and git push of tags), so the user creates release tags and bumpp needs --release <version>. The user said "Yes review that": t834 reviews t832's e5b1051 and 01929bd and lands them if safe.
 
 Decision (2026-12-17, r20): The user said "go ahead" to a Vitest-fork study of the per-file module-loading cost (t835). Work stays on Dunqing/vitest wip branches; the rule "don't create a vitest issues/Prs now" still stands.
+
+Decision (2026-12-17, r20): location.reload() will fire beforeunload as Chromium does; navigation otherwise stays unsupported (user: "do it"). If keeping the document without throwing is needed, that comes back to the user (t841).

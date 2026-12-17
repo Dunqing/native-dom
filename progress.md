@@ -1498,3 +1498,4 @@
 - 2026-12-17 r20: t834 done (005fe36, 05113c3 on main). Queued t836 (coverage map docs) and t837 (Trilium ckeditor5 browser mode), user "go ahead".
 - 2026-12-17 r20: t836 done (70c07b1). Queued t838 (FormData on Node 24) and t839 (realmPool module-count diagnostic and docs), user "go ahead".
 - 2026-12-17 r20: queued t840 (shorten coverage docs, review fixes), user "i think these docs need to shorten up" / "go ahead".
+- 2026-12-17 r20: queued t841 (reload fires beforeunload), user "do it".
