@@ -1,0 +1,15 @@
+diff --git a/packages/vitest/src/node/environment.ts b/packages/vitest/src/node/environment.ts
+index 932fd25..d75a4d8 100644
+--- a/packages/vitest/src/node/environment.ts
++++ b/packages/vitest/src/node/environment.ts
+@@ -662,7 +662,9 @@ export const environment: Environment = {
+     installRejectionHook();
+     try {
+       runtime = await loadRealmRuntime(context);
+-      rt = runtime;
++      // [t829 diagnostic, not for main] NATIVE_DOM_T829_WARM_WINDOW=1: build the file's Window
++      // from the worker's runtime, whose code is already warm, instead of the realm's fresh one.
++      rt = process.env.NATIVE_DOM_T829_WARM_WINDOW === "1" ? workerRuntime : runtime;
+       realmSetup = true;
+       env = environment.setup(global as never, options) as typeof env;
+     } catch (error) {

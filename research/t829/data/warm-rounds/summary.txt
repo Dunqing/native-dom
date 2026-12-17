@@ -1,0 +1,41 @@
+23:37:46 preact r1 off:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.9s peakPss=819.2MB 
+23:37:53 preact r1 on:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.4s peakPss=847.9MB 
+23:38:00 preact r1 aa:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.5s peakPss=862.7MB 
+23:38:07 preact r2 on:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.4s peakPss=849.5MB 
+23:38:15 preact r2 aa:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.5s peakPss=803.2MB 
+23:38:22 preact r2 off:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.4s peakPss=791.4MB 
+23:38:29 preact r3 aa:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.4s peakPss=833.4MB 
+23:38:36 preact r3 off:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.4s peakPss=807.8MB 
+23:38:43 preact r3 on:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.3s peakPss=835.8MB 
+23:38:49 preact r4 off:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.2s peakPss=892MB 
+23:38:56 preact r4 on:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.1s peakPss=834.1MB 
+23:39:03 preact r4 aa:   [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=6.3s peakPss=801MB 
+23:39:11 vueuse r1 off:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.6s peakPss=607.3MB 
+23:39:19 vueuse r1 on:   [native-dom] run 1: exit=1 738/749 passed, 3 failed, 0 skipped wall=7.6s peakPss=683.7MB 
+23:39:28 vueuse r1 aa:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.7s peakPss=644.6MB 
+23:39:36 vueuse r2 on:   [native-dom] run 1: exit=1 738/749 passed, 3 failed, 0 skipped wall=7.5s peakPss=706MB 
+23:39:44 vueuse r2 aa:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.5s peakPss=654.1MB 
+23:39:52 vueuse r2 off:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.7s peakPss=677.7MB 
+23:40:01 vueuse r3 aa:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.6s peakPss=683.4MB 
+23:40:09 vueuse r3 off:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.8s peakPss=670MB 
+23:40:17 vueuse r3 on:   [native-dom] run 1: exit=1 738/749 passed, 3 failed, 0 skipped wall=7.8s peakPss=638.3MB 
+23:40:26 vueuse r4 off:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.5s peakPss=622.2MB 
+23:40:34 vueuse r4 on:   [native-dom] run 1: exit=1 738/749 passed, 3 failed, 0 skipped wall=7.7s peakPss=656.9MB 
+23:40:42 vueuse r4 aa:   [native-dom] run 1: exit=0 741/749 passed, 0 failed, 0 skipped wall=7.6s peakPss=670.8MB 
+23:43:08 base-ui-solid r1 off:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=143.9s peakPss=2892.3MB 
+23:45:33 base-ui-solid r1 on:   [native-dom] run 1: exit=1 10160/10644 passed, 9 failed, 475 skipped wall=144.6s peakPss=2478MB 
+23:47:47 base-ui-solid r1 aa:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=133.3s peakPss=2379.6MB 
+23:50:13 base-ui-solid r2 on:   [native-dom] run 1: exit=1 10160/10644 passed, 9 failed, 475 skipped wall=145.3s peakPss=2396.9MB 
+23:52:25 base-ui-solid r2 aa:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=131.5s peakPss=2144MB 
+23:54:35 base-ui-solid r2 off:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=129.6s peakPss=2081.3MB 
+23:56:42 base-ui-solid r3 aa:   [native-dom] run 1: exit=1 10168/10644 passed, 1 failed, 475 skipped wall=126.1s peakPss=2051.2MB 
+23:58:47 base-ui-solid r3 off:   [native-dom] run 1: exit=0 10169/10644 passed, 0 failed, 475 skipped wall=124.2s peakPss=2264.7MB 
+00:01:03 base-ui-solid r3 on:   [native-dom] run 1: exit=1 10159/10644 passed, 10 failed, 475 skipped wall=135.4s peakPss=2463.7MB 
+00:05:08 element-web r1 off: [native-dom] run 1: exit=0 passed=8297/8475 wall=243.88s peakPss=2681MB peakProcPss=1287MB anonHugeAtPeak=36MB duration=234.18s env=12.55s transform=33.16s setup=192.81s import=188.77s tests=217.56s ndSetups=697 ndSetup=3.98s ndPopulate=966ms rtProfiles=- rtWrappers=-
+00:09:17 element-web r1 on: [native-dom] run 1: exit=1 passed=8191/8475 failed=104 wall=248.72s peakPss=2569MB peakProcPss=1135MB anonHugeAtPeak=54MB duration=246.57s env=11.29s transform=35.30s setup=193.56s import=200.78s tests=241.71s ndSetups=697 ndSetup=2.01s ndPopulate=868ms rtProfiles=- rtWrappers=-
+00:12:59 element-web r1 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=221.20s peakPss=2482MB peakProcPss=1173MB anonHugeAtPeak=30MB duration=219.26s env=12.48s transform=30.23s setup=172.57s import=179.09s tests=209.61s ndSetups=697 ndSetup=3.85s ndPopulate=896ms rtProfiles=- rtWrappers=-
+00:17:03 element-web r2 on: [native-dom] run 1: exit=1 passed=8207/8475 failed=89 wall=242.68s peakPss=2601MB peakProcPss=1168MB anonHugeAtPeak=50MB duration=240.52s env=11.19s transform=33.32s setup=188.22s import=198.03s tests=235.55s ndSetups=697 ndSetup=2.04s ndPopulate=848ms rtProfiles=- rtWrappers=-
+00:20:33 element-web r2 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=209.04s peakPss=2541MB peakProcPss=1137MB anonHugeAtPeak=36MB duration=207.19s env=11.57s transform=29.13s setup=160.54s import=167.07s tests=203.40s ndSetups=697 ndSetup=3.69s ndPopulate=779ms rtProfiles=- rtWrappers=-
+00:23:58 element-web r2 off: [native-dom] run 1: exit=0 passed=8297/8475 wall=204.67s peakPss=2380MB peakProcPss=1140MB anonHugeAtPeak=26MB duration=202.83s env=10.82s transform=28.94s setup=158.41s import=162.82s tests=199.36s ndSetups=697 ndSetup=3.73s ndPopulate=992ms rtProfiles=- rtWrappers=-
+00:27:25 element-web r3 aa: [native-dom] run 1: exit=0 passed=8297/8475 wall=205.94s peakPss=2355MB peakProcPss=1088MB anonHugeAtPeak=30MB duration=204.10s env=11.50s transform=28.71s setup=160.00s import=165.24s tests=198.24s ndSetups=697 ndSetup=3.64s ndPopulate=960ms rtProfiles=- rtWrappers=-
+00:30:50 element-web r3 off: [native-dom] run 1: exit=0 passed=8297/8475 wall=204.40s peakPss=2478MB peakProcPss=1083MB anonHugeAtPeak=24MB duration=202.64s env=10.95s transform=28.08s setup=159.34s import=163.41s tests=197.71s ndSetups=697 ndSetup=3.49s ndPopulate=880ms rtProfiles=- rtWrappers=-

@@ -1,0 +1,37 @@
+
+preact
+  off n=4 wall med     6.4 (6.2-6.9)  per-round/off 1.000, 1.000, 1.000, 1.000  PSS med 814  passed [1486]/1497
+  aa  n=4 wall med     6.5 (6.3-6.5)  per-round/off 0.942, 1.016, 1.000, 1.016  PSS med 818  passed [1486]/1497
+  on  n=4 wall med     6.3 (6.1-6.4)  per-round/off 0.928, 1.000, 0.984, 0.984  PSS med 842  passed [1486]/1497
+  tests failing only with the warm window: 0
+
+vueuse
+  off n=4 wall med     7.7 (7.5-7.8)  per-round/off 1.000, 1.000, 1.000, 1.000  PSS med 646  passed [741]/749
+  aa  n=4 wall med     7.6 (7.5-7.7)  per-round/off 1.013, 0.974, 0.974, 1.013  PSS med 662  passed [741]/749
+  on  n=4 wall med     7.7 (7.5-7.8)  per-round/off 1.000, 0.974, 1.000, 1.027  PSS med 670  passed [738]/749
+  tests failing only with the warm window: 3
+    4x packages/core/createTemplatePromise/index.browser.test.ts > createTemplatePromise > should work
+    4x packages/core/useStorage/index.browser.test.ts > useStorage > undefined value with existing store
+    4x packages/core/useTimeAgoIntl/index.browser.test.ts > useTimeAgoIntl > should expose parts when controls is true
+
+base-ui-solid
+  off n=3 wall med   129.6 (124.2-143.9)  per-round/off 1.000, 1.000, 1.000  PSS med 2265  passed [10169]/10644
+  aa  n=3 wall med   131.5 (126.1-133.3)  per-round/off 0.926, 1.015, 1.015  PSS med 2144  passed [10168, 10169]/10644
+  on  n=3 wall med   144.6 (135.4-145.3)  per-round/off 1.005, 1.121, 1.090  PSS med 2464  passed [10159, 10160]/10644
+  tests failing only with the warm window: 10
+    3x |@base-ui-solid/utils| src/store/StoreInspector.test.tsx > StoreInspector > marks a reference back to the store reached through a Map as circular
+    3x |base-ui-solid| src/combobox/items/createItems.test.tsx > Combobox.createItems > collection > rejects an items object that is not a collection
+    3x |base-ui-solid| src/combobox/items/createItems.test.tsx > Combobox.createItems > integration > keeps separately fetched selected metadata outside pagi
+    3x |base-ui-solid| src/combobox/items/createItems.test.tsx > Combobox.createItems > integration > supports rich API-loaded items with primitive ID values
+    3x |base-ui-solid| src/menu/link-item/MenuLinkItem.test.tsx > <Menu.LinkItem /> > rendering links > react-router <Link> activates with Enter and Space
+    3x |base-ui-solid| src/tabs/indicator/TabsIndicator.test.tsx > <Tabs.Indicator /> > pre-hydration script execution > keeps observing until the active tab
+    3x |base-ui-solid| src/tabs/indicator/TabsIndicator.test.tsx > <Tabs.Indicator /> > pre-hydration script execution > positions the indicator once a hidde
+    1x |base-ui-solid| src/toast/root/ToastRoot.test.tsx > <Toast.Root /> > moves focus to the next toast when closing in an index-keyed list
+    3x |base-ui-solid| src/toast/root/ToastRoot.test.tsx > <Toast.Root /> > object identity > correctly calculates indices for multiple toasts with recreated
+    3x |base-ui-solid| test/pointer.test.tsx > firePointer > rejects a non-positive timeStamp instead of falling back to the real clock
+
+element-web
+  off n=3 wall med   204.7 (204.4-243.9)  per-round/off 1.000, 1.000, 1.000  PSS med 2478  passed [8297]/8475
+  aa  n=3 wall med   209.0 (205.9-221.2)  per-round/off 0.907, 1.021, 1.008  PSS med 2482  passed [8297]/8475
+  on  n=2 wall med   245.7 (242.7-248.7)  per-round/off 1.020, 1.186  PSS med 2585  passed [8191, 8207]/8475
+  tests failing only with the warm window: 0
