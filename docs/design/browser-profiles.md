@@ -109,7 +109,7 @@ Cost, following [performance.md](performance.md):
 
 Low memory use is a priority, so the Chromium profile must not grow:
 
-- The UA sheet is parsed per style engine from the profile's text. With one profile per process, a Chromium process never parses Firefox's sheet. The Firefox text adds about 10-30 KB to the binary (`ua.css` is 28 KB), file-backed and paged in only when read.
+- The UA sheet is parsed from the profile's text once per thread, on the first style engine (t832). With one profile per process, a Chromium process never parses Firefox's sheet. The Firefox text adds about 10-30 KB to the binary (`ua.css` is 28 KB), file-backed and paged in only when read.
 - Prefs are static booleans: no cost.
 - Runtime data per profile (navigator values, tables of differences) is small and built for the selected profile only.
 
