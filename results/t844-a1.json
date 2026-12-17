@@ -1,0 +1,131 @@
+{
+  "task": "t844",
+  "status": "landed",
+  "finding": "research",
+  "decision": "GO for isolated forks only, as an upstream proposal once vitest-dev issues/PRs are allowed (recorded below, nothing posted). NO-GO for threads: within noise on Preact and base-ui-solid, and Element Web's peak PSS rose by about 1.4 GB in 4 of 5 runs.",
+  "wip_branch": "Dunqing/native-dom wip/perf-2-t844 10d603ab (research/t844/FINDINGS.md, data/, scripts/)",
+  "fork_branches": {
+    "base (#12135 on v5.1.2)": "Dunqing/vitest 6d1cc975 (wip/perf-2-t835-instrument 5ffc317f + cherry-pick of upstream fbab752f; instrumentation off)",
+    "head (t835 prototype on base)": "Dunqing/vitest wip/perf-2-t844-head a0294f24",
+    "upstream-ready P3 with tests": "Dunqing/vitest wip/perf-2-t844-p3 836933b7 (code measured at 1e0ff6d; 836933b changes comments only)"
+  },
+  "base_note": "#12135 is merged upstream (fbab752, Vitest 5.2 betas). The fork's main (158c4bb) is an old v0.32-era branch, so the base is t835's v5.1.2 build with #12135 cherry-picked, the same overlay t835 used on every suite.",
+  "setup": "native-dom main f97a5d5, release binding 19,320,008 bytes (packed by monitor's scripts/build-native-dom.sh), monitor-native-dom 3822d58, Node 22.23.5, 4 vCPU. Interleaved rotating rounds (t835's rounds.sh), A/A = base build again. Pooled = head vs the base and aa runs of the same rounds.",
+  "table": [
+    {
+      "suite": "VueUse forks native-dom",
+      "rounds": 5,
+      "aa_wall_per_round": "0.906-1.078",
+      "head_wall": 0.956,
+      "head_cpu": 0.958,
+      "pairs_head_faster": "38/50",
+      "peak_pss_mb_base_head": "543/550",
+      "passed": "925/932"
+    },
+    {
+      "suite": "VueUse forks happy-dom",
+      "rounds": 5,
+      "aa_wall_per_round": "0.899-1.008",
+      "head_wall": 0.922,
+      "head_cpu": 0.931,
+      "pairs_head_faster": "45/50",
+      "peak_pss_mb_base_head": "555/544",
+      "passed": "900/932"
+    },
+    {
+      "suite": "VueUse forks native-dom, final p3 (1e0ff6d)",
+      "rounds": 3,
+      "aa_wall_per_round": "0.944-1.000",
+      "head_wall": 0.974,
+      "head_cpu": 0.977,
+      "pairs_head_faster": "13/18",
+      "peak_pss_mb_base_head": "549/542",
+      "passed": "925/932"
+    },
+    {
+      "suite": "VueUse forks happy-dom, final p3 (1e0ff6d)",
+      "rounds": 3,
+      "aa_wall_per_round": "0.987-1.059",
+      "head_wall": 0.907,
+      "head_cpu": 0.914,
+      "pairs_head_faster": "18/18",
+      "peak_pss_mb_base_head": "556/572",
+      "passed": "900/932"
+    },
+    {
+      "suite": "Preact threads native-dom (browser harness)",
+      "rounds": 5,
+      "aa_wall_per_round": "0.809-1.054",
+      "head_wall": 0.985,
+      "head_cpu": 0.979,
+      "pairs_head_faster": "24/50",
+      "peak_pss_mb_base_head": "327/328",
+      "passed": "1486/1497"
+    },
+    {
+      "suite": "base-ui-solid threads native-dom (browser harness)",
+      "rounds": 3,
+      "aa_wall_per_round": "0.996-1.051",
+      "head_wall": 0.973,
+      "head_cpu": 0.972,
+      "pairs_head_faster": "14/18",
+      "peak_pss_mb_base_head": "1486/1474",
+      "passed": "10166/10644"
+    },
+    {
+      "suite": "Element Web threads native-dom",
+      "rounds": 3,
+      "aa_wall_per_round": "0.938-1.069",
+      "head_wall": 0.91,
+      "head_cpu": 0.907,
+      "pairs_head_faster": "15/18",
+      "peak_pss_mb_base_head": "1703/3102 (head 3122, 3102, 3055)",
+      "passed": "8297/8475"
+    },
+    {
+      "suite": "Element Web threads happy-dom",
+      "rounds": 2,
+      "aa_wall_per_round": "none (cut to 2 rounds, time box)",
+      "head_wall": 0.954,
+      "head_cpu": 0.957,
+      "pairs_head_faster": "4/4",
+      "peak_pss_mb_base_head": "1648/1686 and 3034",
+      "passed": "8297/8475"
+    }
+  ],
+  "table_notes": [
+    "Ratios are medians against the pooled base build (base + aa) of the same rounds; full per-round lines in research/t844/data/<suite>/summary.txt and table.md.",
+    "Preact and base-ui-solid have no happy-dom mode in bench:browser; their nativeDomBrowser() configs enable the client optimizer, so few deps load through Node.",
+    "base-ui-solid passes 10166 vs t835's 10169 (native-dom 05113c3); equal on every side here.",
+    "vs t835 (no #12135): VueUse native-dom 0.883 -> 0.956/0.974, so #12135 takes two thirds or more of P3's native-dom gain; happy-dom 0.936 -> 0.922/0.907, unchanged or better."
+  ],
+  "memory": "The Element Web 3,143 MB outlier recurs: head peaked at 3,122/3,102/3,055 MB (native-dom) and 1,686/3,034 MB (happy-dom) vs 1,553-1,896 MB for the base build in 8 runs; one process (peakProcessPss 3,001-3,068). The cache's data doesn't explain it: the shared file held 5,227 entries in 2.18 MB. Sampled every 0.5 s, a full run peaks in the first 30-60 s while the pool starts workers, then holds 0.85-1.0 GB on both sides; the sampled pair didn't reproduce it (head 1,993, base 2,194 MB), and a 294-file subset shows equal peaks and mean PSS for base, head and head with the cache off. So it is a startup transient P3 makes more frequent in threads; its content wasn't identified (next step: heap snapshot of a thread at the peak). Forks: peak PSS equal on every side.",
+  "correctness": [
+    "Node 22.23.5 facts (probed): require.resolve() doesn't run registerHooks resolve hooks; require() resolutions reach the hook with format undefined, so P3 (prototype and final) caches only import/import() results; a registerHooks hook runs before module.register() loaders and a patched Module._resolveFilename, and a hit skips them.",
+    "FS changes during a run: the prototype served a stale format after a test rewrote a project package.json type ('Cannot require() ES Module'). Final: only node_modules results are cached. Test fails on the prototype, passes on p3.",
+    "Watch mode: the prototype's file lived as long as the project, so reruns got stale results after a dependency change. Final: a new file per run, previous one removed. Test fails on the prototype, passes on p3.",
+    "vi.mock with a path or factory: not involved (Vite resolves and mocks before Node; Vitest's native-runner hook registers later, runs first). Tests for module runner and native runner pass.",
+    "Resolve conditions per project: in the key, plus one file per project. Test passes.",
+    "Aliases per project: applied by Vite before Node sees an absolute path; not involved, no test.",
+    "Patched Module._resolveFilename: final bypasses the cache while patched (no effect on Node 22.23.5, where require() isn't cached; guards a Node that adds a format). Test passes.",
+    "Per-test loaders (quibble/testdouble, esmock): results with a query or hash aren't cached; --loader/--experimental-loader in execArgv or NODE_OPTIONS turns the cache off. Not detected: a runtime module.register() loader returning different plain node_modules URLs per file (documented; VITEST_RESOLVE_CACHE=0).",
+    "Tests: test/e2e resolve-cache (12) + compile-cache (8) 20/20 on p3; 3 of the 12 fail on the prototype's code (1 only by file naming); test/unit --project forks 216 passed, 3 failed on the unbuilt @vitest/web-worker (same with the cache off), 1 skipped; typecheck has no error in the changed files."
+  ],
+  "upstream_proposals_text_only": [
+    "perf(pool): share Node resolution results across isolated forks. Each isolated fork resolves Vitest's runtime and every externalized dependency again (package.json reads, exports maps, realpath). A module.registerHooks resolve hook, preloaded with --import in isolated forks, keeps file: results under node_modules with a known format in one JSON file per run under the project's tmpDir, shared by the run's forks. Off with threads, vm pools, isolate: false, a --loader, or VITEST_RESOLVE_CACHE=0; bypassed while Module._resolveFilename is patched; results with a query or hash aren't cached; a new file per run for watch mode. On top of #12135, VueUse (941 files, 4 vCPU, Node 22.23.5) forks wall 0.907 with happy-dom and 0.974 with native-dom against an A/A control; peak memory unchanged. Needs Node >= 22.15 (registerHooks); older Node skips it. Branch: Dunqing/vitest wip/perf-2-t844-p3 836933b with test/e2e/test/resolve-cache.test.ts.",
+    "Not proposed: the same cache for threads (no gain over noise on Preact and base-ui-solid, Element Web startup peak PSS +1.4 GB in 4 of 5 runs, cause not found)."
+  ],
+  "ruled_out": [
+    "P3 for threads (above)",
+    "Caching require() results: Node 22.23.5 gives them no format, so a cached hit can't be served safely"
+  ],
+  "gotchas": [
+    "Dunqing/vitest's main is an old v0.32-era branch; setup-repo installs its lint-staged pre-commit hook, which fails on v5.x commits ('No valid configuration found'). v5.1.2 has no hook config; commit with --no-verify after oxlint/oxfmt on changed files.",
+    "pnpm install in the fork after switching from main to a v5 commit needs CI=true (modules purge prompt).",
+    "Building the fork: pnpm --filter 'vitest...' build fails in @vitest/browser; add --filter '!@vitest/browser*' --filter '!@vitest/ui'.",
+    "overlay.sh needs absolute suite paths.",
+    "A waiter that kills rounds.sh after N lines can race with the next run's start: stop the harness child (bench:real:raw, vitest) too and re-run swap.sh base."
+  ],
+  "time": "about 4 h of runs (over the 3 h box: Element Web happy-dom cut to 2 rounds, memory sampling added).",
+  "next": "If threads are wanted: heap snapshot of an Element Web worker thread in the first 60 s with head vs base. Otherwise nothing queued; the upstream text above waits for the vitest-dev rule to lift."
+}
