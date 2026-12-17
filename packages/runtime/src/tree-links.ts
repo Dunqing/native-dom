@@ -28,6 +28,10 @@ const LINK_CHILD_COUNT = 6;
 const LINK_FLAGS = 7;
 
 export const FLAG_NODE_TYPE_MASK = 0x0f;
+/** An element's namespace code (0 HTML, 1 SVG, 2 MathML, 3 other); 4 for other nodes. */
+export const FLAG_NAMESPACE_MASK = 0x70;
+/** `flags & HTML_ELEMENT_MASK` is 1 (an element, namespace code 0) for HTML elements only. */
+export const HTML_ELEMENT_MASK = FLAG_NODE_TYPE_MASK | FLAG_NAMESPACE_MASK;
 export const FLAG_HAS_ATTRIBUTES = 1 << 7;
 export const FLAG_HAS_DISABLED_ATTR = 1 << 8;
 export const FLAG_IS_ACTIVATION_TAG = 1 << 9;

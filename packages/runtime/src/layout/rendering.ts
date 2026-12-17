@@ -12,6 +12,7 @@ import {
   FLAG_NODE_TYPE_MASK,
   FLAG_UA_DISPLAY_BLOCK,
   FLAG_UA_DISPLAY_INLINE,
+  HTML_ELEMENT_MASK,
   LINK_PARENT,
   SHEET_CAP_MAY_ANIMATE,
   SHEET_CAP_MAY_BOX_MISC,
@@ -25,7 +26,8 @@ import {
   SHEET_CAP_MAY_POSITION,
   SHEET_CAP_SYNCED
 } from "../tree-links.js";
-import { hasAttributeOf } from "../attribute-access.js";
+import { getAttributeOf, hasAttributeOf } from "../attribute-access.js";
+import { asciiLowercase } from "../element-names.js";
 import { DOMException } from "../errors.js";
 import {
   CSSStyleDeclaration,
@@ -1408,6 +1410,24 @@ function sheetlessLocalValue(
 }
 
 /**
+ * `inline-block` for the HTML form controls whose UA display it is (ua.css), or null. A
+ * hidden input is `display: none` there, which Stylo answers.
+ */
+function uaInlineBlock(element: Element): string | null {
+  const name = element.localName;
+  if (name === "button" || name === "select" || name === "textarea") {
+    return "inline-block";
+  }
+  if (name !== "input") {
+    return null;
+  }
+  const type = getAttributeOf(element, "type");
+  return type !== null && type.length === 6 && asciiLowercase(type) === "hidden"
+    ? null
+    : "inline-block";
+}
+
+/**
  * Fast-path computed values when active author sheets cannot touch the queried property
  * family (animation/transition, visibility, pointer-events). Returns `null` to fall back.
  */
@@ -1427,10 +1447,17 @@ export function sheetlessComputedValue(element: Element, property: string): stri
     if (flags === undefined) {
       return null;
     }
-    if (
+    // Block-level UA displays, which blockification (a flex or grid parent, a float, an
+    // absolute position) leaves as they are. Role queries read every `li`'s display.
+    const blockLevel =
       (flags & (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) ===
       FLAG_UA_DISPLAY_BLOCK
-    ) {
+        ? "block"
+        : (flags & (HTML_ELEMENT_MASK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) ===
+              1 && element.localName === "li"
+          ? "list-item"
+          : null;
+    if (blockLevel !== null) {
       const parent = links.read(id, LINK_PARENT);
       if (parent === undefined || parent === null) {
         return null;
@@ -1439,20 +1466,28 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       if (parentFlags === undefined || (parentFlags & FLAG_MAY_AFFECT_VISIBILITY) !== 0) {
         return null;
       }
-      return element.isConnected ? "block" : null;
+      return element.isConnected ? blockLevel : null;
     }
-    // Pure-inline HTML tag (no inline style, no hidden/popover) inside a pure-block parent
-    // stays `inline` when no author sheet sets display/position/float/animation.
+    // Inline-level UA displays (no inline style, no hidden/popover) inside a pure-block
+    // parent stay as they are when no author sheet sets display/position/float/animation.
     if (
       (caps & (SHEET_CAP_MAY_POSITION | SHEET_CAP_MAY_FLOAT)) === 0 &&
       (flags &
-        (FLAG_UA_DISPLAY_INLINE |
-          FLAG_MAY_AFFECT_VISIBILITY |
+        (FLAG_MAY_AFFECT_VISIBILITY |
           FLAG_MAY_AFFECT_POSITION |
           FLAG_MAY_AFFECT_ANIMATION |
           FLAG_HAS_STYLE_ATTR)) ===
-        FLAG_UA_DISPLAY_INLINE
+        0
     ) {
+      const inlineLevel =
+        (flags & FLAG_UA_DISPLAY_INLINE) !== 0
+          ? "inline"
+          : (flags & HTML_ELEMENT_MASK) === 1
+            ? uaInlineBlock(element)
+            : null;
+      if (inlineLevel === null) {
+        return null;
+      }
       const parent = links.read(id, LINK_PARENT);
       if (parent === undefined || parent === null) {
         return null;
@@ -1466,7 +1501,7 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       ) {
         return null;
       }
-      return element.isConnected ? "inline" : null;
+      return element.isConnected ? inlineLevel : null;
     }
     return null;
   }

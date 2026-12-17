@@ -12,6 +12,7 @@ import {
   sheetlessIsRendered
 } from "./rendering.js";
 
+const HTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MATH_NS = "http://www.w3.org/1998/Math/MathML";
 
@@ -388,7 +389,29 @@ function buildTagAndContextCases(window: Window): Array<{ label: string; element
       { label: `div(${parentDisplay}) > span`, element: span },
       { label: `div(${parentDisplay}) > div`, element: div }
     );
+    for (const tag of ["li", "button", "input", "select", "textarea"]) {
+      const child = parent.appendChild(document.createElement(tag));
+      cases.push({ label: `div(${parentDisplay}) > ${tag}`, element: child });
+    }
   }
+
+  // List items under their usual and unusual parents, and the hidden input's spellings.
+  for (const parentTag of ["ul", "ol", "menu", "ruby", "span", "li"]) {
+    const parent = document.body.appendChild(document.createElement(parentTag));
+    const li = parent.appendChild(document.createElement("li"));
+    const button = parent.appendChild(document.createElement("button"));
+    cases.push(
+      { label: `${parentTag} > li`, element: li },
+      { label: `${parentTag} > button`, element: button }
+    );
+  }
+  for (const type of ["hidden", "HIDDEN", "Hidden", "hidden ", "hiddenx", "text", "checkbox", ""]) {
+    const input = document.body.appendChild(document.createElement("input"));
+    input.setAttribute("type", type);
+    cases.push({ label: `input[type=${JSON.stringify(type)}]`, element: input });
+  }
+  const upperLi = document.body.appendChild(document.createElementNS(HTML_NS, "LI"));
+  cases.push({ label: "html:<LI>", element: upperLi });
 
   // Table with cellpadding / border / rules affecting cells.
   const table = document.createElement("table");
