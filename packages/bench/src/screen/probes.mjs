@@ -65,6 +65,10 @@ export const probes = {
     const cycle = async () => {
       const { teardown } = await environment.setup(globalThis, {});
       await teardown(globalThis);
+      // A worker's event loop runs the host tasks a file queued before the next file starts.
+      // Without this turn, whether they land inside the measurement depends on whether
+      // teardown itself yields: 04343e1's yield moved 5 Rust calls per file into it.
+      await new Promise((resolve) => setImmediate(resolve));
     };
     const first = await ctx.measure(cycle);
     const files = 10;
