@@ -1,0 +1,43 @@
+{
+  "task": "t847",
+  "attempt": 1,
+  "status": "landed",
+  "landed": {
+    "main": "f037c61",
+    "commits": {
+      "266deb5": "perf(native-core): hand out link mirror chunks of 256 nodes",
+      "f037c61": "perf(runtime): copy a repeated DOMParser XML parse"
+    }
+  },
+  "wip_branch": "wip/perf-2-t847 (6e6f16a): research/t847/entries.md (per-entry table, pushed before code), after.md, scripts/",
+  "setup": "As t843: Trilium 30d9a544 packages/ckeditor5 + packages/commons in a standalone hoisted pnpm workspace (Vitest/@vitest/browser-playwright 5.1.2, Vite 8.4.2, katex 0.19.1), nativeDomBrowser() + forks, the 8 heaviest files, --maxWorkers=1. Node 22.23.5, 4 vCPU. Base main b9b0ec6, release binding (build:native) 19,343,632 bytes md5 908bf851; new = b9b0ec6 + the two commits, release binding md5 c540cd08. Each side had its own runtime tarball and its own binding.",
+  "findings": {
+    "worker_cpu_8_files": "34.1 s at b9b0ec6 (t843 measured 53.9 s at f97a5d5): test+library 13.4, idle 5.4, DOM runtime JS 4.8, module loading 3.0, GC 1.8, style/layout 1.5, crypto.getRandomValues 1.35.",
+    "napi_calls_do_not_dominate": "492k native calls over the 8 files, counted by wrapping every binding method (scripts/count-setup.ts): 25-50 ms at 50-100 ns each, under 1% of the 6.3 s DOM bucket.",
+    "rust": "native-profiler binding of b9b0ec6 (pprof, 250 Hz): about 1.0 s of worker CPU in the binding, mostly style/layout after mutations: layoutBoxInto 0.26 s, styloComputedValue 0.21 s, layoutFragments 0.20 s, setAttribute 0.09 s.",
+    "js": "The remaining ~5 s is the runtime's own JavaScript over many entry points. Per entry (innermost DOM API; DOM ms; us/call): appendChild 40,457 / 680 / 17; parseFromString 2,340 / 610 / 260; Element.getClientRects 1,969 / 408 / 207 (Rust relayout); setAttributeNS 51,831 / 345 / 7; focus 351 / 256 / 730; getBoundingClientRect 8,826 / 223 / 25; createHTMLDocument 1,065 / 212 / 200; insertBefore 13,037 / 194 / 15; offsetParent 912 / 96 / 105 (6.5 styloComputedValue calls each). Table in entries.md.",
+    "work_chromium_skips": "None found for layout reads: both lay out again after a mutation, and native-dom already caches layout until the next mutation or style change."
+  },
+  "fixes": {
+    "link_chunks_256": "Every new document (3,405 from parseFromString/createHTMLDocument in the 8 files) allocated a 32 KB link chunk on its first tree read: 8-10 us in a microbenchmark, ~20 us in the suite. 256-node chunks: 3 us. #load in the suite profile 71 -> 37 ms.",
+    "xml_parse_copy": "199 distinct strings for 2,340 parseFromString calls (one 6 KB SVG 137 times). A window's DOMParser keeps a private copy of a well-formed XML parse once the same type+markup come a second time (128 entries, cleared when full, markup <= 64 KB) and fills the new document with one native import. 21-element SVG 234-287 -> 90-129 us; parseFromString inclusive 610 -> 458 ms (copy alone), 411 ms with both."
+  },
+  "measurements": {
+    "rounds_8_files": "6 rotating rounds, 441 passing on every run. Summed passing-test medians: base 23.39 s, new 24.20 s, A/A 23.41 s. new/base 1.021, 1.023, 1.022, 1.072, 0.979, 1.026; A/A/base 0.975-1.034 (0.939 in round 6); A/A/new 0.916-1.011. The two runs of one build differ by up to 8% per round: the rounds can't resolve the ~0.25 s (0.7% of worker CPU) change. Evidence for the gain is the profile buckets and the microbenchmarks.",
+    "screen": "One counter CHANGED: parse/jsBytesPerOp +5.0% (7,640 -> 8,020 B): a growing store hands out a typed-array pair per 256 nodes instead of per 1024. Named in 266deb5's message. Times within spread.",
+    "bits_ui": "monitor-native-dom bench:browser --project=bits-ui --mode=native-dom: base 1,609/1,620 passed, 0 failed, 32.5 s; new 1,609/1,620, 0 failed, 32.6 s (one run each).",
+    "gate": "Full gate plus the native-core jobs (clippy, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack) passed locally at f037c61's tree. WPT not run: both changes keep behavior (the copy is what the same parse makes; the runtime test compares a repeated parse with the first, namespaces, doctype, PI, CDATA and template contents included)."
+  },
+  "proposals_not_implemented": {
+    "write_batching_and_state_mirroring": "No evidence for them here: napi call count is under 1% of the DOM bucket. Not proposed.",
+    "deferred_attribute_flush": "flushPendingElementInit sends a parent's deferred attributes one setAttribute call each (~41k calls in the 8 files, at most ~40 ms). One call taking the arrays, as appendChildWithAttributeAndTextInit does for the child, would save part of that. Small.",
+    "offsetParent_walk": "offsetParent asks styloComputedValue per ancestor (6.5 calls per call, 912 calls): one native walk would save a few ms here.",
+    "document_creation": "A new Document costs 35-130 us in microbenchmarks besides the link chunk: parseHtmlDocumentNative('') 6.7 us even for an XML document that then clears it, a held and a status chunk (external typed arrays), 23 defineProperty calls. About 0.2-0.4 s over the 8 files; candidates for a follow-up."
+  },
+  "gotchas": [
+    "pnpm reuses a file: tarball dependency whose path is unchanged: install-nd.sh with the same tag installed the earlier runtime build. Use a new tag per install, and grep the installed dist for the change.",
+    "Two workspaces linking the same packages/native-core share one binding; give the base side its own copy (/home/user/nc-base) and link it.",
+    "A screen base worktree whose packages/runtime/node_modules is a symlink to the head checkout's loads the head binding through @native-dom/native-core; give it its own node_modules with native-core pointing at its own package.",
+    "pnpm --filter @native-dom/bench screen needs packages/jest-environment built only for jest-file-cycle (skipped otherwise); bench:real:install needs it built (pnpm --filter @native-dom/jest-environment build)."
+  ]
+}
