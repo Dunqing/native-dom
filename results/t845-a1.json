@@ -1,0 +1,36 @@
+{
+  "task": "t845",
+  "attempt": 1,
+  "status": "landed",
+  "landed": {
+    "main": "69f9b2f",
+    "commits": {
+      "69f9b2f": "perf(runtime): pool small crypto.getRandomValues requests per window"
+    }
+  },
+  "wip_branch": "wip/perf-2-t845 (2ef9838; superseded by 69f9b2f, can be deleted)",
+  "design": "Each window gets its own crypto (packages/runtime/src/platform/crypto.ts), created on first read via the window's lazy accessor: object -> per-window prototype holding forwarding copies of Node's Crypto.prototype members (subtle, randomUUID, getRandomValues; same name/length/attributes) -> Node's Crypto.prototype. getRandomValues fills integer typed arrays of 1-256 bytes from a module-level 4 KiB pool refilled by node:crypto randomFillSync (loaded with process.getBuiltinModule on first crypto read); offset only moves forward, a refill drops the tail. Everything else (larger, non-integer, DataView, detached, no argument, other this) goes to Node's method, so errors are Node's. The Vitest environment lists 'crypto' (additionalKeys) and isUntouchedHostGlobal no longer covers it, so populateWindowGlobals deletes Node's lazy global (no load) and installs the window accessor. Node's crypto object is never mutated.",
+  "modes": {
+    "forks/threads": "window's crypto on the global; webcrypto loads on the page's first crypto read (fixture asserts it).",
+    "vmThreads/vmForks/realmPool()/nativeDomBrowser()": "window's crypto on the realm global. webcrypto is already loaded at setup by Vitest's node setupVM (populateNodeGlobals reads every global's descriptor, once per worker); pre-existing, not changed.",
+    "jest-environment": "unchanged: crypto isn't in nativeDomGlobalNames, so Jest keeps jest-environment-node's Node crypto."
+  },
+  "fixes_found_on_the_way": "In forks/threads the global Crypto was undefined (Vitest's key list has Crypto, the window didn't), so `crypto instanceof Crypto` threw. The window now exposes Node's Crypto lazily. Also: with isolate: false a test patching crypto used to patch Node's shared object for later files; now each file's window has its own.",
+  "tests": "runtime platform/crypto.test.ts (every integer type incl. BigInt64Array, Buffer, subarray view, same errors as Node for Float32/Float64/DataView/array/65,537 bytes/no arg/detached, other-this rejection for getRandomValues/randomUUID/subtle, instanceof/toString/ownKeys/descriptors, per-window patches, byte-exact check against spied randomFillSync fills that no byte repeats and all come from the CSPRNG); vitest src/crypto.test.ts runs test/crypto-fixture in forks, threads, vmThreads, vmForks, realmPool(), nativeDomBrowser() (laziness in forks/threads, contract, no patch leak with isolate: false).",
+  "timing": {
+    "ckeditor": "Trilium 30d9a544 packages/ckeditor5+commons standalone hoisted workspace (as t837/t843), 8 heaviest files, nativeDomBrowser forks, --maxWorkers=1, Node 22.23.5, 4 vCPU. Release binding md5 908bf851 on every side; base = dist of b9b0ec6, new = dist of a1c4bda (same code as 69f9b2f bar a rest-args refactor and comments), aa = new again. 12 interleaved rounds, 441/441 pass every run. Summed passing-test time medians base 31.88 s, new 30.07 s, aa 31.14 s; new/base per round 0.969 0.881 0.938 0.991 0.922 0.903 0.917 1.090 0.948 0.979 0.964 1.063 (median 0.956, 10/12 below 1); aa/new 1.101 1.011 1.007 0.937 0.963 1.088 1.009 0.933 1.032 1.100 0.997 0.953 (median 1.008). Process CPU (6 rounds): new/base median 0.978, aa/new 0.94-1.10. The end-to-end gain is inside the per-round A/A range, like t843's landing; worker CPU profiles show the mechanism: uid() inclusive base 1.625/1.629/1.674 s, new 0.325/0.340/0.318 s (getRandomValues frames 1.51-1.56 s -> not sampled), worker total 36-39 s.",
+    "monitor_suite": "directus (app tests pre-bundle nanoid's browser build via deps.optimizer.client) with bench:real:paired, 5 rounds, installs of b9b0ec6 and b5ef47c with the same binding: head/base -2.8% [-7.9%, +15.1%], A/A -2.2% [-18.9%, -0.6%]: within noise. No other monitor suite depends on nanoid/uuid browser builds (tldraw pools its own nanoid bytes; n8n also lists them but wasn't run).",
+    "screen": "pnpm --filter @native-dom/bench screen, base=b9b0ec6 worktree, head=b5ef47c, 3 runs: no counter row changed; one time row CHANGED (env-setup firstCpuMs 9.86 -> 9.52 ms, -3.4%)."
+  },
+  "gate": "On 69f9b2f's tree before the final doc reword: cargo fmt, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack all exit 0 (full gate because main's incoming 266deb5 touched native-core). After the doc reword: fmt and docs:links again.",
+  "wpt": "Not run: no spec behavior change (errors and results are Node's as before; only Crypto exposure in forks/threads is new).",
+  "upstream": "Vitest's node setupVM populateNodeGlobals reads every global's descriptor once per worker, loading Node's lazy globals (webcrypto, undici) in vm pools. Recorded only, nothing drafted.",
+  "gotchas": [
+    "process.moduleLoadList shows webcrypto loaded right after undici in vm workers: that's Vitest's populateNodeGlobals, not the environment.",
+    "--cpu-prof via NODE_OPTIONS doesn't reach Vitest browser-mode forks workers; pass it through test.execArgv.",
+    "The screen skips head's jest-file-cycle scenario when packages/jest-environment/dist isn't built; build it first."
+  ],
+  "cleanup": [
+    "wip/perf-2-t845 (remote branch)"
+  ]
+}
