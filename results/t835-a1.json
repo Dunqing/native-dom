@@ -1,0 +1,43 @@
+{
+ "task": "t835",
+ "status": "landed",
+ "finding": "research",
+ "wip_branch": "Dunqing/native-dom wip/perf-2-t835 (e5e9e048), research/t835/FINDINGS.md",
+ "fork_branches": {
+  "instrument (base for all sides)": "Dunqing/vitest wip/perf-2-t835-instrument 5ffc317f (v5.1.2 a718e121 + env-gated trace and profiler)",
+  "P1 compile cache, forks+threads": "wip/perf-2-t835-p1-compile-cache ca8b478c",
+  "P2 skip cached fetch": "wip/perf-2-t835-p2-skip-cached-fetch 68eaf8d3",
+  "P3 shared resolution cache": "wip/perf-2-t835-p3-resolve-cache 3832efb0",
+  "all (P1+P2+P3)": "wip/perf-2-t835-all 4f429b5f"
+ },
+ "gate": "no change for native-dom main. native-dom main 05113c3, release binding 19,326,000 bytes (stylo+layout, harness check release), monitor-native-dom c195320, Node 22.23.5, 4 vCPU. Every suite ran the fork's v5.1.2 build overlaid on its installed Vitest (EW 5.1.2, VueUse/base-ui-solid 5.1.0, Preact 5.0.0); pass counts equal t829's and equal on every side and round: 8297/8475, 925/932 (happy-dom 900/932), 10169/10644, 1486/1497.",
+ "phase1": {
+  "summary": "Isolated default pools (EW/Preact/base-ui-solid threads, VueUse forks): module loading plus worker start = 64% (EW), 75% (VueUse), 36% (base-ui-solid), 64% (Preact) of busy worker CPU. Largest steps on EW native-dom (ms/file, % busy): worker start incl. Vitest's own runtime 264/11.7%, Node ESM+CJS resolve 288/12.8%, Node compile 245/10.9%, runner per-import glue 263/11.7%, read 157/7.0%, vm compile 153/6.8%, dep evaluation 136/6.0%, GC 8%. VueUse forks native-dom: start 19.5%, resolve 10.2%, Node compile 12.8%, glue 7.0%, vm compile 6.1%, read 5.2%. realmPool: loading 16-46%, GC 12-19%; EW realm loading 38.1%.",
+  "repeat": "Isolated: 97-99.9% of inlined loads and 91-99.7% of Node-loaded modules repeat an earlier file (EW: 2,078 Node-loaded modules, 10.2 MB, 5,696 resolve calls per worker). Realm: 96% of inlined loads repeat within the worker; scripts already shared (523k vm.Script cache hits on EW). fetchModule({cached:true}) per file: EW realm 2,412, base-ui-solid 826, VueUse 223.",
+  "tables": "research/t835/FINDINGS.md and phase1/table-*.md, split-*.json, counts.txt"
+ },
+ "prototypes": {
+  "P1": "Backport of upstream #12135 (NODE_COMPILE_CACHE for isolated forks on Linux, Vitest 5.2 betas) extended to threads. VueUse forks wall 0.891 native-dom / 0.932 happy-dom (A/A 0.990 / 0.999), CPU 0.889/0.943; this part is upstream already. Threads extension: Preact 0.989 (A/A 0.894-1.169), base-ui-solid 0.959 (A/A 0.977-1.026, 2 rounds): not established.",
+  "P2": "Skip Vite's fetchModule({cached:true}) round for evaluated, unmocked modules. VueUse forks 0.959 nd / 0.986 hd, base-ui-solid 0.971, Preact threads 0.989, VueUse realm 0.997, Preact realm 0.958 (A/A 0.952): within noise everywhere. Vitest unit mocking tests passed (156 files).",
+  "P3": "module.registerHooks resolve cache preloaded via execArgv, one per-run file shared by isolated forks and threads, file: results with a known format only. VueUse forks 0.883 nd / 0.936 hd (CPU 0.882/0.952); base-ui-solid 0.956; Preact 1.066; EW threads 0.967 (A/A 0.943-1.026): clear on forks only. EW peak PSS 1,768 and 3,143 MB in its two runs vs base 1,666 median (one outlier, unverified). Not yet measured on top of #12135.",
+  "all": "EW native-dom 0.923 (0.905, 0.941; A/A 0.943, 1.026), happy-dom 0.866; VueUse native-dom 0.894, happy-dom 0.779. Peak PSS within the A/A range.",
+  "ratio": "happy-dom/native-dom wall, base -> all: EW 1.095 -> 1.024, VueUse 1.306 -> 1.125. The caches help happy-dom more because it loads its own modules through Node in every worker."
+ },
+ "upstream_proposals_text_only": [
+  "1. Extend #12135's shared compile cache to isolated threads: a Worker's env option enables Node's compile cache per thread (Node 22.23.5). Small change; needs more rounds on a threads suite to show a gain.",
+  "2. Shared per-run resolution cache for Node-loaded modules in isolated forks/threads (P3). Worth proposing after re-measuring on top of #12135 and checking peak memory; needs Node >= 22.15 (registerHooks) with a fallback, and tests for addons, JSON and require.",
+  "Not proposed: P2 (no measurable gain, changes when mock checks run)."
+ ],
+ "ruled_out": [
+  "P2 skip-cached-fetch: within noise on all pools",
+  "inline vm.Script code cache: t553 measured within noise on n8n; vm compile is 4-9% here and mostly in realm, where scripts are already shared",
+  "shared evaluated instances, Node snapshot, context clone: no-go per t829, not retried"
+ ],
+ "gotchas": [
+  "Element Web, Preact and base-ui-solid run threads by default; NODE_OPTIONS --cpu-prof writes worker-thread profiles on terminate, in-process exit hooks don't run.",
+  "In browser mode and native-dom's env, global setTimeout is the window's (returns a number): instrumentation must use node:timers.",
+  "Overlaying a fork build: move dist aside and copy (new inodes), or pnpm's hard-linked store is modified.",
+  "A resolve-hook cache must not return format null for .node addons."
+ ],
+ "next": "If wanted: P3 vs a base with #12135 on VueUse and Element Web (about 2 h here), with peak-memory check. Optional docs update recording the split in docs/design/vitest-integration.md 'What belongs upstream' (not done)."
+}
