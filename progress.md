@@ -1501,3 +1501,4 @@
 - 2026-12-17 r20: queued t841 (reload fires beforeunload), user "do it".
 - 2026-12-17 r20: t837 done (54d57e2, f07598e), t838 done (07b9133, 48f0940, f97a5d5), t839 done (32e9299), t840 done (05d0bfa), t841 done (091d62b). Queued t842 and t843, user "all should".
 - 2026-12-17 r20: t835 done (Vitest fork study; P3 the only candidate). Queued t844 (P3 re-measure on #12135), user "yes 1".
+- 2026-12-17 ~14:50 UTC: t843 done (b9b0ec6, ckeditor 0.938x; browser-mode machinery <1%, runner 2.3%); t845 dispatched (session_018ogydaHPR74Bx2wAWpRh2Z).
