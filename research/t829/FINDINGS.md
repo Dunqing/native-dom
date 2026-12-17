@@ -222,6 +222,7 @@ Setup: main `daf4918`, release binding (md5 `13b87c7a`), Node 22.23.5, `--no-com
 
 What it means:
 
+- **Superseded on real suites.** `DESIGN-warm-runtime.md` measured a warm runtime on the four suites: no measurable wall-time gain, and about -7% of native-dom's own test-time CPU on base-ui-solid in one profiled pair. The estimate below came from the synthetic workload and overstates it.
 - **Estimated share of real suites.** If native-dom's test-time code ran at the reused realm's speed, its slice of worker CPU would shrink by roughly 35-40%. That slice is 5-21% (P1), so this is about 2-8% of worker CPU. It's an estimate from a synthetic workload, not measured on a suite.
 - **It is native-dom-specific.** happy-dom shares its classes, so it doesn't pay this; Chromium's DOM is C++ and doesn't either. Only native-dom pays it today.
 - **Only lever: run less per-realm JavaScript on hot paths.** V8 offers no way to share feedback or optimized code between closures of different realms. Two designs fit:
