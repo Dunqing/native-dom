@@ -1,0 +1,34 @@
+== node22
+worker CPU ms 36319
+ 15569.4  42.9% test + library code
+  5627.8  15.5% DOM runtime JS
+  3418.0   9.4% module loading/compile
+  3369.3   9.3% idle (waiting: timers, polls, RPC)
+  2086.6   5.7% GC
+  1760.0   4.8% style/layout (native + glue)
+  1439.6   4.0% node/native other
+  1350.3   3.7% crypto.getRandomValues (Node)
+   873.9   2.4% vitest runner/expect
+   417.0   1.1% env: undici guard on Event/EventTarget/File
+   156.1   0.4% provider: actionability/locate/input
+   153.8   0.4% V8 (program)
+    81.4   0.2% DOM runtime JS [provider]
+    11.0   0.0% vitest browser client + ivya
+     4.4   0.0% style/layout (native + glue) [provider]
+== node26
+worker CPU ms 36395
+ 15769.5  43.3% test + library code
+  5490.7  15.1% DOM runtime JS
+  3675.1  10.1% module loading/compile
+  3263.4   9.0% idle (waiting: timers, polls, RPC)
+  1696.6   4.7% style/layout (native + glue)
+  1678.5   4.6% GC
+  1550.3   4.3% node/native other
+  1465.2   4.0% crypto.getRandomValues (Node)
+   881.8   2.4% vitest runner/expect
+   558.2   1.5% env: undici guard on Event/EventTarget/File
+   187.5   0.5% provider: actionability/locate/input
+    93.9   0.3% V8 (program)
+    69.6   0.2% DOM runtime JS [provider]
+    10.2   0.0% vitest browser client + ivya
+     4.2   0.0% style/layout (native + glue) [provider]

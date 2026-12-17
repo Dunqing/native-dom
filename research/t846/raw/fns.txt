@@ -1,0 +1,58 @@
+== node22
+listenTo          557 ms
+fire              654 ms
+set               534 ms
+stopListening     369 ms
+uid                92 ms
+-- top ckeditor self time
+   613 fire @ckeditor/ckeditor5-utils/dist/index.js:1151
+   423 listenTo @ckeditor/ckeditor5-utils/dist/index.js:1114
+   334 set @ckeditor/ckeditor5-utils/dist/index.js:1411
+   299 getCallbacksForEvent @ckeditor/ckeditor5-utils/dist/index.js:1319
+   247 _addEventListener @ckeditor/ckeditor5-utils/dist/index.js:1201
+   178 stopListening @ckeditor/ckeditor5-utils/dist/index.js:1128
+   159 set @ckeditor/ckeditor5-utils/dist/index.js:1377
+   144 _createAt @ckeditor/ckeditor5-engine/dist/index.js:12442
+   139 addEventListener @ckeditor/ckeditor5-utils/dist/index.js:1349
+   138 stopListening @ckeditor/ckeditor5-utils/dist/index.js:1527
+   130 listenTo @ckeditor/ckeditor5-utils/dist/index.js:2196
+   128 (anon) @ckeditor/ckeditor5-core/dist/index.js:211
+   117 isNode @ckeditor/ckeditor5-utils/dist/index.js:2159
+   105 _removeEventListener @ckeditor/ckeditor5-utils/dist/index.js:1210
+   103 Command.on.priority @ckeditor/ckeditor5-core/dist/index.js:217
+== node26
+listenTo          602 ms
+fire              652 ms
+set               491 ms
+stopListening     420 ms
+uid               101 ms
+-- top ckeditor self time
+   627 fire @ckeditor/ckeditor5-utils/dist/index.js:1151
+   512 listenTo @ckeditor/ckeditor5-utils/dist/index.js:1114
+   451 getCallbacksForEvent @ckeditor/ckeditor5-utils/dist/index.js:1319
+   315 stopListening @ckeditor/ckeditor5-utils/dist/index.js:1128
+   272 set @ckeditor/ckeditor5-utils/dist/index.js:1411
+   201 _createAt @ckeditor/ckeditor5-engine/dist/index.js:12442
+   191 set @ckeditor/ckeditor5-utils/dist/index.js:1377
+   144 createEventNamespace @ckeditor/ckeditor5-utils/dist/index.js:1279
+   120 getCallbacksListsForNamespace @ckeditor/ckeditor5-utils/dist/index.js:1304
+   119 addEventListener @ckeditor/ckeditor5-utils/dist/index.js:1349
+   119 (anon) @ckeditor/ckeditor5-core/dist/index.js:211
+   113 ModelPosition @ckeditor/ckeditor5-engine/dist/index.js:11876
+   109 makeEventNode @ckeditor/ckeditor5-utils/dist/index.js:1266
+   108 Command.on.priority @ckeditor/ckeditor5-core/dist/index.js:217
+   101 uid @ckeditor/ckeditor5-utils/dist/index.js:679
+listenTo          690 ms
+fire              484 ms
+set               392 ms
+stopListening     264 ms
+uid               202 ms
+-- top ckeditor self time
+   639 listenTo .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4111
+   473 fire .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4148
+   285 getCallbacksForEvent .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4316
+   208 set .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4407
+   202 uid .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:3681
+   190 stopListening .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4125
+   145 set .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:4373
+   136 cloneDeepWithImpl .vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/deps/ckeditor5.js?v=3d251cf8:987
