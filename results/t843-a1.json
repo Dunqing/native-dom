@@ -1,0 +1,38 @@
+{
+ "task": "t843",
+ "attempt": 1,
+ "status": "landed",
+ "landed": {
+  "main": "b9b0ec6",
+  "commits": {
+   "b9b0ec6": "perf(vitest): load undici once guarded global reads cost as much"
+  }
+ },
+ "wip_branch": "wip/perf-2-t843 (0fb2279 breakdown before changes, ec91eee timing; research/t843/)",
+ "setup": "Trilium 30d9a544 packages/ckeditor5 + packages/commons in a standalone hoisted pnpm workspace (Vitest/@vitest/browser-playwright 5.1.2, Playwright 1.66.0, Vite 8.4.2, katex 0.19.1), as t837. bits-ui 951affd8 from monitor-native-dom 3822d58's harness (bench:real:setup, bench:real:install). Chromium 158.0.8127.88 headless shell. Node 22.23.5, 4 vCPU. Release binding of main f97a5d5 (md5 b09ec1e5, 19,320,008 bytes) on every timed side; only @native-dom/vitest's dist differed.",
+ "breakdown": {
+  "where": "research/t843/breakdown.md on wip/perf-2-t843",
+  "per_test_vs_chromium": "ckeditor 3,251 tests passing on both: Chromium 169.9 s summed, native-dom 239.9 s (1.41; median per-test 1.44). t837's 1.70 was one sample. bits-ui 1,603 tests: Chromium 292.4 s, native-dom 131.3 s (0.45): action-bound tests are faster without Playwright's RPC round trips. The excess is specific to CPU-bound suites like ckeditor.",
+  "ckeditor_8_heaviest_files_worker_cpu": "native-dom 53.9 s vs Chromium renderer 24.8 s. Test and library JS 22.2 s (Chromium 16.3 s incl. Vitest's in-page runner); DOM runtime JS 8.1 s + style/layout 2.4 s (Blink bindings 2.1 s + (program) 2.0 s); undici guard 2.7 s (none); crypto.getRandomValues 1.6 s (0.2 s); module loading 4.6 s (mostly outside the per-test time); GC 3.6 s (1.4 s); idle 4.5 s (3.0 s); ivya, actionability and provider input 0.5 s together (0.9%); Vitest runner 1.3 s.",
+  "not_causes": "Locator resolution (ivya), actionability checks and retry intervals (Playwright's 0/20/100/100/500 ms), expect.element/expect.poll intervals and Vitest's browser runner: under 1% (ivya/actionability) and 2.3% (runner) of ckeditor worker CPU. No repeated layout flush per locator query: locators barely run in ckeditor; layout reads come from CKEditor's own getClientRects/getBoundingClientRect/focus paths.",
+  "library_js": "Same CKEditor functions, self time, native-dom vs Chromium: listenTo 0.93/0.69 s, fire 0.98/0.63 s, set 0.60/0.46 s: CKEditor's own JS runs about 1.2-1.5x slower on Node 22 (V8 12.4) than in Chromium 158. Not native-dom's to change; the largest single share of the gap."
+ },
+ "fix": {
+  "cause": "undiciGuardedAccessor captured a call site (~1.8 us) on every read of Event/EventTarget/File until undici loads; browser mode never loads undici. CKEditor's listenTo/stopListening and es-toolkit's cloneDeepWith read them ~200,000 times per file.",
+  "change": "After 16,384 guarded reads (about one undici load, 21-29 ms) the worker loads undici through node:http's lazy WebSocket export, the guard handing undici Node's classes during that load; later reads skip the check. Files below the threshold keep undici unloaded. Reason comment at the site; decision recorded in docs/design/performance.md ('Don't touch Node's lazy globals'). index.test.ts covers it (fails without the change) and its BroadcastChannel check confirms undici's MessageEvent still extends Node's Event.",
+  "timing": "ckeditor 8 heaviest files, one worker, 6 interleaved rounds vs f97a5d5: summed passing-test time medians base 28.84 s, new 27.20 s, A/A 26.79 s; new/base 0.937/0.944/0.973/0.880/0.939/0.933 (median 0.938); A/A/new 0.982/0.983/0.960/0.987/0.985/1.100. 441/441 pass every run. Profile after: worker CPU 53.9 -> 48.2 s, guard 2.75 -> 0.55 s. Whole ckeditor suite (4 workers, 3 rounds): 3,252/72 every run on both sides; too noisy to resolve 5% (A/A 0.93-1.12). bits-ui 4 rounds: medians base 148.8 s, new 144.1 s, A/A 149.7 s, within the A/A spread (bits-ui never reaches the guard); 1,609 pass every run.",
+  "screen": "No CHANGED row (second run; the first flagged import-runtime only because the fresh base worktree had no code cache). The screen's probes don't read Event thousands of times, so it can't see this change; timed instead.",
+  "gate": "Full AGENTS.md gate + release:packages:pack passed on f97a5d5 + the change, and again on b9b0ec6 after rebasing onto 644a2fe (incoming commits touched native-core and packages/vitest). native-core jobs not run: native-core unchanged. WPT not run: no spec-defined behavior changed."
+ },
+ "candidates_not_landed": {
+  "getRandomValues": "CKEditor's uid() calls crypto.getRandomValues(new Uint32Array(4)) per emitter and view: 1.6 s (3.0%) of the 8 files' worker CPU; Node's getRandomValues costs ~1.6 us per call (randomFillSync), Chromium ~0.2 s total. A pooled getRandomValues would need to wrap or patch Node's lazy crypto global, which performance.md says not to touch (reading it at setup loads webcrypto in every file) and which shares the host object across files. Not done; a candidate if another suite shows it.",
+  "dom_runtime_js": "10.4 s vs ~4.1 s, spread over many entry points (focus with its listeners, parseFromString 0.96 s vs 0.27 s, getClientRects 0.92 s vs 0.20 s, getBoundingClientRect 0.37 s vs 0.11 s, appendChild, createHTMLDocument). No single clear cause; layout reads already cache and refill boxes in place.",
+  "gc": "3.6 s vs 1.4 s: the DOM lives on the JS heap here. Young-generation sizing is documented as the user's choice (performance.md)."
+ },
+ "upstream": "Nothing for Vitest: its browser runner is 2.3% of ckeditor worker CPU and ivya under 1%. Nothing drafted or posted.",
+ "gotchas": [
+  "A symlinked @native-dom/vitest/dist in a monitor suite install breaks the browser plugin (\"'./dist/locators.js' is not defined by exports\"); swap dist directories by renaming.",
+  "A fresh base worktree for the screen needs native-core's generated index.js/index.d.ts copied from a built checkout, and its first screen run flags import-runtime from the cold code cache; rerun.",
+  "Whole-suite ckeditor timing with 4 workers can't resolve 5%: A/A 0.93-1.12. Time a single-worker subset."
+ ]
+}
