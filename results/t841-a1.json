@@ -1,0 +1,44 @@
+{
+  "task": "t841",
+  "attempt": 1,
+  "status": "done",
+  "landed": {
+    "main": "091d62b",
+    "parent": "05d0bfa",
+    "subject": "feat(runtime): fire beforeunload from location.reload()",
+    "wip_branch": "wip/perf-2-t841 (091d62b, same commit; delete after review)"
+  },
+  "behavior": {
+    "reload": "Location.reload() fires a trusted, cancelable, non-bubbling BeforeUnloadEvent at the window (target = document, currentTarget = window, window.event set), synchronously, then throws NotSupportedError as before. A canceled event still throws. A reload() from a beforeunload listener does nothing. A detached frame's window fires nothing and returns, as before.",
+    "files": [
+      "packages/runtime/src/platform/platform.ts (Location.reload)",
+      "packages/runtime/src/events/event.ts (dispatchAtWindowWithDocumentTarget)",
+      "packages/runtime/src/history.test.ts (3 regression checks)",
+      "docs/design/environments.md (Location and History: decision and reason)",
+      "docs/compatibility.md (Navigation row, Unsupported by design), docs/migration.md (reload line)"
+    ]
+  },
+  "chromium_evidence": "Playwright Chromium 158.0.8127.88, script in scratch: the event fires inside reload() before it returns; BeforeUnloadEvent, cancelable true, bubbles false, isTrusted true, target HTMLDocument, currentTarget Window, window.event === event. With no dialog handler (Vitest browser mode's case) a canceled event (preventDefault, returnValue = 'x', or onbeforeunload returning a string) still reloads; a dismissing dialog handler cancels the reload and reload() returns undefined. User activation made no difference. A throwing listener is reported and the reload proceeds. A nested reload() from a listener returns and the outer reload proceeds. Location.reload's descriptor is {writable: false, configurable: false}. Chromium 160 was not available here; the brief's 160 claim matches 158's behavior.",
+  "decision_on_cancel": "Throw after a canceled event too, matching headless Chromium with no dialog handler (it accepts the prompt and reloads). Returning would let a test take the kept document for a reloaded one.",
+  "trilium": {
+    "commit": "a85fb8cb65",
+    "result": "The change fixes none of the four apps/client reload failures. All four fail on vi.spyOn(window.location, 'reload') with 'TypeError: Cannot redefine property: reload', which Chromium throws too: utils.spec.ts:536, utils.spec.ts:543, setup.spec.tsx:339, setup.spec.tsx:400. None listens for beforeunload or needs reload() to return, so step 3 (return without throwing) does not apply. setup.spec.tsx's other 4 failures are 'Cannot redefine property: location' (same class). Run: vitest 5.1.2 --environment native-dom against this checkout's packages/vitest-environment (091d62b's code). apps/standalone was not installed or run; read-only, its reload tests (error-overlay.spec.ts, main.spec.ts) replace window.location with Object.defineProperty, which Chromium rejects too.",
+    "happy_dom_control": "utils.spec.ts + setup.spec.tsx -t reload: 6 passed under happy-dom (its location is replaceable)."
+  },
+  "environments_checked": "A scratch test (beforeunload fires with target document, then NotSupportedError; spyOn/defineProperty on reload throws TypeError) passed under environment: native-dom, nativeDom(), vmThreads pool, nativeDomBrowser(), and the Jest environment (dist builds of 94c63ec). In all but browser mode the listener's currentTarget is the runtime Window, not the test global, as for every window event (recorded at docs/design/environments.md:48); in browser mode, hashchange and beforeunload also get the runtime Window while script-dispatched events get the global (pre-existing, unchanged).",
+  "gate": {
+    "commit": "091d62b (fmt, check, typecheck, test, history tests rerun on 091d62b); build, pack:js:check, test:consumer, docs:links on 94c63ec, which differs from 091d62b only in a type cast and the test file",
+    "results": "cargo fmt --check, pnpm -w check (0 errors), docs:links, typecheck, pnpm -w test (clean run), build, pack:js:check, test:consumer, release:packages:pack all pass",
+    "note": "A first pnpm -w test run overlapped with builds rewriting packages/runtime/dist and failed 2 realm-warnings tests with 'Failed to resolve entry for package @native-dom/runtime'; a clean rerun passed."
+  },
+  "screen": "pnpm --filter @native-dom/bench screen, sides built by screen:side (alloc-counter release bindings): base 05d0bfa vs head 94c63ec, --runs=3: 0 CHANGED rows.",
+  "wpt": {
+    "run": "https://github.com/Dunqing/native-dom/actions/runs/50025508900",
+    "commit": "94c63ec (same runtime code as 091d62b)",
+    "folders": "html/browsers/history,dom/events",
+    "result": "success, 913/1242 subtests pass, 0 unexpected; per-file passes equal pass-counts.json. location_reload*.html, reload_document_*.html, traverse-during-beforeunload.html and event-global-is-still-set-when-coercing-beforeunload-result.html stay needs-navigation timeouts (they need a real reload)."
+  },
+  "upstream_findings": [],
+  "follow_ups": "None queued. The Trilium reload tests would pass only if location.reload were spyable, which Chromium forbids (migration.md 'window.location can't be replaced').",
+  "cleanup": ["remote branch wip/perf-2-t841"]
+}
