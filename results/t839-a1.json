@@ -1,0 +1,37 @@
+{
+  "task": "t839",
+  "attempt": 1,
+  "status": "done",
+  "landed": {
+    "repo": "Dunqing/native-dom",
+    "branch": "main",
+    "sha": "32e929924e56111c0873e7f45887536ef6c62b5d",
+    "subject": "feat(vitest): report the modules each realm loads, by package",
+    "wip_branch": "wip/perf-2-t839",
+    "research_branch": "wip/perf-2-t839-research (bbb8b7e, research/t839)"
+  },
+  "diagnostic": {
+    "variable": "NATIVE_DOM_VITEST_MODULES=1 (new, follows NATIVE_DOM_VITEST_*; listed in docs/options.md)",
+    "output": "realmPool(): end-of-run report of modules per file by package (top 15) with a link to docs/diagnostics.md#modules-each-realm-loads, aggregated in realm-hints.ts like the leftover summary. vmThreads/vmForks: one [native-dom:modules] line per file (top 5 packages). Pre-bundled deps show as '(test.deps.optimizer bundles)'.",
+    "mechanism": "In-process node:inspector session with Debugger.enable (setSkipAllPauses on); Debugger.scriptParsed gives each script instantiated in a context with its executionContextId. An empty probe script at setupVM learns the realm's id. Wrapping vm.SourceTextModule (t832's mw-hook) can't work from the environment: Vitest 5.1.2's vm chunk captures the constructor at import. Recorded in docs/design/realm-mode.md 'Module count'.",
+    "cost_off": "One env read at module load. Screen base 70c07b1 vs head 1ee5d52 (same code as landed), --runs=3 --fail-on-changed --threshold=2: no CHANGED row; import-runtime jsAllocatedBytes -0.1%, env-setup jsBytesPerFile +0.5% (spread 0.7%). The bundle gained no chunk: realm-modules.ts joined the existing chunk shared by index and config (it now carries that chunk's name).",
+    "tests": "packages/vitest/src/node/realm-modules.test.ts: packageOf cases; realmPool report; client optimizer bundle counted as one module; vmForks per-file lines; nothing when off.",
+    "not_reused": "t832's counting script (constructor wrap) for the reason above. wip/perf-2-t835 is not on Dunqing/native-dom (it lives in the Vitest fork, not attached here); the inspector approach needed nothing from it."
+  },
+  "docs": "docs/diagnostics.md 'Modules each realm loads' (Performance tuning): what costs, how to run the diagnostic, config example with test.deps.optimizer.client, table with Element Web (t832) and Element Plus numbers, the shared-React-context caveat. docs/design/realm-mode.md 'Module count': mechanism and why nativeDom() doesn't bundle. docs/options.md: one row. None of the docs-shortening files edited.",
+  "verification_suite": {
+    "picked_by_diagnostic": "Element Plus (realmPool, 168 files): 799 modules per file, 602 lodash-es (via lodash-unified). Chatwoot (601 files): 351 per file, no dominant package (date-fns 32), so not a candidate.",
+    "finding": "Only test.deps.optimizer.client has an effect (native-dom's environment is viteEnvironment client): client 799 -> 213 modules per file, ssr alone 799. The docs example uses client.",
+    "timing": "include ['lodash-unified'] in test.deps.optimizer.client, one warmup each, 3 interleaved rotating rounds base/bundle/aa. Medians base 31.46 s, bundle 28.20 s (0.896x), aa 30.81 s. Per round bundle/base 0.925, 0.908, 0.886; aa/base 0.979, 1.025, 1.002. Every bundle run beat every base and aa run. 2444/2611 passed (1 accepted) on all 11 runs.",
+    "build": "head 1ee5d52 on main 70c07b1, release binding md5 bb060a74 (19.3 MB), packed install via bench:real:install, Node 22.23.5, 4 CPUs, monitor-native-dom c1953205 harness with --env=ND_COMPARE_POOL=realm.",
+    "data": "wip/perf-2-t839-research bbb8b7e research/t839 (rounds, reports, config patch, screen.json)"
+  },
+  "gate": "Full gate (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) plus release:packages:pack passed on 06d7db5-equivalent tree, and again after rebasing onto 091d62b (runtime change the environment imports), on 32e9299. main had not moved at push.",
+  "gotchas": [
+    "In realm-hints.ts, onTestRunEnd(modules) shadows any outer variable named modules; the first version summed Vitest's TestModule list and threw inside the reporter's catch-all, silently dropping the report.",
+    "The harness rebuilds a suite's hard-linked native-dom copy on each run, so patching the installed dist for debugging is overwritten; debug in the package's own tests instead.",
+    "With the Debugger domain on, contexts holding SourceTextModules were collected in a synthetic test and kept without it, so a counting run's leak warnings don't apply to other runs (documented).",
+    "Chatwoot under realmPool on Node 22: 2 files fail with NATIVE_DOM_REALM_REQUIRE_ESM (DOMHelpers.spec.js, portal.spec.js), the known Node <24.9 limit; unrelated to this change."
+  ],
+  "upstream": "None filed. Vitest's vm loader keeps a module-level reference to vm.SourceTextModule, so no hook can observe module creation per realm; not a bug."
+}
