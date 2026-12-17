@@ -26,6 +26,27 @@ Without the plugin, set `test.environment: "native-dom"`; Vitest then keeps its 
 
 Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. Outside [realm mode](#realm-mode), `Request` is Node's: it resolves relative URLs against the page's URL only when that URL is http(s). On a `file:` or `about:blank` page, `new Request("/x")` throws while `fetch("/x")` resolves.
 
+### With other Vitest pool plugins (for example `@cloudflare/vitest-plugin`)
+
+`@cloudflare/vitest-plugin` sets its own pool in its `configureVitest` hook, and that pool accepts only Vitest's `node` environment. Register `nativeDom()` only in the DOM project:
+
+```ts
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+
+export default defineConfig({
+  test: {
+    projects: [
+      { plugins: [cloudflareTest(/* options */)], test: { name: "worker" } },
+      { plugins: [nativeDom()], test: { name: "dom" } }
+    ]
+  }
+});
+```
+
+Or keep `nativeDom()` at the root and give the Worker project `extends: false`. Either way, install `vitest-environment-native-dom`: Vitest resolves `environment: "native-dom"` through it.
+
+If a project inherits the plugin's `environment: "native-dom"` and another plugin's hook replaces its pool, `nativeDom()` sets that project's environment back to `node`. An environment you set yourself stays.
+
 ## Young generation
 
 For a suite whose CPU profiles show heavy garbage collection while files start, a larger young generation (`--min-semi-space-size=32 --max-semi-space-size=64`) cut GC time by about 32% on Nuxt UI, for about 90-130 MB more peak heap per worker. These are V8 flags for the whole worker process, so set them yourself in `test.execArgv`; `realmPool()` passes them to its workers. [Performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#young-generation) has the snippets for forks, inline projects and thread pools, and the measurements.

@@ -31,6 +31,23 @@ function standInEnvironment(root: string) {
   );
 }
 
+// Writes a config with nativeDom() at the root and `projects`, source text that can call the
+// fixture's workersPlugin(), into a new directory with a stand-in environment. Extending projects
+// inherit the plugins of a config file, not those passed to createVitest().
+function poolPluginRoot(projects: string): string {
+  const fixture = fileURLToPath(new URL("../test/pool-plugin-fixture/", import.meta.url));
+  const root = mkdtempSync(join(fixture, "run-"));
+  standInEnvironment(root);
+  const source = (path: string) => JSON.stringify(fileURLToPath(new URL(path, import.meta.url)));
+  writeFileSync(
+    join(root, "vitest.config.ts"),
+    `import { nativeDom } from ${source("./config.ts")};
+    import { workersPlugin } from ${source("../test/pool-plugin-fixture/workers-plugin.ts")};
+    export default { plugins: [nativeDom()], test: { projects: ${projects} } };`
+  );
+  return root;
+}
+
 describe("nativeDom plugin", () => {
   test("allows Vite to serve the setup files from wherever the package is", () => {
     const resolved = { server: { fs: { allow: ["/workspace"] } } };
@@ -329,6 +346,75 @@ describe("nativeDom plugin", () => {
       expect(results[0]!.off![0]).toBe("forks");
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  test("gives Vitest's environment back where another plugin replaces the pool", async () => {
+    const resolved = async (projects: string, cli: object = {}) => {
+      const root = poolPluginRoot(projects);
+      const run = await createVitest("test", { root, watch: false, reporters: [], ...cli });
+      try {
+        return run.projects.map(({ config }) => [
+          config.name,
+          config.environment,
+          (config.pool as unknown as { name?: string }).name ?? config.pool
+        ]);
+      } finally {
+        await run.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    };
+    const realm = realmPool().name;
+    const worker = `{ extends: true, plugins: [workersPlugin()], test: { name: "worker" } }`;
+    expect(await resolved(`[${worker}, { extends: true, test: { name: "dom" } }]`)).toEqual([
+      ["worker", "node", "workers-pool"],
+      ["dom", "native-dom", realm]
+    ]);
+    // A pool from the CLI or the config keeps the environment.
+    expect(
+      await resolved(`[${worker}, { extends: true, test: { name: "dom" } }]`, { pool: "threads" })
+    ).toEqual([
+      ["worker", "node", "workers-pool"],
+      ["dom", "native-dom", "threads"]
+    ]);
+    expect(
+      await resolved(`[${worker}, { extends: true, test: { name: "dom", pool: "forks" } }]`)
+    ).toEqual([
+      ["worker", "node", "workers-pool"],
+      ["dom", "native-dom", "forks"]
+    ]);
+    // So does an environment the user wrote.
+    expect(
+      await resolved(
+        `[{ extends: true, plugins: [workersPlugin()], test: { name: "worker", environment: "native-dom" } }]`
+      )
+    ).toEqual([["worker", "native-dom", "workers-pool"]]);
+  });
+
+  test("runs a project whose pool another plugin replaces", { timeout: 30_000 }, async () => {
+    // Both projects extend the root, and the Worker project names no environment.
+    const root = poolPluginRoot(`[
+      { extends: true, plugins: [workersPlugin()], test: { name: "worker", include: ["worker.*"] } },
+      // Vitest's pool: the stand-in environment has no setupVM for realmPool().
+      { extends: true, test: { name: "dom", include: ["dom.*"], pool: "forks" } }
+    ]`);
+    const check = (name: string) =>
+      `import { expect, test } from "vitest";
+      test("t", () => expect(globalThis.__vitest_worker__.ctx.environment.name).toBe("${name}"));`;
+    writeFileSync(join(root, "dom.test.js"), check("native-dom"));
+    writeFileSync(join(root, "worker.test.js"), check("node"));
+    const vitest = await createVitest("test", { root, watch: false, reporters: [] });
+    try {
+      await vitest.start();
+      const states = vitest.state.getFiles().map((file) => [file.name, file.result?.state]);
+      expect(states.sort(([a], [b]) => String(a).localeCompare(String(b)))).toEqual([
+        ["dom.test.js", "pass"],
+        ["worker.test.js", "pass"]
+      ]);
+      expect(vitest.state.getUnhandledErrors()).toEqual([]);
+    } finally {
+      await vitest.close();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

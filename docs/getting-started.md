@@ -38,6 +38,8 @@ export default defineConfig({
 
 The plugin sets `environment: "native-dom"` when the config names no environment; one set in the config, an inline project or a `@vitest-environment` comment wins. It selects [realm mode](#realm-mode) when you haven't chosen a pool. That runs faster and uses more memory: VueUse went from 23.0 s to 8.1 s, and peak memory was a median 1.62× higher across 14 suites ([benchmarks](benchmarks.md#node-mode-real-world-suites)). If CI runs short of memory, set `test.pool: "forks"`. For suites with heavy garbage collection during startup, [Performance tuning](diagnostics.md#young-generation) shows the V8 flags to try.
 
+With another plugin that sets its own pool, such as `@cloudflare/vitest-plugin`, register `nativeDom()` only in the DOM project, or give the other project `extends: false` ([example](../packages/vitest/README.md#with-other-vitest-pool-plugins-for-example-cloudflarevitest-plugin)).
+
 Without the plugin, `environment: "native-dom"` alone works, on Vitest's default pool (`forks`). Vitest loads `vitest-environment-native-dom`, which re-exports the environment from `@native-dom/vitest`. Install both packages.
 
 To try native-dom in just one file, leave the config unchanged and add this comment at the top of that file.

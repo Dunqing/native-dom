@@ -30,6 +30,7 @@ type PoolOption = string | { name: string };
 
 interface TestOptions {
   environment?: string;
+  environmentOptions?: Record<string, unknown>;
   pool?: PoolOption;
   projects?: unknown[];
 }
@@ -69,8 +70,17 @@ export function nativeDom(options: NativeDomOptions = {}): Plugin {
       const allow = config.server.fs.allow;
       if (!allow.includes(setupDir)) allow.push(setupDir);
     },
-    // realmPool()'s worker defaults wait for Vitest to resolve CLI overrides.
-    configureVitest({ project, vitest }) {
+    // realmPool()'s worker defaults wait for Vitest to resolve CLI overrides. Another plugin's
+    // configureVitest hook can then replace a project's pool, as @cloudflare/vitest-plugin does.
+    // This hook records each pool before the hooks of the plugins listed after nativeDom(),
+    // which include a project's own plugins after the root's, and acts once every hook has run.
+    async configureVitest({ project, vitest }) {
+      configuredPools.set(project, poolOf(project));
+      // Vitest 5.1.2 calls every project's configureVitest hooks in one synchronous pass
+      // (Vitest._attachProjectServers) and then awaits them, so the other plugins' hooks have
+      // set their pools once this resumes.
+      await Promise.resolve();
+      for (const other of vitest.projects) leaveDefaultEnvironment(other);
       // Every project's pool first: configureRealmPool() limits workers only when every project
       // in a sequence group is a realmPool() one, and hooks run project by project.
       for (const other of vitest.projects) if (explicitIsolateOff(other)) leaveDefaultPool(other);
@@ -123,12 +133,51 @@ function markWarningsOff(project: TestProject): void {
  * extending project starts from the root options as written, before this hook changed them.
  */
 function addDefaultEnvironment(root: TestOptions): void {
-  root.environment = "native-dom";
+  setDefaultEnvironment(root);
   for (const project of (root.projects ?? []) as InlineProject[]) {
     // `extends` true or unset inherits the root's options; a string names another file.
     if (project.extends === undefined || project.extends === true)
-      (project.test ??= {}).environment = "native-dom";
+      setDefaultEnvironment((project.test ??= {}));
   }
+}
+
+// Marks the environment this plugin chose, so leaveDefaultEnvironment() can tell it from one the
+// user wrote. Vitest merges environment options into each project's resolved config.
+const defaultEnvironmentOption = "@native-dom/vitest/defaultEnvironment";
+
+function setDefaultEnvironment(test: TestOptions): void {
+  test.environment = "native-dom";
+  (test.environmentOptions ??= {})[defaultEnvironmentOption] = true;
+}
+
+type ConfiguredPool = [pool: unknown, runner: unknown];
+
+// Each project's pool as Vitest resolved it from the config and the CLI, before the
+// configureVitest hooks of the plugins after nativeDom().
+const configuredPools = new WeakMap<TestProject, ConfiguredPool>();
+
+function poolOf(project: TestProject): ConfiguredPool {
+  const config = project.config as TestProject["config"] & { poolRunner?: unknown };
+  return [config.pool, config.poolRunner];
+}
+
+/**
+ * Gives Vitest's default environment, "node", back to a project that got "native-dom" from
+ * addDefaultEnvironment() and whose pool another plugin's configureVitest hook replaced, as
+ * @cloudflare/vitest-plugin does with a pool that rejects any environment but "node". A pool
+ * from the config or the CLI keeps "native-dom", and so does an environment the user wrote.
+ * See docs/design/public-api.md, "A pool another plugin sets gets the default environment back".
+ */
+function leaveDefaultEnvironment(project: TestProject): void {
+  const configured = configuredPools.get(project);
+  if (configured === undefined) return;
+  // Once: leaveDefaultPool() changes pools after this.
+  configuredPools.delete(project);
+  const { config } = project;
+  const options = config.environmentOptions as Record<string, unknown> | undefined;
+  if (config.environment !== "native-dom" || options?.[defaultEnvironmentOption] !== true) return;
+  const [pool, runner] = poolOf(project);
+  if (pool !== configured[0] || runner !== configured[1]) config.environment = "node";
 }
 
 /**
