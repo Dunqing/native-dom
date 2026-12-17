@@ -126,6 +126,111 @@ export class FormData {
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
     return this.entries();
   }
+
+  // Node's inspect, in undici's format. Once linked (linkHostFormData), undici's own would
+  // otherwise run on the window's FormData and throw on its private state.
+  [Symbol.for("nodejs.util.inspect.custom")](
+    depth: number,
+    options: { depth?: number | null },
+    inspect: (value: unknown, options: object) => string
+  ): string {
+    const state: Record<string, FormDataEntryValue | FormDataEntryValue[]> = Object.create(null);
+    for (const [name, value] of this.#entries) {
+      const previous = state[name];
+      if (previous === undefined) state[name] = value;
+      else if (Array.isArray(previous)) previous.push(value);
+      else state[name] = [previous, value];
+    }
+    const output = inspect(state, { ...options, depth: options.depth ?? depth });
+    // Drops inspect's "[Object: null prototype] " prefix.
+    return `FormData ${output.slice(output.indexOf("]") + 2)}`;
+  }
+}
+
+let linkedHostFormData = false;
+
+/**
+ * Puts Node's FormData.prototype on the window's FormData's prototype chain, as One Blob does
+ * for Blob (docs/design/environments.md, "One FormData"). Undici 7 (Node 24 and later) takes
+ * a FormData body only if it is an instance of its own FormData by the ordinary check, and
+ * otherwise sends the body's string, "[object FormData]". It then reads the entries through
+ * Symbol.iterator, so the window's FormData needs nothing else from Node's.
+ *
+ * Takes Node's FormData from the caller: reading Node's global FormData loads undici
+ * (30-42 ms on Node 24.22.3, t838), so callers pass it only once undici is loaded. Does nothing for a value
+ * that isn't a class other than the window's FormData, such as the window's own FormData
+ * installed on the global.
+ */
+export function linkHostFormData(HostFormData: unknown): void {
+  if (
+    linkedHostFormData ||
+    typeof HostFormData !== "function" ||
+    HostFormData === FormData ||
+    typeof HostFormData.prototype !== "object" ||
+    HostFormData.prototype === null ||
+    FormData.prototype.isPrototypeOf(HostFormData.prototype)
+  ) {
+    return;
+  }
+  Object.setPrototypeOf(FormData.prototype, HostFormData.prototype as object);
+  linkedHostFormData = true;
+}
+
+/**
+ * Links to the FormData on the runtime's global. Called once undici is loaded or about to
+ * be: a test environment that installed the window's FormData there leaves nothing to link.
+ */
+export function linkGlobalHostFormData(): void {
+  if (!linkedHostFormData) linkHostFormData((globalThis as { FormData?: unknown }).FormData);
+}
+
+/** Whether the window's FormData is linked to Node's (linkHostFormData). */
+export function isHostFormDataLinked(): boolean {
+  return linkedHostFormData;
+}
+
+/**
+ * A fetch body for `body` that undici sends as Chromium sends it: the window's FormData,
+ * when it isn't linked to Node's (linkHostFormData), becomes its multipart/form-data
+ * encoding as a Blob whose type carries the boundary. Any other body comes back as it is.
+ */
+export function hostFetchBody(body: unknown): unknown {
+  return !linkedHostFormData && body instanceof FormData ? multipartBlob(body) : body;
+}
+
+const boundaryAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+// HTML's multipart/form-data encoding algorithm. Names and string values get CRLF line
+// breaks; names and filenames escape LF, CR and '"'. The boundary is lowercase, since a
+// Blob lowercases its type, where Chromium's mixes cases ("----WebKitFormBoundary...").
+function multipartBlob(formData: FormData): Blob {
+  let boundary = "----formdata-native-dom-";
+  for (let index = 0; index < 16; index++) {
+    boundary += boundaryAlphabet[Math.floor(Math.random() * boundaryAlphabet.length)];
+  }
+  const parts: Array<string | File> = [];
+  for (const [name, value] of formData) {
+    const disposition = `--${boundary}\r\nContent-Disposition: form-data; name="${escapeMultipart(normalizeLineBreaks(name))}"`;
+    if (typeof value === "string") {
+      parts.push(`${disposition}\r\n\r\n${normalizeLineBreaks(value)}\r\n`);
+    } else {
+      parts.push(
+        `${disposition}; filename="${escapeMultipart(value.name)}"\r\nContent-Type: ${value.type || "application/octet-stream"}\r\n\r\n`,
+        value,
+        "\r\n"
+      );
+    }
+  }
+  parts.push(`--${boundary}--\r\n`);
+  return new Blob(parts, { type: `multipart/form-data; boundary=${boundary}` });
+}
+
+function normalizeLineBreaks(value: string): string {
+  return value.replace(/\r\n|\r|\n/g, "\r\n");
+}
+
+function escapeMultipart(value: string): string {
+  return value.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
 }
 
 /** Removes the entries named `name` from `start` on, in place, keeping the others' order. */

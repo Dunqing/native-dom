@@ -1,6 +1,11 @@
 import { Event, trustedEvent } from "./events/event.js";
 import { notifyIntersectionObservers } from "./layout/observers.js";
 import { type Location, setLocationHref } from "./platform/platform.js";
+import {
+  hostFetchBody,
+  isHostFormDataLinked,
+  linkGlobalHostFormData
+} from "./platform/form-data.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 import { checkBrowserOption } from "./errors.js";
 
@@ -377,18 +382,25 @@ export function createFetchFunction(
 ): typeof globalThis.fetch {
   // Test environments can install this wrapper as globalThis.fetch after setup.
   const hostFetch = globalThis.fetch;
-  // With Node's Timeout objects, undici gets timers it can unref(), so requests keep its
-  // connect, headers and body timeouts and kept-alive sockets.
-  if (hostFetch !== nodeFetch || timers === "node") {
+  // A replaced fetch (a mock) gets the caller's init, FormData body included (withHostBody).
+  if (hostFetch !== nodeFetch) {
     return (input, init) =>
       inRealm(hostFetch.call(globalThis, resolveRequestInput(input, location.href), init));
+  }
+  // With Node's Timeout objects, undici gets timers it can unref(), so requests keep its
+  // connect, headers and body timeouts and kept-alive sockets.
+  if (timers === "node") {
+    return (input, init) =>
+      inRealm(
+        hostFetch.call(globalThis, resolveRequestInput(input, location.href), withHostBody(init))
+      );
   }
   return (input, init) =>
     inRealm(
       hostFetch.call(
         globalThis,
         resolveRequestInput(input, location.href),
-        withHostDispatcher(init)
+        withHostDispatcher(withHostBody(init))
       )
     );
 }
@@ -422,6 +434,26 @@ function rethrowInRealm(error: unknown): never {
     throw Object.assign(realmError, host);
   }
   throw error;
+}
+
+/**
+ * The caller's init, with a FormData body undici 7 takes (form-data.ts). Node's fetch loads
+ * undici, so linking the window's FormData to Node's adds no load here. Where a test
+ * environment installed the window's FormData on the global, nothing is left to link, and
+ * the body is read through and replaced by its multipart encoding, once, during undici's
+ * dictionary conversion.
+ */
+function withHostBody(init: RequestInit | undefined): RequestInit | undefined {
+  linkGlobalHostFormData();
+  if (init === null || typeof init !== "object" || isHostFormDataLinked()) {
+    return init;
+  }
+  return new Proxy(init, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      return key === "body" ? hostFetchBody(value) : value;
+    }
+  });
 }
 
 /** The caller's init, read through, with the host dispatcher unless it names one. */

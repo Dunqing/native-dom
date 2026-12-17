@@ -237,6 +237,48 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
+  it("sends a FormData body from fetch and XMLHttpRequest as multipart", async () => {
+    // Undici 7 (Node 24) sent the window's FormData as the text "[object FormData]".
+    const { createServer } = await import("node:http");
+    const server = createServer((request, response) => {
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk: string) => (body += chunk));
+      request.on("end", () => response.end(`${request.headers["content-type"]}\n${body}`));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): unknown };
+    try {
+      const formData = new FormData();
+      formData.append("name", "a\nb");
+      formData.append("file", new File(["hello"], 'a"b.txt', { type: "text/plain" }));
+      const check = (sent: string) => {
+        const [type, body] = sent.split(/\n(.*)/s) as [string, string];
+        const boundary = /^multipart\/form-data; boundary=(\S+)$/.exec(type)?.[1];
+        expect(body).toBe(
+          `--${boundary}\r\nContent-Disposition: form-data; name="name"\r\n\r\na\r\nb\r\n` +
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a%22b.txt"\r\n` +
+            `Content-Type: text/plain\r\n\r\nhello\r\n--${boundary}--\r\n`
+        );
+      };
+      check(await (await fetch(url, { method: "POST", body: formData })).text());
+      const request = new XMLHttpRequest();
+      request.open("POST", url);
+      const loaded = new Promise((resolve, reject) => {
+        request.onload = resolve;
+        request.onerror = reject;
+      });
+      request.send(formData);
+      await loaded;
+      check(request.responseText);
+    } finally {
+      await result.teardown(globalThis);
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
   // Node 26's undici negotiates HTTP/2 (Node 22 and 24 stay on HTTP/1.1), whose sessions
   // arm idle and ping timers on the global setTimeout and unref them.
   const nodeFetchVersion =

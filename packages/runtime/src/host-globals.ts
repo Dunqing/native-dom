@@ -9,6 +9,7 @@
 // the host's global alone where the window's value would be the same
 // (`isUntouchedHostGlobal`), and never read the names below on the host
 // global, since reading one is what loads it.
+import { linkGlobalHostFormData } from "./platform/form-data.js";
 import { createRequestConstructor } from "./window-options.js";
 
 /**
@@ -86,12 +87,27 @@ function hostValue(name: string): (window: HostGlobalWindow) => unknown {
   return () => (globalThis as Record<string, unknown>)[name];
 }
 
+// Reading Request or Response has loaded undici, so Node's FormData costs nothing now, and
+// a FormData body reaches them only through this read (form-data.ts, linkHostFormData).
+function withHostFormData(
+  create: (window: HostGlobalWindow) => unknown
+): (window: HostGlobalWindow) => unknown {
+  return (window) => {
+    const value = create(window);
+    linkGlobalHostFormData();
+    return value;
+  };
+}
+
 /** Applied to each Window in its constructor. */
 export const windowLazyHostProperties: PropertyDescriptorMap = {
   Headers: lazyHostDescriptor("Headers", hostValue("Headers")),
   // Resolves relative URLs against the window's location.
-  Request: lazyHostDescriptor("Request", (window) => createRequestConstructor(window.location)),
-  Response: lazyHostDescriptor("Response", hostValue("Response")),
+  Request: lazyHostDescriptor(
+    "Request",
+    withHostFormData((window) => createRequestConstructor(window.location))
+  ),
+  Response: lazyHostDescriptor("Response", withHostFormData(hostValue("Response"))),
   BroadcastChannel: lazyHostDescriptor("BroadcastChannel", hostValue("BroadcastChannel")),
   MessageChannel: lazyHostDescriptor("MessageChannel", hostValue("MessageChannel")),
   MessagePort: lazyHostDescriptor("MessagePort", hostValue("MessagePort")),

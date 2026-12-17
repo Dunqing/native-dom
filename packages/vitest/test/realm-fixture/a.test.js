@@ -43,3 +43,13 @@ it("rejects fetch with its own realm's TypeError, as Chromium does", async () =>
   expect(error).toBeInstanceOf(Error);
   expect(error.cause).toBeDefined();
 });
+
+// Undici 7 (Node 24) takes a FormData body only if it's an instance of its own FormData.
+it("sends the realm's FormData from Request and Response as multipart", async () => {
+  const formData = new FormData();
+  formData.append("name", "value");
+  const request = new Request("/upload", { method: "POST", body: formData });
+  expect(request.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
+  expect((await request.formData()).get("name")).toBe("value");
+  expect(new Response(formData).headers.get("content-type")).toMatch(/^multipart\/form-data/);
+});

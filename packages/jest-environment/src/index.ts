@@ -6,7 +6,8 @@ import {
   allowTestAssignments,
   checkBooleanOption,
   checkBrowserOption,
-  checkOptionNames
+  checkOptionNames,
+  linkHostFormData
 } from "@native-dom/runtime/internal";
 import { createWindowGlobals, type RegisterOptions } from "@native-dom/runtime/register";
 
@@ -116,6 +117,10 @@ export default class NativeDomEnvironment extends TestEnvironment {
 
   async setup(): Promise<void> {
     await super.setup();
+    // jest-environment-node has copied Node's globals, FormData among them, so undici is
+    // loaded and linking the window's FormData to Node's costs nothing. Undici 7 (Node 24)
+    // takes a FormData body only if it is an instance of its own (form-data.ts).
+    linkHostFormData((this.global as { FormData?: unknown }).FormData);
     const { window, globals } = createWindowGlobals(this.#options);
     // Tests may mock members Chromium makes read-only (docs/design/environments.md, "Test
     // assignments to read-only members"). Before the baseline, which keeps the setters.

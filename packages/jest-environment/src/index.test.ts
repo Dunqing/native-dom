@@ -107,6 +107,31 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
+  it("sends the window's FormData from Request and Response as multipart, as Chromium does", async () => {
+    // Undici 7 (Node 24) sent it as the text "[object FormData]".
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      const result = run<Promise<unknown[]>>(
+        environment,
+        `(async () => {
+          const formData = new FormData();
+          formData.append("file", new File(["y"], "a.txt"));
+          const request = new Request("http://localhost/upload", { method: "POST", body: formData });
+          const file = (await request.formData()).get("file");
+          return [request.headers.get("content-type"), file.name, await file.text(),
+            new Response(formData).headers.get("content-type")];
+        })()`
+      );
+      const [requestType, name, text, responseType] = await result;
+      expect([name, text]).toEqual(["a.txt", "y"]);
+      expect(requestType).toMatch(/^multipart\/form-data; boundary=/);
+      expect(responseType).toMatch(/^multipart\/form-data; boundary=/);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("gives a test file WHATWG streams, as in Chromium", async () => {
     const environment = createEnvironment();
     await environment.setup();
