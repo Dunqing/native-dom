@@ -154,6 +154,14 @@ How the thresholds were chosen, from per-worker traces of the before runs and of
 
 Element Web's counts vary between runs (30-59 reports, 5-27 files listed), on both sides of the change. `realm-warnings.test.ts` checks the rules: 2 realms of 50 MB print nothing under `realmPool()` or `vmForks` unless `NATIVE_DOM_VITEST_LEAKS=1`, 3 of 80 MB warn, and a fork replaced at a `vmMemoryLimit` while 2 kept realms had added 140 MB warns.
 
+### Module count
+
+Each realm creates its file's ES modules again, `node_modules` included: V8 doesn't share compiled module code between contexts, and Node 22 refuses `createCachedData()` once a module has evaluated. On Element Web that was about 1,290 modules per file and 24.9 s of the run's 33.5 s of per-realm module creation (t832). What is left to users is loading fewer modules, so `NATIVE_DOM_VITEST_MODULES=1` lists the packages that create the most ([Modules each realm loads](../diagnostics.md#modules-each-realm-loads)).
+
+`realm-modules.ts` counts through an in-process inspector session: with the Debugger domain on, V8 reports each script it instantiates in a context, with the context's id. Vitest's vm loader keeps its own reference to `vm.SourceTextModule`, so the environment can't wrap the constructor. Setup runs an empty probe script in the realm to learn its id. A realm fork sends its counts to `realmPool()`'s main process, which sums them at the end of the run; a `vmThreads` or `vmForks` worker prints a line per file. Off, the environment only reads the variable once when it loads; the measurement screen showed no counter change (t839). In a synthetic test, contexts holding modules were collected with the Debugger domain on and kept without it, so leak warnings from a counting run don't carry over to other runs.
+
+`nativeDom()` doesn't pre-bundle packages itself, because which packages are safe depends on the app. On Element Web, pre-bundling `@vector-im/compound-web` gave it a second React context and failed 2 tests, and matrix-js-sdk didn't bundle.
+
 ## Pool compatibility
 
 On Node 24.19.0 with Vitest 5.1.2, VueUse's four `useDateFormat` timezone tests pass on `forks` and `vmForks`. On `threads` and `vmThreads`, Vitest exposes the project's `test.env.TZ` to the test, but `Date` uses the timezone the process started with. Set `TZ` before starting Vitest when all projects use that timezone, or use `vmForks` for project-specific timezones.

@@ -29,6 +29,7 @@ import {
   reportRoot
 } from "./realm-leftovers.js";
 import { watchRealmRetention } from "./realm-retention.js";
+import { moduleCounter, modulesLine } from "./realm-modules.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
 import {
@@ -653,6 +654,9 @@ export const environment: Environment = {
       process.emitWarning(leftoverWarning(lines), { code: leftoverCode });
     };
     const context = nodeVm.getVmContext();
+    // NATIVE_DOM_VITEST_MODULES=1 only (realm-modules.ts): before anything runs in the realm.
+    const modules = moduleCounter();
+    const modulesRealm = modules?.watch(context);
     installRealmNamespaces(
       process.getBuiltinModule("node:vm") as typeof import("node:vm"),
       context
@@ -746,6 +750,14 @@ export const environment: Environment = {
             try {
               handles.releaseProcessListeners();
             } catch {}
+            if (modules) {
+              try {
+                const packages = modules.take(modulesRealm);
+                if (managed) {
+                  if (send && process.connected) send({ nativeDomRealmModules: packages });
+                } else hostProcess.stderr.write(modulesLine(file ?? "(unknown file)", packages));
+              } catch {}
+            }
             // After the realm's VM teardown, so less of it is still reachable when the
             // mark-compact the notification brings starts, and even if the teardown failed.
             report?.();

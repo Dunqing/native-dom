@@ -7,6 +7,7 @@
 import { relative } from "node:path";
 import type { TestModule, Vitest } from "vitest/node";
 import { leakSummary, leaksOptIn, realmLeakCode, type Leak } from "./realm-leak-warning.js";
+import { modulesReport, type PackageCounts } from "./realm-modules.js";
 import {
   leftoverCode,
   leftoverLine,
@@ -23,6 +24,8 @@ const listed = 10;
 export interface RealmHints {
   /** A worker's report of what one file (an absolute path) left behind. */
   leftovers(file: string, leftovers: readonly Leftover[]): void;
+  /** A worker's module counts for one file's realm (NATIVE_DOM_VITEST_MODULES=1). */
+  modules(packages: PackageCounts): void;
   /** A file the pool ran in a realm. */
   ran(file: string): void;
   /** A worker's report of a realm that outlived the leak check: its id, its file (an absolute
@@ -134,7 +137,12 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
   // The first reason this run's retention cost something, and the forks it did so in.
   let costly: string | undefined;
   const costlyForks = new Set<string>();
+  // Modules by package over the run's counted files.
+  const moduleCounts = new Map<string, number>();
+  let counted = 0;
   const clear = () => {
+    moduleCounts.clear();
+    counted = 0;
     sources.clear();
     ran.clear();
     leaks.clear();
@@ -156,6 +164,10 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
           });
         }
       }
+    },
+    modules(packages) {
+      counted++;
+      for (const [name, n] of packages) moduleCounts.set(name, (moduleCounts.get(name) ?? 0) + n);
     },
     ran(file) {
       ran.add(file);
@@ -214,6 +226,7 @@ export function realmHints(vitest: Vitest): RealmHints | undefined {
             );
           }
         }
+        if (counted) process.stderr.write(modulesReport(counted, moduleCounts));
       } catch {
       } finally {
         clear();

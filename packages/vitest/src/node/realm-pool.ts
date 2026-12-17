@@ -27,6 +27,7 @@ import {
   type LeakMessage
 } from "./realm-leak-warning.js";
 import { reportRoot, type Leftover } from "./realm-leftovers.js";
+import type { PackageCounts } from "./realm-modules.js";
 
 const MiB = 1024 * 1024;
 const rssLimit = 600 * MiB;
@@ -789,6 +790,10 @@ class RealmWorker extends EventEmitter implements PoolWorker {
   private onMessage = (data: unknown) => {
     if (typeof data === "object" && data && "nativeDomRealmRss" in data) {
       if (typeof data.nativeDomRealmRss === "number") this.rss = data.nativeDomRealmRss;
+      return;
+    }
+    if (typeof data === "object" && data && "nativeDomRealmModules" in data) {
+      this.hints?.modules(data.nativeDomRealmModules as PackageCounts);
       return;
     }
     if (typeof data === "object" && data && "nativeDomRealmLeftovers" in data) {

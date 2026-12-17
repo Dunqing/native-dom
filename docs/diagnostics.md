@@ -296,6 +296,38 @@ These results came from real-world suites on four CPUs and Node 22. See [Vitest 
 - Raising `maxWorkers` above the core count helped small suites. With six workers on four cores, solid-query finished 12% sooner.
 - Keep native-dom external. Adding it to `server.deps.inline` made VueUse 20% slower (`1eb1fe0`).
 
+### Modules each realm loads
+
+In realm mode, Vitest creates every ES module a test file imports again in that file's realm, `node_modules` included, because V8 doesn't share compiled modules between contexts. A dependency split into hundreds of files costs hundreds of module creations per test file. To see which packages these are, run once with `NATIVE_DOM_VITEST_MODULES=1`:
+
+```sh
+NATIVE_DOM_VITEST_MODULES=1 pnpm exec vitest run
+```
+
+`realmPool()` prints the modules per file by package at the end of the run. Under `vmThreads` and `vmForks`, each file prints its own line. The count turns on V8's debugger in each worker, which changes timing and memory, so don't time that run or act on its leak warnings.
+
+Pre-bundling a package through `test.deps.optimizer.client` loads it as one module. native-dom's environment runs in Vite's client environment, so `ssr` alone changes nothing. List the package by the specifier the code imports:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+
+export default defineConfig({
+  plugins: [nativeDom()],
+  test: { deps: { optimizer: { client: { enabled: true, include: ["lodash-es"] } } } }
+});
+```
+
+| Suite        | Pre-bundled                                                     | Modules per file | Wall time                |
+| ------------ | --------------------------------------------------------------- | ---------------: | ------------------------ |
+| Element Web  | lodash-es (imported as `lodash`), compound-design-tokens' icons |     1,290 to 438 | 0.896×, A/A 0.921-1.005× |
+| Element Plus | lodash-unified, which re-exports lodash-es                      |       799 to 213 | 0.896×, A/A 0.979-1.025× |
+
+Each row is the median of 3 interleaved rounds against an A/A control, on release builds, with the same tests passing on every side. Element Web ran on `04343e1` with `e5b1051` and `01929bd` (t832), Element Plus on `70c07b1`.
+
+Pre-bundle leaf packages such as utility libraries and icon sets. Don't pre-bundle a package that shares state with code left unbundled, such as a component library whose React contexts the app also uses: the bundle carries its own copy. Pre-bundling `@vector-im/compound-web` split a React context that way, and 2 Element Web tests failed. Run the suite after each addition and compare the results.
+
 ### Native memory
 
 - [Smaller native thread pools](../packages/vitest/README.md#trying-fewer-native-threads-in-ci) (`RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1`) cut Base UI Solid's peak memory by 9.6% and wall time by 2.4% in one pair with `realmPool()`. Preact's peak fell in only two of four pairs (`5e8fe1610`). Larger studies found no change beyond run-to-run noise ([worker count](design/realm-mode.md#worker-count)).
