@@ -1199,3 +1199,5 @@ Decision (2026-12-17, r20): release 0.0.13 is done (20391d90; tags packages-v0.0
 Decision (2026-12-17, r20): The user said "go ahead" to a Vitest-fork study of the per-file module-loading cost (t835). Work stays on Dunqing/vitest wip branches; the rule "don't create a vitest issues/Prs now" still stands.
 
 Decision (2026-12-17, r20): location.reload() will fire beforeunload as Chromium does; navigation otherwise stays unsupported (user: "do it"). If keeping the document without throwing is needed, that comes back to the user (t841).
+
+Decision (2026-12-17, r20): t838 took option N4 for FormData without the user's answer (the brief's no-setup-read rule); Node's own Request/Response with a FormData body stay a known gap in plain forks/threads on Node >= 24. Gotcha: each new Node major can change undici's brand checks (undici 8 checks a private field); recheck them as for hostLazyGlobalNames.

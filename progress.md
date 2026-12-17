@@ -1499,3 +1499,4 @@
 - 2026-12-17 r20: t836 done (70c07b1). Queued t838 (FormData on Node 24) and t839 (realmPool module-count diagnostic and docs), user "go ahead".
 - 2026-12-17 r20: queued t840 (shorten coverage docs, review fixes), user "i think these docs need to shorten up" / "go ahead".
 - 2026-12-17 r20: queued t841 (reload fires beforeunload), user "do it".
+- 2026-12-17 r20: t837 done (54d57e2, f07598e), t838 done (07b9133, 48f0940, f97a5d5), t839 done (32e9299), t840 done (05d0bfa), t841 done (091d62b). Queued t842 and t843, user "all should".
