@@ -249,7 +249,7 @@ import {
 import { NodeFilter, NodeIterator, TreeWalker } from "../traversal.js";
 import { installInterfaceTags } from "../interface-tags.js";
 import { fixProcessBrowser, navigatorProfiles } from "../profile/browser.js";
-import { windowLazyHostProperties } from "../host-globals.js";
+import { windowLazyProperties } from "../host-globals.js";
 import {
   createFetchFunction,
   createHappyDOMApi,
@@ -1134,7 +1134,7 @@ export class Window extends EventTarget {
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
     Object.defineProperties(this, windowViewportDescriptors);
-    Object.defineProperties(this, windowLazyHostProperties);
+    Object.defineProperties(this, windowLazyProperties);
     const options = normalizeWindowOptions(htmlOrOptions, url);
     fixProcessBrowser(options.browser);
     installNavigatorProfile(navigatorProfiles[options.browser]);

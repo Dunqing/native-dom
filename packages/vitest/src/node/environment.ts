@@ -122,6 +122,9 @@ const additionalKeys = [
   ...hostCompatKeys,
   "GLOBAL",
   "root",
+  // Node has its own crypto global. The window's pools small getRandomValues requests
+  // (runtime platform/crypto.ts) and is created on first read.
+  "crypto",
   "Audio",
   "AudioProcessingEvent",
   "BeforeInputEvent",

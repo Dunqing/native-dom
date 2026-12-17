@@ -9,6 +9,7 @@
 // the host's global alone where the window's value would be the same
 // (`isUntouchedHostGlobal`), and never read the names below on the host
 // global, since reading one is what loads it.
+import { createWindowCrypto } from "./platform/crypto.js";
 import { hostFetchBody, linkGlobalHostFormData } from "./platform/form-data.js";
 import { createRequestConstructor } from "./window-options.js";
 
@@ -114,7 +115,7 @@ function hostResponse(): unknown {
   return Response;
 }
 
-/** Applied to each Window in its constructor. */
+/** The host values a Window reads on first access. */
 export const windowLazyHostProperties: PropertyDescriptorMap = {
   Headers: lazyHostDescriptor("Headers", hostValue("Headers")),
   // Resolves relative URLs against the window's location.
@@ -130,7 +131,18 @@ export const windowLazyHostProperties: PropertyDescriptorMap = {
   ReadableStream: lazyHostDescriptor("ReadableStream", hostValue("ReadableStream")),
   WritableStream: lazyHostDescriptor("WritableStream", hostValue("WritableStream")),
   TransformStream: lazyHostDescriptor("TransformStream", hostValue("TransformStream")),
-  crypto: lazyHostDescriptor("crypto", hostValue("crypto"))
+  // Vitest's global list has Crypto, so without it here the global's Crypto was undefined.
+  Crypto: lazyHostDescriptor("Crypto", hostValue("Crypto"))
+};
+
+/**
+ * Applied to each Window in its constructor: the host properties above, and `crypto`, the
+ * window's own object over Node's (platform/crypto.ts), created on first read. Test
+ * environments install `crypto` on the global like the window's other members.
+ */
+export const windowLazyProperties: PropertyDescriptorMap = {
+  ...windowLazyHostProperties,
+  crypto: lazyHostDescriptor("crypto", createWindowCrypto)
 };
 
 /**
