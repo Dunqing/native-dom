@@ -8,7 +8,7 @@ VT=$(/opt/node22/bin/node -e "console.log(require('path').dirname(require.resolv
 export ND_BROWSER_PACKAGE=/tmp/native-dom-realworld/.native-dom-install/suites/browser-bits-ui/node_modules/@native-dom/vitest/dist/browser/index.js ND_FS_CACHE=/tmp/native-dom-realworld/.native-dom-install/fs-cache/bits-ui PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 export T846_CPU_FILE=/home/user/runs/$LABEL.cpu; rm -f $T846_CPU_FILE
 S=$(date +%s.%N)
-TIMEFORMAT="%U %S"; { time NODE_OPTIONS="--require /home/user/research-t846/scripts/cpu-mark.cjs" $NODE $VT/vitest.mjs run --config vitest.package.config.ts --testNamePattern "$PAT" --reporter=json --outputFile=/home/user/runs/$LABEL.json > /home/user/runs/$LABEL.log 2>&1 ; } 2> /home/user/runs/$LABEL.time
+TIMEFORMAT="%U %S"; { time NODE_OPTIONS="--require /home/user/research-t846/scripts/cpu-mark.cjs $EXTRA_NODE_OPTIONS" $NODE $VT/vitest.mjs run --config vitest.package.config.ts --testNamePattern "$PAT" --reporter=json --outputFile=/home/user/runs/$LABEL.json $BITS_ARGS > /home/user/runs/$LABEL.log 2>&1 ; } 2> /home/user/runs/$LABEL.time
 E=$(date +%s.%N)
 python3 - "$LABEL" "$S" "$E" <<'PY'
 import json,sys,os
