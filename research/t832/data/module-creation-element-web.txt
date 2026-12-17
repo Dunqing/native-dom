@@ -1,0 +1,11 @@
+Element Web, realmPool, head install (04343e1 + e5b1051 + 01929bd, release binding ace85a3b), 8297/8475 passed, wall 234 s.
+vm.SourceTextModule construction timed in each realm worker (scripts/mw-hook.cjs), 9 workers, 697 realms:
+  from Vitest's code cache  884243 modules  24904 ms  28.2 us each  1269 per realm  3657 MB source in total
+  compiled (cache miss)      14173 modules   1820 ms 128.4 us each    20 per realm (first realm of each worker)
+  native-dom namespace helper 42759 modules  2362 ms  55.2 us each    61 per realm
+Microbenchmarks (Node 22.23.5, scripts/mw-bench.mjs, posthog-js dist/module.mjs 384 KB, 30 realms, medians):
+  no cache: construction 7.7 ms in every realm (V8 doesn't reuse compiled module code across contexts)
+  code cache made before evaluation (Vitest 5.1.2): construction 0.82-0.91 ms
+  importModuleDynamically present or not: no difference
+  createCachedData() after evaluation: ERR_VM_MODULE_CANNOT_CREATE_CACHED_DATA (Node refuses)
+  a two-line module: 10-20 us per realm to create, link and evaluate
