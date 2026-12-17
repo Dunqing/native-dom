@@ -7,8 +7,10 @@
 // (`getRandomValues(new Uint32Array(4))`), as do nanoid's and uuid's browser builds per id:
 // on Trilium's 8 heaviest CKEditor files that was 1.6 s (3.0%) of worker CPU, against about
 // 0.2 s in Chromium (t843, f97a5d5). Copying from a 4 KiB pool filled by one randomFillSync
-// costs about 0.13 us per 16-byte call (Node 22.23.5). Every byte comes from randomFillSync
-// and is handed out once: the offset only moves forward, and a refill drops the unused tail.
+// costs about 0.13 us per 16-byte call (Node 22.23.5): uid() went from 1.63-1.67 s to
+// 0.32-0.34 s of those files' worker CPU, profiled against b9b0ec6 with the same release
+// binding. Every byte comes from randomFillSync and is handed out once: the offset only moves
+// forward, and a refill drops the unused tail.
 //
 // Node's own crypto object is shared by every file in a worker, so it is left as it is; tests
 // that patch this one patch only their window's. Node's methods check that `this` is Node's
