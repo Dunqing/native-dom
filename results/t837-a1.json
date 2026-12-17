@@ -1,0 +1,98 @@
+{
+ "task": "t837",
+ "attempt": 1,
+ "status": "landed",
+ "landed": {
+  "main": "f07598e",
+  "commits": {
+   "54d57e2": "fix(native-core): lay out a table without rows as one anonymous cell",
+   "f07598e": "fix(runtime): stop intersecting contents content-visibility: hidden skips"
+  }
+ },
+ "measured_at_main": "05113c3 (baseline); after = 05113c3 + the three fixes, then rebased onto 091d62b",
+ "setup": "TriliumNext/Trilium 30d9a544a164 (main, 2026-12-17), packages/ckeditor5 + packages/commons + tsconfig.base.json copied into a standalone pnpm workspace with Trilium's pins (vitest/@vitest/browser/@vitest/browser-playwright 5.1.2, playwright 1.66.0, vite 8.4.2) and Trilium's nodeLinker: hoisted; katex 0.19.1 added because Trilium hoists it from apps/client (without it 5 math files fail to import on both sides). monitor-native-dom has no Trilium suite. Chromium 158.0.8127.88 (headless shell 1243 linked as revision 1259 for Playwright 1.66, t751's gotcha). Node 22.23.5, 4 vCPU cloud container, default maxWorkers. native-dom: release binding (19 MB), runtime and vitest packed as tarballs, native-core linked. Config: Trilium's own for Chromium; vitest.native.config.ts = the same test options + nativeDomBrowser() + pool: 'forks'. Scratch only, nothing posted anywhere.",
+ "runs": {
+  "chromium_158": "3,324 pass / 0 fail, 81.3 s (warm-up run before it: 3,323 / 1 flaky, 78.4 s)",
+  "native_dom_05113c3": "3,210 pass / 114 fail, 220.4 s, 1 unhandled error (ckeditor hosted_balloon viewRangeToDom null, also present after)",
+  "native_dom_table_fix_only": "3,250 / 74, 200.7 s",
+  "native_dom_after_three_fixes": "3,253 pass / 71 fail, 205.5 s; 0 pass->fail against 05113c3 (compare-runs nd1 vs final) (this run included the scrollingElement change, later dropped; with the two landed fixes block_reference_read_only stays failing: 72 failures)",
+  "native_dom_only": "All 114 (then 71) failures pass on Chromium 158 in the recorded run, compared test by test with scripts/compare-runs.mjs.",
+  "native_dom_after_landed": "3,252 / 72 expected (the 3,253 / 71 run minus block_reference_read_only); not rerun"
+ },
+ "per_group_before_after": {
+  "table_column_bar": "31 -> 10",
+  "table_touch_selection": "19 -> 2",
+  "table_sticky_header_read_only": "8 -> 7",
+  "table_scroll_read_only": "4 -> 4",
+  "table_scroll / table_sticky_header / table_distribute_columns": "1/1/1 -> 1/1/1",
+  "hidden_editor_balloons": "2 -> 0",
+  "block_reference_read_only": "1 -> 1 (fix dropped, see not_landed)",
+  "theme/lists": "1 -> 0",
+  "collapsible_headings_ui + _read_only": "4+5 -> 4+5",
+  "collapsible_list_items": "3 -> 3",
+  "collapsible/open_state": "1 -> 1",
+  "inline_widget_caret": "6 -> 6",
+  "content_embed_caret": "1 -> 1",
+  "format_painter_ui": "2 -> 2",
+  "hidden_blocks": "4 -> 4",
+  "drag_out_of_editor": "1 -> 1",
+  "aside_layout": "4 -> 4",
+  "multicolumn_layout": "4 -> 4",
+  "math (main_form_view 2, math_input_view 2, math_input_view_unavailable 1, math_command 1)": "6 -> 6",
+  "resizable_widgets": "1 -> 1",
+  "theme/tables": "1 -> 1",
+  "vim_shell": "1 -> 1",
+  "scrollable_bar": "1 -> 1"
+ },
+ "landed_fixes": {
+  "table_anonymous_cell": "fix(native-core): a display: table box with no rows (CKEditor's <figure class='table'> around <table>, nested display: table divs) laid out at 0x0 because table.rs only visits rows/row groups. Now its in-flow children are one anonymous cell (CSS 2.1 §17.2.1): block container, width as an automatic one-column table. Minimal test: <figure style='display:table'><table>..</table></figure> -> native-dom 0x0, Chromium 158 25x24 (probe in tri/src/dbg/tbl.spec.ts); the regression test checks 12 rects against Chromium 158 exactly (layout/tests.rs a_table_without_rows_wraps_its_children_in_an_anonymous_cell). Root cause of table_column_bar/table_touch_selection: the bar's findTarget measured the table at 0x0, so layOut returned null; touch emulation was never involved (the specs dispatch synthetic PointerEvent pointerType 'touch'). border-spacing around the anonymous cell is ignored (documented in layout-precision.md).",
+  "io_content_visibility": "fix(runtime): IntersectionObserver kept a target under a content-visibility: hidden ancestor intersecting; Chromium 158 reports isIntersecting false, ratio 0, rects kept. Probe in both engines; regression test in observers.test.ts. WPT intersection-observer green on the branch (run 50026690204, 5ddfb62)."
+ },
+ "classification_remaining_71": {
+  "vitest_ivya_alt_text (9: collapsible_headings_ui 4, _read_only 4 timeouts + likely the 5th)": "Vitest bug, tracker C16 (unchanged since t751). The locator getByRole('heading', { name: 'Beta' }) never resolves: the arrow is ::after { content: '\\ea50' / '' }; native-dom resolves action locators with Vitest's in-page ivya, which ignores content alt text, while Chromium mode resolves clicks in Playwright, which reads it. Call log: 'waiting for getByRole(...)' only. A native-dom fix means patching Vitest's locator engine; not done. Each costs a 15 s actionability timeout.",
+  "needs_real_browser_cdp (2)": "theme/tables (Emulation.setEmulatedMedia) and resizable_widgets (Emulation.setTouchEmulationEnabled) throw NeedsBrowserError: CDP beyond the three supported methods was reverted on the user's decision (r20, 'revet cdp support'). Not re-added.",
+  "gap_container_queries (multicolumn_layout 4)": "native-dom gap, documented (compatibility.md: @container dropped by Stylo's Servo build). Minimal: container: ml / inline-size grid in 400px with @container ml (width < 500px) { .c { grid-column: 1 / -1 } } -> Chromium stacks (c1 400x18, c2 at y 18), native-dom keeps 2 columns (200 each). Large fix.",
+  "gap_float_line_boxes (aside_layout 4)": "native-dom gap, not in layout-precision.md: line boxes don't shorten beside floats. Minimal: 400px box, float:left 160px + margin-right 32px, then <p><span>: Chromium span x=192, native-dom x=0 (the float itself is placed). Taffy's float_layout feature is off and inline layout doesn't consult floats. Large fix.",
+  "gap_max_width_stretch (table_scroll_read_only 4, likely table_scroll 1, table_sticky_header 1)": "native-dom gap: CSS.supports('max-width: stretch') is true but stylo_taffy maps stretch in min/max sizes to auto (Taffy's LengthPercentageAuto has no stretch). Minimal: width:900px; max-width: stretch in a 600px box -> Chromium 600, native-dom 900 (also for display:flex). Trilium's table_scroll.css uses it inside @supports (width: stretch). Fix needs a stylo_taffy patch (not vendored); recorded. Per-test attribution of table_scroll/table_sticky_header not verified with a minimal test.",
+  "gap_anchor_positioning (math_input_view 1 of 2)": "native-dom gap: MathLive tooltip CSS uses @supports (position-area: top) / anchor-name; test expects ::after position fixed + position-area top. CSS anchor positioning unsupported. Large.",
+  "gap_resource_timing (vim_shell 1)": "native-dom gap: performance.getEntriesByType('resource') has no entries for module loads (test expects the vim modules listed); Chromium records the Vite-served module fetches. Not fixed (needs resource entries from the browser-mode module loader).",
+  "unverified (no minimal test run in this task)": "inline_widget_caret 6, content_embed_caret 1, format_painter_ui 2 (caret / drag-selection geometry after t768), hidden_blocks 4 and drag_out_of_editor 1 (drag and drop), table_column_bar 10 + table_touch_selection 2 + table_sticky_header_read_only 7 + table_distribute_columns 1 (divider and sticky positions: likely table column-width approximations and max-width: stretch), collapsible_list_items 3 (clicks at a rendered arrow's position), open_state 1 (15 s test timeout), math main_form_view 2 / math_command 1 / math_input_view_unavailable 1 / math_input_view 1 (MathLive geometry and text), scrollable_bar 1 (171 vs 172), theme/lists fixed. These need a follow-up classification task; I ran out of the budget to reduce each to a Chromium-checked minimal test."
+ },
+ "formdata_item1": "Not re-checked: the standalone (commons) suite was not run in this task; r19 already recorded 'item 1 (FormData body) not reproduced' on 1e61909.",
+ "wall_time": {
+  "this_container": "Single runs, same container, 4 vCPU, default workers, release binding: Chromium 80 s wall / 175 s summed test time; native-dom 05113c3 219 s wall / 457 s summed (Vitest: tests 74%, setup 20%); after the fixes 204 s / 407 s. Not interleaved, one sample each: indicative only.",
+  "timeouts": "Of native-dom's 457 s summed test time, 135 s is failing tests waiting out actionability timeouts (9 collapsible_headings clicks/hovers at 15 s, open_state's 15 s test timeout, ...) and 49 s is failing expect.poll waits (table_column_bar/touch_selection; gone with the table fix). The two collapsible_headings files take ~60 s each (4 x 15 s), so on a machine with enough workers the wall time can't drop below ~60 s: that matches the user's 61 s against Chromium's 10 s.",
+  "per_test_cost": "For the 3,210 tests passing on both sides: native-dom 266 s vs Chromium 157 s summed, ratio 1.70; median per-test ratio 1.71 (2,274 tests over 20 ms). Biggest per-file excess without failures: the vim specs (~1.7x, 4-6 s more each). Per-file setup (setup 20% of native-dom's summed time) is the other visible cost. No optimization started.",
+  "what_the_61s_means": "61 s vs 10 s is mostly the 15 s timeouts of the C16 ivya failures pinning the critical path, plus ~1.7x per-test cost; the 6x ratio is not per-test cost."
+ },
+ "migrating_report_corrections": [
+  "native-dom-only failures were estimated as 148 - 28 = 120; test by test here every native-dom failure passes on Chromium 158 (Chromium had 0 failures on 3,324 tests in the recorded run; the report's 28 Chromium failures did not reproduce, as r19 found for 0.0.12).",
+  "table_column_bar (31) and table_touch_selection (19) were not touch emulation: the specs dispatch synthetic PointerEvents; the cause was the 0x0 table layout (fixed). Only resizable_widgets' one test needs setTouchEmulationEnabled.",
+  "collapsible_headings locator.click/hover timeouts are Vitest's ivya (C16), not a native-dom layout or hit-testing gap.",
+  "MathLive failures are no longer the SSR-build resolution issue (fixed by t751); what remains is anchor positioning and MathLive geometry/text (unverified).",
+  "window.location replacement and location.reload() did not appear among the ckeditor5 browser-mode failures in this run."
+ ],
+ "coverage_docs_t836": [
+  "@container rules (multicolumn layouts that stack by container width) - already in compatibility.md's dropped list; worth a line in the coverage table.",
+  "Floats: line boxes don't flow around floats (text beside a float starts at the container edge) - not documented today.",
+  "max-width/min-width: stretch parsed (CSS.supports true) but laid out as auto - not documented.",
+  "CSS anchor positioning (anchor-name, position-area) unsupported.",
+  "Resource Timing: no entries for module loads in browser mode.",
+  "Locators: getByRole names that depend on CSS content alt text don't match in native-dom actions (Vitest ivya, C16), so clicks time out where Chromium mode passes.",
+  "CDP: only Input.dispatchMouseEvent, Input.dispatchTouchEvent and HeapProfiler.collectGarbage (touch emulation and emulated media need a real browser)."
+ ],
+ "upstream": "No new upstream items. C16 (Vitest ivya content alt text) still causes 9 Trilium failures and most of the wall time; nothing drafted or posted.",
+ "gotchas": [
+  "pnpm reuses a cached file: tarball with an unchanged name, so repacking native-dom 0.0.13 installs the old dist; rename tarballs per pack (install-nd.sh does).",
+  "Trilium's packages rely on nodeLinker: hoisted (katex comes from apps/client); a standalone copy needs hoisted + katex 0.19.1.",
+  "The first browser-mode run in a fresh copy reoptimizes deps mid-run (ckeditor-duplicated-modules, iframe not ready): discard it as a warm-up.",
+  "Console output from a native-dom browser-mode spec doesn't reach the terminal here; failing an expect with the value is the quick way to read probes."
+ ],
+ "wip_branch": "wip/perf-2-t837",
+ "not_landed": {
+  "scrolling_element_quirks": "Dropped before landing (commit 9db2488's parent 5e4c67f on wip/perf-2-t837): returning <body>/null for quirks documents matches Chromium 158 (7 iframe cases: no overflow -> body; html,body hidden -> null; body hidden -> body; html hidden -> body; html clip + body hidden -> null; body display:none -> body; standards -> html), but native-dom's quirks mode doesn't map body.scrollTop to the viewport (after scrollingElement.scrollTop = 100 in a quirks Window, scrollY stays 0; html.scrollTop does scroll). Landing it alone would break page scrolling through scrollingElement in quirks documents (bare new Window(), iframes written without a doctype; the Vitest and Jest environments default to <!DOCTYPE html> and are unaffected). A correct fix needs Chromium's quirks-mode viewport scrolling through body too. Gap: block_reference_read_only 1 test."
+ },
+ "gate": "Full gate + native-core jobs (clippy, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack, release:packages:pack) passed on 8a767aa (= the two commits on 091d62b). Rebased onto 32e9299 (packages/vitest only): pnpm -w typecheck, runtime tests and native-core tests passed, pushed f07598e.",
+ "wpt": "intersection-observer on wip/perf-2-t837 5ddfb62 (same runtime change): run 50026690204 success. No manifest folder covers table layout or cssom-view.",
+ "monitor": "Monitor browser projects not run locally (context budget); the table change affects only display: table boxes without row/row-group children, which laid out at 0x0 before. Monitor's scheduled Compatibility run on main will cover them."
+}
