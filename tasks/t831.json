@@ -20,6 +20,7 @@
   "notes": [
     "2026-12-16 r20 (coordinator request): queued from monitor-native-dom runs #24 and #26; dispatched in the same pass.",
     "2026-12-16 r20 (23:55 pass): session_018ogydZ9Pfd7mHgG5Uk2W1y running on wip/perf-2-t831, ~95k context. At 23:55 it was editing packages/vitest/src/node/environment.ts: project-pool teardown now closes the window, yields one host setImmediate, then restores globals (realm path stays synchronous); updating index.test.ts callers (lines 153, 484, 1020 need await) and docs/design/vitest-integration.md. No result file yet.",
-    "2026-12-17 r20 (01:00 pass): landed 04343e1 on main (results/t831-a1.json). Cause: during project-pool teardown native-dom restored the globals while an unawaited import was still running, so reka-ui threw \"ReferenceError: Element is not defined\". Fix: close the window, wait one setImmediate, then restore the globals."
+    "2026-12-17 r20 (01:00 pass): landed 04343e1 on main (results/t831-a1.json). Cause: during project-pool teardown native-dom restored the globals while an unawaited import was still running, so reka-ui threw \"ReferenceError: Element is not defined\". Fix: close the window, wait one setImmediate, then restore the globals.",
+    "2026-12-17 r20 (03:00 pass): screen follow-up landed 4b1daa7 on main (results/t831-a1.json updated). The env-setup probe now yields one host turn per cycle; the intended counter moves are firstRustCalls 48->53 and rustCallsPerFile 20.3->25.3."
   ]
 }

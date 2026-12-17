@@ -17,6 +17,7 @@
   "archived": false,
   "notes": [
     "2026-12-16 r20 (user via coordinator, \"Go\"): queued from t762 runner_findings; dispatched in the same pass.",
-    "2026-12-16 r20 (23:55 pass): landed e2fb4f9 and 9b3d66f on main (results/t830-a1.json). Open note, known gap only: DOMContentLoaded/load events stay untrusted; trusting them needs a runtime change (not queued)."
+    "2026-12-16 r20 (23:55 pass): landed e2fb4f9 and 9b3d66f on main (results/t830-a1.json). Open note, known gap only: DOMContentLoaded/load events stay untrusted; trusting them needs a runtime change (not queued).",
+    "2026-12-17 r20 (03:00 pass): attempt 2 landed 5bc70b6 on main (results/t830-a2.json): realGaps for location-pathname-setter-question-mark.html and location-protocol-setter-sameish.html, pass-count drops and gains. The WPT losses on 04343e1 came from 9b3d66f's runner change."
   ]
 }
