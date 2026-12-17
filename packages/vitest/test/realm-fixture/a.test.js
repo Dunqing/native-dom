@@ -48,6 +48,7 @@ it("rejects fetch with its own realm's TypeError, as Chromium does", async () =>
 it("sends the realm's FormData from Request and Response as multipart", async () => {
   const formData = new FormData();
   formData.append("name", "value");
+  expect([Request.name, Response.name]).toEqual(["Request", "Response"]);
   const request = new Request("/upload", { method: "POST", body: formData });
   expect(request.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
   expect((await request.formData()).get("name")).toBe("value");

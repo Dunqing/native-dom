@@ -367,6 +367,8 @@ export function createRequestConstructor(location: { href: string }): typeof glo
     }
   };
 
+  // Chromium's interface object is named Request.
+  Object.defineProperty(NativeDOMRequest, "name", { value: "Request" });
   return NativeDOMRequest as typeof globalThis.Request;
 }
 
