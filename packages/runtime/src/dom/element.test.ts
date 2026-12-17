@@ -518,3 +518,51 @@ it("handles Bloom-accelerated matches()/closest(), parentElement/getRootNode(), 
   expect(child.checkVisibility()).toBe(false);
   window.close();
 });
+
+it("keeps matches() answers once a type selector is rejected by local name", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    '<ul><li class="x">one</li></ul><svg><clipPath></clipPath></svg><my_el></my_el><my-el></my-el>';
+  const li = document.querySelector("li")!;
+  const clipPath = document.querySelector("svg")!.firstElementChild!;
+  const underscore = document.querySelector("my_el")!;
+  const hyphen = document.querySelector("my-el")!;
+  // The local-name check starts at a selector's second use, so each one is asked three times.
+  const ask = (element: { matches(selector: string): boolean }, selector: string): unknown[] => {
+    const answers: unknown[] = [];
+    for (let round = 0; round < 3; round++) {
+      try {
+        answers.push(element.matches(selector));
+      } catch (error) {
+        answers.push((error as Error).name);
+      }
+    }
+    return answers;
+  };
+  const always = (answer: unknown): unknown[] => [answer, answer, answer];
+
+  for (const selector of ["li", "LI", " li ", "li.x", "li:not(.y)", "li:is(ul > *)"]) {
+    expect(ask(li, selector), selector).toEqual(always(true));
+    expect(ask(clipPath, selector), selector).toEqual(always(false));
+  }
+  // The first name of these isn't the type of the element they match.
+  for (const selector of ["ul li", "ul > li", "td, li", "td,li", "*|li", "l\\69"]) {
+    expect(ask(li, selector), selector).toEqual(always(true));
+  }
+  // Outside the HTML namespace a type name matches ignoring ASCII case.
+  for (const selector of ["clippath", "clipPath", "CLIPPATH"]) {
+    expect(ask(clipPath, selector), selector).toEqual(always(true));
+  }
+  // An underscore continues a name, and a hyphenated name isn't its first part.
+  expect(ask(underscore, "my_el")).toEqual(always(true));
+  expect(ask(underscore, "my")).toEqual(always(false));
+  expect(ask(hyphen, "my-el")).toEqual(always(true));
+  expect(ask(hyphen, "my_el")).toEqual(always(false));
+  // An invalid selector throws for every element, whatever its name.
+  for (const selector of ["td[", "td:nope(", "td >", "li..x"]) {
+    expect(ask(li, selector), selector).toEqual(always("SyntaxError"));
+    expect(ask(clipPath, selector), selector).toEqual(always("SyntaxError"));
+  }
+  window.close();
+});

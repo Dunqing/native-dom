@@ -2223,9 +2223,17 @@ export class Element extends Node {
     if (arguments.length === 0) {
       requireArguments(0, 1, "matches", "Element");
     }
-    if (typeof selector === "string" && this[PENDING_INIT] === null) {
-      const bloomMask = fastAttrSelectorBloomMask(selector);
-      if (bloomMask !== 0) {
+    let prefilter: SelectorPrefilter | undefined;
+    if (typeof selector === "string") {
+      prefilter = selectorPrefilter(selector);
+      const bloomMask = prefilter.bloomMask;
+      if (bloomMask === 0) {
+        // A role query asks each element about a hundred type selectors and matches one.
+        const type = prefilter.type;
+        if (type != null && !this.#hasTypeIgnoringAsciiCase(type)) {
+          return false;
+        }
+      } else if (this[PENDING_INIT] === null) {
         const document = this[NODE_DOCUMENT];
         const id = this[NODE_ID];
         const flags = document._links.flags(id);
@@ -2245,10 +2253,40 @@ export class Element extends Node {
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
-      return this[NODE_DOCUMENT]._matchesSelector(this[NODE_ID], normalizedSelector);
+      const matched = this[NODE_DOCUMENT]._matchesSelector(this[NODE_ID], normalizedSelector);
+      // Native code has now compiled the selector, so it is valid as written.
+      if (prefilter !== undefined && prefilter.type === undefined) {
+        prefilter.type = normalizedSelector === selector ? selectorRequiredType(selector) : null;
+      }
+      return matched;
     } catch {
       throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
     }
+  }
+
+  /** Whether the local name is `type` ignoring ASCII case. `type` is ASCII-lowercase. */
+  #hasTypeIgnoringAsciiCase(type: string): boolean {
+    const localName = (this.#localName ??= this[NODE_DOCUMENT]._localNameFor(
+      this[NODE_ID],
+      this._nativeNodeName
+    ));
+    if (localName === type) {
+      return true;
+    }
+    const length = type.length;
+    if (localName.length !== length) {
+      return false;
+    }
+    for (let index = 0; index < length; index++) {
+      let code = localName.charCodeAt(index);
+      if (code >= 0x41 && code <= 0x5a) {
+        code += 0x20;
+      }
+      if (code !== type.charCodeAt(index)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   webkitMatchesSelector(selector: string): boolean {
@@ -2975,16 +3013,118 @@ function inlineStyleMayAnimate(cssText: string): boolean {
 // and excludes namespaces (`|`), escapes (`\`), pseudo-classes (`:`), combinators, and `style`.
 const FAST_ATTR_SELECTOR_CLAUSE =
   /^[ \t\n\r\f]*\[[ \t\n\r\f]*([A-Za-z_][A-Za-z0-9_-]*)(?:[ \t\n\r\f]*(?:[~|^$*]?=)[ \t\n\r\f]*(?:"[^"\\\n\r\f]*"|'[^'\\\n\r\f]*'|[A-Za-z_][A-Za-z0-9_-]*)(?:[ \t\n\r\f]+[iI])?)?[ \t\n\r\f]*\][ \t\n\r\f]*$/;
-const fastAttrSelectorCache = new Map<string, number>();
+/** What `matches()` and `closest()` decide about a selector string before any native call. */
+interface SelectorPrefilter {
+  /**
+   * The union of `FLAGS_SLOT` Bloom bits (bits 24..31) required to match the selector when it
+   * is a strictly valid pure attribute selector or comma-separated list of them; `0` otherwise.
+   */
+  readonly bloomMask: number;
+  /**
+   * The ASCII-lowercase type name a matching element must have, `null` when the string proves
+   * none, and `undefined` until native code has compiled the selector: an invalid selector
+   * must keep throwing, so nothing is rejected for it.
+   */
+  type: string | null | undefined;
+}
+
+const selectorPrefilters = new Map<string, SelectorPrefilter>();
 const FAST_ATTR_SELECTOR_CACHE_LIMIT = 512;
 
-/**
- * Returns the union of `FLAGS_SLOT` Bloom bits (bits 24..31) required to match `selector`
- * when `selector` is a strictly valid pure attribute selector or comma-separated list of
- * pure attribute selectors; returns `0` otherwise.
- */
 function fastAttrSelectorBloomMask(selector: string): number {
-  const cached = fastAttrSelectorCache.get(selector);
+  return selectorPrefilter(selector).bloomMask;
+}
+
+/**
+ * The type name every element matching `selector` must have, ASCII-lowercased, or `null`.
+ * Takes one compound that starts with a plain type name (`li`, `input[type="text"]`,
+ * `select:not([multiple])`). A list, a combinator, a namespace prefix, an escape, a comment
+ * or a non-ASCII name gives `null`. It doesn't validate: call it for compiled selectors only.
+ */
+function selectorRequiredType(selector: string): string | null {
+  const length = selector.length;
+  let index = 0;
+  while (index < length && isSelectorWhitespace(selector.charCodeAt(index))) {
+    index++;
+  }
+  const start = index;
+  if (index === length || !isAsciiLetter(selector.charCodeAt(index))) {
+    return null;
+  }
+  index++;
+  while (index < length) {
+    const code = selector.charCodeAt(index);
+    if (!isAsciiLetter(code) && !isAsciiDigit(code) && code !== 0x2d) {
+      break;
+    }
+    index++;
+  }
+  const end = index;
+  let depth = 0;
+  let quote = 0;
+  // Inside the name that follows `:`, `.` or `#`.
+  let named = false;
+  for (; index < length; index++) {
+    const code = selector.charCodeAt(index);
+    if (code === 0x5c) {
+      return null;
+    }
+    if (quote !== 0) {
+      if (code === quote) {
+        quote = 0;
+      }
+    } else if (code === 0x22 || code === 0x27) {
+      if (depth === 0) {
+        return null;
+      }
+      quote = code;
+    } else if (code === 0x2f) {
+      return null;
+    } else if (code === 0x5b || code === 0x28) {
+      if (depth === 0 && code === 0x28 && !named) {
+        return null;
+      }
+      depth++;
+      named = false;
+    } else if (code === 0x5d || code === 0x29) {
+      if (--depth < 0) {
+        return null;
+      }
+    } else if (depth === 0) {
+      if (code === 0x3a || code === 0x2e || code === 0x23) {
+        named = true;
+      } else if (isSelectorWhitespace(code)) {
+        // Whitespace before anything else is a descendant combinator.
+        while (++index < length) {
+          if (!isSelectorWhitespace(selector.charCodeAt(index))) {
+            return null;
+          }
+        }
+      } else if (
+        !named ||
+        (!isAsciiLetter(code) && !isAsciiDigit(code) && code !== 0x2d && code !== 0x5f)
+      ) {
+        return null;
+      }
+    }
+  }
+  return depth === 0 && quote === 0 ? asciiLowercase(selector.slice(start, end)) : null;
+}
+
+function isSelectorWhitespace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c;
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a);
+}
+
+function isAsciiDigit(code: number): boolean {
+  return code >= 0x30 && code <= 0x39;
+}
+
+function selectorPrefilter(selector: string): SelectorPrefilter {
+  const cached = selectorPrefilters.get(selector);
   if (cached !== undefined) {
     return cached;
   }
@@ -3009,11 +3149,12 @@ function fastAttrSelectorBloomMask(selector: string): number {
       mask = 0;
     }
   }
-  if (fastAttrSelectorCache.size >= FAST_ATTR_SELECTOR_CACHE_LIMIT) {
-    fastAttrSelectorCache.clear();
+  if (selectorPrefilters.size >= FAST_ATTR_SELECTOR_CACHE_LIMIT) {
+    selectorPrefilters.clear();
   }
-  fastAttrSelectorCache.set(selector, mask);
-  return mask;
+  const prefilter: SelectorPrefilter = { bloomMask: mask, type: mask === 0 ? undefined : null };
+  selectorPrefilters.set(selector, prefilter);
+  return prefilter;
 }
 
 /** Valid ASCII-lowercase attribute names mapped to their packed Bloom bit + metadata SMI; bounded. */
