@@ -1,0 +1,32 @@
+{
+ "task": "t834",
+ "attempt": 1,
+ "status": "done",
+ "sha": "05113c3",
+ "landed": {
+  "main": "20391d9..05113c3",
+  "commits": {
+   "005fe36": "perf(native-core): walk the subtree when observing unsynced style attributes (t832 e5b1051 + 2 test cases added)",
+   "05113c3": "perf(native-core): parse the UA stylesheet once per thread (t832 01929bd + reason comment on the quirks-mode cache key)"
+  }
+ },
+ "review": {
+  "code_review_medium": "No important findings (/code-review medium on 20391d9..4e4f93e).",
+  "e5b1051": "Correct in every case. With no budget limit the walk (first_child/next_sibling/parent, stopping at root) visits exactly the nodes the old is_descendant_of scan matched, since both follow the same parent links; past the 8-per-entry budget it falls back to the old scan, so the budget changes only cost. Shadow roots and template contents are side maps (shadow_roots, template_content) with parent None, so neither old nor new code reaches them: the same behavior. Ancestors with pending edits stay in the set (they aren't cloned or serialized). Moved nodes follow the live links. Added test cases: an ancestor's entry stays after a full walk and after a budget fallback (17 nodes against 16), and a moved node (observing_style_attributes_follows_moved_nodes).",
+  "01929bd": "Safe. (1) Immutable: nothing touches the UA sheet after append_stylesheet; remove_stylesheet and the CSSOM paths only touch author segments; prefs init runs before the thread-local parse (url_data() and sheets::lock() call init_prefs). (2) Profile: BROWSER_PROFILE is a process OnceLock, so the per-thread sheet can't go stale. (3) Stylo's UA cache key is the sheets' Arc<StylesheetContents> (holds the Arc, so a freed address can't be reused for a false hit) plus the device's media query results (viewport and color-scheme differences rebuild). (4) Quirks mode is not in the key (FIXME in CascadeDataCache::lookup), so quirks and no-quirks documents now share an entry. Quirks mode only changes class/ID matching, and neither ua.css nor ua-firefox.css has a class or ID selector (checked by parsing selector preludes), so the data is identical. Added a reason comment at UA_SHEET saying so. (5) realmPool: realms on one thread share the immutable Arc; each document keeps its own stylist. Worker threads: each thread has its own sheet and lock, and the global cache is mutex-guarded and pointer-keyed, so threads never share entries. (6) Teardown: the TLS sheet drops at thread exit; its drop only decrements Arcs. Cache entries go through take_unused when unique. No napi memory-release hook exists. One parsed UA sheet stays per thread for the thread's life, where before each document held its own UA sheet and UA cascade data.",
+  "pre_existing_known_gap": "Not a regression, and not fixed (no real suite pattern): serialization and deep clone descend into <template> contents, but observe_style_attributes_in doesn't (old and new code alike). An element inside template.content whose inline style script wrote keeps its style attribute last after the template is serialized, where Chromium would fix its place at that read. This only matters if script writes an inline style inside template.content, serializes, adds another attribute, and serializes again."
+ },
+ "evidence": {
+  "gate": "Full gate on 4e4f93e/145de3f (same code as 05113c3 apart from the added tests and one comment): cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, cargo clippy -D warnings: all pass. Native-core jobs on 145de3f: napi release build, runtime build+test, native-core test (cargo test, incl. the new tests), build, typecheck:dts, pack --dry-run, release:packages:pack: all pass. After that: comment-only amend, cargo fmt --check passed.",
+  "screen": "pnpm --filter @native-dom/bench screen, base 20391d9 vs head 145de3f, alloc-counter release sides, --runs=3: no counter changed by more than 2%, nothing blocking. Rust allocator calls per op equal on every probe. import-runtime jsAllocatedBytes 6.92 -> 7.52 MB (+8.7%) was within its 8.2% spread (JS-only noise; the change is Rust-only).",
+  "leak_corpus": "packages/vitest realm-leak-corpus.test.ts, 3/3 passed with the head release binding (also part of pnpm -w test).",
+  "wpt": "wpt.yml run 50003263061 on wip/perf-2-t834 at 4e4f93e (same native code as 05113c3), folders css/cssom, css/selectors, dom/nodes, domparsing, html/syntax: success. https://github.com/Dunqing/native-dom/actions/runs/50003263061",
+  "real_suites": "monitor-native-dom 02994ff, release binding of 145de3f (stylo+layout), Node as in container, one run each: base-ui-solid bench:browser default 10169/10644, 0 failed (189.7 s); base-ui-solid realmPool (ND_COMPARE_POOL=realm) 10169/10644, 0 failed (122.3 s); Element Web bench:real default pool 8297/8475 (462.8 s); Element Web --pool=vmThreads 8297/8475 (231.2 s). Equal to t832's counts. Timing not compared (no base side, single runs)."
+ },
+ "gotchas": [
+  "vp isn't on PATH in this container; use pnpm exec vp / pnpm exec tsx (the screen's side.ts command in ci.yml uses vp exec).",
+  "pnpm bench:real:setup for element-web and base-ui-solid finished in a few minutes in a fresh container (the deps clone worked)."
+ ],
+ "wip_branch": "wip/perf-2-t834 (= main 05113c3, landed; can be deleted)",
+ "follow_ups": []
+}
