@@ -1,0 +1,13 @@
+{
+  "task": "t830",
+  "attempt": 2,
+  "status": "done",
+  "sha": "5bc70b6",
+  "commits": [{"sha": "5bc70b6", "subject": "test(wpt): record the subtests 9b3d66f's load order gains and loses"}],
+  "wip_branch": "wip/perf-2-t830",
+  "trigger": "Coordinator: main's wpt.yml run 49939975524 on 04343e1 had 5 unexpected losses after 9b3d66f.",
+  "cause": "Not a runner bug. Iframe src loads fire from setTimeout(0) (runtime html/embedded.ts _insertionSteps). Since 9b3d66f window load fires after a task, so the frame's initial load comes first, as in Chromium. location-pathname-setter-question-mark.html and location-protocol-setter-sameish.html set a frame's location in window onload and wait for the iframe's next load. They passed before only because the frame's initial load arrived after window load. A native-dom navigation changes the URL and fires no load (platform.ts Location #navigate), so they time out. Confirmed locally: the e2fb4f9 worker passes both files, the 9b3d66f worker times out on both.",
+  "fix": "realGaps entries for both files; pass-counts.json drops their 5 subtests and records the gains, reclassified from run 49939975524's merged raw report with --update-pass-counts --allow-pass-drops.",
+  "gate": "pnpm -w fmt, docs:links, typecheck and bench tests (88) pass. After the rebase onto 6c477a6 (incoming commits touch none of these files), typecheck and bench tests were rerun. Local WPT with a release build on 15fa832 (same tree as 5bc70b6 for WPT): html/browsers/history, css/cssom, custom-elements, domparsing, html/semantics/forms and selection: 44827/50214 pass, 0 unexpected, 585 s. The user said 'test locally', so I landed on the local run without waiting for the CI run. wpt.yml full-manifest run 49958982898 was dispatched on 15fa832 but was still queued when I landed.",
+  "gotchas": ["wpt.yml shards can sit queued for a long time waiting for runners."]
+}
