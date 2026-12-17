@@ -96,11 +96,11 @@ export function createWindowCrypto(): Crypto {
     if (typeof value === "function") {
       const method = value as (...args: unknown[]) => unknown;
       descriptor.value = forward(method, function (this: unknown, ...args: unknown[]) {
-        return method.apply(this === crypto ? host : this, args);
+        return Reflect.apply(method, this === crypto ? host : this, args);
       });
     } else if (typeof get === "function") {
       descriptor.get = forward(get, function (this: unknown) {
-        return get.call(this === crypto ? host : this);
+        return Reflect.apply(get, this === crypto ? host : this, []);
       });
     } else {
       continue;
@@ -110,19 +110,19 @@ export function createWindowCrypto(): Crypto {
   const hostGetRandomValues = (hostPrototype as Crypto).getRandomValues;
   Object.defineProperty(prototype, "getRandomValues", {
     ...descriptors.getRandomValues,
-    value: forward(hostGetRandomValues, function <T extends ArrayBufferView | null>(
-      this: unknown,
-      array: T
-    ): T {
-      if (this === crypto && fillFromPool(array)) return array;
-      return hostGetRandomValues.apply(this === crypto ? host : this, arguments as never) as T;
+    value: forward(hostGetRandomValues, function (this: unknown, ...args: unknown[]): unknown {
+      if (this === crypto && args.length > 0 && fillFromPool(args[0])) return args[0];
+      return Reflect.apply(hostGetRandomValues, this === crypto ? host : this, args);
     })
   });
   return crypto;
 }
 
 // Gives `wrapper` the name and length of the Node function it stands for.
-function forward<T extends Function>(original: Function, wrapper: T): T {
+function forward<T extends (...args: never[]) => unknown>(
+  original: (...args: never[]) => unknown,
+  wrapper: T
+): T {
   Object.defineProperty(wrapper, "name", { value: original.name, configurable: true });
   Object.defineProperty(wrapper, "length", { value: original.length, configurable: true });
   return wrapper;
