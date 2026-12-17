@@ -2,6 +2,7 @@
 // the wait for a target to be attached, with Playwright's timeout errors.
 import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
 import { runnerConfig } from "../vitest-internals.js";
+import { withPlaywrightPseudoContent } from "./pseudo-content.js";
 import { realNow, sleep } from "./support.js";
 
 // userEvent.type(element) etc. send a page-rooted CSS path ("html > body > ...")
@@ -23,6 +24,7 @@ const elementsByToken = new Map<string, { element: Element; generated?: string }
 let nextElementToken = 0;
 let selectorEngine: typeof SelectorEngine | null = null;
 let NativeLocator: (new (selector: string, container?: Element) => Locator) | null = null;
+let ActionLocator: (new (selector: string) => Locator) | null = null;
 
 /**
  * Takes @vitest/browser/locators' public Locator and selectorEngine (setup.ts,
@@ -49,8 +51,20 @@ export function installLocators(locators: {
       return new PlaywrightLocator(engine.generateSelectorSimple(element), element);
     }
   }
+  // The locator an action resolves its target with: Playwright's pseudo-element
+  // content rule for accessible names, as Chromium mode's actions (pseudo-content.ts).
+  // findElement() and element() look up through elements() and query().
+  class PlaywrightActionLocator extends PlaywrightLocator {
+    override elements(): ReturnType<Locator["elements"]> {
+      return withPlaywrightPseudoContent(() => super.elements());
+    }
+    override query(): ReturnType<Locator["query"]> {
+      return withPlaywrightPseudoContent(() => super.query());
+    }
+  }
   selectorEngine = engine;
   NativeLocator = PlaywrightLocator;
+  ActionLocator = PlaywrightActionLocator;
 }
 
 /** A Playwright locator for `selector`, scoped to `container` in messages. */
@@ -58,6 +72,13 @@ export function createLocator(selector: string, container?: Element): Locator {
   if (!NativeLocator)
     throw new Error("[native-dom] locators are used before setup.ts installed them");
   return new NativeLocator(selector, container);
+}
+
+// The locator an action resolves `selector` with (PlaywrightActionLocator).
+function actionLocator(selector: string): Locator {
+  if (!ActionLocator)
+    throw new Error("[native-dom] locators are used before setup.ts installed them");
+  return new ActionLocator(selector);
 }
 
 export function locatorsInstalled(): boolean {
@@ -112,11 +133,11 @@ export function resolveSelector(selector: SelectorArg): Element {
   if (named) {
     return named.element.isConnected
       ? named.element
-      : createLocator(detachedSelector(named)).element();
+      : actionLocator(detachedSelector(named)).element();
   }
   const rooted = pageRooted(value);
   if (rooted) return rooted;
-  return createLocator(value).element();
+  return actionLocator(value).element();
 }
 
 export interface ActionOptions {
@@ -194,7 +215,7 @@ export async function waitForSelector(
   }
   const wait = Number.isFinite(timeout) ? timeout : 0;
   try {
-    return await createLocator(value).findElement({ timeout: wait, strict: true });
+    return await actionLocator(value).findElement({ timeout: wait, strict: true });
   } catch (error) {
     if (waitFor && (error as Error)?.name === "VitestBrowserElementError") {
       throw new LocatorTimeoutError(waitFor.action, waitFor.timeout, value);

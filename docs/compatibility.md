@@ -202,6 +202,8 @@ These earlier whole-project runs compare `nativeDomBrowser()` at `2ea2d75` with 
 | Vuetify       |  1491 | 1432-1433          | 1461             |
 | VueUse        |   766 | 749                | 759              |
 
+Actions resolve role names from `::before` and `::after` content as Playwright does in Chromium mode, reading alternative text, while `expect.element` keeps Vitest's own rule ([Locator names in actions](design/vitest-integration.md#browser-mode)).
+
 ### Other projects
 
 - **Vue core** at `0f0b83f`: `unit-jsdom` passes 492 of 498 tests, and the failures follow Chromium. The Transition browser tests pass 88 of 88.
