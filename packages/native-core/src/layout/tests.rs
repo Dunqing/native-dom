@@ -2072,6 +2072,50 @@ fn hit_geometry_changes_with_box_geometry_only() {
 
 /// A table without rows holds its children in one anonymous cell (CSS 2.1 §17.2.1): as
 /// wide as an automatic table of one column, a block container inside. Chromium 158.
+// Expected rects: Chromium 158 (Playwright 1.66), the same markup and styles.
+#[test]
+fn captions_sit_above_and_below_the_grid_as_wide_as_the_table() {
+    let doc = layout(
+        "<table id=t1 style='border-spacing:0'><caption id=c1>Head cap</caption>\
+         <tr><td id=d1>x</td></tr></table>\
+         <table id=t2 style='border:2px solid;padding:3px;border-spacing:2px'>\
+         <caption id=c2 style='caption-side:bottom;margin:4px 6px'>Bottom caption</caption>\
+         <tr><td id=d2>wide cell text</td></tr></table>\
+         <figure id=f3 style='display:table;margin:0'><table id=t3 style='border-spacing:0'>\
+         <tr><td>abc</td></tr></table>\
+         <figcaption id=c3 style='display:table-caption'>Caption</figcaption></figure>\
+         <div id=o4 style='display:table;border-spacing:0'>\
+         <div id=a4 style='display:table-caption'>one</div>\
+         <div id=b4 style='display:table-caption;caption-side:bottom'>two</div>\
+         <div id=e4 style='display:table-caption'>three</div>\
+         <div style='display:table-row'><div id=g4 style='display:table-cell'>cell</div></div></div>",
+        "body { margin: 0; font: 16px/20px Arial } td { padding: 1px }",
+    );
+    let expected = [
+        // A caption's min-content width widens the grid.
+        ("t1", (0.0, 0.0, 38.25, 62.0)),
+        ("c1", (0.0, 0.0, 38.25, 40.0)),
+        ("d1", (0.0, 40.0, 38.25, 22.0)),
+        // A bottom caption sits below the table's border, inside its margins.
+        ("t2", (0.0, 62.0, 107.59375, 84.0)),
+        ("c2", (6.0, 102.0, 95.59375, 40.0)),
+        ("d2", (7.0, 69.0, 93.59375, 22.0)),
+        // CKEditor 5's <figure class="table">: a <table> in an anonymous cell, and a caption.
+        ("f3", (0.0, 146.0, 55.15625, 42.0)),
+        ("t3", (0.0, 166.0, 27.796875, 22.0)),
+        ("c3", (0.0, 146.0, 55.15625, 20.0)),
+        // Top captions in document order above the rows, bottom ones below.
+        ("o4", (0.0, 188.0, 36.46875, 80.0)),
+        ("a4", (0.0, 188.0, 36.46875, 20.0)),
+        ("b4", (0.0, 248.0, 36.46875, 20.0)),
+        ("e4", (0.0, 208.0, 36.46875, 20.0)),
+        ("g4", (0.0, 228.0, 36.46875, 20.0)),
+    ];
+    for (id, rect) in expected {
+        assert_eq!(doc.rect(id), rect, "{id}");
+    }
+}
+
 #[test]
 fn a_table_without_rows_wraps_its_children_in_an_anonymous_cell() {
     let doc = layout(

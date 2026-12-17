@@ -62,9 +62,9 @@ With layout on, native-dom reports geometry the way Chromium 158 does, down to t
   - `text-indent`;
   - an `<img>` without `src`: Chromium lays out its `alt` text, native-dom gives it no size;
   - the contents of a closed `<details>`: Chromium lays out the summary's sibling in its slot, native-dom gives it no box.
-- Tables follow a simplified automatic layout (`layout/table.rs`): column widths from the cells' min- and max-content widths, `colspan`, separated borders with `border-spacing`, and rows as tall as their tallest cell. Approximated or ignored (measured as above):
+- Tables follow a simplified automatic layout (`layout/table.rs`): column widths from the cells' min- and max-content widths, `colspan`, separated borders with `border-spacing`, rows as tall as their tallest cell, and captions above or below the grid. Approximated or ignored (measured as above):
   - anonymous boxes: a table without rows lays its in-flow children out in one anonymous cell, as Chromium does (CKEditor 5's `<figure class="table">` is `display: table` around a `<table>`), but ignores `border-spacing` around that cell. `display: table-cell` children without a row are 0×0, and a lone `table-cell` fills its container's width;
-  - captions are 0×0 and don't push the rows down;
+  - captions: they sit above or below the grid, as wide as the table and at least as wide as their min-content width, as in Chromium, but margins between two captions don't collapse;
   - `rowspan`: the spanned rows' heights are split differently;
   - percentage cell widths and `<col>` widths (200/200 against 100/300 in a 400 px table);
   - `table-layout: fixed`;

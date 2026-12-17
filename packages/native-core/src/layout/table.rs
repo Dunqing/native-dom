@@ -1,10 +1,11 @@
 //! A simplified automatic table layout (CSS 2.1 §17.5.2.2): column widths from the cells'
 //! min- and max-content widths, `colspan`, separated borders with `border-spacing`, and
-//! rows as tall as their tallest cell. `rowspan`, captions, collapsed borders and
-//! `table-layout: fixed` are approximated or ignored. A table without rows holds its
-//! children in one anonymous cell ([`anonymous_cell`]).
+//! rows as tall as their tallest cell, captions above or below the grid ([`Captions`]).
+//! `rowspan`, collapsed borders and `table-layout: fixed` are approximated or ignored. A
+//! table without rows holds its other children in one anonymous cell ([`anonymous_cell`]).
 
 use style::computed_values::border_collapse::T as BorderCollapse;
+use style::values::computed::table::CaptionSide;
 use style::values::specified::box_::Display;
 use taffy::{
     compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput,
@@ -59,8 +60,9 @@ pub(crate) fn compute(
             }
         }
     }
+    let captions = Captions::of(pass, &children);
     if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
-        return anonymous_cell(pass, table, inputs);
+        return anonymous_cell(pass, table, inputs, &captions);
     }
     let columns = rows
         .iter()
@@ -175,6 +177,10 @@ pub(crate) fn compute(
         (None, Some(a)) => (a - spacing_total).min(sum_max).max(sum_min),
         (None, None) => sum_max,
     };
+    let grid_spacing = if columns > 0 { spacing_total } else { 0.0 };
+    // A table is at least as wide as its captions' min-content widths.
+    let columns_width = columns_width
+        .max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum() - grid_spacing);
     let widths: Vec<f32> = if columns_width >= sum_max {
         // Extra space goes to the columns in proportion to their max-content widths.
         let extra = columns_width - sum_max;
@@ -205,7 +211,7 @@ pub(crate) fn compute(
     for c in 0..columns {
         col_x[c + 1] = col_x[c] + widths[c] + spacing_x;
     }
-    let content_width = columns_width + if columns > 0 { spacing_total } else { 0.0 };
+    let content_width = columns_width + grid_spacing;
     let outer_width = inputs
         .known_dimensions
         .width
@@ -260,18 +266,19 @@ pub(crate) fn compute(
     let rows_height: f32 = heights.iter().sum::<f32>()
         + spacing_y * (rows.len() + 1) as f32 * (!rows.is_empty() as u8 as f32);
     let inner_height = specified_height.unwrap_or(0.0).max(rows_height);
+    let (top, bottom) = captions.heights(pass, outer_width);
     let size = Size {
         width: outer_width,
         height: inputs
             .known_dimensions
             .height
-            .unwrap_or(inner_height + pb.vertical_axis_sum()),
+            .unwrap_or(top + inner_height + pb.vertical_axis_sum() + bottom),
     };
 
     if inputs.run_mode == RunMode::PerformLayout {
         let origin = Point {
             x: pb.left + spacing_x,
-            y: pb.top + spacing_y,
+            y: top + pb.top + spacing_y,
         };
         let row_width = (content_width - 2.0 * spacing_x).max(0.0);
         let mut y = 0.0;
@@ -353,6 +360,7 @@ pub(crate) fn compute(
                 pass.lbox_mut(node(g)).layout.location = origin;
             }
         }
+        captions.place(pass, outer_width, size.height - bottom);
     }
 
     LayoutOutput::from_outer_size(Size {
@@ -362,17 +370,16 @@ pub(crate) fn compute(
 }
 
 /// Whether table children `children`, none of them a row or row group, would sit in an
-/// anonymous cell: an in-flow child that isn't a cell, caption or column. Cells without a
-/// row keep their old layout (see `docs/design/layout-precision.md`).
+/// anonymous cell: an in-flow child that isn't a cell, caption or column, with no cell or
+/// column among them. Cells without a row keep their old layout (see
+/// `docs/design/layout-precision.md`).
 fn has_anonymous_cell(pass: &LayoutPass<'_>, children: &[u32]) -> bool {
     let mut any = false;
     for &child in children {
         let b = pass.lbox(node(child));
         match b.style.clone_display() {
-            Display::TableCell
-            | Display::TableCaption
-            | Display::TableColumn
-            | Display::TableColumnGroup => return false,
+            Display::TableCell | Display::TableColumn | Display::TableColumnGroup => return false,
+            Display::TableCaption => {}
             _ => any |= !b.out_of_flow,
         }
     }
@@ -384,8 +391,13 @@ fn has_anonymous_cell(pass: &LayoutPass<'_>, children: &[u32]) -> bool {
 /// one column (CKEditor 5's `<figure class="table">` is `display: table` around a
 /// `<table>`; Chromium 158 gives the figure the inner table's size, native-dom gave 0×0).
 /// The anonymous row and cell get no boxes, and `border-spacing` around the cell is
-/// ignored.
-fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput) -> LayoutOutput {
+/// ignored. Captions sit above and below the cell, as in [`compute`].
+fn anonymous_cell(
+    pass: &mut LayoutPass<'_>,
+    table: NodeId,
+    inputs: LayoutInput,
+    captions: &Captions,
+) -> LayoutOutput {
     let style = pass.style(table);
     let parent = inputs.parent_size;
     let pb = style.padding().resolve_or_zero(parent.width, resolve_calc)
@@ -404,7 +416,14 @@ fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput)
         });
     // The cell's min- and max-content widths: its in-flow children's, with their margins.
     let (mut min, mut max) = (0.0f32, 0.0f32);
-    for child in pass.lbox(table).children.clone() {
+    let cell_children: Vec<u32> = pass
+        .lbox(table)
+        .children
+        .iter()
+        .copied()
+        .filter(|child| !captions.contains(*child))
+        .collect();
+    for &child in &cell_children {
         if pass.lbox(node(child)).out_of_flow {
             continue;
         }
@@ -450,6 +469,8 @@ fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput)
         (None, Some(a)) => a.min(max).max(min),
         (None, None) => max,
     };
+    let content_width =
+        content_width.max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum());
     let width = inputs
         .known_dimensions
         .width
@@ -457,14 +478,17 @@ fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput)
     if inputs.run_mode == RunMode::ComputeSize && inputs.axis == RequestedAxis::Horizontal {
         return LayoutOutput::from_outer_size(Size { width, height: 0.0 });
     }
+    let (top, bottom) = captions.heights(pass, width);
     // The cell is a block formatting context root: no margin collapses through the table.
-    compute_block_layout(
+    // Block layout sees the cell's children only; the captions are placed below.
+    let all = std::mem::replace(&mut pass.lbox_mut(table).children, cell_children);
+    let out = compute_block_layout(
         pass,
         table,
         LayoutInput {
             known_dimensions: Size {
                 width: Some(width),
-                height: inputs.known_dimensions.height,
+                height: inputs.known_dimensions.height.map(|h| h - top - bottom),
             },
             available_space: Size {
                 width: AvailableSpace::Definite(width),
@@ -474,7 +498,178 @@ fn anonymous_cell(pass: &mut LayoutPass<'_>, table: NodeId, inputs: LayoutInput)
             ..inputs
         },
         None,
-    )
+    );
+    let cell_children = std::mem::replace(&mut pass.lbox_mut(table).children, all);
+    if captions.is_empty() {
+        return out;
+    }
+    if inputs.run_mode == RunMode::PerformLayout {
+        if top > 0.0 {
+            for child in cell_children {
+                pass.lbox_mut(node(child)).layout.location.y += top;
+            }
+        }
+        captions.place(pass, width, top + out.size.height);
+    }
+    LayoutOutput::from_outer_size(Size {
+        width: out.size.width,
+        height: top + out.size.height + bottom,
+    })
+}
+
+/// A table's in-flow captions (CSS 2.2 §17.4): block boxes as wide as the table, those with
+/// `caption-side: top` above the grid and its borders in document order, the others below
+/// it. A table is at least as wide as its captions' min-content widths, as in Chromium 158.
+/// Margins between captions don't collapse.
+struct Captions {
+    top: Vec<u32>,
+    bottom: Vec<u32>,
+}
+
+impl Captions {
+    fn of(pass: &LayoutPass<'_>, children: &[u32]) -> Self {
+        let mut captions = Captions {
+            top: Vec::new(),
+            bottom: Vec::new(),
+        };
+        for &child in children {
+            let b = pass.lbox(node(child));
+            if b.out_of_flow || b.style.clone_display() != Display::TableCaption {
+                continue;
+            }
+            match b.style.get_inherited_table().caption_side {
+                CaptionSide::Top => captions.top.push(child),
+                CaptionSide::Bottom => captions.bottom.push(child),
+            }
+        }
+        captions
+    }
+
+    fn is_empty(&self) -> bool {
+        self.top.is_empty() && self.bottom.is_empty()
+    }
+
+    fn contains(&self, child: u32) -> bool {
+        self.top.contains(&child) || self.bottom.contains(&child)
+    }
+
+    fn all(&self) -> impl Iterator<Item = u32> + '_ {
+        self.top.iter().chain(&self.bottom).copied()
+    }
+
+    fn margins(pass: &LayoutPass<'_>, caption: u32, width: f32) -> taffy::Rect<f32> {
+        pass.style(node(caption))
+            .margin()
+            .resolve_or_zero(Some(width), resolve_calc)
+    }
+
+    /// The widest caption's min-content width with its margins.
+    fn min_width(&self, pass: &mut LayoutPass<'_>, inputs: LayoutInput) -> f32 {
+        let mut min = 0.0f32;
+        for caption in self.all() {
+            let margin = Self::margins(pass, caption, 0.0).horizontal_axis_sum();
+            let width = pass
+                .compute_child_layout(
+                    node(caption),
+                    LayoutInput {
+                        known_dimensions: Size::NONE,
+                        parent_size: Size::NONE,
+                        available_space: Size {
+                            width: AvailableSpace::MinContent,
+                            height: AvailableSpace::MaxContent,
+                        },
+                        axis: RequestedAxis::Horizontal,
+                        run_mode: RunMode::ComputeSize,
+                        vertical_margins_are_collapsible: taffy::Line::FALSE,
+                        ..inputs
+                    },
+                )
+                .size
+                .width;
+            min = min.max(width + margin);
+        }
+        min
+    }
+
+    fn inputs(width: f32, run_mode: RunMode) -> LayoutInput {
+        LayoutInput {
+            known_dimensions: Size {
+                width: Some(width),
+                height: None,
+            },
+            known_dimensions_are_definite: Size {
+                width: true,
+                height: true,
+            },
+            parent_size: Size {
+                width: Some(width),
+                height: None,
+            },
+            available_space: Size {
+                width: AvailableSpace::Definite(width),
+                height: AvailableSpace::MaxContent,
+            },
+            sizing_mode: SizingMode::InherentSize,
+            axis: RequestedAxis::Both,
+            run_mode,
+            vertical_margins_are_collapsible: taffy::Line::FALSE,
+        }
+    }
+
+    // The outer height of `captions` stacked in a table `width` wide.
+    fn height(pass: &mut LayoutPass<'_>, captions: &[u32], width: f32) -> f32 {
+        let mut height = 0.0;
+        for &caption in captions {
+            let margin = Self::margins(pass, caption, width);
+            let inner = (width - margin.horizontal_axis_sum()).max(0.0);
+            height += margin.vertical_axis_sum()
+                + pass
+                    .compute_child_layout(node(caption), Self::inputs(inner, RunMode::ComputeSize))
+                    .size
+                    .height;
+        }
+        height
+    }
+
+    /// The heights of the captions above and below the grid in a table `width` wide.
+    fn heights(&self, pass: &mut LayoutPass<'_>, width: f32) -> (f32, f32) {
+        (
+            Self::height(pass, &self.top, width),
+            Self::height(pass, &self.bottom, width),
+        )
+    }
+
+    /// Lays out the captions of a table `width` wide: the top ones from its top, the bottom
+    /// ones from `bottom_y`.
+    fn place(&self, pass: &mut LayoutPass<'_>, width: f32, bottom_y: f32) {
+        for (captions, start) in [(&self.top, 0.0), (&self.bottom, bottom_y)] {
+            let mut y = start;
+            for &caption in captions {
+                let margin = Self::margins(pass, caption, width);
+                let inner = (width - margin.horizontal_axis_sum()).max(0.0);
+                let out = pass.compute_child_layout(
+                    node(caption),
+                    Self::inputs(inner, RunMode::PerformLayout),
+                );
+                let style = pass.style(node(caption));
+                let padding = style.padding().resolve_or_zero(Some(width), resolve_calc);
+                let border = style.border().resolve_or_zero(Some(width), resolve_calc);
+                pass.lbox_mut(node(caption)).layout = Layout {
+                    location: Point {
+                        x: margin.left,
+                        y: y + margin.top,
+                    },
+                    size: out.size,
+                    scrollable_overflow_rect: out.scrollable_overflow_rect,
+                    padding,
+                    border,
+                    margin,
+                    ..Layout::new()
+                };
+                y += margin.vertical_axis_sum() + out.size.height;
+            }
+        }
+    }
 }
 
 /// The height a cell asks of its row. Chromium takes a cell's `height` as its border-box
