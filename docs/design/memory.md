@@ -21,7 +21,7 @@ The record (`NodeSlot`) is 80 bytes; `document::tests` asserts the sizes and `ze
 
 ### Links stored twice
 
-Tree links are stored in the node record and again in the link mirror (`document/link_mirror.rs`): chunks of 1024 nodes, eight `u32`s per node (the five links, a shadow root's host, the child count and a flags word), that the runtime reads as `Uint32Array`s, so `parentNode` and its siblings cost a typed-array read instead of a napi call ([performance.md](performance.md#rules)). Storing the links once would save about 20 B per node, about 2 MB per 100k live nodes, which isn't worth it: node storage is about 5-10 MB per worker on the real-world suites, against jsdom's 4-5 MB, so peak memory above jsdom's or happy-dom's comes from elsewhere. Not done: links still carry the target's generation (8 bytes each), and `template_content` (8 bytes) could move to a side map.
+Tree links are stored in the node record and again in the link mirror (`document/link_mirror.rs`): chunks of 256 nodes, eight `u32`s per node (the five links, a shadow root's host, the child count and a flags word), that the runtime reads as `Uint32Array`s, so `parentNode` and its siblings cost a typed-array read instead of a napi call ([performance.md](performance.md#rules)). Storing the links once would save about 20 B per node, about 2 MB per 100k live nodes, which isn't worth it: node storage is about 5-10 MB per worker on the real-world suites, against jsdom's 4-5 MB, so peak memory above jsdom's or happy-dom's comes from elsewhere. Not done: links still carry the target's generation (8 bytes each), and `template_content` (8 bytes) could move to a side map.
 
 ### The napi version
 
@@ -44,7 +44,7 @@ A node with a wrapper is never freed, so the same node always has the same wrapp
 
 ### How the runtime marks what it holds
 
-The runtime marks held nodes in a bitmap native-core shares like the link mirror: chunks of 1024 nodes, three bits each, exposed as `Uint32Array`s (`heldChunk`). The first 32 words of a chunk mark wrapped nodes, the next 32 pin nodes whose ids the runtime keeps without a wrapper, and the last 32 mark wrappers held weakly. `TreeLinks.hold(id)` is called from `Document.#remember`, which every wrapper table write goes through. `TreeLinks.pin(id)` is called for static node lists, lazy event paths, and id loops that run user code before wrapping, including a custom element constructor's element before `super()`.
+The runtime marks held nodes in a bitmap native-core shares like the link mirror: chunks of 256 nodes, three bits each, exposed as `Uint32Array`s (`heldChunk`). The first 8 words of a chunk mark wrapped nodes, the next 8 pin nodes whose ids the runtime keeps without a wrapper, and the last 8 mark wrappers held weakly. `TreeLinks.hold(id)` is called from `Document.#remember`, which every wrapper table write goes through. `TreeLinks.pin(id)` is called for static node lists, lazy event paths, and id loops that run user code before wrapping, including a custom element constructor's element before `super()`.
 
 The runtime clears a wrapper mark when the wrapper is collected, and a pin when its last holder lets go ([Counted pins](#counted-pins)). A separate bitmap means marking doesn't load the link records of nodes the runtime never traverses. Freeing is enabled (`enableNodeFreeing`) once the first bitmap chunk loads, so without external buffers (Electron) it stays off. A cloned store starts with freeing off, since it has no marks.
 

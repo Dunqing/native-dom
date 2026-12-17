@@ -356,7 +356,7 @@ impl DocumentStore {
         }
     }
 
-    /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit each, which it sets
+    /// The runtime's held marks for nodes `chunk * 256 ..`, one bit each, which it sets
     /// for every node it wraps or keeps an id for.
     pub fn held_chunk(&mut self, chunk: usize) -> std::sync::Arc<super::link_mirror::LinkChunk> {
         self.link_mirror.held_chunk(chunk)

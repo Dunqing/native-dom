@@ -20,7 +20,11 @@ use std::{
     sync::Arc,
 };
 
-pub(crate) const LINK_CHUNK_NODES: usize = 1024;
+// 256 nodes, not 1024: every document allocates its first chunk on its first link read,
+// DOMParser's and createHTMLDocument()'s too. A 1024-node chunk is 32 KB, 8-10 us to allocate
+// and hand out, and external memory that brings GC forward; a 256-node chunk takes 3 us.
+// CKEditor's tests make about 3,400 such documents in 8 files (t847, docs/design/performance.md).
+pub(crate) const LINK_CHUNK_NODES: usize = 256;
 pub(crate) const LINK_SLOTS: usize = 8;
 pub(crate) const LINK_UNKNOWN: u32 = u32::MAX;
 const CHUNK_LEN: usize = LINK_CHUNK_NODES * LINK_SLOTS;

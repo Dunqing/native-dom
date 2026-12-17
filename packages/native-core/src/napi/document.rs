@@ -395,7 +395,7 @@ impl NativeDocument {
         external_chunk(env, self.store.link_chunk(chunk as usize))
     }
 
-    /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit per node, as a
+    /// The runtime's held marks for nodes `chunk * 256 ..`, one bit per node, as a
     /// `Uint32Array` over the store's memory (`document/lifetime.rs`), or `null` where the
     /// runtime doesn't allow external buffers.
     #[napi]

@@ -2,7 +2,7 @@
 // `parentNode`, `firstChild`, `nextSibling` and similar getters cost no napi call
 // (docs/design/performance.md, "Count napi calls first").
 //
-// The mirror is chunks of 1024 nodes, six `u32`s per node: parent, first child, last child,
+// The mirror is chunks of 256 nodes, six `u32`s per node: parent, first child, last child,
 // previous sibling, next sibling, and a shadow root's host. A value is the linked node's id, 0
 // for none, or 0xffffffff when the id doesn't fit and the native call must answer. Each chunk
 // is a `Uint32Array` over the store's memory, which the store writes on every link change,
@@ -72,7 +72,9 @@ const STATUS_SHEET_CAPABILITIES = 8;
 const STATUS_MAY_HAVE_CONTENTEDITABLE = 9;
 const STATUS_SHEET_OWNER_TREE_EPOCH = 10;
 
-const CHUNK_SHIFT = 10;
+// 256-node chunks, matching `LINK_CHUNK_NODES` (link_mirror.rs): a small first chunk keeps
+// a new document's first link read cheap (t847, docs/design/performance.md).
+const CHUNK_SHIFT = 8;
 const CHUNK_MASK = (1 << CHUNK_SHIFT) - 1;
 const SLOTS_SHIFT = 3;
 const UNKNOWN = 0xffffffff;
