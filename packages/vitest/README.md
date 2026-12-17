@@ -281,14 +281,23 @@ npm and pnpm also install its peer `playwright`, but you don't need to download 
 - Actions wait for Playwright's actionability checks (visible, enabled, editable, hit at the action point) up to the action timeout: the `timeout` option, else `providerOptions.actionTimeout`, else what is left of the test's timeout. An action that times out fails without acting, as in Chromium. `force: true` skips the checks.
 - Clicks and hovers happen at the element's center (or the `position` you pass), on the element hit there. Pointer, mouse, click, drag and drop events follow Chromium's order. A disabled form control gets the pointer events but no mouse events or clicks.
 - When `userEvent.dragAndDrop()` starts from a draggable element, the target must call `event.preventDefault()` on the last `dragover` to receive `drop`. The target's `dropEffect` must be an operation the source allows in `effectAllowed`.
-- Keyboard actions send Playwright's keys with its US layout, and Chromium 158's default actions run for them, including the editing and clipboard shortcuts (so `userEvent.paste()` works), implicit form submission and Tab navigation ([editing](https://github.com/Dunqing/native-dom/blob/main/docs/design/editing.md)). `selectOptions()` and `upload()` work as Playwright's `selectOption()` and `setInputFiles()`.
+- Keyboard actions send Playwright's keys with its US layout, and Chromium 158's default actions run for them, including the editing and clipboard shortcuts (so `userEvent.paste()` works), implicit form submission and Tab navigation ([editing](https://github.com/Dunqing/native-dom/blob/main/docs/design/editing.md)). `selectOptions()` and `upload()` work as Playwright's `selectOption()` and `setInputFiles()`. `ControlOrMeta` is Meta on a macOS host and Control elsewhere, as in Playwright. The `platform` [environment option](https://github.com/Dunqing/native-dom/blob/main/docs/options.md) sets `navigator.platform`, `userAgent` and `appVersion` for code that picks Ctrl or ⌘ from them, and doesn't change which key `ControlOrMeta` sends.
 - The tester starts unfocused. Reading `window.parent`, `window.top` or `window.frameElement` creates a same-origin parent on demand. Focusing an input there blurs the tester. Calling `window.focus()` returns focus to the tester without moving the pointer. The parent doesn't run Vitest's UI.
 - Inline classic scripts created with `document.createElement("script")` run synchronously when connected to the test document. Only insert trusted code. It runs with the worker's Node privileges. Scripts parsed by `innerHTML`, modules and external scripts stay inert. The plain environment leaves scripts inert by default.
 - Each test file starts at `test.browser.viewport` (Vitest's default is 414×896), as the tester iframe does in Chromium. `page.viewport()` resizes the window.
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not Node `Timeout` objects. The window's `fetch()` then uses a timer-free undici Agent, with no connect, headers or body timeouts and no kept-alive connections, unless your suite installs its own global dispatcher.
 - CSS that a test imports applies to the document. A `<link rel="stylesheet">` whose `href` comes from a `?url` import loads when it names a plain `.css` file Vite serves. A file Vite compiles (`.scss`, `.less`), a CSS module and an `@import` of a package name don't load ([Files Vite serves](https://github.com/Dunqing/native-dom/blob/main/docs/design/resources.md#files-vite-serves)).
 - `cdp()` supports only `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` (both in the tester's client coordinates, without offset or scaling) and `HeapProfiler.collectGarbage`, and emits no events.
-- Other CDP methods, screenshots and `toMatchScreenshot()` throw `NeedsBrowserError`.
+- Emulation is limited to `page.viewport()`, which resizes the window, and the `platform` option.
+
+These throw `NeedsBrowserError` (`[native-dom] … needs a real browser`). They are unsupported by design, not gaps to report:
+
+- `page.screenshot()` and `toMatchScreenshot()`.
+- `cdp().send()` with any method but the three above, including emulation such as `Emulation.setTouchEmulationEnabled` and `Emulation.setEmulatedMedia`.
+- A click at coordinates outside the viewport through `clickAtPoint()`.
+- A browser command that is neither built in, registered with `registerCommands()` nor in `test.browser.commands` ([custom commands](#custom-commands)).
+
+The [coverage table](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md#coverage) gives the status of each DOM and CSS area.
 
 ### Usage
 

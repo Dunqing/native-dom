@@ -66,11 +66,6 @@ The [migration guide](migration.md) covers tests that replace `window.location`,
 
 ## What stays on a real browser
 
-- Screenshots, visual checks and exact text measurements. native-dom uses font metrics to estimate text sizes and doesn't paint pages.
-- Navigation between documents, external scripts, iframes that load pages and workers.
-- `@container` rules. With layout enabled, native-dom supports [container units](design/stylo-servo-gaps.md#container-lengths) such as `cqw`.
-- Firefox and WebKit behavior, and end-to-end tests of the application in a browser.
+Screenshots and other pixel checks, exact text measurements, media playback, navigation between documents, external scripts and workers need a real browser, as do Firefox and WebKit behavior and end-to-end tests of the application. The [coverage table](compatibility.md#coverage) gives the status of each area.
 
 Vitest can [run some files on Chromium](migration.md#tests-that-stay-on-a-real-browser) and the rest on native-dom. For suites with many small files and isolated workers, Chromium can be faster because [opening an iframe costs less than starting a Node worker](benchmarks.md#why-small-files-are-slower-than-in-chromium).
-
-[Compatibility](compatibility.md) lists differences from Chromium 158 and web-platform-test results.

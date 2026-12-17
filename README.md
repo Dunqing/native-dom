@@ -134,17 +134,15 @@ Jest's global is the window, as with `jest-environment-jsdom`, so `jest.useFakeT
 
 ## What isn't supported
 
-- No painting or screenshots. Keep visual tests on a real browser.
-- External scripts and iframe pages don't load, and changing the URL leaves the current document in place.
-- No media playback.
-- Layout is off by default. Turn it on for geometry.
-- Not faster on every suite: happy-dom finished Lexical sooner, and Svelte and React Hook Form in about the same time.
+native-dom doesn't paint, play media, load other pages or scripts, or run workers. Text sizes come from built-in font metrics, close to Chromium's but not exact, and layout is off by default. Keep tests that need those on a real browser. Canvas 2D draws through the optional `@napi-rs/canvas` package; WebGL and screenshots need a browser.
 
-See [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
+The [coverage table](docs/compatibility.md#coverage) gives each area's status: Chromium behavior, unsupported by design, or a known gap.
+
+It isn't faster on every suite: happy-dom finished Lexical sooner, and Svelte and React Hook Form in about the same time.
 
 The plain environments leave scripts inert by default. In [Vitest browser mode](packages/vitest/README.md#browser-mode), connecting an inline classic script created with `document.createElement("script")` runs it with the Node worker's privileges. **Only insert trusted code.**
 
-See [Compatibility](docs/compatibility.md) for differences from Chromium 158, web-platform-test results and [CSS support](docs/compatibility.md#css).
+See [Compatibility](docs/compatibility.md) for differences from Chromium 158, web-platform-test results and [CSS support](docs/compatibility.md#css). Thrown errors for unsupported calls are in [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
 
 ## How it works
 

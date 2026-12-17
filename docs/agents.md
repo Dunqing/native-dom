@@ -125,11 +125,13 @@ Check whether later failures reproduce alone: in LobeHub, one upload test that t
 
 ## Classify each failure
 
-Check configuration and layout first, and the pool and isolation for a failure that appears only when files run together. Then put each failure in one kind:
+Check configuration and layout first, and the pool and isolation for a failure that appears only when files run together. Then look up the failure's area in the [coverage table](compatibility.md#coverage) and put it in one kind:
 
-1. **Chromium behavior.** The old environment did something Chromium doesn't, and the test relied on it. Fix the test.
-2. **Needs a real browser.** Pixels, exact font metrics, media playback, navigation, service workers ([list](migration.md#tests-that-need-a-real-browser)). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
-3. **native-dom gap.** native-dom differs from Chromium or throws where Chromium works. [Report it](#report-a-native-dom-gap) and keep the file on its old environment.
+1. **Chromium behavior.** The old environment did something Chromium doesn't, and the test relied on it. Fix the test. Replacing `window.location` is a common case.
+2. **Needs a real browser.** Pixels, exact font metrics, media playback, navigation and `location.reload()`, workers, CDP methods beyond the three supported ones (`Emulation.setTouchEmulationEnabled` included): areas the table marks "by design" ([list](migration.md#tests-that-need-a-real-browser)). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
+3. **native-dom gap.** native-dom differs from Chromium or throws where Chromium works, in an area the table marks Chromium or partial, or a [known gap](compatibility.md#known-gaps). [Report it](#report-a-native-dom-gap) and keep the file on its old environment.
+
+Kinds 1 and 2 are not native-dom gaps: don't report them as bugs. Count failures from the test-by-test comparison (`cr compare` of the old environment's or Chromium's run against native-dom's), each test with its kind. Don't subtract one run's failure total from another's: the difference mixes tests that fail in both runs with tests that fail in one.
 
 [Classify a failure](migration.md#classify-a-failure) maps 41 messages to their kind and fix. Before a failure or a suspected gap goes in the report, find its source:
 

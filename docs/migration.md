@@ -10,7 +10,7 @@ Record a baseline run, switch the environment, compare the runs test by test, th
 
 ## Classify a failure
 
-Each row gives the kind of failure: Chromium behavior (fix the test), Browser (needs a real browser), Setting, Config or a deliberate Deviation from Chromium. For a thrown `NotSupportedError` or `NeedsBrowserError`, see [Errors for unsupported APIs](#errors-for-unsupported-apis). When no row fits, [check the test in Chromium](agents.md#classify-each-failure).
+Each row gives the kind of failure: Chromium behavior (fix the test), Browser (needs a real browser: unsupported by design, not a bug to report), Setting, Config or a deliberate Deviation from Chromium. For a thrown `NotSupportedError` or `NeedsBrowserError`, see [Errors for unsupported APIs](#errors-for-unsupported-apis). When no row fits, [check the test in Chromium](agents.md#classify-each-failure).
 
 | The failure shows                                                                                                                             | Kind      | Section                                                                                                                               |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -337,22 +337,15 @@ Each file starts at `test.browser.viewport`, 414×896 unless set, as in Chromium
 
 ### Canvas 2D
 
-Canvas drawing and pixel readback use the optional `@napi-rs/canvas` package. Without optional dependencies, canvas methods exist but draw nothing. Keep tests of browser text rasterization or image decoding in Chromium.
+Canvas drawing and pixel readback use `@napi-rs/canvas`, an optional dependency installed by default. Without it, canvas methods exist but draw nothing. Keep tests of browser text rasterization or image decoding in Chromium.
 
 ### Tests that need a real browser
 
-These throw `NeedsBrowserError` or can't match Chromium:
-
-- Pixels: `page.screenshot()`, `toMatchScreenshot()`, WebGL and pixel-exact rendering.
-- Exact font metrics. Layout uses built-in tables of Chromium's Liberation font widths, close but not exact.
-- Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages, service workers.
-- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage`, and commands that drive the browser directly.
-
-Keep them on [Chromium](#tests-that-stay-on-a-real-browser).
+Tests of pixels (`page.screenshot()`, `toMatchScreenshot()`, WebGL), exact font metrics, media playback, navigation between pages and workers need a real browser, by design. So do CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage`, including emulation calls such as `Emulation.setTouchEmulationEnabled`, and commands that drive the browser directly: they throw `NeedsBrowserError`. Keep such tests on [Chromium](#tests-that-stay-on-a-real-browser). The [coverage table](compatibility.md#coverage) gives each area's status, and [browser mode](../packages/vitest/README.md#browser-mode) lists what throws `NeedsBrowserError`.
 
 ### native-dom gaps to report
 
-These should work, so report a failure as a bug and move the test to Chromium meanwhile: clipboard beyond the paste, cut and copy shortcuts, touch input through `cdp()`, `userEvent.dragAndDrop()`, and Web Animations timing.
+A failure in an area the [coverage table](compatibility.md#coverage) marks Chromium, or in a [known gap](compatibility.md#known-gaps) a real suite needs, is worth reporting: see [report a native-dom gap](agents.md#report-a-native-dom-gap). Move the test to Chromium meanwhile.
 
 ### Reused workers
 
@@ -615,7 +608,7 @@ With layout off, geometry reads return zero, `elementFromPoint()` returns `null`
 
 ### Navigation
 
-Each window keeps one document. Set the initial URL with `environmentOptions.nativeDom.url`, `testEnvironmentOptions.nativeDom.url` in Jest or `new Window({ url })`.
+Each window keeps one document, by design: loading another page needs a real browser. Set the initial URL with `environmentOptions.nativeDom.url`, `testEnvironmentOptions.nativeDom.url` in Jest or `new Window({ url })`.
 
 - Assigning `location.href` or calling `location.assign()`, `location.replace()` or `window.open(url, "_self")` with another document's URL changes the URL only. The DOM, globals and `history.length` stay the same. No `load`, `unload` or `popstate` event fires. A URL that doesn't parse throws `SyntaxError`, as in Chromium.
 - `location.reload()` and `javascript:` URLs throw `NotSupportedError`.
