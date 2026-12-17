@@ -821,6 +821,36 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
+  it("doesn't intersect contents that content-visibility: hidden skips", async () => {
+    // Chromium 158: the skipped contents keep their boxes but stop intersecting.
+    const window = new Window({ width: 800, height: 600, layout: true });
+    window.document.body.innerHTML =
+      "<div id=outer style='width:100px;height:50px'><div id=inner style='height:20px'>x</div></div>";
+    const outer = window.document.getElementById("outer")!;
+    const inner = window.document.getElementById("inner")!;
+    const seen: Array<[string, boolean, number]> = [];
+    const observer = new window.IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        seen.push([entry.target.id, entry.isIntersecting, entry.intersectionRatio]);
+      }
+    });
+    observer.observe(inner);
+    observer.observe(outer);
+    await frame(window);
+    outer.style.setProperty("content-visibility", "hidden");
+    await frame(window);
+    expect(inner.getBoundingClientRect().height).toBe(20);
+    outer.style.removeProperty("content-visibility");
+    await frame(window);
+    expect(seen).toEqual([
+      ["inner", true, 1],
+      ["outer", true, 1],
+      ["inner", false, 0],
+      ["inner", true, 1]
+    ]);
+    observer.disconnect();
+  });
+
   it("queues initial IntersectionObserver entries", async () => {
     const window = new Window();
     const target = window.document.createElement("div");
