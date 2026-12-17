@@ -1,0 +1,50 @@
+{
+  "task": "t840",
+  "attempt": 1,
+  "status": "done",
+  "landed": {"repo": "Dunqing/native-dom", "branch": "main", "sha": "05d0bfad68ae261aa2da426e1f8b91084770ffd1", "wip_branch": "wip/perf-2-t840"},
+  "word_counts": {
+    "note": "wc -w; columns are 05113c3 / 70c07b1 / 05d0bfa",
+    "docs/compatibility.md": [3011, 5414, 3191],
+    "docs/migration.md": [7092, 7114, 6099],
+    "packages/vitest/README.md": [4083, 4201, 3614],
+    "docs/agents.md": [2214, 2316, 2041],
+    "README.md": [1507, 1539, 1489],
+    "docs/why-native-dom.md": [1354, 1328, 1303]
+  },
+  "targets": {
+    "compatibility.md": "3,191 by wc -w, of which 511 are table pipes (about 2,680 words of text). Slightly over 3,000 by raw wc; the WPT per-folder table and real-world suites table were kept as classification evidence.",
+    "others": "All below 05113c3. Reductions from 70c07b1: migration -14.3%, vitest README -14.0%, agents -11.9%."
+  },
+  "gate": "pnpm -w fmt (pass), pnpm -w docs:links (752 links, none broken). Deslop scan over added lines. main had not moved at push.",
+  "review_findings_fixed": [
+    "WPT figure: README, why-native-dom now cite 88.4% of 127,136 at 05113c3; tests/compat/wpt/README.md links to compatibility.md instead of its own 2ea2d75 figure.",
+    "Status column restricted to Chromium / Partial / By design (Known gap stays in the legend); qualifiers moved to the summary. HTML parsing, Events, Selectors, Forms, Hit testing, Custom elements, Animations now Partial with the gap named.",
+    "Images, Vitest browser mode, Text measurement, Canvas, Scripts, Navigation, Iframes rows say which part is by design; 'Resources from the network' and 'Other engines and whole applications' added to Unsupported by design.",
+    "migration.md classify table: external scripts and image loading are Browser (by design), not Deviation.",
+    "README lists all four statuses; README, why-native-dom, agents.md, migration.md and the vitest README link to compatibility.md#unsupported-by-design instead of their own lists (the vitest README keeps its API-specific NeedsBrowserError list).",
+    "Fetch: new 'Fetch and network' subsection; FormData/Blob/File are native-dom's (verified: register-globals.ts and vitest environment.ts install the window's values over host ones), fetch/Request/Response Node's. Node 24 FormData body listed under Known gaps as 'Fix in progress'. packages/vitest/README.md wrongly said Blob was Node's; fixed.",
+    "location.reload(): one place, compatibility.md Unsupported by design 'Other documents' bullet (mock a wrapper), linked from the Navigation row and migration.md.",
+    "Accessibility row mentions CSS content alternative text as supported; nothing about Vitest's locator engine (t837).",
+    "migration.md From happy-dom: delete @vitest-environment-options docblocks; classify table row maps 'Failed to start forks worker' with missing tests to it.",
+    "Double-slash import bug: Known gaps entry plus a classify row (kind 'Vitest').",
+    "CSS.highlights.set() type check moved to migration.md 'Chromium behavior happy-dom lacks' (verified in packages/runtime/src/css/highlight.ts)."
+  ],
+  "upstream_findings": [
+    {
+      "project": "vitest",
+      "summary": "vm pools resolve a dependency's relative import written with a double slash wrongly",
+      "evidence": "Vitest 5.1.2 (workspace install). Externalized khroma 2 (dist/channels/reusable.js imports './/index.js'): `--pool vmThreads --environment node` fails with Cannot find module '.../khroma/dist/channels/utils/index.js'; `--pool forks` loads it. Cause: the fast path in vitest/dist/chunks/vm.*.js resolve() (~line 1096) uses new URL(specifier, parent) for simple relative specifiers, keeping the empty segment (channels//index.js), so index.js's '../utils/index.js' resolves one directory short. Node's resolver drops it. A leaf module imported via './/c.js' does not fail; it needs a further '../' import from the double-slash module.",
+      "workaround": "test.server.deps.inline: ['khroma'] passes on vmThreads and vmForks; deps.optimizer ssr include also passes. Verified locally; pool forks also works.",
+      "action": "Recorded only (no Vitest issue per decisions r20)."
+    }
+  ],
+  "content_cut_or_moved": [
+    "compatibility.md 'Where native-dom matches Chromium and jsdom or happy-dom don't' removed: its items are in migration.md's classify table and sections, except 'no ontouch* handlers, desktop TouchEvent/maxTouchPoints' and the exact placement of DOMParser's parsererror block, which are now only in the code/tests. Neither came up in a real-suite failure on record.",
+    "Three-DOM WPT comparison table: compatibility.md keeps the totals and links tests/compat/wpt/README.md#results, which has the per-folder table.",
+    "Limits bullet lost the HTML parser 512-depth and Chromium Text-node length detail.",
+    "migration.md Notes per library: VueUse, Nuxt UI, Supabase Studio, Element Plus/reka-ui/tldraw notes removed (they only restated classify rows); anchors not linked from elsewhere.",
+    "vitest README: tuning subsections shortened, headings kept because docs/diagnostics.md links to them."
+  ],
+  "cleanup": [".t840-repro/ untracked scratch dir left in the native-dom checkout (rm of the working directory was blocked by a safety check); wip/perf-2-t840 branch for deletion"]
+}
