@@ -1,0 +1,18 @@
+[native-dom:modules] 168 files evaluated 799 modules each in their realms. Modules per file, by package:
+[native-dom:modules]    602  lodash-es
+[native-dom:modules]     99  (project files)
+[native-dom:modules]     26  vitest
+[native-dom:modules]     21  element-plus
+[native-dom:modules]     11  source-map-js
+[native-dom:modules]      5  expect-type
+[native-dom:modules]      4  entities
+[native-dom:modules]      3  vue
+[native-dom:modules]      2  @native-dom/runtime
+[native-dom:modules]      2  @ctrl/tinycolor
+[native-dom:modules]      1  @floating-ui/utils
+[native-dom:modules]      1  chai
+[native-dom:modules]      1  vite
+[native-dom:modules]      1  tinybench
+[native-dom:modules]      1  @vue/test-utils
+[native-dom:modules]         and 31 more packages
+[native-dom:modules] Packages with many modules may load faster pre-bundled: https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#modules-each-realm-loads

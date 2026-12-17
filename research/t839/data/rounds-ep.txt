@@ -1,0 +1,12 @@
+10:05:30 warm base: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=31.79s peakPss=1982MB peakProcPss=681MB anonHugeAtPeak=76MB duration=30.78s env=3.23s transform=796m
+10:06:01 warm bundle: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=31.03s peakPss=2038MB peakProcPss=617MB anonHugeAtPeak=136MB duration=30.04s env=3.22s transform=1.8
+10:06:33 r1 base: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=31.46s peakPss=1823MB peakProcPss=660MB anonHugeAtPeak=62MB duration=30.57s env=3.19s transform=992m
+10:07:03 r1 bundle: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=29.11s peakPss=1844MB peakProcPss=634MB anonHugeAtPeak=72MB duration=28.25s env=3.13s transform=958m
+10:07:34 r1 aa: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=30.81s peakPss=1852MB peakProcPss=560MB anonHugeAtPeak=68MB duration=29.93s env=3.30s transform=847m
+10:08:02 r2 bundle: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=27.30s peakPss=1831MB peakProcPss=577MB anonHugeAtPeak=76MB duration=26.38s env=3.22s transform=816m
+10:08:34 r2 aa: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=30.80s peakPss=1843MB peakProcPss=619MB anonHugeAtPeak=74MB duration=29.82s env=3.16s transform=943m
+10:09:05 r2 base: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=30.05s peakPss=1958MB peakProcPss=674MB anonHugeAtPeak=64MB duration=29.12s env=3.22s transform=643m
+10:09:37 r3 aa: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=31.90s peakPss=1835MB peakProcPss=667MB anonHugeAtPeak=72MB duration=31.01s env=3.40s transform=998m
+10:10:10 r3 base: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=31.84s peakPss=1878MB peakProcPss=690MB anonHugeAtPeak=68MB duration=30.80s env=3.27s transform=1.02
+10:10:38 r3 bundle: [native-dom] run 1: exit=0 passed=2444/2611 accepted=1 wall=28.20s peakPss=1868MB peakProcPss=599MB anonHugeAtPeak=72MB duration=27.19s env=3.33s transform=911m
+done

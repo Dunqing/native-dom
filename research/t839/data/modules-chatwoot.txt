@@ -1,0 +1,18 @@
+[native-dom:modules] 601 files evaluated 351 modules each in their realms. Modules per file, by package:
+[native-dom:modules]    107  (project files)
+[native-dom:modules]     32  date-fns
+[native-dom:modules]     31  fake-indexeddb
+[native-dom:modules]     27  vitest
+[native-dom:modules]     17  @sentry/core
+[native-dom:modules]     14  @vue/devtools-api
+[native-dom:modules]     11  source-map-js
+[native-dom:modules]      9  axios
+[native-dom:modules]      7  markdown-it
+[native-dom:modules]      7  @amplitude/analytics-core
+[native-dom:modules]      5  entities
+[native-dom:modules]      5  expect-type
+[native-dom:modules]      4  @sentry/browser
+[native-dom:modules]      4  libphonenumber-js
+[native-dom:modules]      4  vue
+[native-dom:modules]         and 197 more packages
+[native-dom:modules] Packages with many modules may load faster pre-bundled: https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#modules-each-realm-loads

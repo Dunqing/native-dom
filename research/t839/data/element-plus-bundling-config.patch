@@ -1,0 +1,24 @@
+diff --git a/vitest.config.mts b/vitest.config.mts
+index a2102fb..0ea23f9 100644
+--- a/vitest.config.mts
++++ b/vitest.config.mts
+@@ -2,6 +2,11 @@ import { defineConfig } from 'vitest/config'
+ import Vue from '@vitejs/plugin-vue'
+ import VueJsx from '@vitejs/plugin-vue-jsx'
+ 
++// t839 experiment (local only): ND_BUNDLE_DEPS=client|ssr|both pre-bundles lodash-unified (and lodash-es) for the tests.
++const mode = process.env.ND_BUNDLE_DEPS
++const bundled = { enabled: true, include: ['lodash-unified'] }
++const optimizer = mode === 'client' ? { client: bundled } : mode === 'ssr' ? { ssr: bundled } : mode === 'both' ? { client: bundled, ssr: bundled } : undefined
++
+ export default defineConfig({
+   plugins: [Vue(), VueJsx()],
+   optimizeDeps: {
+@@ -10,6 +15,7 @@ export default defineConfig({
+   test: {
+     name: 'unit',
+     clearMocks: true,
++    ...(optimizer ? { deps: { optimizer } } : {}),
+     environment: 'jsdom',
+     setupFiles: ['./vitest.setup.ts'],
+     reporters: ['default'],
