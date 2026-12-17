@@ -18,7 +18,7 @@ Requires Vitest 5 or Jest 30 and Node `^22.12.0 || ^24.0.0 || >=26.0.0`. Prebuil
 
 ## Results
 
-- **Closer to Chromium.** native-dom passes 87.9% of 126,684 [web-platform subtests](docs/compatibility.md#web-platform-tests), and every failure has a recorded reason (`6e686c6`). In the last comparison of the three DOMs, it passed 88.3%, jsdom 79.9% and happy-dom 11.0%. [Stylo](docs/compatibility.md#css) computes styles: for `width: calc(100px - 1rem)`, `getComputedStyle()` returns `84px` in Chromium and native-dom, and `calc(100px - 16px)` in happy-dom 21. <!-- refresh: compatibility.md, WPT on main -->
+- **Closer to Chromium.** native-dom passes 88.4% of 127,136 [web-platform subtests](docs/compatibility.md#web-platform-tests), and every failure has a recorded reason (`05113c3`). In the last comparison of the three DOMs, it passed 88.3%, jsdom 79.9% and happy-dom 11.0%. [Stylo](docs/compatibility.md#css) computes styles: for `width: calc(100px - 1rem)`, `getComputedStyle()` returns `84px` in Chromium and native-dom, and `calc(100px - 16px)` in happy-dom 21. <!-- refresh: compatibility.md, WPT on main -->
 - **Less time in the DOM.** Environment setup plus DOM work cost a median 2.6× as much in happy-dom and 5.6× in jsdom, across 13 suites each (run 49610150164, `c379cb5`). happy-dom's was lower on Lexical. Setting up a test file takes about 75 ms, against about 316 ms in happy-dom and 898 ms in jsdom (`38230ac`). <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 - **Shorter runs.** End to end, happy-dom took a median 1.19× as long as native-dom across 16 suites, and jsdom 1.52× across 15 (run 49610150164, `c379cb5`). happy-dom finished Lexical sooner, and Svelte and React Hook Form in about the same time. <!-- refresh: benchmarks.md, monitor run 49610150164 -->
 - **Less memory.** On each project's own pool, native-dom's peak memory was a median 5% below happy-dom's and 15% below jsdom's (run 49610150164, `c379cb5`). It was higher on Lexical against both, on tldraw editor against happy-dom and on Svelte against jsdom. <!-- refresh: benchmarks.md, monitor run 49610150164 --> Supabase Studio's 3,107 tests peaked at 1,456 MB, against 2,033 MB on jsdom (`0f0b83f`). Between files, the default `realmPool()` runs a full garbage collection while the heap is small. On Umbraco.UI and VueUse that cut peak memory 15-34% for up to 3% more wall time, a trade made on purpose ([numbers](docs/design/realm-mode.md#effect-of-the-hints)). `realmPool()` itself trades memory for speed: against the project's own pool it was a median 1.47× faster and used 1.62× the peak memory.
@@ -134,15 +134,11 @@ Jest's global is the window, as with `jest-environment-jsdom`, so `jest.useFakeT
 
 ## What isn't supported
 
-native-dom doesn't paint, play media, load other pages or scripts, or run workers. Text sizes come from built-in font metrics, close to Chromium's but not exact, and layout is off by default. Keep tests that need those on a real browser. Canvas 2D draws through the optional `@napi-rs/canvas` package; WebGL and screenshots need a browser.
-
-The [coverage table](docs/compatibility.md#coverage) gives each area's status: Chromium behavior, unsupported by design, or a known gap.
+native-dom doesn't paint, play media, load other pages or scripts, or run workers: [unsupported by design](docs/compatibility.md#unsupported-by-design) lists what stays on a real browser. Layout is off by default. The [coverage table](docs/compatibility.md#coverage) gives each area's status: Chromium, partial, by design or a known gap.
 
 It isn't faster on every suite: happy-dom finished Lexical sooner, and Svelte and React Hook Form in about the same time.
 
-The plain environments leave scripts inert by default. In [Vitest browser mode](packages/vitest/README.md#browser-mode), connecting an inline classic script created with `document.createElement("script")` runs it with the Node worker's privileges. **Only insert trusted code.**
-
-See [Compatibility](docs/compatibility.md) for differences from Chromium 158, web-platform-test results and [CSS support](docs/compatibility.md#css). Thrown errors for unsupported calls are in [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
+In [Vitest browser mode](packages/vitest/README.md#browser-mode), an inline classic script created with `document.createElement("script")` runs with the Node worker's privileges. **Only insert trusted code.** Thrown errors for unsupported calls are in [Errors for unsupported APIs](docs/migration.md#errors-for-unsupported-apis).
 
 ## How it works
 

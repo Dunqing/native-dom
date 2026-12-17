@@ -15,7 +15,7 @@ Use the plain environment for DOM tests, and browser mode for tests that use `pa
 | Jest DOM                   | `pnpm add -D jest@30 @native-dom/jest-environment`                                | [`jest.config.cjs`](getting-started.md#jest) with `module.exports = { testEnvironment: "@native-dom/jest-environment" }`         |
 | Vitest browser API in Node | `pnpm add -D vitest@5 @native-dom/vitest @vitest/browser-playwright@5 playwright` | Save the [browser project config](getting-started.md#vitest-browser-mode) as `vitest.config.mts`. No browser download is needed. |
 
-Add `nativeDomBrowser()` only to the project that uses the browser API; every file in it gets that API. Keep [screenshots and other rendering tests](migration.md#tests-that-stay-on-a-real-browser) on Chromium.
+Add `nativeDomBrowser()` only to the project that uses the browser API. Keep what is [unsupported by design](compatibility.md#unsupported-by-design) on [Chromium](migration.md#tests-that-stay-on-a-real-browser).
 
 ### Verify the setup
 
@@ -53,7 +53,7 @@ Run `pnpm exec vitest run dom.test.js` or `pnpm exec jest dom.test.js` and expec
 
 ### Scope the migration
 
-Only Vitest 5 and Jest 30 are supported (`pnpm exec vitest --version`). Keep a runner upgrade separate. Copy the CI test command's working directory, environment variables and options, and generate assets the tests need. Find projects and per-file overrides:
+Only Vitest 5 and Jest 30 are supported; keep a runner upgrade separate. Copy the CI test command's working directory, environment variables and options. Find projects and per-file overrides:
 
 ```sh
 git grep -nE "vitest|jest|environment|testEnvironment|browser|projects" -- "*vitest.config.*" "*vite.config.*" "*jest.config.*" "*package.json"
@@ -81,7 +81,7 @@ cr run before -- pnpm exec vitest run "${vitest_args[@]}" --reporter=default --r
 # Jest: cr run before -- pnpm exec jest --json
 ```
 
-Browser mode records the baseline on Chromium. Check `.native-dom/before.log` for startup errors and the expected test count. To rerun the baseline later, restore the original config and docblocks: `--environment` leaves project settings and docblocks in effect.
+Browser mode records the baseline on Chromium. Check `.native-dom/before.log` for startup errors and the expected test count. To rerun the baseline later, restore the original config and docblocks.
 
 ### Install and switch
 
@@ -91,7 +91,7 @@ Browser mode records the baseline on Chromium. Check `.native-dom/before.log` fo
 - Jest: `testEnvironment: "@native-dom/jest-environment"`, with options under `testEnvironmentOptions.nativeDom`.
 - Browser mode: add `nativeDomBrowser()` from `@native-dom/vitest/browser` to the project's `plugins`. Keep Node-only files in another project.
 
-Plain `environment: "native-dom"` keeps Vitest's pool, so the compatibility runs use the original pool; [Try realm mode](#try-realm-mode) switches to the plugin's [realm mode](getting-started.md#realm-mode) after a clean run. A browser project has no Node pool, so set `pool: "forks"` for the first run.
+Plain `environment: "native-dom"` keeps the original pool; [realm mode](#try-realm-mode) comes after a clean run. A browser project has no Node pool, so set `pool: "forks"` for the first run.
 
 ### Compare the runs
 
@@ -100,17 +100,15 @@ cr run after -- pnpm exec vitest run "${vitest_args[@]}" --reporter=default --re
 cr compare before after
 ```
 
-It checks exit codes and unhandled errors as well as test statuses, since every test can pass while the run fails. It exits 1 on any of:
+It checks exit codes and unhandled errors as well as test statuses, and exits 1 on any of:
 
 - **FAIL**, **SKIP**: more failures or skips (including pending and todo) for a test.
-- **MISSING**: fewer occurrences, or one line for a file that ran no tests. Check moved files, renamed tests, filters and collection errors.
-- **NEW**, **RENAMED?**: when a file loses titles and gains new ones, a RENAMED? line gives its pass, fail and skip counts in both runs, then the lost (MISSING) and new titles in pairs.
-- **SUITE**: files that failed with no failed test, such as a failing `beforeAll` or a load error, grouped by error. Search the log for the file.
+- **MISSING**: fewer occurrences, or a file that ran no tests (a worker that failed to start, a collection error, a filter).
+- **NEW**, **RENAMED?**: new titles, paired with lost ones when a file has both.
+- **SUITE**: files that failed with no failed test, such as a failing `beforeAll` or a load error, grouped by error.
 - **UNHANDLED**: more [unhandled errors](migration.md#uncaught-errors-fail-the-test), read from Vitest's default English summary.
 
-FAIL, SKIP, MISSING and NEW lines are grouped under their file. Titles that differ only in `it.each` formatting count as the same test: Vitest 5 drops the quotes Vitest 4 put around strings and truncates at a different length.
-
-Also read the log for retries and teardown errors.
+Lines are grouped under their file, and titles that differ only in `it.each` formatting count as the same test. Also read the log for retries and teardown errors.
 
 ### Trace a failure
 
@@ -121,19 +119,19 @@ pnpm exec vitest run "${vitest_args[@]}" src/upload.test.ts -t 'uploads a GIF'
 # Jest: pnpm exec jest --runTestsByPath src/upload.test.ts -t 'uploads a GIF'
 ```
 
-Check whether later failures reproduce alone: in LobeHub, one upload test that timed out caused 17 later failures in its file.
+Check whether later failures reproduce alone: one test that times out can fail the rest of its file.
 
 ## Classify each failure
 
 Check configuration and layout first, and the pool and isolation for a failure that appears only when files run together. Then look up the failure's area in the [coverage table](compatibility.md#coverage) and put it in one kind:
 
 1. **Chromium behavior.** The old environment did something Chromium doesn't, and the test relied on it. Fix the test. Replacing `window.location` is a common case.
-2. **Needs a real browser.** Pixels, exact font metrics, media playback, navigation and `location.reload()`, workers, CDP methods beyond the three supported ones (`Emulation.setTouchEmulationEnabled` included): areas the table marks "by design" ([list](migration.md#tests-that-need-a-real-browser)). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
+2. **Needs a real browser.** Anything in [unsupported by design](compatibility.md#unsupported-by-design). Move the file to a [Chromium project](migration.md#split-by-file-name) or keep its old environment.
 3. **native-dom gap.** native-dom differs from Chromium or throws where Chromium works, in an area the table marks Chromium or partial, or a [known gap](compatibility.md#known-gaps). [Report it](#report-a-native-dom-gap) and keep the file on its old environment.
 
-Kinds 1 and 2 are not native-dom gaps: don't report them as bugs. Count failures from the test-by-test comparison (`cr compare` of the old environment's or Chromium's run against native-dom's), each test with its kind. Don't subtract one run's failure total from another's: the difference mixes tests that fail in both runs with tests that fail in one.
+Kinds 1 and 2 are not native-dom gaps: don't report them as bugs. Count failures from the test-by-test `cr compare`, each test with its kind, not by subtracting one run's failure total from another's.
 
-[Classify a failure](migration.md#classify-a-failure) maps 41 messages to their kind and fix. Before a failure or a suspected gap goes in the report, find its source:
+[Classify a failure](migration.md#classify-a-failure) maps common messages to their kind and fix. Before a failure goes in the report, find its source:
 
 1. Reduce it to a minimal test, with Node-only APIs cut down to the DOM calls.
 2. Run that test in Chromium, with the second project of [Split by file name](migration.md#split-by-file-name) (`pnpm add -D @vitest/browser-playwright@5 playwright`, `pnpm exec playwright install chromium`) or a Playwright script. Failing there the same way means Chromium behavior; passing means a gap or a real-browser test. "Not run in Chromium" is not a classification.
@@ -163,20 +161,20 @@ cr run realm -- pnpm exec vitest run "${vitest_args[@]}" --reporter=default --re
 cr compare final realm
 ```
 
-Keep realm mode if the outcomes match. Otherwise restore the original pool, and list the differing tests and every `NATIVE_DOM_REALM_*` warning in the report for the user to decide. Realm-specific causes: [process listeners from setup files](migration.md#setup-files-that-add-process-listeners), [realms that stay alive](diagnostics.md#realms-that-stay-alive), [happy-dom or jsdom docblock files](diagnostics.md#happy-dom-or-jsdom-files-in-realmpool), [packages that `require()` an ES module](diagnostics.md#test-files-that-fail-to-load-in-realm-mode), and [process state shared across files](getting-started.md#realm-mode).
+Keep realm mode if the outcomes match. Otherwise restore the original pool, and list the differing tests and every `NATIVE_DOM_REALM_*` warning in the report for the user to decide. Realm-specific causes are in [realm mode](migration.md#realm-mode) and [test files that fail to load](diagnostics.md#test-files-that-fail-to-load-in-realm-mode).
 
 Skip this step for:
 
 - Jest, which has no realm mode.
 - Browser projects: keep `pool: "forks"` and [compare pools](#compare-vitest-worker-pools) if the user asks.
-- A project that sets `pool`, `isolate` or `poolOptions` on purpose, as a comment or the commit that added it (`git log -S isolate -- vitest.config.ts`) says.
+- A project that sets `pool`, `isolate` or `poolOptions` on purpose (check its comment or `git log -S isolate`).
 - Node 24 before 24.22.0, whose realm workers can crash ([requirements](getting-started.md#requirements)).
 
 ### Report the result
 
 Report the versions, the pool, wall times (`.native-dom/*.time`), passes, failures and skips before and after. List each unresolved failure with its kind, its source and the evidence: the minimal test, Chromium's result, the run count. Account for every MISSING test and unhandled error. Include `NATIVE_DOM_REALM_LEAK` and `NATIVE_DOM_REALM_LEFTOVER` warnings; they don't fail tests ([realms that stay alive](diagnostics.md#realms-that-stay-alive)).
 
-Make a speed or memory claim only from [paired alternating runs](#compare-vitest-worker-pools); if the suite is slower, see [where the time goes](migration.md#if-the-suite-is-slower). Suggest a change to native-dom only once the source is known. Label what you couldn't check, such as a Node version that won't install, as unverified, with what you tried.
+Make a speed or memory claim only from [paired alternating runs](#compare-vitest-worker-pools) ([if the suite is slower](migration.md#if-the-suite-is-slower)). Label what you couldn't check as unverified, with what you tried.
 
 ## Report a native-dom gap
 
@@ -193,19 +191,19 @@ test("…", () => {
 });
 ```
 
-Prepare a [bug report](https://github.com/Dunqing/native-dom/issues) with the test, the versions (`pnpm list --depth Infinity @native-dom/runtime vitest`, `node --version`), whether layout was on, and how you got Chromium's value. Publish it only with permission. Keep the assertion and run the file in its [old environment](migration.md#per-file-environment) or a [Chromium project](migration.md#tests-that-stay-on-a-real-browser).
+Prepare a [bug report](https://github.com/Dunqing/native-dom/issues) with the test, the versions (`pnpm list --depth Infinity @native-dom/runtime vitest`, `node --version`), whether layout was on, and how you got Chromium's value. Publish it only with permission. Meanwhile run the file in its [old environment](migration.md#per-file-environment).
 
 ## What not to do
 
 - No stubs, polyfills or patches that answer as jsdom or happy-dom did, no `skip` or `todo` without a classified reason, no loosened assertions.
-- Don't report a failure from assigning a [read-only member](migration.md#assigning-read-only-members-in-tests) as a gap. native-dom allows assigning `navigator` attributes, and the Vitest and Jest environments also `document.fonts`, `document.fullscreenElement` and an `InputEvent`'s `dataTransfer`. Other read-only members, such as `visualViewport.width`, throw a `TypeError` in strict code as in Chromium: that is Chromium behavior, so fix the test.
+- Don't report a `TypeError` from assigning a [read-only member](migration.md#assigning-read-only-members-in-tests), such as `visualViewport.width`, as a gap: Chromium throws too.
 - No `window.happyDOM`, and no `scripts/happy-dom-upstream-compat.mjs` (for happy-dom's own suite only).
 - No code for Vitest 3 or 4, older native-dom pins, edits in `node_modules` or [developer-only variables](options.md#developer-only).
 - No `isolate: false` on forks or threads to imitate realm mode: it [shares the window and modules](migration.md#reused-workers).
 
 ## Diagnose failures during teardown
 
-`window is not defined` or `Vite module runner has been closed` after passing assertions means a dynamic import outlived the file. If `await vi.dynamicImportSettled()` after the triggering action removes it in a diagnostic copy, make the component or test await that work. Don't add a global wait or suppress the rejection.
+`window is not defined` or `Vite module runner has been closed` after passing assertions means a dynamic import outlived the file. If `await vi.dynamicImportSettled()` after the triggering action removes it, make the component or test await that work instead of adding a global wait.
 
 ## Compare Vitest worker pools
 
@@ -222,7 +220,7 @@ const app = {
 };
 ```
 
-Check for `--pool` overrides and `isolate: true`, which starts a process per file even with `realmPool()`. Run one warm-up pair, then one or two timed pairs in alternating order; `--pool` selects the original pool for the control:
+Check for `--pool` overrides and `isolate: true`, which starts a process per file. Run one warm-up pair, then one or two timed pairs in alternating order:
 
 ```sh
 pool_run() { cr run "$1" -- pnpm exec vitest run "${vitest_args[@]}" --maxWorkers=4 \
@@ -232,4 +230,4 @@ cr compare threads-warm realm-warm
 pool_run realm-1 && pool_run threads-1 --pool=threads
 ```
 
-Compare `.native-dom/*.time` only between clean runs with the same outcomes. Identical runs differed by up to 7% in wall time on 4-vCPU containers ([noise](diagnostics.md#telling-a-change-from-noise)); call a smaller difference a tie. If CI memory is a limit, measure [peak memory](diagnostics.md#peak-memory) for both. Keep `realmPool()` only for a clear speedup with identical outcomes, and report both pools, worker count, wall times and the reason. If only managed forks fail, check [shared process state](getting-started.md#realm-mode).
+Compare `.native-dom/*.time` only between clean runs with the same outcomes, and call a difference under 7% a tie ([noise](diagnostics.md#telling-a-change-from-noise)). If CI memory is a limit, measure [peak memory](diagnostics.md#peak-memory) for both. Keep `realmPool()` only for a clear speedup with identical outcomes, and report both pools, worker count and wall times.

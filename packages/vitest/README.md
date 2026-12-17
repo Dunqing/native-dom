@@ -20,11 +20,11 @@ export default defineConfig({
 });
 ```
 
-`nativeDom()` sets `environment: "native-dom"` when the config names no environment, and with no pool set selects [`realmPool()`](#managed-forks), which is faster and uses more memory ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#node-mode-real-world-suites)). An environment set in the config, an inline project or a `@vitest-environment` comment wins. If any inline project names an environment, or the project list has entries the plugin can't read (files, globs, functions), the plugin leaves the root's environment unset, so the projects that name none keep Vitest's `node`. For browser-mode projects, use [`nativeDomBrowser()`](#browser-mode).
+`nativeDom()` sets `environment: "native-dom"` when the config names no environment, and with no pool set selects [`realmPool()`](#managed-forks), which is faster and uses more memory ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#node-mode-real-world-suites)). An environment set in the config, an inline project or a `@vitest-environment` comment wins. If any inline project names an environment, or the plugin can't read the project list, it leaves the root's environment unset. For browser-mode projects, use [`nativeDomBrowser()`](#browser-mode).
 
 Without the plugin, set `test.environment: "native-dom"`; Vitest then keeps its default pool, `forks`. Vitest resolves `"native-dom"` as the package `vitest-environment-native-dom`, which re-exports this package's environment, so install both.
 
-Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`, `URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici. Outside [realm mode](#realm-mode), `Request` is Node's: it resolves relative URLs against the page's URL only when that URL is http(s). On a `file:` or `about:blank` page, `new Request("/x")` throws while `fetch("/x")` resolves.
+Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed as globals with the keys and accessors of Vitest's `populateGlobal()`. `fetch`, `Request`, `Response`, `URL` and typed arrays stay Node's, and `Blob`, `File` and `FormData` are the window's ([fetch and network](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md#fetch-and-network)). Host classes Node loads on first use (`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a file that doesn't use them doesn't load undici.
 
 ### With other Vitest pool plugins (for example `@cloudflare/vitest-plugin`)
 
@@ -43,9 +43,7 @@ export default defineConfig({
 });
 ```
 
-Or keep `nativeDom()` at the root and give the Worker project `extends: false`. Either way, install `vitest-environment-native-dom`: Vitest resolves `environment: "native-dom"` through it.
-
-If a project inherits the plugin's `environment: "native-dom"` and another plugin's hook replaces its pool, `nativeDom()` sets that project's environment back to `node`. An environment you set yourself stays.
+Or keep `nativeDom()` at the root and give the Worker project `extends: false`. If another plugin's hook replaces the pool of a project that inherited the plugin's environment, `nativeDom()` sets that project back to `node`.
 
 ## Young generation
 
@@ -84,7 +82,7 @@ With `pool: "forks"` or `"threads"`, `isolate: false` lets files in the same wor
 
 If a project sets `isolate: false` and no pool, `nativeDom()` leaves Vitest's default pool, `forks`, in place of `realmPool()`, so add the reset; it warns once if you haven't. On three suites, `realmPool()` took 1.09-1.88x the wall time of `forks` with `isolate: false` ([`isolate: false`](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#isolate-false)). If you choose `realmPool()` and `isolate: false` yourself, the plugin keeps it and warns once (`NATIVE_DOM_REALM_ISOLATE`).
 
-Before sharing a window, check that the same tests pass with and without isolation over several runs. Of the suites native-dom measures, only Vuetify's browser-mode suite did, with `pool: "threads"` and the reset. List `@native-dom/vitest/reset` first, so it runs after your setup files' `afterAll` hooks:
+Before sharing a window, check that the same tests pass with and without isolation over several runs; of the suites native-dom measures, only Vuetify's browser-mode suite did. List `@native-dom/vitest/reset` first, so it runs after your setup files' `afterAll` hooks:
 
 ```ts
 export default defineConfig({
@@ -102,9 +100,9 @@ After each file the reset empties the document back to `<html><head></head><body
 When files share a window and modules, the reset leaves these sources of interference between files:
 
 - Setup files, which Vitest runs again for every file, as under jsdom and happy-dom. A global a setup file defines with `Object.defineProperty` must be `configurable: true`, or the second file throws `Cannot redefine property`. Otherwise define it only when it is missing.
-- Hooks a module registers when it loads, which run for the first file only. Register Testing Library adapters' `afterEach(cleanup)`, `vitest-browser-svelte`'s cleanup and mock servers' `beforeAll(() => server.listen())` again in a setup file.
+- Hooks a module registers when it loads, such as Testing Library's `afterEach(cleanup)` or a mock server's `beforeAll`, which run for the first file only. Register them again in a setup file.
 - State in library and helper modules: caches, singletons, stores, and the listeners, observers and timers they created.
-- Mocks in shared modules and values assigned to globals. Teardown restores the globals the window installs, but not `Request`, `Headers` or `Response`, which stay Node's: a value a file assigns to one of them reaches the next file. Set `clearMocks`, `mockReset` or `restoreMocks`, and use `vi.stubGlobal` with `unstubGlobals` and `vi.stubEnv` with `unstubEnvs`. Vitest restores `vi.spyOn` spies, but not patches made by assignment.
+- Mocks in shared modules and values assigned to globals (teardown doesn't restore Node's `Request`, `Headers` or `Response`). Set `restoreMocks`, and use `vi.stubGlobal` with `unstubGlobals`. Vitest doesn't undo patches made by assignment.
 - Pending work outside the window, such as Node timers, sockets and child processes, which Vitest's `detectAsyncLeaks` reports.
 - The time zone with `pool: "threads"`, which runs workers in one process: vueuse's `useDateFormat` tests failed there and passed in forked workers.
 
@@ -163,7 +161,7 @@ Outside browser mode, files using Vitest's built-in `node` environment, includin
 - If a file changes shared state, restore it after the test or set `isolate: true` to start a new process per file.
 - If an array or promise from a Node API fails `instanceof`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different constructors in VM pools. Node's errors pass the test's `instanceof Error` there.
 
-Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, run the file alone. Await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the affected test. An unresolved top-level await can keep that wait pending until the test times out.
+Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the test.
 
 **Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. When Vitest chooses the count itself, the plugins limit it to the smallest of one less than the CPUs, the machine's performance cores and what memory allows; an explicit count always wins (see [Worker count](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#worker-count)). If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
 
@@ -171,87 +169,53 @@ Check the exit code and unhandled errors even when all assertions pass. If a laz
 
 A worker can exceed those thresholds during a file. Allow room for the coordinator and reduce `maxWorkers` first. If memory keeps growing, check for [realm warnings](#realm-leak-warning) and [references to finished realms](#finding-references-to-finished-realms).
 
-The following settings are opt-in. Compare several alternating runs with the same worker count and cache settings. Check test outcomes, peak memory, elapsed time and CPU time before keeping a change.
+The settings below are opt-in. Keep one only after alternating runs with the same worker count show the same outcomes and lower peak memory.
 
 #### Trying fewer native threads in CI
 
-If your project uses Vite with Rolldown, set smaller native thread pools for just the Vitest command (use `cross-env` in a cross-platform package script):
+If your project uses Vite with Rolldown, set smaller native thread pools for the Vitest command, before Vitest starts:
 
 ```sh
 RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1 pnpm exec vitest run
 ```
 
-Set them before Vitest starts, since Vite can load Rolldown before your config runs. Other native dependencies in the process and its children can read them too. They leave `maxWorkers` unchanged. On Base UI Solid one pair used 9.6% less peak memory, but on Preact peak memory fell in only two of four pairs.
+Other native dependencies in the process can read them too. Results were mixed ([native memory](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#native-memory)).
 
 #### Trying managed forks without V8 map retention
 
-V8 can keep object shapes (maps) from optimized code alive across garbage collections. A map can hold a finished file's realm through its prototype. native-dom hit this on Node 26.15.0 with optimized async functions and `URL` instances. See [V8 issue 571157135](https://issues.chromium.org/issues/571157135) and the related [Node.js](https://github.com/nodejs/node/issues/66490) and [Vitest with jsdom](https://github.com/vitest-dev/vitest/issues/11398) reports.
-
-The plugins keep V8's default because changing it affects all code in the worker and can slow it down. If peak memory is high and `node --v8-options` lists `--retain-maps-for-n-gc`, try one run with managed forks:
+V8 can keep object shapes (maps) from optimized code alive across garbage collections, and a map can hold a finished file's realm through its prototype ([V8 issue 571157135](https://issues.chromium.org/issues/571157135)). The plugins keep V8's default, which affects all code in the worker. If peak memory is high and `node --v8-options` lists `--retain-maps-for-n-gc`, try one run with managed forks:
 
 ```sh
 vitest run --execArgv=--retain-maps-for-n-gc=0
 ```
 
-Use this flag only with forks. Worker threads and `NODE_OPTIONS` don't support it. If an inline project ignores the CLI argument, append the flag to its `test.execArgv` for the trial.
-
-With one managed fork (macOS arm64, Node 26.15.0, release build `7857ca9cc`), median peak process-tree RSS fell 10% on Bootstrap and 8% on Radix UI. Directus and Element Web showed no consistent savings. Across three alternating pairs per suite, test outcomes matched and median elapsed time changed by less than 1% in each suite. Compare peak memory, CPU time, elapsed time and outcomes on your own suite. Fewer [realm warnings](#realm-leak-warning) alone don't establish a memory saving.
+Use it only with forks: worker threads and `NODE_OPTIONS` reject it. With one managed fork, peak RSS fell 10% on Bootstrap and 8% on Radix UI, with no consistent saving on Directus and Element Web ([performance tuning](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning)).
 
 #### Trying a smaller V8 heap growth factor
 
-To let V8 collect garbage more often in managed forks, check that `node --v8-options` lists `--heap-growing-percent`, then add it to `test.execArgv` in the project that uses `realmPool()`, keeping any existing arguments:
-
-```ts
-export default defineConfig({
-  plugins: [nativeDomBrowser()],
-  test: {
-    pool: realmPool(),
-    execArgv: ["--heap-growing-percent=60"]
-  }
-});
-```
-
-This applies to forked workers only, so don't put it in `NODE_OPTIONS`. The value 60 requests a heap growth factor of 1.6 and sets no memory limit. Recheck after upgrading Node.
-
-With `--maxWorkers=8`, the flag reduced peak process-tree RSS by 12-13% on Preact and VueUse and 6.5% on a Directus subset. Those runs used 6-10% more CPU time. React Query and Solid Query saw little memory benefit. Reducing `maxWorkers` saved more memory in the [matched runs](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning).
+To let V8 collect garbage more often in managed forks, add `--heap-growing-percent=60` (a growth factor of 1.6, no memory limit) to `test.execArgv` in the project that uses `realmPool()`, after checking that `node --v8-options` lists it. It applies to forked workers only, not `NODE_OPTIONS`. With `--maxWorkers=8` it cut peak RSS 12-13% on Preact and VueUse for 6-10% more CPU time; reducing `maxWorkers` saved more ([measurements](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#performance-tuning)).
 
 #### Checking Linux transparent huge pages
 
-If a run uses much more memory than its JavaScript heap, read a coordinator's or worker's `PID` during the run:
-
-```sh
-grep -E '^(Pss|AnonHugePages):' /proc/PID/smaps_rollup
-```
-
-A large `AnonHugePages` (memory backed by transparent huge pages) can come from native tools such as Vite's Rolldown binding. If the process loads a build of mimalloc that supports `MIMALLOC_ALLOW_THP`, try:
-
-```sh
-MIMALLOC_ALLOW_THP=0 pnpm exec vitest run
-```
-
-Set it before Vitest starts and keep it scoped to the command, since on Linux it can disable transparent huge pages for the whole process tree. On Base UI Solid one pair used 17% less peak memory and took 6% longer.
+If a run uses much more memory than its JavaScript heap, check a worker's `AnonHugePages` with `grep -E '^(Pss|AnonHugePages):' /proc/PID/smaps_rollup`. Native tools such as Vite's Rolldown binding can cause it. If the process loads a mimalloc build that supports it, try `MIMALLOC_ALLOW_THP=0 pnpm exec vitest run`, scoped to the command, since on Linux it can disable transparent huge pages for the whole process tree. On Base UI Solid one pair used 17% less peak memory and took 6% longer.
 
 ### Finding references to finished realms
 
-When migrating to `realmPool()`, run a small selection with this flag in the shell that starts Vitest:
+When migrating to `realmPool()`, run a small selection with the retention diagnostic:
 
 ```sh
 NATIVE_DOM_VITEST_RETENTION=1 pnpm exec vitest run --maxWorkers=1
 ```
 
-Each `[native-dom:realm-retention]` JSON line on stderr names a test `file` whose realm the worker still referenced at teardown:
-
-- `listeners` groups surviving process listeners by registration site (`project`, `dependency` with its `packages` nearest first, or `unknown`), with a count per event in `events`. `projectFrame` is the first project caller, not necessarily the code responsible. Positions are before source mapping.
-- `properties` lists functions or accessors left on shared `process` and `fs` objects. These have no assignment stack, so don't attribute them to a listener's package.
-- `truncated` means coverage was incomplete, even if both lists are empty.
-
-A line means a reference existed **then**, not that a realm leaked for good. The diagnostic records process listeners and functions on `process` and `fs` only, so silence doesn't rule out other references, such as a host timer or an object the worker's own modules keep: find those with a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot). Remove listeners your code owns with the same callback in fixture cleanup or `afterAll`. For a dependency, check its disposal API and whether the test loaded a Node entry or executed a worker asset that the app loads by URL. Don't clear all listeners or undo shared patches blindly. The diagnostic captures stacks, so leave it off for normal runs and benchmarks.
+Each `[native-dom:realm-retention]` JSON line on stderr names a test `file` whose realm the worker still referenced at teardown. `listeners` groups surviving process listeners by registration site (`project`, `dependency` with its `packages`, or `unknown`), `properties` lists functions left on shared `process` and `fs` objects, and `truncated` means coverage was incomplete. A line means a reference existed then, not a permanent leak, and silence doesn't rule out other references: find those with a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot). Remove listeners your code owns in `afterAll`, and don't clear all listeners blindly. The diagnostic captures stacks, so leave it off for normal runs.
 
 ### Realm leak warning
 
-In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a finished file's realm that is still in memory three files and three major garbage collections after its teardown counts as retained. The warning prints only when retained realms cost memory: a worker keeps two or more, and its live heap has grown 192 MiB since it last kept none, or 96 MiB when `realmPool()` replaces it for memory ([why these](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#leak-warning)). Set `NATIVE_DOM_VITEST_LEAKS=1` to print it for every retained realm. Under `realmPool()` the run then ends with one Node warning with code `NATIVE_DOM_REALM_LEAK` listing the retained files (up to 10), with what likely holds each one and what made it print; a realm collected later is left out. Under `vmThreads` and `vmForks` each worker prints the warning for at most three files, and Vitest replaces a worker that reaches `vmMemoryLimit`, so a run can print more. To find what holds a listed realm, run that file under `realmPool()` with [the retention diagnostic](#finding-references-to-finished-realms), or take a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot) when the diagnostic prints nothing for it. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`, or all four realm warnings (`NATIVE_DOM_REALM_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`) with `nativeDom({ suppressRealmWarnings: true })`, `nativeDomBrowser({ suppressRealmWarnings: true })` or `realmPool({ suppressRealmWarnings: true })`.
+In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a finished file's realm still in memory three files and three major garbage collections after its teardown counts as retained. The `NATIVE_DOM_REALM_LEAK` warning prints only when retained realms cost memory: a worker keeps two or more and its live heap has grown 192 MiB, or 96 MiB when `realmPool()` replaces it for memory ([why](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#leak-warning)). `NATIVE_DOM_VITEST_LEAKS=1` prints it for every retained realm. Under `realmPool()` the run ends with one warning listing up to 10 retained files and what likely holds each; under `vmThreads` and `vmForks` each worker prints it for up to three files. To find what holds a realm, use [the retention diagnostic](#finding-references-to-finished-realms) or a [heap snapshot](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot).
 
-At teardown native-dom closes the realm's `BroadcastChannel`s and both ports of its `MessageChannel`s, including ports transferred with the realm's `structuredClone`. It removes the realm's listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals. The timeout and other realms' listeners stay active.
+Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`, or all four realm warnings (`_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`) with `suppressRealmWarnings: true` on `nativeDom()`, `nativeDomBrowser()` or `realmPool()`.
+
+At teardown native-dom closes the realm's `BroadcastChannel`s and `MessageChannel` ports, and removes its listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals.
 
 ## Profiling
 
@@ -290,14 +254,12 @@ npm and pnpm also install its peer `playwright`, but you don't need to download 
 - `cdp()` supports only `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` (both in the tester's client coordinates, without offset or scaling) and `HeapProfiler.collectGarbage`, and emits no events.
 - Emulation is limited to `page.viewport()`, which resizes the window, and the `platform` option.
 
-These throw `NeedsBrowserError` (`[native-dom] … needs a real browser`). They are unsupported by design, not gaps to report:
+These throw `NeedsBrowserError` (`[native-dom] … needs a real browser`), [by design](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md#unsupported-by-design):
 
 - `page.screenshot()` and `toMatchScreenshot()`.
 - `cdp().send()` with any method but the three above, including emulation such as `Emulation.setTouchEmulationEnabled` and `Emulation.setEmulatedMedia`.
 - A click at coordinates outside the viewport through `clickAtPoint()`.
 - A browser command that is neither built in, registered with `registerCommands()` nor in `test.browser.commands` ([custom commands](#custom-commands)).
-
-The [coverage table](https://github.com/Dunqing/native-dom/blob/main/docs/compatibility.md#coverage) gives the status of each DOM and CSS area.
 
 ### Usage
 
@@ -313,7 +275,11 @@ export default defineConfig({
   plugins: [nativeDomBrowser()],
   test: {
     include: ["src/**/*.browser.test.ts"],
-    browser: { enabled: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+    browser: {
+      enabled: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }]
+    }
   }
 });
 ```
@@ -359,7 +325,7 @@ registerCommands({
 
 ### Reused workers in browser mode
 
-`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` works in browser mode too, set up as in [Reused workers](#reused-workers-isolate-false), with the same caveats. It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation. Timings are in [Benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#changes-that-didnt-help).
+[Reused workers](#reused-workers-isolate-false) work in browser mode too, with the same caveats. They cut Vuetify's and bits-ui's wall time by about a third, but only Vuetify passed the same tests ([benchmarks](https://github.com/Dunqing/native-dom/blob/main/docs/benchmarks.md#changes-that-didnt-help)).
 
 ## Internal entry point
 

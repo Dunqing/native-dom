@@ -64,7 +64,7 @@ A file that throws before it defines its tests reports one harness error. When s
 
 ## Results
 
-The latest full-manifest run (3,011 files, layout off, at `2ea2d75`): native-dom passes 111,043 of 126,684 subtests (87.7%) with 0 unexpected failures. Two generated folders, `dom/ranges` and `selection`, hold about 78,800 of those subtests. `report.json` mixes folders from different runs (see `AGENTS.md`), so take totals from a full run, not from the file.
+[Compatibility](../../../docs/compatibility.md#web-platform-tests) gives the latest full-manifest run's results per folder. `report.json` mixes folders from different runs (see `AGENTS.md`), so take totals from a full run, not from the file.
 
 The last three-environment comparison, against native-dom at b2a9dd4 with jsdom 29.1.1 and happy-dom 20.9.0 on the folders selected then (2,140 files), is below. native-dom passes more now in most folders.
 
