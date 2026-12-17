@@ -132,6 +132,11 @@ These should match Chromium and don't yet. Real suites decide which get fixed: a
 
 - **Missing APIs.** IndexedDB and the Cache API (suites install `fake-indexeddb`), `EventSource`, `requestFullscreen()`, view transitions, `Notification`, `setHTML()` and the Sanitizer API, `computedRole` and `computedName`.
 - **Layout.** Multi-column, vertical writing modes, subgrid, `content-visibility`, 3D transforms and `text-indent` aren't laid out, and tables use a simplified layout.
+- **Table column widths.** `<col>`, `<colgroup>` and cell widths don't size columns: in a 400 px table with columns of 100 and 300 px, the cells are 200 and 200 px wide (Chromium: 100 and 300).
+- **Pseudo-element boxes.** `::before` and `::after` have no layout boxes. `elementFromPoint()` doesn't return the element where only its pseudo-element paints, and `getComputedStyle(element, "::after").left` stays `auto` for `inset-inline-end: 0`, where Chromium gives the used value.
+- **Scroll-driven animations.** `view-timeline` isn't supported (`CSS.supports("view-timeline-name: --a")` is false), so styles under `@supports (view-timeline-name: ...)`, such as Trilium's sticky table headers, don't apply.
+- **Dragging a text selection.** `userEvent.dragAndDrop()` from selected text in an element that isn't draggable fires no drag events. Chromium drags the selection and drops it into a text field.
+- **SVG images in a flex wrapper.** An `<img>` with a 40×40 SVG data URL has its natural size, but its `display: inline-flex` wrapper is 0×0 (Chromium: 40×40).
 - **Body and frameset event handlers.** `on*` attributes and properties on `<body>` and `<frameset>` don't forward to the window, and `document.body.onload` never fires. No real suite uses them.
 - **Scoped custom elements.** Declarative shadow roots ignore `shadowrootcustomelementregistry` ([scoped registries](design/custom-elements.md#scoped-custom-element-registries)).
 - **Custom highlights aren't rendered.** `Highlight` and `CSS.highlights` store ranges as in Chromium 158, but `::highlight()` rules are dropped and `highlightsFromPoint()` returns `[]`.
