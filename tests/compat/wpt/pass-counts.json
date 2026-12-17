@@ -52,15 +52,15 @@
   },
   "css/cssom/caretPositionFromPoint.html": {
     "pass": [
+      "document.caretPositionFromPoint() should return null for a document with no viewport",
+      "document.caretPositionFromPoint() should return null if given coordinates outside of the viewport",
       "document.caretPositionFromPoint() throws when called without the correct parameters"
     ],
     "fail": [
       "CaretRange.getClientRect() should return a DOMRect that matches one obtained from a manually constructed Range",
       "document.caretPositionFromPoint() should return a CaretPosition at the specified location",
       "document.caretPositionFromPoint() should return a CaretPosition over SVG elements",
-      "document.caretPositionFromPoint() should return a CaretPosition over elements with `user-select: none`",
-      "document.caretPositionFromPoint() should return null for a document with no viewport",
-      "document.caretPositionFromPoint() should return null if given coordinates outside of the viewport"
+      "document.caretPositionFromPoint() should return a CaretPosition over elements with `user-select: none`"
     ]
   },
   "css/cssom/caretRangeFromPoint-replace-document.tentative.html": {
@@ -77,16 +77,17 @@
     ]
   },
   "css/cssom/caretRangeFromPoint.tentative.html": {
-    "pass": [],
+    "pass": [
+      "document.caretRangeFromPoint() should return null for a document with no viewport",
+      "document.caretRangeFromPoint() should return null if given coordinates outside of the viewport"
+    ],
     "fail": [
       "document.caretRangeFromPoint() (no supplied coordinates) returns Range with 0 0 values",
       "document.caretRangeFromPoint() on a canvas should return a Range pointing at canvas",
       "document.caretRangeFromPoint() on a shadow should return a Range pointing at the same node as caretPositionFromPoint",
       "document.caretRangeFromPoint() on an input should return a Range pointing at input with offset 0",
       "document.caretRangeFromPoint() should return a Range at the specified location",
-      "document.caretRangeFromPoint() should return a client rect close to the given coords",
-      "document.caretRangeFromPoint() should return null for a document with no viewport",
-      "document.caretRangeFromPoint() should return null if given coordinates outside of the viewport"
+      "document.caretRangeFromPoint() should return a client rect close to the given coords"
     ]
   },
   "css/cssom/computed-style-001.html": {
@@ -541,14 +542,7 @@
   "css/cssom/CSSStyleSheet-constructable-duplicate.html": 4,
   "css/cssom/CSSStyleSheet-constructable-invalidation.html": 3,
   "css/cssom/CSSStyleSheet-constructable-replace-cssRules.html": 2,
-  "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html": {
-    "pass": [],
-    "fail": [
-      "CSSStyleSheet.replace returns a rejected promise for non-constructed sheets",
-      "CSSStyleSheet.replace returns a rejected promise for non-constructed sheets that have no associated document",
-      "CSSStyleSheet.replaceSync throws NotAllowedError for non-constructed sheets"
-    ]
-  },
+  "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html": 3,
   "css/cssom/CSSStyleSheet-constructable-replace-thenable.html": 1,
   "css/cssom/CSSStyleSheet-constructable-replaceSync-detached.html": 5,
   "css/cssom/CSSStyleSheet-constructable.html": {
@@ -6171,10 +6165,10 @@
     "pass": [
       "Microtasks evaluate afterward when the stack is not empty due to upgrades",
       "Microtasks evaluate afterward when the stack is not empty using createElement()",
-      "Microtasks evaluate afterward when the stack is not empty using the constructor"
+      "Microtasks evaluate afterward when the stack is not empty using the constructor",
+      "Microtasks evaluate immediately when the stack is empty inside the parser"
     ],
     "fail": [
-      "Microtasks evaluate immediately when the stack is empty inside the parser",
       "Microtasks evaluate immediately when the stack is empty inside the parser, causing the checks on no attributes to fail"
     ]
   },
@@ -6468,7 +6462,48 @@
       "Shadow root with a null registry cloned into a document with a global registry"
     ]
   },
-  "custom-elements/registries/adoption.window.js": 1,
+  "custom-elements/registries/adoption.window.js": {
+    "pass": [
+      "Adoption including shadow root with explicit global registry",
+      "Adoption including shadow root with explicit global registry (null registry target)",
+      "Adoption including shadow root with explicit global registry into a scoped registry",
+      "Adoption including shadow root with explicit global registry into a scoped registry (null registry target)",
+      "Adoption including shadow root with global registry",
+      "Adoption including shadow root with global registry (null registry target)",
+      "Adoption including shadow root with global registry into a scoped registry",
+      "Adoption including shadow root with global registry into a scoped registry (null registry target)",
+      "Adoption including shadow root with scoped registry",
+      "Adoption including shadow root with scoped registry (null registry target)",
+      "Adoption including shadow root with scoped registry (scoped registry target)",
+      "Adoption including shadow root with scoped registry into a scoped registry",
+      "Adoption including shadow root with scoped registry into a scoped registry (null registry target)",
+      "Adoption including shadow root with scoped registry into a scoped registry (scoped registry target)",
+      "Adoption with explicit global registry",
+      "Adoption with explicit global registry (null registry target)",
+      "Adoption with explicit global registry into a scoped registry",
+      "Adoption with explicit global registry into a scoped registry (null registry target)",
+      "Adoption with global registry",
+      "Adoption with global registry (null registry target)",
+      "Adoption with global registry into a scoped registry",
+      "Adoption with global registry into a scoped registry (null registry target)",
+      "Adoption with scoped registry",
+      "Adoption with scoped registry (null registry target)",
+      "Adoption with scoped registry (scoped registry target)",
+      "Adoption with scoped registry into a scoped registry",
+      "Adoption with scoped registry into a scoped registry (null registry target)",
+      "Adoption with scoped registry into a scoped registry (scoped registry target)"
+    ],
+    "fail": [
+      "Adoption including shadow root with explicit global registry (scoped registry target)",
+      "Adoption including shadow root with explicit global registry into a scoped registry (scoped registry target)",
+      "Adoption including shadow root with global registry (scoped registry target)",
+      "Adoption including shadow root with global registry into a scoped registry (scoped registry target)",
+      "Adoption with explicit global registry (scoped registry target)",
+      "Adoption with explicit global registry into a scoped registry (scoped registry target)",
+      "Adoption with global registry (scoped registry target)",
+      "Adoption with global registry into a scoped registry (scoped registry target)"
+    ]
+  },
   "custom-elements/registries/Construct.html": 3,
   "custom-elements/registries/constructor-direct-call-fallback-registry.window.js": 2,
   "custom-elements/registries/constructor-from-another-window.window.js": {
@@ -6519,7 +6554,27 @@
   "custom-elements/registries/Document-createElement.html": 10,
   "custom-elements/registries/Document-createElementNS.html": 10,
   "custom-elements/registries/Document-customElementRegistry.html": 4,
-  "custom-elements/registries/Document-importNode-cross-document.window.js": 1,
+  "custom-elements/registries/Document-importNode-cross-document.window.js": {
+    "pass": [
+      "Cloning including shadow tree with explicit global registry",
+      "Cloning including shadow tree with explicit global registry (null registry target)",
+      "Cloning including shadow tree with global registry",
+      "Cloning including shadow tree with global registry (null registry target)",
+      "Cloning including shadow tree with scoped registry",
+      "Cloning including shadow tree with scoped registry (null registry target)",
+      "Cloning including shadow tree with scoped registry (scoped registry target)",
+      "Cloning with explicit global registry",
+      "Cloning with explicit global registry (null registry target)",
+      "Cloning with global registry",
+      "Cloning with global registry (null registry target)",
+      "Cloning with scoped registry",
+      "Cloning with scoped registry (null registry target)"
+    ],
+    "fail": [
+      "Cloning including shadow tree with global registry (scoped registry target)",
+      "Cloning with global registry (scoped registry target)"
+    ]
+  },
   "custom-elements/registries/Document-importNode-explicit-registry.window.js": {
     "pass": [
       "Cloning with null registry (scoped registry target)",
@@ -17349,14 +17404,7 @@
     ]
   },
   "domparsing/DOMParser-parseFromString-stylesheets.html": 6,
-  "domparsing/DOMParser-parseFromString-url-base-about.window.js": {
-    "pass": [
-      "DOMParser in an about:blank document"
-    ],
-    "fail": [
-      "DOMParser in an about:srcdoc document"
-    ]
-  },
+  "domparsing/DOMParser-parseFromString-url-base-about.window.js": 2,
   "domparsing/DOMParser-parseFromString-url-base-pushstate.html": {
     "pass": [
       "application/xhtml+xml invalid XML: created normally",
@@ -21196,18 +21244,7 @@
     ]
   },
   "html/browsers/history/the-history-interface/006.html": 6,
-  "html/browsers/history/the-history-interface/007.html": {
-    "pass": [
-      "history.pushState support is needed for this testcase",
-      "history.state should initially be null",
-      "history.state should reflect pushed state"
-    ],
-    "fail": [
-      "history.state should reflect the navigated state onload",
-      "popstate event should fire before onload fires",
-      "the correct state should be restored when navigating during initial load"
-    ]
-  },
+  "html/browsers/history/the-history-interface/007.html": 6,
   "html/browsers/history/the-history-interface/008.html": {
     "pass": [],
     "fail": [
@@ -21671,7 +21708,12 @@
       "Test that location.origin returns ASCII"
     ]
   },
-  "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": 1,
+  "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html": {
+    "pass": [],
+    "fail": [
+      "Set location.pathname to ?"
+    ]
+  },
   "html/browsers/history/the-location-interface/location-prevent-extensions.html": 2,
   "html/browsers/history/the-location-interface/location-protocol-setter-non-broken-weird.html": 5,
   "html/browsers/history/the-location-interface/location-protocol-setter-non-broken.html": {
@@ -21690,7 +21732,15 @@
       "Set data URL frame location.protocol to x"
     ]
   },
-  "html/browsers/history/the-location-interface/location-protocol-setter-sameish.html": 4,
+  "html/browsers/history/the-location-interface/location-protocol-setter-sameish.html": {
+    "pass": [],
+    "fail": [
+      "Set location.protocol to %09ht%09%0AtP (percent-encoded here for clarity)",
+      "Set location.protocol to ht%0Atp (percent-encoded here for clarity)",
+      "Set location.protocol to http (percent-encoded here for clarity)",
+      "Set location.protocol to http%0A (percent-encoded here for clarity)"
+    ]
+  },
   "html/browsers/history/the-location-interface/location-protocol-setter-with-colon.sub.html": {
     "pass": [
       "General setup"
@@ -25594,15 +25644,16 @@
     ]
   },
   "html/semantics/forms/the-input-element/checkable-active-onblur-with-click.html": {
-    "pass": [],
+    "pass": [
+      "Wait for load"
+    ],
     "fail": [
       "Checkboxes should clear :active when the user tabs away from them while pressing it with a pointing device",
       "Checkboxes should clear :active when the user tabs away from them while pressing the following label with a pointing device",
       "Checkboxes should clear :active when the user tabs away from them while pressing the parent label with a pointing device",
       "Radios should clear :active when the user tabs away from them while pressing it with a pointing device",
       "Radios should clear :active when the user tabs away from them while pressing the following label with a pointing device",
-      "Radios should clear :active when the user tabs away from them while pressing the parent label with a pointing device",
-      "Wait for load"
+      "Radios should clear :active when the user tabs away from them while pressing the parent label with a pointing device"
     ]
   },
   "html/semantics/forms/the-input-element/checkable-active-onblur.html": {
@@ -30947,9 +30998,10 @@
   },
   "selection/caret/empty-elements.html": 1,
   "selection/caret/move-around-contenteditable-false.html": {
-    "pass": [],
+    "pass": [
+      "Initializing tests"
+    ],
     "fail": [
-      "Initializing tests",
       "Move caret from <br> following non-editable text to end of preceding editable text in next paragraph",
       "Move caret from empty editable paragraph to editable text following non-editable text in next paragraph",
       "Move caret from end of editable text node to <br> following non-editable text in next paragraph",
@@ -30957,11 +31009,14 @@
     ]
   },
   "selection/caret/move-around-generated-content.html": {
-    "pass": [],
+    "pass": [
+      "Initializing tests"
+    ],
     "fail": [
-      "Initializing tests",
       "Moving caret between list items using arrow keys",
-      "Moving caret past the block-quote using arrow keys"
+      "Moving caret between list items using arrow keys: caret should start at the beginning of the first line",
+      "Moving caret past the block-quote using arrow keys",
+      "Moving caret past the block-quote using arrow keys: caret should start at the beginning of the first line"
     ]
   },
   "selection/caret/move-through-overflow-scroll.html": {
@@ -31491,20 +31546,20 @@
   "selection/shadow-dom/tentative/Selection-later-become-slotted-content.html": 1,
   "selection/stringifier_editable_element.tentative.html": {
     "pass": [
-      "toString() should return empty when the focus is not on the editable content"
+      "select the entire input should result all the content",
+      "select the entire textarea should result all the content",
+      "toString() should return empty when the focus is not on the editable content",
+      "toString() works even if a click just occured on a button",
+      "toString() works for programatically calling .click() on anchor (without href)",
+      "toString() works with selectionStart and selectionEnd for input",
+      "toString() works with selectionStart and selectionEnd for textarea"
     ],
     "fail": [
       "Click on a `user-select:none` text prior to toString() doesn't move the seleciton",
       "Click on a text prior to toString() moves the seleciton",
-      "select the entire input should result all the content",
-      "select the entire textarea should result all the content",
       "toString() also works for actual clicking the anchor (with href)",
       "toString() doesn't work for actual clicking the anchor (without href)",
-      "toString() works even if a click just occured on a button",
-      "toString() works for programatically calling .click() on anchor (with href)",
-      "toString() works for programatically calling .click() on anchor (without href)",
-      "toString() works with selectionStart and selectionEnd for input",
-      "toString() works with selectionStart and selectionEnd for textarea"
+      "toString() works for programatically calling .click() on anchor (with href)"
     ]
   },
   "selection/stringifier.tentative.html": 1,

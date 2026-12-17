@@ -3135,6 +3135,14 @@
       "reason": "Navigates a window to an IDNA host on the WPT server, which the runner doesn't run; native-dom has one document per window and loads nothing (docs/migration.md, \"Navigation\")."
     },
     {
+      "file": "html/browsers/history/the-location-interface/location-pathname-setter-question-mark.html",
+      "reason": "Sets a frame's location in window onload and waits for the iframe's next load event; native-dom only changes the frame's URL on such a navigation, loads no document and fires no load (docs/migration.md, \"Navigation\"). It passed before 9b3d66f only because the runner fired window load before the frame's initial load."
+    },
+    {
+      "file": "html/browsers/history/the-location-interface/location-protocol-setter-sameish.html",
+      "reason": "Sets a frame's location in window onload and waits for the iframe's next load event; native-dom only changes the frame's URL on such a navigation, loads no document and fires no load (docs/migration.md, \"Navigation\"). It passed before 9b3d66f only because the runner fired window load before the frame's initial load."
+    },
+    {
       "file": "html/browsers/history/the-location-interface/location-protocol-setter.html",
       "reason": "1 of 48 subtests waits for the data: URL and srcdoc iframes to post their results back; native-dom loads no document into a frame and runs none of its scripts (docs/migration.md, \"Navigation\")."
     },
