@@ -246,6 +246,30 @@ impl StyleEngine {
     }
 
     pub fn new(width: u32, height: u32) -> Self {
+        thread_local! {
+            // The UA sheet, parsed once per thread (the lock and URL data it uses are
+            // per thread too) and shared by every document's stylist, which never changes
+            // it. A sheet parsed per document also missed Stylo's UA cascade data cache,
+            // which matches sheets by pointer, so each document built the UA cascade data
+            // again. Sharing it took the runtime's sheet push from 0.49 to 0.05 s of CPU on
+            // base-ui-solid and from 0.83 to 0.05 s on Element Web under realmPool (t832,
+            // profiles at 04343e1, release bindings).
+            static UA_SHEET: DocumentStyleSheet = {
+                let lock = sheets::lock();
+                let ua_css = format!("{}\n{}", profile::ua_css(), carried::registrations());
+                DocumentStyleSheet(Arc::new(Stylesheet::from_str(
+                    &ua_css,
+                    url_data(),
+                    Origin::UserAgent,
+                    Arc::new(lock.wrap(MediaList::empty())),
+                    lock.clone(),
+                    None,
+                    None,
+                    QuirksMode::NoQuirks,
+                    AllowImportRules::No,
+                )))
+            };
+        }
         init_prefs();
         let lock = sheets::lock();
         let url = url_data();
@@ -253,19 +277,7 @@ impl StyleEngine {
             make_device(width as f32, height as f32),
             QuirksMode::NoQuirks,
         );
-        let ua_css = format!("{}\n{}", profile::ua_css(), carried::registrations());
-        let ua = Stylesheet::from_str(
-            &ua_css,
-            url.clone(),
-            Origin::UserAgent,
-            Arc::new(lock.wrap(MediaList::empty())),
-            lock.clone(),
-            None,
-            None,
-            QuirksMode::NoQuirks,
-            AllowImportRules::No,
-        );
-        stylist.append_stylesheet(DocumentStyleSheet(Arc::new(ua)), &lock.read());
+        stylist.append_stylesheet(UA_SHEET.with(Clone::clone), &lock.read());
         Self {
             shared: Box::new(Shared {
                 containers: Default::default(),
