@@ -2121,7 +2121,7 @@ const SVG_ERROR_PAGE_STYLE =
  * well-formedness error the document keeps the nodes parsed before it, and Chromium's error
  * block goes in (insertErrorBlock).
  */
-export function parseXmlIntoDocument(document: Document, markup: string): void {
+export function parseXmlIntoDocument(document: Document, markup: string): boolean {
   const stack: Element[] = [];
   const topLevel: Node[] = [];
   // Chromium creates a text node when the parser reports text and fills it in at the next
@@ -2230,7 +2230,9 @@ export function parseXmlIntoDocument(document: Document, markup: string): void {
       document,
       `error on line ${error.line + 1} at column ${error.column + 1}: ${message}`
     );
+    return false;
   }
+  return true;
 }
 
 /** Chromium's XMLErrors::InsertErrorMessageBlock. */

@@ -128,10 +128,54 @@ export class DOMParser {
     // un-upgraded, as in Chromium. XML markup isn't parsed as HTML first.
     const document = new Document(window, xml ? "" : String(markup), false, false);
     if (xml) {
-      document._replaceWithXml(String(markup), contentType);
+      const text = String(markup);
+      const parsed = this.#window ? parsedXmlFor(this.#window, text, contentType) : null;
+      if (parsed) {
+        document._replaceWithXmlCopy(parsed, contentType);
+      } else {
+        document._replaceWithXml(text, contentType);
+      }
     }
     return document;
   }
+}
+
+// Copies of documents a window's DOMParser parsed as XML, by type and markup. CKEditor parses
+// each icon's SVG on every render (1,319 parses of a few dozen strings in Trilium's 8 heaviest
+// ckeditor files), and the XML parser makes a DOM call per node and attribute, while a copy
+// takes one native import: a 21-element SVG went from about 260 to 110 us, and the 8 files'
+// parseFromString time from 0.61 to 0.46 s (t847, docs/design/performance.md). Chromium
+// parses each time; the copy is what the same parse makes, so markup with an error isn't kept.
+const parsedXml = new WeakMap<Window, Map<string, Document | false | null>>();
+const PARSED_XML_LIMIT = 128;
+const PARSED_XML_MAX_LENGTH = 1 << 16;
+
+/** null the first time, then the parsed copy, or null for good if it had an error. */
+function parsedXmlFor(window: Window, markup: string, contentType: string): Document | null {
+  if (markup.length > PARSED_XML_MAX_LENGTH) {
+    return null;
+  }
+  let documents = parsedXml.get(window);
+  if (documents === undefined) {
+    documents = new Map();
+    parsedXml.set(window, documents);
+  }
+  const key = contentType + "\n" + markup;
+  const known = documents.get(key);
+  if (known !== null) {
+    if (known === undefined) {
+      if (documents.size >= PARSED_XML_LIMIT) {
+        documents.clear();
+      }
+      documents.set(key, null);
+      return null;
+    }
+    return known || null;
+  }
+  const parsed = new Document(window, "", false, false);
+  const kept = parsed._replaceWithXml(markup, contentType) ? parsed : false;
+  documents.set(key, kept);
+  return kept || null;
 }
 
 export function createDOMParserConstructor(window: Window): typeof DOMParser {

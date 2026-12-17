@@ -2666,10 +2666,24 @@ export class Document extends Node {
     this._runInsertionSteps(this._noteInsertedNodes(this._documentNodeId(), null, null));
   }
 
-  _replaceWithXml(xml: string, contentType = "application/xml"): void {
+  /** Parses `xml` into this emptied document; false when it wasn't well-formed. */
+  _replaceWithXml(xml: string, contentType = "application/xml"): boolean {
     this.#resetDocumentForReplacement(contentType);
-    parseXmlIntoDocument(this, xml);
+    const wellFormed = parseXmlIntoDocument(this, xml);
     // The document element, head and body follow from the parsed tree (#refreshTreeRoots).
+    this.#treeRootsVersion = -1;
+    return wellFormed;
+  }
+
+  /**
+   * Empties this document and fills it with a copy of `parsed`'s children, as parsing the
+   * markup `parsed` came from would: DOMParser's repeat of an XML parse (document-io.ts).
+   */
+  _replaceWithXmlCopy(parsed: Document, contentType: string): void {
+    this.#resetDocumentForReplacement(contentType);
+    for (let child = parsed.firstChild; child !== null; child = child.nextSibling) {
+      this._appendChild(child._cloneInto(this, true, false));
+    }
     this.#treeRootsVersion = -1;
   }
 

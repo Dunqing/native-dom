@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { Element, Window } from "../index.js";
+import { Element, Window, type Node } from "../index.js";
 
 it("parses XML documents with case-sensitive attributes", () => {
   const window = new Window();
@@ -380,3 +380,64 @@ describe("processing instructions", () => {
     }
   });
 });
+
+describe("a repeated XML parse", () => {
+  const markup =
+    '<?xml-stylesheet href="a.css"?><!DOCTYPE svg><!-- icon --><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20 20"><use xlink:href="#a"/><x:p xmlns:x="urn:x" x:k="v">t<![CDATA[c]]></x:p><template xmlns="http://www.w3.org/1999/xhtml"><b>in</b></template></svg>';
+
+  function describeTree(node: Node): unknown {
+    const element = node as Element;
+    return {
+      type: node.nodeType,
+      name: node.nodeName,
+      ns: element.namespaceURI ?? null,
+      prefix: element.prefix ?? null,
+      value: node.nodeValue,
+      attributes:
+        node.nodeType === 1
+          ? [...element.attributes].map((a) => [a.namespaceURI, a.prefix, a.localName, a.value])
+          : null,
+      content:
+        node.nodeName === "template"
+          ? describeTree((node as unknown as { content: Node }).content)
+          : null,
+      children: [...node.childNodes].map(describeTree)
+    };
+  }
+
+  it("gives the tree a fresh parse gives, in a new document each time", () => {
+    const window = new Window();
+    const parse = () => new window.DOMParser().parseFromString(markup, "image/svg+xml");
+    const first = parse();
+    const expected = describeTree(first);
+    const serialized = new window.XMLSerializer().serializeToString(first);
+    first.documentElement.setAttribute("changed", "");
+    first.documentElement.firstChild!.remove();
+    for (let i = 0; i < 3; i++) {
+      const document = parse();
+      expect(document).not.toBe(first);
+      expect(document.contentType).toBe("image/svg+xml");
+      expect(document.documentElement.localName).toBe("svg");
+      expect(document.doctype?.name).toBe("svg");
+      expect(describeTree(document)).toEqual(expected);
+      expect(new window.XMLSerializer().serializeToString(document)).toBe(serialized);
+      expect(document.documentElement.firstElementChild!.getAttributeNS(XLINK, "href")).toBe("#a");
+      expect(document.querySelector("use")!.ownerDocument).toBe(document);
+      document.documentElement.remove();
+    }
+  });
+
+  it("parses markup with an error again each time", () => {
+    const window = new Window();
+    const parse = () => new window.DOMParser().parseFromString("<a><b></a>", "application/xml");
+    const first = parse();
+    const second = parse();
+    const third = parse();
+    expect(second.querySelector("parsererror")).not.toBeNull();
+    expect(new window.XMLSerializer().serializeToString(third)).toBe(
+      new window.XMLSerializer().serializeToString(first)
+    );
+  });
+});
+
+const XLINK = "http://www.w3.org/1999/xlink";
