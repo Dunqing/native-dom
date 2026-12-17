@@ -1,0 +1,27 @@
+{
+  "task": "t836",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "70c07b1 docs(compatibility): add a coverage table of the browser areas native-dom covers (on 05113c3)",
+    "wip": "wip/perf-2-t836 = 70c07b1"
+  },
+  "files": ["docs/compatibility.md", "README.md", "docs/why-native-dom.md", "docs/migration.md", "docs/agents.md", "packages/vitest/README.md", "llms.txt"],
+  "evidence": {
+    "wpt": "Per-folder numbers from main's full WPT run https://github.com/Dunqing/native-dom/actions/runs/50011677485 at 05113c3 (3,154 files, layout off): 112,343/127,136 (88.4%), 0 unexpected. The headline previously cited 6e686c6 and the folder table b2a9dd4; the three-DOM table stays, labeled as older.",
+    "statuses": "Each row comes from code reads (runtime, native-core layout/text, vitest browser commands) and docs/design/. Probe against a release binding + runtime build of 05113c3 (new Window, layout on) confirmed: indexedDB, caches, Worker, SharedWorker, EventSource, Notification, AudioContext, MediaSource, RTCPeerConnection, speechSynthesis, navigator.serviceWorker/mediaDevices, requestFullscreen, startViewTransition, computedRole/computedName, setHTML, attributeStyleMap/computedStyleMap, CSS.registerProperty all undefined; getContext('webgl'/'webgl2') null; geolocation null; canPlayType '' ; position:fixed box stays at 20,10 after scrollTo(0,500); iframe src -> empty document at that URL; srcdoc parsed at about:srcdoc; window.open -> empty document; 20 'a' at 16px Arial and at 16px Roboto both 177.96875; location.reload() NotSupportedError.",
+    "gate": "pnpm -w fmt (clean), pnpm -w docs:links (744 links, none broken); deslop pass over all changed lines."
+  },
+  "doc_claims_fixed": [
+    "README 'No painting': canvas 2D draws through @napi-rs/canvas, an optionalDependency of @native-dom/runtime installed by default (migration.md said 'without optional dependencies').",
+    "compatibility.md 'there is no CSS Typed OM': value classes and CSS.px()-style factories exist; attributeStyleMap/computedStyleMap don't.",
+    "migration.md 'native-dom gaps to report' listed touch input through cdp(), userEvent.dragAndDrop(), clipboard and Web Animations timing: cdp Input.dispatchTouchEvent and dragAndDrop are implemented and tested (browser-fixture cdp.test.ts, forms.test.ts), navigator.clipboard read/write/ClipboardItem are implemented in memory, and animations.ts follows Chromium 158's timing model. Replaced the list with a pointer to the coverage table.",
+    "why-native-dom.md listed @container under 'stays on a real browser'; it is a Stylo Servo-build known gap, not by design."
+  ],
+  "code_findings_not_fixed": [
+    "Browser mode's ControlOrMeta uses process.platform (input/pointer.ts controlOrMeta), not the platform environment option, so platform: 'MacIntel' on Linux sets navigator.platform to Mac while ControlOrMeta sends Control. Matches Playwright (host decides) and is now documented in packages/vitest/README.md; flagging in case the option was meant to drive keys too.",
+    "scrollsnapchange/scrollsnapchanging handlers are registered (window.ts:2728) but I did not confirm they fire; the table claims scroll snapping only."
+  ],
+  "notes": "No overlap with t837 on main at landing (main had not moved past 05113c3). If t837 adds known gaps, they belong in compatibility.md 'Known gaps' (should match Chromium) or 'Unsupported by design' (needs a real browser), and in the coverage table row for the area.",
+  "branches_for_cleanup": ["wip/perf-2-t836"]
+}
