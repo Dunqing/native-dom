@@ -1,5 +1,5 @@
 import { DOMRectReadOnly } from "./geometry.js";
-import { computedStyleFor, sheetlessComputedValue } from "./rendering.js";
+import { computedStyleFor, sheetlessComputedValue, uncontainedDisplays } from "./rendering.js";
 import { px, scheduleScrollClamps } from "./scrolling.js";
 import {
   composedParent,
@@ -1056,6 +1056,7 @@ function layoutIntersectionEntry(
       )
     : new DOMRectReadOnly();
   let area: Box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  let skipped = false;
   if (connected) {
     const clips = (element: Element) => {
       const style = computedStyleForElement(element);
@@ -1068,6 +1069,16 @@ function layoutIntersectionEntry(
     const html = document?.documentElement ?? null;
     const viewportOverflow = html && clips(html) ? html : (document?.body ?? null);
     for (let a = composedParent(target); a && a !== rootElement; a = composedParent(a)) {
+      // Contents an ancestor's `content-visibility: hidden` skips don't intersect, though
+      // they keep their boxes (Chromium 158).
+      const style = computedStyleForElement(a);
+      if (
+        style?.getPropertyValue("content-visibility") === "hidden" &&
+        !uncontainedDisplays.has(style.getPropertyValue("display"))
+      ) {
+        skipped = true;
+        break;
+      }
       if (a === html || (a === viewportOverflow && a.parentElement === html)) {
         continue;
       }
@@ -1077,7 +1088,7 @@ function layoutIntersectionEntry(
     }
     area = intersect(area, bounds);
   }
-  const intersects = connected && area.left <= area.right && area.top <= area.bottom;
+  const intersects = connected && !skipped && area.left <= area.right && area.top <= area.bottom;
   const targetArea = rect.width * rect.height;
   const intersectionArea = intersects ? (area.right - area.left) * (area.bottom - area.top) : 0;
   const intersectionRatio = !intersects
