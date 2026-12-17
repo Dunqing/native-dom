@@ -1,0 +1,119 @@
+{
+ "task": "t846",
+ "attempt": 1,
+ "status": "done",
+ "wip_branch": "wip/perf-2-t846 (f6a7c59; research/t846/README.md, scripts/, raw/)",
+ "setup": "native-dom main b9b0ec6, release binding from build:native (md5 908bf85140b590a90a161c96e91b0b51, 19,343,632 bytes); the same N-API 10 binary loads on both Node versions, no rebuild needed. Node 22.23.5 (V8 12.4.254.21-node.57, t843's version, the image's) and Node 26.15.0 (V8 14.6.202.34-node.58, official tarball via setup-repo's devtools pin into /opt/devtools/node-26.15.0; repo pins unchanged). Intel Xeon @ 2.10GHz, 4 vCPU cloud container. Trilium 30d9a544 packages/ckeditor5 + commons in a standalone hoisted pnpm workspace as t837/t843 (Vitest/@vitest/browser-playwright 5.1.2, Playwright 1.66.0, Vite 8.4.2, katex 0.19.1), runtime/vitest packed, native-core linked; t843's vitest.native.config.ts (nativeDomBrowser(), pool forks), t843's 8 files, --maxWorkers=1. Chromium 158.0.8127.88 headless shell (1243 linked as 1259) for the reference profile. bits-ui 951affd8 via monitor-native-dom 3822d58 (bench:real:setup, bench:real:install, bench:browser once), then vitest run directly with the harness's skip pattern. Worker CPU = process.cpuUsage() of each fork worker at exit (all threads), summed.",
+ "ckeditor_rounds": {
+  "rounds": "6 interleaved, sides n22 / n26 / aa (Node 22 again), order rotated; 441/441 pass, 0 fail in all 18 runs",
+  "summed_passing_test_time_medians_s": {
+   "n22": 28.59,
+   "n26": 27.24,
+   "aa": 28.03
+  },
+  "test_time_n26_over_n22": "0.966 0.957 0.958 0.981 0.943 0.933 (median 0.958)",
+  "test_time_aa_over_n22": "0.958 0.997 1.028 0.976 0.956 0.976 (median 0.976)",
+  "worker_cpu_medians_s": {
+   "n22": 42.53,
+   "n26": 39.17,
+   "aa": 41.59
+  },
+  "worker_cpu_n26_over_n22": "0.931 0.929 0.932 0.950 0.909 0.909 (median 0.930)",
+  "worker_cpu_aa_over_n22": "0.958 0.996 1.028 0.979 0.950 0.973 (median 0.976)",
+  "verdict": "Node 26 cuts worker CPU about 7% (3.4 s of 42.5 s) and summed test time about 4%; it was the lowest of the three sides in all 6 rounds. The test-time effect is about at the edge of the A/A spread (0.95-1.03); the CPU effect is outside it."
+ },
+ "ckeditor_profiles": {
+  "method": "one --cpu-prof per side (1 ms), t843's buckets.mjs, main thread of the 8 workers. Note: sampled totals (36.3/36.4 s) are main-thread time; process CPU (47.1/46.2 s in the profiled runs) also counts V8's GC and compiler threads. t843's 53.9 s came from a slower profiled run (43.6 s summed test time vs 29.9 s here) on f97a5d5, so compare within this table only.",
+  "buckets_s": {
+   "test_and_library_js": {
+    "n22": 15.57,
+    "n26": 15.77
+   },
+   "dom_runtime_js": {
+    "n22": 5.63,
+    "n26": 5.49
+   },
+   "style_layout": {
+    "n22": 1.76,
+    "n26": 1.7
+   },
+   "gc": {
+    "n22": 2.09,
+    "n26": 1.68
+   },
+   "module_loading": {
+    "n22": 3.42,
+    "n26": 3.68
+   },
+   "idle": {
+    "n22": 3.37,
+    "n26": 3.26
+   },
+   "crypto_getRandomValues": {
+    "n22": 1.35,
+    "n26": 1.47
+   },
+   "node_native_other": {
+    "n22": 1.44,
+    "n26": 1.55
+   },
+   "vitest_runner": {
+    "n22": 0.87,
+    "n26": 0.88
+   },
+   "undici_guard": {
+    "n22": 0.42,
+    "n26": 0.56
+   },
+   "total_sampled": {
+    "n22": 36.32,
+    "n26": 36.4
+   }
+  },
+  "ckeditor_functions_self_s": {
+   "listenTo": {
+    "n22": 0.56,
+    "n26": 0.6,
+    "chromium": 0.69
+   },
+   "fire": {
+    "n22": 0.65,
+    "n26": 0.65,
+    "chromium": 0.48
+   },
+   "set": {
+    "n22": 0.53,
+    "n26": 0.49,
+    "chromium": 0.39
+   },
+   "stopListening": {
+    "n22": 0.37,
+    "n26": 0.42,
+    "chromium": 0.26
+   },
+   "all_ckeditor5_frames": {
+    "n22": 13.88,
+    "n26": 14.04,
+    "chromium": 10.91
+   }
+  },
+  "chromium_reference": "Same container and hour: Chromium 158 renderer profile via cdp Profiler (t843's prof-setup.ts): 21.2 s sampled, library code 12.2 s, all ckeditor frames 10.9 s. Unprofiled Chromium, same 8 files, one worker: 16.18 s summed test time (one run) vs native-dom 28.59 s (Node 22) / 27.24 s (Node 26)."
+ },
+ "answer": "Almost none of the gap comes from Node's V8 version. CKEditor's own JS runs at the same speed on V8 12.4 and V8 14.6 (all ckeditor frames 13.9 vs 14.0 s self; listenTo/fire/set 1.75 vs 1.74 s together) and stays about 1.27x Chromium 158's 10.9 s on both. Node 26's 7% worker-CPU cut on ckeditor comes from GC (main-thread GC 2.09 -> 1.68 s) and off-main-thread work (main-thread sampled time is equal), not from faster application JS. It narrows the native-dom/Chromium test-time ratio on these 8 files from about 1.77 to 1.68 (Chromium from one run). Per-function ratios vs Chromium are noisy between profiled runs: here Node 22's listenTo is below Chromium's and fire/set are 1.35x; t843's 1.2-1.5x for all three came from a profiled run that was 1.5x slower overall. Unverified hypothesis for the remaining 1.27x: build configuration rather than V8 version (Chromium enables pointer compression, Node doesn't) and TurboFan inlining native-dom's DOM accessors into CKEditor frames, which Chromium's C++ bindings can't be.",
+ "bits_ui": {
+  "default_workers": "5 rounds, 1609 pass/0 fail every run; A/A 0.889-1.210 (too noisy to resolve); n26 above the mean of both Node 22 sides in 5/5 rounds (1.04-1.14). raw/B.summary",
+  "one_worker": "4 rounds, 1609 pass/0 fail every run. Worker CPU medians n22 112.4 s, n26 121.1 s, aa 114.3 s; n26/n22 1.071 1.086 1.046 1.142 (median 1.078), aa/n22 1.050 1.000 1.049 1.029 (median 1.039). Summed test time n26/n22 median 1.017 (aa 1.026): unchanged. Wall n26/n22 median 1.045 (aa 1.030). raw/C.summary",
+  "profiles": "One per side, one worker: non-idle main-thread time 116.0 vs 122.0 s (module loading/compile +2.0 s, node/native other +2.0, DOM runtime JS +1.0, Vitest runner +0.7), library code 31.4 vs 31.5 s; the rest of the +11 s process CPU is off the main thread.",
+  "startup": "10 interleaved: node -e 0 CPU 28.5 vs 35.5 ms; importing vitest + @native-dom/runtime 168 vs 185 ms. Explains about 1 s of bits-ui's 55 workers, not the 8.7 s.",
+  "verdict": "Not general: on bits-ui (55 short files) Node 26 costs about 8% more worker CPU outside the tests, at equal test time. The ckeditor gain is specific to long CPU-bound files."
+ },
+ "pass_counts": "No version changed pass counts: ckeditor 441/441 on both in every run (plus 2 profiled runs); bits-ui 1609/1620 (11 skipped by the harness) on both in every run; Chromium 441/441.",
+ "docs_proposal": "Don't recommend a Node version for speed in docs/migration.md, docs/benchmarks.md or performance.md: the effect is -7% worker CPU on one suite and +8% on another, and application JS speed doesn't change. Proposed sentence for docs/benchmarks.md (after the run description that names Node 26.13.1): 'The Node version moves browser-mode cost by a few percent either way: on a 4-core container, Node 26.15.0 against 22.23.5 used 7% less worker CPU on Trilium's 8 heaviest CKEditor files and 8% more on bits-ui, with test code running at the same speed on both (t846, b9b0ec6). Choose the Node version for compatibility, such as realm mode's CommonJS require() of ES modules on Node 24.9 and later, not for speed.' Not edited on main.",
+ "upstream": "Nothing for Vitest. Possible Node item, not filed and not verified: per-worker CPU of short-lived Vitest workers is higher on Node 26.15 than 22.23 (bare startup +7 ms CPU, the rest unexplained, partly off the main thread).",
+ "gotchas": [
+  "No /usr/bin/time in the image; bash's `time` with TIMEFORMAT='%U %S' around the run counts reaped children.",
+  "--cpu-prof totals are main-thread samples; process.cpuUsage() of a worker is 25-30% higher (GC and compiler threads), so the two aren't interchangeable, and t843's 53.9 s isn't comparable with an unprofiled worker-CPU number.",
+  "Running vitest.mjs with an explicit node binary is enough to switch versions: forks inherit process.execPath (checked: every worker reported the chosen version).",
+  "bits-ui with default workers on 4 vCPU has A/A 0.89-1.21 in worker CPU; use --maxWorkers=1 (A/A 1.00-1.05)."
+ ]
+}
