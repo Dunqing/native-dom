@@ -1,0 +1,200 @@
+         19181  [.] v8::internal::ConcurrentMarking::RunMajor(v8::JobDelegate*, v8::base::EnumSet<v8::internal::CodeFlushMode, int>, unsigned int, bool)
+         13439  [.] v8::internal::Scavenger::Process(v8::JobDelegate*)
+          8389  [.] v8::internal::Sweeper::RawSweep(v8::internal::PageMetadata*, v8::internal::FreeSpaceTreatmentMode, v8::internal::Sweeper::SweepingMode, bool, bool)
+          5005  [.] v8::internal::Scavenger::ScavengePage(v8::internal::MutablePageMetadata*)
+          4722  [.] __memmove_avx512_unaligned_erms
+          4271  [.] Builtins_LoadIC
+          3339  [.] v8::internal::Scanner::Next()
+          3197  [k] smaps_account
+          2944  [.] int v8::internal::Deserializer<v8::internal::Isolate>::ReadSingleBytecodeData<v8::internal::SlotAccessorForHeapObject>(unsigned char, v8::internal::SlotAccessorForHeapObject)
+          2725  [.] v8::internal::MarkCompactCollector::ProcessMarkingWorklist(v8::base::TimeDelta, unsigned long, v8::internal::MarkCompactCollector::MarkingWorklistProcessingMode)
+          2580  [.] v8::internal::compiler::GraphReducer::ReduceNode(v8::internal::compiler::Node*)
+          2364  [k] _raw_spin_unlock_irqrestore
+          2151  [.] void v8::internal::LookupIterator::Start<false>()
+          2126  [.] _int_malloc
+          2057  [.] Builtins_FindOrderedHashMapEntry
+          1964  [.] v8::internal::compiler::LinearScanAllocator::AllocateRegisters()
+          1951  [.] v8::internal::Map::CopyAddDescriptor(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Descriptor*, v8::internal::TransitionFlag)
+          1900  [.] v8::internal::(anonymous namespace)::CaptureSimpleStackTrace(v8::internal::Isolate*, int, v8::internal::FrameSkipMode, v8::internal::Handle<v8::internal::Object>) [clone .llvm.13789224547229255954]
+          1797  [.] malloc
+          1750  [.] v8::internal::MainAllocator::AllocateRawSlow(int, v8::internal::AllocationAlignment, v8::internal::AllocationOrigin)
+          1616  [k] exc_page_fault
+          1494  [.] v8::internal::MaybeHandle<v8::internal::Object> v8::internal::JsonParser<unsigned char>::ParseJsonValue<false>(v8::internal::Handle<v8::internal::Object>)
+          1424  [.] Builtins_KeyedLoadIC_Megamorphic
+          1405  [.] v8::internal::ScavengerCollector::CollectGarbage()
+          1354  [.] Builtins_BaselineOutOfLinePrologue
+          1315  [k] _copy_to_iter
+          1212  [.] v8::internal::TransitionsAccessor::Insert(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Handle<v8::internal::Name>, v8::internal::Handle<v8::internal::Map>, v8::internal::TransitionKindFlag)
+          1192  [.] Builtins_CallFunction_ReceiverIsNullOrUndefined
+          1191  [.] v8::internal::Map::TransitionToDataProperty(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Handle<v8::internal::Name>, v8::internal::Handle<v8::internal::Object>, v8::internal::PropertyAttributes, v8::internal::PropertyConstness, v8::internal::StoreOrigin)
+          1164  [.] v8::internal::JSObject::DefineOwnPropertyIgnoreAttributes(v8::internal::LookupIterator*, v8::internal::Handle<v8::internal::Object>, v8::internal::PropertyAttributes, v8::Maybe<v8::internal::ShouldThrow>, v8::internal::JSObject::AccessorInfoHandling, v8::internal::EnforceDefineSemantics, v8::internal::StoreOrigin)
+          1142  [k] irqentry_exit_to_user_mode
+          1134  [.] v8::internal::Scanner::CurrentSymbol(v8::internal::AstValueFactory*) const
+          1100  [k] __d_lookup_rcu
+          1032  [k] _raw_spin_lock
+          1018  [.] Builtins_CallFunction_ReceiverIsAny
+           968  [.] Builtins_StrictEqual_Baseline
+           920  [.] void v8::internal::AstValueFactory::Internalize<v8::internal::Isolate>(v8::internal::Isolate*)
+           910  [.] v8::internal::JSObject::MigrateToMap(v8::internal::Isolate*, v8::internal::Handle<v8::internal::JSObject>, v8::internal::Handle<v8::internal::Map>, int)
+           878  [.] heap::base::SlotCallbackResult v8::internal::Scavenger::ScavengeObject<v8::internal::FullHeapObjectSlot>(v8::internal::FullHeapObjectSlot, v8::internal::Tagged<v8::internal::HeapObject>)
+           873  [.] void v8::internal::CallIterateBody::apply<v8::internal::JSFunction::BodyDescriptor, false, v8::internal::IterateAndScavengePromotedObjectsVisitor>(v8::internal::Tagged<v8::internal::Map>, v8::internal::Tagged<v8::internal::HeapObject>, int, v8::internal::IterateAndScavengePromotedObjectsVisitor*)
+           854  [.] _int_free
+           844  [.] v8::internal::OrderedHashMap::GetHash(v8::internal::Isolate*, unsigned long)
+           806  [.] v8::String::NewFromUtf8(v8::Isolate*, char const*, v8::NewStringType, int)
+           799  [.] Builtins_LoadIC_Megamorphic
+           789  [.] v8::internal::Runtime_LoadIC_Miss(int, unsigned long*, v8::internal::Isolate*)
+           755  [.] Builtins_LoadIC_NoFeedback
+           749  [.] Builtins_CallFunction_ReceiverIsNotNullOrUndefined
+           742  [.] pthread_mutex_lock@@GLIBC_2.2.5
+           725  [k] memcg1_commit_charge
+           716  [.] unlink_chunk.isra.0
+           698  [.] __memcmp_evex_movbe
+           697  [.] Builtins_GetProperty
+           682  [.] void v8::internal::Utf8DecoderBase<v8::internal::Utf8Decoder>::Decode<unsigned short>(unsigned short*, v8::base::Vector<unsigned char const>)
+           680  [.] Builtins_StoreIC
+           663  [.] v8::internal::StringTable::TryStringToIndexOrLookupExisting(v8::internal::Isolate*, unsigned long)
+           659  [.] Builtins_Call_ReceiverIsNullOrUndefined
+           655  [.] Builtins_KeyedLoadIC
+           649  [.] __vdso_clock_gettime
+           615  [.] void v8::internal::String::WriteToFlat<unsigned char>(v8::internal::Tagged<v8::internal::String>, unsigned char*, int, int, v8::internal::SharedStringAccessGuardIfNeeded const&)
+           610  [.] Builtins_RunMicrotasks
+           603  [.] v8::internal::Heap::ForeachAllocationSite(v8::internal::Tagged<v8::internal::Object>, std::function<void (v8::internal::Tagged<v8::internal::AllocationSite>)> const&)
+           595  [.] Builtins_SetPrototypeAdd
+           587  [k] smp_call_function_many_cond
+           572  [.] v8::internal::JSReceiver::DefineProperty(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>)
+           564  [.] v8::internal::Scope::ResolveVariablesRecursively(v8::internal::Scope*)
+           558  [.] Builtins_KeyedStoreIC_Megamorphic
+           555  [.] v8::internal::Factory::JSFunctionBuilder::Build()
+           554  [.] Builtins_CompileLazy
+           544  [.] Builtins_FulfillPromise
+           541  [.] v8::internal::Runtime_AddDictionaryProperty(int, unsigned long*, v8::internal::Isolate*)
+           538  [.] v8::internal::compiler::LiveRangeBuilder::ProcessInstructions(v8::internal::compiler::InstructionBlock const*, v8::internal::SparseBitVector*)
+           538  [.] v8::internal::(anonymous namespace)::CreateObjectLiteral(v8::internal::Isolate*, v8::internal::Handle<v8::internal::ObjectBoilerplateDescription>, int, v8::internal::AllocationType)
+           537  [.] Builtins_RecordWriteSaveFP
+           530  [.] Builtins_AsyncFunctionEnter
+           512  [k] __list_del_entry_valid_or_report
+           509  [.] v8::internal::(anonymous namespace)::RememberedSetUpdatingItem::Process()
+           497  [.] Builtins_CreateShallowObjectLiteral
+           486  [.] Builtins_ResumeGeneratorTrampoline
+           484  [.] v8::internal::compiler::LiveRangeConnector::ResolveControlFlow(v8::internal::Zone*)
+           449  [.] void v8::internal::MarkingVisitorBase<v8::internal::ConcurrentMarkingVisitor>::ProcessStrongHeapObject<v8::internal::FullHeapObjectSlot>(v8::internal::Tagged<v8::internal::HeapObject>, v8::internal::FullHeapObjectSlot, v8::internal::Tagged<v8::internal::HeapObject>)
+           449  [.] v8::internal::MarkingVisitorBase<v8::internal::ConcurrentMarkingVisitor>::VisitEmbeddedPointer(v8::internal::Tagged<v8::internal::InstructionStream>, v8::internal::RelocInfo*)
+           442  [.] _RNvNtCsjJfzChLNju5_11xxhash_rust4xxh323hash_long_internal_loop
+           440  [.] Builtins_InterpreterEntryTrampoline
+           434  [.] v8::internal::compiler::DeadCodeElimination::Reduce(v8::internal::compiler::Node*)
+           434  [.] v8::internal::Evacuator::RawEvacuatePage(v8::internal::MutablePageMetadata*)
+           430  [.] v8::internal::compiler::EscapeAnalysis::Reduce(v8::internal::compiler::Node*, v8::internal::compiler::EffectGraphReducer::Reduction*)
+           426  [.] int v8::internal::(anonymous namespace)::StringMatchBackwards<unsigned char, unsigned char>(v8::base::Vector<unsigned char const>, v8::base::Vector<unsigned char const>, int) [clone .llvm.12927129796516677339]
+           425  [.] malloc_consolidate
+           417  [k] smaps_pte_range
+           416  [.] Builtins_ObjectPrototypeHasOwnProperty
+           414  [.] Builtins_DefineNamedOwnIC
+           413  [.] v8::internal::compiler::GraphTrimmer::TrimGraph()
+           404  [.] void v8::internal::compiler::turboshaft::GraphVisitor<v8::internal::compiler::turboshaft::ReducerStack<v8::internal::compiler::turboshaft::Assembler<v8::internal::compiler::turboshaft::reducer_list<v8::internal::compiler::turboshaft::TurboshaftAssemblerOpInterface, v8::internal::compiler::turboshaft::GraphVisitor, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >, true, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >::VisitGraph<false>()
+           404  [.] Builtins_WeakCollectionSet
+           397  [.] v8::internal::compiler::LoopFinder::BuildLoopTree(v8::internal::compiler::Graph*, v8::internal::TickCounter*, v8::internal::Zone*)
+           396  [.] Builtins_MapPrototypeSet
+           390  [.] v8::internal::compiler::InstructionSelectorT<v8::internal::compiler::TurboshaftAdapter>::VisitBlock(v8::internal::compiler::turboshaft::Block*)
+           379  [.] Builtins_ToBooleanForBaselineJump
+           378  [.] v8::internal::compiler::LinearScanAllocator::UpdateDeferredFixedRanges(v8::internal::compiler::RegisterAllocationData::SpillMode, v8::internal::compiler::InstructionBlock*)
+           374  [k] unmap_page_range
+           370  [.] v8::internal::compiler::Scheduler::ScheduleLate()
+           370  [.] v8::internal::JSFunction::InitializeFeedbackCell(v8::internal::Handle<v8::internal::JSFunction>, v8::internal::IsCompiledScope*, bool)
+           366  [.] v8::internal::compiler::EffectGraphReducer::ReduceFrom(v8::internal::compiler::Node*)
+           365  [.] Builtins_KeyedLoadIC_PolymorphicName
+           363  [.] pthread_mutex_unlock@@GLIBC_2.2.5
+           362  [.] v8::internal::compiler::turboshaft::CopyingPhaseImpl<v8::internal::compiler::turboshaft::StructuralOptimizationReducer, v8::internal::compiler::turboshaft::LateEscapeAnalysisReducer, v8::internal::compiler::turboshaft::PretenuringPropagationReducer, v8::internal::compiler::turboshaft::MemoryOptimizationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer>::Run(v8::internal::compiler::turboshaft::Graph&, v8::internal::Zone*, bool)
+           358  [.] v8::internal::LookupIterator::TransitionToAccessorProperty(v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>, v8::internal::PropertyAttributes)
+           355  [.] __memset_avx512_unaligned_erms
+           352  [.] Builtins_Call_ReceiverIsNotNullOrUndefined
+           351  [.] Builtins_Call_ReceiverIsAny
+           350  [.] Builtins_FastNewClosure
+           348  [.] v8::internal::compiler::LiveRangeBuilder::BuildLiveRanges()
+           345  [.] Builtins_Call_ReceiverIsNullOrUndefined_Baseline_Compact
+           343  [.] std::_Hashtable<node::loader::ModuleCacheKey, std::pair<node::loader::ModuleCacheKey const, unsigned int>, std::allocator<std::pair<node::loader::ModuleCacheKey const, unsigned int> >, std::__detail::_Select1st, std::equal_to<node::loader::ModuleCacheKey>, node::loader::ModuleCacheKey::Hash, std::__detail::_Mod_range_hashing, std::__detail::_Default_ranged_hash, std::__detail::_Prime_rehash_policy, std::__detail::_Hashtable_traits<true, false, true> >::_M_find_before_node(unsigned long, node::loader::ModuleCacheKey const&, unsigned long) const
+           333  [.] v8::internal::compiler::CodeGenerator::AssembleCode()
+           328  [.] v8::internal::Object::GetProperty(v8::internal::LookupIterator*, bool)
+           327  [k] do_syscall_64
+           326  [k] native_write_msr
+           319  [.] v8::internal::StringTable::LookupString(v8::internal::Isolate*, v8::internal::Handle<v8::internal::String>)
+           318  [.] auto v8::internal::BodyDescriptorApply<v8::internal::CallIterateBody, v8::internal::Tagged<v8::internal::Map>&, v8::internal::HeapObject&, int&, v8::internal::RecordMigratedSlotVisitor*&>(v8::internal::InstanceType, v8::internal::Tagged<v8::internal::Map>&, v8::internal::HeapObject&, int&, v8::internal::RecordMigratedSlotVisitor*&)
+           313  [.] __memchr_evex_rtm
+           309  [.] Builtins_Call_ReceiverIsNotNullOrUndefined_Baseline_Compact
+           307  [.] v8::internal::String::ComputeAndSetRawHash()
+           306  [.] v8::internal::PagedSpaceBase::RemovePage(v8::internal::PageMetadata*)
+           306  [.] Builtins_BaselineLeaveFrame
+           305  [.] Builtins_KeyedStoreIC
+           302  [.] v8::internal::ScavengerCollector::ClearOldEphemerons()
+           297  [.] bool v8::internal::StringTable::OffHeapStringHashSet::KeyIsMatch<v8::internal::Isolate, v8::internal::SeqSubStringKey<v8::internal::SeqTwoByteString> >(v8::internal::Isolate*, v8::internal::SeqSubStringKey<v8::internal::SeqTwoByteString>*, v8::internal::Tagged<v8::internal::Object>)
+           287  [.] v8::internal::JsonParser<unsigned short>::ScanJsonString(bool)
+           284  [.] int v8::internal::(anonymous namespace)::StringMatchBackwards<unsigned short, unsigned char>(v8::base::Vector<unsigned short const>, v8::base::Vector<unsigned char const>, int) [clone .llvm.12927129796516677339]
+           283  [.] v8::internal::OrderedHashTable<v8::internal::OrderedHashSet, 1>::Rehash(v8::internal::Isolate*, v8::internal::Handle<v8::internal::OrderedHashSet>, int)
+           282  [.] std::_Rb_tree_insert_and_rebalance(bool, std::_Rb_tree_node_base*, std::_Rb_tree_node_base*, std::_Rb_tree_node_base&)
+           280  [.] v8::internal::Handle<v8::internal::String> v8::internal::StringTable::LookupKey<v8::internal::SeqSubStringKey<v8::internal::SeqTwoByteString>, v8::internal::Isolate>(v8::internal::Isolate*, v8::internal::SeqSubStringKey<v8::internal::SeqTwoByteString>*)
+           276  [.] v8::internal::compiler::ValueNumberingReducer::Reduce(v8::internal::compiler::Node*)
+           273  [.] Builtins_FindOrderedHashSetEntry
+           272  [.] v8::Module::GetModuleRequests() const
+           271  [.] _int_free_merge_chunk
+           270  [k] clear_page_erms
+           267  [.] ada::url_aggregator::consume_prepared_path(std::basic_string_view<char, std::char_traits<char> >)
+           266  [.] Builtins_EnqueueMicrotask
+           263  [.] v8::internal::compiler::JSHeapBroker::TryGetOrCreateData(v8::internal::Handle<v8::internal::Object>, v8::base::Flags<v8::internal::compiler::GetOrCreateDataFlag, int, int>)
+           261  [.] v8::internal::OrderedHashTable<v8::internal::OrderedHashMap, 2>::Rehash(v8::internal::Isolate*, v8::internal::Handle<v8::internal::OrderedHashMap>, int)
+           261  [.] v8::internal::HashTable<v8::internal::EphemeronHashTable, v8::internal::ObjectHashTableShape>::Rehash(v8::internal::PtrComprCageBase, v8::internal::Tagged<v8::internal::EphemeronHashTable>)
+           258  [.] Builtins_StringEqual
+           252  [.] Builtins_AsyncFunctionAwaitUncaught
+           251  [.] std::pair<v8::internal::compiler::turboshaft::FixedOpIndexSidetable<v8::internal::compiler::turboshaft::OperationState::Liveness>, v8::internal::ZoneMap<unsigned int, v8::internal::compiler::turboshaft::BlockIndex, std::less<unsigned int> > > v8::internal::compiler::turboshaft::DeadCodeAnalysis::Run<false>()
+           250  [.] std::pair<std::__detail::_Node_iterator<int, true, false>, bool> std::_Hashtable<int, int, std::allocator<int>, std::__detail::_Identity, std::equal_to<int>, std::hash<int>, std::__detail::_Mod_range_hashing, std::__detail::_Default_ranged_hash, std::__detail::_Prime_rehash_policy, std::__detail::_Hashtable_traits<false, true, true> >::_M_insert_unique<int, int, std::__detail::_AllocNode<std::allocator<std::__detail::_Hash_node<int, false> > > >(int&&, int&&, std::__detail::_AllocNode<std::allocator<std::__detail::_Hash_node<int, false> > > const&)
+           248  [.] v8::internal::MapUpdater::ReconfigureToDataField(v8::internal::InternalIndex, v8::internal::PropertyAttributes, v8::internal::PropertyConstness, v8::internal::Representation, v8::internal::Handle<v8::internal::FieldType>)
+           247  [.] void v8::internal::BodyDescriptorBase::IteratePointers<v8::internal::IterateAndScavengePromotedObjectsVisitor>(v8::internal::Tagged<v8::internal::HeapObject>, int, int, v8::internal::IterateAndScavengePromotedObjectsVisitor*)
+           246  [.] non-virtual thunk to v8::internal::PointersUpdatingVisitor::VisitRootPointers(v8::internal::Root, char const*, v8::internal::OffHeapFullObjectSlot, v8::internal::OffHeapFullObjectSlot)
+           245  [.] v8::internal::Object::SetProperty(v8::internal::LookupIterator*, v8::internal::Handle<v8::internal::Object>, v8::internal::StoreOrigin, v8::Maybe<v8::internal::ShouldThrow>)
+           240  [k] get_mem_cgroup_from_mm
+           239  [.] ada::url_aggregator ada::parser::parse_url_impl<ada::url_aggregator, true>(std::basic_string_view<char, std::char_traits<char> >, ada::url_aggregator const*)
+           238  [.] v8::internal::Runtime_StringSplit(int, unsigned long*, v8::internal::Isolate*)
+           238  [.] v8::internal::KeyAccumulator::CollectOwnKeys(v8::internal::Handle<v8::internal::JSReceiver>, v8::internal::Handle<v8::internal::JSObject>)
+           237  [.] void std::__introsort_loop<v8::internal::AtomicSlot, int, __gnu_cxx::__ops::_Iter_comp_iter<v8::internal::EnumIndexComparator<v8::internal::NameDictionary> > >(v8::internal::AtomicSlot, v8::internal::AtomicSlot, int, __gnu_cxx::__ops::_Iter_comp_iter<v8::internal::EnumIndexComparator<v8::internal::NameDictionary> >)
+           234  [.] Builtins_ResolvePromise
+           233  [.] v8::internal::compiler::turboshaft::(anonymous namespace)::GraphBuilder::Process(v8::internal::compiler::Node*, v8::internal::compiler::BasicBlock*, v8::base::SmallVector<int, 16ul, std::allocator<int> > const&, v8::internal::compiler::turboshaft::OpIndex&, std::optional<v8::internal::BailoutReason>*, bool)
+           233  [.] v8::internal::Map::CopyReplaceDescriptors(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Handle<v8::internal::DescriptorArray>, v8::internal::TransitionFlag, v8::internal::MaybeHandle<v8::internal::Name>, char const*, v8::internal::TransitionKindFlag)
+           232  [.] v8::internal::DescriptorArray::Sort()
+           232  [.] v8::internal::(anonymous namespace)::ClearStringTableJobItem::Run(v8::JobDelegate*)
+           227  [.] v8::internal::WriteBarrier::MarkingSlow(v8::internal::Tagged<v8::internal::HeapObject>, v8::internal::FullHeapObjectSlot, v8::internal::Tagged<v8::internal::HeapObject>)
+           226  [.] Builtins_StringAdd_CheckNone
+           224  [.] v8::internal::interpreter::BytecodeArrayWriter::EmitBytecode(v8::internal::interpreter::BytecodeNode const*)
+           224  [.] Builtins_CreateDataProperty
+           222  [.] Builtins_StoreIC_NoFeedback
+           219  [.] Builtins_StringSubstring
+           214  [.] bool v8::internal::compiler::turboshaft::GraphVisitor<v8::internal::compiler::turboshaft::ReducerStack<v8::internal::compiler::turboshaft::Assembler<v8::internal::compiler::turboshaft::reducer_list<v8::internal::compiler::turboshaft::TurboshaftAssemblerOpInterface, v8::internal::compiler::turboshaft::GraphVisitor, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >, true, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >::VisitOpAndUpdateMapping<false>(v8::internal::compiler::turboshaft::OpIndex, v8::internal::compiler::turboshaft::Block const*)
+           212  [.] Builtins_CEntry_Return1_ArgvOnStack_NoBuiltinExit
+           208  [.] node::url::BindingData::Parse(v8::FunctionCallbackInfo<v8::Value> const&)
+           207  [.] v8::internal::compiler::turboshaft::VariableReducer<v8::internal::compiler::turboshaft::ReducerStack<v8::internal::compiler::turboshaft::Assembler<v8::internal::compiler::turboshaft::reducer_list<v8::internal::compiler::turboshaft::TurboshaftAssemblerOpInterface, v8::internal::compiler::turboshaft::GraphVisitor, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >, true, v8::internal::compiler::turboshaft::StoreStoreEliminationReducer, v8::internal::compiler::turboshaft::LateLoadEliminationReducer, v8::internal::compiler::turboshaft::MachineOptimizationReducer, v8::internal::compiler::turboshaft::BranchEliminationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >::Bind(v8::internal::compiler::turboshaft::Block*)
+           204  [.] v8::internal::(anonymous namespace)::AddDescriptorsByTemplate(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Handle<v8::internal::DescriptorArray>, v8::internal::Handle<v8::internal::NumberDictionary>, v8::internal::Handle<v8::internal::JSObject>, v8::internal::Arguments<(v8::internal::ArgumentsType)0>&)
+           203  [.] v8::internal::compiler::CodeGenerator::TranslateStateValueDescriptor(v8::internal::compiler::StateValueDescriptor*, v8::internal::compiler::StateValueList*, v8::internal::compiler::InstructionOperandIterator*)
+           203  [.] v8::internal::Scope::AllocateVariablesRecursively()
+           203  [.] bool v8::internal::compiler::turboshaft::GraphVisitor<v8::internal::compiler::turboshaft::ReducerStack<v8::internal::compiler::turboshaft::Assembler<v8::internal::compiler::turboshaft::reducer_list<v8::internal::compiler::turboshaft::TurboshaftAssemblerOpInterface, v8::internal::compiler::turboshaft::GraphVisitor, v8::internal::compiler::turboshaft::DeadCodeEliminationReducer, v8::internal::compiler::turboshaft::StackCheckLoweringReducer, v8::internal::compiler::turboshaft::WasmJSLoweringReducer, v8::internal::compiler::turboshaft::LoadStoreSimplificationReducer, v8::internal::compiler::turboshaft::DuplicationOptimizationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >, true, v8::internal::compiler::turboshaft::DeadCodeEliminationReducer, v8::internal::compiler::turboshaft::StackCheckLoweringReducer, v8::internal::compiler::turboshaft::WasmJSLoweringReducer, v8::internal::compiler::turboshaft::LoadStoreSimplificationReducer, v8::internal::compiler::turboshaft::DuplicationOptimizationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >::VisitOpAndUpdateMapping<false>(v8::internal::compiler::turboshaft::OpIndex, v8::internal::compiler::turboshaft::Block const*)
+           201  [.] v8::internal::Map::Normalize(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::ElementsKind, v8::internal::PropertyNormalizationMode, bool, char const*)
+           195  [.] Builtins_RegExpReplace
+           194  [.] v8::internal::compiler::ConstraintBuilder::MeetRegisterConstraints()
+           193  [.] v8::internal::compiler::BytecodeGraphBuilder::MakeNode(v8::internal::compiler::Operator const*, int, v8::internal::compiler::Node* const*, bool)
+           193  [.] Builtins_LoadICBaseline
+           193  [.] Builtins_ArrayPrototypeJoin
+           192  [.] Builtins_ArrayPrototypePush
+           191  [.] void v8::internal::compiler::turboshaft::GraphVisitor<v8::internal::compiler::turboshaft::ReducerStack<v8::internal::compiler::turboshaft::Assembler<v8::internal::compiler::turboshaft::reducer_list<v8::internal::compiler::turboshaft::TurboshaftAssemblerOpInterface, v8::internal::compiler::turboshaft::GraphVisitor, v8::internal::compiler::turboshaft::DeadCodeEliminationReducer, v8::internal::compiler::turboshaft::StackCheckLoweringReducer, v8::internal::compiler::turboshaft::WasmJSLoweringReducer, v8::internal::compiler::turboshaft::LoadStoreSimplificationReducer, v8::internal::compiler::turboshaft::DuplicationOptimizationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >, true, v8::internal::compiler::turboshaft::DeadCodeEliminationReducer, v8::internal::compiler::turboshaft::StackCheckLoweringReducer, v8::internal::compiler::turboshaft::WasmJSLoweringReducer, v8::internal::compiler::turboshaft::LoadStoreSimplificationReducer, v8::internal::compiler::turboshaft::DuplicationOptimizationReducer, v8::internal::compiler::turboshaft::ValueNumberingReducer, v8::internal::compiler::turboshaft::TSReducerBase> >::VisitAllBlocks<false>()
+           190  [.] Builtins_WeakMapLookupHashIndex
+           189  [k] __send_ipi_mask
+           189  [.] v8::internal::MarkCompactCollector::ClearWeakReferences()
+           188  [.] v8::internal::TranslatedState::Init(v8::internal::Isolate*, unsigned long, unsigned long, v8::internal::DeoptimizationFrameTranslation::Iterator*, v8::internal::Tagged<v8::internal::DeoptimizationLiteralArray>, v8::internal::RegisterValues*, _IO_FILE*, int, int)
+           185  [.] v8::internal::compiler::Graph::NewNode(v8::internal::compiler::Operator const*, int, v8::internal::compiler::Node* const*, bool)
+           183  [.] v8::internal::compiler::Scheduler::PrepareUses()
+           182  [.] v8::internal::compiler::ScheduleLateNodeVisitor::GetCommonDominatorOfUses(v8::internal::compiler::Node*)
+           181  [.] v8::internal::compiler::MoveOptimizer::CompressBlock(v8::internal::compiler::InstructionBlock*)
+           178  [.] v8::internal::compiler::RedundancyElimination::Reduce(v8::internal::compiler::Node*)
+           178  [.] v8::internal::baseline::BaselineCompiler::VisitSingleBytecode()
+           176  [.] void v8::internal::compiler::RepresentationSelector::VisitNode<(v8::internal::compiler::Phase)2>(v8::internal::compiler::Node*, v8::internal::compiler::Truncation, v8::internal::compiler::SimplifiedLowering*)
+           176  [.] Builtins_KeyedHasIC_Megamorphic
+           175  [k] __pte_offset_map_lock
+           171  [.] Builtins_GetNamedPropertyHandler
+           169  [.] v8::internal::FreeListManyCachedFastPathBase::Allocate(unsigned long, unsigned long*, v8::internal::AllocationOrigin)
+           166  [.] v8::internal::(anonymous namespace)::JSObjectWalkVisitor<v8::internal::AllocationSiteUsageContext>::StructureWalk(v8::internal::Handle<v8::internal::JSObject>)
+           166  [.] Builtins_PromiseFulfillReactionJob

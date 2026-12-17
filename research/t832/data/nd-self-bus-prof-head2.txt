@@ -1,0 +1,60 @@
+native-dom test-time ms 81226 of 464380
+   3261   4.0% readLayoutBox index.script.js:12933
+   1436   1.8% _setInlineStyleProperty index.script.js:42362
+   1207   1.5% readLayoutBox index.script.js:12933  [StyloStyleSheet]
+   1153   1.4% styloComputedStyleFor index.script.js:12032
+   1142   1.4% dispatchAlongPath index.script.js:5739
+    896   1.1% readLayoutBox index.script.js:12933  [StyloDeclarations]
+    802   1.0% layoutGenerationOf index.script.js:12862
+    794   1.0% readWarmModules vitest-internals-2e606721.js%3Fv=7cef08b7:194
+    762   0.9% #setAttribute index.script.js:42240
+    751   0.9% computedStyleFor index.script.js:12195
+    688   0.8% styloBindingFor index.script.js:11767
+    652   0.8% Event index.script.js:4930
+    640   0.8% get cssText index.script.js:2593
+    633   0.8% #createHTMLElement index.script.js:39546
+    621   0.8% layoutBindingFor index.script.js:12837
+    602   0.7% dispatchFromTarget index.script.js:5723
+    599   0.7% _wrap index.script.js:41500
+    564   0.7% documentSheetCaps index.script.js:12050
+    562   0.7% usedStyleValue index.script.js:13064
+    544   0.7% _propertyValue index.script.js:11737
+    534   0.7% get index.script.js:2493
+    523   0.6% get environment-12bcf817.js:99  [Module]
+    495   0.6% setAttribute index.script.js:42219
+    491   0.6% getAttribute index.script.js:42331
+    489   0.6% _syncSelectorTargetForStyle index.script.js:40107
+    467   0.6% styloComputedStyleFor index.script.js:12032  [StyloStyleSheet]
+    460   0.6% get parentNode index.script.js:33346
+    457   0.6% _bumpMutationVersion index.script.js:41125
+    436   0.5% sheetlessComputedValue index.script.js:12128
+    429   0.5% get environment-12bcf817.js:1619
+    407   0.5% flushPendingElementInit index.script.js:15953
+    397   0.5% _setInlineStyleProperty index.script.js:42362  [StyloStyleSheet]
+    386   0.5% layoutBoxOf index.script.js:12887
+    380   0.5% _invoke index.script.js:5633
+    370   0.5% get isConnected index.script.js:33394
+    366   0.5% layoutGenerationOf index.script.js:12862  [StyloStyleSheet]
+    356   0.4% _matchesSelectorNoSync index.script.js:41428
+    349   0.4% abort index.script.js:32633  [DOMException]
+    345   0.4% _propertyValue index.script.js:2707
+    336   0.4% styloComputedStyleFor index.script.js:12032  [StyloDeclarations]
+    335   0.4% removeEventListener index.script.js:5603
+    328   0.4% CSSStyleDeclaration index.script.js:2562
+    314   0.4% layoutHitTest index.script.js:13541
+    314   0.4% #removeChild index.script.js:33824
+    308   0.4% styleDocumentNow index.script.js:12454
+    308   0.4% sheetlessLocalValue index.script.js:12115
+    303   0.4% addEventListener index.script.js:5551
+    300   0.4% loadRuntime code-cache-loader.js:0  [Script]
+    299   0.4% _noteInsertedNodes index.script.js:40882
+    298   0.4% get tagName index.script.js:41715
+    293   0.4% #setProperty index.script.js:2748
+    285   0.4% isCancellationListener index.script.js:32504  [getCallSites]
+    284   0.3% _eventPath index.script.js:34286
+    274   0.3% Node index.script.js:33202
+    273   0.3% #insertBefore index.script.js:33724
+    273   0.3% typeTableGet index.script.js:2434
+    271   0.3% _syncDirtyStyleToElement index.script.js:2790
+    267   0.3% dispatchEvent index.script.js:5622
+    265   0.3% NodeCollection index.script.js:1616

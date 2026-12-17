@@ -1,0 +1,60 @@
+native-dom test-time ms 41279 of 716257
+   2393   5.8% get environment-12bcf817.js:99  [Module]
+    969   2.3% #setAttribute index.script.js:42240
+    931   2.3% styloComputedStyleFor index.script.js:12032
+    618   1.5% loadRuntime code-cache-loader.js:0  [runInContext]
+    523   1.3% runAnimationTick index.script.js:12597
+    519   1.3% dispatchAlongPath index.script.js:5739
+    452   1.1% #appendChild index.script.js:33500
+    399   1.0% #createHTMLElement index.script.js:39546
+    383   0.9% Event index.script.js:4930
+    358   0.9% dispatchFromTarget index.script.js:5723
+    355   0.9% addEventListener index.script.js:5551
+    342   0.8% get environment-12bcf817.js:99  [SourceTextModule]
+    341   0.8% get environment-12bcf817.js:99
+    330   0.8% setAttribute index.script.js:42219
+    306   0.7% getAttribute index.script.js:42331
+    293   0.7% loadRuntime code-cache-loader.js:0  [Script]
+    293   0.7% _setInlineStyleProperty index.script.js:42362
+    289   0.7% styleDocumentNow index.script.js:12454
+    278   0.7% styloComputedStyleFor index.script.js:12032  [StyloStyleSheet]
+    259   0.6% computedStyleFor index.script.js:12195
+    228   0.6% Node index.script.js:33202
+    225   0.5% isCancellationListener index.script.js:32504  [getCallSites]
+    222   0.5% Element index.script.js:41630
+    220   0.5% _createElementNSUnchecked index.script.js:39588
+    216   0.5% get environment-12bcf817.js:1619
+    213   0.5% appendPendingElementInit index.script.js:15908
+    212   0.5% _bumpMutationVersion index.script.js:41125
+    210   0.5% get environment-12bcf817.js:99  [ModuleWrap]
+    205   0.5% _propertyValue index.script.js:11737
+    204   0.5% _appendChild index.script.js:33489
+    200   0.5% ensurePreInsertionValidity index.script.js:16246
+    196   0.5% documentSheetCaps index.script.js:12050
+    191   0.5% setTimeout index.script.js:45901
+    183   0.4% _invoke index.script.js:5633
+    177   0.4% styloBindingFor index.script.js:11767
+    170   0.4% _matchesSelectorNoSync index.script.js:41428
+    165   0.4% get environment-12bcf817.js:99  [instantiate]
+    165   0.4% Event index.script.js:4909
+    165   0.4% NodeCollection index.script.js:1616
+    163   0.4% #finishInsertion index.script.js:34425
+    161   0.4% typeTableGet index.script.js:2434
+    158   0.4% _propertyValue index.script.js:2707
+    154   0.4% _wrap index.script.js:41500
+    152   0.4% createElement index.script.js:39524
+    152   0.4% get environment-12bcf817.js:99  [registerModule]
+    147   0.4% (anon) index.script.js:0
+    143   0.3% #noteInsertedNode index.script.js:34500
+    142   0.3% _installWindowNamedProperty index.script.js:41004
+    138   0.3% #runTimerHandler index.script.js:46642
+    136   0.3% runAnimationTick index.script.js:12597  [StyloStyleSheet]
+    133   0.3% _noteInsertedNodes index.script.js:40882
+    133   0.3% restoreGlobals environment-12bcf817.js:1373
+    132   0.3% #isHTMLElementNamed index.script.js:39050
+    131   0.3% #itemAt index.script.js:1711
+    130   0.3% CSSStyleDeclaration index.script.js:2562
+    129   0.3% registration realm-gc-6adaa878.js:199  [getCallSites]
+    128   0.3% timerId index.script.js:4760  [(native)]
+    128   0.3% dispatchEvent index.script.js:5622
+    127   0.3% createBuiltinHTMLElementWrapper index.script.js:36976

@@ -1,0 +1,60 @@
+native-dom test-time ms 41965 of 731306
+   2138   5.1% get environment-12bcf817.js:99  [Module]
+    793   1.9% #setAttribute index.script.js:42240
+    651   1.6% styloComputedStyleFor index.script.js:12032  [StyloStyleSheet]
+    629   1.5% releasePool realm-gc-6adaa878.js:963  [StyloStyleSheet]
+    620   1.5% styloComputedStyleFor index.script.js:12032
+    605   1.4% (anon) index.script.js:11834  [StyloStyleSheet]
+    551   1.3% styleDocumentNow index.script.js:12454  [StyloStyleSheet]
+    500   1.2% dispatchAlongPath index.script.js:5739
+    440   1.0% addEventListener index.script.js:5551
+    419   1.0% #appendChild index.script.js:33500
+    400   1.0% Event index.script.js:4930
+    378   0.9% setAttribute index.script.js:42219
+    365   0.9% runAnimationTick index.script.js:12597
+    349   0.8% dispatchFromTarget index.script.js:5723
+    346   0.8% get environment-12bcf817.js:99  [SourceTextModule]
+    313   0.7% #createHTMLElement index.script.js:39546
+    299   0.7% loadRuntime code-cache-loader.js:0  [Script]
+    299   0.7% get environment-12bcf817.js:99
+    274   0.7% runAnimationTick index.script.js:12597  [StyloStyleSheet]
+    258   0.6% _setInlineStyleProperty index.script.js:42362
+    245   0.6% computedStyleFor index.script.js:12195
+    243   0.6% getAttribute index.script.js:42331
+    236   0.6% get environment-12bcf817.js:1619
+    230   0.5% get environment-12bcf817.js:99  [ModuleWrap]
+    220   0.5% isCancellationListener index.script.js:32504  [getCallSites]
+    216   0.5% _bumpMutationVersion index.script.js:41125
+    216   0.5% documentSheetCaps index.script.js:12050
+    214   0.5% _propertyValue index.script.js:11737
+    213   0.5% setTimeout index.script.js:45901
+    209   0.5% Element index.script.js:41630
+    209   0.5% styleDocumentNow index.script.js:12454
+    197   0.5% Node index.script.js:33202
+    196   0.5% Event index.script.js:4909
+    195   0.5% _appendChild index.script.js:33489
+    187   0.4% styloBindingFor index.script.js:11767
+    184   0.4% #setAttribute index.script.js:42240  [StyloStyleSheet]
+    180   0.4% #createHTMLElement index.script.js:39546  [StyloStyleSheet]
+    177   0.4% _createElementNSUnchecked index.script.js:39588
+    174   0.4% dispatchEvent index.script.js:5622
+    173   0.4% appendPendingElementInit index.script.js:15908
+    172   0.4% #itemAt index.script.js:1711
+    167   0.4% _invoke index.script.js:5633
+    164   0.4% NodeCollection index.script.js:1616
+    162   0.4% ensurePreInsertionValidity index.script.js:16246
+    159   0.4% get environment-12bcf817.js:99  [registerModule]
+    156   0.4% _noteInsertedNodes index.script.js:40882
+    152   0.4% (anon) index.js:0  [parseHtmlDocumentNative]
+    149   0.4% _propertyValue index.script.js:2707
+    149   0.4% registration realm-gc-6adaa878.js:199  [getCallSites]
+    148   0.4% _wrap index.script.js:41500
+    146   0.3% typeTableGet index.script.js:2434
+    145   0.3% _eventPath index.script.js:34286
+    144   0.3% #finishInsertion index.script.js:34425
+    143   0.3% _setInlineStyleProperty index.script.js:42362  [StyloStyleSheet]
+    143   0.3% #setProperty index.script.js:2748
+    138   0.3% _matchesSelectorNoSync index.script.js:41428
+    137   0.3% timerId index.script.js:4760  [(native)]
+    135   0.3% set index.script.js:6411
+    133   0.3% #isHTMLElementNamed index.script.js:39050
