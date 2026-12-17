@@ -14,10 +14,11 @@
   "wip_branch": "wip/perf-2-t844",
   "approval": "the user said \"yes 1\" (2026-12-17) to \"Should I queue the ~2-hour re-measurement of P3 on top of #12135?\"; fork-only, the no-Vitest-PR rule stands.",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "notes": [
     "2026-12-17 r20: queued from t835's result (b521648).",
     "2026-12-17 r20: dispatched session_018ogydbf5ub149ddM7Eodvw (claude-opus-5-5, effort high).",
-    "Result results/t844-a1.json (5f3e5ce). GO for P3 on isolated forks only, NO-GO for threads (Element Web 3.1 GB startup peak in 4/5 head runs, cause not found). Base v5.1.2 + #12135 (Dunqing/vitest 6d1cc97). VueUse forks final P3: native-dom 0.974/0.977, happy-dom 0.907/0.914; #12135 takes two thirds or more of P3's native-dom gain. Upstream-ready branch Dunqing/vitest wip/perf-2-t844-p3 836933b (12 e2e tests); nothing posted (Vitest PR rule standing). Research native-dom wip/perf-2-t844 10d603a."
+    "Result results/t844-a1.json (5f3e5ce). GO for P3 on isolated forks only, NO-GO for threads (Element Web 3.1 GB startup peak in 4/5 head runs, cause not found). Base v5.1.2 + #12135 (Dunqing/vitest 6d1cc97). VueUse forks final P3: native-dom 0.974/0.977, happy-dom 0.907/0.914; #12135 takes two thirds or more of P3's native-dom gain. Upstream-ready branch Dunqing/vitest wip/perf-2-t844-p3 836933b (12 e2e tests); nothing posted (Vitest PR rule standing). Research native-dom wip/perf-2-t844 10d603a.",
+    "Session archived 2026-12-17 ~17:43 UTC; nothing unpushed. Cleanup later: native-dom wip/perf-2-t844; Dunqing/vitest wip/perf-2-t844-head; keep Dunqing/vitest wip/perf-2-t844-p3 while the upstream proposal is undecided."
   ]
 }
