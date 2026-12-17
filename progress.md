@@ -1503,3 +1503,4 @@
 - 2026-12-17 r20: t835 done (Vitest fork study; P3 the only candidate). Queued t844 (P3 re-measure on #12135), user "yes 1".
 - 2026-12-17 ~14:50 UTC: t843 done (b9b0ec6, ckeditor 0.938x; browser-mode machinery <1%, runner 2.3%); t845 dispatched (session_018ogydaHPR74Bx2wAWpRh2Z).
 - 2026-12-17 ~15:02 UTC: t846 dispatched (session_018ogydazYAujCyrGr9JYF9t), Node 26 vs 22 measurement.
+- 2026-12-17 ~15:11 UTC: t847 dispatched (session_018ogydZ7wMZBNZbmn2JzTpY), DOM call overhead on ckeditor hot paths.
