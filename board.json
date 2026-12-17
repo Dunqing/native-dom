@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 9,
   "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "trig_01NoPn2DniFZ9S4QUCULaTHj",
+  "pending_check": "set by coordinator",
   "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -16,6 +16,7 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
+    "t834",
     "t833",
     "t832",
     "t831",
@@ -580,7 +581,8 @@
   "scheduling_notes": [
     "Ready review tasks start before new work in queue_order, because reviews today kept catching bugs that fixes had introduced (coordinator rule, 2026-12-16 r19).",
     "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16).",
-    "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha)."
+    "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha).",
+    "Cloud sessions can't create tags (403 on gh api git/refs and on git push of tags): the user creates release tags; bumpp needs --release <version>."
   ],
   "pending_check_note": "r20 pass 03:00: pending check trig_01NoPn2DniFZ9S4QUCULaTHj due 2026-12-17T04:00:00Z (t832 running).",
   "pending_check_due": "2026-12-17T04:00:00Z",
