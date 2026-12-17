@@ -1505,3 +1505,4 @@
 - 2026-12-17 ~15:02 UTC: t846 dispatched (session_018ogydazYAujCyrGr9JYF9t), Node 26 vs 22 measurement.
 - 2026-12-17 ~15:11 UTC: t847 dispatched (session_018ogydZ7wMZBNZbmn2JzTpY), DOM call overhead on ckeditor hot paths.
 - 2026-12-17 ~16:40 UTC: t846 done (V8 version is not the gap; no Node recommendation). t847 done (266deb5, f037c61; call count not the cost; timing within noise).
+- 2026-12-17 ~17:10 UTC: t845 done (69f9b2f, CI green). t844 done (P3 GO forks only; awaiting the user's call on upstreaming, rule against Vitest PRs still standing).
