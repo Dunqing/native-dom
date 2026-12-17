@@ -12,5 +12,7 @@
     "Worker stdout/stderr written after teardown doesn't show; log to a file with fs.appendFileSync when tracing worker teardown.",
     "nuxt-ui's raw 'vitest run --config vitest.native-dom.config.ts' runs the 1148 known-failing snapshot tests the harness skips; use the harness for round loops."
   ],
-  "wip_branch": "wip/perf-2-t831 (= 04343e1, landed)"
+  "wip_branch": "wip/perf-2-t831 (= 04343e1, landed)",
+  "followup_sha": "4b1daa758dd4",
+  "followup": "CI's Measurement screen failed on 04343e1 (run 49939975533): env-setup/firstRustCalls +10.4%, rustCallsPerFile +24.6%, jsBytesPerFile +2.2%. Cause: the env-setup probe's loop never yielded, so host tasks a file queued ran after its measurement; 04343e1's teardown setImmediate pulled them in. No new work: a local probe variant with one host turn per cycle gave identical counters on 9b3d66f and 04343e1 (53 first-file Rust calls, 25.3 per file, ~614 KB JS per file). 4b1daa7 makes env-setup yield one turn per cycle; the full screen (--runs=3 --fail-on-changed --threshold=2) then passes locally, 9b3d66f vs 04343e1. Scoped gate green (check, typecheck, bench tests 88/88). Separately, WPT on 04343e1 (run 49939975524) lost 5 subtests in location-pathname-setter-question-mark.html and location-protocol-setter-sameish.html; the WPT runner doesn't load the Vitest environment, so they come with 9b3d66f's runner change (its own WPT run was cancelled), not t831."
 }
