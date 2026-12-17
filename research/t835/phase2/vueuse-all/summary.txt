@@ -1,0 +1,12 @@
+round=1 side=base-native-dom exit=0 passed=925/932 wall=20.80s peakPss=522MB treeCpu=60.03s
+round=1 side=all-native-dom exit=0 passed=925/932 wall=18.59s peakPss=522MB treeCpu=54.731s
+round=1 side=base-happy-dom exit=0 passed=900/932 wall=26.52s peakPss=578MB treeCpu=84.34s
+round=1 side=all-happy-dom exit=0 passed=900/932 wall=20.67s peakPss=555MB treeCpu=65.766s
+round=2 side=all-native-dom exit=0 passed=925/932 wall=18.70s peakPss=532MB treeCpu=54.324s
+round=2 side=base-happy-dom exit=0 passed=900/932 wall=27.84s peakPss=535MB treeCpu=88.82s
+round=2 side=all-happy-dom exit=0 passed=900/932 wall=20.92s peakPss=608MB treeCpu=66.757s
+round=2 side=base-native-dom exit=0 passed=925/932 wall=20.48s peakPss=521MB treeCpu=59.525s
+round=3 side=base-happy-dom exit=0 passed=900/932 wall=27.16s peakPss=592MB treeCpu=86.156s
+round=3 side=all-happy-dom exit=0 passed=900/932 wall=22.69s peakPss=561MB treeCpu=72.719s
+round=3 side=base-native-dom exit=0 passed=925/932 wall=20.91s peakPss=551MB treeCpu=61.147s
+round=3 side=all-native-dom exit=0 passed=925/932 wall=17.06s peakPss=529MB treeCpu=49.426s

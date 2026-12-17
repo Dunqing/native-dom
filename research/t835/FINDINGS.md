@@ -46,3 +46,48 @@ Isolated default pools: loading plus worker start is 64% of busy worker CPU on E
 - The runner asks for each already-evaluated module again on every import: `fetchModule(url, { cached: true })` calls per file: Element Web realm 2,412 (3.6 per inlined module), base-ui-solid threads 826, VueUse 223. Each answers `{ cache: true }` after Vitest's id, mock and builtin checks.
 
 Counts: `phase1/counts.txt` (Vitest trace; thread traces are partial, as pools terminate threads before the trace's last write, so per-file figures there use whole-run totals).
+
+## Phase 2: prototypes
+
+All in Dunqing/vitest on top of the instrumented v5.1.2 base (instrumentation off in timed runs):
+
+- **P1, Node compile cache for isolated workers** (`wip/perf-2-t835-p1-compile-cache`, `ca8b478c`): backports upstream #12135 (`fbab752f`, in Vitest 5.2 betas, not in 5.1.x): the pool sets `NODE_COMPILE_CACHE` to a per-run directory for isolated forks once a project has at least 10 files per worker. Extended to isolated threads, as a worker thread's `env` option turns Node's compile cache on for that thread (checked on Node 22.23.5).
+- **P2, skip the cached fetch** (`wip/perf-2-t835-p2-skip-cached-fetch`, `68eaf8d3`): Vite's runner calls `fetchModule(url, { cached: true })` for every import of an already-evaluated module, and Vitest answers `{ cache: true }` after its id, mock and builtin checks. P2 returns the node directly when the module has `meta`, isn't a mock, the runner is open, the URL has no `_vitest_original` query, no mock registration is pending and no mock is registered for the URL. Applies to every pool.
+- **P3, per-run resolution cache for Node-loaded modules** (`wip/perf-2-t835-p3-resolve-cache`, `3832efb0`): a `module.registerHooks` resolve hook, preloaded through the workers' `execArgv`, caches `(parentURL, specifier, conditions, import type) -> (url, format)` in one JSON file under the project's tmpDir (removed when the run closes), shared by the run's isolated forks and threads. Only `file:` results with a known format are kept (a native addon's `require()` resolves with no format; caching it made Node parse the addon as JavaScript in a first build).
+- **all** (`wip/perf-2-t835-all`, `4f429b5f`): P1 + P2 + P3.
+
+Rounds: `scripts/rounds.sh`, one harness run per side and round, sides rotated each round, `aa` is the base build again (A/A). Wall time from the harness, tree CPU from `times` over the harness (Vitest's main process and its workers), peak PSS from the harness's sampler. Pass counts equal base on every side and round (`phase2/*/summary.txt`).
+
+### Short suites (median ratio to base of the same round; per-round ratios in `phase2/phase2-short.md`)
+
+| suite, pool | A/A wall (range) | P1 wall / CPU | P2 wall / CPU | P3 wall / CPU | base wall s |
+| --- | --- | --- | --- | --- | ---: |
+| VueUse, forks, native-dom (3 rounds) | 0.990 (0.892-0.996) | **0.891** / 0.889 | 0.959 / 0.956 | **0.883** / 0.882 | 21.6 |
+| VueUse, forks, happy-dom (3) | 0.999 (0.965-1.031) | **0.932** / 0.943 | 0.986 / 0.983 | **0.936** / 0.952 | 26.5 |
+| Preact, threads (5) | 1.011 (0.894-1.169) | 0.989 / 1.011 | 0.989 / 0.989 | 1.066 / 1.072 | 8.9 |
+| base-ui-solid, threads (2) | 1.002 (0.977-1.026) | 0.959 / 0.957 | 0.971 / 0.965 | 0.956 / 0.948 | 170.4 |
+| VueUse, realm (3) | 0.959 (0.898-1.027) | – | 0.997 / 0.981 | – | 9.4 |
+| Preact, realm (5) | 0.952 (0.875-0.978) | – | 0.958 / 0.931 | – | 4.5 |
+
+Peak PSS: no side moved outside the A/A spread (VueUse 526-569 MB, base-ui-solid 1434-1481 MB, Preact threads 306-338 MB).
+
+### Element Web (threads, 2 rounds) and the combined build
+
+| suite | A/A wall | P3 wall / CPU | all wall (per round) / CPU | base wall s | peak PSS MB base / aa / P3 / all |
+| --- | --- | --- | --- | ---: | --- |
+| Element Web, native-dom | 0.985 (0.943, 1.026) | 0.967 (0.937, 0.996) / 0.958 | 0.923 (0.905, 0.941) / 0.915 | 485.0 | 1666 / 1721 / 2456* / 1842 |
+| Element Web, happy-dom | – | – | **0.866** (0.899, 0.832) / 0.862 | 531.0 | 1796 / – / – / 1880 |
+| VueUse forks, native-dom (3) | see above | – | 0.894 (0.894, 0.913, 0.816) / 0.912 | 20.8 | 522 / – / – / 529 |
+| VueUse forks, happy-dom (3) | see above | – | **0.779** (0.779, 0.751, 0.835) / 0.780 | 27.2 | 578 / – / – / 561 |
+
+\* P3's two runs peaked at 1,768 and 3,143 MB; one outlier, not reproduced.
+
+happy-dom/native-dom wall ratio, base -> all: Element Web 1.095 -> 1.024, VueUse 1.306 -> 1.125. The caches help happy-dom more because it loads its own modules through Node in every worker (455 per VueUse worker), which P1 and P3 cut; native-dom loads one code-cached bundle.
+
+## Conclusions
+
+- P1 is upstream #12135 for forks (Vitest 5.2 betas); its VueUse gain (0.891) measures that change, not a new one. The threads extension is new but unproven (Preact 0.989 within noise, base-ui-solid 0.959 over 2 rounds).
+- P3 is the strongest new change on forks (VueUse 0.883 native-dom, 0.936 happy-dom), within noise on threads suites (Element Web 0.967, base-ui-solid 0.956, Preact 1.066). Not yet measured on top of #12135, which cuts the same per-worker loader work.
+- P2 is within noise everywhere, realm included. Not worth its change to when mock checks run.
+- Nothing here reduces realm cost: realm loading is evaluation, per-context glue and GC. t832 (wip/perf-2-t832-research ecf0bcd) measured per-realm module creation on Element Web: about 1,290 node_modules ES modules per file at 28 µs, lodash-es 641 of them; fewer modules (optimizer include) gave 0.896.
+- Caveats: VueUse round 1 overlapped a nice'd 1.5-minute build of the `all` side; Element Web has 2 rounds per side; thread traces are partial.

@@ -4,7 +4,7 @@
 # and round. Records wall/pass/peak from the harness report and the process tree's
 # CPU (user+sys of all reaped descendants: Vitest main process and workers).
 set -uo pipefail
-out=$1; suite=$2; ver=$3; rounds=$4; shift 4; sides=("$@")
+out=$(realpath -m $1); suite=$2; ver=$3; rounds=$4; shift 4; sides=("$@")
 mkdir -p "$out"; echo '{}' > /home/user/t835/switch.json
 dir=/tmp/native-dom-realworld/$suite
 n=${#sides[@]}
