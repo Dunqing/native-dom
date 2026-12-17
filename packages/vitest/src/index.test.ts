@@ -96,9 +96,18 @@ describe("native-dom Vitest environment", () => {
       expect([signal.aborted, signal.reason]).toEqual([true, "why"]);
       expect(typeof fetch).toBe("function");
       expect(loaded()).toEqual([]);
-      // The first fetch loads undici, after setup replaced Event.
-      expect(await (await fetch("data:,ok")).text()).toBe("ok");
+      // A file that reads Event and EventTarget about as often as one undici load costs
+      // (CKEditor's instanceof checks) loads undici, after setup replaced Event, and later
+      // reads skip the caller check.
+      for (let i = 0; i < 16_384 && loaded().length === 0; i++) {
+        expect(i % 2 ? Event : EventTarget).toBe(
+          (document as unknown as { _associatedWindow: Record<string, unknown> })._associatedWindow[
+            i % 2 ? "Event" : "EventTarget"
+          ]
+        );
+      }
       expect(loaded()).not.toEqual([]);
+      expect(await (await fetch("data:,ok")).text()).toBe("ok");
       // Node dispatches undici's MessageEvent with its own EventTarget, so that event must
       // extend Node's Event.
       const sender = new BroadcastChannel("native-dom-lazy-globals");

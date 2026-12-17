@@ -1483,6 +1483,37 @@ function calledFromUndici(accessor: () => unknown): boolean {
   }
 }
 
+// Guarded reads a worker pays for before it loads undici itself. A read costs about 1.8 us
+// (calledFromUndici) and loading undici about 21-29 ms (Node 22.23.5), so after about as many
+// reads as one load costs, loading it caps the overhead at twice the cheaper choice. A file that
+// reads these globals less keeps undici unloaded, as before. Trilium's ckeditor5 browser-mode
+// specs read them about 200,000 times per file (instanceof checks in es-toolkit's cloneDeepWith
+// and CKEditor's listenTo), which cost 2.7 s of 53.9 s worker CPU on 8 files (t843, f97a5d5).
+const undiciPreloadReads = 16_384;
+let guardedReads = 0;
+let preloadingUndici = false;
+let undiciPreloadFailed = false;
+
+// Loads undici through node:http's lazy WebSocket export, which requires it without touching
+// any global. While it loads, the guarded accessors give undici Node's classes without looking
+// at the caller: every read in that time comes from undici's own evaluation.
+function preloadUndici(): void {
+  if (undiciPreloadFailed) {
+    return;
+  }
+  preloadingUndici = true;
+  try {
+    void (hostProcess.getBuiltinModule("node:http") as { WebSocket?: unknown }).WebSocket;
+  } catch {
+    // A Node without the lazy export: keep checking the caller.
+  } finally {
+    preloadingUndici = false;
+  }
+  // Still unloaded: the export is missing, or undici is part way through its own load (this
+  // read came from inside it, and require handed back its partial exports).
+  undiciPreloadFailed = !isUndiciLoaded();
+}
+
 function undiciGuardedAccessor(
   win: Record<string, unknown>,
   key: string,
@@ -1494,8 +1525,16 @@ function undiciGuardedAccessor(
     if (overridden) {
       return override;
     }
-    if (!isUndiciLoaded() && calledFromUndici(get)) {
-      return host;
+    if (!isUndiciLoaded()) {
+      if (preloadingUndici) {
+        return host;
+      }
+      if (++guardedReads === undiciPreloadReads) {
+        preloadUndici();
+      }
+      if (!isUndiciLoaded() && calledFromUndici(get)) {
+        return host;
+      }
     }
     return win[key];
   };
