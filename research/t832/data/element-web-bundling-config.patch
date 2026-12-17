@@ -1,0 +1,23 @@
+diff --git a/benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts b/benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts
+index 4e31a2f..026f761 100644
+--- a/benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts
++++ b/benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts
+@@ -48,7 +48,17 @@ const project = (name: string, include: string[], environment: string) => ({
+ // gets browser stubs for path and fs and warns on every file. Only on vm pools, so the
+ // other pools load them as upstream does.
+ const vmPool = process.env.ND_COMPARE_POOL === "realm" || process.argv.some((arg) => /^--pool=vm/.test(arg));
+-const bundled = { enabled: true, include: ["html-react-parser", "sanitize-html"] };
++// t832 experiment (local only): ND_BUNDLE_DEPS=lodash pre-bundles lodash-es (imported as "lodash") too; =all also the
++// compound packages and matrix-js-sdk, which make up most of the modules each realm loads.
++const extraBundled =
++  process.env.ND_BUNDLE_DEPS === "all"
++    ? ["lodash", "@vector-im/compound-design-tokens/assets/web/icons", "@vector-im/compound-web", "matrix-js-sdk"]
++    : process.env.ND_BUNDLE_DEPS === "lodash"
++      ? ["lodash"]
++      : process.env.ND_BUNDLE_DEPS === "safe"
++        ? ["lodash", "@vector-im/compound-design-tokens/assets/web/icons"]
++        : [];
++const bundled = { enabled: true, include: ["html-react-parser", "sanitize-html", ...extraBundled] };
+ const optimizer = { client: { ...bundled, exclude: ["postcss"] }, ssr: bundled };
+ 
+ export default {

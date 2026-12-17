@@ -1,0 +1,27 @@
+Modules per realm by package, Element Web, current config (ew-mw-2):
+  641 /realm  11771 ms lodash-es
+  236 /realm   3624 ms @vector-im/compound-design-tokens
+  122 /realm   2410 ms @vector-im/compound-web
+  111 /realm   3028 ms matrix-js-sdk
+   26 /realm   1682 ms vitest
+   15 /realm    323 ms @testing-library/user-event
+   10 /realm    256 ms fetch-mock
+    9 /realm    251 ms dom-accessibility-api
+    8 /realm    154 ms entities
+    7 /realm    258 ms commonmark
+    6 /realm    127 ms domutils
+    4 /realm     53 ms @radix-ui/primitive
+
+Variant C (lodash + compound-design-tokens icons barrel pre-bundled):
+contexts 697
+hit       per realm 438 ms 13346
+miss      per realm 12 ms 1552
+ndhelper  per realm 61 ms 2217
+    122 /realm   2053 ms @vector-im/compound-web
+    111 /realm   2697 ms matrix-js-sdk
+     26 /realm   1495 ms vitest
+     25 /realm    458 ms @vector-im/compound-design-tokens
+     15 /realm    316 ms @testing-library/user-event
+     11 /realm    130 ms lodash-es
+
+Variant B (also compound-web, matrix-js-sdk): 258 modules per realm, 10.3 s creation, 2 failures (SpaceRoomView add-button menu, AppTile snapshot); matrix-js-sdk wasn't bundled (still 111 per realm).
