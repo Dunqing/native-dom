@@ -51,7 +51,7 @@ Each area has one status:
 
 ### Fetch and network
 
-`fetch()`, `Request`, `Response`, `Headers`, `WebSocket` and `BroadcastChannel` are Node's (undici), with page-relative URLs resolved against the document. `FormData`, `Blob`, `File` and `XMLHttpRequest` are native-dom's own. Neither `fetch()` nor `XMLHttpRequest` applies CORS. Two [known gaps](#known-gaps) sit where the two meet: a `FormData` body on Node 24, and relative `Request` URLs on non-http(s) pages.
+`fetch()`, `Request`, `Response`, `Headers`, `WebSocket` and `BroadcastChannel` are Node's (undici), with page-relative URLs resolved against the document. `FormData`, `Blob`, `File` and `XMLHttpRequest` are native-dom's own. Neither `fetch()` nor `XMLHttpRequest` applies CORS. Two [known gaps](#known-gaps) sit where the two meet: a `FormData` body in Node's own `Request` and `Response` on Node 24 and later, and relative `Request` URLs on non-http(s) pages.
 
 ### Text geometry
 
@@ -139,7 +139,7 @@ These should match Chromium and don't yet. Real suites decide which get fixed: a
 - **Body and frameset event handlers.** `on*` attributes and properties on `<body>` and `<frameset>` don't forward to the window, and `document.body.onload` never fires. No real suite uses them.
 - **Scoped custom elements.** Declarative shadow roots ignore `shadowrootcustomelementregistry` ([scoped registries](design/custom-elements.md#scoped-custom-element-registries)).
 - **Custom highlights aren't rendered.** `Highlight` and `CSS.highlights` store ranges as in Chromium 158, but `::highlight()` rules are dropped and `highlightsFromPoint()` returns `[]`.
-- **A `FormData` body in Node's `Request`, `Response` or `fetch()` on Node 24.** The body is sent as `[object FormData]` with `text/plain`, and `request.formData()` throws. Fix in progress.
+- **A `FormData` body in Node's own `Request` and `Response` on Node 24 and later.** Under `pool: "forks"` and `"threads"`, `new Request(url, { method: "POST", body: formData })` and `new Response(formData)` send the body as `[object FormData]` with `text/plain`, and `request.formData()` throws. `fetch()`, `XMLHttpRequest`, Jest, `realmPool()` and Vitest's VM pools send it as `multipart/form-data` ([One FormData](design/environments.md#one-formdata)).
 - **Relative `Request` URLs on non-http(s) pages.** Outside realm mode, on a `file:` or `about:blank` page, `new Request("/x")` throws `Failed to parse URL`, while `fetch("/x")` resolves it (f505817).
 - **Realm mode and host objects.** On vm pools, anything outside a finished realm that references it keeps it in memory. [`NATIVE_DOM_REALM_LEAK`](diagnostics.md#realms-that-stay-alive) warns when that costs memory. `pool: "forks"` is not affected.
 - **Double-slash imports on Vitest's vm pools.** A Vitest bug, not native-dom's: in `vmThreads`, `vmForks` and `realmPool()`, a dependency's relative import written `.//index.js` (khroma's `dist/channels/reusable.js`) resolves wrong and fails with `Cannot find module`, with any environment. Inline the package (`test.server.deps.inline: ["khroma"]`), or use `pool: "forks"`.
