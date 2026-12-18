@@ -1,13 +1,13 @@
 // Tells the user what a finished realm-mode file left on the worker's shared process and fs:
 // process listeners and replaced process or fs members. A realm-mode worker runs many files,
-// so a setup file or dependency that does this once per file adds up, and whatever stays keeps
-// its file's realm in memory. native-dom doesn't undo it (it only removes a finished file's
-// process error listeners), so the user has to change the code. On by default: a file that
-// adds no process listener costs an empty array and up to six descriptors at teardown, and a
-// stack is captured only for a listener a realm adds to process. docs/design/realm-mode.md,
-// "Leftover detector".
+// so a setup file or dependency that does this once per file adds up. Teardown removes a
+// finished file's process listeners after this report (realm-host-handles.ts) and puts back
+// the shared members it can (realm-shared-objects.ts); a process.emit replacement stays and
+// keeps its file's realm in memory, so the user still has to change the code that adds them.
+// On by default: a file that adds no process listener costs an empty array and up to six
+// descriptors at teardown, and a stack is captured only for a listener a realm adds to
+// process. docs/design/realm-mode.md, "Leftover detector".
 
-import { processErrorEvents } from "./realm-host-handles.js";
 import { registration } from "./realm-retention.js";
 
 const { types } = process.getBuiltinModule("node:util") as typeof import("node:util");
@@ -34,9 +34,7 @@ export interface Leftover {
    * its line); "unknown": no trace, or members replaced in place. */
   kind: "dependency" | "project" | "unknown";
   source?: string;
-  /** Process events whose listeners stay until the worker retires, keeping the realm. */
-  stayed: string[];
-  /** Process error events whose listeners native-dom removed at teardown. */
+  /** Process events whose listeners native-dom removed at teardown. */
   removed: string[];
   /** Shared members replaced by the file's functions, such as "process.cwd". */
   patched: string[];
@@ -71,7 +69,6 @@ function descriptorMadeBy(descriptor: PropertyDescriptor | undefined, prototype:
 }
 
 const none: readonly Leftover[] = [];
-const errorEvents = new Set<string | symbol>(processErrorEvents);
 
 function eventName(event: string | symbol) {
   return typeof event === "symbol" ? event.toString() : JSON.stringify(event);
@@ -165,8 +162,9 @@ export class RealmLeftovers {
   }
 
   /**
-   * After the realm's VM teardown, before native-dom removes its error listeners: what it
-   * left on process and fs, by source. Empty when it left nothing.
+   * After the realm's VM teardown, before native-dom removes its process listeners and puts
+   * shared members back: what it left on process and fs, by source. Empty when it left
+   * nothing.
    */
   finish(global: typeof globalThis): readonly Leftover[] {
     // Allocated only when the file left something.
@@ -176,7 +174,7 @@ export class RealmLeftovers {
       found ??= new Map();
       let leftover = found.get(key);
       if (!leftover) {
-        leftover = { key, ...source, stayed: [], removed: [], patched: [] };
+        leftover = { key, ...source, removed: [], patched: [] };
         found.set(key, leftover);
       }
       return leftover;
@@ -199,9 +197,8 @@ export class RealmLeftovers {
           );
           if (!stays) continue;
           const leftover = group(source);
-          const list = errorEvents.has(event) ? leftover.removed : leftover.stayed;
           const name = eventName(event);
-          if (!list.includes(name)) list.push(name);
+          if (!leftover.removed.includes(name)) leftover.removed.push(name);
         }
       }
       for (const member of this.#members) {
@@ -216,8 +213,8 @@ export class RealmLeftovers {
     if (!found) return none;
     const leftovers = [...found.values()];
     for (const leftover of leftovers) {
-      const { stayed, removed, patched } = leftover;
-      leftover.key += `:${JSON.stringify([stayed, removed, patched])}`;
+      const { removed, patched } = leftover;
+      leftover.key += `:${JSON.stringify([removed, patched])}`;
     }
     const retainer = describeRetainer(leftovers);
     if (retainer) this.#retainers.set(global, retainer);
@@ -266,16 +263,9 @@ function listeners(events: string[]) {
     : `process ${events.slice(0, -1).join(", ")} and ${events.at(-1)} listeners`;
 }
 
-function by(leftover: Leftover) {
-  if (leftover.kind === "dependency") return ` added by ${leftover.source}`;
-  if (leftover.kind === "project") return ` added at ${leftover.source}`;
-  return "";
-}
-
 /** The first leftover that keeps the realm, for the leak warning. */
 export function describeRetainer(leftovers: readonly Leftover[]): string | undefined {
   for (const leftover of leftovers) {
-    if (leftover.stayed.length) return `${listeners(leftover.stayed)}${by(leftover)}`;
     if (leftover.patched.length) return `a replaced ${leftover.patched[0]}`;
   }
   return undefined;
@@ -285,18 +275,14 @@ export function describeRetainer(leftovers: readonly Leftover[]): string | undef
  * a file pinned to Vitest's node environment in a fork of its own. */
 export function leftoverLine(leftover: Leftover, nodeForks = false): string {
   const parts: string[] = [];
-  const all = [...leftover.stayed, ...leftover.removed];
+  const all = leftover.removed;
   if (all.length) {
     let what = listeners(all);
     if (leftover.kind === "dependency") what = `${leftover.source} adds ${what} when imported`;
     else if (leftover.kind === "project") what = `${leftover.source} adds ${what}`;
     else what = `a file adds ${what}`;
     const one = all.length === 1;
-    if (!leftover.removed.length)
-      what += `; ${one ? "it stays" : "they stay"} until the worker retires`;
-    else if (!leftover.stayed.length)
-      what += `; native-dom removed ${one ? "it" : "them"} at teardown`;
-    else what += `; native-dom removed the ${leftover.removed.join(", ")} ones, the rest stay`;
+    what += `; native-dom removed ${one ? "it" : "them"} at teardown`;
     parts.push(what);
     if (leftover.kind === "dependency") {
       parts.push(
@@ -317,9 +303,13 @@ export function leftoverLine(leftover: Leftover, nodeForks = false): string {
     }
   }
   if (leftover.patched.length) {
+    const stays = leftover.patched.includes("process.emit")
+      ? ", except process.emit, which stays until the worker retires"
+      : "";
     parts.push(
-      `${parts.length ? "A" : "a"} file replaces ${leftover.patched.join(", ")} with its own functions, which stay ` +
-        "until the worker retires. Restore the originals in afterAll, or replace them once for the run"
+      `${parts.length ? "A" : "a"} file replaces ${leftover.patched.join(", ")} with its own functions; ` +
+        `native-dom restores the shared members at teardown where it can${stays}. Restore the ` +
+        "originals in afterAll, or replace them once for the run"
     );
   }
   return parts.join(". ") + ".";
@@ -338,8 +328,10 @@ export function leftoverWarning(
   if (total > lines.length) listed.push(`\n  and ${total - lines.length} more`);
   return (
     "Test files left listeners or functions on the worker's shared process or fs. A realm-mode " +
-    "worker runs many files, so these add up: each runs for later files, and one that stays " +
-    `keeps its file's realm in memory. Change the code that adds them (${leftoverDocs}):` +
+    "worker runs many files, so without cleanup a listener would run for later files and a " +
+    "member could stay for the worker's life; native-dom removes a finished file's listeners " +
+    "and puts shared members back at teardown where it can. Change the code that adds them " +
+    `(${leftoverDocs}):` +
     listed.join("")
   );
 }

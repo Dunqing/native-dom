@@ -26,10 +26,10 @@ class ByName extends BaseSequencer {
   }
 }
 
-// A dependency's process listener keeps its file's realm and stays on the worker's process
-// (LEFTOVER). The first held realm is reported 3 files later; then `holds` realms of `mb` MB
-// each make the worker's heap grow (LEAK once it passes leakWarningHeap). A happy-dom file
-// under realmPool() warns ENVIRONMENT.
+// A dependency's process listener is reported as a leftover (LEFTOVER; teardown removes it),
+// and a function it leaves on the worker's global keeps its file's realm. The first held realm
+// is reported 3 files later; then `holds` realms of `mb` MB each make the worker's heap grow
+// (LEAK once it passes leakWarningHeap). A happy-dom file under realmPool() warns ENVIRONMENT.
 function writeFixture(root: string, otherDom: boolean, holds = 3, mb = 80) {
   const dependency = join(root, "node_modules", "hold-listener");
   mkdirSync(dependency, { recursive: true });
@@ -39,6 +39,8 @@ function writeFixture(root: string, otherDom: boolean, holds = 3, mb = 80) {
     `module.exports = (mb) => {
       const kept = new Array(mb * 125_000).fill(0.5);
       process.on('nd-held', () => kept);
+      const host = require('node:vm').runInThisContext('globalThis');
+      (host.ndHeld ??= new host.Array()).push(() => kept);
     };`
   );
   const held = (mb: number) =>

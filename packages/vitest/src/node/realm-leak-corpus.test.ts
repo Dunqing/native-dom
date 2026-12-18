@@ -1,10 +1,10 @@
 // Runs each way real suites kept a finished realm alive through realm pool files, then checks
 // with forced GCs which of those realms were collected. native-dom releases what its own
-// window and teardown hold (channels, abort signals, host subclasses) and a finished file's
-// process error listeners. It doesn't undo what a dependency leaves on the worker's process,
-// fs or global: that realm stays until the worker retires, the NATIVE_DOM_REALM_LEAK warning
-// names its file, and the pool's NATIVE_DOM_REALM_LEFTOVER warning names what was left and
-// what to change (docs/design/realm-mode.md).
+// window and teardown hold (channels, abort signals, host subclasses), a finished file's
+// process listeners, and the shared members it can put back (realm-shared-objects.ts). What a
+// dependency leaves on the worker's global stays: that realm lives until the worker retires,
+// the NATIVE_DOM_REALM_LEAK warning names its file, and the pool's NATIVE_DOM_REALM_LEFTOVER
+// warning names what was left and what to change (docs/design/realm-mode.md).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,14 +110,11 @@ const patterns: Record<string, string> = {
 // Realms that stay in memory until the worker retires, by pattern: the rounds whose hooks stay
 // reachable from the worker's process, fs or global.
 const retained: Record<string, number[]> = {
-  // fs.close and process.cwd keep the first round's wrappers; the second sees the queue and
-  // leaves fs alone.
-  "graceful-fs": [0],
-  // process.emit and reallyExit wrap the previous file's, and the listeners stay.
+  // graceful-fs's fs and process patches are put back at teardown (realm-shared-objects.ts),
+  // and its realm is collected. Teardown removes every process listener a realm added, so
+  // process-events and signal-exit-4's realms are collected too.
+  // process.emit is left alone, so signal-exit-3's wrappers keep both files' realms.
   "signal-exit-3": [0, 1],
-  "signal-exit-4": [0, 1],
-  // Teardown removes the error listeners only, so exit, beforeExit and the others stay.
-  "process-events": [0, 1],
   // The second round replaces the first one's hook.
   "worker-global": [1]
 };
@@ -132,37 +129,29 @@ const pin =
   `fork of their own; in the others, mock ${dependency} (vi.mock) where they don't use it, or ` +
   'run them in a project with pool "forks".';
 const expectedLeftovers = [
-  `  ${dependency} adds a process "SIGHUP" listener when imported; it stays until the worker ` +
-    `retires. ${pin} (4 files, such as a-signal-exit-3-0.test.js)`,
+  `  ${dependency} adds a process "SIGHUP" listener when imported; native-dom removed it at ` +
+    `teardown. ${pin} (4 files, such as a-signal-exit-3-0.test.js)`,
   `  ${dependency} adds process "exit", "beforeExit", "warning", "message", ` +
-    '"removeListener", "nd-custom", Symbol(nd-custom), "rejectionHandled" and ' +
-    '"uncaughtExceptionMonitor" listeners when imported; native-dom removed the "rejectionHandled", ' +
-    `"uncaughtExceptionMonitor" ones, the rest stay. ${pin} ` +
+    '"rejectionHandled", "uncaughtExceptionMonitor", "removeListener", "nd-custom" and ' +
+    `Symbol(nd-custom) listeners when imported; native-dom removed them at teardown. ${pin} ` +
     "(2 files, such as a-process-events-0.test.js)",
   `  ${dependency} adds process "uncaughtException" and "unhandledRejection" listeners when ` +
     `imported; native-dom removed them at teardown. ${pin} ` +
     "(2 files, such as a-emscripten-0.test.js)",
   "  a file replaces process.cwd, process.chdir, fs.close, fs.closeSync with its own " +
-    "functions, which stay until the worker retires. Restore the originals in afterAll, or " +
-    "replace them once for the run. (a-graceful-fs-0.test.js)",
-  "  a file replaces process.emit, process.reallyExit with its own functions, which stay " +
+    "functions; native-dom restores the shared members at teardown where it can. Restore the " +
+    "originals in afterAll, or replace them once for the run. (2 files, such as " +
+    "a-graceful-fs-0.test.js)",
+  "  a file replaces process.emit, process.reallyExit with its own functions; native-dom " +
+    "restores the shared members at teardown where it can, except process.emit, which stays " +
     "until the worker retires. Restore the originals in afterAll, or replace them once for " +
     "the run. (2 files, such as a-signal-exit-3-0.test.js)"
 ].sort();
 
 // The leak warning's lines: each retained realm's file and what likely holds it. Sorted.
-const listeners =
-  'process "exit", "beforeExit", "warning", "message", "removeListener", "nd-custom" and ' +
-  `Symbol(nd-custom) listeners added by ${dependency}`;
-const sighup = `a process "SIGHUP" listener added by ${dependency}`;
 const expectedLeaks = [
-  "  a-graceful-fs-0.test.js (likely held by a replaced process.cwd)",
-  `  a-process-events-0.test.js (likely held by ${listeners})`,
-  `  a-process-events-1.test.js (likely held by ${listeners})`,
-  `  a-signal-exit-3-0.test.js (likely held by ${sighup})`,
-  `  a-signal-exit-3-1.test.js (likely held by ${sighup})`,
-  `  a-signal-exit-4-0.test.js (likely held by ${sighup})`,
-  `  a-signal-exit-4-1.test.js (likely held by ${sighup})`,
+  "  a-signal-exit-3-0.test.js (likely held by a replaced process.emit)",
+  "  a-signal-exit-3-1.test.js (likely held by a replaced process.emit)",
   `  a-worker-global-1.test.js (likely held by a function on the worker's global ("ndLeakHook"))`
 ];
 

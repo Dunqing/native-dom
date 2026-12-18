@@ -145,7 +145,7 @@ describe("realm mode (Vitest's vm pools)", () => {
   }
 
   it(
-    "reports only the file leaving process listeners in a managed fork",
+    "reports each file leaving process listeners in a managed fork",
     { timeout: 60_000 },
     async () => {
       const root = mkdtempSync(join(fixture, "..", "retention-"));
@@ -212,7 +212,7 @@ describe("realm mode (Vitest's vm pools)", () => {
           expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
           const names = tasks.map((task) => task.name.split(":"));
           expect(names[0]![0]).toBe(names[1]![0]);
-          expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
+          expect(names.map((parts) => parts[1])).toEqual(["0", "0"]);
           const reports = output
             .split("\n")
             .filter((line) => line.startsWith("[native-dom:realm-retention] "));
@@ -222,22 +222,33 @@ describe("realm mode (Vitest's vm pools)", () => {
             continue;
           }
           expect(names.map((parts) => Number(parts[2]))).toEqual([baseline + 1, baseline + 1]);
-          expect(reports).toHaveLength(1);
-          const file = files.find((entry) => entry.tasks[0]!.name.includes(":0:"))!.name;
-          expect(JSON.parse(reports[0]!.split("] ")[1]!)).toEqual({
-            file,
-            listeners: [
-              { source: "project", site: expect.stringContaining(file), events: { "nd-user": 1 } },
-              {
-                source: "dependency",
-                site: expect.stringContaining("hold-callback/index.cjs:"),
-                packages: ["hold-callback"],
-                projectFrame: expect.stringContaining(file),
-                events: { "nd-dep": 1 }
-              }
-            ],
-            properties: []
-          });
+          const parsed = reports.map(
+            (line) => JSON.parse(line.split("] ")[1]!) as { file: string; listeners: unknown[] }
+          );
+          expect(parsed.map((report) => report.file).sort()).toEqual([
+            "first.test.js",
+            "second.test.js"
+          ]);
+          for (const report of parsed) {
+            expect(report).toEqual({
+              file: report.file,
+              listeners: [
+                {
+                  source: "project",
+                  site: expect.stringContaining(report.file),
+                  events: { "nd-user": 1 }
+                },
+                {
+                  source: "dependency",
+                  site: expect.stringContaining("hold-callback/index.cjs:"),
+                  packages: ["hold-callback"],
+                  projectFrame: expect.stringContaining(report.file),
+                  events: { "nd-dep": 1 }
+                }
+              ],
+              properties: []
+            });
+          }
         }
       } finally {
         vi.unstubAllEnvs();
@@ -248,76 +259,72 @@ describe("realm mode (Vitest's vm pools)", () => {
   );
 
   for (const pool of ["realmPool", "vmThreads"] as const) {
-    it(
-      `${pool}: removes a finished file's process error listeners and keeps its other listeners`,
-      { timeout: 60_000 },
-      async () => {
-        const root = mkdtempSync(join(fixture, "..", "error-listeners-"));
-        const exitCode = process.exitCode;
-        try {
-          const dependency = join(root, "node_modules", "error-hooks");
-          mkdirSync(dependency, { recursive: true });
-          writeFileSync(
-            join(dependency, "package.json"),
-            '{"name":"error-hooks","main":"index.cjs"}'
-          );
-          // As Emscripten's Node glue does, from a dependency the VM evaluates.
-          writeFileSync(
-            join(dependency, "index.cjs"),
-            `module.exports = () => {
+    it(`${pool}: removes a finished file's process listeners`, { timeout: 60_000 }, async () => {
+      const root = mkdtempSync(join(fixture, "..", "error-listeners-"));
+      const exitCode = process.exitCode;
+      try {
+        const dependency = join(root, "node_modules", "error-hooks");
+        mkdirSync(dependency, { recursive: true });
+        writeFileSync(
+          join(dependency, "package.json"),
+          '{"name":"error-hooks","main":"index.cjs"}'
+        );
+        // As Emscripten's Node glue does, from a dependency the VM evaluates.
+        writeFileSync(
+          join(dependency, "index.cjs"),
+          `module.exports = () => {
               process.on('uncaughtException', (error) => { throw error; });
               process.on('unhandledRejection', (reason) => { throw reason; });
               process.once('uncaughtExceptionMonitor', () => {});
               process.on('rejectionHandled', () => {});
               process.on('nd-kept', () => 7);
             };`
-          );
-          const events = [
-            "uncaughtException",
-            "unhandledRejection",
-            "uncaughtExceptionMonitor",
-            "rejectionHandled"
-          ];
-          for (const name of ["first", "second"]) {
-            writeFileSync(
-              join(root, `${name}.test.js`),
-              `
+        );
+        const events = [
+          "uncaughtException",
+          "unhandledRejection",
+          "uncaughtExceptionMonitor",
+          "rejectionHandled"
+        ];
+        for (const name of ["first", "second"]) {
+          writeFileSync(
+            join(root, `${name}.test.js`),
+            `
             import { expect, it } from 'vitest';
             import install from 'error-hooks';
             import { threadId } from 'node:worker_threads';
             const kept = process.listenerCount('nd-kept');
             const counts = ${JSON.stringify(events)}.map((event) => process.listenerCount(event));
             it([process.pid + '.' + threadId, kept, counts.join(',')].join(':'), () => {
-              if (kept) expect(process.listeners('nd-kept')[0]()).toBe(7);
-              else install();
+              if (kept) throw new Error("a previous file's nd-kept listener stayed");
+              install();
             });
           `
-            );
-          }
-          const run = await startVitest([], {
-            root,
-            config: false,
-            watch: false,
-            reporters: [],
-            pool: pool === "realmPool" ? realmPool() : pool,
-            isolate: false,
-            maxWorkers: 1,
-            environment: source("../index.ts")
-          });
-          await run.close();
-          expect(run.state.getUnhandledErrors()).toEqual([]);
-          const tasks = run.state.getFiles().flatMap((file) => file.tasks);
-          expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
-          const names = tasks.map((task) => task.name.split(":"));
-          expect(names[0]![0]).toBe(names[1]![0]);
-          expect(names.map((parts) => parts[1]).sort()).toEqual(["0", "1"]);
-          expect(names[0]![2]).toBe(names[1]![2]);
-        } finally {
-          process.exitCode = exitCode;
-          rmSync(root, { recursive: true, force: true });
+          );
         }
+        const run = await startVitest([], {
+          root,
+          config: false,
+          watch: false,
+          reporters: [],
+          pool: pool === "realmPool" ? realmPool() : pool,
+          isolate: false,
+          maxWorkers: 1,
+          environment: source("../index.ts")
+        });
+        await run.close();
+        expect(run.state.getUnhandledErrors()).toEqual([]);
+        const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+        expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
+        const names = tasks.map((task) => task.name.split(":"));
+        expect(names[0]![0]).toBe(names[1]![0]);
+        expect(names.map((parts) => parts[1])).toEqual(["0", "0"]);
+        expect(names[0]![2]).toBe(names[1]![2]);
+      } finally {
+        process.exitCode = exitCode;
+        rmSync(root, { recursive: true, force: true });
       }
-    );
+    });
   }
 
   for (const pool of ["realmPool", "vmThreads"] as const) {

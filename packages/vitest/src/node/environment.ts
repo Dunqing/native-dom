@@ -13,6 +13,9 @@ import {
 import { createRealmContext } from "./realm-context.js";
 import { servedFileResolver } from "./served-files.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
+import { trackRealmTimers } from "./realm-host-timers.js";
+import { captureProcessState } from "./realm-process-state.js";
+import { restoreSharedObjects } from "./realm-shared-objects.js";
 import {
   nodeRealmLeaks,
   realmFile,
@@ -611,6 +614,9 @@ export const environment: Environment = {
   // the worker's compiled script, and its own Window, closed at teardown. The native core is
   // the worker's.
   async setupVM(options) {
+    // First: what the file and its setup change in the process from here on goes back at
+    // teardown, so the worker's next file starts as in a new process (realm-process-state.ts).
+    const restoreProcess = captureProcessState();
     const managed = options?.["@native-dom/vitest/realmPool"] === true;
     // A worker is managed or not for its whole life. A managed fork leaves out the early
     // marking (docs/design/realm-mode.md#the-memory-hints).
@@ -665,6 +671,7 @@ export const environment: Environment = {
       context
     );
     const global = contextGlobal(context);
+    const releaseTimers = trackRealmTimers(global);
     const workerRuntime = rt;
     let env: { teardown(global: object): unknown };
     let runtime: RealmRuntime;
@@ -690,6 +697,11 @@ export const environment: Environment = {
       } catch {
         // Reported below.
       }
+      try {
+        releaseTimers();
+      } catch {}
+      restoreProcess();
+      restoreSharedObjects();
       finish(global);
       throw error;
     } finally {
@@ -728,6 +740,10 @@ export const environment: Environment = {
         return context;
       },
       async teardown() {
+        // First, so a node:timers timer the file scheduled can't fire while teardown runs.
+        try {
+          releaseTimers();
+        } catch {}
         const file = realmFile(global);
         const path = realmFilePath(global);
         try {
@@ -745,13 +761,22 @@ export const environment: Environment = {
             }
           } finally {
             // After Vitest's VM teardown, which may still report errors through the realm, and
-            // before the error listeners go, so the leftovers include them.
+            // before the process listeners go, so the leftovers include them.
             try {
               const found = detector.finish(global);
               if (found.length && path) reportLeftovers(path, found);
             } catch {}
+            // Before the listeners and shared members go, so the diagnostic finds what the
+            // file left.
+            report?.();
             try {
               handles.releaseProcessListeners();
+            } catch {}
+            try {
+              restoreProcess();
+            } catch {}
+            try {
+              restoreSharedObjects();
             } catch {}
             if (modules) {
               try {
@@ -763,7 +788,6 @@ export const environment: Environment = {
             }
             // After the realm's VM teardown, so less of it is still reachable when the
             // mark-compact the notification brings starts, and even if the teardown failed.
-            report?.();
             finish(global);
             // realmPool() sums the files up in its main process (realm-hints.ts), by path.
             if (managed) {

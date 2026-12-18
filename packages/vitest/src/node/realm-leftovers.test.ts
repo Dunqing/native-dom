@@ -53,38 +53,34 @@ describe("realm leftovers", () => {
       {
         kind: "dependency",
         source: "opus-recorder",
-        stayed: ['"exit"'],
-        removed: ['"uncaughtException"'],
+        removed: ['"uncaughtException"', '"exit"'],
         patched: []
       },
       {
         kind: "project",
         source: "fixture/test/setup.js:1:9",
-        stayed: [],
         removed: ['"unhandledRejection"'],
         patched: []
       },
       {
         kind: "project",
         source: `${relative(process.cwd(), resolve("../shared/setup.js"))}:1:9`,
-        stayed: ['"warning"'],
-        removed: [],
+        removed: ['"warning"'],
         patched: []
       }
     ]);
     expect(leftoverLine(found[0]!)).toBe(
-      'opus-recorder adds process "exit" and "uncaughtException" listeners when imported; ' +
-        'native-dom removed the "uncaughtException" ones, the rest stay. Mock opus-recorder ' +
-        "(vi.mock) in tests that don't use it, or run the tests that import it in a project " +
-        'with pool "forks".'
+      'opus-recorder adds process "uncaughtException" and "exit" listeners when imported; ' +
+        "native-dom removed them at teardown. Mock opus-recorder (vi.mock) in tests that don't " +
+        'use it, or run the tests that import it in a project with pool "forks".'
     );
     // realmPool() runs a file pinned to the node environment in a fork of its own.
     expect(leftoverLine(found[0]!, true)).toBe(
-      'opus-recorder adds process "exit" and "uncaughtException" listeners when imported; ' +
-        'native-dom removed the "uncaughtException" ones, the rest stay. Pin the tests that ' +
-        "import it and use no DOM to // @vitest-environment node, which run in a fork of their " +
-        "own; in the others, mock opus-recorder (vi.mock) where they don't use it, or run them " +
-        'in a project with pool "forks".'
+      'opus-recorder adds process "uncaughtException" and "exit" listeners when imported; ' +
+        "native-dom removed them at teardown. Pin the tests that import it and use no DOM to " +
+        "// @vitest-environment node, which run in a fork of their own; in the others, mock " +
+        "opus-recorder (vi.mock) where they don't use it, or run them in a project with pool " +
+        '"forks".'
     );
     expect(leftoverLine(found[1]!)).toBe(
       'fixture/test/setup.js:1:9 adds a process "unhandledRejection" listener; native-dom removed ' +
@@ -100,8 +96,16 @@ describe("realm leftovers", () => {
     const found = first.finish();
     expect(found).toHaveLength(1);
     expect(found[0]!.patched).toEqual(["process.cwd", "fs.close"]);
-    expect(leftoverLine(found[0]!)).toMatch(
-      /^a file replaces process\.cwd, fs\.close with its own functions/
+    expect(leftoverLine(found[0]!)).toBe(
+      "a file replaces process.cwd, fs.close with its own functions; native-dom restores the " +
+        "shared members at teardown where it can. Restore the originals in afterAll, or " +
+        "replace them once for the run."
+    );
+    expect(leftoverLine({ ...found[0]!, patched: ["process.emit", "process.reallyExit"] })).toBe(
+      "a file replaces process.emit, process.reallyExit with its own functions; native-dom " +
+        "restores the shared members at teardown where it can, except process.emit, which " +
+        "stays until the worker retires. Restore the originals in afterAll, or replace them " +
+        "once for the run."
     );
     // The next file finds the same functions and leaves nothing of its own.
     expect(realm().finish()).toEqual([]);
@@ -124,9 +128,7 @@ describe("realm leftovers", () => {
     const traced = realm();
     traced.run("process.on('SIGHUP', () => {})", "node_modules/signal-exit/index.js");
     traced.finish();
-    expect(detector.retainer(traced.global)).toBe(
-      'a process "SIGHUP" listener added by signal-exit'
-    );
+    expect(detector.retainer(traced.global)).toBe('a process "SIGHUP" listener');
     // Added after teardown: found by scanning.
     const late = realm();
     late.finish();
@@ -151,11 +153,13 @@ describe("realm leftovers", () => {
     const leftover: Leftover = {
       key: "k",
       kind: "unknown",
-      stayed: ['"warning"'],
-      removed: [],
+      removed: ['"warning"'],
       patched: []
     };
-    expect(describeRetainer([leftover])).toBe('a process "warning" listener');
+    expect(describeRetainer([leftover])).toBeUndefined();
+    expect(describeRetainer([{ ...leftover, patched: ["process.emit"] }])).toBe(
+      "a replaced process.emit"
+    );
     const text = leftoverWarning(
       [
         { line: leftoverLine(leftover), files: 3, example: "src/a.test.ts" },
@@ -165,7 +169,7 @@ describe("realm leftovers", () => {
     );
     expect(text).toContain("docs/diagnostics.md#listeners-and-patches-left-on-shared-objects");
     expect(text).toContain(
-      '\n  a file adds a process "warning" listener; it stays until the worker retires. Run ' +
+      '\n  a file adds a process "warning" listener; native-dom removed it at teardown. Run ' +
         "the file under realmPool() with NATIVE_DOM_VITEST_RETENTION=1 to find where it's added. (3 files, such as " +
         "src/a.test.ts)"
     );
