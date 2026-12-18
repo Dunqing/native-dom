@@ -11,7 +11,7 @@
   "model": null,
   "effort": "high",
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbZbWPmRzqrKAmm2Dc",
   "attempts": 1,
   "wip_branch": null,
   "approval": "Coordinator asked: \"Do you want a quick independent review of `4865c13` and the `docs/compatibility.md` fix done before you release, or will you release `4865c13` as it stands once its CI is green?\"; User: \"Go ahead have a review\" (2026-12-18)",
