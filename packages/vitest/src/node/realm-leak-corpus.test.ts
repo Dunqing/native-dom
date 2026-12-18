@@ -111,11 +111,9 @@ const patterns: Record<string, string> = {
 // reachable from the worker's process, fs or global.
 const retained: Record<string, number[]> = {
   // graceful-fs's fs and process patches are put back at teardown (realm-shared-objects.ts),
-  // and its realm is collected. Teardown removes every process listener a realm added, so
-  // process-events and signal-exit-4's realms are collected too.
-  // process.emit is left alone, so signal-exit-3's wrappers keep both files' realms.
-  "signal-exit-3": [0, 1],
-  // The second round replaces the first one's hook.
+  // signal-exit-3's process.emit wrapper is put back (restoreRejectionHook), and teardown
+  // removes every process listener a realm added, so their realms are collected.
+  // The second worker-global round replaces the first one's hook.
   "worker-global": [1]
 };
 
@@ -143,15 +141,12 @@ const expectedLeftovers = [
     "originals in afterAll, or replace them once for the run. (2 files, such as " +
     "a-graceful-fs-0.test.js)",
   "  a file replaces process.emit, process.reallyExit with its own functions; native-dom " +
-    "restores the shared members at teardown where it can, except process.emit, which stays " +
-    "until the worker retires. Restore the originals in afterAll, or replace them once for " +
-    "the run. (2 files, such as a-signal-exit-3-0.test.js)"
+    "restores the shared members at teardown where it can. Restore the originals in afterAll, " +
+    "or replace them once for the run. (2 files, such as a-signal-exit-3-0.test.js)"
 ].sort();
 
 // The leak warning's lines: each retained realm's file and what likely holds it. Sorted.
 const expectedLeaks = [
-  "  a-signal-exit-3-0.test.js (likely held by a replaced process.emit)",
-  "  a-signal-exit-3-1.test.js (likely held by a replaced process.emit)",
   `  a-worker-global-1.test.js (likely held by a function on the worker's global ("ndLeakHook"))`
 ];
 

@@ -375,7 +375,7 @@ Compare median wall times from alternating warm runs with the same filters and w
 
 ### Setup files that add process listeners
 
-A setup file that calls `process.on()`, or patches `process`, `console`, `fs` or another shared object, does it once per file. native-dom removes a finished file's process listeners and restores `process` and shared-object members at teardown where it can, but a replaced `process.emit` stays and a listener added per file still runs during the file and costs work at teardown ([why](design/realm-mode.md#process-state)). The [`NATIVE_DOM_REALM_LEFTOVER` warning](diagnostics.md#listeners-and-patches-left-on-shared-objects) reports the code that does it, and the [`NATIVE_DOM_REALM_LEAK` warning](diagnostics.md#realms-that-stay-alive) names files whose realms stay alive.
+A setup file that calls `process.on()`, or patches `process`, `console`, `fs` or another shared object, does it once per file. native-dom removes a finished file's process listeners and restores `process` and shared-object members at teardown where it can, including the worker's `process.emit` wrapper; a listener added per file still runs during the file and costs work at teardown ([why](design/realm-mode.md#process-state)). The [`NATIVE_DOM_REALM_LEFTOVER` warning](diagnostics.md#listeners-and-patches-left-on-shared-objects) reports the code that does it, and the [`NATIVE_DOM_REALM_LEAK` warning](diagnostics.md#realms-that-stay-alive) names files whose realms stay alive.
 
 Register such a handler once for the run instead. To ignore a known unhandled error, filter it in Vitest's `onUnhandledError`, which works on every pool and also sees rejections that settle after a file's teardown. n8n's filter for Vue style modules' teardown errors:
 

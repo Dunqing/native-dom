@@ -353,6 +353,9 @@ describe("realm mode (Vitest's vm pools)", () => {
               const wrapped = timers.setTimeout;
               wrapped.ndMarker = 'wrapper';
               timers.setTimeout = function patched() { throw new Error('patched'); };
+              const emit = process.emit;
+              emit.ndMarker = 'wrapper';
+              process.emit = function patched(...args) { return emit.apply(this, args); };
             });
           `
           );
@@ -368,7 +371,19 @@ describe("realm mode (Vitest's vm pools)", () => {
               expect(process.cwd()).toBe(process.env.ND_ORIGINAL_CWD);
               expect(fs.close.ndMarker).toBe('original');
               expect(timers.setTimeout.ndMarker).toBe('wrapper');
+              expect(process.emit.ndMarker).toBe('wrapper');
               await new Promise((resolve) => timers.setTimeout(resolve, 1));
+              delete process.emit;
+            });
+          `
+          );
+          writeFileSync(
+            join(root, "c-check.test.js"),
+            `
+            import { expect, it } from 'vitest';
+            it('puts process.emit back after a file deletes it', () => {
+              expect(Object.getOwnPropertyDescriptor(process, 'emit')?.value).toBeDefined();
+              expect(process.emit.ndMarker).toBe('wrapper');
             });
           `
           );
@@ -391,7 +406,7 @@ describe("realm mode (Vitest's vm pools)", () => {
           await run.close();
           expect(run.state.getUnhandledErrors()).toEqual([]);
           const tasks = run.state.getFiles().flatMap((file) => file.tasks);
-          expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
+          expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass", "pass"]);
         } finally {
           vi.unstubAllEnvs();
           process.exitCode = exitCode;

@@ -140,7 +140,8 @@ const restore = createSharedStateRestore(
   // - `exit`: Vitest installs its own guard for every file; restoring the original would
   //   let a late callback exit the worker between files.
   // - `emit`: native-dom wraps it once per worker to route unhandled rejections to their
-  //   realm (installRejectionHook); the wrapper must outlive every file.
+  //   realm (installRejectionHook); restoreRejectionHook() puts that wrapper back after a
+  //   file replaces or deletes it.
   // - EventEmitter's bookkeeping is updated by every process.on/off and has to match the
   //   listeners; putting an older count back would corrupt the worker's emitter.
   new Map([

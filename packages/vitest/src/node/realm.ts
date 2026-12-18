@@ -313,24 +313,24 @@ const realmSharedData = Object.freeze({
 // its own, whose `report` disposal drops: a promise can be the host's (fetch, timers/promises)
 // and outlive the realm. A promise that rejects after its realm's disposal goes to Node's
 // listeners, with no code of the finished realm run. Every realm's setup installs it before the
-// realm's code runs, so a wrapper a library adds (signal-exit) goes over it, and this one is
-// never removed.
+// realm's code runs, so a wrapper a library adds (signal-exit) goes over it. Teardown puts this
+// wrapper back when a file replaced or deleted it, so the library's wrapper and its realm
+// aren't kept on the worker's `process`.
+type Emit = (this: unknown, name: string | symbol, ...args: unknown[]) => boolean;
 type RejectionReport = (promise: Promise<unknown>, reason: unknown) => boolean;
 type RejectionPort = { report: RejectionReport | undefined };
 const realmRejectionsKey = Symbol.for("native-dom.realm-rejections");
 const rejectionPortKey = Symbol("native-dom.realmRejectionPort");
 const trackedRejections = new WeakMap<object, RejectionPort>();
-let rejectionHookInstalled = false;
+let rejectionHook: Emit | undefined;
 
 /** Wraps the worker's `process.emit` once; call before a realm's code runs. */
 export function installRejectionHook(): void {
-  if (rejectionHookInstalled) return;
-  rejectionHookInstalled = true;
-  type Emit = (this: unknown, name: string | symbol, ...args: unknown[]) => boolean;
+  if (rejectionHook !== undefined) return;
   const hostProcess = process as unknown as { emit?: Emit };
   if (typeof hostProcess.emit !== "function") return;
   const emit = hostProcess.emit;
-  hostProcess.emit = function (name, ...args) {
+  const hook: Emit = function (name, ...args) {
     if (name === "unhandledRejection") {
       const promise = args[1];
       const report =
@@ -344,7 +344,32 @@ export function installRejectionHook(): void {
       }
     }
     return Reflect.apply(emit, this, [name, ...args]);
-  } satisfies Emit;
+  };
+  hostProcess.emit = hook;
+  rejectionHook = hook;
+}
+
+/** Puts the worker's `process.emit` wrapper back after a file replaced or deleted it. */
+export function restoreRejectionHook(): void {
+  const hook = rejectionHook;
+  if (hook === undefined) return;
+  const hostProcess = process as unknown as { emit?: unknown };
+  if (hostProcess.emit === hook) return;
+  try {
+    Object.defineProperty(hostProcess, "emit", {
+      value: hook,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+    return;
+  } catch {
+    // A file made the property non-configurable; assignment can still put our value back if
+    // it left the property writable.
+  }
+  try {
+    Reflect.set(hostProcess, "emit", hook);
+  } catch {}
 }
 
 /** The port a realm's runtime registers its returned promises through. */

@@ -8,6 +8,7 @@ import {
   installRejectionHook,
   installRequireEsmFacade,
   loadRealmRuntime,
+  restoreRejectionHook,
   type RealmRuntime
 } from "./realm.js";
 import { createRealmContext } from "./realm-context.js";
@@ -701,6 +702,9 @@ export const environment: Environment = {
         releaseTimers();
       } catch {}
       try {
+        restoreRejectionHook();
+      } catch {}
+      try {
         restoreSharedObjects();
       } catch {}
       try {
@@ -775,6 +779,10 @@ export const environment: Environment = {
             report?.();
             try {
               handles.releaseProcessListeners();
+            } catch {}
+            // The worker's rejection-hook wrapper, which a file may have replaced or deleted.
+            try {
+              restoreRejectionHook();
             } catch {}
             // Shared members first, so a file that replaced process.env gets the original
             // object back before restoreProcess() puts its variables back.

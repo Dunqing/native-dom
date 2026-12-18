@@ -2,9 +2,8 @@
 // process listeners and replaced process or fs members. A realm-mode worker runs many files,
 // so a setup file or dependency that does this once per file adds up. Teardown removes a
 // finished file's process listeners after this report (realm-host-handles.ts) and puts back
-// the shared members it can (realm-shared-objects.ts); a process.emit replacement stays and
-// keeps its file's realm in memory, so the user still has to change the code that adds them.
-// On by default: a file that adds no process listener costs an empty array and up to six
+// the shared members it can (realm-shared-objects.ts, realm.ts's restoreRejectionHook()). On
+// by default: a file that adds no process listener costs an empty array and up to six
 // descriptors at teardown, and a stack is captured only for a listener a realm adds to
 // process. docs/design/realm-mode.md, "Leftover detector".
 
@@ -110,7 +109,6 @@ export class RealmLeftovers {
   #realms = new WeakMap<object, Traced[]>();
   #members: Member[];
   #observing = false;
-  #retainers = new WeakMap<object, string>();
 
   constructor(host: Host = { process, fs: process.getBuiltinModule("node:fs") }) {
     this.#host = host;
@@ -216,8 +214,6 @@ export class RealmLeftovers {
       const { removed, patched } = leftover;
       leftover.key += `:${JSON.stringify([removed, patched])}`;
     }
-    const retainer = describeRetainer(leftovers);
-    if (retainer) this.#retainers.set(global, retainer);
     return leftovers;
   }
 
@@ -226,8 +222,6 @@ export class RealmLeftovers {
    * else a scan of process listeners, the members and the worker's global for its functions.
    */
   retainer(global: object): string | undefined {
-    const known = this.#retainers.get(global);
-    if (known) return known;
     try {
       const prototype = (global as typeof globalThis).Function.prototype;
       const hostProcess = this.#host.process;
@@ -263,16 +257,6 @@ function listeners(events: string[]) {
     : `process ${events.slice(0, -1).join(", ")} and ${events.at(-1)} listeners`;
 }
 
-/** The leftover that keeps the realm after teardown, for the leak warning. Teardown restores
- * the shared members it can, so only a process.emit replacement stays; anything else still
- * holding the realm is found by `retainer()`'s scan when the leak is reported. */
-export function describeRetainer(leftovers: readonly Leftover[]): string | undefined {
-  for (const leftover of leftovers) {
-    if (leftover.patched.includes("process.emit")) return "a replaced process.emit";
-  }
-  return undefined;
-}
-
 /** One line per source: what it left and what to change. `nodeForks`: realmPool(), which runs
  * a file pinned to Vitest's node environment in a fork of its own. */
 export function leftoverLine(leftover: Leftover, nodeForks = false): string {
@@ -305,12 +289,9 @@ export function leftoverLine(leftover: Leftover, nodeForks = false): string {
     }
   }
   if (leftover.patched.length) {
-    const stays = leftover.patched.includes("process.emit")
-      ? ", except process.emit, which stays until the worker retires"
-      : "";
     parts.push(
       `${parts.length ? "A" : "a"} file replaces ${leftover.patched.join(", ")} with its own functions; ` +
-        `native-dom restores the shared members at teardown where it can${stays}. Restore the ` +
+        "native-dom restores the shared members at teardown where it can. Restore the " +
         "originals in afterAll, or replace them once for the run"
     );
   }

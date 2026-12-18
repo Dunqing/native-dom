@@ -2,13 +2,7 @@ import { EventEmitter } from "node:events";
 import { relative, resolve } from "node:path";
 import { constants, createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  RealmLeftovers,
-  describeRetainer,
-  leftoverLine,
-  leftoverWarning,
-  type Leftover
-} from "./realm-leftovers.js";
+import { RealmLeftovers, leftoverLine, leftoverWarning, type Leftover } from "./realm-leftovers.js";
 
 function fixture() {
   const root = resolve("fixture");
@@ -103,9 +97,8 @@ describe("realm leftovers", () => {
     );
     expect(leftoverLine({ ...found[0]!, patched: ["process.emit", "process.reallyExit"] })).toBe(
       "a file replaces process.emit, process.reallyExit with its own functions; native-dom " +
-        "restores the shared members at teardown where it can, except process.emit, which " +
-        "stays until the worker retires. Restore the originals in afterAll, or replace them " +
-        "once for the run."
+        "restores the shared members at teardown where it can. Restore the originals in " +
+        "afterAll, or replace them once for the run."
     );
     // The next file finds the same functions and leaves nothing of its own.
     expect(realm().finish()).toEqual([]);
@@ -156,14 +149,6 @@ describe("realm leftovers", () => {
       removed: ['"warning"'],
       patched: []
     };
-    expect(describeRetainer([leftover])).toBeUndefined();
-    expect(describeRetainer([{ ...leftover, patched: ["process.cwd"] }])).toBeUndefined();
-    expect(describeRetainer([{ ...leftover, patched: ["process.cwd", "process.emit"] }])).toBe(
-      "a replaced process.emit"
-    );
-    expect(describeRetainer([{ ...leftover, patched: ["process.emit"] }])).toBe(
-      "a replaced process.emit"
-    );
     const text = leftoverWarning(
       [
         { line: leftoverLine(leftover), files: 3, example: "src/a.test.ts" },
