@@ -41,4 +41,13 @@ describe("tree links", () => {
     expect(links.read(2, 0)).toBeUndefined();
     expect(links.isConnected(2)).toBeUndefined();
   });
+
+  it("reject a binding whose chunks are sized for another runtime", () => {
+    // 0.0.13's binding hands out 1024-node chunks; this runtime reads 256-node chunks.
+    const links = new TreeLinks({ linkChunk: () => new Uint32Array(1024 * 8) }, 1);
+    expect(() => links.read(2, 0)).toThrow(/don't match/);
+    expect(
+      () => new TreeLinks({ linkChunk: () => null, heldChunk: () => new Uint32Array(96) }, 1)
+    ).toThrow(/don't match/);
+  });
 });

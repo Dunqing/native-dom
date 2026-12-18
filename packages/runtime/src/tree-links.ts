@@ -84,6 +84,9 @@ const MAX_MIRRORED_ID = 0x7fffffff;
 /** Words of wrapper marks per held chunk; pin marks follow them. */
 const HELD_WORDS = (1 << CHUNK_SHIFT) >>> 5;
 const INDEX_MASK = 0xffffff;
+/** Words of a link chunk and of a held chunk, as `link_mirror.rs` sizes them. */
+const LINK_CHUNK_WORDS = (1 << CHUNK_SHIFT) << SLOTS_SHIFT;
+const HELD_CHUNK_WORDS = HELD_WORDS * 3;
 
 const MAX_PIN_COUNT = 0xffff;
 
@@ -411,7 +414,7 @@ export class TreeLinks {
   /**
    * Parent element id of `id`, null when parent is absent or non-element (Document /
    * ShadowRoot / DocumentFragment), or undefined when native must answer. Reuses the same
-   * chunk lookup when `id` and its parent share a 1024-node chunk.
+   * chunk lookup when `id` and its parent share a mirror chunk.
    */
   parentElementId(id: number): number | null | undefined {
     if (id > MAX_MIRRORED_ID) {
@@ -900,6 +903,7 @@ export class TreeLinks {
     if (array === undefined) {
       return undefined;
     }
+    checkChunkLength(array, HELD_CHUNK_WORDS, "held");
     while (this.#held.length < chunk) {
       this.#held.push(undefined);
     }
@@ -916,10 +920,27 @@ export class TreeLinks {
       this.#available = false;
       return undefined;
     }
+    checkChunkLength(array, LINK_CHUNK_WORDS, "link");
     while (this.#chunks.length < chunk) {
       this.#chunks.push(undefined);
     }
     this.#chunks[chunk] = array;
     return array;
+  }
+}
+
+/**
+ * Throws when a chunk's length isn't the one this runtime reads. A binding from another commit
+ * can size chunks differently (266deb57 went from 1024 to 256 nodes), and the runtime would then
+ * read links and write held marks at the wrong nodes without any error (t851). Runs once per
+ * loaded chunk, not per read.
+ */
+function checkChunkLength(array: Uint32Array, expected: number, kind: string): void {
+  if (array.length !== expected) {
+    throw new Error(
+      `native-dom: @native-dom/runtime and its @native-dom/native-core binding don't match: ` +
+        `a ${kind} chunk has ${array.length} words where this runtime reads ${expected}. ` +
+        `Install the runtime and native-core built from the same commit.`
+    );
   }
 }
