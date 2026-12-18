@@ -1,0 +1,15 @@
+⎯⎯⎯⎯⎯⎯ Failed Tests 28 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/plugins/content_embed/content_embed_caret.spec.ts > ContentEmbedCaret entering an embed > enters with Up and Down only from the line next to the embed
+CKEditorError: unexpected-error
+Read more: https://ckeditor.com/docs/ckeditor5/latest/support/error-codes.html#error-unexpected-error
+Original error: NotFoundError: Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node.
+ ❯ ensurePreInsertionValidity ../../node_modules/@native-dom/runtime/src/dom/node-helpers.ts:244:13
+ ❯ #assertInsertable ../../node_modules/@native-dom/runtime/src/dom/node.ts:2056:5
+ ❯ #insertBefore ../../node_modules/@native-dom/runtime/src/dom/node.ts:966:10
+ ❯ HTMLDivElement._insertBefore ../../node_modules/@native-dom/runtime/src/dom/node.ts:958:17
+ ❯ HTMLDivElement.insertBefore ../../node_modules/@native-dom/runtime/src/dom/node.ts:935:17
+ ❯ insertAt ../../node_modules/@ckeditor/ckeditor5-utils/src/dom/insertat.ts:22:16
+ ❯ ViewRenderer._updateChildren ../../node_modules/@ckeditor/ckeditor5-engine/src/view/renderer.ts:787:5
+ ❯ ViewRenderer.render ../../node_modules/@ckeditor/ckeditor5-engine/src/view/renderer.ts:310:9
+ ❯ EditingView._render ../../node_modules/@ckeditor/ckeditor5-engine/src/view/view.ts:823:18
