@@ -6,6 +6,8 @@
 // is a function of a realm whose setup hasn't torn down yet; its teardown clears them.
 // docs/design/realm-mode.md, "Process state".
 
+import { watchSharedObject } from "./realm-shared-objects.js";
+
 const { types } = process.getBuiltinModule("node:util") as typeof import("node:util");
 
 type TimerClear = (handle: unknown) => void;
@@ -26,8 +28,13 @@ interface RealmTimers {
 const realmTimers = new WeakMap<object, RealmTimers>();
 
 function ownerOf(callback: unknown): RealmTimers | undefined {
-  if (typeof callback !== "function") return undefined;
-  let current: object | null = Object.getPrototypeOf(callback) as object | null;
+  if (typeof callback !== "function" || types.isProxy(callback)) return undefined;
+  let current: object | null;
+  try {
+    current = Object.getPrototypeOf(callback) as object | null;
+  } catch {
+    return undefined;
+  }
   for (let depth = 0; current && depth < 4; depth++) {
     if (types.isProxy(current)) return undefined;
     const owner = realmTimers.get(current);
@@ -96,6 +103,8 @@ function install(): void {
     hostSetImmediate as unknown as (...args: unknown[]) => unknown,
     hostClearImmediate as TimerClear
   );
+  // A file can replace or delete these exports; put the wrappers back at teardown.
+  watchSharedObject(timers);
 }
 
 /**

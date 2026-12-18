@@ -328,6 +328,80 @@ describe("realm mode (Vitest's vm pools)", () => {
   }
 
   for (const pool of ["realmPool", "vmThreads"] as const) {
+    it(
+      `${pool}: puts back process state, shared members and node:timers a file replaced`,
+      { timeout: 60_000 },
+      async () => {
+        const root = mkdtempSync(join(fixture, "..", "state-restore-"));
+        const exitCode = process.exitCode;
+        vi.stubEnv("ND_KEEP", "kept");
+        vi.stubEnv("ND_ORIGINAL_CWD", process.cwd());
+        try {
+          writeFileSync(
+            join(root, "a-state.test.js"),
+            `
+            import { expect, it } from 'vitest';
+            import fs from 'node:fs';
+            import timers from 'node:timers';
+            it('leaves state behind', () => {
+              delete process.env.ND_KEEP;
+              process.env = { ...process.env, ND_LEAK: '1' };
+              process.cwd = () => '/patched';
+              const original = fs.close;
+              original.ndMarker = 'original';
+              fs.close = function patched() { throw new Error('patched'); };
+              const wrapped = timers.setTimeout;
+              wrapped.ndMarker = 'wrapper';
+              timers.setTimeout = function patched() { throw new Error('patched'); };
+            });
+          `
+          );
+          writeFileSync(
+            join(root, "b-check.test.js"),
+            `
+            import { expect, it } from 'vitest';
+            import fs from 'node:fs';
+            import timers from 'node:timers';
+            it('starts clean', async () => {
+              expect(process.env.ND_KEEP).toBe('kept');
+              expect(process.env.ND_LEAK).toBeUndefined();
+              expect(process.cwd()).toBe(process.env.ND_ORIGINAL_CWD);
+              expect(fs.close.ndMarker).toBe('original');
+              expect(timers.setTimeout.ndMarker).toBe('wrapper');
+              await new Promise((resolve) => timers.setTimeout(resolve, 1));
+            });
+          `
+          );
+          class Ordered extends BaseSequencer {
+            override async sort(files: TestSpecification[]) {
+              return files.sort((left, right) => left.moduleId.localeCompare(right.moduleId));
+            }
+          }
+          const run = await startVitest([], {
+            root,
+            config: false,
+            watch: false,
+            reporters: [],
+            pool: pool === "realmPool" ? realmPool() : pool,
+            isolate: false,
+            maxWorkers: 1,
+            sequence: { sequencer: Ordered },
+            environment: source("../index.ts")
+          });
+          await run.close();
+          expect(run.state.getUnhandledErrors()).toEqual([]);
+          const tasks = run.state.getFiles().flatMap((file) => file.tasks);
+          expect(tasks.map((task) => task.result?.state)).toEqual(["pass", "pass"]);
+        } finally {
+          vi.unstubAllEnvs();
+          process.exitCode = exitCode;
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+    );
+  }
+
+  for (const pool of ["realmPool", "vmThreads"] as const) {
     // Vitest's vm loader runs require(esm) from Node 24.9 (realm-hints.ts).
     it.skipIf(!vmRequiresEsm())(
       `${pool}: require() of an ES module with a default export returns Node's __esModule facade`,

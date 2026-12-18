@@ -157,6 +157,10 @@ describe("realm leftovers", () => {
       patched: []
     };
     expect(describeRetainer([leftover])).toBeUndefined();
+    expect(describeRetainer([{ ...leftover, patched: ["process.cwd"] }])).toBeUndefined();
+    expect(describeRetainer([{ ...leftover, patched: ["process.cwd", "process.emit"] }])).toBe(
+      "a replaced process.emit"
+    );
     expect(describeRetainer([{ ...leftover, patched: ["process.emit"] }])).toBe(
       "a replaced process.emit"
     );

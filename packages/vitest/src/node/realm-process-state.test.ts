@@ -72,6 +72,20 @@ describe("realm process state", () => {
     expect(calls).toEqual(["umask 22"]);
   });
 
+  it("keeps restoring the other state when a step throws", () => {
+    const { fake, calls, state } = host();
+    const restore = captureProcessState(fake, true);
+    fake.env = Object.freeze({ LEAK: "1" }) as Record<string, string | undefined>;
+    fake.title = "leak";
+    fake.chdir("/tmp");
+    fake.umask(0o77);
+    calls.length = 0;
+    restore();
+    expect(fake.title).toBe("node");
+    expect(state).toEqual({ directory: "/project", mask: 0o22 });
+    expect(calls).toEqual(["chdir /project", "umask 22"]);
+  });
+
   it("leaves the directory and umask alone in a worker thread, and survives a removed directory", () => {
     const { fake, calls, state } = host();
     const restore = captureProcessState(fake, false);

@@ -69,20 +69,36 @@ export function captureProcessState(host = worker, canMove = mainThread): () => 
     mask = host === worker ? (workerUmask ??= host.umask()) : host.umask();
   }
   return () => {
-    const current = host.env;
-    for (const key of Object.keys(current)) {
-      if (!(key in env)) delete current[key];
-    }
-    for (const key in env) {
-      // Assigning an unchanged variable would still call setenv and reset V8's time zone.
-      if (current[key] !== env[key]) current[key] = env[key];
-    }
-    if (host.argv !== argv) host.argv = argv;
-    if (argv.length !== args.length || argv.some((value, index) => value !== args[index])) {
-      argv.length = 0;
-      for (const value of args) argv.push(value);
-    }
-    if (host.title !== title) host.title = title;
+    // Each step catches its own failure (a file can freeze process.env or argv), so one
+    // throwing still lets the others run.
+    try {
+      const current = host.env;
+      for (const key of Object.keys(current)) {
+        if (!(key in env)) {
+          try {
+            delete current[key];
+          } catch {}
+        }
+      }
+      for (const key in env) {
+        // Assigning an unchanged variable would still call setenv and reset V8's time zone.
+        try {
+          if (current[key] !== env[key]) current[key] = env[key];
+        } catch {}
+      }
+    } catch {}
+    try {
+      if (host.argv !== argv) host.argv = argv;
+    } catch {}
+    try {
+      if (argv.length !== args.length || argv.some((value, index) => value !== args[index])) {
+        argv.length = 0;
+        for (const value of args) argv.push(value);
+      }
+    } catch {}
+    try {
+      if (host.title !== title) host.title = title;
+    } catch {}
     if (!canMove) return;
     if (directory !== undefined) {
       let now: string | undefined;
@@ -99,6 +115,8 @@ export function captureProcessState(host = worker, canMove = mainThread): () => 
         }
       }
     }
-    if (mask !== undefined) host.umask(mask);
+    try {
+      if (mask !== undefined) host.umask(mask);
+    } catch {}
   };
 }

@@ -263,10 +263,12 @@ function listeners(events: string[]) {
     : `process ${events.slice(0, -1).join(", ")} and ${events.at(-1)} listeners`;
 }
 
-/** The first leftover that keeps the realm, for the leak warning. */
+/** The leftover that keeps the realm after teardown, for the leak warning. Teardown restores
+ * the shared members it can, so only a process.emit replacement stays; anything else still
+ * holding the realm is found by `retainer()`'s scan when the leak is reported. */
 export function describeRetainer(leftovers: readonly Leftover[]): string | undefined {
   for (const leftover of leftovers) {
-    if (leftover.patched.length) return `a replaced ${leftover.patched[0]}`;
+    if (leftover.patched.includes("process.emit")) return "a replaced process.emit";
   }
   return undefined;
 }

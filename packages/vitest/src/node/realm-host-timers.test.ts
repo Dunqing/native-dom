@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { constants, createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
 import { trackRealmTimers } from "./realm-host-timers.js";
+import { restoreSharedObjects } from "./realm-shared-objects.js";
 
 function realm() {
   return createContext(constants.DONT_CONTEXTIFY) as typeof globalThis;
@@ -58,5 +59,35 @@ describe("realm host timers", () => {
       ) => unknown
     );
     await expect(waitPromise(1)).resolves.toBeUndefined();
+  });
+
+  it("passes a proxy callback through without invoking its traps", () => {
+    const { proxy, revoke } = Proxy.revocable(() => {}, {});
+    revoke();
+    const handle = timers.setTimeout(proxy as unknown as () => void, 60_000);
+    timers.clearTimeout(handle);
+  });
+
+  it("puts node:timers exports back when a file replaces one", async () => {
+    const context = realm() as typeof globalThis & { fired?: boolean };
+    const release = trackRealmTimers(context);
+    const wrapped = timers.setTimeout;
+    const replacement = (() => {
+      throw new Error("patched");
+    }) as unknown as typeof timers.setTimeout;
+    Object.defineProperty(timers, "setTimeout", {
+      value: replacement,
+      writable: true,
+      configurable: true,
+      enumerable: true
+    });
+    expect(timers.setTimeout).toBe(replacement);
+    expect(restoreSharedObjects()).toBeGreaterThan(0);
+    expect(timers.setTimeout).toBe(wrapped);
+    const callback = runInContext("() => { globalThis.fired = true }", context) as () => void;
+    timers.setTimeout(callback, 60_000);
+    expect(release()).toBe(1);
+    await wait(5);
+    expect(context.fired).toBeUndefined();
   });
 });

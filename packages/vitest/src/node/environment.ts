@@ -700,8 +700,12 @@ export const environment: Environment = {
       try {
         releaseTimers();
       } catch {}
-      restoreProcess();
-      restoreSharedObjects();
+      try {
+        restoreSharedObjects();
+      } catch {}
+      try {
+        restoreProcess();
+      } catch {}
       finish(global);
       throw error;
     } finally {
@@ -772,11 +776,13 @@ export const environment: Environment = {
             try {
               handles.releaseProcessListeners();
             } catch {}
-            try {
-              restoreProcess();
-            } catch {}
+            // Shared members first, so a file that replaced process.env gets the original
+            // object back before restoreProcess() puts its variables back.
             try {
               restoreSharedObjects();
+            } catch {}
+            try {
+              restoreProcess();
             } catch {}
             if (modules) {
               try {

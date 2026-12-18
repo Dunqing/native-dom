@@ -231,8 +231,9 @@ export function trackRealmHostHandles(
       let removed = 0;
       try {
         const events = eventNames.call(process);
-        // Removing a listener emits "removeListener": drop the realm's removeListener
-        // listeners first so the rest don't call its code.
+        // Removing a listener emits "removeListener". Drop the realm's removeListener
+        // listeners first so removing the others doesn't call them; with two or more, removing
+        // the first still notifies the rest synchronously (Node offers no silent removal).
         const order = events.includes("removeListener")
           ? ["removeListener", ...events.filter((event) => event !== "removeListener")]
           : events;
