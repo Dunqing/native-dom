@@ -1,0 +1,255 @@
+{
+ "total": {
+  "passed": 3260,
+  "failed": 64,
+  "files_failed": 61
+ },
+ "files": {
+  "src/theme/tables.spec.ts": {
+   "passed": 1,
+   "failed": 1,
+   "tests": [
+    "tables.css fills the width of the content unless resized, on screen and in print"
+   ],
+   "msg": ""
+  },
+  "src/plugins/collapsible_list_items.spec.ts": {
+   "passed": 37,
+   "failed": 3,
+   "tests": [
+    "CollapsibleListItems toggles when the rendered arrow is clicked at its real on-screen position",
+    "CollapsibleListItems fills the arrow into a circle while the pointer is on it",
+    "CollapsibleListItems toggles a to-do list item when its gutter arrow is clicked"
+   ],
+   "msg": ""
+  },
+  "src/plugins/drag_out_of_editor.spec.ts": {
+   "passed": 1,
+   "failed": 1,
+   "tests": [
+    "dragging text out of the editor (#8280) moves the text into a text box outside the editor"
+   ],
+   "msg": ""
+  },
+  "src/plugins/hidden_blocks.spec.ts": {
+   "passed": 40,
+   "failed": 4,
+   "tests": [
+    "HiddenBlocks while dragging drags a collapsed section whole with the handle, which stays collapsed",
+    "HiddenBlocks while dragging drops a block below a collapsed heading after its section, which expands",
+    "HiddenBlocks while dragging drops a collapsed section below a collapsed heading after its section",
+    "HiddenBlocks while dragging drags the section of a heading selected whole, without the handle"
+   ],
+   "msg": ""
+  },
+  "src/plugins/inline_widget_caret.spec.ts": {
+   "passed": 13,
+   "failed": 6,
+   "tests": [
+    "InlineWidgetCaret Up and Down moves down from the start of a widget over its middle line to its end",
+    "InlineWidgetCaret Up and Down moves up from the text after a widget over its middle line to its start",
+    "InlineWidgetCaret Up and Down moves down to the edge between two widgets",
+    "InlineWidgetCaret real key presses enters a wrapped widget on its last line, and leaves it from its first",
+    "InlineWidgetCaret real key presses goes on from the edge between two widgets to the line after it",
+    "InlineWidgetCaret real key presses moves over the middle line of a widget, and on from the line after it"
+   ],
+   "msg": ""
+  },
+  "src/plugins/scrollable_bar.spec.ts": {
+   "passed": 10,
+   "failed": 1,
+   "tests": [
+    "scrollable bar stops a hold at the edge or a canceled pointer, and holds the main button"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_distribute_columns.spec.ts": {
+   "passed": 22,
+   "failed": 1,
+   "tests": [
+    "DistributeTableColumnsCommand on a table that was never resized measures right-to-left content"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_scroll.spec.ts": {
+   "passed": 23,
+   "failed": 1,
+   "tests": [
+    "the edge fades of a scrolling table leaves the scrolling tables that a widget draws to their own editor"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_scroll_read_only.spec.ts": {
+   "passed": 6,
+   "failed": 4,
+   "tests": [
+    "applyTableScroll scrolls a table wider than the content",
+    "applyTableScroll sizes tables by the reference width where one is set",
+    "applyTableScroll keeps the caption above the table and in view while the table scrolls",
+    "applyTableScroll fades the edges that a scrolling table continues past"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_sticky_header.spec.ts": {
+   "passed": 1,
+   "failed": 1,
+   "tests": [
+    "TableStickyHeader keeps the header rows in view and measures them again when they change"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_sticky_header_read_only.spec.ts": {
+   "passed": 7,
+   "failed": 7,
+   "tests": [
+    "applyStickyTableHeaders keeps the header rows at the top of the scrolled area until the table ends",
+    "applyStickyTableHeaders hides the rows under the header rows behind the content background while they stick",
+    "applyStickyTableHeaders leaves the header rows in place while `sticky-table-headers-disabled` is set",
+    "applyStickyTableHeaders measures the header rows again when the table grows while they stick",
+    "applyStickyTableHeaders sticks below the scroll padding of the scrolled area",
+    "applyStickyTableHeaders moves the header rows by device pixels where scroll offsets are rounded",
+    "applyStickyTableHeaders keeps the header rows of a table that scrolls sideways in view"
+   ],
+   "msg": ""
+  },
+  "src/plugins/block_reference/block_reference_read_only.spec.ts": {
+   "passed": 10,
+   "failed": 1,
+   "tests": [
+    "showAnchor scrolls the root of a page that has no scrolling element"
+   ],
+   "msg": ""
+  },
+  "src/plugins/aside/aside_layout.spec.ts": {
+   "passed": 8,
+   "failed": 4,
+   "tests": [
+    "aside styles floats a wrapped aside at the side, 22em wide unless resized, with a gap to the text",
+    "aside styles sets a heading, a code block and a table in the width beside a wrapped aside",
+    "aside styles sets a scrollable table of the read-only view in the width beside a wrapped aside",
+    "aside styles moves a heading below a wrapped aside that leaves no room for its longest word"
+   ],
+   "msg": ""
+  },
+  "src/plugins/collapsible/open_state.spec.ts": {
+   "passed": 14,
+   "failed": 1,
+   "tests": [
+    "collapsible open state toggling keeps the arrow's aria-expanded in sync"
+   ],
+   "msg": ""
+  },
+  "src/plugins/collapsible_headings/collapsible_headings_read_only.spec.ts": {
+   "passed": 12,
+   "failed": 1,
+   "tests": [
+    "isOnHeadingArrow finds the arrow right after the text with the heading styles without an underline"
+   ],
+   "msg": ""
+  },
+  "src/plugins/collapsible_headings/collapsible_headings_ui.spec.ts": {
+   "passed": 6,
+   "failed": 1,
+   "tests": [
+    "CollapsibleHeadingsUI takes a press right after the text with the plain heading style"
+   ],
+   "msg": ""
+  },
+  "src/plugins/format_painter/format_painter_ui.spec.ts": {
+   "passed": 14,
+   "failed": 2,
+   "tests": [
+    "FormatPainterUI one-shot painting paints onto a real click's selection, not the one it replaced",
+    "FormatPainterUI one-shot painting paints onto a real drag-selection"
+   ],
+   "msg": ""
+  },
+  "src/plugins/math/main_form_view.spec.ts": {
+   "passed": 16,
+   "failed": 2,
+   "tests": [
+    "MainFormView with the preview enabled shares the height of a resized form evenly between its two fields",
+    "MainFormView with the preview enabled grows the math field to fit a tall formula"
+   ],
+   "msg": ""
+  },
+  "src/plugins/math/math_command.spec.ts": {
+   "passed": 13,
+   "failed": 1,
+   "tests": [
+    "getBalloonPositionData opens the form above the equation only when it does not fit below"
+   ],
+   "msg": ""
+  },
+  "src/plugins/math/math_input_view.spec.ts": {
+   "passed": 63,
+   "failed": 2,
+   "tests": [
+    "MathInputView lets a theme draw the menu headings",
+    "MathInputView anchors the tooltips of the toggles to them, out of the scrolling field"
+   ],
+   "msg": ""
+  },
+  "src/plugins/math/math_input_view_unavailable.spec.ts": {
+   "passed": 0,
+   "failed": 1,
+   "tests": [
+    "MathInputView when MathLive fails to load shows a notice in place of the math field and keeps the LaTeX field working"
+   ],
+   "msg": ""
+  },
+  "src/plugins/multicolumn/multicolumn_layout.spec.ts": {
+   "passed": 7,
+   "failed": 4,
+   "tests": [
+    "multicolumn layout styles stacks the columns below 500px, alternating backgrounds only in the editor",
+    "multicolumn layout styles borders the widget and darkens alternate rows on the dark theme only on mobile",
+    "multicolumn layout styles stacks a nested layout by its own width",
+    "multicolumn layout styles keeps its width in a table cell beside long text"
+   ],
+   "msg": ""
+  },
+  "src/plugins/resizable_widgets/resizable_widgets.spec.ts": {
+   "passed": 22,
+   "failed": 1,
+   "tests": [
+    "ResizableWidgets shows grips on the edges too on a touch screen"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_column_bar/table_column_bar.spec.ts": {
+   "passed": 29,
+   "failed": 10,
+   "tests": [
+    "TableColumnBar layout leaves room after the end of a scrolling table while touch is in use",
+    "TableColumnBar dividers shows a resize on the table and saves it to the model on release",
+    "TableColumnBar dividers keeps pixels for a table sized in pixels",
+    "TableColumnBar dividers grows a column by the distance dragged in a table aligned to a side",
+    "TableColumnBar dividers snaps to the start width and the widths beside it",
+    "TableColumnBar dividers keeps a narrow column at its width or wider",
+    "TableColumnBar dividers restores the saved widths of a resized table on a cancel",
+    "TableColumnBar dividers scrolls the table near the ends of its visible part",
+    "TableColumnBar dividers keeps a scrolled table still while the last divider moves into the room",
+    "TableColumnBar dividers resizes towards the left in right-to-left content"
+   ],
+   "msg": ""
+  },
+  "src/plugins/table_touch_selection/table_touch_selection.spec.ts": {
+   "passed": 19,
+   "failed": 2,
+   "tests": [
+    "TableTouchSelection overlay fades in each time it shows, unless motion is reduced",
+    "TableTouchSelection overlay hides the cells under the stuck header rows, unless the selection includes them"
+   ],
+   "msg": ""
+  },
+  "src/plugins/vim/vim_shell.spec.ts": {
+   "passed": 0,
+   "failed": 1,
+   "tests": [
+    "TriliumVim loads the modules of Vim mode only once it is turned on"
+   ],
+   "msg": ""
+  }
+ }
+}
