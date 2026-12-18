@@ -10,7 +10,7 @@
   "model": null,
   "effort": "high",
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZL38iiPYJJ4SbuJZQ",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t848",
   "approval": "Coordinator asked: \"Should I queue the release checks now ...\"; User: \"go ahead\" (2026-12-18)",
