@@ -5,9 +5,9 @@
   "default_branch": "main",
   "main_at_start": "75111f1",
   "run_limit": 9,
-  "dispatcher": "session_018ogydb6FxaqLZ75v6xCToS",
-  "pending_check": "set by coordinator",
-  "report_session": "session_018ogydb6FxaqLZ75v6xCToS",
+  "dispatcher": "session_018ogydbwGVxBjpTnWYrQ6Cj",
+  "pending_check": null,
+  "report_session": "session_018ogydbwGVxBjpTnWYrQ6Cj",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
   ],
@@ -554,8 +554,8 @@
     "t842 follow-ups: <col> widths, SVG size in inline-flex, verify 23 unverified ckeditor failures.",
     "t835 session: OK to archive (its question was answered by t844)?"
   ],
-  "handoff": "wip/perf-2-handoff-r21 HANDOFF-r21.md (rewritten 2026-12-18); r20 = session_018ogydb6FxaqLZ75v6xCToS",
-  "coordinator": "session_018ogydb6FxaqLZ75v6xCToS",
+  "handoff": "HANDOFF-r21.md on wip/perf-2-handoff-r21",
+  "coordinator": "session_018ogydbwGVxBjpTnWYrQ6Cj",
   "pending_pass_work": [
     "After every comparison task (t581, t582, t583, t587-t602) has a result: add a task (opus, depends_on all of them, files packages/vitest/ and docs/) that makes realm mode (vmThreads) nativeDomBrowser()'s default pool; users opt out by setting `pool` themselves (no native-dom option; t585: realm mode is enabled by Vitest's pool vmThreads/vmForks). Condition: realm passes wherever native-dom's default mode passes; fix first or list exceptions in the brief/docs. Source: decisions.md 2026-12-11 ~07:10 UTC; realm stays opt-in until then. t580's sweep is no longer a prerequisite (decisions.md 07:31 UTC); use its result if it has landed.",
     "After t619 reports: the coordinator re-measures the Preact realm-vs-happy-dom-vm gap with t619's result (t617 a2, 1d8836c on wip/perf-2-t617: realm 6.43 s wall / 18.09 s CPU vs happy-dom vm 5.36 / 13.39; per-file setup is only ~1.3 s of the 4.7 s CPU gap) and then proposes the CPU-profile task (realm vs happy-dom on Preact) to the user. No profiling task before t619 reports. Source: decisions.md 2026-12-11 ~11:20 UTC.",
@@ -603,8 +603,6 @@
     "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha).",
     "Cloud sessions can't create tags (403 on gh api git/refs and on git push of tags): the user creates release tags; bumpp needs --release <version>."
   ],
-  "pending_check_note": "r20 pass 03:00: pending check trig_01NoPn2DniFZ9S4QUCULaTHj due 2026-12-17T04:00:00Z (t832 running).",
-  "pending_check_due": "2026-12-17T04:00:00Z",
   "t829_followups": [
     "The per-worker module-text map is the user's open PR vitest-dev/vitest#12322.",
     "The warm-runtime design study (wip/perf-2-t829 52bd2cb, research/t829/DESIGN-warm-runtime.md) recommends no runtime rewrite now."
