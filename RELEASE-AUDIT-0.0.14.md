@@ -8,7 +8,7 @@ Audited 2026-12-18 ~14:00-15:00 UTC (t848), read-only on product code, in `/home
 
 ## Summary
 
-- **Recommended version: 0.0.14.** No release blocker found.
+- **Recommended version: 0.0.14, but not from `b8c046e`.** **Release blocker (found by t850, fix in t851):** `266deb5` `perf(native-core): hand out link mirror chunks of 256 nodes` makes CKEditor's `content_embed_caret` (Trilium `30d9a544`, browser mode) fail 28 of 29 tests: the first test's `insertBefore` throws `NotFoundError` ("not a child of this node") and the rest cascade. It fails only 1 on `9e5b721a`, and Chromium passes 29. `git bisect` names `266deb5` (`results/t850-a1.json`). The realm suites and the release check above don't exercise this path. Release only after t851's fix lands on main with green CI.
 - **CI (native-core jobs included), WPT and CodSpeed pass on `b8c046e`**, as on `46c7b858`. The two failures on main since the tag were fixed by the next push.
 - **The realm teardown commits change no real-suite result.** 12 suites on `vmThreads` and `vmForks` (24 runs per side), release bindings, Node 24.22.3: every pass, fail and skip count, and every failing test, is the same at `46c7b858` as at v0.0.13. Monitor's scheduled Compatibility run on `f1cc93f` (12:53 UTC, after the three teardown commits) passed.
 - **The published 0.0.13 packages pass a smoke install** on Node 22 and 24 (Vitest with and without the plugin, Jest).
@@ -186,7 +186,7 @@ It doesn't cover the eight-platform binding builds, which run only in `Release: 
 
 Board `coord/perf-2` at the time of writing.
 
-- **No item on the board is marked as a release blocker**, and none of the checks above found one.
+- **Release blocker (found by t850, fix in t851):** `266deb5` `perf(native-core): hand out link mirror chunks of 256 nodes` makes CKEditor's `content_embed_caret` (Trilium `30d9a544`, browser mode) fail 28 of 29 tests: the first test's `insertBefore` throws `NotFoundError` ("not a child of this node") and the rest cascade. It fails only 1 on `9e5b721a`, and Chromium passes 29. `git bisect` names `266deb5` (`results/t850-a1.json`). The realm suites and the release check above don't exercise this path. Release only after t851's fix lands on main with green CI.
 - **Fix before tagging (docs, not a blocker):** `docs/compatibility.md` lists "A `FormData` body in Node's `Request`, `Response` or `fetch()` on Node 24 ... Fix in progress" under known gaps, and its intro counts it as one of two. `07b9133` and `48f0940` fixed it except for Node's own `Request`/`Response` outside realm mode (`docs/design/environments.md`, "One FormData"). The entry should be narrowed to that case.
 - **Docs, low:** `docs/design/realm-mode.md` keeps the end-to-end numbers measured with the timer wrapper present (the 44-file suite's 2.4% gain); they weren't measured again after `46c7b85`. The notes shouldn't cite that gain.
 - **Cosmetic:** two overlapping "Shared members" comments in `packages/vitest/src/node/environment.ts` (~783-786); the JSDoc in `realm-leftovers.ts` (~226) still says the retainer can come from `finish`, but `f1cc93f` removed that map.
@@ -245,10 +245,11 @@ All published packages move to 0.0.14: `@native-dom/native-core` and its platfor
 
 Not run: `pnpm release`, tag creation, publishing. Cloud sessions can't create tags, so the user runs this.
 
-1. Optional, before releasing: narrow the stale `docs/compatibility.md` FormData entry (section 4). That moves main, so the commit below changes; rerun CI on the new head.
-2. On a clean checkout of `main` at **`b8c046e794b392db1154c476da64b66768a6767d`**, run `pnpm release --release 0.0.14`. `scripts/release-unified.mjs` then:
+0. **Precondition: t851 fixes the `266deb5` link-mirror regression** (Trilium `content_embed_caret` 28/29 failures) on main, with CI, WPT and CodSpeed green and `content_embed_caret` passing again. `b8c046e` is not releasable.
+1. Optional, before releasing: narrow the stale `docs/compatibility.md` FormData entry (section 4).
+2. On a clean checkout of `main` at **the head that has t851's fix** (`b8c046e794b392db1154c476da64b66768a6767d` plus t851; name the exact SHA when it lands), run `pnpm release --release 0.0.14`. `scripts/release-unified.mjs` then:
    - runs bumpp on the six version files (native-core `package.json` and `Cargo.toml`, runtime, vitest, vitest-environment, jest-environment), which runs `release:unified:check`, commits **`release: native-dom v0.0.14`** on top of `b8c046e`, and tags it **`native-core-v0.0.14`**;
    - tags the same commit **`packages-v0.0.14`**;
    - pushes `main` and both tags to origin (bumpp pushes the commit and `native-core-v0.0.14` after asking for confirmation; the script then pushes `packages-v0.0.14`).
 3. The tag pushes start `Release: native core` (eight platform bindings and `@native-dom/native-core`) and `Release: JS packages` (runtime, vitest, vitest-environment-native-dom, jest-environment), which publish 0.0.14 to npm. Published Smoke runs after them.
-4. If main moves past `b8c046e` before step 2, the release builds on the new head: check its CI first.
+4. The release builds on whatever main is at step 2: check that head's CI, and that it includes t851, first.
