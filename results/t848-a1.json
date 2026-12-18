@@ -1,0 +1,25 @@
+{
+  "task": "t848",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": "b8c046e794b392db1154c476da64b66768a6767d",
+  "wip_branch": "wip/perf-2-t848",
+  "gate": "No code change. pnpm release:unified:check passed on 46c7b858 (7m57s) and on b8c046e (5m33s): 0 errors, 51 lint warnings, cargo test 435 passed/1 ignored, all Vitest runs passed, notices current (125 crates), consumer smoke passed, no tracked file changed. CI (incl. native-core jobs), WPT 11/11 and CodSpeed green on b8c046e and on 46c7b858.",
+  "summary": "No release blocker found; main b8c046e is safe to release as v0.0.14. Realm-mode suites: 12 suites x vmThreads/vmForks (24 runs per side), release bindings, Node 24.22.3, monitor-native-dom 3822d58: identical pass/fail/skip counts and identical failing tests at 46c7b858 vs v0.0.13 20391d90, so the teardown commits d82b9c5/e8089e3/f1cc93f/46c7b85 add no failure (the pre-existing vm-pool failures in tanstack-query-core, vueuse vmThreads, reka-ui-core and element-plus are the same on both sides). Monitor's scheduled Compatibility run 50299339447 on f1cc93f passed. Published 0.0.13 smoke install passed on Node 22 and 24 (Vitest with nativeDom() and with environment native-dom, Jest). Main failures since the tag (Node 26 FormData test on 07b9133, screen +6% dist/browser counters on the push with 29ca675) were fixed or accepted by the next push. t849 landed b8c046e (img natural size in layout) and was reviewed in the audit; CI green and release check rerun on it. Audit: RELEASE-AUDIT-0.0.14.md on coord/perf-2.",
+  "plan": "Needs the user's confirmation. (Optional first: narrow the stale docs/compatibility.md FormData entry, which moves main and changes the commit below.) On a clean checkout of main at b8c046e794b392db1154c476da64b66768a6767d, run `pnpm release --release 0.0.14`: bumpp bumps the six version files, runs release:unified:check, commits `release: native-dom v0.0.14` on top of b8c046e, tags it native-core-v0.0.14 and pushes the commit and tag (after its confirmation prompt); the script tags the same commit packages-v0.0.14 and pushes it. The tag pushes start `Release: native core` and `Release: JS packages`, which publish 0.0.14 to npm. If main moves past b8c046e first, check the new head's CI and release from it.",
+  "known_gaps": [
+    "docs/compatibility.md still lists the Node 24 FormData body gap as 'Fix in progress' (fixed by 07b9133/48f0940 except Node's own Request/Response outside realm mode). Docs, not a blocker.",
+    "docs/design/realm-mode.md keeps end-to-end numbers measured with the reverted timer wrapper present; not re-measured after 46c7b85.",
+    "Cosmetic: overlapping 'Shared members' comments in packages/vitest/src/node/environment.ts ~783-786; stale JSDoc in realm-leftovers.ts ~226; NATIVE_DOM_VITEST_MODULES listed as developer-only in docs/options.md.",
+    "29ca675 moved 4 dist/browser screen counters by ~6% without saying so in its message (AGENTS.md asks for it).",
+    "Suites not covered locally: Directus, n8n, Element Web, Mattermost, antd, browser-mode projects, the default realmPool() side."
+  ],
+  "gotchas": [
+    "A container restart killed the base suite run mid-way; results written per suite survived on disk, so resume by suite instead of rerunning.",
+    "pnpm bench:real:install --tarballs=<dir> after scripts/build-native-dom.sh <checkout> <dir> gives each side its own install; build each side with its own CARGO_TARGET_DIR.",
+    "Default node in the cloud image is 22.23.5; monitor CI uses Node 24 (/opt/node24/bin, 24.22.3) and realm mode warns before 24.22.0."
+  ],
+  "follow_ups": [
+    "t850 (review of t849) was still running when this finished."
+  ]
+}
