@@ -11,7 +11,7 @@ n=${#sides[@]}
 for ((r = 1; r <= rounds; r++)); do
   for ((i = 0; i < n; i++)); do
     s=${sides[$(( (i + r - 1) % n ))]}; build=${s%%:*}; dom=${s#*:}; [ "$dom" = "$s" ] && dom=native-dom
-    label=${build}-${dom}; [ "$build" = aa ] && build=base
+    label=${build}-${dom}; [ "$build" = aa ] && build=base; [ "$build" = base ] && build=${BASE_BUILD:-base}
     /home/user/t835/scripts/swap.sh "$dir" "$ver" "$build"
     log=$out/r$r-$label.log
     start=$(date +%s.%N)
@@ -28,4 +28,4 @@ for ((r = 1; r <= rounds; r++)); do
     echo "round=$r side=$label $line treeCpu=${cpu}s" | tee -a $out/summary.txt
   done
 done
-/home/user/t835/scripts/swap.sh "$dir" "$ver" base
+/home/user/t835/scripts/swap.sh "$dir" "$ver" ${BASE_BUILD:-base}

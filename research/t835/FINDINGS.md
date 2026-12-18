@@ -91,3 +91,16 @@ happy-dom/native-dom wall ratio, base -> all: Element Web 1.095 -> 1.024, VueUse
 - P2 is within noise everywhere, realm included. Not worth its change to when mock checks run.
 - Nothing here reduces realm cost: realm loading is evaluation, per-context glue and GC. t832 (wip/perf-2-t832-research ecf0bcd) measured per-realm module creation on Element Web: about 1,290 node_modules ES modules per file at 28 µs, lodash-es 641 of them; fewer modules (optimizer include) gave 0.896.
 - Caveats: VueUse round 1 overlapped a nice'd 1.5-minute build of the `all` side; Element Web has 2 rounds per side; thread traces are partial.
+
+## P3 on current upstream main
+
+Dunqing/vitest `perf/shared-resolve-cache` (`0aa1c447`) is P3 ported onto upstream main `eb03e649`, which already has #12135, as one commit with tests. Changes from the prototype: CommonJS resolutions are cached too (a hit returns the format exactly as the miss did; Node resolves `require()` without one), workers write the file when the pool stops them, each run (watch reruns included) gets a new file, and the cache is off when the user's execArgv or NODE_OPTIONS adds a preload or loader.
+
+VueUse, isolated forks, 7 interleaved rounds, upstream main `eb03e649` vs the branch (`ship/vueuse-forks.md`):
+
+| DOM | A/A wall (range) | branch wall (per-round range) | branch CPU | base wall s |
+| --- | --- | --- | --- | ---: |
+| native-dom | 0.982 (0.941-1.093) | 0.972 (0.838-1.038) | 0.968 | 24.6 |
+| happy-dom | 0.976 (0.912-1.101) | **0.873** (0.800-1.026) | 0.897 | 32.1 |
+
+Pass counts equal on every run (925/932, 900/932). On top of #12135 the native-dom gain is within noise; happy-dom, which loads its own modules through Node in every worker, keeps about 13%.
