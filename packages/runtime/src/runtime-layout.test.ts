@@ -2317,3 +2317,50 @@ describe("range geometry and caret positions as in Chromium", () => {
     window.close();
   });
 });
+
+describe("loaded images as in Chromium", () => {
+  const svg = (size: number) =>
+    `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'/%3E`;
+
+  it("lay out an image at the natural size it loaded", async () => {
+    // ckeditor5's content_embed_caret (Trilium browser mode): Chromium 158 gives the
+    // wrapper 40x40.
+    const window = page(
+      "",
+      `<span id=w style="display:inline-flex"><img id=a src="${svg(40)}"></span>` +
+        `<p><img id=b width=100 src="${svg(40).replace("height='40'", "height='20'")}"></p>`
+    );
+    const get = (id: string) => window.document.getElementById(id)! as HTMLElement;
+    const a = get("a") as unknown as { decode(): Promise<void>; src: string };
+    await Promise.all([a.decode(), (get("b") as unknown as { decode(): Promise<void> }).decode()]);
+    const size = (id: string) => {
+      const rect = get(id).getBoundingClientRect();
+      return [rect.width, rect.height];
+    };
+    expect(size("a")).toEqual([40, 40]);
+    expect([get("w").clientWidth, get("w").clientHeight]).toEqual([40, 40]);
+    // The width attribute sets the width; the height follows the natural ratio.
+    expect(size("b")).toEqual([100, 50]);
+    // A new source lays out at its own size once it loads.
+    a.src = svg(60);
+    await a.decode();
+    expect(size("a")).toEqual([60, 60]);
+    // Without a source, nothing loads and the image has no size, as naturalWidth says.
+    get("a").removeAttribute("src");
+    expect([(get("a") as unknown as { naturalWidth: number }).naturalWidth, ...size("a")]).toEqual([
+      0, 0, 0
+    ]);
+    // A size beyond what layout can hold counts as none rather than infinity, and one
+    // beyond a double is no size.
+    const huge = get("b") as unknown as { decode(): Promise<void>; src: string };
+    get("b").removeAttribute("width");
+    get("b").setAttribute("height", "100");
+    huge.src = svg(40).replace("width='40'", `width='3${"0".repeat(38)}'`);
+    await huge.decode();
+    expect(size("b").every(Number.isFinite)).toBe(true);
+    huge.src = svg(40).replace("width='40'", `width='${"9".repeat(400)}'`);
+    await huge.decode();
+    expect((huge as unknown as { naturalWidth: number }).naturalWidth).toBe(0);
+    window.close();
+  });
+});

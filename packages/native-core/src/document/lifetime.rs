@@ -621,6 +621,7 @@ impl DocumentStore {
         self.selector_form_states.remove(&id);
         self.checked_candidates.remove(&id);
         self.control_states.remove(&id);
+        self.image_natural_sizes.remove(&id);
         self.selector_focus.retain(|&focus| focus != id);
         self.selector_active.retain(|&active| active != id);
         self.selector_hover.retain(|&hover| hover != id);

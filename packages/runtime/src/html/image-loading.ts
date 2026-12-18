@@ -138,6 +138,9 @@ function dropImageRequest(element: ImageElement): void {
     return;
   }
   element._imageRequest = null;
+  if (request.state === completelyAvailable) {
+    mirrorNaturalSize(element, null);
+  }
   if (request.abort) {
     request.abort.abort();
     element.ownerDocument?._images?.loads.delete(request.abort);
@@ -336,10 +339,40 @@ function encodingError(): DOMException {
   return new DOMException("The source image cannot be decoded.", "EncodingError");
 }
 
+/**
+ * Mirrors the natural size of the element's available image into the store, which lays the
+ * img out at that size (native-core's `layout/replaced.rs`), or clears it with `request`
+ * null. Sets it only in windows with native layout; an image without a natural size (0, as
+ * an SVG without width and height reports) keeps the attributes' size.
+ */
+function mirrorNaturalSize(element: ImageElement, request: ImageRequest | null): void {
+  const document = element.ownerDocument;
+  const sized = request !== null && request.width > 0 && request.height > 0;
+  // Clearing doesn't check the window: the store copies the size when the element is
+  // adopted, so a document without layout can hold one.
+  if (document === null || (sized && document._associatedWindow?._nativeLayout !== true)) {
+    return;
+  }
+  const id = (element as unknown as { [NODE_ID]: NodeId })[NODE_ID];
+  if (
+    document._native.setImageNaturalSize(
+      id,
+      sized ? request.width / request.density : null,
+      sized ? request.height / request.density : null
+    )
+  ) {
+    document._bumpMutationVersion(true, false);
+  }
+}
+
 // The HTML Standard's "update the image data", for an img without a picture parent.
 function updateImageData(element: ImageElement): void {
   const document = browsingContextDocument(element);
   const previous = element._imageRequest;
+  if (previous?.state === completelyAvailable) {
+    // Layout follows naturalWidth, which is 0 until the new request's image is available.
+    mirrorNaturalSize(element, null);
+  }
   if (previous?.abort) {
     previous.abort.abort();
     document?._images?.loads.delete(previous.abort);
@@ -395,6 +428,7 @@ function updateImageData(element: ImageElement): void {
       request.state = completelyAvailable;
       request.width = size.width;
       request.height = size.height;
+      mirrorNaturalSize(element, request);
       queueImageEvent(element, request, "load");
       return;
     }
@@ -498,6 +532,7 @@ function finishRequest(
     }
     available.set(request.url, size);
   }
+  mirrorNaturalSize(element, request);
   queueImageEvent(element, request, "load");
 }
 

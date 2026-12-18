@@ -155,6 +155,30 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Mirrors the natural size, in CSS pixels, of the image the `<img>` `element_id` has
+    /// loaded, which layout sizes it by: `None` while no image with a natural size is
+    /// available. Returns whether it changed.
+    #[napi]
+    pub fn set_image_natural_size(
+        &mut self,
+        element_id: i64,
+        width: Option<f64>,
+        height: Option<f64>,
+    ) -> Result<bool> {
+        // A dimension outside Chromium's LayoutUnit range, from its 1/64 px resolution to
+        // its maximum (an SVG header with a 40-digit width), counts as no size: layout
+        // scales by the ratio, which would overflow to infinity. The bounds keep the ratio
+        // under 2^31.
+        const RANGE: std::ops::RangeInclusive<f64> = 1.0 / 64.0..=33_554_431.0;
+        let size = width
+            .zip(height)
+            .filter(|(w, h)| RANGE.contains(w) && RANGE.contains(h))
+            .map(|(w, h)| (w as f32, h as f32));
+        self.store
+            .set_image_natural_size(decode_node_id(element_id)?, size)
+            .map_err(to_napi_error)
+    }
+
     /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
     /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
     /// 4 patternMismatch, 128 stepMismatch, 256 badInput, 512 customError. The same check `:valid` and

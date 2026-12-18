@@ -582,7 +582,7 @@ impl DocumentStore {
     }
 
     /// Copies what an adopted element keeps of its state in the store: its custom element
-    /// state, custom states (`:state()`) and form control state.
+    /// state, custom states (`:state()`), form control state and loaded image size.
     fn adopt_element_state(&mut self, source: &DocumentStore, source_id: NodeId, id: NodeId) {
         if source.constructed_custom_elements.contains(&source_id) {
             self.constructed_custom_elements.insert(id);
@@ -595,6 +595,9 @@ impl DocumentStore {
         }
         if let Some(state) = source.control_states.get(&source_id) {
             self.control_states.insert(id, state.clone());
+        }
+        if let Some(size) = source.image_natural_sizes.get(&source_id) {
+            self.image_natural_sizes.insert(id, *size);
         }
     }
 

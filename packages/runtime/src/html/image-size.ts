@@ -200,7 +200,9 @@ function svgAttribute(tag: string, name: string): string | undefined {
 function svgLength(value: string | undefined): number | null {
   const match = value === undefined ? null : /^\s*([0-9]*\.?[0-9]+)\s*([a-z]*)\s*$/i.exec(value);
   const scale = match ? svgLengthUnits[match[2].toLowerCase()] : undefined;
-  return match && scale !== undefined ? Number(match[1]) * scale : null;
+  const length = match && scale !== undefined ? Number(match[1]) * scale : null;
+  // A length too long for a double (hundreds of digits) gives no size, not Infinity.
+  return length !== null && Number.isFinite(length) ? length : null;
 }
 
 function ascii(bytes: Uint8Array, offset: number, text: string): boolean {

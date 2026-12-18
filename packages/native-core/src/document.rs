@@ -132,6 +132,9 @@ pub struct DocumentStore {
     tag_index: NodeIndex,
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     control_states: FxHashMap<NodeId, ControlState>,
+    /// The natural width and height of the image each `<img>` has loaded, in CSS pixels
+    /// (the runtime loads images; see `set_image_natural_size`).
+    image_natural_sizes: FxHashMap<NodeId, (f32, f32)>,
     selector_focus: Vec<NodeId>,
     /// The elements `:active` matches, as the runtime sets them (document/active.rs).
     selector_active: Vec<NodeId>,
@@ -453,6 +456,7 @@ impl DocumentStore {
             tag_index: NodeIndex::default(),
             selector_form_states: FxHashMap::default(),
             control_states: FxHashMap::default(),
+            image_natural_sizes: FxHashMap::default(),
             selector_focus: Vec::new(),
             selector_active: Vec::new(),
             selector_hover: Vec::new(),
@@ -784,6 +788,35 @@ impl DocumentStore {
             self.control_states.insert(id, state);
         }
         self.advance_layout_version();
+        self.note_control_style_state(id);
+        Ok(true)
+    }
+
+    /// The natural size of the image the `<img>` `id` has loaded, if it has one.
+    pub(crate) fn image_natural_size(&self, id: NodeId) -> Option<(f32, f32)> {
+        self.image_natural_sizes.get(&id).copied()
+    }
+
+    /// Mirrors the natural size of the image the runtime loaded for the `<img>` `id`
+    /// (`None` while none is available), which layout sizes it by; returns whether it
+    /// changed.
+    pub(crate) fn set_image_natural_size(
+        &mut self,
+        id: NodeId,
+        size: Option<(f32, f32)>,
+    ) -> Result<bool, StoreError> {
+        if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
+            return Err(StoreError::InvalidNode(id));
+        }
+        if self.image_natural_sizes.get(&id).copied() == size {
+            return Ok(false);
+        }
+        match size {
+            Some(size) => self.image_natural_sizes.insert(id, size),
+            None => self.image_natural_sizes.remove(&id),
+        };
+        self.advance_layout_version();
+        // Records the element for incremental layout, which builds its box again.
         self.note_control_style_state(id);
         Ok(true)
     }

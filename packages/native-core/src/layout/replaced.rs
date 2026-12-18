@@ -192,7 +192,18 @@ pub(crate) fn classify(
         ratio: None,
     };
     Some(match local {
-        "img" => image(0.0, 0.0),
+        // The natural size of the image the runtime loaded; until one loads, the width
+        // and height attributes stand in for it.
+        "img" => match store.image_natural_size(id) {
+            Some((width, height)) => Replaced::Image {
+                width: Some(width),
+                height: Some(height),
+                default_width: 0.0,
+                default_height: 0.0,
+                ratio: None,
+            },
+            None => image(0.0, 0.0),
+        },
         "svg" => {
             // The viewBox gives an outer <svg> a natural aspect ratio.
             let view_box: Vec<f32> = attr(store, id, "viewBox")
