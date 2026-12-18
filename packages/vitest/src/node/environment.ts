@@ -14,7 +14,6 @@ import {
 import { createRealmContext } from "./realm-context.js";
 import { servedFileResolver } from "./served-files.js";
 import { trackRealmHostHandles } from "./realm-host-handles.js";
-import { trackRealmTimers } from "./realm-host-timers.js";
 import { captureProcessState } from "./realm-process-state.js";
 import { restoreSharedObjects } from "./realm-shared-objects.js";
 import {
@@ -672,7 +671,6 @@ export const environment: Environment = {
       context
     );
     const global = contextGlobal(context);
-    const releaseTimers = trackRealmTimers(global);
     const workerRuntime = rt;
     let env: { teardown(global: object): unknown };
     let runtime: RealmRuntime;
@@ -698,9 +696,6 @@ export const environment: Environment = {
       } catch {
         // Reported below.
       }
-      try {
-        releaseTimers();
-      } catch {}
       try {
         restoreRejectionHook();
       } catch {}
@@ -751,10 +746,6 @@ export const environment: Environment = {
         // Undo what this file changed on the reused worker, so the next file starts as in a
         // fresh forks process (docs/design/realm-mode.md, "Process state"). The leftover and
         // retention reports run before cleanup so they still see what the file left.
-        // First, so a node:timers timer the file scheduled can't fire while teardown runs.
-        try {
-          releaseTimers();
-        } catch {}
         const file = realmFile(global);
         const path = realmFilePath(global);
         try {

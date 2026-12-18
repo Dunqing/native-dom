@@ -329,7 +329,7 @@ describe("realm mode (Vitest's vm pools)", () => {
 
   for (const pool of ["realmPool", "vmThreads"] as const) {
     it(
-      `${pool}: puts back process state, shared members and node:timers a file replaced`,
+      `${pool}: puts back process state and shared members a file replaced`,
       { timeout: 60_000 },
       async () => {
         const root = mkdtempSync(join(fixture, "..", "state-restore-"));
@@ -342,7 +342,6 @@ describe("realm mode (Vitest's vm pools)", () => {
             `
             import { expect, it } from 'vitest';
             import fs from 'node:fs';
-            import timers from 'node:timers';
             it('leaves state behind', () => {
               delete process.env.ND_KEEP;
               process.env = { ...process.env, ND_LEAK: '1' };
@@ -350,9 +349,6 @@ describe("realm mode (Vitest's vm pools)", () => {
               const original = fs.close;
               original.ndMarker = 'original';
               fs.close = function patched() { throw new Error('patched'); };
-              const wrapped = timers.setTimeout;
-              wrapped.ndMarker = 'wrapper';
-              timers.setTimeout = function patched() { throw new Error('patched'); };
               const emit = process.emit;
               emit.ndMarker = 'wrapper';
               process.emit = function patched(...args) { return emit.apply(this, args); };
@@ -364,15 +360,12 @@ describe("realm mode (Vitest's vm pools)", () => {
             `
             import { expect, it } from 'vitest';
             import fs from 'node:fs';
-            import timers from 'node:timers';
-            it('starts clean', async () => {
+            it('starts clean', () => {
               expect(process.env.ND_KEEP).toBe('kept');
               expect(process.env.ND_LEAK).toBeUndefined();
               expect(process.cwd()).toBe(process.env.ND_ORIGINAL_CWD);
               expect(fs.close.ndMarker).toBe('original');
-              expect(timers.setTimeout.ndMarker).toBe('wrapper');
               expect(process.emit.ndMarker).toBe('wrapper');
-              await new Promise((resolve) => timers.setTimeout(resolve, 1));
               delete process.emit;
             });
           `

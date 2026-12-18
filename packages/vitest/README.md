@@ -156,7 +156,7 @@ export default defineConfig({
 
 Outside browser mode, files using Vitest's built-in `node` environment, including files marked `// @vitest-environment node`, run in a fresh regular fork per file even with `isolate: false`. This keeps errors from Node built-ins such as `node:fs` in the same realm as the test, so they pass `instanceof Error`.
 
-**File isolation.** Files in one fork run in one process, and a finished file's teardown puts back the `process` state it changed (`env`, `argv`, `title`, `cwd`, `umask`), removes the process listeners its realm owns and Node timers, and restores shared members on `process`, `fs`, `Buffer`, typed arrays, `util.inspect` and `EventEmitter` where it can ([Process state](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#process-state)). `process.exit`, the worker's global and module state are still shared; a file that replaced or deleted `process.emit` gets native-dom's worker wrapper back. Worker-scoped fixtures run and tear down once per file.
+**File isolation.** Files in one fork run in one process, and a finished file's teardown puts back the `process` state it changed (`env`, `argv`, `title`, `cwd`, `umask`), removes the process listeners its realm owns, and restores shared members on `process`, `fs`, `Buffer`, typed arrays, `util.inspect` and `EventEmitter` where it can ([Process state](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#process-state)). `process.exit`, the worker's global and module state are still shared; a file that replaced or deleted `process.emit` gets native-dom's worker wrapper back. Worker-scoped fixtures run and tear down once per file.
 
 - If a file changes shared state, restore it after the test or set `isolate: true` to start a new process per file.
 - If an array or promise from a Node API fails `instanceof`, use `pool: "forks"`. A fresh process alone still gives the test and Node built-ins different constructors in VM pools. Node's errors pass the test's `instanceof Error` there.
@@ -215,7 +215,7 @@ In realm mode (`vmThreads`, `vmForks` or `realmPool()`), a finished file's realm
 
 Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_LEAK`, or all four realm warnings (`_LEAK`, `_LEFTOVER`, `_ENVIRONMENT`, `_DOCBLOCK`) with `suppressRealmWarnings: true` on `nativeDom()`, `nativeDomBrowser()` or `realmPool()`.
 
-At teardown native-dom closes the realm's `BroadcastChannel`s and `MessageChannel` ports, removes its listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals, removes the process listeners its realm owns, clears its Node timers, and puts back process state and the shared members it can ([Process state](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#process-state)).
+At teardown native-dom closes the realm's `BroadcastChannel`s and `MessageChannel` ports, removes its listeners from its `AbortController`, `Request` and `AbortSignal.timeout()` signals, removes the process listeners its realm owns, and puts back process state and the shared members it can ([Process state](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#process-state)).
 
 ## Profiling
 

@@ -161,17 +161,7 @@ const restore = createSharedStateRestore(
   ])
 );
 
-const extraRestores: (() => number)[] = [];
-
-/** Snapshots another object the worker shares, once its worker-owned members are in place and
- * before any realm runs: for an object a module wraps after this one loads (node:timers). */
-export function watchSharedObject(object: object): void {
-  extraRestores.push(createSharedStateRestore([object]));
-}
-
 /** Puts the worker's shared objects back as they were when they were snapshotted. */
 export function restoreSharedObjects(): number {
-  let restored = restore();
-  for (const extra of extraRestores) restored += extra();
-  return restored;
+  return restore();
 }

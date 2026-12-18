@@ -11,7 +11,6 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Script, runInContext, type Context } from "node:vm";
-import { isTimerWrapper } from "./realm-host-timers.js";
 
 export const realmRuntimeKey = Symbol.for("native-dom.realmRuntime");
 
@@ -650,15 +649,14 @@ function installRealmImmediates(context: Context): void {
   ] as const) {
     let current: unknown = own;
     // Vitest's vm worker assigns Node's functions to the context after setupVM ("for fake
-    // timers defaults"), and a test may assign them back after mocking: Node's own, or the
-    // node:timers wrapper installed for realm timers (realm-host-timers.ts), stands for the
-    // realm's. Any other value (a fake timer) is kept as assigned.
+    // timers defaults"), and a test may assign them back after mocking: Node's own stands for
+    // the realm's. Any other value (a fake timer) is kept as assigned.
     Object.defineProperty(global, key, {
       configurable: true,
       enumerable: Object.getOwnPropertyDescriptor(globalThis, key)?.enumerable ?? true,
       get: () => current,
       set: (value: unknown) => {
-        current = value === hostValue || isTimerWrapper(value, key) ? own : value;
+        current = value === hostValue ? own : value;
       }
     });
   }
