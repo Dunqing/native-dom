@@ -6,6 +6,15 @@
 // uncaughtException and unhandledRejection handlers, signal-exit's SIGHUP listener), and it
 // also handles later files' errors. Teardown removes the realm's process listeners for every
 // event, after the leftover detector has reported them (docs/design/realm-mode.md).
+//
+// Why native-dom removes dependency listeners: a forked pool gives each file a process that
+// exits, so forks never inherit them; a realm worker would both keep the finished realm alive
+// and run the dependency's handler for later files' events (real suites hit this with
+// opus-recorder's uncaughtException/unhandledRejection handlers and n8n's setup listener).
+// Ownership is tested by the listener's function prototype chain, which covers any dependency
+// or project code; callbacks Node creates itself (events.once, proxies) can't be attributed
+// and stay, with the warning pointing at the source instead. The scan is about 10 us on a
+// clean teardown.
 
 import type { RealmRuntime } from "./realm.js";
 

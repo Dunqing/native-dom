@@ -6,6 +6,12 @@
 // back runs none of the file's code; shared objects and process listeners are restored or
 // removed in realm-shared-objects.ts and realm-host-handles.ts.
 // docs/design/realm-mode.md, "Process state".
+//
+// Kept for isolation parity with forks, not for memory: unlike the member restores it frees
+// no realm, but a file that sets TZ or deletes an env var, changes cwd/title/argv or the
+// umask would otherwise change later files' behavior in the same worker. These are plain
+// values with an exact earlier state, and capture + restore costs about 50 us per file with
+// 58 environment variables, far less than tracking which suites depend on pristine state.
 
 /** The parts of `process` this needs, so a test can pass a stand-in. */
 export interface ProcessStateHost {

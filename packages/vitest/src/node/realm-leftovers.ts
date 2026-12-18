@@ -6,6 +6,11 @@
 // by default: a file that adds no process listener costs an empty array and up to six
 // descriptors at teardown, and a stack is captured only for a listener a realm adds to
 // process. docs/design/realm-mode.md, "Leftover detector".
+//
+// Cleanup is best-effort, so these reports are how a project knows to change the code that
+// relies on the realm worker: common pollution is undone automatically, but the warnings name
+// the dependency/setup file/member so it can register once, mock, pin a node-environment file
+// or restore in afterAll instead of depending on native-dom's teardown internals.
 
 import { registration } from "./realm-retention.js";
 

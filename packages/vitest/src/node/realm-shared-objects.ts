@@ -5,6 +5,18 @@
 // test that patches them reaches the next file of the worker (docs/design/realm-mode.md,
 // "Process state"). Descriptors are compared with a snapshot taken once, before any realm
 // runs; putting a member back runs none of the file's code.
+//
+// Why this belongs to native-dom rather than to each dependency: realmPool() and the vm pools
+// reuse one worker process for many files, while Vitest's forks isolate files by exiting the
+// process. A dependency that patches a shared host object on import or per file (graceful-fs
+// replaces process.cwd/chdir and fs.close/closeSync, polyfills and test setups touch Buffer,
+// typed arrays, util.inspect.defaultOptions or EventEmitter.defaultMaxListeners) would
+// otherwise leave its patched functions, and the realm closures they can capture, on the next
+// file; projects don't see this on forks and can't reasonably be asked to audit every
+// dependency for it. Restoring descriptors generically is cheap (about 22 us per clean file,
+// 29 us dirty) and safe because it runs none of the file's code. The NATIVE_DOM_REALM_LEFTOVER
+// warning still names the code that patched them, so projects can stop doing so; members that
+// can't be restored safely (non-configurable or throwing accessors) are skipped and reported.
 
 /** Own-property keys: strings and symbols. */
 export type SharedKey = string | symbol;

@@ -748,6 +748,9 @@ export const environment: Environment = {
         return context;
       },
       async teardown() {
+        // Undo what this file changed on the reused worker, so the next file starts as in a
+        // fresh forks process (docs/design/realm-mode.md, "Process state"). The leftover and
+        // retention reports run before cleanup so they still see what the file left.
         // First, so a node:timers timer the file scheduled can't fire while teardown runs.
         try {
           releaseTimers();
@@ -777,6 +780,8 @@ export const environment: Environment = {
             // Before the listeners and shared members go, so the diagnostic finds what the
             // file left.
             report?.();
+            // Listeners owned by this realm come first: if left, they would run for later
+            // files and keep the finished realm reachable.
             try {
               handles.releaseProcessListeners();
             } catch {}
@@ -786,6 +791,8 @@ export const environment: Environment = {
             } catch {}
             // Shared members first, so a file that replaced process.env gets the original
             // object back before restoreProcess() puts its variables back.
+            // Shared members (including graceful-fs's patches) then the plain process state
+            // recorded at the file's start; both are for isolation parity with forks.
             try {
               restoreSharedObjects();
             } catch {}

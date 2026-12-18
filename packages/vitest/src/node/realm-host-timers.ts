@@ -5,6 +5,15 @@
 // callback keeps the finished realm in memory. The wrappers record only timers whose callback
 // is a function of a realm whose setup hasn't torn down yet; its teardown clears them.
 // docs/design/realm-mode.md, "Process state".
+//
+// Why keep the wrapper even though no real-suite leak warning we traced was caused by timers
+// (those were process listeners/process.emit and V8's cross-context Object.create map cache): a
+// leftover node:timers interval can keep firing through later files and retain the finished
+// realm until the worker retires, and forks would stop it by exiting. Tracking only
+// realm-owned callbacks keeps host timers untouched; the per-call cost is small (0.04 us for a
+// host callback, 0.32 us for a realm callback against about 58 ms of work per file), and a
+// timer call made through a saved original reference or node:timers/promises is out of reach,
+// as the docs note.
 
 import { watchSharedObject } from "./realm-shared-objects.js";
 

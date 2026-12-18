@@ -349,7 +349,13 @@ export function installRejectionHook(): void {
   rejectionHook = hook;
 }
 
-/** Puts the worker's `process.emit` wrapper back after a file replaced or deleted it. */
+/**
+ * Puts the worker's `process.emit` wrapper back after a file replaced or deleted it. Keeps
+ * native-dom's wrapper rather than Node's original so unhandled-rejection routing survives,
+ * while the file's wrapper (signal-exit, graceful-fs) and the realm it captures can be
+ * collected. This is the one shared member teardown restores itself instead of through the
+ * descriptor snapshot, because the snapshot predates native-dom's wrapper.
+ */
 export function restoreRejectionHook(): void {
   const hook = rejectionHook;
   if (hook === undefined) return;
