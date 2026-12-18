@@ -1,0 +1,29 @@
+{
+ "task": "t849",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "b8c046e",
+ "wip_branch": "wip/perf-2-t849",
+ "gate": "Full gate plus native-core jobs and release:packages:pack passed on the final code (ef02baa..2eeb49f; the last run's only failure was formatting of the new test, fixed, then pnpm -w check passed). main had not moved, so no rebase.",
+ "summary": "Cause: native-core laid out <img> from its width/height attributes only; the natural size the runtime loads (naturalWidth) never reached layout, so any img without both attributes was 0x0 with layout on, not just in inline-flex. Fix: a DocumentStore side table image_natural_sizes (freed with the node, copied on adoption), napi setImageNaturalSize (advances layout_version, logs StyleChange::Control so incremental layout rebuilds the box), classify() uses it as the img's natural size, and the runtime's image-loading.ts mirrors it when an image becomes available and clears it on a new or dropped request. Dimensions outside LayoutUnit's range [1/64, 33554431] count as no size; svgLength returns null for non-finite lengths (naturalWidth was Infinity for 400-digit SVG widths). Regression test in runtime-layout.test.ts with the t842 probe HTML (Chromium 158: wrapper 40x40); known-gap line removed from docs/compatibility.md; docs/design/image-loading.md has a Layout bullet.",
+ "verification": {
+  "repro": "t842 probe HTML: before 0x0 (img and wrapper), after 40x40 = Chromium's numbers from wip/perf-2-t842-research runs/multi2-chromium.json",
+  "browser_mode_local": "bench:browser native-dom mode on 2eeb49f (release binding, monitor-native-dom harness, Node 22): vuetify 1455/1491 0 failed, bits-ui 1609/1620 0 failed, umbraco-ui 1122/1122, bootstrap 1664/1664, preact 1486/1497 0 failed, base-ui-solid 10166/10644 0 failed, vueuse 750/766 with 8 failures all useIDBKeyval cross-tab (IndexedDB is a listed missing API; unrelated). Before-side not rerun.",
+  "wpt": "not dispatched: the WPT runner keeps layout off (tests/compat/wpt/README.md), and the change only acts with layout on.",
+  "ckeditor": "content_embed_caret not rerun: t842's Trilium setup lived in another session's scratchpad and the pinned commit's full SHA isn't recorded; the regression test uses the same probe HTML."
+ },
+ "code_review": "medium, 3 rounds: round 1 (dropped request kept the size; Infinity from SVG headers) fixed; round 2 (huge finite sizes, naturalWidth Infinity, clearing in non-layout documents after adoption) fixed; round 3 (tiny dimensions making the ratio overflow) fixed with the [1/64, LayoutUnit max] bound. No must-fix finding remains.",
+ "known_gaps": [
+  "Layout follows native-dom's naturalWidth, which resets when src changes; per the HTML Standard and Chromium the current image stays until the pending request completes (pre-existing naturalWidth behavior, unchanged).",
+  "An SVG without a natural size (0) keeps the attribute-based size (0x0 without attributes); Chromium uses the default object size 300x150 for such images (unverified here).",
+  "Broken images still lay out at 0x0; Chromium draws a broken-image icon.",
+  "Cloned imgs get a layout size only once their request starts (existing lazy start on first read)."
+ ],
+ "gotchas": [
+  "pnpm bench:real:install needs --native-dom=<checkout> (the harness guide's command omits it).",
+  "Killing a gate run mid-test leaves packages/vitest/test/*-XXXXXX temp dirs that make pnpm -w check report formatting issues; they disappear on the next run."
+ ],
+ "follow_ups": [
+  "Measurement screen/CI on main b8c046e not yet checked by this worker (pushed just now)."
+ ]
+}
