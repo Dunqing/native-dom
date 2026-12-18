@@ -1,0 +1,26 @@
+{
+  "task": "t852",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "4865c13",
+  "wip_branch": "wip/perf-2-t852",
+  "gate": "Runtime-only change: pnpm -w check (0 errors, after fmt:fix), pnpm -w typecheck, @native-dom/runtime tests 1383/1383 passed on b8c046e + the fix; /code-review medium: no important findings. Rebased on origin/main (no incoming commits) and pushed to main as 4865c13. CI on main not yet watched.",
+  "summary": "266deb57 is cleared; t851's diagnosis holds. (1) t850's install on b8c046e loads node_modules/@native-dom/runtime/node_modules/@native-dom/native-core 0.0.13 (linkChunk(0).length 8192, the checkout's is 2048) and reproduces 1 passed / 28 failed with the insertBefore NotFoundError. (2) With t851's pnpm override and same-commit debug bindings (Trilium 30d9a544), content_embed_caret: b9b0ec64 28/29, 266deb57 28/29 (both fail only t849's 'image of no size' test), b8c046e 29/29. (3) Full ckeditor suite, 3,324 tests: b9b0ec64 3,259 passed / 65 failed (27 files), b8c046e 3,261 / 63 (25 files); per test only t849's image test (fixed) and the known-flaky scrollable bar hold test (failed on b9b0ec64 this time) differ, nothing regresses. (4) t851's fuzzer: 60 seeds x 5,000 steps, DOC2 impl and parser, no mismatch on b8c046e. (5) Released packages publish the runtime's native-core dependency as ^0.0.13, which in 0.0.x pins the exact patch, so users can't get a mismatch today; from 0.1.x on a caret range would allow one. Landed t851's proposed check anyway (4865c13): TreeLinks throws a 'runtime and native-core binding don't match' error when a loaded link chunk or held chunk isn't the length this runtime reads (one compare per chunk load, not per read; native chunks are fixed-length), with a unit test; also fixed the stale '1024-node chunk' comment.",
+  "trilium_runs": {
+    "content_embed_caret": {
+      "b8c046e_t850_setup_npm_0.0.13": "1 passed, 28 failed",
+      "b9b0ec64": "28 passed, 1 failed (image of no size)",
+      "266deb57": "28 passed, 1 failed (image of no size)",
+      "b8c046e": "29 passed"
+    },
+    "ckeditor_suite": {
+      "b9b0ec64": "3259 passed, 65 failed of 3324; 27 of 232 files failed",
+      "b8c046e": "3261 passed, 63 failed of 3324; 25 of 232 files failed"
+    }
+  },
+  "gotchas": [
+    "The Trilium harness also needs Trilium's tsconfig.base.json at the workspace root, or every spec fails to transform (TSCONFIG_ERROR) and reports 'no tests'.",
+    "The 4865c13 check makes a harness that loads a binding from before 266deb57 with a newer runtime (or the reverse) fail on the first tree read with a clear error instead of wrong tree reads; a harness built like t850's would now throw rather than produce 28 confusing failures.",
+    "Debug cold native builds take about 10 min each on this 4-core container; use one CARGO_TARGET_DIR per worktree."
+  ]
+}
