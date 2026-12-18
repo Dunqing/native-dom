@@ -1,0 +1,21 @@
+{
+  "task": "t850",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b8c046e",
+  "wip_branch": "wip/perf-2-t850",
+  "gate": "No code change, so no gate. CI on b8c046e is all green: Workspace on Node 22, 24 and 26, both native-core jobs, Benchmarks, the measurement screen and all 8 WPT shards.",
+  "summary": "t849's fix holds. On 46c7b85 (debug binding) t849's regression test fails: the inline-flex wrapper is 0x0. On b8c046e it passes. /code-review at medium on 46c7b85..b8c046e found no important issues. Probes of flex shrink and stretch, grid, width:50%, max-width:100%, min-width, a set height, width/height attributes, display:none then shown, remove and re-insert, adoption into another layout window, a src change and a broken src all give the sizes the CSS sizing rules give (research/t850/new.json, with 46c7b85's in old.json); before the fix every loaded image was 0 wide. Separately, ckeditor content_embed_caret (Trilium 30d9a544, native-dom browser mode, debug binding) fails 28 of 29 tests on both 46c7b85 and b8c046e, where 9e5b721a (t842's commit) fails only 1 and Chromium passes 29 of 29. The 28 failures come from CKEditor's renderer: the first test's insertBefore throws NotFoundError ('not a child of this node') and every later test cascades from it. git bisect names 266deb57 'perf(native-core): hand out link mirror chunks of 256 nodes' as the first bad commit. A fix task is needed. Because of that cascade, the image test can't be confirmed in Trilium on main yet.",
+  "findings_to_fix": [
+    "Regression in 266deb57 (link mirror chunks 1024 -> 256): CKEditor's ViewRenderer insertBefore throws NotFoundError in Trilium's content_embed_caret.spec.ts, so 28 of 29 tests fail (9e5b721a: 1 of 29; Chromium 158: 0). The root cause isn't traced. Read so far: link_mirror.rs (chunk_for, held_for, link_chunk fill, clear, held_chunk, Clone), lifetime.rs (may_be_held, release_free_tail) and tree-links.ts (hold, pin, parentElementId, #load). All use LINK_CHUNK_NODES and CHUNK_SHIFT consistently; the only stale 1024 is a comment at tree-links.ts:414. The smaller chunk most likely exposes an older bug that shows when a document crosses a chunk boundary (a stale cached chunk, or a node freed while still held). Repro: research/t850 on wip/perf-2-t850 (install-nd.sh, vitest.native.config.ts, bisect.sh; Trilium packages/ckeditor5 and commons at 30d9a544a164d13c2f8ce35a36115c31e457d6b7 in a hoisted standalone workspace, as t837 did). Hold the release until it's fixed or 266deb57 is reverted; then rerun content_embed_caret to confirm t849's image test passes in Trilium."
+  ],
+  "known_gaps": [
+    "Pre-existing, not from t849: an img whose SVG has only a viewBox, or only a width, lays out at 0x0 (Chromium uses the containing block width or the 300x150 default object size). input type=image lays out at 0x0. A cloned img is 0x0 until its request starts on first read (t849's gap 4). Record these in the tracker only if a real suite hits them.",
+    "srcset density: not probed in browser mode. Outside browser mode a srcset-only data: image stays inert by design, so the 0x0 in the probe is expected."
+  ],
+  "gotchas": [
+    "Running Trilium's content_embed_caret alone on native-dom: one renderer error in the first test makes every later test fail with editor-source-element-not-attached, so a count of 28 failures is one bug.",
+    "Trilium main has moved past 30d9a544; check out 30d9a544a164d13c2f8ce35a36115c31e457d6b7 for comparisons with t837 and t842.",
+    "Pre-installed Chromium for Trilium's Chromium mode: CHROME_BIN=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome works with Playwright 1.66 through Trilium's own config."
+  ]
+}
