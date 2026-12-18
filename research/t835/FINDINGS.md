@@ -104,3 +104,16 @@ VueUse, isolated forks, 7 interleaved rounds, upstream main `eb03e649` vs the br
 | happy-dom | 0.976 (0.912-1.101) | **0.873** (0.800-1.026) | 0.897 | 32.1 |
 
 Pass counts equal on every run (925/932, 900/932). On top of #12135 the native-dom gain is within noise; happy-dom, which loads its own modules through Node in every worker, keeps about 13%.
+
+## Resolution cache over the worker protocol
+
+`perf/shared-resolve-cache` rewritten as `047648b1` (on upstream main `eb03e649`): no preload, environment variable, shared file, timer or custom event. The pool keeps one map per project and run, sends it with each worker's `start` message, and the worker returns its new entries with `testfileFinished` and `stopped`; the first result for a key stays. The hook is registered at `start`, so it no longer covers Vitest's own runtime graph.
+
+VueUse, isolated forks, 7 interleaved rounds against upstream main `eb03e649` (`ship2/vueuse-forks.md`):
+
+| DOM | A/A wall (range) | branch wall (range) | A/A CPU | branch CPU | base wall s |
+| --- | --- | --- | --- | --- | ---: |
+| native-dom | 1.005 (0.891-1.079) | 0.969 (0.897-1.093) | 1.006 | 0.946 | 21.2 |
+| happy-dom | 1.024 (0.965-1.094) | **0.937** (0.910-1.002) | 1.037 | 0.929 | 25.9 |
+
+Pass counts equal on every run. The file-based version measured 0.972 (native-dom) and 0.873 (happy-dom) in an earlier session; that run's numbers aren't comparable with this one's, and part of the gap is the Vitest runtime graph this version no longer covers.
