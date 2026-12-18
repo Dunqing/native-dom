@@ -16,5 +16,5 @@
   "wip_branch": null,
   "approval": "Coordinator asked: \"...with the SVG fix as a separate task in parallel?\"; User: \"go ahead\" (2026-12-18)",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
