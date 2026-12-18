@@ -1,0 +1,27 @@
+{
+  "task": "t851",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b8c046e",
+  "wip_branch": "wip/perf-2-t851",
+  "gate": "No code change, so no gate. Nothing was committed to main: 266deb57 has no bug to fix, and the release blocker is cleared without a revert.",
+  "summary": "266deb57 is neither the cause nor exposing an older bug: t850's Trilium harness never ran the native-dom binding it built. install-nd.sh linked @native-dom/native-core at the workspace root, but @native-dom/runtime also depends on it (^0.0.13), and pnpm (nodeLinker: hoisted) put the npm release 0.0.13 under node_modules/@native-dom/runtime/node_modules for that dependency. So every run used the published 0.0.13 binary, whose link chunks hold 1024 nodes (linkChunk(0).length 8192). From 266deb57 on, the runtime reads 256-node chunks, so a node past index 255 is read from the wrong chunk. I instrumented the failing check: CKEditor's insertBefore reference was node id 265 (index 264), its mirror parent read was 0 while native said 187, and a fresh linkChunk(1) was all zeros at that slot. That explains why the bisect landed on 266deb57, the only commit in the range that changed the JS/native chunk contract. With a pnpm override that makes the runtime load the binding from the same commit: content_embed_caret passes 29 of 29 on b8c046e (debug binding, Trilium 30d9a544), t849's image test included. Full Trilium ckeditor suite, same Trilium SHA, debug bindings, runtime and binding from the same commit: 9e5b721a passes 3,260 and fails 64 of 3,324 tests (26 of 232 files); b8c046e passes 3,260 and fails 64 (26 files). Per test, only 'ContentEmbedCaret ... ends with an image of no size' differs (fails on 9e5b721a only, fixed by t849), plus 'scrollable bar stops a hold at the edge or a canceled pointer, and holds the main button', which failed in the b8c046e run but also fails 5 of 7 reruns on 9e5b721a, so it is flaky, not a regression. A randomized DOM fuzzer (create, insertBefore, remove, textContent, innerHTML, fragments, deep clones, nodes adopted from a second document, GC so freed ids get reused, mirror links checked against a JS model) found no mirror mismatch across 256-node chunks on the main debug binding. Per-file summaries, the fixed install script and the fuzzer are in research/t851 on wip/perf-2-t851 (09e888c).",
+  "trilium_runs": {
+    "content_embed_caret": {
+      "b8c046e_with_npm_0.0.13_binding (t850 setup)": "28 failed, 1 passed of 29",
+      "b8c046e_matching_debug_binding": "29 passed of 29"
+    },
+    "ckeditor_suite_debug_matching_binding": {
+      "9e5b721a": "3260 passed, 64 failed of 3324; 26 of 232 files failed",
+      "b8c046e": "3260 passed, 64 failed of 3324; 26 of 232 files failed"
+    }
+  },
+  "known_gaps": [
+    "Proposal, not done: if the runtime gets a binding from another commit, a changed chunk size corrupts tree reads silently. A one-time length check in TreeLinks#load (array.length !== (1 << CHUNK_SHIFT) << SLOTS_SHIFT -> throw a clear 'runtime and native-core binding mismatch' error) would make such a harness fail loudly. Released packages pin native-core to the exact version (^0.0.x), so users can't hit this; it only matters for local harnesses."
+  ],
+  "gotchas": [
+    "Linking @native-dom/native-core at a consumer workspace's root does not change what @native-dom/runtime loads: pnpm nests the npm release for the runtime's own dependency. Add a pnpm override (\"pnpm\": {\"overrides\": {\"@native-dom/native-core\": \"link:<checkout>/packages/native-core\"}}) and check with node -e \"require(require.resolve('@native-dom/native-core', {paths: [require.resolve('@native-dom/runtime')]}))\" that its realpath is the checkout and linkChunk(0).length matches that commit (2048 from 266deb57 on, 8192 before). research/t851/install-nd.sh on wip/perf-2-t851 does this.",
+    "So Trilium results from t850's setup (and any earlier task that linked native-core only at the root, for example t837 and t842's 'native-core linked') measured the published 0.0.13 binary, not that commit's native code. Native-core changes validated that way, such as t849's image fix and t850's bisect, were not tested in Trilium; t849's test now passes with the right binding.",
+    "Trilium's 'scrollable bar stops a hold at the edge or a canceled pointer, and holds the main button' is flaky on native-dom (fails about 5 of 7 runs on 9e5b721a), so a single-run difference there is noise."
+  ]
+}
