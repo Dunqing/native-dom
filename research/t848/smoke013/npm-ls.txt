@@ -1,0 +1,9 @@
+smoke013@ /tmp/claude-0/s/146873730983/scratchpad/smoke013
++-- @native-dom/jest-environment@0.0.13
++-- @native-dom/native-core@0.0.13
++-- @native-dom/runtime@0.0.13
++-- @native-dom/vitest@0.0.13
++-- jest@30.5.2
++-- vitest-environment-native-dom@0.0.13
+`-- vitest@5.1.2
+

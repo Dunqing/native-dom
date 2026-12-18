@@ -1,0 +1,7 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+lexical [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/lexical
+  237 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=11589/11875 wall=96.02s peakPss=5620MB peakProcPss=5472MB anonHugeAtPeak=178MB duration=94.47s env=7.31s transform=36.46s setup=6.25s import=47.89s tests=164.93s ndSetups=317 ndSetup=2.17s ndPopulate=592ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/base/lexical-vmThreads.json

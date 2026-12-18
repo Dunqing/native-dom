@@ -1,0 +1,94 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 46c7b8581c)
+
+vueuse [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/vueuse
+  5 known failure entries skipped in every environment
+[native-dom] run 1: exit=1 passed=921/932 failed=4 wall=13.44s peakPss=1263MB peakProcPss=1113MB anonHugeAtPeak=162MB duration=10.96s env=3.49s transform=2.20s setup=6.74s import=4.58s tests=8.68s ndSetups=131 ndSetup=952ms ndPopulate=266ms rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.0842089999987365,"captureHostCompatMs":0.09524799999962852,"installHostCompatMs":0.016966999999567633,"populateGlobalMs":1.6384070000003703,"installEventTargetMs":0.23773799999980838,"totalMs":5.76047699999981,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.44974399999955494,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.754010999999082,"captureHostCompatMs":0.1022850000008475,"installHostCompatMs":0.014236999999411637,"populateGlobalMs":1.3488499999984924,"installEventTargetMs":0.18992599999910453,"totalMs":5.079651000000013,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.5002679999997781,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.7483069999998406,"captureHostCompatMs":0.10195999999996275,"installHostCompatMs":0.01518200000100478,"populateGlobalMs":1.4289169999992737,"installEventTargetMs":0.21275799999966694,"totalMs":6.748258999999962,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.4322299999985262,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.4885960000010527,"captureHostCompatMs":0.10533600000053411,"installHostCompatMs":0.014570999999705236,"populateGlobalMs":1.3023900000007416,"installEventTargetMs":0.1836380000004283,"totalMs":4.648250000000189,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.4170780000004015,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":6.025206000000253,"captureHostCompatMs":0.1407629999994242,"installHostCompatMs":0.016961999999693944,"populateGlobalMs":1.4605289999999513,"installEventTargetMs":0.3683280000004743,"totalMs":9.422146999999313,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.48956100000032166,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.0469690000008995,"captureHostCompatMs":0.08624299999974028,"installHostCompatMs":0.04875300000094285,"populateGlobalMs":1.37594099999842,"installEventTargetMs":0.2170719999994617,"totalMs":5.373012000000017,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.38458100000025297,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.4833699999999226,"captureHostCompatMs":0.10700899999937974,"installHostCompatMs":0.014515999999275664,"populateGlobalMs":1.392862000000605,"installEventTargetMs":0.2538399999993999,"totalMs":4.9325039999985165,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.6043540000009671,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.5253220000013243,"captureHostCompatMs":0.13487700000041514,"installHostCompatMs":0.012681999998676474,"populateGlobalMs":1.1677790000012465,"installEventTargetMs":0.1435509999992064,"totalMs":4.504880000000412,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.5356549999996787,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.0870899999990797,"captureHostCompatMs":0.1107240000001184,"installHostCompatMs":0.016304000000673113,"populateGlobalMs":1.5382620000000315,"installEventTargetMs":0.17732700000124169,"totalMs":5.597405000000435,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":3.267482999999629,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.8769890000003215,"captureHostCompatMs":0.1971319999993284,"installHostCompatMs":0.02412199999889708,"populateGlobalMs":1.6296440000005532,"installEventTargetMs":0.18108899999970163,"totalMs":5.761833000000479,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.5082849999998871,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":5.63290600000073,"captureHostCompatMs":0.5197879999996076,"installHostCompatMs":0.03870399999868823,"populateGlobalMs":3.2052459999995335,"installEventTargetMs":0.249880999999732,"totalMs":10.530028000001039,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.5031199999993987,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":4.022073000000091,"captureHostCompatMs":0.11610800000016752,"installHostCompatMs":0.01790399999845249,"populateGlobalMs":1.8333899999997811,"installEventTargetMs":0.2822759999999107,"totalMs":7.183254999999917,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.5478599999987637,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.3560059999999794,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.464381999998295,"captureHostCompatMs":0.12124600000061037,"installHostCompatMs":0.017133999999714433,"populateGlobalMs":1.7421480000011798,"installEventTargetMs":0.2600349999993341,"totalMs":6.396356999999625,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.172484999999142,"captureHostCompatMs":0.07154599999921629,"installHostCompatMs":0.010057000001324923,"populateGlobalMs":1.2000940000016271,"installEventTargetMs":0.18845699999837962,"totalMs":8.120793000000049,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.559809000000314,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.6355419999999867,"captureHostCompatMs":0.13514499999837426,"installHostCompatMs":0.019942000000810367,"populateGlobalMs":1.506029000000126,"installEventTargetMs":0.21476500000062515,"totalMs":6.315962999999101,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.46207399999912013,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.36454799999955867,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":7.076506999999765,"captureHostCompatMs":0.08930599999985134,"installHostCompatMs":0.01494500000080734,"populateGlobalMs":1.4097059999985504,"installEventTargetMs":0.18485900000086986,"totalMs":15.035007000000405,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":3.0518769999998767,"captureHostCompatMs":0.14456600000085018,"installHostCompatMs":0.01508800000010524,"populateGlobalMs":1.2945519999993849,"installEventTargetMs":0.19164900000032503,"totalMs":5.370140999999421,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.45534799999950337,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.8969339999985095,"captureHostCompatMs":0.09974700000020675,"installHostCompatMs":0.02259300000150688,"populateGlobalMs":1.4099649999989197,"installEventTargetMs":0.2144880000014382,"totalMs":5.28714200000104,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.3657120000007126,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":1.9744080000000395,"captureHostCompatMs":0.11146700000062992,"installHostCompatMs":0.01176599999962491,"populateGlobalMs":1.1527210000003834,"installEventTargetMs":0.14218799999980547,"totalMs":3.851579000000129,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.46590999999898486,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":15243,"createWindowMs":2.7235450000007404,"captureHostCompatMs":0.41051299999890034,"installHostCompatMs":0.020386000000144122,"populateGlobalMs":1.4730259999996633,"installEventTargetMs":0.17276100000162842,"totalMs":6.044524999999339,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.3795829999999114,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.6716309999992518,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":15243,"totalMs":0.7379849999997532,"globalKeys":613}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss z
+ FAIL  |unit| packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zz
+ FAIL  |unit| packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zzz
+AssertionError: expected '03:05:05 GMT+0' to be '03:05:05 GMT+1' // Object.is equality
+
+Expected: [32m"03:05:05 GMT+[7m1[27m"[39m
+Received: [31m"03:05:05 GMT+[7m0[27m"[39m
+
+ ❯ packages/shared/useDateFormat/index.test.ts:152:67
+    150|       'should work with $formatStr',
+    151|       ({ dateStr, formatStr, expected }) => {
+    152|         expect(useDateFormat(new Date(dateStr), formatStr).value).toBe…
+       |                                                                   ^
+    153|       },
+    154|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |unit| packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zzzz
+AssertionError: expected '03:05:05 GMT+00:00' to be '03:05:05 GMT+01:00' // Object.is equality
+
+Expected: [32m"03:05:05 GMT+0[7m1[27m:00"[39m
+Received: [31m"03:05:05 GMT+0[7m0[27m:00"[39m
+
+ ❯ packages/shared/useDateFormat/index.test.ts:152:67
+    150|       'should work with $formatStr',
+    151|       ({ dateStr, formatStr, expected }) => {
+    152|         expect(useDateFormat(new Date(dateStr), formatStr).value).toBe…
+       |                                                                   ^
+    153|       },
+    154|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+
+4 unexpected failing tests:
+  packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss z
+  packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zz
+  packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zzz
+  packages/shared/useDateFormat/index.test.ts > useDateFormat > timezone > should work with hh:mm:ss zzzz
+full output: /home/user/monitor-native-dom/tmp/realworld/vueuse-native-dom-1.log
+JSON report written to /home/user/rwres/head/vueuse-vmThreads.json

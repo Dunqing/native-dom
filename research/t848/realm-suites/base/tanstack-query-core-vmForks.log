@@ -1,0 +1,91 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+tanstack-query-core [native-dom]
+[native-dom] run 1: exit=1 passed=1655/1658 failed=3 wall=3.45s peakPss=737MB peakProcPss=341MB anonHugeAtPeak=122MB duration=2.89s env=- transform=47ms setup=0ms import=323ms tests=847ms ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+      mockReturnValueOnce: [Function: mockReturnValueOnce],
+      mockThrow: [Function: mockThrow],
+      mockThrowOnce: [Function: mockThrowOnce],
+      mockResolvedValue: [Function: mockResolvedValue],
+      mockResolvedValueOnce: [Function: mockResolvedValueOnce],
+      mockRejectedValue: [Function: mockRejectedValue],
+      mockRejectedValueOnce: [Function: mockRejectedValueOnce],
+      mockClear: [Function: mockClear],
+      mockReset: [Function: mockReset],
+      mockRestore: [Function: mockRestore],
+      mockName: [Function: mockName],
+      getMockName: [Function: getMockName],
+      Symbol(Symbol.dispose): [Function (anonymous)]
+    },
+    clearInterval: [Function: Mock] {
+      _isMockFunction: true,
+      getMockImplementation: [Function (anonymous)],
+      mock: [Object],
+      mockImplementation: [Function: mockImplementation],
+      mockImplementationOnce: [Function: mockImplementationOnce],
+      withImplementation: [Function: withImplementation],
+      mockReturnThis: [Function: mockReturnThis],
+      mockReturnValue: [Function: mockReturnValue],
+      mockReturnValueOnce: [Function: mockReturnValueOnce],
+      mockThrow: [Function: mockThrow],
+      mockThrowOnce: [Function: mockThrowOnce],
+      mockResolvedValue: [Function: mockResolvedValue],
+      mockResolvedValueOnce: [Function: mockResolvedValueOnce],
+      mockRejectedValue: [Function: mockRejectedValue],
+      mockRejectedValueOnce: [Function: mockRejectedValueOnce],
+      mockClear: [Function: mockClear],
+      mockReset: [Function: mockReset],
+      mockRestore: [Function: mockRestore],
+      mockName: [Function: mockName],
+      getMockName: [Function: getMockName],
+      Symbol(Symbol.dispose): [Function (anonymous)]
+    }
+  }
+}
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |@tanstack/query-core| src/__tests__/focusManager.test.tsx > focusManager > should return true for isFocused if document is undefined
+TypeError: Cannot delete property 'document' of [object Window]
+ ❯ src/__tests__/focusManager.test.tsx:50:5
+     48|
+     49|     // @ts-expect-error
+     50|     delete globalThis.document
+       |     ^
+     51|
+     52|     focusManager.setFocused()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |@tanstack/query-core| src/__tests__/focusManager.test.tsx > focusManager > should not call cleanup (removeEventListener) if window is not defined
+TypeError: Cannot redefine property: window
+ ❯ src/__tests__/focusManager.test.tsx:58:26
+     56|
+     57|   it('should not call cleanup (removeEventListener) if window is not d…
+     58|     const windowSpy = vi.spyOn(globalThis, 'window', 'get')
+       |                          ^
+     59|     windowSpy.mockReturnValue(
+     60|       undefined as unknown as Window & typeof globalThis,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |@tanstack/query-core| src/__tests__/onlineManager.test.tsx > onlineManager > should not call cleanup (removeEventListener) if window is not defined
+TypeError: Cannot redefine property: window
+ ❯ src/__tests__/onlineManager.test.tsx:63:26
+     61|
+     62|   it('should not call cleanup (removeEventListener) if window is not d…
+     63|     const windowSpy = vi.spyOn(globalThis, 'window', 'get')
+       |                          ^
+     64|     windowSpy.mockReturnValue(
+     65|       undefined as unknown as Window & typeof globalThis,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+
+3 unexpected failing tests:
+  src/__tests__/focusManager.test.tsx > focusManager > should return true for isFocused if document is undefined
+  src/__tests__/focusManager.test.tsx > focusManager > should not call cleanup (removeEventListener) if window is not defined
+  src/__tests__/onlineManager.test.tsx > onlineManager > should not call cleanup (removeEventListener) if window is not defined
+full output: /home/user/monitor-native-dom/tmp/realworld/tanstack-query-core-native-dom-1.log
+JSON report written to /home/user/rwres/base/tanstack-query-core-vmForks.json

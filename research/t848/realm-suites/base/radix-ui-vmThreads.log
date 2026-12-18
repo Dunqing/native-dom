@@ -1,0 +1,7 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+radix-ui [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/radix-ui
+  5 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=1188/1204 wall=9.13s peakPss=1192MB peakProcPss=1043MB anonHugeAtPeak=6MB duration=8.17s env=1.26s transform=117ms setup=1.72s import=3.19s tests=16.18s ndSetups=50 ndSetup=316ms ndPopulate=90ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/base/radix-ui-vmThreads.json

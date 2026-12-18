@@ -1,0 +1,7 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 46c7b8581c)
+
+vueuse [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/vueuse
+  5 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=925/932 wall=10.56s peakPss=1131MB peakProcPss=297MB anonHugeAtPeak=72MB duration=9.65s env=3.61s transform=504ms setup=6.01s import=4.06s tests=8.50s ndSetups=131 ndSetup=981ms ndPopulate=283ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/head/vueuse-vmForks.json

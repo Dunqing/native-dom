@@ -1,0 +1,6 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 46c7b8581c)
+
+react-hook-form [native-dom]
+  7 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=2005/2012 wall=11.71s peakPss=1377MB peakProcPss=454MB anonHugeAtPeak=24MB duration=- env=- transform=- setup=- import=- tests=- ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/head/react-hook-form-vmForks.json

@@ -1,0 +1,5 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+lexical [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/lexical
+  237 known failure entries skipped in every environment

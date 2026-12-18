@@ -1,0 +1,10 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 46c7b8581c)
+
+nuxt-ui [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/nuxt-ui
+  excluded in every environment: test/utils/index.spec.ts (isEmpty's test.each names a test after new Date() (%o), so its name, and the run's workload, changes every round (benchmark run #23))
+  1148 known failure entries skipped in every environment
+  3 known failure entries run in place
+  3 accepted known failures: test/components/Drawer.spec.ts > Drawer > renders with description correctly, test/components/Modal.spec.ts > Modal > renders with description correctly, test/components/Slideover.spec.ts > Slideover > renders with description correctly
+[native-dom] run 1: exit=0 passed=3273/4433 accepted=3 wall=49.92s peakPss=2619MB peakProcPss=2465MB anonHugeAtPeak=266MB duration=43.96s env=4.65s transform=10.41s setup=18.13s import=22.16s tests=60.96s ndSetups=154 ndSetup=1.21s ndPopulate=332ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/head/nuxt-ui-vmThreads.json

@@ -1,0 +1,92 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+reka-ui-core [native-dom]
+  53 known failure entries skipped in every environment
+[native-dom] run 1: exit=1 passed=7071/7169 failed=3 wall=102.95s peakPss=2111MB peakProcPss=2000MB anonHugeAtPeak=38MB duration=102.03s env=3.72s transform=2.70s setup=16.72s import=14.27s tests=251.07s ndSetups=170 ndSetup=1.12s ndPopulate=297ms rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.612076999997953,"captureHostCompatMs":0.0813029999990249,"installHostCompatMs":0.012745999993057922,"populateGlobalMs":1.3564349999942351,"installEventTargetMs":0.2126120000029914,"totalMs":4.925730000002659,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.38991600000008475,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":3.644469000006211,"captureHostCompatMs":0.07050200000230689,"installHostCompatMs":0.010656999991624616,"populateGlobalMs":1.1848139999929117,"installEventTargetMs":0.168428999997559,"totalMs":5.665536000000429,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.45733999999356456,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":3.1926709999970626,"captureHostCompatMs":0.09361100000387523,"installHostCompatMs":0.015373999995063059,"populateGlobalMs":1.3540560000110418,"installEventTargetMs":0.21010799999930896,"totalMs":5.609716999999364,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.4041659999929834,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.740975000007893,"captureHostCompatMs":0.09696500000427477,"installHostCompatMs":0.011788000003434718,"populateGlobalMs":1.3118190000095638,"installEventTargetMs":0.2816430000093533,"totalMs":5.195445999997901,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.329452999998466,"captureHostCompatMs":0.08120300000882708,"installHostCompatMs":0.010075999991386198,"populateGlobalMs":1.0458550000039395,"installEventTargetMs":0.14247000000614207,"totalMs":4.135041000001365,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.3892269999923883,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.5671969999966677,"captureHostCompatMs":0.0763450000085868,"installHostCompatMs":0.010826999990968034,"populateGlobalMs":1.32499700000335,"installEventTargetMs":0.25019399999291636,"totalMs":4.885741999998572,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.3830059999891091,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.741425000000163,"captureHostCompatMs":0.10091900000406895,"installHostCompatMs":0.012582000010297634,"populateGlobalMs":1.5934370000031777,"installEventTargetMs":0.18759299999510404,"totalMs":5.358296000005794,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.44358500000089407,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.4431469999981346,"captureHostCompatMs":0.10826300000189804,"installHostCompatMs":0.010753000009572133,"populateGlobalMs":1.1401909999985946,"installEventTargetMs":0.16087799999513663,"totalMs":4.424008000001777,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.35473300000012387,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.2610770000028424,"captureHostCompatMs":0.09273099999700207,"installHostCompatMs":0.01100899999437388,"populateGlobalMs":1.3492669999977807,"installEventTargetMs":0.15905299999576528,"totalMs":4.405593000003137,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.3736979999957839,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.801227000003564,"captureHostCompatMs":0.10193200000503566,"installHostCompatMs":0.015930000008665957,"populateGlobalMs":1.2712759999994887,"installEventTargetMs":0.29193999999552034,"totalMs":5.143551999994088,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.3795949999912409,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":3.011903999999049,"captureHostCompatMs":0.0716849999880651,"installHostCompatMs":0.012621999994735233,"populateGlobalMs":1.1859719999920344,"installEventTargetMs":0.17130499999620952,"totalMs":5.120097999999416,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.4793619999982184,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.4101670000090962,"captureHostCompatMs":0.09301799999957439,"installHostCompatMs":0.011832000003778376,"populateGlobalMs":1.252349000002141,"installEventTargetMs":0.17114399999263696,"totalMs":4.51979800000845,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.41709000000264496,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.7937720000045374,"captureHostCompatMs":0.08861599999363534,"installHostCompatMs":0.01283300000068266,"populateGlobalMs":1.2549120000039693,"installEventTargetMs":0.1718410000030417,"totalMs":4.999075999992783,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.300719000006211,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.45943599999009166,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":6.68938199999684,"captureHostCompatMs":0.07521499998983927,"installHostCompatMs":0.011509999996633269,"populateGlobalMs":1.2761009999958333,"installEventTargetMs":0.19149500000639819,"totalMs":8.88902099999541,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.5105799999873852,"captureHostCompatMs":0.26789100001042243,"installHostCompatMs":0.01324999998905696,"populateGlobalMs":1.3018089999968652,"installEventTargetMs":0.164160999993328,"totalMs":4.838538999989396,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.42261799999687355,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.3930590000090888,"captureHostCompatMs":0.09812500000407454,"installHostCompatMs":0.011730000012903474,"populateGlobalMs":1.1990939999959664,"installEventTargetMs":0.16014000000723172,"totalMs":4.450427000003401,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.41729700000723824,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.38687599998957,"captureHostCompatMs":0.11621999999624677,"installHostCompatMs":0.011425000004237518,"populateGlobalMs":1.212453000000096,"installEventTargetMs":0.16539100000227336,"totalMs":4.444319999995059,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.4543229999981122,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.4004259999928763,"captureHostCompatMs":0.13201600000320468,"installHostCompatMs":0.011515999998664483,"populateGlobalMs":1.2139660000102594,"installEventTargetMs":0.16965799999888986,"totalMs":4.5075550000037765,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.37052300000505056,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":20275,"createWindowMs":2.458509000003687,"captureHostCompatMs":0.08558800000173505,"installHostCompatMs":0.011182999995071441,"populateGlobalMs":0.9890230000019073,"installEventTargetMs":0.13853199999721255,"totalMs":4.242258000012953,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.6873760000016773,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":0.40876900000148453,"globalKeys":613}
+stderr | src/agent/contract.test.ts > fifth review findings > 3: allow is told the whole text of the button a press resolves to, and an exact match wins
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > fifth review findings > 6: a hidden or private chosen item's label never leaks through what the select's trigger shows
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: press "" presses no unnamed button
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: a native radio group spanning an open modal picks no radio behind it
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: closing a dialog with a hidden button in it goes ahead, since closing presses none
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+[native-dom:vitest-profile] {"phase":"teardown","pid":20275,"totalMs":1.13113299998804,"globalKeys":613}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation
+Error: Value is none of these types `BindingPluginOptions`, `BindingBuiltinPlugin`,  on BindingInputOptions.plugins on BindingBundlerOptions.inputOptions
+ ❯ #build ../../node_modules/.pnpm/rolldown@1.2.18/node_modules/rolldown/dist/shared/rolldown-CJ6mB9Xd.mjs:145:38
+ ❯ bundleConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38122:12
+ ❯ bundleAndLoadConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38018:18
+ ❯ loadConfigFromFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37979:42
+ ❯ resolveConfig ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37580:22
+ ❯ createBuilder ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:35183:17
+ ❯ build ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:34639:18
+ ❯ bundle src/Popper/PopperContent.build.test.ts:17:18
+     15|
+     16| async function bundle(source: string, names: string[]) {
+     17|   const result = await build({
+       |                  ^
+     18|     configFile: fileURLToPath(new URL('../../vite.config.ts', import.m…
+     19|     logLevel: 'silent',
+ ❯ src/Popper/PopperContent.build.test.ts:53:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+
+3 unexpected failing tests:
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation
+full output: /home/user/monitor-native-dom/tmp/realworld/reka-ui-core-native-dom-1.log
+JSON report written to /home/user/rwres/base/reka-ui-core-vmThreads.json

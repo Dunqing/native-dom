@@ -1,0 +1,1 @@
+{"name":"smoke013","private":true,"type":"module","dependencies":{"@native-dom/jest-environment":"^0.0.13","@native-dom/native-core":"^0.0.13","@native-dom/runtime":"^0.0.13","@native-dom/vitest":"^0.0.13","jest":"^30.5.2","vitest":"^5.1.2","vitest-environment-native-dom":"^0.0.13"}}

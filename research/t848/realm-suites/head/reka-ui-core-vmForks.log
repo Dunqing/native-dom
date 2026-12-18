@@ -1,0 +1,92 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 46c7b8581c)
+
+reka-ui-core [native-dom]
+  53 known failure entries skipped in every environment
+[native-dom] run 1: exit=1 passed=7071/7169 failed=3 wall=115.79s peakPss=2244MB peakProcPss=1155MB anonHugeAtPeak=42MB duration=114.59s env=7.10s transform=2.90s setup=19.71s import=15.05s tests=284.49s ndSetups=170 ndSetup=1.84s ndPopulate=417ms rtProfiles=- rtWrappers=-
+[native-dom:vitest-profile] {"phase":"setup","pid":16206,"createWindowMs":3.3861259999976028,"captureHostCompatMs":0.14234600000781938,"installHostCompatMs":0.018149000010453165,"populateGlobalMs":3.2967050000006566,"installEventTargetMs":0.2490209999959916,"totalMs":7.8428360000107205,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16198,"totalMs":0.5671770000044489,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16198,"createWindowMs":2.7286710000043968,"captureHostCompatMs":0.4506810000020778,"installHostCompatMs":0.042279999994207174,"populateGlobalMs":1.3671030000114115,"installEventTargetMs":0.17678400001022965,"totalMs":5.432631999996374,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16206,"totalMs":0.45927200000733137,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16206,"createWindowMs":2.6713589999999385,"captureHostCompatMs":0.09418600000208244,"installHostCompatMs":0.011618999997153878,"populateGlobalMs":1.2879979999997886,"installEventTargetMs":0.1827519999933429,"totalMs":4.901375000001281,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16198,"totalMs":0.43471399998816196,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16206,"totalMs":0.49199000000953674,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16206,"createWindowMs":2.119166000004043,"captureHostCompatMs":0.11145899999246467,"installHostCompatMs":0.009996000007959083,"populateGlobalMs":1.178023000000394,"installEventTargetMs":0.16027300000132527,"totalMs":4.095172000001185,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16198,"createWindowMs":2.9311129999987315,"captureHostCompatMs":0.1008060000021942,"installHostCompatMs":0.012117999998736195,"populateGlobalMs":1.4082939999934752,"installEventTargetMs":0.18528900000092108,"totalMs":5.287139000007301,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16206,"totalMs":0.39990399999078363,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16206,"createWindowMs":2.143381000001682,"captureHostCompatMs":0.08178000000771135,"installHostCompatMs":0.011619000011705793,"populateGlobalMs":1.358259000000544,"installEventTargetMs":0.1593810000049416,"totalMs":4.337526999996044,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16198,"totalMs":0.474210000000312,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16198,"createWindowMs":10.712106999999378,"captureHostCompatMs":0.1123129999905359,"installHostCompatMs":0.015060000005178154,"populateGlobalMs":6.472391000002972,"installEventTargetMs":0.17617900000186637,"totalMs":18.174551999996766,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16206,"totalMs":0.45499199999903794,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16198,"totalMs":0.44727100001182407,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16206,"createWindowMs":3.232510000001639,"captureHostCompatMs":3.509758000000147,"installHostCompatMs":0.025023000009241514,"populateGlobalMs":1.5279239999945275,"installEventTargetMs":0.22210799998720177,"totalMs":9.245193000009749,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":16198,"createWindowMs":2.7861599999887403,"captureHostCompatMs":0.10211000000708736,"installHostCompatMs":0.012799000003724359,"populateGlobalMs":1.344943999996758,"installEventTargetMs":0.18225800000072923,"totalMs":5.066254000004847,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16206,"totalMs":0.40334099999745376,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":16198,"totalMs":0.5922669999999925,"globalKeys":613}
+stderr | src/agent/contract.test.ts > fifth review findings > 3: allow is told the whole text of the button a press resolves to, and an exact match wins
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > fifth review findings > 6: a hidden or private chosen item's label never leaks through what the select's trigger shows
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: press "" presses no unnamed button
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: a native radio group spanning an open modal picks no radio behind it
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+stderr | src/agent/contract.test.ts > sixth review findings > note: closing a dialog with a hidden button in it goes ahead, since closing presses none
+Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent.
+
+[native-dom:vitest-profile] {"phase":"teardown","pid":16205,"totalMs":1.121248999988893,"globalKeys":613}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation
+Error: Value is none of these types `BindingPluginOptions`, `BindingBuiltinPlugin`,  on BindingInputOptions.plugins on BindingBundlerOptions.inputOptions
+ ❯ #build ../../node_modules/.pnpm/rolldown@1.2.18/node_modules/rolldown/dist/shared/rolldown-CJ6mB9Xd.mjs:145:38
+ ❯ bundleConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38122:12
+ ❯ bundleAndLoadConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38018:18
+ ❯ loadConfigFromFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37979:42
+ ❯ resolveConfig ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37580:22
+ ❯ createBuilder ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:35183:17
+ ❯ build ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:34639:18
+ ❯ bundle src/Popper/PopperContent.build.test.ts:17:18
+     15|
+     16| async function bundle(source: string, names: string[]) {
+     17|   const result = await build({
+       |                  ^
+     18|     configFile: fileURLToPath(new URL('../../vite.config.ts', import.m…
+     19|     logLevel: 'silent',
+ ❯ src/Popper/PopperContent.build.test.ts:53:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation
+ FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation
+Error: Value is none of these types `BindingPluginOptions`, `BindingBuiltinPlugin`,  on BindingInputOptions.plugins on BindingBundlerOptions.inputOptions
+ ❯ #build ../../node_modules/.pnpm/rolldown@1.2.18/node_modules/rolldown/dist/shared/rolldown-CJ6mB9Xd.mjs:145:38
+ ❯ bundleConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38122:12
+ ❯ bundleAndLoadConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38018:18
+ ❯ loadConfigFromFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37979:42
+ ❯ resolveConfig ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37580:22
+ ❯ createBuilder ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:35183:17
+ ❯ build ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:34639:18
+ ❯ bundle src/Popper/PopperContent.build.test.ts:17:18
+     15|
+     16| async function bundle(source: string, names: string[]) {
+     17|   const result = await build({
+       |                  ^
+     18|     configFile: fileURLToPath(new URL('../../vite.config.ts', import.m…
+     19|     logLevel: 'silent',
+ ❯ src/Popper/PopperContent.build.test.ts:53:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+
+3 unexpected failing tests:
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation
+  src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation
+full output: /home/user/monitor-native-dom/tmp/realworld/reka-ui-core-native-dom-1.log
+JSON report written to /home/user/rwres/head/reka-ui-core-vmForks.json

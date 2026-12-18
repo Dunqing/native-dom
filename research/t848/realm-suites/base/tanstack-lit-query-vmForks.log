@@ -1,0 +1,6 @@
+native-dom binding: /home/user/rw/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.4 MB, release, stylo+layout, layout off, 20391d90ed)
+
+tanstack-lit-query [native-dom]
+  1 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=307/308 wall=3.10s peakPss=727MB peakProcPss=393MB anonHugeAtPeak=94MB duration=2.51s env=- transform=108ms setup=553ms import=345ms tests=778ms ndSetups=12 ndSetup=109ms ndPopulate=47ms rtProfiles=- rtWrappers=-
+JSON report written to /home/user/rwres/base/tanstack-lit-query-vmForks.json
