@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "ac52bdc13dee54c3d7fb416c5298e06c037cd56e",
+  "gate": "Docs gate passed on ac52bdc: pnpm -w fmt (540 files clean), pnpm -w docs:links (718 links, none broken). Runtime tests on the same-commit release binding (19.4 MB, built from 4865c13): 93 files, 1,383 tests passed.",
+  "summary": "(a) 4865c13 review: no must-fix findings. The expected sizes match link_mirror.rs. Link chunks are always LinkChunk::new() = LINK_CHUNK_NODES*LINK_SLOTS = 256*8 = 2048 words, equal to the runtime's (1<<8)<<3. Held chunks are always with_len(HELD_CHUNK_LEN) = 8*3 = 24 words, equal to HELD_WORDS*3. Native-core has no partial, last or grown chunk: link_chunk resizes the chunk table, never a chunk. external_chunk hands out the full len, or null when it copies. Each TreeLinks is per document, so realm reuse can't mix sizes. The check runs once per chunk load (cached in #chunks/#held), not per read, so it costs nothing on the hot path. Held chunk 0 loads in the constructor, so a mismatched binding throws when the document is created, before any tree read. The error message names both packages, both lengths and the fix. The test feeds 0.0.13's sizes (8192 link, 96 held) and checks both paths. /code-review medium on 4865c13 found no important issues. Smoke: Trilium 30d9a544, packages/ckeditor5 in a standalone workspace with t851's pnpm override. The binding loaded was the checkout's (linkChunk(0).length = 2048), and content_embed_caret passed 29/29 under browser mode, pool forks. (b) Landed ac52bdc: docs/compatibility.md now lists the gap as Node's own Request and Response with a FormData body on Node >= 24 under forks/threads only. fetch, XHR, Jest, realmPool() and the VM pools send multipart; the entry links design/environments.md#one-formdata. Main HEAD ac52bdc: CI run 50331547888, WPT 50331547952 and CodSpeed 50331547994 all succeeded. 4865c13's own CI 50328682170 also succeeded. ac52bdc is the candidate v0.0.14 release commit; nothing was tagged or published.",
+  "known_gaps": [
+    "Minor (packages/native-core/src/napi/document.rs:398, not in this task's files): held_chunk's doc comment says 'one bit per node'; it is three bits per node in 24-word chunks.",
+    "Minor: the check covers only link and held chunk lengths. statusChunk and other binding contract changes between commits would still fail silently. A version handshake between the runtime and native-core would cover all of them; not needed while releases pin native-core exactly (t852).",
+    "Minor: the error says 'built from the same commit'. Published-package users would act on 'the same version' more readily."
+  ],
+  "gotchas": [
+    "Trilium smoke without the full monorepo install: copy packages/ckeditor5 and packages/commons, plus tsconfig.base.json, into a workspace with nodeLinker: hoisted. Use t850's tri-package.json and vitest.native.config.ts. The install took about 6 s and the spec run under a minute."
+  ],
+  "wip_branch": "wip/perf-2-t853 (holds ac52bdc only, already on main; can be deleted)"
+}
