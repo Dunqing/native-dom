@@ -1,0 +1,2012 @@
+
+> native-dom-workspace@0.0.0 release:unified:check /home/user/native-dom
+> npm run release:native-core:sync && pnpm --filter @native-dom/native-core notices:check && npm run release:packages:check && pnpm --filter @native-dom/native-core pack --dry-run
+
+
+> native-dom-workspace@0.0.0 release:native-core:sync
+> vp run --filter @native-dom/native-core version && cargo check -p native_dom_native_core
+
+~/packages/native-core$ napi version --npm-dir npm ⊘ cache disabled
+
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+    Checking stable_deref_trait v1.2.1
+   Compiling siphasher v1.0.5
+    Checking smallvec v1.16.6
+   Compiling phf_shared v0.14.0
+   Compiling fastrand v2.5.0
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling phf_generator v0.14.0
+    Checking cfg-if v1.0.5
+   Compiling libc v0.2.191
+    Checking scopeguard v1.2.0
+   Compiling parking_lot_core v0.9.12
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+    Checking writeable v0.6.4
+    Checking lock_api v0.4.14
+    Checking new_debug_unreachable v1.0.6
+    Checking precomputed-hash v0.1.1
+    Checking litemap v0.8.3
+    Checking parking_lot v0.12.5
+   Compiling string_cache_codegen v0.11.2
+   Compiling ident_case v1.0.1
+    Checking utf_types v1.0.0
+   Compiling fnv v1.0.7
+   Compiling autocfg v1.5.2
+    Checking utf8_iter v1.1.0
+   Compiling num-traits v0.2.19
+    Checking allocator-api2 v0.2.22
+   Compiling rustversion v1.0.23
+    Checking equivalent v1.0.3
+   Compiling icu_properties_data v2.4.0
+    Checking itoa v1.0.19
+   Compiling icu_normalizer_data v2.4.0
+    Checking dtoa v1.0.11
+    Checking foldhash v0.2.0
+    Checking dtoa-short v0.3.5 (/home/user/native-dom/vendor/dtoa-short-0.3.5)
+    Checking hashbrown v0.17.2
+   Compiling synstructure v0.14.0
+   Compiling darling_core v0.20.11
+   Compiling zerofrom-derive v0.1.8
+   Compiling serde_derive v1.0.230
+   Compiling yoke-derive v0.8.4
+    Checking zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.7
+    Checking yoke v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling phf_macros v0.14.0
+    Checking zerotrie v0.2.5
+    Checking phf v0.14.0
+   Compiling darling_macro v0.20.11
+    Checking zerovec v0.11.9
+   Compiling synstructure v0.13.2
+   Compiling darling v0.20.11
+   Compiling cssparser-macros v0.7.1
+    Checking log v0.4.35
+   Compiling crossbeam-utils v0.8.23
+   Compiling derive_more-impl v2.1.1
+    Checking tinystr v0.8.5
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking icu_locale_core v2.4.0
+    Checking string_cache v0.11.0
+    Checking cssparser v0.38.0
+    Checking servo_arc v0.6.0
+    Checking icu_provider v2.4.0
+    Checking thin-vec v0.2.21
+   Compiling phf_codegen v0.14.0
+   Compiling crossbeam-epoch v0.9.21
+   Compiling winnow v1.0.5
+    Checking rustc-hash v2.1.4
+    Checking smallbitvec v2.6.1
+    Checking bitflags v2.13.2
+   Compiling rayon-core v1.13.0
+    Checking to_shmem v0.8.0
+    Checking icu_properties v2.4.0
+   Compiling web_atoms v0.3.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+    Checking derive_more v2.1.1
+    Checking icu_normalizer v2.4.0
+   Compiling to_shmem_derive v0.3.0
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling find-msvc-tools v0.1.18
+   Compiling libm v0.2.16
+   Compiling shlex v2.0.1
+   Compiling same-file v1.0.6
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling icu_locale_fallback_data v2.4.0
+    Checking idna_adapter v1.2.2
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling cc v1.14.0
+   Compiling walkdir v2.5.1
+    Checking selectors v0.43.0
+    Checking euclid v0.22.14
+    Checking app_units v0.7.8
+   Compiling stylo_atoms v0.25.0
+   Compiling napi-build v2.7.0
+    Checking futures-sink v0.3.34
+    Checking memchr v2.8.4
+    Checking percent-encoding v2.3.2
+    Checking void v1.0.2
+    Checking futures-core v0.3.34
+   Compiling icu_segmenter_data v2.4.0
+    Checking futures-channel v0.3.34
+    Checking stylo_malloc_size_of v0.25.0
+    Checking form_urlencoded v1.2.3
+   Compiling stylo_static_prefs v0.25.0
+   Compiling cmake v0.1.58
+   Compiling stylo v0.25.0 (/home/user/native-dom/vendor/stylo-0.25.0)
+    Checking idna v1.1.0
+   Compiling encoding_rs v0.8.44
+   Compiling futures-macro v0.3.34
+    Checking futures-task v0.3.34
+    Checking slab v0.4.12
+    Checking futures-io v0.3.34
+    Checking either v1.19.0
+    Checking pin-project-lite v0.2.19
+    Checking url v2.5.9
+    Checking icu_locale_fallback v2.4.0
+    Checking core_maths v0.1.1
+   Compiling libmimalloc-sys2 v0.2.1
+    Checking futures-util v0.3.34
+   Compiling malloc_size_of_derive v0.1.3
+    Checking core_detect v1.0.0
+    Checking arrayvec v0.7.9
+   Compiling napi-sys v3.4.1
+    Checking simdutf8 v0.1.5
+   Compiling heck v0.5.0
+    Checking static_assertions v1.1.0
+    Checking rand_core v0.6.4
+   Compiling unicode-segmentation v1.14.0
+   Compiling zmij v1.0.23
+   Compiling multiversion_no_op v1.0.0
+   Compiling strum_macros v0.28.0
+   Compiling convert_case v0.11.0
+    Checking rand v0.8.8
+    Checking uluru v3.1.0
+    Checking icu_segmenter v2.4.0
+    Checking stylo_traits v0.25.0
+    Checking futures-executor v0.3.34
+    Checking rayon v1.12.0
+    Checking itertools v0.14.0
+    Checking stylo_dom v0.25.0
+   Compiling napi v3.10.5
+   Compiling stylo_derive v0.25.0
+   Compiling num-derive v0.4.2
+    Checking num-integer v0.1.47
+    Checking indexmap v2.15.0
+    Checking tendril v0.5.1
+    Checking num_cpus v1.17.0
+    Checking libloading v0.9.1
+    Checking mime v0.3.18
+    Checking strum v0.28.0
+   Compiling semver v1.0.28
+    Checking atomic_refcell v0.1.14
+    Checking byteorder v1.5.1
+    Checking markup5ever v0.40.0
+   Compiling napi-derive-backend v5.1.2
+    Checking futures v0.3.34
+   Compiling native_dom_native_core v0.0.13 (/home/user/native-dom/packages/native-core)
+    Checking castaway v0.2.4
+    Checking taffy v0.16.1
+    Checking nohash-hasher v0.2.0
+    Checking ctor v1.0.14
+    Checking mimalloc-safe v0.2.1
+    Checking compact_str v0.10.0
+   Compiling napi-derive v3.5.10
+    Checking html5ever v0.40.1 (/home/user/native-dom/vendor/html5ever-0.40.1)
+    Checking stylo_taffy v0.3.0-beta.7
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 48.30s
+
+> @native-dom/native-core@0.0.13 notices:check /home/user/native-dom/packages/native-core
+> node scripts/third-party-notices.mjs --check
+
+THIRD-PARTY-NOTICES.txt is current (125 crates).
+
+> native-dom-workspace@0.0.0 release:packages:check
+> npm run check && npm run typecheck && npm run test && npm run build && npm run pack:js:check && npm run test:consumer && npm run release:packages:pack
+
+
+> native-dom-workspace@0.0.0 check
+> vp run --filter @native-dom/native-core build:native:debug && vp check --no-error-on-unmatched-pattern
+
+~/packages/native-core$ napi build --platform ⊘ cache disabled
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling stable_deref_trait v1.2.1
+   Compiling siphasher v1.0.5
+   Compiling serde_core v1.0.230
+   Compiling phf_shared v0.14.0
+   Compiling smallvec v1.16.6
+   Compiling fastrand v2.5.0
+   Compiling serde v1.0.230
+   Compiling phf_generator v0.14.0
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling parking_lot_core v0.9.12
+   Compiling scopeguard v1.2.0
+   Compiling writeable v0.6.4
+   Compiling lock_api v0.4.14
+   Compiling new_debug_unreachable v1.0.6
+   Compiling litemap v0.8.3
+   Compiling parking_lot v0.12.5
+   Compiling precomputed-hash v0.1.1
+   Compiling string_cache_codegen v0.11.2
+   Compiling fnv v1.0.7
+   Compiling ident_case v1.0.1
+   Compiling utf_types v1.0.0
+   Compiling autocfg v1.5.2
+   Compiling utf8_iter v1.1.0
+   Compiling synstructure v0.14.0
+   Compiling num-traits v0.2.19
+   Compiling darling_core v0.20.11
+   Compiling synstructure v0.13.2
+   Compiling rustversion v1.0.23
+   Compiling dtoa v1.0.11
+   Compiling foldhash v0.2.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling allocator-api2 v0.2.22
+   Compiling zerofrom-derive v0.1.8
+   Compiling serde_derive v1.0.230
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+   Compiling yoke v0.8.4
+   Compiling phf_macros v0.14.0
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling phf v0.14.0
+   Compiling darling_macro v0.20.11
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_locale_core v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling equivalent v1.0.3
+   Compiling icu_properties_data v2.4.0
+   Compiling itoa v1.0.19
+   Compiling hashbrown v0.17.2
+   Compiling darling v0.20.11
+   Compiling cssparser-macros v0.7.1
+   Compiling dtoa-short v0.3.5 (/home/user/native-dom/vendor/dtoa-short-0.3.5)
+   Compiling string_cache v0.11.0
+   Compiling icu_provider v2.4.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling log v0.4.35
+   Compiling cssparser v0.38.0
+   Compiling thin-vec v0.2.21
+   Compiling servo_arc v0.6.0
+   Compiling derive_more-impl v2.1.1
+   Compiling phf_codegen v0.14.0
+   Compiling winnow v1.0.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling rayon-core v1.13.0
+   Compiling bitflags v2.13.2
+   Compiling rustc-hash v2.1.4
+   Compiling smallbitvec v2.6.1
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling to_shmem v0.8.0
+   Compiling web_atoms v0.3.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling to_shmem_derive v0.3.0
+   Compiling find-msvc-tools v0.1.18
+   Compiling same-file v1.0.6
+   Compiling crossbeam-deque v0.8.8
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling libm v0.2.16
+   Compiling shlex v2.0.1
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling cc v1.14.0
+   Compiling walkdir v2.5.1
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling derive_more v2.1.1
+   Compiling selectors v0.43.0
+   Compiling idna_adapter v1.2.2
+   Compiling euclid v0.22.14
+   Compiling app_units v0.7.8
+   Compiling stylo_atoms v0.25.0
+   Compiling napi-build v2.7.0
+   Compiling icu_segmenter_data v2.4.0
+   Compiling futures-sink v0.3.34
+   Compiling memchr v2.8.4
+   Compiling futures-core v0.3.34
+   Compiling void v1.0.2
+   Compiling percent-encoding v2.3.2
+   Compiling stylo_malloc_size_of v0.25.0
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling stylo_static_prefs v0.25.0
+   Compiling cmake v0.1.58
+   Compiling idna v1.1.0
+   Compiling stylo v0.25.0 (/home/user/native-dom/vendor/stylo-0.25.0)
+   Compiling encoding_rs v0.8.44
+   Compiling futures-macro v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling either v1.19.0
+   Compiling slab v0.4.12
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-io v0.3.34
+   Compiling icu_locale_fallback v2.4.0
+   Compiling core_maths v0.1.1
+   Compiling futures-util v0.3.34
+   Compiling url v2.5.9
+   Compiling libmimalloc-sys2 v0.2.1
+   Compiling malloc_size_of_derive v0.1.3
+   Compiling static_assertions v1.1.0
+   Compiling unicode-segmentation v1.14.0
+   Compiling zmij v1.0.23
+   Compiling heck v0.5.0
+   Compiling arrayvec v0.7.9
+   Compiling multiversion_no_op v1.0.0
+   Compiling core_detect v1.0.0
+   Compiling napi-sys v3.4.1
+   Compiling rand_core v0.6.4
+   Compiling simdutf8 v0.1.5
+   Compiling uluru v3.1.0
+   Compiling rand v0.8.8
+   Compiling strum_macros v0.28.0
+   Compiling convert_case v0.11.0
+   Compiling stylo_traits v0.25.0
+   Compiling futures-executor v0.3.34
+   Compiling icu_segmenter v2.4.0
+   Compiling rayon v1.12.0
+   Compiling itertools v0.14.0
+   Compiling stylo_dom v0.25.0
+   Compiling napi v3.10.5
+   Compiling num-integer v0.1.47
+   Compiling indexmap v2.15.0
+   Compiling stylo_derive v0.25.0
+   Compiling num-derive v0.4.2
+   Compiling tendril v0.5.1
+   Compiling num_cpus v1.17.0
+   Compiling libloading v0.9.1
+   Compiling mime v0.3.18
+   Compiling byteorder v1.5.1
+   Compiling semver v1.0.28
+   Compiling atomic_refcell v0.1.14
+   Compiling strum v0.28.0
+   Compiling napi-derive-backend v5.1.2
+   Compiling markup5ever v0.40.0
+   Compiling futures v0.3.34
+   Compiling native_dom_native_core v0.0.13 (/home/user/native-dom/packages/native-core)
+   Compiling castaway v0.2.4
+   Compiling taffy v0.16.1
+   Compiling ctor v1.0.14
+   Compiling nohash-hasher v0.2.0
+   Compiling compact_str v0.10.0
+   Compiling napi-derive v3.5.10
+   Compiling mimalloc-safe v0.2.1
+   Compiling html5ever v0.40.1 (/home/user/native-dom/vendor/html5ever-0.40.1)
+   Compiling stylo_taffy v0.3.0-beta.7
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 28s
+
+pass: All 540 files are correctly formatted (284ms, 4 threads)
+warn: Lint or type warnings found
+! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+    ,-[packages/runtime/src/window-reset.ts:98:24]
+ 97 |   }
+ 98 |   for (const child of [...document.childNodes]) {
+    :                        ^^^
+ 99 |     if (child !== html && child.nodeType !== 10) {
+    `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/window-reset.ts:117:24]
+ 116 |   let body: Element | null = null;
+ 117 |   for (const child of [...html.childNodes]) {
+     :                        ^^^
+ 118 |     const name = (child as Element).localName;
+     `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/window-reset.ts:136:24]
+ 135 |   // inserted in module state that a reused worker keeps, and would not insert it again.
+ 136 |   for (const child of [...head.childNodes]) {
+     :                        ^^^
+ 137 |     if (!isStyleSheetOwner(child as Element)) {
+     `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+     ,-[packages/runtime/src/attributes.ts:210:22]
+ 209 |       } else {
+ 210 |         const next = new Array<string>(length - 1);
+     :                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 211 |         let value = "";
+     `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+      ,-[packages/runtime/src/dom/document.ts:2938:15]
+ 2937 |       }
+ 2938 |       chunk = new Array<Node | undefined>(WRAPPER_CHUNK_SIZE).fill(undefined);
+      :               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 2939 |       wrappers[chunkIndex] = chunk;
+      `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+      ,-[packages/runtime/src/dom/document.ts:2977:20]
+ 2976 |       }
+ 2977 |       groupChunk = new Array<WeakRef<WrapperGroup | Node> | undefined>(WRAPPER_CHUNK_SIZE).fill(
+      :                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 2978 |         undefined
+      `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! eslint(no-self-assign): this expression is assigned to itself
+    ,-[packages/runtime/src/dom/processing-instruction.test.ts:70:13]
+ 69 |   // A data write parses again, in HashMap order.
+ 70 |   pi.data = pi.data;
+    :             ^^^^^^^
+ 71 |   expect(pi.getAttributeNames()).toEqual(["z", "x"]);
+    `----
+  help: Remove the self-assignment or assign to a different variable.
+
+  ! unicorn(no-invalid-remove-event-listener): Invalid `removeEventListener` call.
+    ,-[packages/runtime/src/events/event.test.ts:49:11]
+ 48 |   }
+ 49 |   element.removeEventListener("t3", () => {});
+    :           ^^^^^^^^^|^^^^^^^^^       ^^^^|^^^
+    :                    |                    `-- Invalid argument here
+    :                    `-- `removeEventListener` called here.
+ 50 |   for (const type of types) {
+    `----
+  help: The listener argument should be a function reference.
+
+  ! eslint(no-sparse-arrays): Unexpected comma in middle of array
+    ,-[packages/vitest/test/realm-fixture/h.test.js:52:46]
+ 51 |   expect(structuredClone([1])).toBeInstanceOf(Array);
+ 52 |   const sparse = structuredClone([new Map(), , new Set()]);
+    :                                              ^
+    :                                              `-- unexpected comma
+ 53 |   expect(sparse[0]).toBeInstanceOf(Map);
+    `----
+  help: remove the comma or insert `undefined`
+
+  ! unicorn(no-thenable): Do not add `then` to an object.
+     ,-[packages/runtime/src/window/window.test.ts:997:9]
+ 996 |       () => ({
+ 997 |         then(_resolve: unknown, reject: (error: Error) => void) {
+     :         ^^^^
+ 998 |           thenCalled = true;
+     `----
+  help: If an object is defined as 'thenable', once it's accidentally used in an await expression, it may cause problems
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+    ,-[packages/runtime/src/selector-cache.ts:95:24]
+ 94 |       matchIds = new Float64Array(MATCH_SLOTS);
+ 95 |       matchSelectors = new Array<string>(MATCH_SLOTS).fill("");
+    :                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 96 |       matchResults = new Uint8Array(MATCH_SLOTS);
+    `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+     ,-[packages/runtime/src/dom/node.ts:421:30]
+ 420 |       document._links.childIds(this[NODE_ID]) ?? document._native.childNodes(this[NODE_ID]);
+ 421 |     const children: Node[] = new Array(ids.length);
+     :                              ^^^^^^^^^^^^^^^^^^^^^
+ 422 |     for (let i = 0; i < ids.length; i++) {
+     `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+     ,-[packages/runtime/src/dom/blink-hash-order.ts:129:42]
+ 128 |   const hashes = new Map<string, number>();
+ 129 |   let table: Array<string | undefined> = new Array<string | undefined>(8);
+     :                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 130 |   let count = 0;
+     `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+     ,-[packages/runtime/src/dom/blink-hash-order.ts:135:21]
+ 134 |     if (insert(table, key, hash) && ++count * 2 >= table.length) {
+ 135 |       const grown = new Array<string | undefined>(table.length * 2);
+     :                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 136 |       for (const existing of table) {
+     `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/layout/scrolling.ts:290:26]
+ 289 |   }
+ 290 |   for (const element of [...set]) {
+     :                          ^^^
+ 291 |     if (isRemovedWith(element, node, childrenOnly)) {
+     `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/layout/scrolling.ts:334:28]
+ 333 |   if (tracked !== undefined) {
+ 334 |     for (const element of [...tracked]) {
+     :                            ^^^
+ 335 |       if (!isScrollAnimating(element)) {
+     `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+    ,-[packages/runtime/src/platform/platform.test.ts:35:68]
+ 34 |   // No vibration hardware or user activation needed: every pattern returns true.
+ 35 |   for (const pattern of [100, [100, 50, 100], [], "abc", -1, 1e10, new Array(200).fill(1), {}]) {
+    :                                                                    ^^^^^^^^^^^^^^
+ 36 |     expect(navigator.vibrate(pattern as never)).toBe(true);
+    `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+    ,-[packages/runtime/src/layout/geometry.ts:85:21]
+ 84 | // ValidityState lists the flags (Umbraco.UI's FormControlMixin copies them so).
+ 85 | for (const name of [...Object.getOwnPropertyNames(ValidityState.prototype)]) {
+    :                     ^^^
+ 86 |   if (name !== "constructor") {
+    `----
+  help: `for…of` can iterate over iterable, it's unnecessary to convert to an array.
+
+  ! typescript(no-unsafe-declaration-merging): Unsafe declaration merging between classes and interfaces.
+    ,-[packages/runtime/src/layout/visual-viewport.ts:26:14]
+ 25 |  */
+ 26 | export class VisualViewport extends EventTarget {
+    :              ^^^^^^^^^^^^^^
+ 27 |   constructor(window?: ViewportWindow) {
+    `----
+  help: The TypeScript compiler doesn't check whether properties are initialized, which can lead to TypeScript not detecting code that will cause runtime errors.
+
+  ! typescript(no-unsafe-declaration-merging): Unsafe declaration merging between classes and interfaces.
+    ,-[packages/runtime/src/layout/visual-viewport.ts:84:18]
+ 83 | // Event handler attributes are prototype accessors, as WebIDL defines them.
+ 84 | export interface VisualViewport {
+    :                  ^^^^^^^^^^^^^^
+ 85 |   onresize: ((this: VisualViewport, event: Event) => unknown) | null;
+    `----
+  help: The TypeScript compiler doesn't check whether properties are initialized, which can lead to TypeScript not detecting code that will cause runtime errors.
+
+  ! eslint(no-eval): eval can be harmful.
+    ,-[packages/vitest/src/index.test.ts:33:24]
+ 32 |       document.body.innerHTML = "<div id=named></div>";
+ 33 |       expect(() => (0, eval)('"use strict"; undeclaredGlobal = 1')).toThrow(ReferenceError);
+    :                        ^^^^
+ 34 |       expect(Object.hasOwn(global, "undeclaredGlobal")).toBe(false);
+    `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! eslint(no-eval): eval can be harmful.
+    ,-[packages/vitest/src/index.test.ts:36:11]
+ 35 |       // Sloppy code and member assignments still create globals.
+ 36 |       (0, eval)("undeclaredGlobal = 1");
+    :           ^^^^
+ 37 |       expect(Object.getOwnPropertyDescriptor(global, "undeclaredGlobal")).toEqual({
+    `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! eslint(no-eval): eval can be harmful.
+    ,-[packages/vitest/src/index.test.ts:44:18]
+ 43 |       global.memberGlobal = 2;
+ 44 |       expect((0, eval)('"use strict"; memberGlobal')).toBe(2);
+    :                  ^^^^
+ 45 |       // A named property is a binding, so strict code reads and assigns it.
+    `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! eslint(no-eval): eval can be harmful.
+    ,-[packages/vitest/src/index.test.ts:46:18]
+ 45 |       // A named property is a binding, so strict code reads and assigns it.
+ 46 |       expect((0, eval)('"use strict"; named')).toBe(document.getElementById("named"));
+    :                  ^^^^
+ 47 |       (0, eval)('"use strict"; named = 3');
+    `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! eslint(no-eval): eval can be harmful.
+    ,-[packages/vitest/src/index.test.ts:47:11]
+ 46 |       expect((0, eval)('"use strict"; named')).toBe(document.getElementById("named"));
+ 47 |       (0, eval)('"use strict"; named = 3');
+    :           ^^^^
+ 48 |       expect(Object.getOwnPropertyDescriptor(global, "named")?.value).toBe(3);
+    `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+     ,-[packages/runtime/src/layout/dom-matrix.ts:643:18]
+ 642 | function product(first: ArrayLike<number>, second: ArrayLike<number>): number[] {
+ 643 |   const result = new Array<number>(16);
+     :                  ^^^^^^^^^^^^^^^^^^^^^
+ 644 |   for (let column = 0; column < 4; column++) {
+     `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-new-array): Do not use `new Array(singleArgument)`.
+    ,-[packages/runtime/src/type-table.ts:52:19]
+ 51 |     // A copy of the exact length, where push() would make room for 17 more.
+ 52 |     const grown = new Array<string | V>(length + 2);
+    :                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 53 |     for (let index = 0; index < length; index++) {
+    `----
+  help: It's not clear whether the argument is meant to be the length of the array or the only element. If the argument is the array's length, consider using `Array.from({ length: n })`. If the argument is the only element, use `[element]`.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/svg/values.ts:133:3]
+ 132 |   "%",
+ 133 |   ...["em", "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic", "ric", "lh", "rlh"],
+     :   ^^^
+ 134 |   ...["vw", "vh", "vi", "vb", "vmin", "vmax"].flatMap((unit) => [
+     `----
+  help: Consider removing the spread operator.
+
+  ! unicorn(no-useless-spread): Using a spread operator here creates a new array unnecessarily.
+     ,-[packages/runtime/src/svg/values.ts:140:3]
+ 139 |   ]),
+ 140 |   ...["cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax"]
+     :   ^^^
+ 141 | ]);
+     `----
+  help: Consider removing the spread operator.
+
+  ! eslint(no-eval): eval can be harmful.
+     ,-[packages/runtime/src/window/window.ts:691:30]
+ 690 |   readonly btoa = windowBtoa;
+ 691 |   readonly eval = globalThis.eval;
+     :                              ^^^^
+ 692 |   readonly parseInt = globalThis.parseInt;
+     `----
+  help: Avoid eval(). For JSON parsing use JSON.parse(); for dynamic property access use bracket notation (obj[key]); for other cases refactor to avoid evaluating strings as code.
+
+  ! typescript(no-useless-default-assignment): Using `= undefined` to make a parameter optional adds unnecessary runtime logic.
+     ,-[packages/runtime/src/animations/animations.ts:496:33]
+ 495 | 
+ 496 |   constructor(timing: unknown = undefined) {
+     :                                 ^^^^^^^^^
+ 497 |     if (new.target === AnimationEffect) {
+     `----
+
+  ! typescript(no-for-in-array): For-in loops over arrays skips holes, returns indices as strings, and may visit the prototype chain or other enumerable properties.
+     ,-[packages/runtime/src/collections.test.ts:148:3]
+ 147 |   const forIn: string[] = [];
+ 148 |   for (const key in children) {
+     :   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 149 |     forIn.push(key);
+     `----
+  help: Use a more robust iteration method such as for-of or array.forEach instead.
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+     ,-[packages/runtime/src/css/cssom.ts:811:5]
+ 810 |     // The imported sheet is reached through the rule's place in its sheet.
+ 811 |     void this.styleSheet;
+     :     ^^^^^^^^^^^^^^^^^^^^
+ 812 |   }
+     `----
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+      ,-[packages/runtime/src/dom/document.ts:1973:5]
+ 1972 |     requireArguments(arguments.length, 1, "execCommand", "Document");
+ 1973 |     void showUI;
+      :     ^^^^^^^^^^^
+ 1974 |     switch (String(commandId).toLowerCase()) {
+      `----
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+      ,-[packages/runtime/src/dom/document.ts:2076:5]
+ 2075 |     requireArguments(arguments.length, 1, "queryCommandIndeterm", "Document");
+ 2076 |     void commandId;
+      :     ^^^^^^^^^^^^^^
+ 2077 |     return false;
+      `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/runtime/src/html-interaction.test.ts:614:24]
+ 613 |           log.push(
+ 614 |             `${type} ${(event as unknown as { relatedTarget: unknown }).relatedTarget} ${document.activeElement?.tagName} ${b.isConnected}`
+     :                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^|^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     :                                                       `-- Type: unknown
+ 615 |           )
+     `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+      ,-[packages/runtime/src/html/forms.test.ts:1721:29]
+ 1720 |   form.addEventListener("formdata", (event) => {
+ 1721 |     events.push(`formdata:${(event as unknown as { formData: FormData }).formData.get("n")}`);
+      :                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^|^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      :                                                            `-- Type: FormDataEntryValue | null
+ 1722 |   });
+      `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+      ,-[packages/runtime/src/html/forms.test.ts:2558:44]
+ 2557 |       return [...new window.FormData(form, submitter as HTMLElement | null)]
+ 2558 |         .map(([name, value]) => `${name}=${value}`)
+      :                                            ^^|^^^
+      :                                              `-- Type: FormDataEntryValue
+ 2559 |         .join("&");
+      `----
+
+  ! typescript(no-floating-promises): Promises must be awaited, add void operator to ignore.
+      ,-[packages/runtime/src/runtime-layout.test.ts:1983:9]
+ 1982 |         queueMicrotask(() => log.push("m"));
+ 1983 |         Promise.resolve().then(() => log.push("p"));
+      :         ^^^^^^^^^^^^^^^^^^^^^|^^^^^^^^^^^^^^^^^^^^^^
+      :                              `-- This unhandled promise-like value has type `Promise<number>`.
+ 1984 |       });
+      `----
+  help: The promise must end with a call to .catch, or end with a call to .then with a rejection handler, or be explicitly marked as ignored with the `void` operator.
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+     ,-[packages/runtime/src/runtime-node-lifetime.test.ts:868:7]
+ 867 |       root.closest(`[data-c='${i}']`);
+ 868 |       void document.getElementsByClassName(`c${i}`).length;
+     :       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 869 |     };
+     `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/runtime/src/svg/geometry.ts:668:16]
+ 667 |       ];
+ 668 |       key = `${from} ${to}`;
+     :                ^^|^^
+     :                  `-- Type: Point
+ 669 |       build = () => polygon([from, to], false);
+     `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/runtime/src/svg/geometry.ts:668:24]
+ 667 |       ];
+ 668 |       key = `${from} ${to}`;
+     :                        ^|^
+     :                         `-- Type: Point
+ 669 |       build = () => polygon([from, to], false);
+     `----
+
+  ! typescript(await-thenable): Unexpected `await` of a non-Promise (non-"Thenable") value.
+    ,-[packages/vitest/src/browser/commands/support.ts:12:48]
+ 11 | export async function microtaskCheckpoint(levels = 8): Promise<void> {
+ 12 |   for (let level = 0; level < levels; level++) await undefined;
+    :                                                ^^^^^ ^^^^|^^^^
+    :                                                  |       `-- This expression is not Promise-like
+ 13 | }
+    `----
+  help: Remove `await` if the value is synchronous, or change the expression to return a Promise or Thenable before awaiting it.
+
+  ! typescript(require-array-sort-compare): Require 'compare' argument.
+     ,-[packages/vitest/src/config.test.ts:181:14]
+ 180 |       const states = vitest.state.getFiles().map((file) => [file.name, file.result?.state]);
+ 181 |       expect(states.sort()).toEqual([
+     :              ^^^^^^^^^^^^^
+ 182 |         ["dom.test.js", "pass"],
+     `----
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+      ,-[packages/vitest/src/index.test.ts:1086:5]
+ 1085 |     // Node adds undici's dispatcher symbols to the global on first `fetch` access.
+ 1086 |     void globalThis.fetch;
+      :     ^^^^^^^^^^^^^^^^^^^^^
+ 1087 |     const before = getOwnPropertyDescriptors(globalThis);
+      `----
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+      ,-[packages/vitest/src/node/environment.ts:1545:5]
+ 1544 |   try {
+ 1545 |     void (hostProcess.getBuiltinModule("node:http") as { WebSocket?: unknown }).WebSocket;
+      :     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 1546 |   } catch {
+      `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/bench/style-probes/run.mjs:102:28]
+ 101 |   if (page.setup) {
+ 102 |     await tab.evaluate(`(${page.setup})(document, window)`);
+     :                            ^^^^^|^^^^^
+     :                                 `-- Type: (document: any, window: any) => void
+ 103 |   }
+     `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/bench/style-probes/run.mjs:105:28]
+ 104 |   reference.push(
+ 105 |     await tab.evaluate(`(${collect})(document, window, ${JSON.stringify(properties)})`)
+     :                            ^^^|^^^^
+     :                               `-- Type: (document: any, window: any, properties: any) => any[]
+ 106 |   );
+     `----
+
+  ! typescript(restrict-template-expressions): Invalid type used in template literal expression.
+     ,-[packages/bench/style-probes/run.mjs:111:9]
+ 110 |   referenceBlocks = await tab.evaluate(
+ 111 |     `(${serializeBlocks})(document, ${JSON.stringify(declarations)})`
+     :         ^^^^^^^|^^^^^^^^
+     :                `-- Type: (document: any, declarations: any) => { key: any; values: { inline: any; rule: any; value: any; }; }[]
+ 112 |   );
+     `----
+
+  ! typescript(require-array-sort-compare): Require 'compare' argument.
+     ,-[packages/native-core/scripts/check-binding-compat.mjs:183:21]
+ 182 |   }
+ 183 |   return `imports ${[...new Set(dlls.map((d) => d.toLowerCase()))].sort().join(", ")}`;
+     :                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 184 | }
+     `----
+
+  ! typescript(no-meaningless-void-operator): void operator is useless here; it should only discard a call's return value
+   ,-[packages/vitest/test/realm-fixture/e.test.js:7:5]
+ 6 |   const tick = () => {
+ 7 |     void window.document;
+   :     ^^^^^^^^^^^^^^^^^^^^
+ 8 |     setImmediate(tick);
+   `----
+
+Found 0 errors and 51 warnings in 444 files (3.1s, 4 threads)
+
+> native-dom-workspace@0.0.0 typecheck
+> vp run --filter @native-dom/native-core build:native:debug && vp check --no-fmt --no-lint --no-error-on-unmatched-pattern
+
+~/packages/native-core$ napi build --platform ⊘ cache disabled
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+
+pass: Found no type errors in 444 files (828ms, 4 threads)
+
+> native-dom-workspace@0.0.0 test
+> vp run --filter @native-dom/native-core build:native:debug && vp run --filter @native-dom/runtime --filter @native-dom/vitest build && vp run --filter './packages/*' test
+
+~/packages/native-core$ napi build --platform ⊘ cache disabled
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+
+~/packages/runtime$ vp pack src/index.ts src/register.ts src/internal.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/register.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 18 files
+ℹ dist/index.js                              8.10 kB │ gzip:  2.62 kB
+ℹ dist/internal.js                           1.25 kB │ gzip:  0.49 kB
+ℹ dist/register.js                           0.11 kB │ gzip:  0.11 kB
+ℹ dist/src-26ba76a8.js.map                   3.91 MB
+ℹ dist/src-26ba76a8.js                       1.91 MB
+ℹ dist/index-784d25f4.d.ts.map              60.30 kB │ gzip: 16.75 kB
+ℹ dist/register-globals-3dc02832.js.map     32.67 kB │ gzip:  8.98 kB
+ℹ dist/register-globals-3dc02832.js         19.37 kB │ gzip:  5.82 kB
+ℹ dist/internal.d.ts.map                     0.58 kB │ gzip:  0.35 kB
+ℹ dist/register-globals-34f4c5f0.d.ts.map    0.35 kB │ gzip:  0.24 kB
+ℹ dist/index.d.ts                           16.90 kB │ gzip:  4.51 kB
+ℹ dist/internal.d.ts                         3.87 kB │ gzip:  1.67 kB
+ℹ dist/register.d.ts                         0.20 kB │ gzip:  0.14 kB
+ℹ dist/index-784d25f4.d.ts                 292.05 kB │ gzip: 69.33 kB
+ℹ dist/register-globals-34f4c5f0.d.ts       10.46 kB │ gzip:  3.50 kB
+ℹ 15 files, total: 6.28 MB
+✔ Build complete in 3120ms
+
+~/packages/runtime$ node build/script-bundle.mjs ⊘ cache disabled
+
+~/packages/vitest$ vp pack src/index.ts src/reset.ts src/config.ts src/internal.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/reset.ts, src/config.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 47 files
+ℹ dist/config.js                       46.84 kB │ gzip: 14.06 kB
+ℹ dist/internal.js                      0.22 kB │ gzip:  0.15 kB
+ℹ dist/reset.js                         0.19 kB │ gzip:  0.16 kB
+ℹ dist/index.js                         0.08 kB │ gzip:  0.08 kB
+ℹ dist/environment-f71cc800.js.map    169.04 kB │ gzip: 47.41 kB
+ℹ dist/config.js.map                   95.58 kB │ gzip: 27.84 kB
+ℹ dist/realm-modules-e2217694.js.map   83.51 kB │ gzip: 25.05 kB
+ℹ dist/environment-f71cc800.js         74.30 kB │ gzip: 20.88 kB
+ℹ dist/realm-modules-e2217694.js       33.85 kB │ gzip: 10.69 kB
+ℹ dist/file-reset-075a388b.js.map       2.40 kB │ gzip:  1.18 kB
+ℹ dist/file-reset-075a388b.js           0.85 kB │ gzip:  0.48 kB
+ℹ dist/reset.js.map                     0.51 kB │ gzip:  0.33 kB
+ℹ dist/environment-99e2f519.d.ts.map    0.29 kB │ gzip:  0.23 kB
+ℹ dist/config.d.ts.map                  0.24 kB │ gzip:  0.18 kB
+ℹ dist/internal.d.ts.map                0.23 kB │ gzip:  0.19 kB
+ℹ dist/config.d.ts                      1.66 kB │ gzip:  0.79 kB
+ℹ dist/internal.d.ts                    1.31 kB │ gzip:  0.68 kB
+ℹ dist/index.d.ts                       0.11 kB │ gzip:  0.09 kB
+ℹ dist/reset.d.ts                       0.01 kB │ gzip:  0.03 kB
+ℹ dist/environment-99e2f519.d.ts        1.48 kB │ gzip:  0.76 kB
+ℹ 20 files, total: 512.69 kB
+✔ Build complete in 1663ms
+
+~/packages/vitest$ vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/fetch-ahead.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser --no-sourcemap --no-dts.sourcemap ⊘ cache disabled
+ℹ entry: src/browser/index.ts, src/browser/runner-state.ts, src/browser/context.ts, src/browser/setup.ts, src/browser/fetch-ahead.ts, src/browser/commands.ts, src/browser/commands-public.ts, src/browser/internal-browser.ts, src/browser/locators.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ dist/browser/index.js                      61.38 kB │ gzip: 18.67 kB
+ℹ dist/browser/context.js                     2.70 kB │ gzip:  1.18 kB
+ℹ dist/browser/setup.js                       1.52 kB │ gzip:  0.70 kB
+ℹ dist/browser/internal-browser.js            1.42 kB │ gzip:  0.63 kB
+ℹ dist/browser/runner-state.js                0.42 kB │ gzip:  0.26 kB
+ℹ dist/browser/commands.js                    0.37 kB │ gzip:  0.25 kB
+ℹ dist/browser/fetch-ahead.js                 0.27 kB │ gzip:  0.20 kB
+ℹ dist/browser/commands-public.js             0.22 kB │ gzip:  0.18 kB
+ℹ dist/browser/locators.js                    0.14 kB │ gzip:  0.13 kB
+ℹ dist/browser/commands-1df524a4.js          71.12 kB │ gzip: 21.25 kB
+ℹ dist/browser/keyboard-session-36665eba.js  29.94 kB │ gzip:  9.11 kB
+ℹ dist/browser/vitest-internals-2e606721.js  16.52 kB │ gzip:  5.79 kB
+ℹ dist/browser/cdp-send-f429fa69.js          12.73 kB │ gzip:  4.17 kB
+ℹ dist/browser/main-02d6b571.js               5.41 kB │ gzip:  2.15 kB
+ℹ dist/browser/drag-b73736cc.js               4.86 kB │ gzip:  1.69 kB
+ℹ dist/browser/index.d.ts                     2.44 kB │ gzip:  1.10 kB
+ℹ dist/browser/commands.d.ts                  0.63 kB │ gzip:  0.30 kB
+ℹ dist/browser/context.d.ts                   0.54 kB │ gzip:  0.28 kB
+ℹ dist/browser/commands-public.d.ts           0.37 kB │ gzip:  0.21 kB
+ℹ dist/browser/internal-browser.d.ts          0.16 kB │ gzip:  0.11 kB
+ℹ dist/browser/setup.d.ts                     0.13 kB │ gzip:  0.10 kB
+ℹ dist/browser/locators.d.ts                  0.10 kB │ gzip:  0.11 kB
+ℹ dist/browser/runner-state.d.ts              0.04 kB │ gzip:  0.06 kB
+ℹ dist/browser/fetch-ahead.d.ts               0.01 kB │ gzip:  0.03 kB
+ℹ dist/browser/commands-d325c240.d.ts         4.52 kB │ gzip:  1.79 kB
+ℹ dist/browser/runner-state-186d7ea4.d.ts     0.01 kB │ gzip:  0.03 kB
+ℹ 26 files, total: 217.95 kB
+✔ Build complete in 1830ms
+
+---
+vp run: 4/4 successful. (Run `vp run --last-details` for full details)
+~/packages/oxlint-plugin$ vp test run ⊘ cache disabled
+~/packages/native-core$ cargo test -p native_dom_native_core ⊘ cache disabled
+   Compiling stable_deref_trait v1.2.1
+   Compiling smallvec v1.16.6
+   Compiling phf_generator v0.14.0
+   Compiling serde_core v1.0.230
+   Compiling cfg-if v1.0.5
+   Compiling zerofrom v0.1.8
+   Compiling libc v0.2.191
+   Compiling scopeguard v1.2.0
+   Compiling yoke v0.8.4
+   Compiling writeable v0.6.4
+
+ RUN  v5.1.2 /home/user/native-dom/packages/oxlint-plugin
+
+   Compiling zerovec v0.11.9
+   Compiling lock_api v0.4.14
+   Compiling new_debug_unreachable v1.0.6
+   Compiling phf_macros v0.14.0
+   Compiling parking_lot_core v0.9.12
+   Compiling tinystr v0.8.5
+   Compiling parking_lot v0.12.5
+   Compiling litemap v0.8.3
+   Compiling precomputed-hash v0.1.1
+   Compiling phf v0.14.0
+   Compiling potential_utf v0.1.6
+   Compiling serde v1.0.230
+   Compiling icu_locale_core v2.4.0
+   Compiling zerotrie v0.2.5
+   Compiling string_cache_codegen v0.11.2
+   Compiling utf_types v1.0.0
+   Compiling string_cache v0.11.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_collections v2.4.0
+   Compiling itoa v1.0.19
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.22
+   Compiling dtoa v1.0.11
+   Compiling equivalent v1.0.3
+   Compiling dtoa-short v0.3.5 (/home/user/native-dom/vendor/dtoa-short-0.3.5)
+   Compiling icu_provider v2.4.0
+   Compiling hashbrown v0.17.2
+   Compiling num-traits v0.2.19
+   Compiling log v0.4.35
+   Compiling cssparser v0.38.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling servo_arc v0.6.0
+   Compiling thin-vec v0.2.21
+   Compiling phf_codegen v0.14.0
+   Compiling rustc-hash v2.1.4
+   Compiling bitflags v2.13.2
+   Compiling smallbitvec v2.6.1
+   Compiling derive_more v2.1.1
+   Compiling web_atoms v0.3.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling to_shmem v0.8.0
+
+ Test Files  5 passed (5)
+      Tests  187 passed (187)
+   Start at  14:42:15
+   Duration  4.66s (tests 52%, import 39%, transform 9%)
+
+   Compiling crossbeam-utils v0.8.23
+   Compiling selectors v0.43.0
+
+   Compiling crossbeam-epoch v0.9.21
+   Compiling idna_adapter v1.2.2
+   Compiling euclid v0.22.14
+   Compiling app_units v0.7.8
+   Compiling stylo_atoms v0.25.0
+   Compiling futures-core v0.3.34
+   Compiling percent-encoding v2.3.2
+   Compiling void v1.0.2
+   Compiling memchr v2.8.4
+   Compiling futures-sink v0.3.34
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling idna v1.1.0
+   Compiling stylo_malloc_size_of v0.25.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling libm v0.2.16
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling futures-io v0.3.34
+   Compiling slab v0.4.12
+   Compiling pin-project-lite v0.2.19
+   Compiling either v1.19.0
+   Compiling futures-task v0.3.34
+   Compiling icu_locale_fallback v2.4.0
+   Compiling futures-util v0.3.34
+   Compiling rayon-core v1.13.0
+   Compiling url v2.5.9
+   Compiling core_maths v0.1.1
+   Compiling icu_segmenter_data v2.4.0
+   Compiling core_detect v1.0.0
+   Compiling static_assertions v1.1.0
+   Compiling arrayvec v0.7.9
+   Compiling simdutf8 v0.1.5
+   Compiling rand_core v0.6.4
+   Compiling encoding_rs v0.8.44
+   Compiling rand v0.8.8
+   Compiling uluru v3.1.0
+   Compiling icu_segmenter v2.4.0
+   Compiling stylo_traits v0.25.0
+   Compiling rayon v1.12.0
+   Compiling futures-executor v0.3.34
+   Compiling itertools v0.14.0
+   Compiling stylo_static_prefs v0.25.0
+   Compiling stylo_dom v0.25.0
+   Compiling num-integer v0.1.47
+   Compiling indexmap v2.15.0
+   Compiling num_cpus v1.17.0
+   Compiling tendril v0.5.1
+   Compiling libloading v0.9.1
+   Compiling mime v0.3.18
+   Compiling strum v0.28.0
+   Compiling atomic_refcell v0.1.14
+   Compiling byteorder v1.5.1
+   Compiling markup5ever v0.40.0
+   Compiling napi-sys v3.4.1
+   Compiling stylo v0.25.0 (/home/user/native-dom/vendor/stylo-0.25.0)
+   Compiling libmimalloc-sys2 v0.2.1
+   Compiling futures v0.3.34
+   Compiling zmij v1.0.23
+   Compiling castaway v0.2.4
+   Compiling taffy v0.16.1
+   Compiling nohash-hasher v0.2.0
+   Compiling napi v3.10.5
+   Compiling compact_str v0.10.0
+   Compiling html5ever v0.40.1 (/home/user/native-dom/vendor/html5ever-0.40.1)
+   Compiling mimalloc-safe v0.2.1
+   Compiling napi-derive v3.5.10
+   Compiling stylo_taffy v0.3.0-beta.7
+   Compiling native_dom_native_core v0.0.13 (/home/user/native-dom/packages/native-core)
+warning: function `stylo_serialize_svg_length` is never used
+   --> packages/native-core/src/napi/style.rs:106:8
+    |
+106 | pub fn stylo_serialize_svg_length(text: String) -> Option<String> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `context_disposed`, `context_disposed_enum`, `creation_context_isolate`, `creation_context`, `context_enter`, and `context_exit` are never read
+  --> packages/native-core/src/v8_hints.rs:28:5
+   |
+23 | struct Api {
+   |        --- fields in this struct
+...
+28 |     context_disposed: Option<unsafe extern "C" fn(*mut c_void, bool) -> i32>,
+   |     ^^^^^^^^^^^^^^^^
+...
+31 |     context_disposed_enum: Option<unsafe extern "C" fn(*mut c_void, i32) -> i32>,
+   |     ^^^^^^^^^^^^^^^^^^^^^
+...
+35 |     creation_context_isolate: Option<unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^
+36 |     creation_context: Option<unsafe extern "C" fn(*mut c_void) -> *mut c_void>,
+   |     ^^^^^^^^^^^^^^^^
+37 |     // void v8::Context::Enter() / Exit().
+38 |     context_enter: Option<unsafe extern "C" fn(*mut c_void)>,
+   |     ^^^^^^^^^^^^^
+39 |     context_exit: Option<unsafe extern "C" fn(*mut c_void)>,
+   |     ^^^^^^^^^^^^
+
+warning: function `report_external_memory` is never used
+   --> packages/native-core/src/v8_hints.rs:109:4
+    |
+109 | fn report_external_memory(env: &Env, megabytes: u32) -> napi::Result<()> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `v8_start_marking` is never used
+   --> packages/native-core/src/v8_hints.rs:121:8
+    |
+121 | pub fn v8_start_marking(env: Env, megabytes: u32) -> napi::Result<()> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `v8_collect_garbage` is never used
+   --> packages/native-core/src/v8_hints.rs:133:8
+    |
+133 | pub fn v8_collect_garbage(env: Env, megabytes: u32) -> napi::Result<()> {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `v8_dispose_context` is never used
+   --> packages/native-core/src/v8_hints.rs:165:8
+    |
+165 | pub fn v8_dispose_context(
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: `native_dom_native_core` (lib test) generated 6 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 22s
+     Running unittests src/lib.rs (/home/user/target-nd/debug/deps/native_dom_native_core-3b5d71dbf895fe9b)
+
+running 436 tests
+test browser_profile_tests::profile_is_fixed_per_process ... ok
+test document::lifetime::tests::a_shorter_release_keeps_the_generations_an_earlier_one_left ... ok
+test document::lifetime::tests::created_nodes_and_template_contents_go_with_their_tree ... ok
+test document::lifetime::tests::cleared_children_nothing_holds_are_freed_and_their_slots_reused ... ok
+test document::lifetime::tests::freeing_the_last_inline_handler_turns_the_handler_hint_off ... ok
+test document::lifetime::tests::held_nodes_keep_their_subtree ... ok
+test document::lifetime::tests::live_ranges_pin_the_subtree ... ok
+test document::lifetime::tests::nothing_is_freed_until_enabled_or_while_reattached ... ok
+test document::lifetime::tests::released_pins_let_their_trees_go ... ok
+test document::lifetime::tests::the_parser_takes_freed_slots ... ok
+test document::lifetime::tests::trees_kept_by_a_wrapper_below_their_root_go_to_the_sweep ... ok
+test document::lifetime::tests::upper_case_id_and_class_attributes_are_not_indexed ... ok
+test document::lifetime::tests::wrapped_detached_trees_are_listed_and_freed_once_released ... ok
+test document::link_mirror::tests::deferred_style_bloom_and_contenteditable_status_stay_in_sync ... ok
+test document::link_mirror::tests::inert_inline_animations_svg_styles_and_case_insensitive_bloom ... ok
+test document::lifetime::tests::slots_retire_at_the_last_smi_generation ... ok
+test document::link_mirror::tests::ua_overflow_tags_carry_the_overflow_flag ... ok
+test document::sheet_owners::tests::reports_the_trees_whose_sheet_owners_changed ... ok
+test document::sheet_owners::tests::tree_epoch_ignores_unrelated_siblings_of_sheet_owners ... ok
+test document::link_mirror::tests::mirror_follows_every_link_write ... ok
+test document::slots::tests::a_change_undone_before_the_take_still_signals ... ok
+test document::slots::tests::a_slot_change_undone_before_the_take_still_signals ... ok
+test document::slots::tests::an_adopted_host_keeps_its_slots_quiet ... ok
+test document::slots::tests::fallback_changes_signal_a_slot_without_assigned_nodes ... ok
+test document::slots::tests::host_children_keep_the_assigned_nodes_a_tree_change_compares ... ok
+test document::slots::tests::host_children_signal_their_slot_in_mutation_order ... ok
+test document::slots::tests::manual_roots_compare_no_named_assignment ... ok
+test document::slots::tests::manual_roots_report_host_children_for_the_runtime ... ok
+test document::slots::tests::slots_inserted_removed_and_renamed_compare_their_assigned_nodes ... ok
+test document::tests::a_first_set_attribute_allocates_room_for_one ... ok
+test document::slots::tests::indexed_slots_signal_the_first_match_in_tree_order ... ok
+test document::lifetime::tests::freeing_old_or_recent_nodes_keeps_the_other_index_entries_in_order ... ok
+test document::tests::append_child_links_parent_and_siblings ... ok
+test document::tests::append_child_moves_existing_child ... ok
+test document::tests::appends_child_with_element_init_in_one_native_operation ... ok
+test document::tests::appends_children_in_one_native_operation ... ok
+test document::tests::appends_document_fragment_children_in_one_move ... ok
+test document::tests::appends_text_child_in_one_native_operation ... ok
+test document::tests::children_stamp_changes_with_child_list_and_child_text ... ok
+test document::tests::class_writes_keep_the_unchanged_entries_in_place ... ok
+test document::tests::a_parsed_document_has_no_arena_slack ... ok
+test document::tests::class_writes_update_only_the_changed_tokens ... ok
+test document::tests::clones_nodes_shallowly_and_deeply ... ok
+test document::tests::collects_class_and_name_matches_in_tree_order ... ok
+test document::tests::collects_form_select_and_label_related_ids ... ok
+test document::tests::compare_document_position_matches_tree_order_for_every_pair ... ok
+test document::tests::created_element_names_keep_their_case ... ok
+test document::tests::creates_elements_with_attributes_and_indexes_once ... ok
+test document::tests::finds_custom_element_candidates_by_name_in_shadow_including_tree_order ... ok
+test document::tests::finds_custom_element_candidates_in_shadow_including_subtree ... ok
+test document::tests::finds_scoped_element_by_id_in_tree_order ... ok
+test document::tests::finds_window_named_objects_in_the_document_tree ... ok
+test document::tests::form_controls_follow_the_form_owner_in_tree_order ... ok
+test document::tests::gets_and_sets_character_data_node_values ... ok
+test document::tests::import_node_from_copies_a_subtree_from_another_store ... ok
+test document::tests::index_entries_hold_short_keys_and_lists_inline ... ok
+test document::tests::indexes_id_class_and_tag_attributes ... ok
+test document::tests::insert_before_itself_removes_and_reinserts_the_node ... ok
+test document::tests::insert_before_links_parent_and_siblings ... ok
+test document::tests::insertion_of_a_childless_node_still_rejects_itself_and_its_shadow_tree ... ok
+test document::tests::insertion_rejects_host_including_ancestors_across_template_contents ... ok
+test document::tests::inserts_document_fragment_children_before_reference ... ok
+test document::tests::labels_form_associated_custom_elements ... ok
+test document::tests::lists_custom_element_candidates_in_shadow_including_tree_order ... ok
+test document::tests::live_range_indexes_follow_swapped_points_and_reused_handles ... ok
+test document::tests::live_ranges_follow_removal_insertion_and_data_changes ... ok
+test document::tests::node_iterator_reference_moves_when_its_node_is_removed ... ok
+test document::tests::node_iterators_are_indexed_by_root ... ok
+test document::tests::node_record_sizes ... ok
+test document::tests::normalize_merges_live_range_points_into_the_first_text ... ok
+test document::tests::normalizes_text_runs_in_subtree ... ok
+test document::tests::only_html_elements_are_forms_options_and_labels ... ok
+test document::tests::processing_instructions_keep_their_kind_through_clones_and_serialization ... ok
+test document::tests::records_window_names_connected_elements_lose ... ok
+test document::tests::removal_index_child_count_follows_every_child_list_change ... ok
+test document::tests::replace_child_swaps_nodes_without_losing_sibling_links ... ok
+test document::tests::replaces_children_with_existing_nodes_in_one_native_operation ... ok
+test document::tests::reports_iframes_among_a_subtrees_window_named_properties ... ok
+test document::tests::reports_inserted_elements_with_insertion_steps_in_shadow_including_tree_order ... ok
+test document::tests::reports_media_elements_and_their_sources_as_having_insertion_steps ... ok
+test document::tests::reports_native_tree_relation_helpers ... ok
+test document::tests::returns_ancestor_path_from_node_to_root ... ok
+test document::tests::returns_attribute_names_in_storage_order ... ok
+test document::tests::returns_class_name_matches_in_document_order_after_insert_before ... ok
+test document::tests::returns_filter_scoped_nodes_in_document_order ... ok
+test document::tests::returns_nodes_in_document_order_from_root ... ok
+test document::tests::select_options_skip_nested_lists ... ok
+test document::tests::sets_text_content_by_replacing_children ... ok
+test document::tests::string_bytes_follow_every_string_write ... ok
+test document::tests::tracks_whether_checked_elements_may_exist ... ok
+test document::tests::tracks_whether_event_handler_attributes_may_exist ... ok
+test document::tests::class_writes_match_the_tokens_for_random_values ... ok
+test layout::tests::a_rendered_legend_sits_in_the_fieldset_border ... ok
+test layout::tests::a_scroll_write_places_the_scrollers_subtree_as_a_full_placing_does ... ok
+test layout::tests::a_space_before_an_out_of_flow_box_hangs_at_the_line_end ... ok
+test layout::tests::a_sticky_root_element_lays_out_in_place ... ok
+test layout::tests::a_table_without_rows_wraps_its_children_in_an_anonymous_cell ... ok
+test layout::tests::a_sticky_table_cell_sticks_within_its_table ... ok
+test layout::tests::a_textarea_aligns_its_bottom_edge_with_the_baseline ... ok
+test layout::tests::absolute_box_against_positioned_ancestor ... ok
+test layout::tests::an_empty_editing_host_is_one_line_tall ... ok
+test layout::tests::an_empty_span_on_a_line_without_content_has_no_height ... ok
+test layout::tests::blocks_stack_inside_the_body_margin ... ok
+test layout::tests::box_sizes ... ok
+test layout::tests::animation_ticks_re_lay_out_only_for_properties_that_move_boxes ... ok
+test layout::tests::button_centers_the_line_group_after_height_constraints ... ok
+test layout::tests::button_label_baseline_and_static_positions_move_with_the_line ... ok
+test document::lifetime::tests::emptying_a_large_document_gives_its_memory_back ... ok
+test layout::tests::cached_measurements_reserve_room_for_one_then_two ... ok
+test layout::tests::captions_sit_above_and_below_the_grid_as_wide_as_the_table ... ok
+test layout::tests::caret_queries_rebuild_the_atoms_layout_built ... ok
+test layout::tests::clip_path_creates_a_stacking_context ... ok
+test layout::tests::colspan_takes_the_leading_digits ... ok
+test layout::tests::date_and_time_inputs_have_chromium_sizes ... ok
+test layout::tests::display_none_has_no_box_and_relayout_follows_mutations ... ok
+test layout::tests::dimension_attributes_hint_an_aspect_ratio ... ok
+test layout::tests::fixed_box_against_viewport ... ok
+test layout::tests::fixed_subtrees_ignore_the_document_scroll ... ok
+test layout::tests::flex_row_with_gap_and_calc ... ok
+test layout::tests::flex_and_grid_items_follow_order ... ok
+test layout::tests::flexed_images_keep_their_ratio ... ok
+test layout::tests::floats_paint_above_blocks_and_inline_content_above_floats ... ok
+test layout::tests::geometry_reports_effective_zoom ... ok
+test layout::tests::form_controls_have_chromium_sizes ... ok
+test layout::tests::grid_template_columns ... ok
+test layout::tests::half_leading_is_floored_above_the_ascent ... ok
+test layout::tests::hit_testing_clip_path_clips_descendants_and_follows_transforms ... ok
+test layout::tests::font_family_lists_resolve_to_their_first_known_face ... ok
+test layout::tests::hit_testing_follows_paint_order_and_clipping ... ok
+test layout::tests::hit_geometry_changes_with_box_geometry_only ... ok
+test layout::tests::hit_testing_follows_rotated_rounded_and_one_axis_clipped_boxes ... ok
+test layout::tests::hit_testing_skips_inert_subtrees ... ok
+test layout::tests::hit_testing_honours_clip_path_shapes ... ok
+test layout::tests::inline_span_fragments ... ok
+test layout::tests::input_buttons_lay_out_their_label ... ok
+test layout::tests::insets_unzoom_and_keep_fixed_lengths ... ok
+test document::tests::a_hot_slot_does_not_age_the_slots_after_a_released_tail ... ok
+test layout::tests::lays_out_the_flat_tree_through_shadow_roots_and_slots ... ok
+test layout::tests::line_moves_keep_the_caret_x ... ok
+test layout::tests::list_box_options_are_rows ... ok
+test layout::tests::layout_generation_stays_while_no_box_changes ... ok
+test layout::tests::nowrap_keeps_atomic_inlines_on_one_line ... ok
+test layout::tests::overflow_clip_contains_transformed_overflow ... ok
+test layout::tests::positioned_boxes_without_z_index_leave_their_layers_to_the_enclosing_context ... ok
+test layout::tests::positioned_spans_move_and_contain_absolute_boxes ... ok
+test layout::tests::relayout_follows_the_attributes_layout_reads ... ok
+test layout::tests::relayout_skips_attribute_writes_that_neither_styles_nor_layout_read ... ok
+test layout::tests::repeated_scrolls_keep_the_placing_states_bounded ... ok
+test layout::tests::replaced_elements_keep_their_ratio_under_css_sizes ... ok
+test layout::tests::reused_inline_blocks_keep_their_baselines ... ok
+test layout::tests::root_overflow_applies_to_the_viewport_not_the_root_box ... ok
+test layout::tests::rtl_atomic_inlines_advance_from_the_right_of_each_line ... ok
+test layout::tests::rtl_atomic_inlines_keep_their_group_alignment ... ok
+test layout::tests::rtl_atomic_inlines_overflow_toward_the_computed_inline_end ... ok
+test layout::tests::scroll_offsets_clamp_when_transformed_overflow_shrinks ... ok
+test layout::tests::scrollable_overflow_includes_end_margins ... ok
+test layout::tests::select_widths_follow_the_list_of_options ... ok
+test layout::tests::incremental_layout_matches_a_full_one_across_mutations ... ok
+test layout::tests::stretched_flex_items_take_a_definite_height_only_from_a_definite_line ... ok
+test layout::tests::sub_and_sup_shift_by_the_parent_font_size ... ok
+test layout::tests::text_advances_in_font_units_round_per_run ... ok
+test layout::tests::text_rects_and_carets_follow_chromium_lines ... ok
+test layout::tests::text_wraps_into_lines ... ok
+test layout::tests::the_document_scroll_size_reaches_all_its_overflow ... ok
+test layout::tests::words_break_where_overflow_wrap_word_break_and_wbr_allow ... ok
+test napi::style::tests::keeps_a_listed_time_past_the_recent_ones ... ok
+test napi::style::tests::reports_the_runtimes_milliseconds_for_a_computed_time ... ok
+test layout::tests::stacking_context_triggers_contain_their_layers ... ok
+test parser::cache::tests::cache_stays_bounded ... ok
+test parser::cache::tests::repeated_input_returns_an_independent_copy ... ok
+test parser::cache::tests::the_scripting_flag_is_part_of_the_key ... ok
+test parser::tests::caps_parsed_depth_at_chromiums_512_open_elements ... ok
+test parser::tests::creates_detached_html_fragments_in_existing_store ... ok
+test parser::tests::document_parses_attach_declarative_shadow_roots ... ok
+test parser::tests::empty_fragment_parses_clear_or_insert_nothing ... ok
+test parser::tests::fragment_parses_in_a_form_ignore_nested_forms ... ok
+test parser::tests::fragment_parses_into_the_root_refresh_the_head_and_body ... ok
+test parser::tests::fragment_parses_take_the_documents_quirks_mode ... ok
+test parser::tests::html_insertion_fragments_are_freed ... ok
+test parser::tests::inserts_html_fragments_at_native_references ... ok
+test parser::tests::keeps_attributes_whose_names_have_quotes ... ok
+test parser::tests::keeps_prefixes_of_foreign_attributes ... ok
+test parser::tests::keeps_tables_where_the_tree_builder_puts_them ... ok
+test parser::tests::noscript_follows_the_scripting_flag ... ok
+test parser::tests::parser_form_owners_reset_as_in_chromium ... ok
+test parser::tests::parses_a_document_into_its_own_store_and_keeps_the_old_nodes ... ok
+test parser::tests::parses_fragments_in_a_foreign_context_element ... ok
+test parser::tests::parses_fragments_in_another_namespace_and_body_contexts ... ok
+test parser::tests::parses_fragments_without_document_wrappers ... ok
+test parser::tests::parses_implicit_html_head_and_body ... ok
+test parser::tests::parses_processing_instructions_as_chromium_does ... ok
+test parser::tests::preserves_attributes_and_nested_text ... ok
+test parser::tests::preserves_document_type_nodes ... ok
+test parser::tests::preserves_template_contents_as_detached_fragments ... ok
+test parser::tests::replaces_nodes_with_html_fragments ... ok
+test parser::tests::replacing_with_html_removes_the_node_before_inserting ... ok
+test parser::tests::shadowrootmode_is_ascii_case_insensitive ... ok
+test parser::tests::templates_outside_html_have_no_contents ... ok
+test parser::tests::the_parser_fills_selectedcontent_from_the_selected_option ... ok
+test parser::tests::the_parser_keeps_form_owners_outside_the_form ... ok
+test parser::tests::void_elements_serialize_no_children_and_is_comes_first ... ok
+test query::compiled::tests::invalid_selectors_are_not_stored ... ok
+test query::compiled::tests::released_handles_are_rejected_after_slot_reuse ... ok
+test query::compiled::tests::slots_are_retired_when_generations_run_out ... ok
+test query::tests::accepts_user_action_pseudo_classes ... ok
+test query::tests::attribute_values_may_contain_operators_and_names_are_trimmed ... ok
+test query::tests::combinators_do_not_backtrack_through_every_ancestor ... ok
+test query::tests::computes_selector_specificity_per_selectors_level_4 ... ok
+test query::tests::css_escaped_ids_and_classes_that_start_with_a_digit_match ... ok
+test query::tests::dir_auto_reads_bidi_classes_as_chromium_does ... ok
+test query::tests::get_elements_by_class_name_ignores_case_in_quirks_mode ... ok
+test query::tests::has_matches_relative_selectors_below_the_anchor ... ok
+test query::tests::host_matches_in_queries_from_a_shadow_root ... ok
+test query::tests::indexed_chains_agree_with_servo_on_audited_shapes ... ok
+test query::tests::indexed_chains_agree_with_servo_on_generated_selectors ... ok
+test query::tests::indexed_fast_paths_are_scoped_to_the_query_root ... ok
+test layout::tests::moved_box_runs_match_a_full_build ... ok
+test query::tests::indexed_queries_skip_candidates_outside_the_root ... ok
+test query::tests::lang_and_dir_come_from_html_attributes_as_chromium_does ... ok
+test query::tests::matches_attribute_operators ... ok
+test query::tests::matches_child_position_pseudo_classes ... ok
+test query::tests::matches_combinators_and_selector_groups ... ok
+test query::tests::matches_controls_disabled_by_a_fieldset ... ok
+test query::tests::matches_dash_attribute_and_multiple_not_selectors ... ok
+test query::tests::matches_defined_by_each_elements_custom_element_state ... ok
+test query::tests::matches_escaped_identifier_selectors ... ok
+test query::tests::matches_form_associated_custom_elements_disabled ... ok
+test query::tests::matches_form_pseudo_classes_as_stylesheets_do ... ok
+test query::tests::matches_has_pseudo_function_for_descendant_and_child_selectors ... ok
+test query::tests::matches_id_class_tag_and_attribute_fast_paths ... ok
+test query::tests::matches_is_and_where_pseudo_functions ... ok
+test query::tests::matches_lang_dir_and_state_as_chromium_does ... ok
+test query::tests::matches_lang_with_a_non_ascii_language ... ok
+test query::tests::matches_modal_and_open ... ok
+test query::tests::matches_options_of_a_disabled_select ... ok
+test query::tests::matches_popover_open_and_hides_on_removal ... ok
+test query::tests::matches_quoted_empty_attribute_values ... ok
+test query::tests::matches_scope_and_root_pseudo_classes ... ok
+test query::tests::matches_selector_and_closest_reuse_parsed_selector_chains ... ok
+test query::tests::matches_trailing_not_compound_selectors ... ok
+test query::tests::matches_trailing_not_tag_selectors ... ok
+test query::tests::parses_chromium_only_selectors ... ok
+test query::tests::parses_pseudo_elements_and_popover_open_without_matching ... ok
+test query::tests::queries_a_small_subtree_among_many_indexed_elements ... ok
+test query::tests::quirks_mode_matches_classes_and_ids_case_insensitively ... ok
+test query::tests::rejects_attribute_names_that_are_not_identifiers ... ok
+test query::tests::rejects_invalid_selectors_as_chromium_does ... ok
+test query::tests::rejects_selectors_nested_past_the_limit ... ok
+test query::tests::rejects_spaced_an_plus_b_and_matches_extreme_offsets ... ok
+test query::tests::returns_indexed_selector_matches_in_document_order_after_insert_before ... ok
+test query::tests::returns_results_in_tree_order ... ok
+test query::tests::several_is_pseudo_classes_in_one_compound_all_apply ... ok
+test query::tests::svg_links_and_names_match_as_chromium_does_in_html_documents ... ok
+test query::tests::template_contents_and_failed_custom_elements_do_not_match_defined ... ok
+test query::tests::universal_and_namespaced_types_before_a_class_match ... ok
+test serializer::tests::escapes_foreign_raw_text_names_and_restores_svg_case ... ok
+test serializer::tests::keeps_raw_text_element_contents_unescaped ... ok
+test serializer::tests::serializes_elements_text_and_attributes ... ok
+test serializer::tests::serializes_template_contents_for_inner_html ... ok
+test serializer::tests::serializes_void_elements_without_closing_tags ... ok
+test stylo::carried::tests::carries_and_uncarries_declarations ... ok
+test stylo::carried::tests::carries_only_declarations ... ok
+test stylo::carried::tests::carries_supports_conditions_that_hold ... ok
+test stylo::carried::tests::combines_box_sides_like_chromium ... ok
+test stylo::carried::tests::keeps_only_values_chromium_accepts ... ok
+test stylo::carried::tests::logical_sides_carry_their_precedence ... ok
+test stylo::declarations::tests::carries_declarations_as_chromium_parses_them ... ok
+test stylo::declarations::tests::carries_pointer_events_keywords_only ... ok
+test stylo::declarations::tests::holds_carried_gecko_only_properties ... ok
+test stylo::declarations::tests::holds_contain_intrinsic_size_and_stop_opacity ... ok
+test stylo::declarations::tests::keeps_quoted_family_names_that_read_as_keywords ... ok
+test stylo::declarations::tests::keeps_the_source_form_chromium_keeps ... ok
+test stylo::declarations::tests::keeps_two_argument_transforms_next_to_non_ascii_text ... ok
+test stylo::declarations::tests::orders_longhands_like_chromium ... ok
+test stylo::declarations::tests::puts_important_declarations_last_like_chromium ... ok
+test stylo::declarations::tests::reports_omitted_longhands_as_initial ... ok
+test stylo::declarations::tests::serializes_animation_and_background_like_chromium ... ok
+test stylo::declarations::tests::serializes_initial_borders_like_chromium ... ok
+test stylo::declarations::tests::serializes_like_chromium ... ok
+test stylo::declarations::tests::serializes_outline_like_chromium ... ok
+test stylo::declarations::tests::serializes_text_emphasis_like_chromium ... ok
+test stylo::declarations::tests::serializes_without_shorthands_as_to_css_does ... ok
+test stylo::declarations::tests::set_property_keeps_position_and_reports_validity ... ok
+test stylo::dir::tests::carries_dir_in_selectors_only ... ok
+test stylo::dir::tests::uncarries_what_it_carries ... ok
+test stylo::engine::animation::tests::a_gap_of_several_iterations_lands_in_the_right_one ... ok
+test stylo::engine::animation::tests::a_viewport_change_keeps_animations_and_transitions ... ok
+test stylo::engine::animation::tests::an_animation_created_paused_starts_once ... ok
+test layout::tests::many_spans_on_one_line_each_get_their_fragment ... ok
+test stylo::engine::animation::tests::an_ended_animation_keeps_its_fill_across_restyles ... ok
+test stylo::engine::animation::tests::an_ended_animation_without_fill_is_not_listed_or_restarted ... ok
+test query::tests::indexed_queries_return_tree_order_after_a_script_reorders_rows ... ok
+test stylo::engine::animation::tests::changed_keyframes_reach_animations ... ok
+test stylo::engine::animation::tests::display_none_cancels_animations_and_transitions ... ok
+test stylo::engine::animation::tests::events_have_their_elapsed_times ... ok
+test stylo::engine::animation::tests::non_interpolable_registered_values_jump_without_events ... ok
+test stylo::engine::animation::tests::finish_ends_at_the_last_iteration_with_its_fill ... ok
+test stylo::engine::animation::tests::starting_style_cascades_on_each_reveal_and_propagates_to_children ... ok
+test stylo::engine::animation::tests::script_timing_holds_and_moves_animations_and_transitions ... ok
+test stylo::engine::animation::tests::starting_style_compares_blockified_legend_displays ... ok
+test stylo::engine::animation::tests::time_that_did_not_move_fires_and_changes_nothing ... ok
+test stylo::fuzz_tests::fuzz_one_seed ... ignored, run by hand: FUZZ_SEED=7 cargo test -p native_dom_native_core fuzz_one_seed -- --ignored
+test stylo::engine::animation::tests::starting_style_only_supplies_a_missing_before_change_style ... ok
+test stylo::engine::animation::tests::typed_custom_transition_reverses_from_the_sampled_value ... ok
+test stylo::media::tests::carries_features_only_in_media_query_lists ... ok
+test stylo::media::tests::match_media_follows_the_device ... ok
+test stylo::media::tests::match_media_matches_chromium ... ok
+test stylo::media::tests::media_text_serializes_as_chromium ... ok
+test stylo::media::tests::sheets_follow_the_thread_settings ... ok
+test stylo::sheets::tests::a_style_rule_declaration_edit_restyles_without_a_rebuild ... ok
+test stylo::sheets::tests::a_style_rule_without_nested_rules_takes_one ... ok
+test stylo::sheets::tests::an_import_rule_reports_its_url_as_written ... ok
+test stylo::sheets::tests::appended_rules_join_the_last_segment_until_an_engine_takes_it ... ok
+test stylo::sheets::tests::ast_sheet_capabilities_ignore_pseudo_element_display_and_track_selector_mutations ... ok
+test stylo::sheets::tests::edits_rules_in_place ... ok
+test stylo::sheets::tests::flags_come_from_selectors_and_case_insensitive_text ... ok
+test stylo::sheets::tests::media_text_keyframes_name_and_key_text_reach_the_cascade ... ok
+test stylo::sheets::tests::nested_selector_text_parses_relative_to_its_parent ... ok
+test stylo::sheets::tests::reading_a_rule_block_keeps_the_contents_shared ... ok
+test stylo::sheets::tests::rule_declarations_copy_their_block_only_when_written ... ok
+test stylo::sheets::tests::serializes_dir_pseudo_classes_as_written ... ok
+test stylo::sheets::tests::serializes_rules_like_chromium ... ok
+test stylo::sheets::tests::sheets_of_the_same_text_share_contents_until_edited ... ok
+test stylo::sheets::tests::sheets_with_import_rules_in_any_spelling_are_not_shared ... ok
+test stylo::sheets::tests::threads_share_contents_and_style_from_them ... ok
+test stylo::sheets::tests::unused_shared_contents_are_evicted_past_the_budget ... ok
+test stylo::tests::an_edited_author_rule_keeps_shadow_sheets_animating ... ok
+test stylo::tests::applies_web_animation_effects ... ok
+test stylo::tests::chromium_prefs_and_zoom ... ok
+test stylo::tests::computes_carried_gecko_only_properties_like_chromium ... ok
+test stylo::tests::computes_form_states ... ok
+test stylo::tests::computes_legacy_word_break_break_word ... ok
+test stylo::tests::control_state_updates_its_form_and_fieldsets_only ... ok
+test stylo::tests::css_supports_follows_what_parses ... ok
+test stylo::tests::custom_state_changes_restyle ... ok
+test stylo::tests::elements_with_equal_hints_share_styles ... ok
+test stylo::tests::empty_follows_child_text_data ... ok
+test stylo::tests::finds_containing_blocks_for_absolute_boxes_like_chromium ... ok
+test stylo::tests::finds_radios_unchecked_by_insertion ... ok
+test stylo::tests::firefox_profile_styles ... ok
+test parser::cache::tests::cache_is_bounded_by_what_the_documents_hold ... ok
+test stylo::tests::font_relative_units_follow_the_font ... ok
+test stylo::tests::focus_within_follows_a_moved_focused_element ... ok
+test stylo::tests::font_shorthand_quotes_only_family_names ... ok
+test stylo::tests::forgets_the_shadow_sheets_of_a_freed_root ... ok
+test stylo::tests::form_states_follow_controls_moved_outside_forms ... ok
+test stylo::tests::freed_slots_drop_their_animation_sets ... ok
+test stylo::tests::gives_each_replacing_transition_a_new_id ... ok
+test stylo::tests::forgets_removed_controls ... ok
+test stylo::tests::has_inside_nth_child_of_restyles_the_counted_siblings ... ok
+test stylo::tests::has_invalidation_after_a_node_moves_below_one_it_left ... ok
+test stylo::tests::has_invalidation_in_inserted_sibling_subtree ... ok
+test stylo::tests::has_invalidation_under_display_none ... ok
+test stylo::tests::has_removal_reads_empty_as_last_styled ... ok
+test stylo::tests::has_removal_skips_earlier_and_adjacent_old_siblings_that_moved ... ok
+test stylo::tests::has_invalidation_on_child_list_changes ... ok
+test stylo::tests::has_removal_skips_freed_old_siblings ... ok
+test stylo::tests::has_removal_skips_old_siblings_that_moved ... ok
+test stylo::tests::has_removal_walks_past_children_no_flush_styled ... ok
+test stylo::tests::has_sibling_rules_follow_a_move_out_of_the_anchor ... ok
+test stylo::tests::has_rules_follow_moves_through_nth_of_and_moved_parents ... ok
+test stylo::tests::incremental_restyle_shares_with_siblings ... ok
+test stylo::tests::has_sibling_searches_follow_a_move ... ok
+test stylo::tests::inherits_user_select_like_chromium ... ok
+test stylo::tests::is_with_has_and_focus_within ... ok
+test stylo::tests::keeps_hints_when_no_hint_attribute_changes ... ok
+test stylo::tests::lists_finishes_and_cancels_css_transitions_and_animations ... ok
+test stylo::tests::matches_defined_by_custom_element_state ... ok
+test stylo::tests::matches_dir_pseudo_class_like_chromium ... ok
+test stylo::tests::min_size_auto_resolves_like_chromium ... ok
+test stylo::tests::incremental_sync_matches_full_sync ... ok
+test stylo::tests::moved_elements_restart_ended_animations_silently ... ok
+test stylo::tests::moved_elements_do_not_transition_from_their_old_style ... ok
+test stylo::tests::moved_elements_restyle_in_their_new_place ... ok
+test stylo::tests::nth_child_of_restyles_siblings_when_an_argument_changes ... ok
+test stylo::tests::nth_child_of_restyles_siblings_in_quirks_mode_and_shadow_roots ... ok
+test stylo::tests::parses_pseudo_elt_as_css ... ok
+test stylo::tests::page_color_scheme_resolves_normal_and_leaves_media_queries_light ... ok
+test stylo::tests::prefers_reduced_motion_follows_the_device_setting ... ok
+test stylo::tests::pseudo_element_styles_resolve_whether_or_not_they_generate_a_box ... ok
+test stylo::tests::presentational_hints_match_chromium ... ok
+test stylo::tests::quirks_mode_applies_to_selectors_and_style_attributes ... ok
+test stylo::tests::rejects_has_inside_host_as_chromium ... ok
+test stylo::tests::removed_trees_drop_their_entries_at_the_next_flush ... ok
+test stylo::tests::replacing_the_document_element_restyles_the_new_tree ... ok
+test stylo::tests::reports_a_running_pseudo_element_transition ... ok
+test stylo::tests::reports_svg_pointer_events_keywords_like_chromium ... ok
+test stylo::tests::restyles_has_subjects_when_their_arguments_change ... ok
+test stylo::tests::restyles_modal_and_open_state_changes ... ok
+test stylo::tests::restyles_options_when_their_select_is_disabled ... ok
+test stylo::tests::restyles_what_dir_reaches_when_direction_changes ... ok
+test stylo::tests::recomputes_form_states_only_for_form_changes ... ok
+test stylo::tests::restyles_when_presentational_attributes_change ... ok
+test stylo::tests::serializes_computed_transforms_as_chromium_matrices ... ok
+test stylo::tests::serializes_matrix_numbers_as_chromium ... ok
+test stylo::tests::serializes_stylo_numbers_as_chromium ... ok
+test stylo::tests::runs_css_transitions_and_animations_on_the_timeline ... ok
+test stylo::tests::shadow_has_survives_author_sheet_changes ... ok
+test stylo::tests::shares_no_web_animation_styles ... ok
+test stylo::tests::shares_no_animated_pseudo_element_styles ... ok
+test stylo::tests::slotted_node_moved_around_its_former_host_flushes ... ok
+test stylo::tests::styles_children_added_with_an_attribute_change ... ok
+test stylo::tests::slot_assignment_waits_for_changes_that_can_move_nodes ... ok
+test stylo::tests::svg_lengths_serialize_math_functions_simplified ... ok
+test stylo::tests::styles_shadow_trees_through_slots ... ok
+test stylo::tests::textarea_overflow_computes_visible_as_auto ... ok
+test stylo::tests::the_same_shadow_sheets_again_restyle_nothing ... ok
+test stylo::tests::ua_sheet_follows_chromium ... ok
+test stylo::tests::ua_sheet_parses_without_errors ... ok
+test stylo::tests::ua_sheet_matches_chromium ... ok
+test stylo::tests::unzoomed_line_height_has_six_significant_digits ... ok
+test stylo::validity::tests::checks_email_addresses ... ok
+test stylo::validity::tests::checks_urls_as_chromium ... ok
+test stylo::validity::tests::parses_values_as_numbers ... ok
+test stylo::validity::tests::rounds_steps_as_chromium ... ok
+test stylo::validity::tests::sanitizes_values ... ok
+test tests::creates_default_document_tree ... ok
+test tests::observing_style_attributes_clears_only_the_subtree ... ok
+test tests::observing_style_attributes_follows_moved_nodes ... ok
+test tests::parses_and_serializes_basic_html ... ok
+test v8_hints::tests::missing_v8_symbols_do_nothing ... ok
+test zero_alloc_tests::allocator_counter_detects_allocations ... ok
+test zero_alloc_tests::attribute_reads_and_value_updates_do_not_allocate ... ok
+test zero_alloc_tests::class_changes_reindex_only_changed_tokens ... ok
+test zero_alloc_tests::fragment_parsing_allocates_independent_of_arena_size ... ok
+test stylo::tests::unused_rule_nodes_are_collected ... ok
+test zero_alloc_tests::indexed_results_are_sorted_in_place_without_allocating ... ok
+test stylo::fuzz_tests::incremental_restyle_matches_full_restyle_on_random_moves ... ok
+test zero_alloc_tests::inserted_nodes_without_names_or_steps_do_not_allocate ... ok
+test zero_alloc_tests::node_creation_with_short_names_and_values_does_not_allocate_per_node ... ok
+test zero_alloc_tests::parsed_text_runs_grow_in_place ... ok
+test stylo::fuzz_tests::incremental_restyle_matches_full_restyle_on_random_mutations ... ok
+test zero_alloc_tests::undersized_storage_reports_the_full_count_for_a_retry ... ok
+test zero_alloc_tests::indexed_results_in_partly_ascending_order_are_sorted ... ok
+test zero_alloc_tests::indexed_selector_queries_do_not_allocate ... ok
+test zero_alloc_tests::traversal_selector_queries_do_not_allocate ... ok
+
+test result: ok. 435 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 37.24s
+
+   Doc-tests native_dom_native_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+~/packages/runtime$ vp test run ⊘ cache disabled
+
+ RUN  v5.1.2 /home/user/native-dom/packages/runtime
+
+
+ Test Files  93 passed (93)
+      Tests  1381 passed (1381)
+   Start at  14:44:15
+   Duration  22.78s (tests 61%, import 29%, transform 10%, worker 1%)
+
+    Isolate  93 workers spawned · ~98ms startup each (spawn + environment, per file)
+             at least ~2.94s faster with isolate: false — reuses workers across files instead of one per file
+
+
+~/packages/vitest$ vp test run --passWithNoTests ⊘ cache disabled
+~/packages/jest-environment$ vp test run --passWithNoTests ⊘ cache disabled
+
+ RUN  v5.1.2 /home/user/native-dom/packages/jest-environment
+
+
+ RUN  v5.1.2 /home/user/native-dom/packages/vitest
+
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  14:44:38
+   Duration  1.05s (tests 66%, transform 19%, import 15%)
+
+
+Failed to resolve dependency: from-test, present in client 'optimizeDeps.include'
+Failed to resolve dependency: from-project, present in client 'optimizeDeps.include'
+(node:12849) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12849) [UNDICI-H2] Warning: H2 support is experimental, expect them to change at any time.
+(node:13040) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  leak-patterns adds a process "SIGHUP" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock leak-patterns (vi.mock) where they don't use it, or run them in a project with pool "forks". (4 files, such as test/leak-corpus-P6Ldxb/a-signal-exit-3-0.test.js)
+  leak-patterns adds process "uncaughtException" and "unhandledRejection" listeners when imported; native-dom removed them at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock leak-patterns (vi.mock) where they don't use it, or run them in a project with pool "forks". (2 files, such as test/leak-corpus-P6Ldxb/a-emscripten-0.test.js)
+  a file replaces process.cwd, process.chdir, fs.close, fs.closeSync with its own functions; native-dom restores the shared members at teardown where it can. Restore the originals in afterAll, or replace them once for the run. (2 files, such as test/leak-corpus-P6Ldxb/a-graceful-fs-0.test.js)
+  leak-patterns adds process "exit", "beforeExit", "warning", "message", "rejectionHandled", "uncaughtExceptionMonitor", "removeListener", "nd-custom" and Symbol(nd-custom) listeners when imported; native-dom removed them at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock leak-patterns (vi.mock) where they don't use it, or run them in a project with pool "forks". (2 files, such as test/leak-corpus-P6Ldxb/a-process-events-0.test.js)
+  a file replaces process.emit, process.reallyExit with its own functions; native-dom restores the shared members at teardown where it can. Restore the originals in afterAll, or replace them once for the run. (2 files, such as test/leak-corpus-P6Ldxb/a-signal-exit-3-0.test.js)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13040) [NATIVE_DOM_REALM_LEAK] Warning: 1 finished test file's realm stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms):
+  test/leak-corpus-P6Ldxb/a-worker-global-1.test.js (likely held by a function on the worker's global ("ndLeakHook"))
+(node:12968) Error: from the realm
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13040) [NATIVE_DOM_REALM_LEAK] Warning: test/leak-unhinted-CdNcKQ/a/a-hook-0.test.js's realm is still in memory 3+ files and 3+ major GCs after teardown. It's likely held by a function on the worker's global ("ndLeakHooka0"); https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), which finds process and fs references only, or take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot).
+(node:13040) [NATIVE_DOM_REALM_LEAK] Warning: test/leak-unhinted-CdNcKQ/a/a-hook-1.test.js's realm is still in memory 3+ files and 3+ major GCs after teardown. It's likely held by a function on the worker's global ("ndLeakHooka1"); https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), which finds process and fs references only, or take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot).
+(node:13040) [NATIVE_DOM_REALM_LEAK] Warning: test/leak-unhinted-CdNcKQ/a/a-hook-2.test.js's realm is still in memory 3+ files and 3+ major GCs after teardown. It's likely held by a function on the worker's global ("ndLeakHooka2"); https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects explains what to change. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), which finds process and fs references only, or take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot). Further retained realms under this realmPool() aren't reported.
+(node:13234) Error: from the realm
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13263) Error: from the realm
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  hold-callback adds a process "nd-dep" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock hold-callback (vi.mock) where they don't use it, or run them in a project with pool "forks". (2 files, such as test/retention-J23iEu/first.test.js)
+  test/retention-J23iEu/first.test.js:11:23 adds a process "nd-user" listener; native-dom removed it at teardown. Add it once for the run, or remove it in afterAll. (test/retention-J23iEu/first.test.js)
+  test/retention-J23iEu/second.test.js:11:23 adds a process "nd-user" listener; native-dom removed it at teardown. Add it once for the run, or remove it in afterAll. (test/retention-J23iEu/second.test.js)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  hold-callback adds a process "nd-dep" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock hold-callback (vi.mock) where they don't use it, or run them in a project with pool "forks". (2 files, such as test/retention-J23iEu/first.test.js)
+  test/retention-J23iEu/first.test.js:11:23 adds a process "nd-user" listener; native-dom removed it at teardown. Add it once for the run, or remove it in afterAll. (test/retention-J23iEu/first.test.js)
+  test/retention-J23iEu/second.test.js:11:23 adds a process "nd-user" listener; native-dom removed it at teardown. Add it once for the run, or remove it in afterAll. (test/retention-J23iEu/second.test.js)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  error-hooks adds process "uncaughtException", "unhandledRejection", "uncaughtExceptionMonitor", "rejectionHandled" and "nd-kept" listeners when imported; native-dom removed them at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock error-hooks (vi.mock) where they don't use it, or run them in a project with pool "forks". (2 files, such as test/error-listeners-De8Ibq/first.test.js)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  error-hooks adds process "uncaughtException", "unhandledRejection", "uncaughtExceptionMonitor", "rejectionHandled" and "nd-kept" listeners when imported; native-dom removed them at teardown. Mock error-hooks (vi.mock) in tests that don't use it, or run the tests that import it in a project with pool "forks". (test/error-listeners-zic9rm/first.test.js)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  a file replaces process.cwd, process.emit, fs.close with its own functions; native-dom restores the shared members at teardown where it can. Restore the originals in afterAll, or replace them once for the run. (test/state-restore-hVS0u2/a-state.test.js)
+(node:12968) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  a file replaces process.cwd, process.emit, fs.close with its own functions; native-dom restores the shared members at teardown where it can. Restore the originals in afterAll, or replace them once for the run. (test/state-restore-B5jwf6/a-state.test.js)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13402) [NATIVE_DOM_REALM_LEAK] Warning: collect.test.js's realm is still in memory 3+ files and 3+ major GCs after teardown. If memory keeps growing, run with NATIVE_DOM_VITEST_RETENTION=1 under realmPool(), which finds process and fs references only, or take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot).
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13796) [NATIVE_DOM_REALM_LEAK] Warning: 3 finished test files' realms stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. A worker's heap grew 200 MB while it kept 2 finished realms. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms), which finds process and fs references only; where it prints nothing, take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot):
+  a.test.ts
+  b.test.ts (likely held by a process "exit" listener)
+  a file whose path the worker couldn't read
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13796) [NATIVE_DOM_REALM_LEAK] Warning: 1 finished test file's realm stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. A worker was replaced for memory. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms), which finds process and fs references only; where it prints nothing, take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot):
+  d.test.ts
+(node:13796) [NATIVE_DOM_REALM_NODE] Warning: Node 24.14.1 can crash realmPool() workers with SIGSEGV: a V8 bug in the Sparkplug baseline compiler (https://github.com/nodejs/node/issues/62393), which realm mode hits more often because each file runs the same compiled code in a new vm context. Node 24.22.0 has the fix. Until you upgrade, set `test.execArgv: ["--no-sparkplug"]` (Node rejects the flag in NODE_OPTIONS).
+(node:13661) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  hold-listener adds a process "nd-held" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock hold-listener (vi.mock) where they don't use it, or run them in a project with pool "forks". (4 files, such as test/realm-warnings-F270QS/a-0.test.js)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13661) [NATIVE_DOM_REALM_LEAK] Warning: 4 finished test files' realms stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. A worker's heap grew 238 MB while it kept 2 finished realms. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms), which finds process and fs references only; where it prints nothing, take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot):
+  test/realm-warnings-F270QS/a-0.test.js
+  test/realm-warnings-F270QS/b-hold-0.test.js
+  test/realm-warnings-F270QS/b-hold-1.test.js
+  test/realm-warnings-F270QS/b-hold-2.test.js
+(node:13661) [NATIVE_DOM_REALM_ENVIRONMENT] Warning: realmPool() ran 1 test file that selects the happy-dom or jsdom environment in a VM realm, where values such as ArrayBuffers and structuredClone copies can fail instanceof and constructor checks, as on Vitest's vmThreads and vmForks. If one fails, give it native-dom's environment (remove its @vitest-environment comment, or change the project's environment), or run it in a project with a non-realm pool such as "forks":
+  e-happy.test.js
+(node:13796) [NATIVE_DOM_REALM_REQUIRE_ESM] Warning: 1 test file failed to load with a SyntaxError on ES module syntax. If they load on forks, a CommonJS package they import likely require()s an ES module: on Node 22.23.5, Vitest's vm loader, which realmPool() uses, can't run that (Node 24.9 and later can), as with sanitize-html. Run the suite on Node 24.9 or later, or run these files in a project with pool "forks" (https://github.com/Dunqing/native-dom/blob/main/docs/migration.md#commonjs-packages-that-require-an-es-module):
+  a.test.js
+(node:13661) [NATIVE_DOM_REALM_ISOLATE] Warning: realmPool() runs each test file in a fresh realm, so `isolate: false` doesn't share one between files. For files that share modules and a window, use `pool: "forks"` with `isolate: false` and `@native-dom/vitest/reset`.
+(node:13661) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  hold-listener adds a process "nd-held" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock hold-listener (vi.mock) where they don't use it, or run them in a project with pool "forks". (3 files, such as test/realm-warnings-feAWIB/a-0.test.js)
+(node:13661) [NATIVE_DOM_REALM_ENVIRONMENT] Warning: realmPool() ran 1 test file that selects the happy-dom or jsdom environment in a VM realm, where values such as ArrayBuffers and structuredClone copies can fail instanceof and constructor checks, as on Vitest's vmThreads and vmForks. If one fails, give it native-dom's environment (remove its @vitest-environment comment, or change the project's environment), or run it in a project with a non-realm pool such as "forks":
+  e-happy.test.js
+(node:13661) [NATIVE_DOM_REALM_LEFTOVER] Warning: Test files left listeners or functions on the worker's shared process or fs. A realm-mode worker runs many files, so without cleanup a listener would run for later files and a member could stay for the worker's life; native-dom removes a finished file's listeners and puts shared members back at teardown where it can. Change the code that adds them (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#listeners-and-patches-left-on-shared-objects):
+  hold-listener adds a process "nd-held" listener when imported; native-dom removed it at teardown. Pin the tests that import it and use no DOM to // @vitest-environment node, which run in a fork of their own; in the others, mock hold-listener (vi.mock) where they don't use it, or run them in a project with pool "forks". (3 files, such as test/realm-warnings-A3sgyV/a-0.test.js)
+(node:13661) [NATIVE_DOM_REALM_LEAK] Warning: 3 finished test files' realms stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms), which finds process and fs references only; where it prints nothing, take a heap snapshot (https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#finding-what-holds-a-realm-in-a-heap-snapshot):
+  test/realm-warnings-A3sgyV/a-0.test.js
+  test/realm-warnings-A3sgyV/b-hold-0.test.js
+  test/realm-warnings-A3sgyV/b-hold-1.test.js
+(node:13661) [NATIVE_DOM_REALM_ENVIRONMENT] Warning: realmPool() ran 1 test file that selects the happy-dom or jsdom environment in a VM realm, where values such as ArrayBuffers and structuredClone copies can fail instanceof and constructor checks, as on Vitest's vmThreads and vmForks. If one fails, give it native-dom's environment (remove its @vitest-environment comment, or change the project's environment), or run it in a project with a non-realm pool such as "forks":
+  e-happy.test.js
+(node:13661) [NATIVE_DOM_REALM_LEAK] Warning: 2 finished test files' realms stayed in memory through 3 later files and 3 major GCs, and their workers didn't free them. A worker was replaced for memory while 2 finished realms it kept had added 137 MB to its heap. Each one keeps its module graph until the worker retires. To find what holds one, run that file with NATIVE_DOM_VITEST_RETENTION=1 (https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md#finding-references-to-finished-realms):
+  test/realm-pressure-s5mQoY/t/a-hold-0.test.js (likely held by a function on the worker's global ("ndHold0"))
+  test/realm-pressure-s5mQoY/t/a-hold-1.test.js (likely held by a function on the worker's global ("ndHold1"))
+
+ Test Files  19 passed (19)
+      Tests  221 passed | 2 skipped (223)
+   Start at  14:44:38
+   Duration  40.38s (tests 92%, import 5%, transform 3%)
+
+
+~/packages/vitest-environment$ vp test run --passWithNoTests ⊘ cache disabled
+~/packages/bench$ vp test run ⊘ cache disabled
+
+ RUN  v5.1.2 /home/user/native-dom/packages/vitest-environment
+
+No test files found, exiting with code 0
+
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude:  **/node_modules/**, **/.git/**
+
+
+ RUN  v5.1.2 /home/user/native-dom/packages/bench
+
+
+
+ Test Files  12 passed (12)
+      Tests  88 passed (88)
+   Start at  14:45:19
+   Duration  18.27s (tests 76%, import 14%, transform 10%)
+
+    Isolate  12 workers spawned · ~91ms startup each (spawn + environment, per file)
+             at least ~1.00s faster with isolate: false — reuses workers across files instead of one per file
+
+
+---
+vp run: 7/7 successful. (Run `vp run --last-details` for full details)
+
+> native-dom-workspace@0.0.0 build
+> vp run --filter './packages/*' build
+
+~/packages/oxlint-plugin$ vp pack src/index.ts ⊘ cache disabled
+~/packages/native-core$ napi build --platform --release ⊘ cache disabled
+ℹ entry: src/index.ts
+ℹ target: node20.19.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 4 files
+ℹ dist/index.js         53.72 kB │ gzip: 14.91 kB
+ℹ dist/index.js.map    102.14 kB │ gzip: 26.54 kB
+ℹ dist/index.d.ts.map    0.91 kB │ gzip:  0.47 kB
+ℹ dist/index.d.ts        4.29 kB │ gzip:  1.76 kB
+ℹ 4 files, total: 161.05 kB
+✔ Build complete in 1009ms
+
+    Finished `release` profile [optimized] target(s) in 0.74s
+
+~/packages/runtime$ vp pack src/index.ts src/register.ts src/internal.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/register.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 18 files
+ℹ dist/index.js                              8.10 kB │ gzip:  2.62 kB
+ℹ dist/internal.js                           1.25 kB │ gzip:  0.49 kB
+ℹ dist/register.js                           0.11 kB │ gzip:  0.11 kB
+ℹ dist/src-26ba76a8.js.map                   3.91 MB
+ℹ dist/src-26ba76a8.js                       1.91 MB
+ℹ dist/index-784d25f4.d.ts.map              60.30 kB │ gzip: 16.75 kB
+ℹ dist/register-globals-3dc02832.js.map     32.67 kB │ gzip:  8.98 kB
+ℹ dist/register-globals-3dc02832.js         19.37 kB │ gzip:  5.82 kB
+ℹ dist/internal.d.ts.map                     0.58 kB │ gzip:  0.35 kB
+ℹ dist/register-globals-34f4c5f0.d.ts.map    0.35 kB │ gzip:  0.24 kB
+ℹ dist/index.d.ts                           16.90 kB │ gzip:  4.51 kB
+ℹ dist/internal.d.ts                         3.87 kB │ gzip:  1.67 kB
+ℹ dist/register.d.ts                         0.20 kB │ gzip:  0.14 kB
+ℹ dist/index-784d25f4.d.ts                 292.05 kB │ gzip: 69.33 kB
+ℹ dist/register-globals-34f4c5f0.d.ts       10.46 kB │ gzip:  3.50 kB
+ℹ 15 files, total: 6.28 MB
+✔ Build complete in 2911ms
+
+~/packages/runtime$ node build/script-bundle.mjs ⊘ cache disabled
+
+~/packages/vitest$ vp pack src/index.ts src/reset.ts src/config.ts src/internal.ts ⊘ cache disabled
+~/packages/jest-environment$ vp pack src/index.ts ⊘ cache disabled
+ℹ entry: src/index.ts, src/reset.ts, src/config.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 47 files
+ℹ entry: src/index.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 4 files
+ℹ dist/index.js        14.07 kB │ gzip: 4.81 kB
+ℹ dist/index.js.map    26.68 kB │ gzip: 8.69 kB
+ℹ dist/index.d.ts.map   0.22 kB │ gzip: 0.17 kB
+ℹ dist/index.d.ts       1.42 kB │ gzip: 0.70 kB
+ℹ 4 files, total: 42.38 kB
+✔ Build complete in 1474ms
+
+ℹ dist/config.js                       46.84 kB │ gzip: 14.06 kB
+ℹ dist/internal.js                      0.22 kB │ gzip:  0.15 kB
+ℹ dist/reset.js                         0.19 kB │ gzip:  0.16 kB
+ℹ dist/index.js                         0.08 kB │ gzip:  0.08 kB
+ℹ dist/environment-f71cc800.js.map    169.04 kB │ gzip: 47.41 kB
+ℹ dist/config.js.map                   95.58 kB │ gzip: 27.84 kB
+ℹ dist/realm-modules-e2217694.js.map   83.51 kB │ gzip: 25.05 kB
+ℹ dist/environment-f71cc800.js         74.30 kB │ gzip: 20.88 kB
+ℹ dist/realm-modules-e2217694.js       33.85 kB │ gzip: 10.69 kB
+ℹ dist/file-reset-075a388b.js.map       2.40 kB │ gzip:  1.18 kB
+ℹ dist/file-reset-075a388b.js           0.85 kB │ gzip:  0.48 kB
+ℹ dist/reset.js.map                     0.51 kB │ gzip:  0.33 kB
+ℹ dist/environment-99e2f519.d.ts.map    0.29 kB │ gzip:  0.23 kB
+ℹ dist/config.d.ts.map                  0.24 kB │ gzip:  0.18 kB
+ℹ dist/internal.d.ts.map                0.23 kB │ gzip:  0.19 kB
+ℹ dist/config.d.ts                      1.66 kB │ gzip:  0.79 kB
+ℹ dist/internal.d.ts                    1.31 kB │ gzip:  0.68 kB
+ℹ dist/index.d.ts                       0.11 kB │ gzip:  0.09 kB
+ℹ dist/reset.d.ts                       0.01 kB │ gzip:  0.03 kB
+ℹ dist/environment-99e2f519.d.ts        1.48 kB │ gzip:  0.76 kB
+ℹ 20 files, total: 512.69 kB
+✔ Build complete in 2137ms
+
+~/packages/vitest$ vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/fetch-ahead.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser --no-sourcemap --no-dts.sourcemap ⊘ cache disabled
+ℹ entry: src/browser/index.ts, src/browser/runner-state.ts, src/browser/context.ts, src/browser/setup.ts, src/browser/fetch-ahead.ts, src/browser/commands.ts, src/browser/commands-public.ts, src/browser/internal-browser.ts, src/browser/locators.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ dist/browser/index.js                      61.38 kB │ gzip: 18.67 kB
+ℹ dist/browser/context.js                     2.70 kB │ gzip:  1.18 kB
+ℹ dist/browser/setup.js                       1.52 kB │ gzip:  0.70 kB
+ℹ dist/browser/internal-browser.js            1.42 kB │ gzip:  0.63 kB
+ℹ dist/browser/runner-state.js                0.42 kB │ gzip:  0.26 kB
+ℹ dist/browser/commands.js                    0.37 kB │ gzip:  0.25 kB
+ℹ dist/browser/fetch-ahead.js                 0.27 kB │ gzip:  0.20 kB
+ℹ dist/browser/commands-public.js             0.22 kB │ gzip:  0.18 kB
+ℹ dist/browser/locators.js                    0.14 kB │ gzip:  0.13 kB
+ℹ dist/browser/commands-1df524a4.js          71.12 kB │ gzip: 21.25 kB
+ℹ dist/browser/keyboard-session-36665eba.js  29.94 kB │ gzip:  9.11 kB
+ℹ dist/browser/vitest-internals-2e606721.js  16.52 kB │ gzip:  5.79 kB
+ℹ dist/browser/cdp-send-f429fa69.js          12.73 kB │ gzip:  4.17 kB
+ℹ dist/browser/main-02d6b571.js               5.41 kB │ gzip:  2.15 kB
+ℹ dist/browser/drag-b73736cc.js               4.86 kB │ gzip:  1.69 kB
+ℹ dist/browser/index.d.ts                     2.44 kB │ gzip:  1.10 kB
+ℹ dist/browser/commands.d.ts                  0.63 kB │ gzip:  0.30 kB
+ℹ dist/browser/context.d.ts                   0.54 kB │ gzip:  0.28 kB
+ℹ dist/browser/commands-public.d.ts           0.37 kB │ gzip:  0.21 kB
+ℹ dist/browser/internal-browser.d.ts          0.16 kB │ gzip:  0.11 kB
+ℹ dist/browser/setup.d.ts                     0.13 kB │ gzip:  0.10 kB
+ℹ dist/browser/locators.d.ts                  0.10 kB │ gzip:  0.11 kB
+ℹ dist/browser/runner-state.d.ts              0.04 kB │ gzip:  0.06 kB
+ℹ dist/browser/fetch-ahead.d.ts               0.01 kB │ gzip:  0.03 kB
+ℹ dist/browser/commands-d325c240.d.ts         4.52 kB │ gzip:  1.79 kB
+ℹ dist/browser/runner-state-186d7ea4.d.ts     0.01 kB │ gzip:  0.03 kB
+ℹ 26 files, total: 217.95 kB
+✔ Build complete in 1755ms
+
+~/packages/vitest-environment$ vp pack src/index.ts ⊘ cache disabled
+~/packages/bench$ vp pack src/index.ts ⊘ cache disabled
+ℹ entry: src/index.ts
+ℹ tsconfig: tsconfig.json
+ℹ entry: src/index.ts
+ℹ Build start
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 4 files
+ℹ Cleaning 2 files
+ℹ dist/index.js        0.20 kB │ gzip: 0.17 kB
+ℹ dist/index.js.map    0.48 kB │ gzip: 0.32 kB
+ℹ dist/index.d.ts.map  0.13 kB │ gzip: 0.13 kB
+ℹ dist/index.d.ts      0.18 kB │ gzip: 0.16 kB
+ℹ 4 files, total: 0.99 kB
+✔ Build complete in 1223ms
+
+ℹ dist/index.js    0.05 kB │ gzip: 0.07 kB
+ℹ dist/index.d.ts  0.09 kB │ gzip: 0.08 kB
+ℹ 2 files, total: 0.13 kB
+✔ Build complete in 1283ms
+
+---
+vp run: 9/9 successful. (Run `vp run --last-details` for full details)
+
+> native-dom-workspace@0.0.0 pack:js:check
+> vp exec --filter @native-dom/runtime -- vp pack src/index.ts src/register.ts src/internal.ts --no-write --no-clean && vp exec --filter @native-dom/vitest -- vp pack src/index.ts src/reset.ts src/config.ts src/internal.ts --no-write --no-clean && vp exec --filter @native-dom/vitest -- vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/fetch-ahead.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser --no-write --no-clean && vp exec --filter vitest-environment-native-dom -- vp pack src/index.ts --no-write --no-clean && vp exec --filter @native-dom/jest-environment -- vp pack src/index.ts --no-write --no-clean
+
+ℹ entry: src/index.ts, src/register.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+✔ Build complete in 2725ms
+ℹ entry: src/index.ts, src/reset.ts, src/config.ts, src/internal.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+✔ Build complete in 1603ms
+ℹ entry: src/browser/index.ts, src/browser/runner-state.ts, src/browser/context.ts, src/browser/setup.ts, src/browser/fetch-ahead.ts, src/browser/commands.ts, src/browser/commands-public.ts, src/browser/internal-browser.ts, src/browser/locators.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+✔ Build complete in 1809ms
+ℹ entry: src/index.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+✔ Build complete in 1085ms
+ℹ entry: src/index.ts
+ℹ target: node22.12.0
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+✔ Build complete in 1276ms
+
+> native-dom-workspace@0.0.0 test:consumer
+> vp run --filter @native-dom/bench test:consumer
+
+~/packages/bench$ tsx src/vitest-environment-consumer-smoke.ts ⊘ cache disabled
+native-dom consumer smoke passed
+
+
+> native-dom-workspace@0.0.0 release:packages:pack
+> pnpm --filter @native-dom/runtime pack --dry-run && pnpm --filter @native-dom/vitest pack --dry-run && pnpm --filter vitest-environment-native-dom pack --dry-run && pnpm --filter @native-dom/jest-environment pack --dry-run
+
+📦  @native-dom/runtime@0.0.13
+Tarball Contents
+dist/code-cache-loader.js
+dist/index-784d25f4.d.ts
+dist/index-784d25f4.d.ts.map
+dist/index.d.ts
+dist/index.js
+dist/index.script.js
+dist/index.script.js.map
+dist/internal.d.ts
+dist/internal.d.ts.map
+dist/internal.js
+dist/register-globals-34f4c5f0.d.ts
+dist/register-globals-34f4c5f0.d.ts.map
+dist/register-globals-3dc02832.js
+dist/register-globals-3dc02832.js.map
+dist/register.d.ts
+dist/register.js
+dist/src-26ba76a8.js
+LICENSE
+package.json
+README.md
+Tarball Details
+/home/user/native-dom/native-dom-runtime-0.0.13.tgz
+📦  @native-dom/vitest@0.0.13
+Tarball Contents
+dist/browser/cdp-send-f429fa69.js
+dist/browser/commands-1df524a4.js
+dist/browser/commands-d325c240.d.ts
+dist/browser/commands-public.d.ts
+dist/browser/commands-public.js
+dist/browser/commands.d.ts
+dist/browser/commands.js
+dist/browser/context.d.ts
+dist/browser/context.js
+dist/browser/drag-b73736cc.js
+dist/browser/fetch-ahead.d.ts
+dist/browser/fetch-ahead.js
+dist/browser/index.d.ts
+dist/browser/index.js
+dist/browser/internal-browser.d.ts
+dist/browser/internal-browser.js
+dist/browser/keyboard-session-36665eba.js
+dist/browser/locators.d.ts
+dist/browser/locators.js
+dist/browser/main-02d6b571.js
+dist/browser/runner-state-186d7ea4.d.ts
+dist/browser/runner-state.d.ts
+dist/browser/runner-state.js
+dist/browser/setup.d.ts
+dist/browser/setup.js
+dist/browser/vitest-internals-2e606721.js
+dist/config.d.ts
+dist/config.d.ts.map
+dist/config.js
+dist/config.js.map
+dist/environment-99e2f519.d.ts
+dist/environment-99e2f519.d.ts.map
+dist/environment-f71cc800.js
+dist/environment-f71cc800.js.map
+dist/file-reset-075a388b.js
+dist/file-reset-075a388b.js.map
+dist/index.d.ts
+dist/index.js
+dist/internal.d.ts
+dist/internal.d.ts.map
+dist/internal.js
+dist/realm-modules-e2217694.js
+dist/realm-modules-e2217694.js.map
+dist/reset.d.ts
+dist/reset.js
+dist/reset.js.map
+LICENSE
+package.json
+README.md
+Tarball Details
+/home/user/native-dom/native-dom-vitest-0.0.13.tgz
+📦  vitest-environment-native-dom@0.0.13
+Tarball Contents
+dist/index.d.ts
+dist/index.js
+LICENSE
+package.json
+README.md
+Tarball Details
+/home/user/native-dom/vitest-environment-native-dom-0.0.13.tgz
+📦  @native-dom/jest-environment@0.0.13
+Tarball Contents
+dist/index.d.ts
+dist/index.d.ts.map
+dist/index.js
+dist/index.js.map
+LICENSE
+package.json
+README.md
+Tarball Details
+/home/user/native-dom/native-dom-jest-environment-0.0.13.tgz
+📦  @native-dom/native-core@0.0.13
+Tarball Contents
+index.d.ts
+index.js
+LICENSE
+package.json
+README.md
+THIRD-PARTY-NOTICES.txt
+Tarball Details
+/home/user/native-dom/native-dom-native-core-0.0.13.tgz
