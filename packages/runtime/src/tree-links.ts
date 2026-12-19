@@ -47,6 +47,7 @@ export const FLAG_MAY_AFFECT_CONTAINING_BLOCK = 1 << 19;
 export const FLAG_HAS_STYLE_ATTR = 1 << 20;
 export const FLAG_MAY_AFFECT_BOX_MISC = 1 << 21;
 export const FLAG_UA_DISPLAY_INLINE = 1 << 22;
+export const FLAG_UA_DISPLAY_TABLE_PART = 1 << 23;
 
 export const SHEET_CAP_MAY_HIDE = 1 << 0;
 export const SHEET_CAP_MAY_ANIMATE = 1 << 1;

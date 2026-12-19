@@ -51,6 +51,7 @@ const FLAGS_SLOT: usize = 7;
 // bit 20: element has a `style` attribute
 // bit 21: element may affect margin, padding, border, z-index, or scrollbar-gutter (non-HTML, UA-styled tag, presentational hint attr, or inline style)
 // bit 22: HTML element whose UA display is unconditionally `inline`
+// bit 23: HTML table part, whose UA display is `table` or one of the `table-*` displays
 // bits 24..=31: conservative 8-bit attribute-name Bloom filter
 pub(crate) const FLAG_HAS_ATTRIBUTES: u32 = 1 << 7;
 pub(crate) const FLAG_HAS_DISABLED_ATTR: u32 = 1 << 8;
@@ -68,6 +69,7 @@ pub(crate) const FLAG_MAY_AFFECT_CONTAINING_BLOCK: u32 = 1 << 19;
 pub(crate) const FLAG_HAS_STYLE_ATTR: u32 = 1 << 20;
 pub(crate) const FLAG_MAY_AFFECT_BOX_MISC: u32 = 1 << 21;
 pub(crate) const FLAG_UA_DISPLAY_INLINE: u32 = 1 << 22;
+pub(crate) const FLAG_UA_DISPLAY_TABLE_PART: u32 = 1 << 23;
 
 const ALL_INLINE_STYLE_NODE_FLAGS: u32 = FLAG_MAY_AFFECT_VISIBILITY
     | FLAG_MAY_AFFECT_POINTER_EVENTS
@@ -1100,6 +1102,18 @@ impl DocumentStore {
                         }
                         html5ever::local_name!("bdi") => {
                             flags |= FLAG_MAY_AFFECT_DIRECTION | FLAG_MAY_AFFECT_BOX_MISC;
+                        }
+                        html5ever::local_name!("table")
+                        | html5ever::local_name!("caption")
+                        | html5ever::local_name!("colgroup")
+                        | html5ever::local_name!("col")
+                        | html5ever::local_name!("thead")
+                        | html5ever::local_name!("tbody")
+                        | html5ever::local_name!("tfoot")
+                        | html5ever::local_name!("tr")
+                        | html5ever::local_name!("td")
+                        | html5ever::local_name!("th") => {
+                            flags |= FLAG_UA_DISPLAY_TABLE_PART | FLAG_MAY_AFFECT_BOX_MISC;
                         }
                         html5ever::local_name!("base")
                         | html5ever::local_name!("basefont")

@@ -12,6 +12,7 @@ import {
   FLAG_NODE_TYPE_MASK,
   FLAG_UA_DISPLAY_BLOCK,
   FLAG_UA_DISPLAY_INLINE,
+  FLAG_UA_DISPLAY_TABLE_PART,
   HTML_ELEMENT_MASK,
   LINK_PARENT,
   SHEET_CAP_MAY_ANIMATE,
@@ -1422,10 +1423,31 @@ function uaInlineBlock(element: Element): string | null {
     return null;
   }
   const type = getAttributeOf(element, "type");
-  return type !== null && type.length === 6 && asciiLowercase(type) === "hidden"
+  if (type === null) {
+    return "inline-block";
+  }
+  if (type.length === 6 && asciiLowercase(type) === "hidden") {
+    return null;
+  }
+  // `align` floats an image button (a presentational hint), which blockifies it.
+  return type.length === 5 && asciiLowercase(type) === "image" && hasAttributeOf(element, "align")
     ? null
     : "inline-block";
 }
+
+/** The UA display of each HTML table part (`FLAG_UA_DISPLAY_TABLE_PART`). */
+const tablePartDisplays = new Map([
+  ["table", "table"],
+  ["caption", "table-caption"],
+  ["colgroup", "table-column-group"],
+  ["col", "table-column"],
+  ["thead", "table-header-group"],
+  ["tbody", "table-row-group"],
+  ["tfoot", "table-footer-group"],
+  ["tr", "table-row"],
+  ["td", "table-cell"],
+  ["th", "table-cell"]
+]);
 
 /**
  * Fast-path computed values when active author sheets cannot touch the queried property
@@ -1468,8 +1490,12 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       }
       return element.isConnected ? blockLevel : null;
     }
-    // Inline-level UA displays (no inline style, no hidden/popover) inside a pure-block
-    // parent stay as they are when no author sheet sets display/position/float/animation.
+    // Inline-level and table-part UA displays (no inline style, no hidden/popover) stay as
+    // they are when no author sheet sets display/position/float/animation and the parent's
+    // UA display is block, inline or a table part. The UA sheet makes no element flex or
+    // grid, and its one `display: contents` (slot) may hide, so such a parent doesn't
+    // blockify its children. Role queries read the display of every control in a table cell
+    // or a label, and of the table parts above it.
     if (
       (caps & (SHEET_CAP_MAY_POSITION | SHEET_CAP_MAY_FLOAT)) === 0 &&
       (flags &
@@ -1479,13 +1505,15 @@ export function sheetlessComputedValue(element: Element, property: string): stri
           FLAG_HAS_STYLE_ATTR)) ===
         0
     ) {
-      const inlineLevel =
+      const uaDisplay =
         (flags & FLAG_UA_DISPLAY_INLINE) !== 0
           ? "inline"
-          : (flags & HTML_ELEMENT_MASK) === 1
-            ? uaInlineBlock(element)
-            : null;
-      if (inlineLevel === null) {
+          : (flags & FLAG_UA_DISPLAY_TABLE_PART) !== 0
+            ? (tablePartDisplays.get(element.localName) ?? null)
+            : (flags & HTML_ELEMENT_MASK) === 1
+              ? uaInlineBlock(element)
+              : null;
+      if (uaDisplay === null) {
         return null;
       }
       const parent = links.read(id, LINK_PARENT);
@@ -1495,13 +1523,14 @@ export function sheetlessComputedValue(element: Element, property: string): stri
       const parentFlags = links.flags(parent);
       if (
         parentFlags === undefined ||
+        (parentFlags & (FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !== 0 ||
         (parentFlags &
-          (FLAG_UA_DISPLAY_BLOCK | FLAG_MAY_AFFECT_VISIBILITY | FLAG_MAY_AFFECT_ANIMATION)) !==
-          FLAG_UA_DISPLAY_BLOCK
+          (FLAG_UA_DISPLAY_BLOCK | FLAG_UA_DISPLAY_INLINE | FLAG_UA_DISPLAY_TABLE_PART)) ===
+          0
       ) {
         return null;
       }
-      return element.isConnected ? inlineLevel : null;
+      return element.isConnected ? uaDisplay : null;
     }
     return null;
   }

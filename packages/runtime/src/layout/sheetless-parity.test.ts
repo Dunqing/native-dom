@@ -430,6 +430,73 @@ function buildTagAndContextCases(window: Window): Array<{ label: string; element
     { label: "table > tr > th", element: th }
   );
 
+  // Table parts under parents that may blockify them, and controls in table cells, captions,
+  // labels and other inline parents.
+  const tableParts = ["table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr"];
+  for (const parentDisplay of ["block", "flex", "grid", "inline-flex", "contents"]) {
+    const parent = document.body.appendChild(document.createElement("div"));
+    if (parentDisplay !== "block") {
+      parent.setAttribute("style", `display: ${parentDisplay}`);
+    }
+    for (const tag of [...tableParts, "td", "th"]) {
+      const child = parent.appendChild(document.createElement(tag));
+      cases.push({ label: `div(${parentDisplay}) > ${tag}`, element: child });
+    }
+  }
+  const cellTable = document.body.appendChild(document.createElement("table"));
+  cellTable.setAttribute("align", "left");
+  const caption = cellTable.appendChild(document.createElement("caption"));
+  const cellBody = cellTable.appendChild(document.createElement("tbody"));
+  const cellRow = cellBody.appendChild(document.createElement("tr"));
+  const cell = cellRow.appendChild(document.createElement("td"));
+  const alignedCell = cellRow.appendChild(document.createElement("td"));
+  alignedCell.setAttribute("align", "right");
+  const hiddenRow = cellBody.appendChild(document.createElement("tr"));
+  hiddenRow.setAttribute("hidden", "");
+  const hiddenRowCell = hiddenRow.appendChild(document.createElement("td"));
+  cases.push(
+    { label: "table[align=left]", element: cellTable },
+    { label: "table > caption", element: caption },
+    { label: "table > tbody", element: cellBody },
+    { label: "tbody > tr", element: cellRow },
+    { label: "tr > td", element: cell },
+    { label: "tr > td[align=right]", element: alignedCell },
+    { label: "tr[hidden] > td", element: hiddenRowCell }
+  );
+  for (const tag of tableParts) {
+    const child = cellRow.appendChild(document.createElement(tag));
+    cases.push({ label: `tr > ${tag}`, element: child });
+  }
+  const flexSlotParent = document.body.appendChild(document.createElement("div"));
+  flexSlotParent.setAttribute("style", "display: flex");
+  const inlineParents: Array<[string, Element]> = [
+    ["td", cell],
+    ["caption", caption],
+    ["label", document.body.appendChild(document.createElement("label"))],
+    ["span", document.body.appendChild(document.createElement("span"))],
+    ["a", document.body.appendChild(document.createElement("a"))],
+    ["div(flex) > slot", flexSlotParent.appendChild(document.createElement("slot"))],
+    ["tr", cellRow]
+  ];
+  for (const [label, parent] of inlineParents) {
+    for (const tag of ["button", "input", "select", "textarea", "span", "a", "div"]) {
+      const child = parent.appendChild(document.createElement(tag));
+      cases.push({ label: `${label} > ${tag}`, element: child });
+    }
+  }
+  for (const [type, align] of [
+    ["image", "left"],
+    ["image", "right"],
+    ["IMAGE", "LEFT"],
+    ["image", "middle"],
+    ["text", "left"]
+  ]) {
+    const input = document.body.appendChild(document.createElement("input"));
+    input.setAttribute("type", type!);
+    input.setAttribute("align", align!);
+    cases.push({ label: `input[type=${type}][align=${align}]`, element: input });
+  }
+
   // Select + option (single vs multiple).
   const singleSelect = document.createElement("select");
   const singleOption = document.createElement("option");
