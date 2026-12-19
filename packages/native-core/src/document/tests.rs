@@ -436,6 +436,39 @@ fn collects_form_select_and_label_related_ids() {
 }
 
 #[test]
+fn labels_a_control_without_an_id_by_its_ancestors() {
+    let mut store = DocumentStore::new();
+    let outer = store.create_element("label");
+    let targeted = store.create_element("label");
+    let inner = store.create_element("label");
+    let input = store.create_element("input");
+    let sibling = store.create_element("label");
+    store.set_attribute(targeted, "for", "other").unwrap();
+    store.append_child(store.body(), outer).unwrap();
+    store.append_child(outer, targeted).unwrap();
+    store.append_child(targeted, inner).unwrap();
+    store.append_child(inner, input).unwrap();
+    store.append_child(store.body(), sibling).unwrap();
+    // Tree order, outermost first; a label with `for` labels only the element it names.
+    assert_eq!(
+        store.label_ids_for_control(input).unwrap(),
+        vec![outer, inner]
+    );
+    store.set_attribute(input, "id", "").unwrap();
+    assert_eq!(
+        store.label_ids_for_control(input).unwrap(),
+        vec![outer, inner]
+    );
+    // An earlier labelable descendant takes the containing label.
+    let button = store.create_element("button");
+    store.insert_before(inner, button, Some(input)).unwrap();
+    assert_eq!(store.label_ids_for_control(input).unwrap(), Vec::new());
+    store.set_attribute(input, "id", "field").unwrap();
+    store.set_attribute(sibling, "for", "field").unwrap();
+    assert_eq!(store.label_ids_for_control(input).unwrap(), vec![sibling]);
+}
+
+#[test]
 fn labels_form_associated_custom_elements() {
     let mut store = DocumentStore::new();
     store.define_custom_element("x-field".to_owned(), true);

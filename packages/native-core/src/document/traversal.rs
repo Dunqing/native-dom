@@ -1181,21 +1181,40 @@ impl DocumentStore {
             return Err(StoreError::InvalidNode(control));
         }
 
-        let control_id = control_element.attributes.get("id");
-        let root = self.root_node(control)?;
+        let control_id = control_element
+            .attributes
+            .get("id")
+            .filter(|id| !id.is_empty());
+        let root = match control_id {
+            Some(_) => self.root_node(control)?,
+            None => control,
+        };
         let mut labels = |id: NodeId, element: &ElementData| {
             if !is_html_label(element) {
                 return false;
             }
             if let Some(for_id) = element.attributes.get("for") {
-                return !for_id.is_empty()
-                    && control_id == Some(for_id)
+                return control_id == Some(for_id)
                     && self.element_by_id(root, for_id).ok().flatten() == Some(control);
             }
             self.first_labelable_descendant(id).ok().flatten() == Some(control)
         };
-        // The tree's root can itself be a label, in a tree outside the document.
         let mut result = Vec::new();
+        // Without an id, only a label without `for` that contains the control labels it, so
+        // the ancestors are the only candidates.
+        if control_id.is_none() {
+            let mut current = self.node(control)?.parent;
+            while let Some(id) = current {
+                let node = self.node(id)?;
+                if matches!(&node.kind, NodeKind::Element(element) if labels(id, element)) {
+                    result.push(id);
+                }
+                current = node.parent;
+            }
+            result.reverse();
+            return Ok(result);
+        }
+        // The tree's root can itself be a label, in a tree outside the document.
         if matches!(&self.node(root)?.kind, NodeKind::Element(element) if labels(root, element)) {
             result.push(root);
         }
