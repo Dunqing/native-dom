@@ -415,9 +415,6 @@ export class NamedNodeMap {
 
   readonly #ownerElement: Element | null;
   readonly #items: Attr[] = [];
-  // The first attribute with each name, which named lookups return.
-  readonly #byName = new Map<string, Attr>();
-  readonly #lowercaseNames: boolean;
   // The owner's document (its `_serial`, -1 for a static map) and its mutation version when
   // the map was last filled. The map is live: every access refills it when an attribute has
   // changed since. A serial, not the document, so an adopted element doesn't keep its old one.
@@ -434,10 +431,6 @@ export class NamedNodeMap {
    */
   constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null, live = false) {
     this.#ownerElement = ownerElement;
-    // Named lookups lowercase only for an HTML element in an HTML document.
-    this.#lowercaseNames =
-      ownerElement?.namespaceURI === HTML_NAMESPACE &&
-      ownerElement.ownerDocument?.contentType === "text/html";
     if (live && ownerElement) {
       this.#filledDocumentSerial = documentOf(ownerElement)._serial;
     } else {
@@ -482,7 +475,12 @@ export class NamedNodeMap {
     if (self.#filledDocumentSerial !== -1 && !self.#current()) {
       return attrForElement(self.#ownerElement!, normalized);
     }
-    return self.#byName.get(normalized) ?? null;
+    for (const attribute of self.#items) {
+      if (attribute.name === normalized) {
+        return attribute;
+      }
+    }
+    return null;
   }
 
   getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
@@ -585,12 +583,8 @@ export class NamedNodeMap {
   #fill(attributes: Iterable<Attr>): void {
     const items = this.#items;
     items.length = 0;
-    this.#byName.clear();
     for (const attribute of attributes) {
       items.push(attribute);
-      if (!this.#byName.has(attribute.name)) {
-        this.#byName.set(attribute.name, attribute);
-      }
     }
   }
 
@@ -601,8 +595,18 @@ export class NamedNodeMap {
     return this.#ownerElement.setAttributeNode(attribute);
   }
 
+  /** Named lookups lowercase only for an HTML element in an HTML document. */
+  #lowercaseNames(): boolean {
+    const owner = this.#ownerElement;
+    return (
+      owner !== null &&
+      owner.namespaceURI === HTML_NAMESPACE &&
+      owner.ownerDocument?.contentType === "text/html"
+    );
+  }
+
   #normalizeName(name: string): string {
-    return this.#lowercaseNames ? name.toLowerCase() : name;
+    return this.#lowercaseNames() ? name.toLowerCase() : name;
   }
 
   /**
@@ -611,9 +615,10 @@ export class NamedNodeMap {
    */
   #supportedNames(): string[] {
     const names: string[] = [];
+    const lowercaseNames = this.#lowercaseNames();
     for (const attribute of this.#items) {
       const name = attribute.name;
-      if (this.#lowercaseNames && /[A-Z]/.test(name)) {
+      if (lowercaseNames && /[A-Z]/.test(name)) {
         continue;
       }
       if (!names.includes(name)) {
