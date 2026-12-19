@@ -96,6 +96,14 @@ function materializePendingStyle(node: Node, init: PendingElementInit): void {
   }
 }
 
+/**
+ * Whether an element with `init` has no children: an element defers only while it has none,
+ * so only non-empty pending text makes one.
+ */
+export function pendingInitHasNoChild(init: PendingElementInit): boolean {
+  return !init.hasTextContent || init.textContent === "";
+}
+
 /** Whether `target`, any object, is a node with a deferred init. */
 export function hasPendingElementInit(target: object): boolean {
   return (target as { [PENDING_INIT]?: PendingElementInit | null })[PENDING_INIT] != null;

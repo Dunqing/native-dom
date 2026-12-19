@@ -37,6 +37,32 @@ it("materializes deferred detached element initialization on tree reads", () => 
   }
 });
 
+it("reads a deferred element's first and last child without applying its init", () => {
+  resetRuntimeStats(true);
+  try {
+    const { document } = new Window();
+    const parent = document.body.appendChild(document.createElement("div"));
+    const element = document.createElement("span");
+    element.className = "card";
+    element.style.color = "red";
+
+    expect(element.firstChild).toBeNull();
+    expect(element.lastChild).toBeNull();
+    element.textContent = "";
+    expect(element.firstChild).toBeNull();
+    expect(getRuntimeStats().nativeCalls.setAttribute ?? 0).toBe(0);
+
+    element.textContent = "Hello";
+    const text = element.firstChild;
+    expect(text).toBeInstanceOf(Text);
+    expect(element.lastChild).toBe(text);
+    parent.appendChild(element);
+    expect(parent.innerHTML).toBe('<span class="card" style="color: red;">Hello</span>');
+  } finally {
+    resetRuntimeStats(false);
+  }
+});
+
 it("shows attributes set on a parentless element with children to selectors run from them", () => {
   const { document } = new Window();
   const build = () => {

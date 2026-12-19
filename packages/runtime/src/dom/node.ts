@@ -64,6 +64,7 @@ import {
   flushPendingElementInit,
   insertBeforePendingElementInit,
   type PendingElementInit,
+  pendingInitHasNoChild,
   setPendingElementTextContent
 } from "../pending-element-init.js";
 import {
@@ -467,7 +468,13 @@ export class Node extends EventTarget {
   }
 
   get firstChild(): Node | null {
-    flushPendingElementInit(this);
+    const pendingInit = this[PENDING_INIT];
+    if (pendingInit !== null) {
+      if (pendingInitHasNoChild(pendingInit)) {
+        return null;
+      }
+      flushPendingElementInit(this);
+    }
     const document = this[NODE_DOCUMENT];
     const id = document._links.read(this[NODE_ID], LINK_FIRST_CHILD);
     if (id === undefined) {
@@ -478,7 +485,13 @@ export class Node extends EventTarget {
   }
 
   get lastChild(): Node | null {
-    flushPendingElementInit(this);
+    const pendingInit = this[PENDING_INIT];
+    if (pendingInit !== null) {
+      if (pendingInitHasNoChild(pendingInit)) {
+        return null;
+      }
+      flushPendingElementInit(this);
+    }
     const document = this[NODE_DOCUMENT];
     const id = document._links.read(this[NODE_ID], LINK_LAST_CHILD);
     if (id === undefined) {
