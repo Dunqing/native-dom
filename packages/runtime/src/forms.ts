@@ -858,9 +858,9 @@ export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
   // another checked radio unchecks it, as in Chromium.
   if (
     element instanceof HTMLInputElement &&
+    element.name &&
     element.type === "radio" &&
-    element.checked &&
-    element.name
+    element.checked
   ) {
     setCheckedness(element, true);
   }

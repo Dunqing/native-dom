@@ -1292,6 +1292,10 @@ export class HTMLElement extends Element {
     }
     // Versions count per document: an adopted control checks which document it read.
     const document = this[NODE_DOCUMENT];
+    // Only a form in the control's document can own it (performance.md).
+    if (!document._mayHaveForm()) {
+      return null;
+    }
     const mutationVersion = document._mutationVersion();
     const existingRare = this._rareDataIfAny();
     if (

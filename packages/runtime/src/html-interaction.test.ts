@@ -17,6 +17,30 @@ import {
   Window
 } from "./index.js";
 
+it("finds a control's form owner once the document's first form appears", () => {
+  const window = new Window();
+  const { document } = window;
+  const nested = document.createElement("input") as HTMLInputElement;
+  const byAttribute = document.createElement("input") as HTMLInputElement;
+  const label = document.createElement("label");
+  byAttribute.setAttribute("form", "f");
+  label.append(nested);
+  document.body.append(label, byAttribute);
+  expect(nested.form).toBeNull();
+  expect(byAttribute.form).toBeNull();
+  expect(label.form).toBeNull();
+
+  const form = document.createElement("form") as HTMLFormElement;
+  form.id = "f";
+  document.body.append(form);
+  expect(byAttribute.form).toBe(form);
+  expect(nested.form).toBeNull();
+  form.append(label);
+  expect(nested.form).toBe(form);
+  expect(label.form).toBe(form);
+  expect(form.elements?.length).toBe(2);
+});
+
 it("supports common reflected element affordances and activation defaults", async () => {
   const window = new Window();
   const div = window.document.createElement("div");

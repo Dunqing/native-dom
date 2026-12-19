@@ -72,6 +72,7 @@ const STATUS_MAY_ANIMATE = 7;
 const STATUS_SHEET_CAPABILITIES = 8;
 const STATUS_MAY_HAVE_CONTENTEDITABLE = 9;
 const STATUS_SHEET_OWNER_TREE_EPOCH = 10;
+const STATUS_MAY_HAVE_FORM = 11;
 
 // 256-node chunks, matching `LINK_CHUNK_NODES` (link_mirror.rs): a small first chunk keeps
 // a new document's first link read cheap (t847, docs/design/performance.md).
@@ -736,6 +737,13 @@ export class TreeLinks {
     return status === null || status.length <= STATUS_SHEET_OWNER_TREE_EPOCH
       ? undefined
       : status[STATUS_SHEET_OWNER_TREE_EPOCH]!;
+  }
+
+  mayHaveForm(): boolean | undefined {
+    const status = this.#statusChunk();
+    return status === null || status.length <= STATUS_MAY_HAVE_FORM
+      ? undefined
+      : status[STATUS_MAY_HAVE_FORM]! !== 0;
   }
 
   /**

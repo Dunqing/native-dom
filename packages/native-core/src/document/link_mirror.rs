@@ -300,7 +300,7 @@ pub(crate) fn property_name_to_node_flags(name: &str) -> (u32, bool) {
 }
 
 /// Word indices in the document status chunk (`DocumentStore::status_chunk`).
-pub(crate) const STATUS_WORDS: usize = 11;
+pub(crate) const STATUS_WORDS: usize = 12;
 pub(crate) const STATUS_MAY_HAVE_CHECKED: usize = 0;
 pub(crate) const STATUS_MAY_HAVE_EVENT_HANDLERS: usize = 1;
 pub(crate) const STATUS_MAY_HAVE_DISABLED: usize = 2;
@@ -312,6 +312,7 @@ pub(crate) const STATUS_MAY_ANIMATE: usize = 7;
 pub(crate) const STATUS_SHEET_CAPABILITIES: usize = 8;
 pub(crate) const STATUS_MAY_HAVE_CONTENTEDITABLE: usize = 9;
 pub(crate) const STATUS_SHEET_OWNER_TREE_EPOCH: usize = 10;
+pub(crate) const STATUS_MAY_HAVE_FORM: usize = 11;
 
 /// Bit flags in `STATUS_SHEET_CAPABILITIES`.
 pub(crate) const SHEET_CAP_MAY_HIDE: u32 = 1 << 0;

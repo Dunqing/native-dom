@@ -2892,6 +2892,11 @@ export class Document extends Node {
     return this._links.mayHaveFieldset() ?? true;
   }
 
+  /** Whether this document's native store contains any `<form>` element. */
+  _mayHaveForm(): boolean {
+    return this._links.mayHaveForm() ?? true;
+  }
+
   _documentNodeId(): NodeId {
     return this.#documentNodeId;
   }

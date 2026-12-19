@@ -536,6 +536,7 @@ impl DocumentStore {
         let mut disabled = self.disabled_attributes;
         let mut contenteditables = self.contenteditable_attributes;
         let mut fieldsets = self.fieldset_count;
+        let mut forms = self.form_count;
         let mut sheet_owners = self.sheet_owner_elements;
         let mut string_bytes = self.string_bytes;
         for &id in nodes {
@@ -562,6 +563,9 @@ impl DocumentStore {
                     }
                     if fieldsets != 0 && element.local_name == html5ever::local_name!("fieldset") {
                         fieldsets -= 1;
+                    }
+                    if forms != 0 && element.local_name == html5ever::local_name!("form") {
+                        forms -= 1;
                     }
                     if sheet_owners != 0 && super::sheet_owners::is_sheet_owner(element) {
                         sheet_owners -= 1;
@@ -602,6 +606,7 @@ impl DocumentStore {
         self.disabled_attributes = disabled;
         self.contenteditable_attributes = contenteditables;
         self.fieldset_count = fieldsets;
+        self.form_count = forms;
         self.sheet_owner_elements = sheet_owners;
         self.string_bytes = string_bytes;
         if !nodes.is_empty() {

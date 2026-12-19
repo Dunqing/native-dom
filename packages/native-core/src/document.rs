@@ -240,6 +240,8 @@ pub struct DocumentStore {
     contenteditable_attributes: usize,
     /// Number of live `<fieldset>` elements; zero means no disabled-fieldset ancestor exists.
     fieldset_count: usize,
+    /// Number of live `<form>` elements; zero means no control has a form owner.
+    form_count: usize,
     /// Number of live sheet owner elements (`style`, `link`, `base`, `meta`).
     sheet_owner_elements: usize,
     /// Whether any stylesheet or inline `style` attribute in this store mentioned a CSS
@@ -492,6 +494,7 @@ impl DocumentStore {
             disabled_attributes: 0,
             contenteditable_attributes: 0,
             fieldset_count: 0,
+            form_count: 0,
             sheet_owner_elements: 0,
             may_animate: false,
             sheet_capabilities: 0,
@@ -639,6 +642,10 @@ impl DocumentStore {
         self.link_mirror.write_status(
             link_mirror::STATUS_MAY_HAVE_FIELDSET,
             u32::from(self.fieldset_count != 0),
+        );
+        self.link_mirror.write_status(
+            link_mirror::STATUS_MAY_HAVE_FORM,
+            u32::from(self.form_count != 0),
         );
         self.sync_sheet_owner_status();
         self.sync_sweep_due_status();
@@ -1658,6 +1665,13 @@ impl DocumentStore {
                 if was_zero {
                     self.link_mirror
                         .write_status(link_mirror::STATUS_MAY_HAVE_FIELDSET, 1);
+                }
+            } else if element.local_name == html5ever::local_name!("form") {
+                let was_zero = self.form_count == 0;
+                self.form_count += 1;
+                if was_zero {
+                    self.link_mirror
+                        .write_status(link_mirror::STATUS_MAY_HAVE_FORM, 1);
                 }
             }
             if sheet_owners::is_sheet_owner(element) {
