@@ -16,6 +16,7 @@
 // frees removed subtrees with no marks, and the runtime clears a wrapper mark once a
 // detached tree's wrappers are collected (docs/design/memory.md).
 import type { NativeDocument } from "@native-dom/native-core";
+import { MIRRORED_HTML_NAMES } from "./element-names.js";
 import { hostQueueMicrotask } from "./window/host-timers.js";
 
 export const LINK_PARENT = 0;
@@ -88,6 +89,10 @@ const HELD_WORDS = (1 << CHUNK_SHIFT) >>> 5;
 const INDEX_MASK = 0xffffff;
 /** Words of a link chunk and of a held chunk, as `link_mirror.rs` sizes them. */
 const LINK_CHUNK_WORDS = (1 << CHUNK_SHIFT) << SLOTS_SHIFT;
+/** Where a chunk's name codes start: one word per node after its link slots. Code `n` names
+ * `MIRRORED_HTML_NAMES[n - 1]`; 0 means the runtime asks the store. */
+const NAME_CODES_OFFSET = LINK_CHUNK_WORDS;
+const MIRROR_CHUNK_WORDS = LINK_CHUNK_WORDS + (1 << CHUNK_SHIFT);
 const HELD_CHUNK_WORDS = HELD_WORDS * 3;
 
 const MAX_PIN_COUNT = 0xffff;
@@ -387,6 +392,23 @@ export class TreeLinks {
     }
     const value = chunk[((index & CHUNK_MASK) << SLOTS_SHIFT) + slot]!;
     return value === 0 ? null : value === UNKNOWN ? undefined : value;
+  }
+
+  /**
+   * The node name of `id` from the chunk's name code, or undefined when the code is 0 (not an
+   * HTML element the mirror names) or the chunk isn't mirrored.
+   */
+  htmlName(id: number): string | undefined {
+    if (id > MAX_MIRRORED_ID) {
+      return undefined;
+    }
+    const index = (id & INDEX_MASK) - 1;
+    const chunk = this.#chunks[index >>> CHUNK_SHIFT] ?? this.#load(index >>> CHUNK_SHIFT);
+    if (chunk === undefined) {
+      return undefined;
+    }
+    const code = chunk[NAME_CODES_OFFSET + (index & CHUNK_MASK)]!;
+    return code === 0 ? undefined : MIRRORED_HTML_NAMES[code - 1];
   }
 
   /** Direct child count of `id`, or undefined when native must answer. */
@@ -929,7 +951,7 @@ export class TreeLinks {
       this.#available = false;
       return undefined;
     }
-    checkChunkLength(array, LINK_CHUNK_WORDS, "link");
+    checkChunkLength(array, MIRROR_CHUNK_WORDS, "link");
     while (this.#chunks.length < chunk) {
       this.#chunks.push(undefined);
     }

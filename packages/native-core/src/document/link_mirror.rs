@@ -28,9 +28,13 @@ pub(crate) const LINK_CHUNK_NODES: usize = 256;
 pub(crate) const LINK_SLOTS: usize = 8;
 pub(crate) const LINK_UNKNOWN: u32 = u32::MAX;
 const CHUNK_LEN: usize = LINK_CHUNK_NODES * LINK_SLOTS;
+const MIRROR_CHUNK_LEN: usize = CHUNK_LEN + LINK_CHUNK_NODES;
 const HOST_SLOT: usize = 5;
 const CHILD_COUNT_SLOT: usize = 6;
 const FLAGS_SLOT: usize = 7;
+/// After the nodes' link slots, one word per node: the code of an HTML element's node name
+/// ([`html_name_code`]), 0 for any other node.
+const NAME_CODES_OFFSET: usize = CHUNK_LEN;
 
 // Node flag bits in FLAGS_SLOT:
 // bits 0..=3: nodeType (1..=11)
@@ -352,7 +356,7 @@ unsafe impl Sync for LinkChunk {}
 
 impl LinkChunk {
     fn new() -> Self {
-        Self::with_len(CHUNK_LEN)
+        Self::with_len(MIRROR_CHUNK_LEN)
     }
 
     pub(super) fn with_len(len: usize) -> Self {
@@ -483,6 +487,13 @@ impl LinkMirror {
         }
     }
 
+    /// Writes the node's name code beside its flags (see `NAME_CODES_OFFSET`).
+    pub(crate) fn write_name_code(&self, index: usize, code: u32) {
+        if let Some(chunk) = self.chunk_for(index) {
+            chunk.write(NAME_CODES_OFFSET + index % LINK_CHUNK_NODES, code);
+        }
+    }
+
     pub(crate) fn or_flags(&self, index: usize, bits: u32) {
         if bits != 0 {
             if let Some(chunk) = self.chunk_for(index) {
@@ -561,6 +572,7 @@ impl LinkMirror {
             for slot in 0..LINK_SLOTS {
                 chunk.write(base + slot, 0);
             }
+            chunk.write(NAME_CODES_OFFSET + index % LINK_CHUNK_NODES, 0);
         }
         self.clear_held_bits(index, &[0, HELD_WORDS]);
     }
@@ -978,6 +990,8 @@ impl DocumentStore {
                 self.link_mirror.write_child_count(index, slot.child_count);
                 let flags = self.compute_node_flags(id, &node.kind);
                 self.link_mirror.write_flags(index, flags);
+                self.link_mirror
+                    .write_name_code(index, self.html_name_code_of(&node.kind));
             }
         }
         if !self.shadow_hosts.is_empty() {
@@ -1222,14 +1236,168 @@ impl DocumentStore {
     }
 
     pub(crate) fn mirror_node_flags(&self, id: NodeId) -> Option<u32> {
-        let chunk = self.link_mirror.chunk_for(id.index())?;
+        self.link_mirror.chunk_for(id.index())?;
         if let Ok(node) = self.node(id) {
             let flags = self.compute_node_flags(id, &node.kind);
-            let base = (id.index() % LINK_CHUNK_NODES) * LINK_SLOTS;
-            chunk.write(base + FLAGS_SLOT, flags);
+            self.link_mirror.write_flags(id.index(), flags);
+            self.link_mirror
+                .write_name_code(id.index(), self.html_name_code_of(&node.kind));
             return Some(flags);
         }
         None
+    }
+
+    /// The name code the mirror carries for `kind`: an HTML element's, else 0.
+    pub(crate) fn html_name_code_of(&self, kind: &crate::node::NodeKind) -> u32 {
+        match kind {
+            crate::node::NodeKind::Element(element)
+                if element.namespace == crate::node::ElementNamespace::Html =>
+            {
+                html_name_code(&element.local_name)
+            }
+            _ => 0,
+        }
+    }
+}
+
+/// Codes of the HTML elements whose node name the mirror carries, so wrapping one needs no
+/// napi call: code `n` is `MIRRORED_HTML_NAMES[n - 1]` in `packages/runtime/src/element-names.ts`,
+/// which must list the same names in the same order. 0 means the runtime asks the store.
+pub(crate) fn html_name_code(local_name: &str) -> u32 {
+    match local_name {
+        "a" => 1,
+        "abbr" => 2,
+        "acronym" => 3,
+        "address" => 4,
+        "area" => 5,
+        "article" => 6,
+        "aside" => 7,
+        "audio" => 8,
+        "b" => 9,
+        "base" => 10,
+        "basefont" => 11,
+        "bdi" => 12,
+        "bdo" => 13,
+        "big" => 14,
+        "blockquote" => 15,
+        "body" => 16,
+        "br" => 17,
+        "button" => 18,
+        "canvas" => 19,
+        "caption" => 20,
+        "center" => 21,
+        "cite" => 22,
+        "code" => 23,
+        "col" => 24,
+        "colgroup" => 25,
+        "data" => 26,
+        "datalist" => 27,
+        "dd" => 28,
+        "del" => 29,
+        "details" => 30,
+        "dfn" => 31,
+        "dialog" => 32,
+        "dir" => 33,
+        "div" => 34,
+        "dl" => 35,
+        "dt" => 36,
+        "em" => 37,
+        "embed" => 38,
+        "fieldset" => 39,
+        "figcaption" => 40,
+        "figure" => 41,
+        "font" => 42,
+        "footer" => 43,
+        "form" => 44,
+        "frame" => 45,
+        "frameset" => 46,
+        "h1" => 47,
+        "h2" => 48,
+        "h3" => 49,
+        "h4" => 50,
+        "h5" => 51,
+        "h6" => 52,
+        "head" => 53,
+        "header" => 54,
+        "hgroup" => 55,
+        "hr" => 56,
+        "html" => 57,
+        "i" => 58,
+        "iframe" => 59,
+        "img" => 60,
+        "input" => 61,
+        "ins" => 62,
+        "kbd" => 63,
+        "label" => 64,
+        "legend" => 65,
+        "li" => 66,
+        "link" => 67,
+        "listing" => 68,
+        "main" => 69,
+        "map" => 70,
+        "mark" => 71,
+        "marquee" => 72,
+        "menu" => 73,
+        "meta" => 74,
+        "meter" => 75,
+        "nav" => 76,
+        "nobr" => 77,
+        "noembed" => 78,
+        "noframes" => 79,
+        "noscript" => 80,
+        "object" => 81,
+        "ol" => 82,
+        "optgroup" => 83,
+        "option" => 84,
+        "output" => 85,
+        "p" => 86,
+        "param" => 87,
+        "picture" => 88,
+        "plaintext" => 89,
+        "pre" => 90,
+        "progress" => 91,
+        "q" => 92,
+        "rb" => 93,
+        "rp" => 94,
+        "rt" => 95,
+        "rtc" => 96,
+        "ruby" => 97,
+        "s" => 98,
+        "samp" => 99,
+        "script" => 100,
+        "search" => 101,
+        "section" => 102,
+        "select" => 103,
+        "slot" => 104,
+        "small" => 105,
+        "source" => 106,
+        "span" => 107,
+        "strike" => 108,
+        "strong" => 109,
+        "style" => 110,
+        "sub" => 111,
+        "summary" => 112,
+        "sup" => 113,
+        "table" => 114,
+        "tbody" => 115,
+        "td" => 116,
+        "template" => 117,
+        "textarea" => 118,
+        "tfoot" => 119,
+        "th" => 120,
+        "thead" => 121,
+        "time" => 122,
+        "title" => 123,
+        "tr" => 124,
+        "track" => 125,
+        "tt" => 126,
+        "u" => 127,
+        "ul" => 128,
+        "var" => 129,
+        "video" => 130,
+        "wbr" => 131,
+        "xmp" => 132,
+        _ => 0,
     }
 }
 

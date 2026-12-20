@@ -1715,6 +1715,8 @@ impl DocumentStore {
         if let Some(node) = self.nodes[id.index()].node.as_ref() {
             let flags = self.compute_node_flags(id, &node.kind);
             self.link_mirror.write_flags(id.index(), flags);
+            self.link_mirror
+                .write_name_code(id.index(), self.html_name_code_of(&node.kind));
             self.link_mirror.write_child_count(id.index(), 0);
         }
         if sheet_owner_added {

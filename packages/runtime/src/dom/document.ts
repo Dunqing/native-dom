@@ -9,6 +9,7 @@ import type {
 } from "@native-dom/native-core";
 import {
   FLAG_NAMESPACE_MASK,
+  FLAG_NODE_TYPE_MASK,
   LINK_FIRST_CHILD,
   LINK_NEXT_SIBLING,
   LINK_PREVIOUS_SIBLING,
@@ -4666,8 +4667,33 @@ export class Document extends Node {
                 ? new DocumentFragment(this, id, nodeName)
                 : this.#createElementWrapper(id, nodeName, this._namespaceFor(id));
     } else {
-      nodeName = this._native.readNodeMetadata(id, wrapMetadata);
-      const nodeType = wrapMetadata[0];
+      // The mirror answers without a napi call for text, comments, fragments and the HTML
+      // elements whose name code it carries; anything else asks the store.
+      const flags = this._links.flags(id);
+      const mirroredType = flags === undefined ? 0 : flags & FLAG_NODE_TYPE_MASK;
+      const mirroredName =
+        mirroredType === Node.ELEMENT_NODE
+          ? (flags! & FLAG_NAMESPACE_MASK) === 0
+            ? this._links.htmlName(id)
+            : undefined
+          : mirroredType === Node.TEXT_NODE
+            ? "#text"
+            : mirroredType === Node.COMMENT_NODE
+              ? "#comment"
+              : mirroredType === Node.DOCUMENT_FRAGMENT_NODE
+                ? "#document-fragment"
+                : undefined;
+      let nodeType: number;
+      let namespaceCode: number;
+      if (mirroredName !== undefined) {
+        nodeName = mirroredName;
+        nodeType = mirroredType;
+        namespaceCode = 0;
+      } else {
+        nodeName = this._native.readNodeMetadata(id, wrapMetadata);
+        nodeType = wrapMetadata[0]!;
+        namespaceCode = wrapMetadata[1]!;
+      }
       wrapper =
         nodeType === Node.TEXT_NODE
           ? new Text(this, id, nodeName)
@@ -4685,7 +4711,7 @@ export class Document extends Node {
                         id,
                         nodeName,
                         // Same as `_namespaceFor(id)`, reusing the namespace code read above.
-                        this.#recordedOrStoreNamespace(id, wrapMetadata[1])
+                        this.#recordedOrStoreNamespace(id, namespaceCode)
                       );
     }
     this.#rememberFound(id, wrapper);
