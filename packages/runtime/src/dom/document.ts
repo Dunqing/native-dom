@@ -485,6 +485,15 @@ export class Document extends Node {
   #bodyId: NodeId;
   #treeRootsVersion = -1;
   #mutationVersion = 0;
+  /**
+   * Counts the `normalize()` calls that merged text in the store, which rewrites character
+   * data behind the wrappers' cached values (CharacterData._nodeValue).
+   */
+  #characterDataRewrites = 0;
+
+  get _characterDataRewrites(): number {
+    return this.#characterDataRewrites;
+  }
   #focusFixupQueued = false;
   // The base URL baseURI last computed, for this mutation version and document URL.
   #baseUrl = "";
@@ -3996,6 +4005,10 @@ export class Document extends Node {
    * `treeChanged` is false for attribute changes, which keep caches of tree
    * structure and text such as childNodes, contains, and textContent.
    */
+  _noteCharacterDataRewritten(): void {
+    this.#characterDataRewrites++;
+  }
+
   _bumpMutationVersion(styleRelevant = true, treeChanged = true): void {
     if (runtimeStats.enabled) {
       recordOperation("mutationBumps");
