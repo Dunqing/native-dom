@@ -245,8 +245,16 @@ export class Node extends EventTarget {
   }
 
   get nodeValue(): string | null {
+    return this._nodeValue();
+  }
+
+  /** `nodeValue`'s read; CharacterData keeps the last value it read or wrote. */
+  _nodeValue(): string | null {
     return this[NODE_DOCUMENT]._native.nodeValue(this[NODE_ID]);
   }
+
+  /** A write of character data with this full new value reached the store. */
+  _noteNodeValueWritten(_value: string): void {}
 
   set nodeValue(value: string | null) {
     if (runtimeStats.enabled) {
@@ -277,6 +285,7 @@ export class Node extends EventTarget {
   #replaceData(nextValue: string, offset: number, count: number, added: number): void {
     if (!hasMutationObservers(this[NODE_DOCUMENT])) {
       this[NODE_DOCUMENT]._native.replaceNodeData(this[NODE_ID], nextValue, offset, count, added);
+      this._noteNodeValueWritten(nextValue);
       if (isCharacterDataNodeType(this.nodeType)) {
         this[NODE_DOCUMENT]._bumpMutationVersion();
       }
@@ -285,6 +294,7 @@ export class Node extends EventTarget {
 
     const oldValue = this.nodeValue;
     this[NODE_DOCUMENT]._native.replaceNodeData(this[NODE_ID], nextValue, offset, count, added);
+    this._noteNodeValueWritten(nextValue);
     if (isCharacterDataNodeType(this.nodeType)) {
       this[NODE_DOCUMENT]._bumpMutationVersion();
       notifyMutation({
@@ -347,6 +357,7 @@ export class Node extends EventTarget {
       const observed = hasMutationObservers(this[NODE_DOCUMENT]);
       const oldValue = observed ? this.nodeValue : null;
       this[NODE_DOCUMENT]._native.setNodeValue(this[NODE_ID], nextValue);
+      this._noteNodeValueWritten(nextValue);
       this[NODE_DOCUMENT]._bumpMutationVersion();
       if (observed) {
         notifyMutation({
@@ -1706,6 +1717,8 @@ export class Node extends EventTarget {
     // steps of any clean textarea in the subtree (a merge resets the selection's direction).
     if (!hasMutationObservers(this[NODE_DOCUMENT]) && !this[NODE_DOCUMENT]._textareaSelectionSet) {
       if (this[NODE_DOCUMENT]._native.normalizeSubtree(this[NODE_ID])) {
+        // The merge rewrites text data in the store, behind any cached values.
+        this[NODE_DOCUMENT]._noteCharacterDataRewritten();
         this[NODE_DOCUMENT]._bumpMutationVersion();
       }
       return;
@@ -1736,6 +1749,7 @@ export class Node extends EventTarget {
         if (data !== "") {
           replaceCharacterData(child, mergedLength, 0, data);
         }
+        // Moves the text in the store; the wrapper's value was set just above.
         this[NODE_DOCUMENT]._native.mergeTextRanges(
           child._nativeId,
           sibling._nativeId,

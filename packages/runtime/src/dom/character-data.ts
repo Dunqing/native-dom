@@ -30,11 +30,30 @@ import { Document } from "../index.js";
 import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 export class CharacterData extends Node {
+  // The last value read or written, and the document's rewrite count then: `normalize()`
+  // merges text in the store, which moves the count and makes every cached value stale.
+  #value: string | null = null;
+  #valueRewrites = -1;
+
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
     if (arguments.length === 0) {
       throw new TypeError("Illegal constructor");
     }
     super(document, id, nodeName);
+  }
+
+  override _nodeValue(): string | null {
+    const document = this[NODE_DOCUMENT];
+    if (this.#valueRewrites !== document._characterDataRewrites) {
+      this.#value = document._native.nodeValue(this[NODE_ID]);
+      this.#valueRewrites = document._characterDataRewrites;
+    }
+    return this.#value;
+  }
+
+  override _noteNodeValueWritten(value: string): void {
+    this.#value = value;
+    this.#valueRewrites = this[NODE_DOCUMENT]._characterDataRewrites;
   }
 
   get data(): string {
