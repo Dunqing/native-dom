@@ -139,6 +139,29 @@ it("keeps an unread plain attribute when a namespaced replacement drops its pref
   expect(element.getAttributeNS("urn:other", "key")).toBe("new");
 });
 
+it("keeps named lookups bounded for large maps", () => {
+  const { document } = new Window();
+  const element = document.createElement("div");
+  for (let index = 0; index < 16; index++) {
+    element.setAttribute(`data-${index}`, String(index));
+  }
+  expect(element.attributes.getNamedItem("data-15")?.value).toBe("15");
+});
+
+it("lowercases NamedNodeMap lookups by the owner's current document", () => {
+  const { document } = new Window();
+  const element = document.createElement("div");
+  element.setAttribute("data-kind", "dialog");
+  const attributes = element.attributes;
+  expect(attributes.getNamedItem("DATA-KIND")?.value).toBe("dialog");
+
+  const xml = document.implementation.createDocument(null, "root", null);
+  xml.adoptNode(element);
+  expect(attributes.getNamedItem("DATA-KIND")).toBeNull();
+  expect(attributes.getNamedItem("data-kind")?.value).toBe("dialog");
+  expect(element.getAttribute("DATA-KIND")).toBeNull();
+});
+
 it("keeps one live NamedNodeMap and children collection per node", () => {
   const window = new Window();
   const document = window.document;

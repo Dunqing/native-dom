@@ -8,6 +8,7 @@ import type {
   NativeDocument as NativeDocumentBinding
 } from "@native-dom/native-core";
 import {
+  FLAG_NAMESPACE_MASK,
   LINK_FIRST_CHILD,
   LINK_NEXT_SIBLING,
   LINK_PREVIOUS_SIBLING,
@@ -4160,6 +4161,15 @@ export class Document extends Node {
     const namespace = this.#namespaces.get(id);
     if (namespace !== undefined) {
       return namespace;
+    }
+    // The mirrored flags hold an HTML, SVG or MathML element's namespace code, which a
+    // wrapper's recorded namespace always matches; another namespace is recorded.
+    const flags = this._links.flags(id);
+    if (flags !== undefined) {
+      const known = NATIVE_NAMESPACE_URIS[(flags & FLAG_NAMESPACE_MASK) >>> 4];
+      if (known !== undefined) {
+        return known;
+      }
     }
     const recorded = this.#wrapperNamespace(id);
     if (recorded !== undefined) {
