@@ -43,6 +43,8 @@ export class ModuleCounter {
   /** Counts by package, by the context id of a watched realm. */
   private readonly realms = new Map<number, Map<string, number>>();
   private probed: number | undefined;
+  /** Resolves after V8 has enabled scriptParsed notifications. */
+  readonly ready: Promise<void>;
 
   constructor() {
     const { Session } = process.getBuiltinModule(
@@ -62,15 +64,22 @@ export class ModuleCounter {
       const name = packageOf(url);
       if (name) realm.set(name, (realm.get(name) ?? 0) + 1);
     });
-    session.post("Debugger.enable");
-    // Nothing can resume a session on its own thread, so a `debugger` statement would stop
-    // the worker for good.
-    session.post("Debugger.setSkipAllPauses", { skip: true });
+    this.ready = new Promise((resolve) => {
+      session.post("Debugger.enable", (error) => {
+        if (!error) {
+          // Nothing can resume a session on its own thread, so a `debugger` statement would stop
+          // the worker for good.
+          session.post("Debugger.setSkipAllPauses", { skip: true }, () => resolve());
+        } else {
+          resolve();
+        }
+      });
+    });
   }
 
-  /** Starts counting `context`'s scripts. V8 reports a script synchronously when a context
-   * first runs it, so the probe's report names the context's id before this returns. */
-  watch(context: object): number | undefined {
+  /** Starts counting `context`'s scripts after inspector notifications are enabled. */
+  async watch(context: object): Promise<number | undefined> {
+    await this.ready;
     this.probed = undefined;
     const vm = process.getBuiltinModule("node:vm") as typeof import("node:vm");
     vm.runInContext("", context as import("node:vm").Context, { filename: probeName });

@@ -384,7 +384,9 @@ export function createFetchFunction(
   // A replaced fetch (a mock) gets the caller's init, FormData body included (withHostBody).
   if (hostFetch !== nodeFetch) {
     return (input, init) =>
-      inRealm(hostFetch.call(globalThis, resolveRequestInput(input, location.href), init));
+      inRealm(
+        hostFetch.call(globalThis, resolveRequestInput(input, location.href), withHostBody(init))
+      );
   }
   // With Node's Timeout objects, undici gets timers it can unref(), so requests keep its
   // connect, headers and body timeouts and kept-alive sockets.

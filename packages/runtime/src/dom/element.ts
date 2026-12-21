@@ -2230,7 +2230,11 @@ export class Element extends Node {
       if (bloomMask === 0) {
         // A role query asks each element about a hundred type selectors and matches one.
         const type = prefilter.type;
-        if (type != null && !this.#hasTypeIgnoringAsciiCase(type)) {
+        if (
+          type != null &&
+          this[NODE_DOCUMENT].contentType === "text/html" &&
+          !this.#hasTypeIgnoringAsciiCase(type)
+        ) {
           return false;
         }
       } else if (this[PENDING_INIT] === null) {
@@ -3036,7 +3040,7 @@ function fastAttrSelectorBloomMask(selector: string): number {
 }
 
 /**
- * The type name every element matching `selector` must have, ASCII-lowercased, or `null`.
+ * The ASCII-lowercase type name every element matching `selector` must have, or `null`.
  * Takes one compound that starts with a plain type name (`li`, `input[type="text"]`,
  * `select:not([multiple])`). A list, a combinator, a namespace prefix, an escape, a comment
  * or a non-ASCII name gives `null`. It doesn't validate: call it for compiled selectors only.

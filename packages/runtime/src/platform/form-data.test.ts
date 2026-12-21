@@ -71,6 +71,36 @@ it("sends a FormData body from fetch and XMLHttpRequest as multipart", async () 
   }
 });
 
+it("sends FormData through a replaced host fetch as multipart", async () => {
+  const server = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => (body += chunk));
+    request.on("end", () => {
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ type: request.headers["content-type"], body }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const originalFetch = globalThis.fetch;
+  try {
+    const hostFetch = (input: RequestInfo | URL, init?: RequestInit) => originalFetch(input, init);
+    globalThis.fetch = hostFetch;
+    const { port } = server.address() as AddressInfo;
+    const window = new Window({ url: `http://127.0.0.1:${port}/` });
+    const response = await window.fetch("/upload", {
+      method: "POST",
+      body: formWithFile(window)
+    });
+    const sent = (await response.json()) as { type: string; body: string };
+    expect(sent.type).toMatch(multipart);
+    expect(sent.body).toContain('name="name"\r\n\r\nvalue');
+  } finally {
+    globalThis.fetch = originalFetch;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 it("inspects a FormData's entries", () => {
   const window = new Window();
   const formData = new window.FormData();

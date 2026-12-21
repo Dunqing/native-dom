@@ -162,16 +162,13 @@ function parsedXmlFor(window: Window, markup: string, contentType: string): Docu
   }
   const key = contentType + "\n" + markup;
   const known = documents.get(key);
-  if (known !== null) {
-    if (known === undefined) {
-      if (documents.size >= PARSED_XML_LIMIT) {
-        documents.clear();
-      }
-      documents.set(key, null);
-      return null;
-    }
+  if (known !== undefined) {
     return known || null;
   }
+  if (documents.size >= PARSED_XML_LIMIT) {
+    documents.clear();
+  }
+  documents.set(key, null);
   const parsed = new Document(window, "", false, false);
   const kept = parsed._replaceWithXml(markup, contentType) ? parsed : false;
   documents.set(key, kept);

@@ -665,7 +665,7 @@ export const environment: Environment = {
     const context = nodeVm.getVmContext();
     // NATIVE_DOM_VITEST_MODULES=1 only (realm-modules.ts): before anything runs in the realm.
     const modules = moduleCounter();
-    const modulesRealm = modules?.watch(context);
+    const modulesRealm = modules ? await modules.watch(context) : undefined;
     installRealmNamespaces(
       process.getBuiltinModule("node:vm") as typeof import("node:vm"),
       context
@@ -1542,7 +1542,7 @@ function preloadUndici(): void {
   }
   preloadingUndici = true;
   try {
-    void (hostProcess.getBuiltinModule("node:http") as { WebSocket?: unknown }).WebSocket;
+    (hostProcess.getBuiltinModule("node:http") as { WebSocket?: unknown }).WebSocket;
   } catch {
     // A Node without the lazy export: keep checking the caller.
   } finally {
