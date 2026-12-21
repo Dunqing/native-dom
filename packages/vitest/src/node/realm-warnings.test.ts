@@ -84,7 +84,8 @@ async function warningCodes(
   pool: "realm" | "realm-quiet" | "vmForks",
   plugin: boolean,
   holds?: number,
-  mb?: number
+  mb?: number,
+  reportLeaks = false
 ): Promise<string[]> {
   const root = mkdtempSync(join(fixtures, "realm-warnings-"));
   const exitCode = process.exitCode;
@@ -92,6 +93,7 @@ async function warningCodes(
   const onWarning = (warning: Error) => warnings.push(warning);
   process.on("warning", onWarning);
   try {
+    if (reportLeaks) vi.stubEnv(leaksEnv, "1");
     writeFixture(root, pool !== "vmForks", holds, mb);
     // A vmForks worker warns on its own stderr, which Vitest pipes to this stream.
     const stderr = new PassThrough();
@@ -128,6 +130,7 @@ async function warningCodes(
     for (const [, code] of output.matchAll(/\[(NATIVE_DOM_REALM_[A-Z]+)\]/g)) codes.add(code);
     return allCodes.filter((code) => codes.has(code));
   } finally {
+    vi.unstubAllEnvs();
     process.off("warning", onWarning);
     process.exitCode = exitCode;
     rmSync(root, { recursive: true, force: true });
@@ -135,8 +138,14 @@ async function warningCodes(
 }
 
 describe("suppressRealmWarnings", () => {
-  for (const { name, pool, plugin, expected } of [
-    { name: "realmPool() warns by default", pool: "realm", plugin: false, expected: allCodes },
+  for (const { name, pool, plugin, expected, reportLeaks } of [
+    {
+      name: "realmPool() warns by default",
+      pool: "realm",
+      plugin: false,
+      expected: allCodes,
+      reportLeaks: true
+    },
     {
       name: "realmPool({ suppressRealmWarnings: true }) warns for none",
       pool: "realm-quiet",
@@ -163,7 +172,7 @@ describe("suppressRealmWarnings", () => {
     }
   ] as const) {
     it(name, { timeout: 60_000 }, async () => {
-      expect(await warningCodes(pool, plugin)).toEqual(expected);
+      expect(await warningCodes(pool, plugin, undefined, undefined, reportLeaks)).toEqual(expected);
     });
   }
 });
