@@ -68,11 +68,16 @@ interface Host {
   write(line: string): void;
 }
 
+export interface RealmHostHandlesReleased {
+  channels: number;
+  listeners: number;
+}
+
 export function watchRealmRetention(
   global: typeof globalThis,
   target: { file: string; root: string },
   host: Host = { process, fs, write: (line) => writeSync(2, line) }
-): (() => void) | undefined {
+): ((released?: RealmHostHandlesReleased) => void) | undefined {
   try {
     return observe(new WeakSet([global.Function.prototype]), target, host);
   } catch {
@@ -84,7 +89,7 @@ function observe(
   prototypes: WeakSet<object>,
   { file, root }: { file: string; root: string },
   host: Host
-) {
+): (released?: RealmHostHandlesReleased) => void {
   function belongs(value: unknown): value is object {
     if (typeof value !== "function") return false;
     let current: object | null = value;
@@ -145,7 +150,7 @@ function observe(
   } else {
     truncated = true;
   }
-  return () => {
+  return (hostHandlesReleased) => {
     try {
       removeListener.call(host.process, "newListener", onListener);
       const groups = new Map<string, Registration & { events: Record<string, number> }>();
@@ -167,11 +172,15 @@ function observe(
         }
       }
       const shared = properties();
-      if (groups.size || shared.length || truncated) {
+      const hasReleasedHandles =
+        hostHandlesReleased &&
+        (hostHandlesReleased.channels > 0 || hostHandlesReleased.listeners > 0);
+      if (groups.size || shared.length || truncated || hasReleasedHandles) {
         const report = {
           file: relative(root, file),
           listeners: [...groups.values()],
           properties: shared,
+          hostHandlesReleased: hasReleasedHandles ? hostHandlesReleased : undefined,
           truncated: truncated || undefined
         };
         host.write(`[native-dom:realm-retention] ${JSON.stringify(report)}\n`);

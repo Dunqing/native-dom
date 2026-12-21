@@ -18,7 +18,7 @@ it("releases only the disposed runtime's selectors, including after eviction", a
   };
   try {
     const options = { "@native-dom/vitest/realmPool": true };
-    const first = await environment.setupVM(options);
+    const first = await setupVM(options);
     const context = first.getVmContext();
     runInContext(
       `for (let index = 0; index < 1030; index++) document.querySelector('.item' + index)`,
@@ -26,7 +26,7 @@ it("releases only the disposed runtime's selectors, including after eviction", a
     );
     const owned = handles.splice(0);
     expect(owned.length).toBeGreaterThan(1024);
-    const second = await environment.setupVM(options);
+    const second = await setupVM(options);
     const other = second.getVmContext();
     const query = `document.body.matches('body:not(.item1029)')`;
     expect(runInContext(query, other)).toBe(true);
@@ -43,6 +43,16 @@ it("releases only the disposed runtime's selectors, including after eviction", a
   }
 });
 
+const retention =
+  process.env.NATIVE_DOM_VITEST_RETENTION === "1"
+    ? { file: import.meta.filename, root: import.meta.dirname }
+    : undefined;
+const setupVM = (options = {}) =>
+  environment.setupVM({
+    ...options,
+    ...(retention ? { "@native-dom/vitest/retention": retention } : {})
+  });
+
 const tick = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Promises of the host's a realm's listener returns, which outlive the realm.
 const hostPromises = [];
@@ -55,7 +65,7 @@ let rejectHost;
 // reported and a weak reference to the realm's global. A function of its own, so no variable
 // of the caller's keeps the realm.
 async function disposedRealm(toHost) {
-  const vm = await environment.setupVM({});
+  const vm = await setupVM({});
   const context = vm.getVmContext();
   const hostPromise = new Promise((_, reject) => {
     rejectHost = reject;
@@ -119,7 +129,7 @@ it("reports returned promises at their window and collects the disposed realms",
 // a realm listener (undici's FinalizationRegistry then holds the signal until the request is
 // collected, which the listener prevents). Returns a weak reference to its global.
 async function realmWithHostHandles() {
-  const vm = await environment.setupVM({});
+  const vm = await setupVM({});
   const context = vm.getVmContext();
   runInContext(
     `const channel = new BroadcastChannel("native-dom-collect");
@@ -141,7 +151,7 @@ it("collects a realm that opened a BroadcastChannel and listened to a Request's 
 });
 
 async function realmWithTimeout(other) {
-  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const vm = await setupVM({ "@native-dom/vitest/realmPool": true });
   const context = vm.getVmContext();
   const opaque = runInContext("AbortSignal.timeout(60000)", context);
   const { proxy, revoke } = Proxy.revocable(() => {}, {});
@@ -196,7 +206,7 @@ it("collects a realm before its timeout expires without cancelling other listene
 });
 
 async function compositeTimeout() {
-  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const vm = await setupVM({ "@native-dom/vitest/realmPool": true });
   const source = runInContext(
     `const signal = AbortSignal.timeout(250);
      document.addEventListener("click", () => document, { signal });
@@ -220,7 +230,7 @@ it("keeps a host composite alive when its only timeout source is in a finished r
 });
 
 async function realmWithPorts(events, transfer, observe) {
-  const vm = await environment.setupVM({ "@native-dom/vitest/realmPool": true });
+  const vm = await setupVM({ "@native-dom/vitest/realmPool": true });
   const context = vm.getVmContext();
   context.events = events;
   context.transfer = transfer;
@@ -265,7 +275,7 @@ it.each([false, true])(
 // A realm that leaves a listener in a host array, which keeps it alive.
 const held = [];
 async function finishedRealm(leak) {
-  const vm = await environment.setupVM({});
+  const vm = await setupVM({});
   const context = vm.getVmContext();
   context.held = held;
   runInContext(`if (${leak}) held.push(() => document); delete globalThis.held;`, context);

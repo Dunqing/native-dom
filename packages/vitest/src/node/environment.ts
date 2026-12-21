@@ -31,7 +31,7 @@ import {
   RealmLeftovers,
   reportRoot
 } from "./realm-leftovers.js";
-import { watchRealmRetention } from "./realm-retention.js";
+import { watchRealmRetention, type RealmHostHandlesReleased } from "./realm-retention.js";
 import { moduleCounter, modulesLine } from "./realm-modules.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
@@ -730,7 +730,7 @@ export const environment: Environment = {
     const detector = (realmLeftovers ??= new RealmLeftovers());
     detector.start(global);
     const handles = trackRealmHostHandles(global, runtime);
-    const retention = managed && options?.["@native-dom/vitest/retention"];
+    const retention = options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
     return {
       getVmContext: () => {
@@ -751,10 +751,11 @@ export const environment: Environment = {
         try {
           await env.teardown(global);
         } finally {
+          let released: RealmHostHandlesReleased | undefined;
           try {
             try {
               try {
-                handles.release();
+                released = handles.release();
               } finally {
                 disposeRealm(context);
               }
@@ -770,7 +771,7 @@ export const environment: Environment = {
             } catch {}
             // Before the listeners and shared members go, so the diagnostic finds what the
             // file left.
-            report?.();
+            report?.(released);
             // Listeners owned by this realm come first: if left, they would run for later
             // files and keep the finished realm reachable.
             try {
