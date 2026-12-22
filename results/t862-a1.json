@@ -1,0 +1,29 @@
+{
+ "task": "t862",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 74a7477 and 08f5b5d (wip/perf-2-t862, on main be9a13d) on main after v0.0.14 is tagged; no rebase conflicts expected (only window-options.ts, document-io.ts and a new test file)",
+ "sha": "08f5b5d1158b4d27c945059f38270606db0969fe",
+ "commits": [
+  "74a7477 fix(runtime): pass a fetch init through unless its FormData needs encoding",
+  "08f5b5d perf(runtime): parse a one-off DOMParser XML markup only once"
+ ],
+ "wip_branch": "wip/perf-2-t862",
+ "gate": "pass on the final tree (Node 22.24.0): pnpm -w check (0 errors, 50 warnings as on main), pnpm -w typecheck, @native-dom/runtime tests 96 files 1396/1396, pnpm -w compat:happy-dom:upstream exit 0 (no unexpected failures). No Rust change, so no cargo fmt. /code-review medium on origin/main...HEAD: 1 must-fix (copy changed getter receivers of class-instance inits), fixed; review of the fix diff: 2 findings, one fixed (descriptor-based copies now see the Blob), one kept as a known gap (below).",
+ "summary": [
+  "(1) reproduced on be9a13d: a mock fetch installed before the Window got a Proxy, not the caller's init (toBe(init) failed for plain, string and URLSearchParams bodies), and a frozen init with a FormData made before the link threw 'get on proxy: property body is a read-only and non-configurable data property' from window.fetch (also the Request path). Since withHostBody came after v0.0.13 (48f0940), the frozen TypeError also hit Node's own fetch.",
+  "Fix: withHostBody returns the init unchanged unless an own data body is a pre-link FormData; then a Proxy (get + getOwnPropertyDescriptor, original receiver) returns the multipart Blob, or a copy when the body is read-only and non-configurable. Getter or inherited bodies keep the lazy Proxy. The Request constructor's proxy now only observes signal over withHostBody(init). Mocks still get a Blob for pre-link FormData: a mock and a wrapper look the same and the wrapper must send multipart (comment at createFetchFunction). Tests: new packages/runtime/src/platform/host-fetch.test.ts (fresh module, FormData made before the link); 9b60e45's wrapper multipart test still passes.",
+  "(2) no recorded reason for 9b60e45's parse-on-first-sight: no commit body, no board note, and the runtime suite passes with the old logic with and without the same commit's element.ts change. Restored f037c61's 'null the first time' (comment fixed, with figures). Output unchanged (xml-parser's repeated-parse test now compares a direct first parse against copies again).",
+  "Measured (release binding of be9a13d, Node 22.24.0, built runtime dist, 5 interleaved process rounds, 2000 parses each, 21-element SVG, median us/parse) base 9b60e45 logic -> head: one-off 273 -> 212; repeated same markup 46.0 -> 44.3 (noise); markup parsed exactly twice 169 -> 210 (the trade: the second sight pays parse + import). Memory: a one-off markup keeps a null marker instead of a Document copy (up to 128 per window)."
+ ],
+ "known_gaps": [
+  "A frozen init that is a class instance whose getters read private state, with a pre-link FormData body, still throws: the copy runs getters with the copy as receiver. Main threw for every frozen init with such a body. A shadow-target Proxy could fix it; not done (contrived case).",
+  "Markup a window parses exactly twice is about 24% slower per parse than on be9a13d (above). Real suites not measured for this (Trilium ckeditor is the suite that motivated f037c61; t847's figures were taken with the restored logic)."
+ ],
+ "gotchas": [
+  "packages/runtime/build/script-bundle.mjs fails the build ('import.meta or import() left') on comment text matching /\\bimport\\s*\\(/, e.g. 'a native import (about ...'. Reword comments.",
+  "The window FormData's link to Node's is module-global: once any fetch or Request read happened in a test file, later window FormData objects are linked and pass through unconverted. Tests of the pre-link path need a fresh test file and must make the FormData before the first fetch (form-data.test.ts's 9b60e45 test runs after the link, so it doesn't exercise the multipart conversion).",
+  "pnpm -w check replaces the release binding with a debug one; build the release binding and the runtime dist before timing."
+ ],
+ "upstream_findings": []
+}
