@@ -53,9 +53,9 @@ mod mimalloc_options {
     /// 32 MiB and served everything a small test process allocates, so setting the option
     /// later (from a `#[napi_derive::module_init]` constructor, which runs in link order
     /// after napi's registration constructors have allocated) changed nothing. Priority 101
-    /// runs it before every constructor without a priority, mimalloc's own included (the
-    /// `cc` build uses GCC, which gives mimalloc's constructor none), and after Rust's
-    /// argument setup at 99.
+    /// runs it before every constructor without a priority and after Rust's argument setup
+    /// at 99. mimalloc's own constructor has no priority when its CMake build uses GCC, and
+    /// 101 under Clang; either order works, since neither maps a segment.
     #[used]
     #[link_section = ".init_array.00101"]
     static DISABLE_HUGE_PAGES: extern "C" fn() = disable_huge_pages;
@@ -64,19 +64,14 @@ mod mimalloc_options {
         if std::env::var_os("MIMALLOC_ALLOW_THP").is_some() {
             return;
         }
-        unsafe extern "C" {
-            fn mi_process_init();
-            fn mi_option_set(option: std::ffi::c_int, value: std::ffi::c_long);
-        }
-        // `mi_option_allow_thp` in mimalloc 2.x's `mi_option_t` (libmimalloc-sys2's
-        // `extended.rs`). mimalloc 3 numbers it differently.
-        const MI_OPTION_ALLOW_THP: std::ffi::c_int = 37;
+        use mimalloc_safe::ffi::{mi_option_allow_thp, mi_option_set, mi_process_init};
         // SAFETY: both take no pointers. `mi_process_init` is idempotent, and it is what
         // mimalloc runs itself when a constructor allocates before its own: it reads the
-        // option for the `prctl` while it is still on.
+        // option for the `prctl` while it is still on. The option's number differs between
+        // mimalloc 2 and 3, so it comes from the bindings rather than a literal.
         unsafe {
             mi_process_init();
-            mi_option_set(MI_OPTION_ALLOW_THP, 0);
+            mi_option_set(mi_option_allow_thp, 0);
         }
     }
 }
