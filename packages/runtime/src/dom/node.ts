@@ -38,6 +38,12 @@ import {
   markCustomElementCandidateSubtree
 } from "../custom-element-candidates.js";
 import { adoptNodeIntoDocument } from "../document-node-helpers.js";
+import {
+  closeInsertedDetails,
+  DETAILS,
+  DETAILS_OPEN_NAMED,
+  detailsCreated
+} from "./details-groups.js";
 import { DOMException } from "../errors.js";
 import { ACTIVATION_LOCAL_NAMES, addFormNamedProperties } from "../forms.js";
 import {
@@ -634,6 +640,7 @@ export class Node extends EventTarget {
         ]);
         const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
         const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
+        const detailsCandidates = this.#detailsInsertionCandidates(child);
         // False when nothing moved, else true or the radios the insertion unchecks.
         let moved: boolean | NodeId[] = false;
         try {
@@ -655,6 +662,9 @@ export class Node extends EventTarget {
           }
           if (moved !== true) {
             this[NODE_DOCUMENT]._uncheckRadios(moved);
+          }
+          if (detailsCandidates !== null) {
+            closeInsertedDetails(this[NODE_DOCUMENT], detailsCandidates);
           }
           if (childMayHaveCustomElementCandidates) {
             markCustomElementCandidateSubtree(this);
@@ -1025,6 +1035,7 @@ export class Node extends EventTarget {
         ]);
         const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
         const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
+        const detailsCandidates = this.#detailsInsertionCandidates(child);
         // False when nothing moved, else true or the radios the insertion unchecks.
         const moved = this[NODE_DOCUMENT]._native.insertDocumentFragment(
           this[NODE_ID],
@@ -1042,6 +1053,9 @@ export class Node extends EventTarget {
           }
           if (moved !== true) {
             this[NODE_DOCUMENT]._uncheckRadios(moved);
+          }
+          if (detailsCandidates !== null) {
+            closeInsertedDetails(this[NODE_DOCUMENT], detailsCandidates);
           }
           this.#runInsertionSteps(null, steps);
         }
@@ -1511,6 +1525,11 @@ export class Node extends EventTarget {
       copyCloneState(this, clone, deep, pairs, cloneNode ? null : fallback);
     } finally {
       document._customElementConstructionSuppressed--;
+    }
+    if ((source._detailsFlags & DETAILS) !== 0) {
+      // A copy of template contents may hold open named details the query doesn't reach.
+      document._detailsFlags |= source._detailsFlags;
+      detailsCreated(document, [cloneId], false);
     }
     if (deep && customElementSubtreeMayHaveCandidates(this)) {
       markCustomElementCandidateSubtree(clone);
@@ -2180,6 +2199,9 @@ export class Node extends EventTarget {
     } else if (uncheckedRadios !== null) {
       this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
     }
+    if ((this[NODE_DOCUMENT]._detailsFlags & DETAILS_OPEN_NAMED) !== 0) {
+      closeInsertedDetails(this[NODE_DOCUMENT], [child]);
+    }
     return steps;
   }
 
@@ -2203,7 +2225,20 @@ export class Node extends EventTarget {
     if (moved !== true) {
       this[NODE_DOCUMENT]._uncheckRadios(moved);
     }
+    if ((this[NODE_DOCUMENT]._detailsFlags & DETAILS_OPEN_NAMED) !== 0) {
+      closeInsertedDetails(this[NODE_DOCUMENT], children);
+    }
     this.#runInsertionSteps(null, steps);
+  }
+
+  /**
+   * A fragment's children, read before an insertion empties it, when an open details element
+   * among them may close for its group there (`closeInsertedDetails`); else null.
+   */
+  #detailsInsertionCandidates(fragment: DocumentFragment): Node[] | null {
+    return (this[NODE_DOCUMENT]._detailsFlags & DETAILS_OPEN_NAMED) === 0
+      ? null
+      : fragment._childArray();
   }
 
   /**

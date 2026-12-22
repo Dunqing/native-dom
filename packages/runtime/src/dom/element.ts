@@ -107,6 +107,7 @@ import {
   textareasChildrenChanged
 } from "../html-interaction.js";
 import { popoverAttributeChanged, queueDetailsToggleEvent } from "../top-layer.js";
+import { closeDetailsIfGroupIsOpen, detailsOpened } from "./details-groups.js";
 import type { NodeId } from "../node-id.js";
 import {
   ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -1246,7 +1247,20 @@ export class Element extends Node {
       // In an XML document setAttribute("OPEN") leaves `open` as it was.
       if (!wasOpen && hasAttributeOf(this, "open")) {
         queueDetailsToggleEvent(this, "closed", "open");
+        detailsOpened(this);
       }
+      return;
+    }
+    if (
+      (name === "name" ||
+        (!exact &&
+          name?.length === 4 &&
+          (String(name).charCodeAt(0) | 32) === 110 &&
+          asciiLowercase(name) === "name")) &&
+      this instanceof HTMLDetailsElement
+    ) {
+      this.#setAttribute(name, value);
+      closeDetailsIfGroupIsOpen(this);
       return;
     }
     this.#setAttribute(name, value);

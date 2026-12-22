@@ -6,6 +6,7 @@ import {
 import type { Document, DocumentFragment, Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
+import { detailsCreated, noteParsedDetails } from "./dom/details-groups.js";
 import { loadParsedImages } from "./html/image-loading.js";
 
 /**
@@ -54,5 +55,8 @@ export function fragmentFromHtml(
     }
   }
   loadParsedImages(fragment, html);
+  if (noteParsedDetails(document, html)) {
+    detailsCreated(document, [fragment._nativeId], false);
+  }
   return fragment;
 }

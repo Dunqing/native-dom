@@ -1,6 +1,7 @@
 // Document: element creation, wrappers and their lifetime, query caches, focus and the
 // document's own state. HTMLDocument and XMLDocument are Document itself.
 import { loadParsedImages, type DocumentImages } from "../html/image-loading.js";
+import { detailsCreated, noteParsedDetails } from "./details-groups.js";
 import { queueSlotChangeSteps, type Registration } from "../mutation.js";
 import { takeSlotChanges } from "../slots.js";
 import type {
@@ -434,6 +435,12 @@ export class Document extends Node {
    * selection, so mutations skip the textarea checks (`textareaChildrenChanges`).
    */
   declare _textareaSelectionSet: boolean;
+  /**
+   * `DETAILS` and `DETAILS_OPEN_NAMED` (details-groups.ts), set once this document (or one a
+   * node was adopted from) may hold a details element, and an open named one. Until then a
+   * clone queues no toggle and an insertion runs no details exclusivity check.
+   */
+  declare _detailsFlags: number;
   /** Wrappers by slot index (`#wrapperFor`), chunked so sparse wrapping never allocates huge arrays. */
   #wrappers: ((Node | undefined)[] | undefined)[] = [];
   /**
@@ -648,6 +655,7 @@ export class Document extends Node {
     defineInternal(this, "_mutationSingleRef", null);
     defineInternal(this, "_mutationSingleSubtree", false);
     defineInternal(this, "_textareaSelectionSet", false);
+    defineInternal(this, "_detailsFlags", 0);
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);
     defineInternal(this, "_animationEpoch", 0);
@@ -676,6 +684,10 @@ export class Document extends Node {
       this._replaceWithCreatedDocument(null, "", null);
     }
     if (withoutBrowsingContext) {
+      // DOMParser's parse; a window's document finishes its parse in `_finishParsedInsertion`.
+      if (html !== "" && !constructed && noteParsedDetails(this, html)) {
+        detailsCreated(this, [documentNodeId], false);
+      }
       return;
     }
     hostSetTimeout(() => {
@@ -2674,6 +2686,9 @@ export class Document extends Node {
     this.#tagNameCache.clear();
     this.#resetForNewTree();
     this.#resetWindowNamedProperties();
+    if (noteParsedDetails(this, html)) {
+      detailsCreated(this, [this._documentNodeId()], false);
+    }
     this._runInsertionSteps(this._noteInsertedNodes(this._documentNodeId(), null, null));
   }
 
@@ -3682,6 +3697,9 @@ export class Document extends Node {
       this._uncheckRadiosForInsertion(parentId, firstId, lastId);
     }
     loadParsedImages(this._wrap(parentId), markup);
+    if (noteParsedDetails(this, markup)) {
+      detailsCreated(this, this.#childIdsBetween(parentId, previousSiblingId, referenceId), true);
+    }
     return steps;
   }
 

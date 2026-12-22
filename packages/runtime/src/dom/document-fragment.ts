@@ -1,5 +1,6 @@
 // DocumentFragment.
 import { loadParsedImages } from "../html/image-loading.js";
+import { detailsCreated, noteParsedDetails } from "./details-groups.js";
 import { activeDocument } from "../character-data-utils.js";
 import { type HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
@@ -147,6 +148,9 @@ export class DocumentFragment extends Node {
     if (this[NODE_DOCUMENT]._hasScopedRegistries) {
       associateParsedElements(this, fragment);
       if (!this.isConnected) notifyCustomElementChildrenParsed(fragment, false);
+    }
+    if (noteParsedDetails(this[NODE_DOCUMENT], html)) {
+      detailsCreated(this[NODE_DOCUMENT], [fragment[NODE_ID]], false);
     }
     this._appendChild(fragment);
     loadParsedImages(this, html);
