@@ -1,0 +1,23 @@
+{
+  "task": "t916",
+  "attempt": "1",
+  "status": "landed",
+  "sha": "835859b",
+  "landed": {
+    "t892 animation": "fb6b03b (was 53772f6)",
+    "t892 border/outline": "cfc4ef8 (was c9550f1)",
+    "t885 benchmarks": "6f488d7 (was 1ffa607)",
+    "t906 docs (replaces fcac64c; + t886 README nit)": "e815176 (was 68b8bda)",
+    "t898 image inputs": "48414f9 (was 30cf748)",
+    "t899 clone fix": "835859b (was 3403437)"
+  },
+  "gate": "On 835859b (main 24547c2 + 6 commits): full gate (cargo fmt --check, pnpm -w check, fmt, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core test, build, typecheck:dts, pack --dry-run) and release:packages:pack all passed. On the pushed head: CI 51004432460 success (incl. Measurement screen), WPT 51004432488 success, CodSpeed 51004432553 success.",
+  "summary": [
+    "Landed t892, t885/t909 (with t906's docs note in place of fcac64c) and t898/t899 on main at 835859b, one push, three areas as separate commits; cherry-picked cleanly onto 24547c2, author and committer Dunqing.",
+    "t893 and t886 had no must-fix findings and no fix commits; t899's fix 3403437 is included. f5e4b66 and fcac64c not landed.",
+    "Applied t886's optional nit in the docs commit: packages/bench/README.md 'parsed before' -> 'parsed more than once'.",
+    "CodSpeed: Run benchmarks step 2m22s (07:54:29-07:56:51), 32 benchmarks passed, vitest duration 120.2 s."
+  ],
+  "gotchas": [],
+  "wip_branch": "wip/perf-2-t916 (pre-push copy of 835859b; can be deleted)"
+}
