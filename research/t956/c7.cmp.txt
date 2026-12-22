@@ -1,0 +1,3 @@
+Hb≠ d2-nothing-after#0 move forward line  chromium=[[0],2]|[[0],2]  head=[[0],2]|[[0],2]  base=[[0,1,0,1,1,0],2]|[[0,1,0,1,1,0],2]
+hb≠ d2-nothing-after#1 extend backward line  chromium=[[0],2]|[[0,0,0],2]  head=[[0],2]|[[0],2]  base=[[0,1,0,1,1,0],2]|[[0,1,0,1,0,0],2]
+steps 6: head matches 5, base matches 4
