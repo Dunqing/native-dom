@@ -1,23 +1,24 @@
 {
- "id": "t899",
- "title": "Review of t898 (input type=image loading)",
- "depends_on": [],
- "files": [
-  "packages/runtime/src/html/forms.ts",
-  "packages/runtime/src/dom/node-helpers.ts",
-  "packages/runtime/src/html/image-loading.ts",
-  "packages/runtime/src/ tests for image inputs",
-  "docs/design/image-loading.md",
-  "docs/compatibility.md"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t898 in a fresh session (results/t898-a*.json for SHAs, tasks/t898.json for the brief). Reproduce each bug it claims to fix against Chromium, run /code-review on its diff, look for new bugs (type or src changes, removal, images off, broken images, forms submission). Findings go in your result as fixes to make; fix here only under the \"Where to fix\" rule.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t899 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 43: t898 reviewed here is wip/perf-2-t898 30cf748 on main 24547c2 (one commit; 46cebcb is the pre-rebase SHA). It is not on main, so review it before it lands. Its result lists three known gaps; say for each whether it needs a fix task.",
- "model": null,
- "effort": "high",
- "status": "running",
- "session": "session_018ogydcNrNQNkYDXttgUJbQ",
- "attempts": 1,
- "wip_branch": null,
- "approval": "User: \"start the svg and input type=image layout gaps too\"",
- "blocked_by": null,
- "archived": false
+  "id": "t899",
+  "title": "Review of t898 (input type=image loading)",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html/forms.ts",
+    "packages/runtime/src/dom/node-helpers.ts",
+    "packages/runtime/src/html/image-loading.ts",
+    "packages/runtime/src/ tests for image inputs",
+    "docs/design/image-loading.md",
+    "docs/compatibility.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t898 in a fresh session (results/t898-a*.json for SHAs, tasks/t898.json for the brief). Reproduce each bug it claims to fix against Chromium, run /code-review on its diff, look for new bugs (type or src changes, removal, images off, broken images, forms submission). Findings go in your result as fixes to make; fix here only under the \"Where to fix\" rule.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t899 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 43: t898 reviewed here is wip/perf-2-t898 30cf748 on main 24547c2 (one commit; 46cebcb is the pre-rebase SHA). It is not on main, so review it before it lands. Its result lists three known gaps; say for each whether it needs a fix task.",
+  "model": null,
+  "effort": "high",
+  "status": "blocked",
+  "session": "session_018ogydcNrNQNkYDXttgUJbQ",
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t899",
+  "approval": "User: \"start the svg and input type=image layout gaps too\"",
+  "blocked_by": "t916",
+  "archived": false,
+  "note": "r22 pass 45: approved with one fix (3403437); t916 lands 30cf748 and 3403437."
 }

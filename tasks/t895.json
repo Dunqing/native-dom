@@ -11,12 +11,12 @@
   "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t894 in a fresh session. Read results/t894-a1.json for the SHAs (on its wip branch or main). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nAlso check results/t896-a1.json findings 1 and 2 (9c99de3's regression on main: setAttributeNS/removeAttributeNS(null, 'OPEN') on details change `open`; POPOVER and TYPE alike) are fixed by t894, with a regression test.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t895 and report `blocked` with the plan \"land <sha> on main\".\n\nt894 is reviewed before it lands (it waits only for its landing turn): review 287588c on wip/perf-2-t894 (312262d, 2960cc6, 287588c on main 18b724b). Put any fix commits on top of 287588c, so t901 can land both.",
   "model": null,
   "effort": "high",
-  "status": "blocked",
+  "status": "landed",
   "session": "session_018ogydaPhuwqxQ8hDBHtaio",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t895 (a047a65)",
   "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
   "blocked_by": null,
   "archived": false,
-  "note": "r22 pass 36: updated result approves bcd6626 plus three drag-to-select fixes (a047a65 on 1e67b41). Not landed as is: t910 reviews the three fixes and t901 lands the SHA t910 names."
+  "note": "r22 pass 36: updated result approves bcd6626 plus three drag-to-select fixes (a047a65 on 1e67b41). Not landed as is: t910 reviews the three fixes and t901 lands the SHA t910 names. r22 pass 45: on main at 24547c2 (t901)."
 }
