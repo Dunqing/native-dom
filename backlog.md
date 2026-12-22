@@ -700,3 +700,11 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t548, 2026-12-10
 
 - README's react-hook-form row (wall 0.94x vs happy-dom, 0.96x vs jsdom at 2ea2d75) reflects 3 noisy rounds; 16 paired rounds give about 1.01x vs happy-dom and 1.06x vs jsdom. Update the row at the next README refresh, or with more rounds for this suite.
+
+## From t932, 2026-12-22 (recorded, not queued)
+
+- Caret line move: a host ending in a contenteditable=false block. Chromium doesn't move the caret down from the last editable line; native goes to the line's end (on main too) or the host's end.
+- From a position before a widget that starts the line, Chromium's next Down uses the remembered x on that same line (' ab'|2); native goes to the line's end (|3).
+- From an editable island in a contenteditable=false inline-block, Chromium's next Down leaves the island's host for the outer <br>; native stays at the island's end.
+- designMode documents don't filter by editability, so contenteditable=false content is still entered, as before.
+- packages/vitest crypto.test.ts 'forks' failed once under load in a gate run (passed twice alone and in the final full run).
