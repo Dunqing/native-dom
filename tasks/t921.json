@@ -1,0 +1,16 @@
+{
+ "id": "t921",
+ "title": "Add trilium-client and trilium-ckeditor5 to monitor-native-dom",
+ "depends_on": [],
+ "files": [],
+ "brief": "The user's request, quoted: \"yes, add both trilium suites, start a session in monitor-native-dom.\" The coordinator created the worker directly with the full brief in its prompt. It works in monitor-native-dom, touches no native-dom file, reports by message instead of a result file, and counts toward the run limit. It lands trilium-client itself; trilium-ckeditor5 waits until t890 and t916 are on native-dom's main: The pass that sees both t890's and t916's commits on native-dom main sends session_018ogydbGRtscXCgrvAA19Jt (t921) a message saying so, with the SHAs; it waits for this before landing trilium-ckeditor5 in monitor-native-dom.",
+ "model": null,
+ "effort": null,
+ "status": "running",
+ "session": "session_018ogydbGRtscXCgrvAA19Jt",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"yes, add both trilium suites, start a session in monitor-native-dom.\"",
+ "blocked_by": null,
+ "archived": false
+}

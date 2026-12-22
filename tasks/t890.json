@@ -20,5 +20,5 @@
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 41: told (priority next) to rebase on wip/perf-2-t880 27f35eb and re-measure the RTL table case first."
+ "note": "r22 pass 41: told (priority next) to rebase on wip/perf-2-t880 27f35eb and re-measure the RTL table case first. r22 pass 44, landing step: The pass that sees both t890's and t916's commits on native-dom main sends session_018ogydbGRtscXCgrvAA19Jt (t921) a message saying so, with the SHAs; it waits for this before landing trilium-ckeditor5 in monitor-native-dom."
 }

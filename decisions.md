@@ -1249,3 +1249,11 @@ The coordinator offered to profile n8n, Element Web and Mattermost. The user sai
 ## 2026-12-22 ~07:30 UTC (r22): scrollable_bar hold test is a known failure
 
 Coordinator's instruction to pass 43 (not quoted from the user): record Trilium scrollable_bar 'stops a hold at the edge or a canceled pointer' as a known failure caused by the t698 animation-frame pacing decision, which the coordinator is not reopening; c9550f1 can land. Evidence (results/t893-a1.json finding 8, 40 interleaved rounds): main 2d317fd fails 36/40, A/A 38/40, c9550f1 35/40, Chromium 159 1/40; native-dom spaces frames about 1.3 ms apart (docs/design/stylo-servo-gaps.md, 'Animation frames'), so the hold stops at 171 instead of 172.
+
+## 2026-12-22 ~07:30 UTC (r22 pass 44): Trilium suites in monitor-native-dom
+
+The user said, quoted: "yes, add both trilium suites, start a session in monitor-native-dom." The coordinator created the session itself (session_018ogydbGRtscXCgrvAA19Jt); it is t921. trilium-client lands from that session; trilium-ckeditor5 waits until t890 and t916 are on native-dom's main.
+
+## 2026-12-22 ~07:30 UTC (r22 pass 44): Measurement screen change at 24547c2 accepted
+
+Coordinator's decision (not the user's): the screen's change at 24547c2 (browser dist +5.5 to 5.7%, create-element bytes -3.3%) is accepted if t901 (session_018ogydZkjvMvqx6RspwduWt) confirms that nothing was bundled by accident. main counts as green for landings once t901 reports; then t916 (with t909) and t902 start.
