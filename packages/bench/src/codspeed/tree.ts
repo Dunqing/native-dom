@@ -21,6 +21,16 @@ const replacements = Array.from(
 );
 const rowLabels = Array.from({ length: 250 }, (_, index) => `Row ${index}`);
 const ticks = Array.from({ length: 100 }, (_, index) => `tick ${index}`);
+// Icons of the kind CKEditor parses with DOMParser on every render (t847).
+function svgIcon(index: number): string {
+  let paths = "";
+  for (let path = 0; path < 8; path++) {
+    paths += `<path fill-rule="evenodd" d="M${index} ${path}h${path + 3}v${index % 7}l-2 2z" opacity=".${path + 1}"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" data-icon="${index}"><g fill="none">${paths}</g><circle cx="10" cy="10" r="${index % 9}"/></svg>`;
+}
+const svgIcons = Array.from({ length: 10 }, (_, index) => svgIcon(index));
+const repeatedSvgIcon = svgIcon(100);
 
 export function treeBenchmarks(): void {
   benchEach(
@@ -198,6 +208,35 @@ export function treeBenchmarks(): void {
         item.className = "item";
       }
       consume(observer.takeRecords().length);
+    }
+  );
+}
+
+export function xmlBenchmarks(): void {
+  // A window keeps a copy of XML markup its DOMParser parsed more than once, so the one-off case
+  // takes a fresh window per call and parses each icon once: CodSpeed's warm-up calls must not
+  // make it a repeat.
+  benchEach(
+    "DOMParser XML 10 distinct SVG icons",
+    { setup: () => ({ window: new NativeWindow() }), teardown: closeWindow },
+    ({ window }) => {
+      const parser = new window.DOMParser();
+      for (const icon of svgIcons) {
+        consume(parser.parseFromString(icon, "image/svg+xml").documentElement.childNodes.length);
+      }
+    }
+  );
+
+  benchEach(
+    "DOMParser XML one SVG icon 10 times",
+    { setup: () => ({ window: new NativeWindow() }), teardown: closeWindow },
+    ({ window }) => {
+      const parser = new window.DOMParser();
+      for (let index = 0; index < 10; index++) {
+        consume(
+          parser.parseFromString(repeatedSvgIcon, "image/svg+xml").documentElement.childNodes.length
+        );
+      }
     }
   );
 }

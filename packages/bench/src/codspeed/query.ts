@@ -7,8 +7,8 @@ for (let index = 0; index < 250; index++) {
 }
 const mixedHtml = `<main id="app"><ul id="list">${mixedRows}</ul></main>`;
 const shared = { setup: () => ({ window: new NativeWindow(mixedHtml) }), teardown: closeWindow };
-// A document with a `marker` to change between reads. A live collection keeps its ids,
-// matches() and closest() keep their results until any mutation, and contains() and
+// A document with a `marker` to change between reads. querySelector() and a live collection
+// keep their ids, matches() and closest() keep their results until any mutation, and contains() and
 // compareDocumentPosition() until the tree changes. Without a change between reads, every
 // call after the first warm-up call reads those caches instead of running the native code.
 const sharedWithMarker = {
@@ -48,13 +48,18 @@ export function queryBenchmarks(): void {
     }
   );
 
-  benchShared("querySelector first match", shared, ({ window }) => {
-    for (let index = 0; index < 1_000; index++) {
-      if (window.document.querySelector("button")) {
-        consume(1);
+  benchShared(
+    "querySelector first match after class mutation",
+    sharedWithMarker,
+    ({ window, marker }) => {
+      for (let index = 0; index < 200; index++) {
+        marker.className = index % 2 === 0 ? "item" : "other";
+        if (window.document.querySelector("button")) {
+          consume(1);
+        }
       }
     }
-  });
+  );
 
   // An even number of changes leaves the document as it was.
   benchShared(
