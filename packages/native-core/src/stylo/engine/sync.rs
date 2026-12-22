@@ -1,7 +1,9 @@
 //! Syncing the engine's per-element side table with the store, and slot assignment.
 
 use crate::document::StyleChange;
-use crate::stylo::dom::{Entry, StyNode, ENTRY_IS_DOCUMENT, ENTRY_IS_SHADOW_ROOT, ENTRY_IS_TEXT};
+use crate::stylo::dom::{
+    selector_local_name, Entry, StyNode, ENTRY_IS_DOCUMENT, ENTRY_IS_SHADOW_ROOT, ENTRY_IS_TEXT,
+};
 use crate::stylo::forms;
 use crate::stylo::state::{
     apply_attrs, changed_attr_names, derive_from_attrs, element_state, snapshot_attrs,
@@ -280,7 +282,7 @@ impl StyleEngine {
                 id: existing,
                 el: Some(sty),
                 ..
-            }) if *existing == id && sty.local == element.local_name => Some(sty),
+            }) if *existing == id && same_name(store, id, element, sty) => Some(sty),
             _ => None,
         };
         let fresh = existing.is_none();
@@ -318,10 +320,9 @@ impl StyleEngine {
                     .zip(new)
                     .all(|(a, b)| &**a == b.as_str())
         });
-        let local = match existing {
-            Some(sty) => sty.local.clone(),
-            None => element.local_name.clone(),
-        };
+        // The stored name, which form states and presentational hints go by; the synced
+        // copy keeps the one selectors match by.
+        let local = element.local_name.clone();
         let ns = namespace(element.namespace);
         let children: Vec<NodeId> = if children_changed {
             let mut children = Vec::new();
@@ -401,10 +402,15 @@ impl StyleEngine {
         let mut custom_states_changed = Vec::new();
         let mut empty_changed = false;
         if fresh {
-            let mut sty = StyNode::new(local, ns);
+            let selector_local = match selector_local_name(store, id, element) {
+                name if name == &*local => local.clone(),
+                name => LocalName::from(name),
+            };
+            let mut sty = StyNode::new(selector_local, ns);
             sty.containing_shadow = self.containing_shadow_of(store, node.parent);
             apply_attrs(
                 &mut sty,
+                &local,
                 attrs,
                 &mut self.hint_cache,
                 &self.shared.lock,
@@ -499,6 +505,7 @@ impl StyleEngine {
                 // keeps its `Arc`, so the element needs no restyle for it.
                 let (hints_changed, cell_style_changed) = derive_from_attrs(
                     sty,
+                    &local,
                     Some(&changed),
                     &mut self.hint_cache,
                     &self.shared.lock,
@@ -696,7 +703,10 @@ impl StyleEngine {
         let NodeKind::Element(element) = &node.kind else {
             return false;
         };
-        let Some(sty) = self.sty(id).filter(|sty| sty.local == element.local_name) else {
+        let Some(sty) = self
+            .sty(id)
+            .filter(|sty| same_name(store, id, element, sty))
+        else {
             return true;
         };
         let relevant = |name: &str| {
@@ -1159,4 +1169,17 @@ fn is_empty(store: &DocumentStore, node: &crate::NodeData) -> bool {
         child = node.next_sibling;
     }
     true
+}
+
+/// Whether `sty` is the synced copy of `element` (node `id`) by name: it keeps the name
+/// selectors match by, which is the stored one unless the element was created with other
+/// letters.
+#[inline]
+fn same_name(
+    store: &DocumentStore,
+    id: NodeId,
+    element: &crate::ElementData,
+    sty: &StyNode,
+) -> bool {
+    sty.local == element.local_name || *sty.local == *selector_local_name(store, id, element)
 }

@@ -54,7 +54,7 @@ impl RecalcStyle<'_> {
         // HTML blockifies legends. Servo omits that adjustment, so compare the
         // blockified displays here. Use the actual target value when equivalent
         // to avoid creating a discrete transition between e.g. inline and block.
-        if el.local_name() == &local_name!("legend") && el.is_html_element() {
+        if el.html_local_name() == Some(&local_name!("legend")) {
             let from = start.style().get_box().display;
             let to = data.styles.primary().get_box().display;
             let block = from.equivalent_block_display(false);

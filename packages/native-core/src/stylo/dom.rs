@@ -37,6 +37,8 @@ use crate::{DocumentStore, NodeData, NodeId, NodeKind};
 
 /// Per-element style state, kept by the engine in a table indexed by node slot.
 pub(crate) struct StyNode {
+    /// The local name type selectors match by ([`selector_local_name`]), which is the
+    /// store's lowercased name but for elements created with other letters.
     pub(crate) local: LocalName,
     pub(crate) ns: Namespace,
     pub(crate) id: Option<Atom>,
@@ -126,6 +128,29 @@ fn restyle_siblings_counting_anchor(element: SN<'_>) {
             .borrow_mut()
             .push(parent.0.id);
     }
+}
+
+/// The local name type selectors match `element` (node `id`) by, as Chromium's
+/// `Element::LocalNameForSelectorMatching`: the name as created, ASCII-lowercased for an
+/// element outside the HTML namespace in an HTML document. The store keeps names
+/// ASCII-lowercased and records a created name that serializes differently, so the result
+/// is the stored name unless the document is XML or a created name is recorded.
+///
+/// [`StyNode::local`] holds it, as Stylo's rule buckets and Bloom filter key elements by
+/// [`TElement::local_name`] and treat an all-lowercase type selector found in its bucket as
+/// matched without calling `has_local_name` (`BucketMatches::Full`): with the stored name,
+/// `abc {}` styled an HTML element created as `ABC`.
+pub(crate) fn selector_local_name<'a>(
+    store: &'a DocumentStore,
+    id: NodeId,
+    element: &'a crate::ElementData,
+) -> &'a str {
+    if store.is_html_document
+        && (store.element_names.is_empty() || element.namespace != crate::ElementNamespace::Html)
+    {
+        return &element.local_name;
+    }
+    crate::query::created_local_name(store, id, element)
 }
 
 impl StyNode {
@@ -393,6 +418,44 @@ impl<'a> SN<'a> {
     fn attr(&self, name: &LocalName) -> Option<&'a str> {
         self.sty().attr(name)
     }
+    /// `has_local_name` for an element outside the HTML namespace whose name isn't the
+    /// selector's as written.
+    #[cold]
+    #[inline(never)]
+    fn has_local_name_ignoring_case(&self, local_name: &LocalName) -> bool {
+        self.store().is_html_document && self.sty().local.eq_ignore_ascii_case(local_name)
+    }
+    /// The store's name for an HTML element, `None` for others. Element identity (links,
+    /// slots, the body, table cells, legends) goes by it, as presentational hints, form
+    /// states and slot assignment do, rather than by the name type selectors match
+    /// ([`StyNode::local`]), which differs only for an element whose created name the
+    /// store records.
+    pub(crate) fn html_local_name(&self) -> Option<&'a LocalName> {
+        let sty = self.sty();
+        if sty.ns != ns!(html) {
+            return None;
+        }
+        let names = &self.store().element_names;
+        if names.is_empty() || !names.contains_key(&self.0.id) {
+            return Some(&sty.local);
+        }
+        match self.store().node(self.0.id).map(|node| &node.kind) {
+            Ok(NodeKind::Element(element)) => Some(&element.local_name),
+            _ => Some(&sty.local),
+        }
+    }
+    /// The local name the element was created with, which [`StyNode::local`] lowercases
+    /// for an element outside the HTML namespace in an HTML document.
+    #[cold]
+    fn created_local_name(&self) -> &'a str {
+        let store = self.store();
+        match store.node(self.0.id).map(|node| &node.kind) {
+            Ok(NodeKind::Element(element)) => {
+                crate::query::created_local_name(store, self.0.id, element)
+            }
+            _ => &self.sty().local,
+        }
+    }
 }
 
 impl<'a> TDocument for SN<'a> {
@@ -571,14 +634,40 @@ impl selectors::Element for SN<'_> {
     fn is_html_element_in_html_document(&self) -> bool {
         self.sty().ns == ns!(html) && self.store().is_html_document
     }
+    /// `local_name` is the selector's name as `select_name` passes it: ASCII-lowercased
+    /// for an HTML element in an HTML document, as written otherwise. Chromium
+    /// (`MatchesTagName`) compares it with the element's local name exactly, except that an
+    /// element outside the HTML namespace in an HTML document compares ignoring ASCII case,
+    /// as `linearGradient` and `lineargradient` both style <linearGradient>. The synced
+    /// name is the one Chromium matches by ([`selector_local_name`]), lowercased there.
+    ///
+    /// The comparison ignoring case is out of line: Stylo calls this for every compound
+    /// of every candidate rule, and with it inline a full restyle of 3,000 elements under
+    /// 400 type selector rules took 2-4% longer than with the atom comparison alone. Split
+    /// this way, its time over the atom comparison's was 0.99-1.01 (median 1.005), as two
+    /// builds of one commit's were (6 interleaved runs each, release bindings, against
+    /// 9ed4319).
+    #[inline]
     fn has_local_name(&self, local_name: &LocalName) -> bool {
-        self.sty().local == *local_name
+        let sty = self.sty();
+        sty.local == *local_name
+            || (sty.ns != ns!(html) && self.has_local_name_ignoring_case(local_name))
     }
     fn has_namespace(&self, ns: &Namespace) -> bool {
         self.sty().ns == *ns
     }
+    /// Chromium compares the qualified names as created, so `:nth-of-type()` tells
+    /// <Item> and <item> apart. The synced names are the created ones but for elements
+    /// outside the HTML namespace in an HTML document, which only a record of the created
+    /// name can tell apart.
     fn is_same_type(&self, other: &Self) -> bool {
-        self.sty().local == other.sty().local && self.sty().ns == other.sty().ns
+        let (a, b) = (self.sty(), other.sty());
+        a.local == b.local
+            && a.ns == b.ns
+            && (a.ns == ns!(html)
+                || self.store().element_names.is_empty()
+                || !self.store().is_html_document
+                || self.created_local_name() == other.created_local_name())
     }
     fn attr_matches(
         &self,
@@ -639,12 +728,13 @@ impl selectors::Element for SN<'_> {
         }
     }
     fn is_link(&self) -> bool {
-        self.sty().ns == ns!(html)
-            && matches!(self.sty().local, local_name!("a") | local_name!("area"))
-            && self.attr(&local_name!("href")).is_some()
+        matches!(
+            self.html_local_name(),
+            Some(&local_name!("a") | &local_name!("area"))
+        ) && self.attr(&local_name!("href")).is_some()
     }
     fn is_html_slot_element(&self) -> bool {
-        self.sty().ns == ns!(html) && self.sty().local == local_name!("slot")
+        self.html_local_name() == Some(&local_name!("slot"))
     }
     fn has_id(&self, id: &AtomIdent, case_sensitivity: CaseSensitivity) -> bool {
         self.sty()
@@ -1008,8 +1098,7 @@ impl<'a> TElement for SN<'a> {
             && own.get(wanted.len()).is_none_or(|b| *b == b'-')
     }
     fn is_html_document_body_element(&self) -> bool {
-        self.sty().local == local_name!("body")
-            && self.sty().ns == ns!(html)
+        self.html_local_name() == Some(&local_name!("body"))
             && self.node().parent == Some(self.store().document_element())
     }
     fn synthesize_presentational_hints_for_legacy_attributes<'h, V>(
@@ -1034,11 +1123,14 @@ impl<'a> TElement for SN<'a> {
             push(block);
         }
         // A table's cellpadding, border and rules style its cells.
-        if sty.ns == ns!(html) && matches!(&*sty.local, "td" | "th") {
+        if matches!(
+            self.html_local_name(),
+            Some(&local_name!("td") | &local_name!("th"))
+        ) {
             let mut ancestor = self.parent_element();
             while let Some(element) = ancestor {
                 let table = element.sty();
-                if table.ns == ns!(html) && &*table.local == "table" {
+                if element.html_local_name() == Some(&local_name!("table")) {
                     if let Some(block) = &table.cell_style {
                         push(block);
                     }
