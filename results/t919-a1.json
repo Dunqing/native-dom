@@ -1,0 +1,29 @@
+{
+ "task": "t919",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 3b40b04 on main (two commits on wip/perf-2-t919: 3d0c091 native-core, 3b40b04 runtime; rebased on main f58785e)",
+ "sha": "3b40b04",
+ "wip_branch": "wip/perf-2-t919",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on 3b40b04 (rebased on f58785e). WPT css/cssom (the only manifest folder near this change; it has no css-animations or web-animations folder) passed: https://github.com/Dunqing/native-dom/actions/runs/51045636151 at 3b40b04. Measurement screen not run: no probe touches CSS animations.",
+ "summary": [
+  "Finding 3 fixed (runtime, 3b40b04): when display: none on the element, an ancestor or the pseudo-element, the element's removal, ::before content: none or the name's removal drops an ended CSS animation, its CSSAnimation goes idle (fill or not), and the restart gets a new object; display: contents keeps it. Matches Chromium 159.0.8154.112 in 10 probed scenarios plus hide/flush/show and name off/on between listings.",
+  "Mechanism: native-core lists ended non-filling animations only when asked (styloCssAnimations(ended)); the runtime asks while it holds an object that is or may become one, keeps those objects apart from the live map (so frames still don't create objects early) and lets frames update them. Listings carry an animation's run id (Mark.run, in the transitionId slot); a changed run means a restart. cssEnd is clamped at 0 (negative delay past the end), as Chromium holds it at 0 ms.",
+  "Finding 4 fixed (native-core, 3d0c091): root cause confirmed; Stylo keeps a display: none host's pseudo styles, so on show old == new and no animation update ran. Local Stylo patch in vendor/stylo-0.25.0/matching.rs process_animations_for_pseudo gives the pseudo no old style when its element goes from display: none to shown. Ended and running ::before/::after animations restart; none start while the host stays hidden.",
+  "Findings 5 and 6 (optional) not attempted.",
+  "Files outside the task's list: vendor/stylo-0.25.0/matching.rs, stylo/css_animations.rs, napi/style.rs, runtime layout/rendering.ts (CssAnimationHost.list gets an ended flag), docs/design/stylo-servo-gaps.md."
+ ],
+ "known_gaps": [
+  "A restart while the animation is still in its delay (run id 0 until its start is delivered) reuses the old object; Chromium makes a new one. Pre-existing; fix would assign run ids at creation.",
+  "native-dom's CSSAnimation getters (playState etc.) don't flush style as Chromium's do: a held object goes idle at the next listing or animation frame (documented in stylo-servo-gaps.md).",
+  "Pages holding objects of ended non-filling animations now list them on each getAnimations()/frame until their element drops them (bounded to held objects).",
+  "Real-world suites and happy-dom upstream compat not run; getAnimations() identity/playState of ended animations is observable (bits-ui presence uses getAnimations).",
+  "Commit 3d0c091 alone wasn't built separately; the gate ran on the pair."
+ ],
+ "review": "/code-review medium three rounds: round 1 (listing cost, restart detection when the restart already ended, frames skipping held objects) fixed; round 2 (tests.rs compile, fill removed from an ended animation, creation-time identity) fixed by run ids and the holding rule; round 3 left the delay-phase gap (known gap) and a sub-ms race (fixed: only an object finished at its last listing is canceled when dropped).",
+ "gotchas": [
+  "cargo test's style verify mode panics when a hidden host's pseudo gets a fresh animation in the second pass: clearing pseudo styles in the traversal preorder looked right but started animations on hidden hosts; the patch must condition on the old primary being display: none and the new one not.",
+  "With fake timers and nothing running, the style change's frame is on the host's real timer: tests need a real setTimeout wait, as existing frame tests do.",
+  "getAnimations() lists the whole document, so any other running animation keeps the live map non-empty and hides frame-path bugs in tests."
+ ]
+}
