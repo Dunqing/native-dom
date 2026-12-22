@@ -1,0 +1,18 @@
+{
+  "task": "t878",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "t867": "7b89b75 (cherry-pick of 0a5d740; t868 approved it as is, no fix commit)",
+    "t871_docs": "0b89ca6 (cherry-pick of acd8d5b)"
+  },
+  "wip_branch": "wip/perf-2-t878 (copy of the landed commits, for cleanup)",
+  "gate": "7b89b75 on 755ab2b (Node 22.24.0): full AGENTS.md gate (cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack all pass. 0b89ca6: pnpm -w fmt and docs:links pass.",
+  "summary": [
+    "0a5d740 cherry-picked cleanly onto main 755ab2b (main hadn't touched its files since b90a068); main was green before the push. Author and committer are Dunqing on both commits.",
+    "acd8d5b conflicted in docs/design/performance.md with the 'Trimming createElement and appendChild' entry main added to the same 'Measured and not done' list; resolved by keeping all three entries, no wording change (deslop pass: nothing to cut)."
+  ],
+  "gotchas": [
+    "vp isn't on PATH in this container; pnpm install --frozen-lockfile stood in for vp install."
+  ]
+}
