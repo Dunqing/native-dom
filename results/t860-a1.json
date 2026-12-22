@@ -1,0 +1,32 @@
+{
+  "task": "t860",
+  "attempt": 1,
+  "status": "blocked",
+  "plan": "land e87340a on main (LANDING HOLD; already rebased on main 02fbbeb, full gate green)",
+  "question": null,
+  "sha": {
+    "change": "e87340a (wip/perf-2-t860, one commit on main 02fbbeb: packages/native-core/src/lib.rs, docs/design/memory.md)",
+    "research": "96ca08d (wip/perf-2-t860-research: research/t860/ scripts, paired JSON, screen, attribution samples)"
+  },
+  "measured_at": "release bindings of b90a068 (md5 26fed8e7) and the change on b90a068 (6e2fc03, md5 0606a7b8; identical lib.rs to e87340a); Node 22.24.0; 4 vCPU / 15 GiB cloud container, THP madvise; monitor-native-dom 4544c97; suites installed from packed checkouts (build-native-dom.sh), so the same-commit binding was loaded",
+  "gate": "full gate + native-core jobs + release:packages:pack all pass, run twice (before and after rebasing onto 02fbbeb, which touched packages/native-core). Screen: no counter CHANGED. /code-review medium: no important findings. dist profile (fat LTO, stripped, 9.6 MB) checked by probe: no MADV_HUGEPAGE mappings.",
+  "summary": [
+    "The binding turns mimalloc 2's allow_thp off from an .init_array entry at priority 101 (before napi's registration constructors allocate), after calling mi_process_init so mimalloc's process-wide prctl(PR_SET_THP_DISABLE) doesn't run: V8 and Rolldown keep THP. An explicit MIMALLOC_ALLOW_THP wins. A #[module_init] version changed nothing: the first 32 MiB segment was already madvised.",
+    "One process: PSS 62.2 -> 58.3 MB (empty window), 78.4 -> 71.1 MB (60,000 nodes), equal to MIMALLOC_ALLOW_THP=0's saving (58.5, 71.6), process THP stays enabled (medians of 3).",
+    "Suites, 10 rounds base/head/A-A: antd tree peak PSS -27 MB median (-2.0%, lower 8/10; A/A -8 MB, range -55..+120), huge pages at peak 49 -> 21 MB; tanstack-react-query -5 MB (A/A -5, a tie), huge pages 54 -> 48 MB lower 10/10; tldraw-editor +5 MB (A/A +3, a tie). Wall: antd -3.1% (A/A +0.5%), tanstack +0.1% (+0.9%), tldraw -1.7% (+3.3%): all ties, so no speed cost to trade. Same pass counts (1980, 447, 1185).",
+    "t859's -37/-56 MB with MIMALLOC_ALLOW_THP=0 came mostly from outside native-dom: in a head tanstack run only pnpm's own process (24 MB) and Vitest's main process (18 MB, Rolldown) held huge pages; no worker did."
+  ],
+  "finding": "positive",
+  "gotchas": [
+    "#[napi_derive::module_init] at native-core's crate root fails to compile: it expands to napi::ctor and `napi` there is the crate's own `mod napi`; it also runs too late for allocator options (napi registration constructors allocate first).",
+    "MIMALLOC_ALLOW_THP=0 is process-wide (prctl), not per allocator; per-allocator scope needs the option set after mimalloc's process init.",
+    "bench:real:paired runs suites one after another; antd rounds take ~137 s each (10 rounds ~75 min).",
+    "The measured tree includes pnpm's own process, which holds ~24 MB of huge pages at peak: harness overhead in tree peak PSS."
+  ],
+  "follow_ups": [
+    "packages/vitest/README.md 'Checking Linux transparent huge pages' (outside this task's files): native-dom's own mimalloc no longer uses huge pages; the remaining ones are Rolldown's/pnpm's, so the advice should say MIMALLOC_ALLOW_THP=0 now only affects other mimalloc users in the process tree (and turns THP off process-wide).",
+    "docs/diagnostics.md line ~334 cites the Base UI Solid MIMALLOC_ALLOW_THP=0 pair (+6% wall); worth a note that native-dom no longer needs it."
+  ],
+  "upstream": "none",
+  "wip_branch": "wip/perf-2-t860"
+}
