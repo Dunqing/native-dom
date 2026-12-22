@@ -20,7 +20,7 @@ use style::values::generics::length::GenericSize;
 use style::values::specified::box_::Display;
 
 use super::columns::{from_raw, lu, raw, Column};
-use super::Grid;
+use super::{has_anonymous_cell, Grid};
 use crate::layout::LBox;
 use crate::stylo::StyleEngine;
 
@@ -291,6 +291,34 @@ pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) ->
             }
         }
         let rows = grid.rows.len();
+        if rows == 0 {
+            // Without rows the table has no edges, so no border and no padding, unless its
+            // content sits in an anonymous row and cell (`super::anonymous_cell`), whose one
+            // cell takes the other half of each edge. That cell has no box, so the table
+            // lays out with both halves.
+            let anonymous = boxes[table as usize].inline.is_some()
+                || (grid.groups.is_empty() && has_anonymous_cell(boxes, &children));
+            let mut border = [0.0; 4];
+            if anonymous {
+                let mut edges = Edges {
+                    columns: 1,
+                    rtl: false,
+                    ..Edges::default()
+                };
+                edges.merge_box(0, 0, 1, 1, &table_style, false);
+                border = edges.half_borders(0, 0, 1, 1).map(|w| from_raw(raw(w) * 2));
+            }
+            set(
+                boxes,
+                styles,
+                &mut derived,
+                &mut changed,
+                table,
+                Some(border),
+                true,
+            );
+            continue;
+        }
         let mut edges = Edges {
             columns: cols,
             rtl: table_style.get_inherited_box().direction == Direction::Rtl,

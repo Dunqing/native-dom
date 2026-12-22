@@ -127,7 +127,9 @@ impl Builder<'_> {
             }
             self.engine.node_box[slot] = index;
         }
+        // A replaced element with a table display lays out as replaced content.
         if !self.query
+            && b.replaced().is_none()
             && b.style.get_box().display.inside() == DisplayInside::Table
             && b.style.get_inherited_table().border_collapse
                 == style::computed_values::border_collapse::T::Collapse
