@@ -16,6 +16,13 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
+    "t855",
+    "t856",
+    "t857",
+    "t858",
+    "t859",
+    "t860",
+    "t861",
     "t853",
     "t851",
     "t852",
@@ -608,7 +615,8 @@
     "Each pass schedules the next pending check about 30 minutes out (user, 2026-12-16).",
     "Preact's config pins pool: 'threads', so bench:browser needs --env=ND_COMPARE_POOL=realm for realmPool (t829 gotcha).",
     "Cloud sessions can't create tags (403 on gh api git/refs and on git push of tags): the user creates release tags; bumpp needs --release <version>.",
-    "2026-12-18 (t851, confirmed by t852): Trilium / browser-mode harness runs can load the npm-published native-core binding nested by pnpm under @native-dom/runtime instead of the same-commit one; check the binding path (pnpm override; linkChunk(0).length 2048 for the checkout vs 8192 for npm 0.0.13) before trusting a Trilium result. t837, t842, t849 and t850's bisect measured 0.0.13. Since 4865c13 the runtime throws on a mismatched binding."
+    "2026-12-18 (t851, confirmed by t852): Trilium / browser-mode harness runs can load the npm-published native-core binding nested by pnpm under @native-dom/runtime instead of the same-commit one; check the binding path (pnpm override; linkChunk(0).length 2048 for the checkout vs 8192 for npm 0.0.13) before trusting a Trilium result. t837, t842, t849 and t850's bisect measured 0.0.13. Since 4865c13 the runtime throws on a mismatched binding.",
+    "2026-12-22 (r22, coordinator's precaution, not a user decision; the user can lift it): HOLD ON LANDING until v0.0.14 is tagged. Workers push gated work to wip/perf-2-<id> and report blocked with the plan \"land <sha> on main after v0.0.14\". Once the tag exists or the user lifts the hold, requeue those tasks to land; their review tasks (t856, t858, t861) run after landing."
   ],
   "t829_followups": [
     "The per-worker module-text map is the user's open PR vitest-dev/vitest#12322.",
