@@ -18,6 +18,6 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": "t901",
- "archived": false,
+ "archived": true,
  "note": "r22 pass 41: fix commits 323bf03, 27f35eb go to main in t901's landing (told 2026-12-22 06:59, priority next); no second review. Set landed once t901 lists their SHAs on main; if t901 had already pushed, add a landing task before t909. Follow-ups: t917, review t918."
 }

@@ -1245,3 +1245,7 @@ Decision (2026-12-22 ~05:45 UTC, r22 pass 33, computed style redesign): the user
 ## 2026-12-22 ~06:40 UTC (r22): profile one large suite, n8n
 
 The coordinator offered to profile n8n, Element Web and Mattermost. The user said: "profile only one, which one you want to pick?" The coordinator picked n8n (its pick, not the user's): it is the largest suite, monitor-native-dom gives it a timing-only plan so its functions have not been profiled there, and it is a Vue app; Element Web was profiled in an earlier task and Mattermost has had several focused runs. Bar for a follow-up, set by the coordinator: at least 3% of n8n's wall time or 5% of its peak PSS, shown against the whole run; if nothing passes, this performance round ends. Task t915, research only.
+
+## 2026-12-22 ~07:30 UTC (r22): scrollable_bar hold test is a known failure
+
+Coordinator's instruction to pass 43 (not quoted from the user): record Trilium scrollable_bar 'stops a hold at the edge or a canceled pointer' as a known failure caused by the t698 animation-frame pacing decision, which the coordinator is not reopening; c9550f1 can land. Evidence (results/t893-a1.json finding 8, 40 interleaved rounds): main 2d317fd fails 36/40, A/A 38/40, c9550f1 35/40, Chromium 159 1/40; native-dom spaces frames about 1.3 ms apart (docs/design/stylo-servo-gaps.md, 'Animation frames'), so the hold stops at 171 instead of 172.

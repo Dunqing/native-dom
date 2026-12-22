@@ -17,6 +17,6 @@
  "wip_branch": null,
  "approval": "User: \"start the svg and input type=image layout gaps too\"; User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 36: attempt 1 (session_018ogydYvvaAAFAiotsezjJq) stopped and archived within a minute, nothing done, to widen this landing to three changes (coordinator's request)."
 }

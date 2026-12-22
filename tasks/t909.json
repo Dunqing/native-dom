@@ -1,28 +1,29 @@
 {
-  "id": "t909",
-  "title": "Land t885 (four more CodSpeed benchmarks) after its review, with t905's docs note",
-  "depends_on": [
-    "t886",
-    "t884",
-    "t906",
-    "t897",
-    "t901"
-  ],
-  "files": [
-    "packages/bench/src/codspeed/",
-    "packages/bench/src/native-dom.codspeed.bench.ts",
-    "packages/bench/README.md",
-    "docs/design/incremental-restyle.md",
-    "docs/design/performance.md"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main 1ffa6074561046a0ee3a9b0d82de5f18b847ec8f (wip/perf-2-t885, d84d91f rebased onto 1e67b41; results/t885-a1.json) plus any fix commits in the latest results/t886-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the gate AGENTS.md asks for the change (packages/bench), push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Report the CodSpeed benchmark step's time and count. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.\n\nAlso, as a separate commit in the same landing: 68b8bda8 (wip/perf-2-t906; results/t906-a1.json), the docs-only note on t905's no-go in docs/design/incremental-restyle.md and docs/design/performance.md. It replaces t905's fcac64c; don't land fcac64c, and don't land 68b8bda's parent f5e4b66 (research). Run `pnpm -w fmt` and `pnpm -w docs:links` for it.\n\nr22 pass 39: patch-ids match (1ffa607 and the reviewed d84d91f are the same diff, c286e095). Optional nit from results/t886-a1.json, in the docs commit: packages/bench/README.md 'parsed before' should read 'parsed more than once'.",
-  "model": null,
-  "effort": "medium",
-  "status": "todo",
-  "session": null,
-  "attempts": 0,
-  "wip_branch": null,
-  "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
-  "blocked_by": null,
-  "archived": false
+ "id": "t909",
+ "title": "Land t885 (four more CodSpeed benchmarks) after its review, with t905's docs note",
+ "depends_on": [
+  "t886",
+  "t884",
+  "t906",
+  "t897",
+  "t901"
+ ],
+ "files": [
+  "packages/bench/src/codspeed/",
+  "packages/bench/src/native-dom.codspeed.bench.ts",
+  "packages/bench/README.md",
+  "docs/design/incremental-restyle.md",
+  "docs/design/performance.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main 1ffa6074561046a0ee3a9b0d82de5f18b847ec8f (wip/perf-2-t885, d84d91f rebased onto 1e67b41; results/t885-a1.json) plus any fix commits in the latest results/t886-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the gate AGENTS.md asks for the change (packages/bench), push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Report the CodSpeed benchmark step's time and count. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.\n\nAlso, as a separate commit in the same landing: 68b8bda8 (wip/perf-2-t906; results/t906-a1.json), the docs-only note on t905's no-go in docs/design/incremental-restyle.md and docs/design/performance.md. It replaces t905's fcac64c; don't land fcac64c, and don't land 68b8bda's parent f5e4b66 (research). Run `pnpm -w fmt` and `pnpm -w docs:links` for it.\n\nr22 pass 39: patch-ids match (1ffa607 and the reviewed d84d91f are the same diff, c286e095). Optional nit from results/t886-a1.json, in the docs commit: packages/bench/README.md 'parsed before' should read 'parsed more than once'.",
+ "model": null,
+ "effort": "medium",
+ "status": "cancel",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
+ "blocked_by": null,
+ "archived": true,
+ "note": "r22 pass 43: merged into t916 (one landing task for both); not dropped."
 }
