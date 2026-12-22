@@ -4120,3 +4120,121 @@ fn a_box_moves_below_a_float_added_before_it() {
     doc.relayout(4.0);
     assert_eq!(doc.rect("t"), (0.0, 0.0, 300.0, 18.0));
 }
+
+/// Block layouts read their children's `min-width` through `item_min_width`, and lay
+/// block-level replaced boxes out beside floats, only where the per-box flags set after
+/// each build say a child needs it. The flags follow boxes moved to another parent, style
+/// changes and floats coming and going, in incremental layouts.
+#[test]
+fn block_item_flags_follow_moves_and_style_changes() {
+    let mut doc = layout(
+        "<div id=a style='width:50px'><div id=t style='min-width:min-content'>Unbreakable</div></div>\
+         <div id=b style='width:50px'><div id=u>Unbreakable</div></div>\
+         <div id=c style='display:flow-root; width:300px'>\
+           <div id=f style='float:right; width:250px; height:100px'></div>\
+           <canvas id=r width=100 height=10 style='display:block'></canvas></div>\
+         <div id=d style='display:flow-root; width:300px'>\
+           <div id=w style='display:flow-root; width:min-content'>Unbreakable</div></div>",
+        "body { margin: 0; font: 16px sans-serif }",
+    );
+    // Each box's offset from its container and its size.
+    let at = |doc: &Doc, id: &str, container: &str| {
+        let (r, c) = (doc.rect(id), doc.rect(container));
+        (r.0 - c.0, r.1 - c.1, r.2, r.3)
+    };
+    let close = |a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)| {
+        (a.0 - b.0).abs() < 0.006
+            && (a.1 - b.1).abs() < 0.006
+            && (a.2 - b.2).abs() < 0.006
+            && (a.3 - b.3).abs() < 0.006
+    };
+    let check = |doc: &Doc, step: &str, expected: &[(&str, &str, (f32, f32, f32, f32))]| {
+        for &(id, container, rect) in expected {
+            let got = at(doc, id, container);
+            assert!(close(got, rect), "{step}: {id} {got:?}, expected {rect:?}");
+        }
+    };
+    check(
+        &doc,
+        "initial",
+        &[
+            ("t", "a", (0.0, 0.0, 90.73, 18.0)),
+            ("u", "b", (0.0, 0.0, 50.0, 18.0)),
+            ("r", "c", (0.0, 100.0, 100.0, 10.0)),
+            ("w", "d", (0.0, 0.0, 90.73, 18.0)),
+        ],
+    );
+    let (a, b, c, d) = (doc.id("a"), doc.id("b"), doc.id("c"), doc.id("d"));
+    let (t, u, f, r, w) = (
+        doc.id("t"),
+        doc.id("u"),
+        doc.id("f"),
+        doc.id("r"),
+        doc.id("w"),
+    );
+    // A box with an intrinsic `min-width` keyword moved to a parent that had none.
+    doc.store.append_child(b, t).unwrap();
+    doc.relayout(2.0);
+    check(
+        &doc,
+        "moved",
+        &[
+            ("u", "b", (0.0, 0.0, 50.0, 18.0)),
+            ("t", "b", (0.0, 18.0, 90.73, 18.0)),
+        ],
+    );
+    // The keyword removed from one box and given to another.
+    doc.store.set_attribute(t, "style", "").unwrap();
+    doc.store
+        .set_attribute(u, "style", "min-width:min-content")
+        .unwrap();
+    doc.relayout(3.0);
+    check(
+        &doc,
+        "restyled",
+        &[
+            ("u", "b", (0.0, 0.0, 90.73, 18.0)),
+            ("t", "b", (0.0, 18.0, 50.0, 18.0)),
+        ],
+    );
+    // A replaced box and a box sized by a width keyword moved between a context with a
+    // float and one without.
+    doc.store.append_child(a, r).unwrap();
+    doc.store.append_child(c, w).unwrap();
+    doc.relayout(4.0);
+    check(
+        &doc,
+        "swapped",
+        &[
+            ("r", "a", (0.0, 0.0, 100.0, 10.0)),
+            ("w", "c", (0.0, 100.0, 90.73, 18.0)),
+        ],
+    );
+    doc.store.append_child(c, r).unwrap();
+    doc.store.append_child(d, w).unwrap();
+    doc.relayout(5.0);
+    check(
+        &doc,
+        "swapped back",
+        &[
+            ("r", "c", (0.0, 100.0, 100.0, 10.0)),
+            ("w", "d", (0.0, 0.0, 90.73, 18.0)),
+        ],
+    );
+    // The float stops floating, then floats again.
+    doc.store
+        .set_attribute(f, "style", "width:250px; height:100px")
+        .unwrap();
+    doc.relayout(6.0);
+    check(&doc, "unfloated", &[("r", "c", (0.0, 100.0, 100.0, 10.0))]);
+    doc.store
+        .set_attribute(f, "style", "float:right; width:150px; height:100px")
+        .unwrap();
+    doc.relayout(7.0);
+    check(&doc, "refloated", &[("r", "c", (0.0, 0.0, 100.0, 10.0))]);
+    doc.store
+        .set_attribute(f, "style", "float:right; width:250px; height:100px")
+        .unwrap();
+    doc.relayout(8.0);
+    check(&doc, "widened", &[("r", "c", (0.0, 100.0, 100.0, 10.0))]);
+}

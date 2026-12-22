@@ -117,7 +117,8 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    fn push_box(&mut self, b: LBox) -> u32 {
+    fn push_box(&mut self, mut b: LBox) -> u32 {
+        b.block_item_candidate = super::tree::is_block_item_candidate(&b);
         let index = self.engine.boxes.len() as u32;
         if let Some(node) = b.node {
             let slot = node.index();
@@ -226,7 +227,9 @@ impl Builder<'_> {
         let root = &mut self.engine.boxes[start as usize];
         root.parent = parent;
         // The parent's build marks its rendered legend again.
-        root.rendered_legend = false;
+        if root.fieldset == super::FieldsetRole::RenderedLegend {
+            root.fieldset = super::FieldsetRole::None;
+        }
         self.moved.roots.push((start, old_parent));
         self.moved.count += (end_old - start_old) as usize;
         Some(start)
@@ -522,8 +525,8 @@ impl Builder<'_> {
                         .is_some_and(|n| self.store.is_html_element_named(n, "legend"))
             });
         if let Some(legend) = legend {
-            self.engine.boxes[legend as usize].rendered_legend = true;
-            self.engine.boxes[index as usize].fieldset = true;
+            self.engine.boxes[legend as usize].fieldset = super::FieldsetRole::RenderedLegend;
+            self.engine.boxes[index as usize].fieldset = super::FieldsetRole::Fieldset;
         }
     }
 

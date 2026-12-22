@@ -54,6 +54,16 @@ pub(crate) enum Kind {
     Span,
 }
 
+/// A box's part in a fieldset's layout with a rendered legend ([`fieldset`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FieldsetRole {
+    None,
+    /// A fieldset with a rendered legend among its children.
+    Fieldset,
+    /// A fieldset's rendered legend: its first `<legend>` child, in flow.
+    RenderedLegend,
+}
+
 pub(crate) struct LBox {
     pub node: Option<NodeId>,
     pub kind: Kind,
@@ -79,10 +89,10 @@ pub(crate) struct LBox {
     /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
     /// own it is still one line tall, so the caret has somewhere to go.
     pub line_if_empty: bool,
-    /// A fieldset with a rendered legend among its children ([`fieldset`]).
-    pub fieldset: bool,
-    /// A fieldset's rendered legend: its first `<legend>` child, in flow.
-    pub rendered_legend: bool,
+    /// A fieldset with a rendered legend among its children ([`fieldset`]), or that
+    /// rendered legend. One field for the two, which no box is both, keeps `LBox` within
+    /// its size budget (`box_sizes`).
+    pub fieldset: FieldsetRole,
     /// Whether the box is in a `position: fixed` subtree (itself or a box it is
     /// positioned in is fixed), so it stays put when the document scrolls. Set when boxes
     /// are placed; spans read their inline formatting context root's.
@@ -91,6 +101,10 @@ pub(crate) struct LBox {
     /// subtree's boxes as one run. The next build moves the run when nothing in the
     /// element's flat subtree changed ([`build`]).
     pub principal: bool,
+    /// Whether the box is replaced or its parent's block layout may read its `min-width`
+    /// from [`tree::item_min_width`]: the boxes [`tree::block_item_flags`] looks at. Set
+    /// from the style when the box is built; a moved box keeps it, as its style is the same.
+    pub block_item_candidate: bool,
 }
 
 /// The fields of an [`LBox`] that few boxes use, behind one pointer: a box without them
@@ -189,10 +203,10 @@ impl LBox {
             fragments: Vec::new(),
             rare: None,
             line_if_empty: false,
-            fieldset: false,
-            rendered_legend: false,
+            fieldset: FieldsetRole::None,
             fixed: false,
             principal: false,
+            block_item_candidate: false,
         }
     }
 }
@@ -300,6 +314,9 @@ pub struct LayoutEngine {
     /// Which boxes of the current tree lay out in a block formatting context with floats
     /// ([`reuse::float_hazard`]), kept for the next layout's comparison.
     float_hazard: Vec<bool>,
+    /// Per box of the current tree, how its parent's block layout reads its style
+    /// ([`tree::block_item_flags`]); a buffer kept between layouts.
+    block_item_flags: Vec<u8>,
     /// Per box of the previous tree, one past the last box of its subtree (a buffer kept
     /// between layouts).
     run_ends: Vec<u32>,
@@ -361,6 +378,7 @@ impl LayoutEngine {
             changed: Vec::new(),
             epoch: 0,
             float_hazard: Vec::new(),
+            block_item_flags: Vec::new(),
             run_ends: Vec::new(),
             stats: LayoutStats::default(),
         }
@@ -454,6 +472,7 @@ impl LayoutEngine {
             reuse::Reuse::default()
         };
         self.float_hazard = new_hazard;
+        tree::block_item_flags(&self.boxes, &self.float_hazard, &mut self.block_item_flags);
         drop(old_boxes);
         self.stats.moved_boxes += moved.count as u64;
         if !reuse.root_clean {

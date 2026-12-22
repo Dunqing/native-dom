@@ -360,7 +360,6 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
         ("rare fields", rare(x) == rare(y)),
         ("line if empty", x.line_if_empty == y.line_if_empty),
         ("fieldset", x.fieldset == y.fieldset),
-        ("rendered legend", x.rendered_legend == y.rendered_legend),
     ]
     .into_iter()
     .find(|(_, same)| !same)

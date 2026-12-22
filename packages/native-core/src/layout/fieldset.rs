@@ -19,12 +19,9 @@ pub(crate) fn compute(
 ) -> LayoutOutput {
     use taffy::{CoreStyle as _, MaybeResolve as _, ResolveOrZero as _};
     let mut output = super::tree::block_layout(pass, node, inputs, None);
-    let Some(position) = pass
-        .lbox(node)
-        .children
-        .iter()
-        .position(|&c| pass.engine.boxes[c as usize].rendered_legend)
-    else {
+    let Some(position) = pass.lbox(node).children.iter().position(|&c| {
+        pass.engine.boxes[c as usize].fieldset == super::FieldsetRole::RenderedLegend
+    }) else {
         return output;
     };
     let children = pass.lbox(node).children.clone();
