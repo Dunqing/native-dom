@@ -16,5 +16,6 @@
  "wip_branch": "wip/perf-2-t862",
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "superseded_by": "t863: a650ff7 contains 74a7477 and 08f5b5d; land that, not these alone"
 }
