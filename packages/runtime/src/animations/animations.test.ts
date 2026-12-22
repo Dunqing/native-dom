@@ -1027,6 +1027,128 @@ it("restarts a finished CSS animation when its element is shown again, as Chromi
   }
 });
 
+it("cancels an ended CSSAnimation that display: none drops and gives the restart a new one, as Chromium 159", () => {
+  vi.useFakeTimers();
+  try {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>@keyframes g { from { opacity: 0 } } .f { animation: g 50ms forwards } " +
+      ".n { animation: g 50ms } .b::before { content: 'x'; animation: g 50ms forwards } " +
+      ".e { animation: g 50ms -100ms forwards } .hide { display: none } " +
+      ".contents { display: contents } .off { animation-name: none }</style>";
+    const run = (className: string, hide: (element: HTMLElement) => () => void) => {
+      document.body.innerHTML = `<section><div class="${className}"></div></section>`;
+      const element = document.querySelector("div") as HTMLElement;
+      const list = () => element.getAnimations({ subtree: true });
+      const [old] = list();
+      vi.advanceTimersByTime(100);
+      const ended = [old.playState, list().length];
+      const show = hide(element);
+      const count = list().length;
+      const hidden = [old.playState, count];
+      show();
+      const [next] = list();
+      return [...ended, ...hidden, next === old, next?.playState];
+    };
+    const self = (element: HTMLElement) => {
+      element.classList.add("hide");
+      return () => element.classList.remove("hide");
+    };
+    const ancestor = (element: HTMLElement) => {
+      element.parentElement!.className = "hide";
+      return () => (element.parentElement!.className = "");
+    };
+    // Hidden, the ended animation's object goes idle whether or not it fills, and the
+    // restart gets a new object.
+    expect(run("f", self)).toEqual(["finished", 1, "idle", 0, false, "running"]);
+    expect(run("n", ancestor)).toEqual(["finished", 0, "idle", 0, false, "running"]);
+    // A ::before of a hidden host restarts too.
+    expect(run("b", self)).toEqual(["finished", 1, "idle", 0, false, "running"]);
+    // Hidden and shown again before the next listing.
+    const flushed = (element: HTMLElement) => {
+      element.classList.add("hide");
+      window.getComputedStyle(element).opacity;
+      element.classList.remove("hide");
+      return () => {};
+    };
+    expect(run("n", flushed)).toEqual(["finished", 0, "idle", 1, false, "running"]);
+    // A restart that has ended by its listing (a negative delay past its end) too.
+    expect(run("e", flushed)).toEqual(["finished", 1, "idle", 1, false, "finished"]);
+    // The name removed and given back.
+    const renamed = (element: HTMLElement) => {
+      element.classList.add("off");
+      return () => element.classList.remove("off");
+    };
+    expect(run("f", renamed)).toEqual(["finished", 1, "idle", 0, false, "running"]);
+    // display: contents keeps it.
+    const contents = (element: HTMLElement) => {
+      element.classList.add("contents");
+      return () => element.classList.remove("contents");
+    };
+    expect(run("f", contents)).toEqual(["finished", 1, "finished", 1, true, "finished"]);
+    window.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("tracks a held ended CSSAnimation across restarts and frames, as Chromium 159", async () => {
+  const realSetTimeout = globalThis.setTimeout;
+  vi.useFakeTimers();
+  try {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>@keyframes g { from { opacity: 0 } } .f { animation: g 50ms forwards } " +
+      ".n { animation: g 50ms } .hide { display: none }</style>";
+    document.body.innerHTML = '<div class="f"></div><div class="n"></div>';
+    const [filling, plain] = Array.from(document.querySelectorAll("div")) as HTMLElement[];
+    const [a, b] = [filling, plain].map((element) => element.getAnimations()[0]);
+    vi.advanceTimersByTime(100);
+    expect([a.playState, b.playState, plain.getAnimations()]).toEqual(["finished", "finished", []]);
+    // Hidden and shown again, and the new runs end too before the next listing.
+    for (const element of [filling, plain]) {
+      element.classList.add("hide");
+      window.getComputedStyle(element).opacity;
+      element.classList.remove("hide");
+    }
+    window.getComputedStyle(plain).opacity;
+    vi.advanceTimersByTime(100);
+    const [next] = filling.getAnimations();
+    expect([a.playState, b.playState, next === a, next.playState]).toEqual([
+      "idle",
+      "idle",
+      false,
+      "finished"
+    ]);
+    // Style changes that keep the run keep the object: a new duration, or no fill.
+    document.body.innerHTML = '<div class="f"></div>';
+    const only = document.querySelector("div") as HTMLElement;
+    const [kept] = only.getAnimations();
+    vi.advanceTimersByTime(100);
+    only.style.animationDuration = "20ms";
+    only.style.setProperty("animation-fill-mode", "none");
+    expect([kept.playState, only.getAnimations()]).toEqual(["finished", []]);
+    only.style.removeProperty("animation-fill-mode");
+    expect(only.getAnimations()).toEqual([kept]);
+    // Animation frames follow a held object too, when it is the only one.
+    document.body.innerHTML = '<div class="n" id="d"></div>';
+    const d = document.getElementById("d") as HTMLElement;
+    const [e] = d.getAnimations();
+    vi.advanceTimersByTime(100);
+    expect([e.playState, document.getAnimations()]).toEqual(["finished", []]);
+    // With nothing running, the style change's frame is on real timers.
+    d.classList.add("hide");
+    window.requestAnimationFrame(() => {});
+    await new Promise((resolve) => realSetTimeout(resolve, 40));
+    expect(e.playState).toBe("idle");
+    window.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps a CSS transition's object while it runs, whatever the timeline's time", async () => {
   // The runtime tells a transition from an earlier one of the same property by its
   // creation time. 1001 ms is 1.001 s, which reads back as 1000.9999999999999 ms: the

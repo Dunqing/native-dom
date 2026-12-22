@@ -2430,6 +2430,7 @@ export function animateElement(
 /** A CSS animation or transition as native-core lists it. Times are in milliseconds. */
 export interface NativeCssAnimation {
   transition: boolean;
+  /** A transition's id, or an animation's run: zero until its start is delivered. */
   transitionId: number;
   target: AnimationTarget;
   /** The pseudo-element, as `::before`, or null for the element itself. */
@@ -2458,9 +2459,10 @@ export interface CssAnimationHost {
   mayAnimate(document: object): boolean;
   /**
    * Restyles at the current time and lists the document's CSS animations and
-   * transitions, or null when it has no styles.
+   * transitions, or null when it has no styles. Ended animations that don't fill
+   * forwards are listed only when `ended`.
    */
-  list(document: object): NativeCssAnimation[] | null;
+  list(document: object, ended: boolean): NativeCssAnimation[] | null;
   /** The transition's easing: its transition-timing-function. */
   transitionEasing(target: AnimationTarget, pseudo: string | null, property: string): string;
   /** The animation's position in the animation-name list, -1 when it isn't in it. */
@@ -2487,6 +2489,20 @@ type CssOwnedAnimation = CSSAnimation | CSSTransition;
 
 /** Per document, the CSS animation objects by key (`cssKey`). */
 const cssAnimations = new WeakMap<object, Map<string, CssOwnedAnimation>>();
+/**
+ * Per document, by key, the objects of ended CSS animations that don't fill: script may
+ * hold them, and they go idle when native-core stops listing their animation.
+ */
+const endedCssAnimations = new WeakMap<object, Map<string, CSSAnimation>>();
+
+function endedCssAnimation(document: object, key: string, animation: CSSAnimation): void {
+  let ended = endedCssAnimations.get(document);
+  if (!ended) {
+    ended = new Map();
+    endedCssAnimations.set(document, ended);
+  }
+  ended.set(key, animation);
+}
 const targetIds = new WeakMap<object, number>();
 let nextTargetId = 0;
 
@@ -2692,7 +2708,8 @@ function createCssAnimation(item: NativeCssAnimation): CssOwnedAnimation {
 
 /** The end of a CSS animation's active interval, in local time. */
 function cssEnd(item: NativeCssAnimation): number {
-  return item.delay + item.duration * item.iterations;
+  // The effect's end time: a negative delay past the active interval ends it at 0.
+  return Math.max(0, item.delay + item.duration * item.iterations);
 }
 
 /** Brings a CSS animation object to native-core's state for it. */
@@ -2795,6 +2812,25 @@ function dropCssAnimation(document: object, animation: CssOwnedAnimation, now: n
   }
 }
 
+function fillsForwards(fill: FillMode): boolean {
+  return fill === "forwards" || fill === "both";
+}
+
+/**
+ * Whether native-core started the object's animation over since its last listing:
+ * `display: none` or `animation-name` dropped it, and the run listed now is another
+ * (`transitionId` holds an animation's run, zero until its start is delivered).
+ */
+function restartedCssAnimation(animation: CssOwnedAnimation, item: NativeCssAnimation): boolean {
+  const run = animation._native.transitionId;
+  return (
+    animation instanceof CSSAnimation &&
+    !animation._canceled &&
+    run !== 0 &&
+    item.transitionId !== run
+  );
+}
+
 function endCssAnimation(animation: CssOwnedAnimation, now: number): void {
   const item = animation._native;
   // Script's timing, not the clock, says where a script-controlled one is.
@@ -2828,11 +2864,30 @@ export function syncCssAnimations(
     frameSettlesWaited = false;
   }
   let live = cssAnimations.get(document);
-  // Objects are made by getAnimations(): a frame has none to update until then.
-  if (!host || (!live && (frame || !host.mayAnimate(document)))) {
+  const ended = endedCssAnimations.get(document);
+  // Objects are made by getAnimations(): a frame has none to update until then, apart
+  // from the ended ones script may hold.
+  if (!host || (!live && !ended && (frame || !host.mayAnimate(document)))) {
     return [];
   }
-  const items = host.list(document);
+  const creating = live !== undefined || !frame;
+
+  // Ended animations that don't fill are listed only for objects that may be or become
+  // one (a style change can also take a fill away), as listing them costs every later
+  // listing.
+  let holding = ended !== undefined;
+  if (live && !holding) {
+    for (const animation of live.values()) {
+      if (
+        animation instanceof CSSAnimation &&
+        (!fillsForwards(animation._native.fill) || animation.playState === "finished")
+      ) {
+        holding = true;
+        break;
+      }
+    }
+  }
+  const items = host.list(document, holding);
   if (items === null) {
     return [];
   }
@@ -2840,20 +2895,65 @@ export function syncCssAnimations(
   // before): an animation it ended and dropped then must not look canceled.
   now = Math.max(now, host.now(document));
   if (!live) {
-    if (items.length === 0) {
+    if (items.length === 0 && !ended) {
       return [];
     }
     live = new Map();
     cssAnimations.set(document, live);
   }
-  const seen = new Set<string>();
+  const keys = items.map(cssKey);
+  const seen = new Set(keys);
+  // What native-core dropped first: transitions that ended then settle before the
+  // animations it lists as ended, as in Chromium's composite order.
+  for (const [key, animation] of live) {
+    if (seen.has(key)) {
+      continue;
+    }
+    if (animation instanceof CSSAnimation && animation._native.state === "finished") {
+      // native-core lists an ended animation until `animation-name`, `display: none` on
+      // its element, an ancestor or its pseudo-element, or the element's removal drops
+      // it. Chromium cancels the object then, whether or not it fills. One that ended
+      // since the last listing is held at its end below.
+      cancelCssAnimation(animation);
+    } else {
+      dropCssAnimation(document, animation, now);
+    }
+    live.delete(key);
+  }
+  if (ended) {
+    for (const [key, animation] of ended) {
+      if (!seen.has(key)) {
+        cancelCssAnimation(animation);
+        ended.delete(key);
+      }
+    }
+  }
   let pending = false;
-  for (const item of items) {
-    const key = cssKey(item);
-    seen.add(key);
+  for (const [index, item] of items.entries()) {
+    const key = keys[index];
     let animation = live.get(key);
+    if (!animation && ended?.has(key)) {
+      animation = ended.get(key)!;
+      ended.delete(key);
+      live.set(key, animation);
+    }
+    if (animation && restartedCssAnimation(animation, item)) {
+      // display: none, or a name removed and given back, ended the animation and
+      // native-core started it over: Chromium gives the new run a new object, and the
+      // old one stays idle.
+      cancelCssAnimation(animation);
+      live.delete(key);
+      animation = undefined;
+    }
     const created = animation === undefined;
     if (!animation) {
+      if (
+        !creating ||
+        (item.state === "finished" && !item.transition && !fillsForwards(item.fill))
+      ) {
+        // Ended and not in effect: only an object script already holds is kept.
+        continue;
+      }
       animation = createCssAnimation(item);
       live.set(key, animation);
     }
@@ -2862,33 +2962,21 @@ export function syncCssAnimations(
   }
   const result: CssOwnedAnimation[] = [];
   for (const [key, animation] of live) {
-    if (!seen.has(key)) {
-      dropCssAnimation(document, animation, now);
-      const fill = animation.effect?.getTiming().fill;
-      if (
-        animation instanceof CSSAnimation &&
-        animation.playState === "finished" &&
-        (fill === "forwards" || fill === "both")
-      ) {
-        // A finished animation that fills forwards stays listed while its element
-        // still names it, as in browsers; native-core drops it once it ends. Once the
-        // name goes, the animation is canceled.
-        const target = animation._native.target;
-        if (
-          target.isConnected &&
-          host.animationIndex(target, animation._native.pseudo, animation.animationName) >= 0
-        ) {
-          result.push(animation);
-          continue;
-        }
-        cancelCssAnimation(animation);
-      }
-      live.delete(key);
-      continue;
-    }
     if (isRelevant(animation)) {
       result.push(animation);
+    } else if (
+      animation instanceof CSSAnimation &&
+      animation.playState === "finished" &&
+      !fillsForwards(animation._native.fill)
+    ) {
+      // Ended and not listed by getAnimations(): it waits apart from the live objects,
+      // so that frames don't make objects before getAnimations() does.
+      live.delete(key);
+      endedCssAnimation(document, key, animation);
     }
+  }
+  if (ended?.size === 0) {
+    endedCssAnimations.delete(document);
   }
   if (pending) {
     host.requestFrame(document);

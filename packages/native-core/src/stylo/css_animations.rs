@@ -41,7 +41,8 @@ pub struct CssAnimationInfo {
     pub transition: bool,
     /// The animation's name or the transition's property.
     pub name: String,
-    /// Stable across pending start-time changes, zero for CSS animations.
+    /// A transition's id, stable across pending start-time changes, or a CSS
+    /// animation's run (`AnimationMarks::run`).
     pub transition_id: u32,
     /// Its timeline start before the delay.
     pub created: f64,
@@ -96,8 +97,9 @@ pub enum CssAnimationControl {
 
 impl StyleEngine {
     /// The CSS animations and transitions of connected elements and their
-    /// pseudo-elements, as of the last flush. Canceled ones are left out.
-    pub fn css_animations(&mut self, store: &DocumentStore) -> Vec<CssAnimationInfo> {
+    /// pseudo-elements, as of the last flush. Canceled ones are left out, and so are
+    /// ended animations that don't fill forwards unless `ended`.
+    pub fn css_animations(&mut self, store: &DocumentStore, ended: bool) -> Vec<CssAnimationInfo> {
         let previous = std::mem::take(&mut self.listed_transitions.entries);
         let sets = self.animations.sets.read();
         let mut out = Vec::new();
@@ -156,14 +158,16 @@ impl StyleEngine {
                     KeyframesIterationState::Infinite(current) => (current, f64::INFINITY),
                 };
                 // An ended animation is listed while it fills, as getAnimations() lists
-                // the animations in effect.
-                let ended = self.animation_ended(key, &animation.name);
-                if ended && !fills_forwards(animation) {
+                // the animations in effect. The runtime asks for the others while it
+                // holds their objects: it cancels one when `animation-name`, `display:
+                // none` or the element's removal drops its animation, as Chromium does.
+                let over = self.animation_ended(key, &animation.name);
+                if over && !ended && !fills_forwards(animation) {
                     continue;
                 }
                 let state = match animation.state {
                     AnimationState::Canceled => continue,
-                    _ if ended => CssAnimationState::Finished,
+                    _ if over => CssAnimationState::Finished,
                     AnimationState::Finished => CssAnimationState::Finished,
                     // The progress counts from the current iteration.
                     AnimationState::Paused(progress) => CssAnimationState::Paused(
@@ -175,7 +179,7 @@ impl StyleEngine {
                     target,
                     pseudo: key.pseudo_element,
                     transition: false,
-                    transition_id: 0,
+                    transition_id: self.marks.run(key, &animation.name),
                     name: animation.name.to_string(),
                     // `started_at` is the start of the current iteration, after the delay.
                     created: animation.started_at - current * animation.duration - animation.delay,

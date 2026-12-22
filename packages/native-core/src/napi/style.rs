@@ -336,13 +336,14 @@ impl NativeDocument {
     /// element id, pseudo-element, name or property, creation time, delay, duration,
     /// iterations ("Infinity" for infinite), direction, fill, state ("running",
     /// "paused" or "finished"), paused local time, transition id, ...]`, times in milliseconds. Their
-    /// events wait for the next `styloTickAnimations()`.
+    /// events wait for the next `styloTickAnimations()`. Ended animations that don't
+    /// fill forwards are listed only when `ended`.
     #[napi]
-    pub fn stylo_css_animations(&mut self) -> Vec<String> {
+    pub fn stylo_css_animations(&mut self, ended: bool) -> Vec<String> {
         let Some((engine, store)) = self.flushed_stylo(0.0) else {
             return Vec::new();
         };
-        let items = engine.css_animations(store);
+        let items = engine.css_animations(store, ended);
         self.stylo_times_ms
             .relist(items.iter().map(|item| item.created));
         let times = &self.stylo_times_ms;
