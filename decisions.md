@@ -1261,3 +1261,11 @@ Coordinator's decision (not the user's): the screen's change at 24547c2 (browser
 ## 2026-12-22 ~07:41 UTC (r22 pass 46): order for the two finished Vitest changes
 
 The user, answering the coordinator's proposal on the two finished Vitest changes on the user's fork, said: "yes, that order is ok". Order: (a) leave vitest-dev/vitest#12322 as it is; (b) after it is merged or closed, open the CommonJS change as its own PR (Dunqing/vitest perf/vm-cjs-resolve-cache, b620d0dd and 17aa8333; draft text in pr-draft.md on wip/vm-cjs-resolve-bench; worker session_018ogydah1E6ktTLAKtRNguj); (c) after that, the shared resolution cache for isolated forks (wip/perf-2-t844-p3 836933b), prepared against current Vitest first. The order is approved, not any PR: each PR still needs the user's confirmation of its exact text, and no Vitest issue or PR is opened before that. The user's no-Vitest-PRs rule stays until then.
+
+## 2026-12-22 ~07:48 UTC (r22 pass 47): correction, the CommonJS PR is dropped
+
+Supersedes the ordering of steps (b) and (c) in the pass 46 entry. The user, correcting the coordinator, said: "isn't we today eariler benchmarked that without improvement, am i wrong?". As the coordinator reports it (not rechecked by this pass): in session_018ogydah1E6ktTLAKtRNguj on 2026-12-22 they concluded that the CommonJS require.resolve cache in vm pools (Dunqing/vitest perf/vm-cjs-resolve-cache, 17aa8333) saves only about 1% on typical repos and is not worth it. The earlier 6% on TanStack React Query came with a test setup that loaded an extra jsdom in every test file; the user's TanStack/query#12878 fixes that setup.
+
+- The CommonJS PR is dropped, not planned.
+- vitest-dev/vitest#12322 is merged (c2d3aa9, 2026-12-18).
+- The only remaining Vitest candidate is the shared resolution cache for isolated forks. The user has newer work on it at Dunqing/vitest perf/shared-resolve-cache-experimental (86f9a32, 2026-12-21, opt-in experimental.sharedResolveCache). Nothing is done on it unless the user asks, and no Vitest PR is opened without the user's confirmation of its exact text.

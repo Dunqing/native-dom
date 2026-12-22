@@ -618,8 +618,8 @@
   "2026-12-22 (r22, coordinator's precaution, not a user decision; the user can lift it): HOLD ON LANDING until v0.0.14 is tagged. Workers push gated work to wip/perf-2-<id> and report blocked with the plan \"land <sha> on main after v0.0.14\". Once the tag exists or the user lifts the hold, requeue those tasks to land; their review tasks (t856, t858, t861) run after landing."
  ],
  "t829_followups": [
-  "The per-worker module-text map is the user's open PR vitest-dev/vitest#12322.",
+  "The per-worker module-text map was the user's PR vitest-dev/vitest#12322, merged (c2d3aa9, 2026-12-18).",
   "The warm-runtime design study (wip/perf-2-t829 52bd2cb, research/t829/DESIGN-warm-runtime.md) recommends no runtime rewrite now."
  ],
- "vitest_pr_plan": "For the next coordinator's handoff. User \"yes, that order is ok\" (decisions.md 2026-12-22 pass 46): (a) leave vitest-dev/vitest#12322 as it is; (b) after it is merged or closed, open the CommonJS change as its own PR (Dunqing/vitest perf/vm-cjs-resolve-cache, b620d0dd and 17aa8333; draft text in pr-draft.md on wip/vm-cjs-resolve-bench; worker session_018ogydah1E6ktTLAKtRNguj); (c) after that, the shared resolution cache for isolated forks (wip/perf-2-t844-p3 836933b), prepared against current Vitest first. The order is approved, not any PR: each PR still needs the user's confirmation of its exact text, and no Vitest issue or PR is opened before that. The user's no-Vitest-PRs rule stays until then."
+ "vitest_pr_plan": "For the next coordinator's handoff (decisions.md 2026-12-22 pass 47, correcting pass 46). The CommonJS require.resolve cache PR is dropped, not planned (about 1% on typical repos). vitest-dev/vitest#12322 is merged (c2d3aa9, 2026-12-18). The only remaining Vitest candidate is the shared resolution cache for isolated forks; the user's newer work is at Dunqing/vitest perf/shared-resolve-cache-experimental (86f9a32, 2026-12-21, opt-in experimental.sharedResolveCache). Do nothing on it unless the user asks; no Vitest PR without the user's confirmation of its exact text."
 }
