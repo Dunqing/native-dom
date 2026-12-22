@@ -1,0 +1,22 @@
+{
+ "task": "t886",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "d84d91f79c565be661aa4b67aaf3b409a141e5c3",
+ "reviewed": "wip/perf-2-t885 at d84d91f (one commit on f1567aa)",
+ "wip_branch": null,
+ "gate": "Review only, no code change, so no gate. /code-review medium on f1567aa..d84d91f: no important findings. Measurements on d84d91f with the release binding (md5 76f80394, same as t885's; no native change between f1567aa and d84d91f), Node 22.24.0, local callgrind.",
+ "summary": [
+  "No must-fix finding: t885 can land as planned. d84d91f merges cleanly with main 1e67b41; the only overlap in the bench package is main's 18b724b in frameworks.ts, a file d84d91f doesn't touch. Every brief point holds. Each benchmark is benchEach with setup in beforeEach, except the renamed querySelector one, which is benchShared and starts every call with marker class 'other'. Existing names are unchanged apart from the sanctioned querySelector rename. The diff touches only packages/bench (README and src/codspeed), with no dependency or runtime change.",
+  "Cache probe, counting native calls in the 8th call: querySelector first match after class mutation made 200 querySelectorCompiled calls. XML 10 distinct made 110 createElementNS and 0 importNodeFrom (10 real parses, not served from a cache). XML repeated made 22 createElementNS and 9 importNodeFrom (2 parses + 9 copies; t885's result says 8 copies). CSS-in-JS made 20 styloComputedValue calls, each a full flushed traversal, so 180 first styles, as claimed. Custom elements made 50 createElement, 100 setCustomElementDefined, 50 removeChild and 1 define. Form flow made 240 validityFlags and 20 setSelectorFormState. In a plain run of the same form, the first submit fires invalid on 4 controls, the second dispatches submit, and FormData has 5 entries.",
+  "Repeatability, 3 full callgrind runs: XML distinct 59.61M/59.61M/59.61M, XML repeated 16.66M/16.66M/16.67M, CSS-in-JS 10.77M/10.76M/10.77M, custom elements 19.83M/19.83M/19.82M, form 46.16M/46.16M/46.16M, querySelector 6.13M/6.13M/6.13M. The spread is 0.01-0.04%, and the counts match t885's within 0.1%. One pre-existing outlier: 'create an empty Window' (the worker's first benchmark) gave 751k/751k/799k, 6.3% (t885 reported max 0.43%).",
+  "Slowdown check (a 2,000-iteration loop at five sites, temporary, never committed; K = 158,164 instructions from querySelector's exact 200 calls): XML one-off 9.99 K vs repeated 2.02 K, so the one-off case stays uncached through the warm-up calls. CSS-in-JS 19.96 K (20 getComputedStyle calls). Custom element callbacks 300.05 K: the run makes exactly 300 callbacks (100 connected, 50 disconnected, 150 attributeChanged), and t885's '350 expected' was a miscount. Form-level checkValidityOf 20.05 K (2 submits x 10 forms). 'getComputedStyle after class change' 26.0 K, as t885 found.",
+  "CI cost: the worker process's instructions went 3.36G -> 3.52G (+4.8%). Run alone here, Vitest's Duration was 207 s on f1567aa and 222 s on d84d91f plus the slowdown loops (+7%). That projects CI's 97-118 s step to about 104-127 s, under the 3-minute cap. Not measured on CI; the CodSpeed workflow wasn't dispatched.",
+  "Fixes to make (nits, none blocking): (1) README CodSpeed section: 'keeps a copy of XML markup it parsed before' should say 'parsed more than once'. The copy is made on the second parse, and first sight keeps nothing (document-io.ts parsedXmlFor). (2) The form flow's name.focus() is a no-op in all 10 forms: the failed first submit's interactive validation has already focused #name. Drop the call or comment why it stays."
+ ],
+ "gotchas": [
+  "With trace-children, the main Vitest process's callgrind count depends on how many runs share the CPU (4.7G alone, 9.5G with 3 runs in parallel), so use the worker process's count, not the sum, as a CI-cost proxy.",
+  "Callgrind dumps: the dump triggered by 'Client Request: <file>::<describe>::<name>' names the benchmark whose stop dump came just before it. The setup and warm-up calls aren't collected (the hooks switch collection), so those dumps are tiny.",
+  "The local main checkout in a fresh container can be stale (be9a13d here, while origin/main was at 1e67b41): fetch before comparing."
+ ]
+}
