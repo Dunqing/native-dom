@@ -1325,3 +1325,7 @@ Under the user's "start the ckeditor follow-ups now that v0.0.14 is out": width 
 Candidate from t929/t934, recorded and not queued: a content-height column flex item that is a shrink-to-fit row with a ratio-only svg is 150 wide where Chromium gives 100 (main 835859b: 400). A fix would track whether the enclosing column's height is definite and drop the known height from the row's width measure when the item's flex basis is content-based (results/t934-a1.json).
 
 Candidates from t914 (results/t914-a1.json), recorded and not queued: (1) lists whose items anchor any :has() (sibling or descendant) keep main's whole-container restyle on child-list changes; (2) :has(:first-child + .x) stays stale in 5 of 300 random seeds, on main before t913 too.
+
+## 2026-12-22 ~10:30 UTC (r22 pass 63): performance round ends
+
+Coordinator's pass instruction (not a user quote): the performance round ends once t928 lands, except checking CodSpeed's "getBoundingClientRect after width change" (139 -> 144.3 ms on b61b71d). No new performance tasks without the user or a new lead above the bar. t915 (n8n profile) was negative: no lead above the bar, no follow-ups (results/t915-a1.json). t928 has landed (c29ed91) and the benchmark reads 144.20 ms there, so t938 compares f5d9d867 with b61b71d by instruction count.
