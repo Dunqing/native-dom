@@ -17,5 +17,5 @@
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 41: review c9550f1 (53772f6, c9550f1) on wip/perf-2-t892 before it lands; t916 lands it."
+ "note": "r22 pass 42: result a1 is in (no must-fix). Still running the coordinator's scrollable_bar check (message read 07:11:47; main 11/20 failed, fix 18/20); stays running until the answer is in its result, so t916 waits."
 }

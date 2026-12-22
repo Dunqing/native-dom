@@ -17,5 +17,5 @@
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 41"
+ "note": "r22 pass 42: don't start until t893 reports Trilium scrollable_bar 'stops a hold at the edge or a canceled pointer' interleaved on main and c9550f1; if it shows t892 makes it worse and that isn't fixed, block."
 }
