@@ -2385,6 +2385,28 @@ fn an_svg_image_lays_out_at_the_natural_size_it_has() {
     }
 }
 
+/// An SVG image with a zero width has no natural ratio: stretched across a 200px flex
+/// column it keeps its 10px height rather than an infinite one (Chromium 159).
+#[test]
+fn an_svg_image_with_a_zero_width_has_no_ratio() {
+    use crate::document::NaturalSize;
+    let mut doc = layout(
+        "<div id=d><img id=i></div>",
+        "body { margin: 0 } #d { display: flex; flex-direction: column; width: 200px }",
+    );
+    let size = NaturalSize {
+        width: Some(0.0),
+        height: Some(10.0),
+        ratio: None,
+    };
+    let id = doc.id("i");
+    doc.store.set_image_natural_size(id, Some(size)).unwrap();
+    doc.styles.flush(&mut doc.store, 1.0);
+    doc.layout.update(&doc.store, &doc.styles, 1.0, (800, 600));
+    assert_eq!(doc.rect("i"), (0.0, 0.0, 200.0, 10.0));
+    assert_eq!(doc.rect("d"), (0.0, 0.0, 200.0, 10.0));
+}
+
 /// An `<input type=image>` without an available image shows its alt text (else its title,
 /// else its value, else "Submit") after a 16px icon, as Chromium 159 lays out its fallback
 /// content; an empty one shows nothing. Sizes in Chromium for 13.333px Arial, rounded to 1/4 px.

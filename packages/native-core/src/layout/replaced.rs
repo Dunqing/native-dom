@@ -584,14 +584,15 @@ pub(crate) fn compute(
 }
 
 /// The natural aspect ratio of an image: its natural width over its natural height, or an
-/// `<svg>`'s viewBox ratio.
+/// `<svg>`'s viewBox ratio. A zero dimension gives no ratio (Chromium), which would
+/// otherwise divide a known width by 0.
 fn natural_ratio(replaced: Replaced) -> Option<f32> {
     match replaced {
         Replaced::Image {
             width: Some(w),
             height: Some(h),
             ..
-        } if h > 0.0 => Some(w / h),
+        } if w > 0.0 && h > 0.0 => Some(w / h),
         Replaced::Image { ratio, .. } => ratio,
         _ => None,
     }

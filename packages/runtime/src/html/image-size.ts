@@ -198,9 +198,10 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
     viewBox && viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0
       ? viewBox[2] / viewBox[3]
       : null;
+  // A dimension the ratio gives is capped too: Chromium 159 reports at most 33554432 for one.
   if (ratio !== null && (width === null) !== (height === null)) {
-    width ??= height! * ratio;
-    height ??= width / ratio;
+    width ??= Math.min(height! * ratio, 33554432);
+    height ??= Math.min(width / ratio, 33554432);
   }
   const svg = { width, height, ratio };
   if (width === null && height === null && ratio !== null) {

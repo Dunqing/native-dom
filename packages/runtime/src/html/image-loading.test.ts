@@ -434,7 +434,10 @@ it("reports an SVG's natural size as Chromium does", () => {
     ['width=" 30 "', 30, 150, [30, null, null]],
     ['width="-5" height="10"', 0, 10, [0, 10, null]],
     ['width="10" viewBox="0 0 0 1"', 10, 150, [10, null, null]],
-    [`width="${"9".repeat(400)}" height="40"`, 33554428, 40, [33554428, 40, null]]
+    [`width="${"9".repeat(400)}" height="40"`, 33554428, 40, [33554428, 40, null]],
+    // A dimension the viewBox gives is capped at 33554432.
+    ['height="40" viewBox="0 0 100000000 1"', 33554432, 40, [33554432, 40, 100000000]],
+    ['width="40" viewBox="0 0 1 100000000"', 40, 33554432, [40, 33554432, 1e-8]]
   ];
   for (const [attributes, width, height, [w, h, ratio]] of cases) {
     expect(size(attributes), attributes).toEqual({
