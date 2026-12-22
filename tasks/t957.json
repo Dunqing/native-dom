@@ -12,7 +12,7 @@
   "note": "r22 pass 75: from t948; before v0.0.15 (v0.0.14 lacks it)",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydb2VVthh4im5Bd93SZ",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t948",
   "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
