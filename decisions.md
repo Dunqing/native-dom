@@ -1277,3 +1277,7 @@ The user said: "yes, start those two drafts", answering the coordinator's offer 
 ## 2026-12-22 ~08:28 UTC (r22 pass 50): known gap recorded, not queued
 
 window.fetch(url, init) throws synchronously rather than rejecting when init is a Proxy whose getOwnPropertyDescriptor trap throws (t862's withHostBody). Very unlikely in real code; no task.
+
+## 2026-12-22 ~08:27 UTC (r22 pass 51): document Vitest browser mode
+
+The user said: "let's document how brwoser mode we support in Vitest now." Task t925: a docs-only design doc on wip/perf-2-t925. No separate review task: the coordinator shows it to the user, and it lands with the next landing after that. Its files include docs/design/vitest-integration.md, which t923 is also editing (other sections); it is started now anyway, and the overlap is resolved at landing.
