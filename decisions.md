@@ -1281,3 +1281,9 @@ window.fetch(url, init) throws synchronously rather than rejecting when init is 
 ## 2026-12-22 ~08:27 UTC (r22 pass 51): document Vitest browser mode
 
 The user said: "let's document how brwoser mode we support in Vitest now." Task t925: a docs-only design doc on wip/perf-2-t925. No separate review task: the coordinator shows it to the user, and it lands with the next landing after that. Its files include docs/design/vitest-integration.md, which t923 is also editing (other sections); it is started now anyway, and the overlap is resolved at landing.
+
+## 2026-12-22 ~08:36 UTC (r22 pass 52): effort rule, Vitest proposal text
+
+The user's effort rule changed today (dotfiles 0c7b1f6, task-board-coordination skill): `high` for writing, fixing, investigating or reviewing code; `medium` for landing reviewed work, docs, PR text, restacks, and reviews of trivial fixes. board.json's fix_task_flow note corrected: batch reviews get high.
+
+As the coordinator reports it: the user has the shorter Vitest API proposal text from the coordinator's chat, to rewrite in their own words. Nothing is posted.
