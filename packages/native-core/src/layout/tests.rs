@@ -3174,3 +3174,25 @@ fn zero_width_characters_have_no_advance_in_monospace() {
         assert!((w - width).abs() < 0.1, "{id}: {w}, Chromium {width}");
     }
 }
+
+/// The spans that close right after a line break's space end on that line, padding and
+/// all, with no empty fragment on the next line (Chromium 159; CKEditor's wrapped inline
+/// widgets counted one line too many).
+#[test]
+fn spans_closing_at_a_break_end_on_its_line() {
+    let words = "lorem ".repeat(14);
+    let doc = layout(
+        &format!(
+            "<!DOCTYPE html><div>ab&nbsp;<span id=c><span id=l>{words}</span></span>cd</div>\
+             <div>ab&nbsp;<span id=p style='padding-right:5px'>{words}</span>cd</div>"
+        ),
+        "body { margin: 0 } div { width: 288px; font: 16px/20px monospace }",
+    );
+    for id in ["c", "l", "p"] {
+        let fragments = doc.layout.fragments(doc.id(id)).unwrap();
+        assert_eq!(fragments.len(), 3, "{id}: {fragments:?}");
+    }
+    let last = *doc.layout.fragments(doc.id("p")).unwrap().last().unwrap();
+    let width = last.right - last.left;
+    assert!((width - 283.45).abs() < 0.1, "{last:?}");
+}
