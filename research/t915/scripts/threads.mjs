@@ -1,0 +1,13 @@
+import { readdirSync, readFileSync } from "node:fs";
+const names = () => readdirSync("/proc/self/task").map((t) => readFileSync(`/proc/self/task/${t}/comm`, "utf8").trim());
+const before = names();
+const rt = await import(process.argv[2]);
+const W = rt.Window ?? rt.default?.Window;
+const w = new W({ url: "http://localhost/" });
+w.document.body.innerHTML = "<div style='color:red'><span>x</span></div>";
+w.getComputedStyle(w.document.querySelector("span")).color;
+await new Promise((r) => setTimeout(r, 300));
+const after = names();
+const count = (l) => l.reduce((m, n) => ((m[n] = (m[n] || 0) + 1), m), {});
+console.log("before", JSON.stringify(count(before)));
+console.log("after ", JSON.stringify(count(after)));

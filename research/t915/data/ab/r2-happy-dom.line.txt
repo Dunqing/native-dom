@@ -1,0 +1,1 @@
+[happy-dom] run 1: exit=0 passed=2135/2182 wall=205.40s peakPss=3291MB peakProcPss=1762MB anonHugeAtPeak=196MB duration=203.41s env=47.20s transform=115.31s setup=65.42s import=272.11s tests=84.52s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-

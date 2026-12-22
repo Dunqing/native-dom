@@ -1,0 +1,1 @@
+[jsdom] run 1: exit=0 passed=2135/2182 wall=210.72s peakPss=3231MB peakProcPss=1665MB anonHugeAtPeak=184MB duration=208.52s env=57.83s transform=120.11s setup=60.51s import=267.12s tests=95.18s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-

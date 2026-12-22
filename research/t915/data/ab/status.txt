@@ -1,0 +1,9 @@
+r1-native-dom exit 0
+r1-happy-dom exit 0
+r1-jsdom exit 0
+r2-happy-dom exit 0
+r2-jsdom exit 0
+r2-native-dom exit 0
+r3-jsdom exit 0
+r3-native-dom exit 0
+r3-happy-dom exit 0
