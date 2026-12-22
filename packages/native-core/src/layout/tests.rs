@@ -3313,3 +3313,22 @@ fn ratio_only_svg_fills_a_flex_row_within_its_min_and_max_width() {
         assert_size(&doc, id, size, html);
     }
 }
+
+/// A `min-height: min-content` flex item is at least as tall as its content, also as a
+/// scroll container (CKEditor's math form fields, `flex: 1 0 60px`), and its container
+/// grows with it (Chromium 159).
+#[test]
+fn content_min_height_holds_a_scrolling_flex_item() {
+    let doc = layout(
+        "<!DOCTYPE html><div id=f style='display:flex;flex-direction:column;max-height:300px'>\
+         <div id=i style='flex:1 0 60px;min-height:min-content;overflow:auto'><div style='height:100px'></div></div>\
+         <div id=j style='flex:1 0 60px;min-height:min-content;overflow:auto'><div style='height:20px'></div></div></div>\
+         <div id=g style='display:flex;width:300px'><div id=k style='flex:0 1 60px;min-width:min-content;overflow:auto'>\
+         <div style='width:100px;height:10px'></div></div><div style='flex:1 0 300px'></div></div>",
+        "body { margin: 0 }",
+    );
+    assert_size(&doc, "f", (800.0, 160.0), "column");
+    assert_size(&doc, "i", (800.0, 100.0), "column");
+    assert_size(&doc, "j", (800.0, 60.0), "column");
+    assert_eq!(doc.rect("k").2, 100.0);
+}
