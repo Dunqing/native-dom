@@ -2,7 +2,6 @@
  "id": "t928",
  "title": "Land t913 (edge-child restyle) after its review",
  "depends_on": [
-  "t914",
   "t927",
   "t931",
   "t930"
@@ -11,12 +10,12 @@
   "packages/native-core/src/stylo/",
   "docs/design/incremental-restyle.md"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand t913 on main. Read results/t913-a1.json and results/t914-a*.json. Take af68db9 (wip/perf-2-t913; not the research commit 4e757f2) plus the fix commits t914 names (wip/perf-2-t914). If t914 reports an unfixed must-fix finding, write status `blocked` with it and don't land. Rebase on the latest main, run the AGENTS.md gate and native-core commands for the diff, push to main, then check CI, WPT and CodSpeed on the pushed SHA. You are the one landing at this time; t927 and t931 have landed before you. No separate review task.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand t913 on main. Read results/t913-a1.json and results/t914-a*.json. Take af68db9 (wip/perf-2-t913; not the research commit 4e757f2) plus the fix commits t914 names (wip/perf-2-t914). If t914 reports an unfixed must-fix finding, write status `blocked` with it and don't land. Rebase on the latest main, run the AGENTS.md gate and native-core commands for the diff, push to main, then check CI, WPT and CodSpeed on the pushed SHA. You are the one landing at this time; t927 and t931 have landed before you. No separate review task.\n\nr22 pass 62 (overrides the commit list above): t914 is done (results/t914-a1.json). Land af68db9, c034efa and eed3578, in that order (wip/perf-2-t914); never af68db9 without eed3578, which fixes a must-fix regression in it. 0c985cc (research) stays on the wip branch. Rebase on main (b61b71d or later), run the full AGENTS.md gate plus the native-core commands, and WPT css/selectors and dom/nodes on the rebased head, all passing, before the push.\nAlso, on your push's CodSpeed run, read the absolute value of 'getBoundingClientRect after width change' and report it in your result. t930's push (results/t930-a1.json) moved it 139 -> 144.3 ms (-3.69%), with CodSpeed's warning that the two runs used different hardware: near 144 ms means the slowdown may be real, near 139 ms means it was noise.",
  "model": null,
  "effort": "medium",
- "status": "todo",
+ "status": "running",
  "session": null,
- "attempts": 0,
+ "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,

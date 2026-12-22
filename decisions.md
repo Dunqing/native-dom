@@ -1323,3 +1323,5 @@ Under the user's "start the ckeditor follow-ups now that v0.0.14 is out": width 
 ## 2026-12-22 ~09:45 UTC (r22 pass 60): t934 candidate
 
 Candidate from t929/t934, recorded and not queued: a content-height column flex item that is a shrink-to-fit row with a ratio-only svg is 150 wide where Chromium gives 100 (main 835859b: 400). A fix would track whether the enclosing column's height is definite and drop the known height from the row's width measure when the item's flex basis is content-based (results/t934-a1.json).
+
+Candidates from t914 (results/t914-a1.json), recorded and not queued: (1) lists whose items anchor any :has() (sibling or descendant) keep main's whole-container restyle on child-list changes; (2) :has(:first-child + .x) stays stale in 5 of 300 random seeds, on main before t913 too.

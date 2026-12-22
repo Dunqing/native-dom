@@ -19,5 +19,5 @@
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
  "archived": true,
- "note": "r22 pass 37: from t885's lead; taken over from t905's session.; r22 pass 54: result blocked on its landing turn (land af68db9 after review t914; t928 lands it)"
+ "note": "r22 pass 37: from t885's lead; taken over from t905's session.; r22 pass 54: result blocked on its landing turn (land af68db9 after review t914; t928 lands it); r22 pass 62: t914 found a must-fix in af68db9, fixed in eed3578; t928 lands all three"
 }

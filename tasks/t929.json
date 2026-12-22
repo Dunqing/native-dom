@@ -17,5 +17,5 @@
  "blocked_by": null,
  "archived": true,
  "status": "landed",
- "note": "r22 pass 58: review done, 2 must-fix bugs fixed; lands dbabd94 (wip/perf-2-t929), not e88083d. Its fixes get review t934."
+ "note": "r22 pass 58: review done, 2 must-fix bugs fixed; lands dbabd94 (wip/perf-2-t929), not e88083d. Its fixes get review t934.; r22 pass 62: fixes landed on main b61b71d via t930"
 }

@@ -20,6 +20,6 @@
  "wip_branch": null,
  "blocked_by": null,
  "archived": false,
- "status": "running",
- "note": "r22 pass 58: after t931; then this or t928 (t913), whichever is reviewed first, one at a time. r22 pass 60: t914 has no result, so t913 is left to t928; t890 alone."
+ "status": "landed",
+ "note": "r22 pass 58: after t931; then this or t928 (t913), whichever is reviewed first, one at a time. r22 pass 60: t914 has no result, so t913 is left to t928; t890 alone.; r22 pass 62: landed b61b71d; main CI, WPT, CodSpeed success"
 }
