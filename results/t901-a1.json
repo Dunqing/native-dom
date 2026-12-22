@@ -1,0 +1,15 @@
+{
+  "status": "landed",
+  "sha": "24547c2 (main, from 2d317fd). Landed in order: t880 323bf03, 27f35eb (unchanged SHAs, per the coordinator's 06:58 message); then t894/t895/t910 rebased onto them without content changes (range-diff equal except a context line in docs/compatibility.md): bdb65cc (was e394799, *NS attribute case), 86111be (fc5e516), d3fc710 (72b2429), 2827cfb (63f34c1), c7248d9 (5540570), c888b31 (a047a65), 24547c2 (5af0cf4). All authored and committed by Dunqing.",
+  "gate": "On 24547c2: full gate (cargo fmt --check, pnpm -w check, docs:links, typecheck, test [runtime 1406, vitest 221 passed/2 skipped], build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core test 452 passed, build, typecheck:dts, pack --dry-run) and release:packages:pack: all pass. CI on 24547c2: WPT 50997801086 success, CodSpeed 50997800599 success, CI 50997800579 failure in Measurement screen only (expected counter moves, accepted by the coordinator; see summary).",
+  "summary": [
+    "Regression test for 9c99de3's findings 1 and 2 is present: packages/runtime/src/attributes.test.ts 'keeps the case of a null-namespace *NS name on HTML elements, as Chromium does' (bdb65cc).",
+    "Screen failure explained with a local 4-side screen (2d317fd / 27f35eb / bdb65cc / 24547c2, --runs=3): browser dist counters +5.5-5.7% appear only at the vitest commits (bdb65cc..24547c2); create-element jsBytesPerOp 720 -> 696 (-3.3%) appears at bdb65cc (the setAttributeNS fix), unchanged by t880's native-core commits.",
+    "Dist check (27f35eb vs 24547c2 builds): same chunk list; commands chunk +4116 B (pointer.ts drag code), vitest-internals +1202 B (readFactoryExportsAtImport), setup +63 B, drag -263 B. Import diffs show only renamed bindings plus the intended dragSource and readFactoryExportsAtImport; no new module or duplicated helper bundled. Nothing more pushed; the next push's screen compares against 24547c2."
+  ],
+  "gotchas": "CI's screen fails on any intended counter move >2% even when commit messages declare it, so main shows red for that push until the next one.",
+  "wip_branch": "wip/perf-2-t901 (24547c2, same as main; can be deleted)",
+  "question": null,
+  "plan": null,
+  "finding": "create-element jsBytesPerOp improved 3.3% from bdb65cc."
+}
