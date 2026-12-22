@@ -1,0 +1,51 @@
+body { margin: 0; font: 16px/1 Arial } .r { float: right; width: 250px; height: 100px } .l { float: left; width: 200px; height: 50px } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } h2 { margin: 0 } .c { display: flow-root; width: 300px }
+<div class=c id=c><div class=r id=f></div><h2 id=t style='display:flow-root;min-width:min-content'><i></i><i></i></h2><p id=n style=margin:0>x</p></div>
+<div class=c id=c><div class=r id=f></div><h2 id=t style='display:flow-root;min-width:min-content'><b></b> <b></b></h2></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='overflow:hidden'><i></i><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><table id=t><tr><td><i></i><i></i></td></tr></table></div>
+<div class=c id=c><div class=r id=f></div><table id=t style='width:100%'><tr><td><i></i></td></tr></table></div>
+<div class=c id=c><div class=r id=f></div><table id=t><tr><td><b></b></td></tr></table></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:fit-content'><i></i><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:fit-content'><b></b></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:max-content'><i></i> <i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:min-content'><i></i> <i></i></div></div>
+<div class=c id=c><div class=l id=f></div><div id=t style='display:flow-root;width:fit-content;max-width:90px'><i></i> <i></i></div></div>
+<div class=c id=c><div class=l id=f></div><div id=t style='display:flow-root;width:fit-content;max-width:120px'><i></i> <i></i></div></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block' width=100 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block' width=40 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block;width:100%' width=100 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block;max-width:100%' width=100 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block;width:80px' width=100 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block;height:40px' width=100 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><canvas id=t style='display:block;margin-left:10px' width=45 height=20></canvas></div>
+<div class=c id=c><div class=r id=f></div><video id=t style='display:block'></video></div>
+<div class=c id=c><div class=r id=f></div><svg id=t style='display:block' width=100 height=30></svg></div>
+<div class=c id=c><div class=r id=f></div><iframe id=t style='display:block;border:0'></iframe></div>
+<div class=c id=c><div class=r id=f></div><img id=t style='display:block' width=100 height=30></div>
+<div class=c id=c><div class=r id=f></div><input id=t style='display:block'></div>
+<div class=c id=c><div class=r id=f></div><textarea id=t style='display:block'></textarea></div>
+<div class=c id=c><div class=r id=f></div><button id=t style='display:block'><i></i></button></div>
+<div class=c id=c><div class=r id=f></div><select id=t size=3 style='display:block'><option>aaaaaaaaaaaa</select></div>
+<div class=c id=c><div class=r id=f></div><fieldset id=t><i></i><i></i></fieldset></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:table'><i></i><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flex;width:fit-content'><i></i><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:grid;width:max-content'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=p><div id=t style='overflow:hidden;width:fit-content'><i></i><i></i></div></div></div>
+<div class=c id=c><div class=r id=f></div><div id=p style='margin-top:5px'><canvas id=t style='display:block;margin-top:20px' width=100 height=20></canvas></div></div>
+<div class=c id=c><div style='display:flow-root'><div class=r id=f></div></div><div id=p style='margin-top:10px'><canvas id=t style='display:block;margin-top:20px' width=100 height=20></canvas><div id=u style='margin-top:7px;height:5px'></div></div></div>
+<div class=c id=c><div id=p style='margin-top:10px'><canvas id=t style='display:block;margin:20px 0' width=100 height=20></canvas></div><div id=u style='margin-top:30px;height:5px'></div></div>
+<div class=c id=c style='direction:rtl'><div class=l id=f></div><div id=t style='display:flow-root;width:fit-content'><i></i><i></i></div></div>
+<div class=c id=c><div class=l id=f style='height:30px'></div><div class=r id=g style='width:50px;height:60px'></div><div id=t style='display:flow-root;width:fit-content'><i></i></div></div>
+<div class=c id=c><div class=l id=f style='height:30px'></div><div class=l id=g style='width:80px;height:60px'></div><table id=t><tr><td><i></i></td></tr></table></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:fit-content;box-sizing:border-box;padding:0 10px;border:2px solid'><b></b></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:fit-content;padding:0 10px;border:2px solid'><b></b></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;min-width:min-content;padding:0 5%'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;min-width:max-content'><b></b> <b></b></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;min-width:min-content;width:20px'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;min-width:50%'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;min-width:min-content;margin:0 auto'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;clear:right'><i></i><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><ul id=t style='overflow:hidden;margin:0;padding-left:20px'><li><i></i></li></ul></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='columns:2;width:fit-content'><i></i></div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='overflow:hidden;min-width:min-content'>Unbreakable</div></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root'><div id=k style='float:left;width:70px;height:10px'></div></div></div>

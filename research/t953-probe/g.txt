@@ -1,0 +1,9 @@
+body { margin: 0; font: 16px/1 Arial } .r { float: right; width: 250px; height: 100px } .l { float: left; width: 200px; height: 50px } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } h2 { margin: 0 } .c { display: flow-root; width: 300px }
+<div class=c id=c><div class=l id=f></div><canvas id=t style='display:block;max-width:100%' width=150 height=20></canvas></div>
+<div class=c id=c><div class=l id=f></div><canvas id=t style='display:block;max-width:100%' width=80 height=20></canvas></div>
+<div class=c id=c><div class=l id=f></div><img id=t style='display:block;max-width:100%;height:auto' width=150 height=30></div>
+<div class=c id=c><div class=l id=f></div><img id=t style='display:block;max-width:100%;height:auto' width=60 height=30></div>
+<div class=c id=c><div class=l id=f></div><img id=t style='display:block;max-width:120px' width=150 height=30></div>
+<div class=c id=c><div class=r id=f></div><div id=t style='display:flow-root;width:fit-content;box-sizing:border-box;padding:0 10%'><b></b></div></div>
+<div class=c id=c><div class=l id=f></div><div id=t style='display:flow-root;min-width:min-content;box-sizing:border-box;padding:0 10%'><i></i></div></div>
+<div class=c id=c><div class=l id=f></div><canvas id=t style='display:block;max-width:100%' width=80 height=20></canvas></div>	t	@width=150	f	float:left;width:100px;height:50px	t	@width=60

@@ -1,0 +1,4 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } .c { width: 50px }
+<div class=c id=c><div id=t style='min-width:min-content;box-sizing:border-box;padding:0 10%'><i></i></div></div>
+<div id=c style='width:200px'><div id=t style='min-width:min-content;box-sizing:border-box;padding:0 10%'><i></i><i></i><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;box-sizing:border-box;padding:0 10px'><i></i></div></div>

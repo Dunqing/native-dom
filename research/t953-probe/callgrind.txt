@@ -1,0 +1,16 @@
+== base.plain
+   781,966,133 (66.01%)  ???:native_dom_native_core::napi::layout::__napi_impl_helper_NativeDocument_1::layout_box_into_
+   615,100,541 (51.93%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/nd-base/packages/native-
+== head.plain
+   801,943,299 (67.00%)  ???:native_dom_native_core::napi::layout::__napi_impl_helper_NativeDocument_1::layout_box_into_
+   635,099,483 (53.06%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/native-dom/packages/nati
+19,517,142 ( 1.63%)  ???:native_dom_native_core::layout::tree::block_layout'2 [/home/user/native-dom/packages/
+     2,898 ( 0.00%)  ???:native_dom_native_core::layout::tree::block_layout [/home/user/native-dom/packages/na
+== base.floats
+   773,746,897 (65.61%)  ???:native_dom_native_core::napi::layout::__napi_impl_helper_NativeDocument_1::layout_box_into_
+   606,849,436 (51.46%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/nd-base/packages/native-
+== head.floats
+   799,719,328 (66.75%)  ???:native_dom_native_core::napi::layout::__napi_impl_helper_NativeDocument_1::layout_box_into_
+   632,844,052 (52.82%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/native-dom/packages/nati
+25,547,832 ( 2.13%)  ???:native_dom_native_core::layout::tree::block_layout'2 [/home/user/native-dom/packages/
+     3,324 ( 0.00%)  ???:native_dom_native_core::layout::tree::block_layout [/home/user/native-dom/packages/na

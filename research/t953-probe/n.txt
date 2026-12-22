@@ -1,0 +1,33 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } .c { width: 50px }
+<div class=c id=c><div id=t style='min-width:min-content'><i></i><i></i></div><div id=u>x</div></div>
+<div class=c id=c><div id=t style='min-width:min-content'><i></i> <i></i></div></div>
+<div class=c id=c><div id=t style='min-width:max-content'><i></i> <i></i></div></div>
+<div class=c id=c><div id=t style='min-width:fit-content'><i></i> <i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;width:50%'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;max-width:40px'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;width:20px'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;padding:0 10%'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;padding:0 10px;border:2px solid'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;padding:0 10px;border:2px solid;box-sizing:border-box'><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;margin:0 auto'><i></i></div></div>
+<div class=c id=c style='direction:rtl'><div id=t style='min-width:min-content'><i></i></div></div>
+<div class=c id=c style='direction:rtl'><div id=t style='min-width:min-content;margin-right:5px'><i></i></div></div>
+<div id=c style='display:inline-block;width:auto'><div id=t style='min-width:min-content'><i></i> <i></i></div><div id=u>xxxxxxxx</div></div>
+<div id=c style='float:left'><div id=t style='min-width:max-content'><i></i> <i></i></div><div id=u style='width:50px'>x</div></div>
+<div id=c style='display:inline-block'><div id=t style='min-width:max-content'><b></b> <b></b></div><i></i></div>
+<div class=c id=c><div id=t style='min-width:min-content'><div id=u style='min-width:max-content'><b></b> <b></b> <b></b></div></div></div>
+<div class=c id=c><div id=t style='min-width:min-content'><div id=u style='width:200%'><b></b></div></div></div>
+<div class=c id=c><div id=t style='min-width:min-content'><table id=u><tr><td><i></i><i></i></td></tr></table></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;position:absolute'><i></i><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;float:left'><i></i><i></i></div></div>
+<div style='display:flex;width:50px' id=c><div id=t style='min-width:min-content'><div id=u style='min-width:min-content'><i></i><i></i></div></div></div>
+<div class=c id=c><p id=t style='min-width:min-content;margin:0'>Supercalifragilistic word</p></div>
+<div class=c id=c><div id=t style='min-width:min-content;overflow:auto'><i></i><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;display:flex'><i></i><i></i></div></div>
+<div class=c id=c><div id=t style='min-width:min-content;display:grid'><i></i><i></i></div></div>
+<div class=c id=c><canvas id=t style='display:block;min-width:min-content' width=100 height=10></canvas></div>
+<div class=c id=c><div id=t style='min-width:min-content;width:fit-content'><i></i><i></i></div></div>
+<div class=c id=c><div id=t style='display:flow-root'><i></i><i></i></div><table id=u><tr><td><i></i></td></tr></table><canvas id=v style='display:block' width=100 height=10></canvas></div>
+<div class=c id=c><div id=t style='min-width:min-content;max-width:max-content'><i></i> <i></i></div></div>
+<div id=c style='width:50px;columns:2'><div id=t style='min-width:min-content'><i></i></div></div>
+<div class=c id=c><li id=t style='min-width:min-content'><i></i></li></div>
