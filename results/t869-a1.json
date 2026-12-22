@@ -1,0 +1,33 @@
+{
+ "task": "t869",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land f858f11 on main (3 commits on wip/perf-2-t869, rebased on main 755ab2b)",
+ "sha": {
+  "wip": "f858f11",
+  "commits": [
+   "4ea342c perf(runtime): free a closed window's removed trees without waiting for new nodes",
+   "2ce574c fix(runtime): free before sweeping when a window closes",
+   "f858f11 docs: record what freeing a closed window's trees measured on Mantine"
+  ]
+ },
+ "gate": "full gate + native-core jobs + release:packages:pack passed at edd71dc (pre-rebase; docs/comment commit then reran cargo fmt, check, fmt, docs:links, typecheck). After rebase onto 755ab2b (no conflicts; incoming commits touch window-options.ts, which window.ts imports): typecheck, runtime tests (1397) and jest-environment tests (32) pass.",
+ "review": "/code-review medium on main...wip: 1 important finding (close swept before freeing, so a removed tree with an unwrapped root kept its wrappers strong). Fixed in 2ce574c with a test that fails without the fix; review of the fix diff: no important findings.",
+ "summary": [
+  "Freeing a closed document's whole store at teardown is not safe: the Jest environment's contract (and its test 'keeps window and document defined for tasks that run after teardown') and Vitest's t831 case require a closed window's nodes to stay usable, so every N-API entry point (~330) would have to handle a dead store, and panic=abort makes a missed one a crash. Measured and not done (recorded in docs/design/performance.md 'Closing a window').",
+  "What was safe and done: a closed window's document never ran freeing's own steps again (sweep every 4,096 new wrappers, reclaim at node-creating calls), so its removed trees kept their native memory while the context lived. close() now frees, then sweeps detached wrappers, sweeps again after each pin release (TreeLinks.afterReleasePins), and the store reclaims on releaseWrappers/releasePins once closed (NativeDocument.freeAfterClose). Nodes script reaches are untouched.",
+  "Mantine (Jest, release bindings, Node 22.24, 4 vCPU cloud container; base b90a068 md5 f5fec8fc, head edd71dc md5 770c5025): probe forcing GC every 25th teardown found 2-10 closed documents alive per worker; their reported native memory was 0.5-1.8 MB per worker on base vs 0.0-0.3 MB on head in long-lived workers (in band: 1.8-3.0 MB vs 0.0-1.1 MB). t859's 54-68 MB was mostly contexts V8 had not collected yet.",
+  "Peak PSS and time: ties. Paired full suite (3 rounds + A/A): wall head/base -2.8% [-8.1%, +2.0%], A/A +2.5% [-7.0%, +3.6%]; tree peak PSS medians base 2092, head 2082, A/A 2023 MB (A/A range -7%..+10%). In-band core components (227 files, 3 rotating rounds): peak process PSS head 808/821/827, base 823/865/885, A/A 820/835/985 MB; wall head 121-126 s, base 110-125 s, A/A 121-122 s. Pass counts equal in every run (14839 full, 7810 in band). Screen (base vs head, 3 runs): no counter CHANGED.",
+  "Value is small: worth landing as a cheap, behavior-preserving fix, not a big memory win."
+ ],
+ "known_gaps": [
+  "In a closed document, a release_wrappers reclaim can move a tree that still holds other wrapped nodes onto the sweep list with no sweep after it; a sweep after releaseWrappers belongs in packages/runtime/src/dom/document.ts (#flushReleasedIds), outside this task's files. Follow-up.",
+  "Vitest's _closeBeforeExit() skips this by design (the worker exits next)."
+ ],
+ "gotchas": [
+  "monitor-native-dom rebuilds each suite's copy from the install root on every run, and a changed installed file fails the stale-install check: for a measurement-only probe, copy the install, edit the root file and update its sha256 in native-dom-source.json.",
+  "The 'contexts alive' count in t859 is before collection; after a forced GC Mantine workers keep 2-10.",
+  "Reclaim before sweeping at close: a removed tree whose root has no wrapper reaches the sweep's list (wrapped_detached) only inside reclaim_detached."
+ ],
+ "wip_branch": "wip/perf-2-t869"
+}
