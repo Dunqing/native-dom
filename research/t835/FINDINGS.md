@@ -143,3 +143,7 @@ Element Web's own `vitest run --project unit` (happy-dom from the test files' do
 | 3 (after restart) | 588.1 | 1.085 | 1.036 | 1.086 | 1.036 |
 
 The A/A spread is 8-11%, larger than any effect here. Against the mean of the base and A/A runs of the same round, the branch is 0.930 (round 1) and 0.994 (round 3). Not established on Element Web.
+
+## Decision
+
+The user decided on 2026-12-22, quoted: "Drop the cache". The shared resolution cache isn't pursued: across the projects' own configs it gained about 10% only on VueUse (jsdom) and stayed within noise on Element Web (happy-dom) and on native-dom, which doesn't justify a loader hook, per-run invalidation, a worker-protocol extension and a restructured worker entry. This matches the Dec 21 removal on `perf/shared-resolve-cache` (`c404ce36`). The suites' checkouts are back on their installed Vitest.
