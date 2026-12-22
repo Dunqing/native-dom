@@ -1,0 +1,26 @@
+{
+ "task": "t920",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "ea6aefb",
+ "wip_branch": "wip/perf-2-t920",
+ "finding": "must-fix",
+ "verdict": "Don't land 3b40b04 as it is: a fix task is needed (finding 1 at least). 3d0c091 (Stylo patch) is fine alone.",
+ "gate": "Review only: no code change. Ran the Rust probes (verify mode on), runtime probes against Chromium 159.0.8154.112 on release bindings of f58785e and 3b40b04, the measurement screen (screen:side alloc-counter builds, runs=3), bits-ui and base-ui-solid browser mode locally (monitor-native-dom harness), and /code-review medium on f58785e..3b40b04.",
+ "summary": [
+  "1 MUST FIX (3b40b04, perf): `holding` is true once getAnimations() has made any non-filling or finished CSSAnimation object, so every listing (each getAnimations() and each frame) marshals every ended non-filling animation in the document. element.getAnimations() with 1000 ended animations went from 20-23 us to 1.75-1.88 ms, and with 200 from 10-11 us to 321-334 us (release bindings, 3 interleaved rounds, research/t920/cost.txt). Fix: pass the held objects' target node ids instead of `ended: bool`, and have native-core build info for ended non-filling animations of those targets only (napi/style.rs, stylo/css_animations.rs, layout/rendering.ts, animations.ts).",
+  "2 (3b40b04, residual gap): an animation that ends and is then dropped with no listing in between leaves its object 'finished', not 'idle' (busyThenHide: Chromium [0,idle], head [0,finished], base [1,finished]). Fix: in the drop loop, cancel a CSSAnimation that endCssAnimation would hold finished when native-core should still have listed it (fills forwards, or holding), else move it to endedCssAnimations.",
+  "3 (3b40b04, minor): hold and control find a CSS animation by name, not run, so old.pause(), cancel(), finish() or a seek between a hide/show restart and the next listing hits the new run (pauseStale: Chromium [false,running,paused], head [false,paused,idle]). Fix: match a non-zero transitionId against marks.run in hold/control, return false on a mismatch.",
+  "4 (pre-existing, extended): reverse() of an ended CSS animation freezes at its end: with fill forwards already on f58785e, now without fill too (running at its end forever, listed). Cause: copyCssState forces the end and clears the pending reverse; native-core's apply_script_timings keeps it ended and doesn't re-apply. Needs runtime + native-core.",
+  "No finding: Stylo patch probes (nested hidden ancestor, display: contents, no transition on show, verify mode) pass; screen all rows within spread vs f58785e; bits-ui 1609/1620 and base-ui-solid 10166/10644 passed, 0 failed, on both f58785e and 3b40b04; removal, pseudo going away, play() identity and new object after hide now match Chromium; no GC leak.",
+  "Details and probes: research/t920/README.md on wip/perf-2-t920 (ea6aefb)."
+ ],
+ "gotchas": [
+  "`vp` isn't on PATH in the container: use `pnpm exec vp` or `pnpm install --frozen-lockfile` in a fresh worktree.",
+  "Vitest swallows console.log from passing tests in packages/runtime: write probe output to a file.",
+  "monitor-native-dom's bench:real:install is shared: run sides one after the other (install, then run)."
+ ],
+ "cleanup": [
+  "wip/perf-2-t920 (research only)"
+ ]
+}
