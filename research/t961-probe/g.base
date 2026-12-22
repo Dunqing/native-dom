@@ -1,0 +1,94 @@
+0 t 0 0 46 44
+0 g 2 2 42 40
+0 r 2 2 42 40
+0 a 2 2 30 40
+0 b 34 2 10 40
+0 d 0 44 800 0
+0 #ms 108.27
+1 t 0 0 46 44
+1 g 2 2 42 40
+1 r 2 2 42 40
+1 b 2 2 10 40
+1 a 14 2 30 40
+1 d 0 44 800 0
+1 #ms 88.86
+2 t 0 0 76 44
+2 g 2 2 72 40
+2 r 2 2 72 40
+2 a 2 2 30 40
+2 b 34 2 40 40
+2 d 0 44 800 0
+2 #ms 99.91
+3 t 0 0 60 44
+3 g 0 0 60 44
+3 r 0 0 60 44
+3 b 0 0 14 44
+3 a 14 0 46 44
+3 s 0 44 14 44
+3 h 2 46 10 40
+3 q 2 46 10 40
+3 c 2 46 10 40
+3 #ms 122.76
+4 t 0 0 60 44
+4 g 0 0 60 44
+4 r 0 0 60 44
+4 a 0 0 46 44
+4 b 46 0 14 44
+4 s 0 44 14 44
+4 h 2 46 10 40
+4 q 2 46 10 40
+4 c 2 46 10 40
+4 #ms 121.55
+5 #panic incremental layout differs from a full one in the layout of box 4 (Element Some(NodeId { slot: 8, generation: 1 }) Some((Atom('tr' type=inline), None, None)), parent 3, children [(5, true), (7, true)], reused true):   incremental Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 60.0, height: 44.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 }   full        Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 60.0, height: 44.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 60.0, top: 0.0, bottom: 44.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 } the layout of box 7 (Element Some(NodeId { slot: 11, generation: 1 }) Some((Atom('td' type=inline), Some("border:2px solid"), None)), parent 4, children [(8, true)], reused true):   incremental Layout { order: 0, location: Point { x: 46.0, y: 0.0 }, size: Size { width: 14.0, height: 44.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 10.0, top: 0.0, bottom: 40.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 46.0, y: 0.0 }   full        Layout { order: 1, location: Point { x: 46.0, y: 0.0 }, size: Size { width: 14.0, height: 44.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 10.0, top: 0.0, bottom: 40.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 46.0, y: 0.0 } 
+6 t 0 0 46 44
+6 g 2 2 42 40
+6 r 2 2 42 40
+6 a 2 2 30 40
+6 b 34 2 10 40
+6 #ms 111.06
+7 t 0 0 60 44
+7 g 0 0 60 44
+7 r 0 0 60 44
+7 a 0 0 46 44
+7 b 46 0 14 44
+7 #ms 140.43
+8 t 0 0 60 44
+8 g 0 0 60 44
+8 r 0 0 60 44
+8 a 0 0 46 44
+8 b 46 0 14 44
+8 #ms 123.48
+9 w 0 0 800 44
+9 t 0 0 60 44
+9 g 0 0 60 44
+9 r 0 0 60 44
+9 a 0 0 46 44
+9 b 46 0 14 44
+9 #ms 132.61
+10 x 0 0 52 40
+10 r 0 0 52 40
+10 a 0 0 42 40
+10 b 42 0 10 40
+10 #ms 145.57
+11 t 0 0 46 44
+11 g 2 2 42 40
+11 r 2 2 42 40
+11 b 2 2 10 40
+11 a 14 2 30 40
+11 d 0 44 800 0
+11 #ms 148.15
+12 t 0 0 46 24
+12 g 2 2 42 20
+12 r 2 2 42 20
+12 a 2 2 30 20
+12 b 34 2 10 20
+12 y 34 2 10 20
+12 d 0 24 800 0
+12 #ms 153.34
+13 t 0 0 0 0
+13 g 2 2 0 0
+13 d 0 0 40 40
+13 r 0 0 40 40
+13 a 0 0 30 40
+13 b 30 0 10 40
+13 #ms 121.06
