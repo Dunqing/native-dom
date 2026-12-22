@@ -262,6 +262,41 @@ test("right and middle presses focus", async () => {
   }
 });
 
+test("a press places the caret in editable content under user-select: none", async () => {
+  document.body.innerHTML = `<div style="user-select: none">
+    <div id=ce contenteditable><p>first</p><p id=p>second text</p></div><p id=plain>plain</p></div>
+    <p id=text>some text</p><button id=b>b</button>`;
+  getSelection()!.removeAllRanges();
+  const caret = () => {
+    const { anchorNode, anchorOffset, type } = getSelection()!;
+    return [anchorNode?.textContent, anchorOffset, type];
+  };
+  const log: string[] = [];
+  document.addEventListener("selectstart", (event) => {
+    log.push(`selectstart at ${name(event.target)}, trusted ${event.isTrusted}`);
+  });
+  await page.elementLocator(document.getElementById("p")!).click();
+  expect(caret()).toEqual(["second text", 11, "Caret"]);
+  expect(document.activeElement!.id).toBe("ce");
+  // Outside editable content, user-select: none still keeps the selection where it was, and
+  // a press that doesn't move the selection fires no selectstart.
+  await page.elementLocator(document.getElementById("plain")!).click();
+  await page.elementLocator(document.getElementById("b")!).click();
+  expect(caret()).toEqual(["second text", 11, "Caret"]);
+  // A canceled selectstart leaves the selection where it was.
+  const cancel = (event: Event) => event.preventDefault();
+  document.addEventListener("selectstart", cancel, { once: true });
+  await page.elementLocator(document.getElementById("text")!).click();
+  expect(caret()).toEqual(["second text", 11, "Caret"]);
+  await page.elementLocator(document.getElementById("text")!).click();
+  expect(caret()).toEqual(["some text", 9, "Caret"]);
+  expect(log).toEqual([
+    "selectstart at p, trusted true",
+    "selectstart at text, trusted true",
+    "selectstart at text, trusted true"
+  ]);
+});
+
 test("actions time out on elements that can't receive them", async () => {
   document.body.innerHTML = `<button id=none style="display: none">None</button>
     <button id=hidden style="visibility: hidden">Hidden</button>
