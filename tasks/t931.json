@@ -18,7 +18,7 @@
  "attempts": 1,
  "wip_branch": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "status": "landed",
  "note": "r22 pass 59: landed f5d9d86; CI, WPT, CodSpeed success."
 }
