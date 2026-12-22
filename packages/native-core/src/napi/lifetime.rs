@@ -171,11 +171,12 @@ impl NativeDocument {
     /// Called when the document's window closes. Removed trees are otherwise freed at the
     /// start of the next node-creating call (`reclaim_detached`), and a closed window's
     /// document rarely makes another node, so what its test file rendered and removed
-    /// stayed in native memory for as long as anything kept the file's context: Jest keeps
-    /// 13 to 42 per Mantine worker, holding up to 54-68 MB of Rust (t859). From now on
-    /// `release_wrappers` and `release_pins` free what they release at once. Frees what
+    /// stayed in native memory for as long as anything kept the file's context. From now
+    /// on `release_wrappers` and `release_pins` free what they release at once. Frees what
     /// nothing holds now and returns how many nodes went. The nodes script still reaches
-    /// stay usable, as after any reclaim.
+    /// stay usable, as after any reclaim. On Mantine's Jest suite the closed documents a
+    /// worker still held after a forced collection reported 0.5-1.8 MB on b90a068 and
+    /// 0.0-0.3 MB with this (docs/design/performance.md, "Closing a window").
     #[napi]
     pub fn free_after_close(&mut self, env: Env) -> u32 {
         self.window_closed = true;
