@@ -1,27 +1,24 @@
 {
  "id": "t942",
- "title": "Land t919 after its review",
+ "title": "Land 3d0c091 (t919's pseudo-element animation restart)",
  "depends_on": [
-  "t920",
-  "t941"
+  "t920"
  ],
  "files": [
-  "packages/runtime/src/animations/",
-  "packages/runtime/src/layout/rendering.ts",
-  "packages/native-core/src/napi/style.rs",
   "packages/native-core/src/stylo/",
   "vendor/stylo-0.25.0/matching.rs",
-  "docs/design/stylo-servo-gaps.md"
+  "docs/design/stylo-servo-gaps.md",
+  "tests/compat/wpt/pass-counts.json"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t919-a1.json and t920-a*.json; take 3d0c091 and 3b40b04 (wip/perf-2-t919) and any fix commits t920 names (wip/perf-2-t920). A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t919-a1.json and t920-a1.json. Land only 3d0c091 (wip/perf-2-t919), rebased on main (305a1f1 when this was written). Do NOT land 3b40b04: t920 found getAnimations() with 1,000 ended animations goes from about 20 us to 1.8 ms; t950 fixes it. Any docs sentence or test in 3d0c091 that describes 3b40b04's behavior stays out. 3d0c091 was only ever built together with 3b40b04, so run the full AGENTS.md gate plus the native-core commands and release:packages:pack on it alone. A failure you can't fix with a small correction: write `blocked`, don't land.\n\nAlso, as a separate commit in the same push: record in tests/compat/wpt/pass-counts.json the subtests main now gains (28 in html/semantics/forms/the-input-element/image-width-height.html, 6 in dom/nodes/CharacterData-surrogates.html), produced by the WPT runner as tests/compat/wpt/README.md says, not edited by hand. Leave report.json as the repository's rules want it (a local run rewrites it).\n\nOne push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so.",
  "model": null,
  "effort": "medium",
- "status": "todo",
+ "status": "running",
  "session": null,
- "attempts": 0,
+ "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 68: one landing at a time, after t920 and t941"
+ "note": "r22 pass 68: one landing at a time, after t920 and t941; r22 pass 72: t920 approved 3d0c091 only; lands before t941, carries the pass-counts record; started"
 }

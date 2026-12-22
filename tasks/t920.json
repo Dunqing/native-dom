@@ -13,12 +13,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t919 in a fresh session. Read results/t919-a1.json for the SHAs on wip/perf-2-t919 (review them before they land). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t920 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 68: review 3d0c091 and 3b40b04 (wip/perf-2-t919, on main f58785e). 3d0c091 patches vendored Stylo, so check:\n1. vendor/stylo-0.25.0/matching.rs process_animations_for_pseudo, also with style verify mode on: hidden hosts, nested hidden ancestors, display: contents.\n2. Pages without CSS animations pay nothing: restyle counters, and the measurement screen with runs>=3 against f58785e.\n3. getAnimations() cost when many ended animations are held.\n4. The author ran no real-world suites, and getAnimations() identity and playState are observable: run locally, with monitor-native-dom's harness, the suites it can reach (bits-ui's presence tests at least) against main and compare failures.\nThe delay-phase restart that reuses the old object is a known, recorded gap.",
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydZQKbS51uQcysNBkqM",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 42; r22 pass 68: started"
+ "note": "r22 pass 42; r22 pass 68: started; r22 pass 72: result a1 (must-fix on 3b40b04; 3d0c091 fine alone)"
 }

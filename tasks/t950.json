@@ -1,0 +1,25 @@
+{
+ "id": "t950",
+ "title": "Fix 3b40b04: getAnimations() cost with ended animations",
+ "depends_on": [
+  "t920"
+ ],
+ "files": [
+  "packages/runtime/src/animations/",
+  "packages/runtime/src/layout/rendering.ts",
+  "packages/native-core/src/napi/style.rs",
+  "packages/native-core/src/stylo/",
+  "docs/design/stylo-servo-gaps.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nRead results/t919-a1.json and t920-a1.json (details and probes: research/t920/ on wip/perf-2-t920, ea6aefb; cost numbers in research/t920/cost.txt). Base: 3d0c091, then 3b40b04 (both on wip/perf-2-t919; 3d0c091 alone is being landed by t942, so if it is on main, rebase onto main and put 3b40b04 on top; either way rebase onto main once it lands and before you report). Fix on top of 3b40b04.\n\nFinding 1 (must fix): every listing marshals every ended non-filling animation in the document (element.getAnimations() with 1,000 ended animations: 20-23 us -> 1.75-1.88 ms). Fix as the review suggests: pass the held objects' target node ids instead of `ended: bool`, so native-core lists ended non-filling animations of those targets only. Done condition: a cost check of getAnimations() (and the frame path) at 0, 200 and 1,000 ended animations equal to main within noise, on release bindings, interleaved, reporting commits and numbers. Keep 3b40b04's behavior (its tests, matching Chromium). Require a code comment at each optimized site stating the reason and the measurement.\n\nFindings 2 and 3: fix them too if the changes stay small; otherwise record them as known gaps in your result. Finding 4 (reverse() of an ended animation) is a candidate, not in scope.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t952 lands. Push the gated commits, rebased on main, to wip/perf-2-t950 and report `blocked` with the plan \"land <sha> on main\".",
+ "effort": "high",
+ "status": "running",
+ "model": null,
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 72: from t920; not part of the v0.0.15 scope gate"
+}
