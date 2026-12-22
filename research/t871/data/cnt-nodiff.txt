@@ -1,0 +1,53 @@
+{
+  calls: 7843,
+  ns: 3774671902,
+  multi: 0,
+  multiNs: 0,
+  files: 204,
+  slow: NaN,
+  slowNs: NaN
+} ms single 3775 ms multi 0
+{
+  flushes: 1027,
+  sync: 0,
+  trav: 0,
+  restyles: 112,
+  slots: 0,
+  traversedEls: 119856,
+  flushTraverse: 3294,
+  full: 168,
+  rulesChanged: 1033,
+  contentChanged: 0,
+  declChanged: 0,
+  traverseNs: '4226ms',
+  processStyleNs: '1125ms',
+  restyleSubtree: 7,
+  setAuthor: 1095,
+  cascadeDirtyFlush: 1261,
+  restyleRoot: 7,
+  flushNsUnchangedInsertOnly: 0,
+  flushNsTargetStyledUnchanged: 898,
+  restyledEls: 0,
+  liveSty: 0,
+  peakSty: 0,
+  restyleOfStyled: 0,
+  sameRules: 0,
+  flushNsTotal: 0
+}
+[
+  [ 'display', 2405 ],
+  [ 'overflow-x', 842 ],
+  [ 'overflow-y', 841 ],
+  [ 'overflow', 841 ],
+  [ 'visibility', 556 ],
+  [ 'position', 481 ],
+  [ 'width', 341 ],
+  [ 'height', 336 ],
+  [ 'scrollbar-color', 286 ],
+  [ 'scrollbar-width', 286 ],
+  [ 'background-color', 88 ],
+  [ 'color', 77 ],
+  [ 'opacity', 71 ],
+  [ 'content', 64 ],
+  [ 'text-align', 44 ]
+]

@@ -1,0 +1,424 @@
+diff --git a/packages/native-core/src/napi/style.rs b/packages/native-core/src/napi/style.rs
+index 6cb994d..4297fda 100644
+--- a/packages/native-core/src/napi/style.rs
++++ b/packages/native-core/src/napi/style.rs
+@@ -486,9 +486,22 @@ impl NativeDocument {
+         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+     ) -> Result<Option<JsString>> {
+         let id = decode_node_id(element_id)?;
++        let pre = self.stylo.as_ref().map(|e| e.research_style_state(id));
++        crate::stylo::engine::QUALIFIES.store(false, std::sync::atomic::Ordering::Relaxed);
++        let t0 = std::time::Instant::now();
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
++        let ns = t0.elapsed().as_nanos() as u64;
++        use crate::stylo::engine::rc;
++        rc(19, ns);
++        if let Some((ptr, hinted)) = pre {
++            let (after, _) = engine.research_style_state(id);
++            if ptr != 0 && ptr == after {
++                rc(13, ns);
++                if crate::stylo::engine::QUALIFIES.load(std::sync::atomic::Ordering::Relaxed) { rc(12, ns); }
++            }
++        }
+         Ok(match pseudo.as_deref() {
+             Some(pseudo) => engine.pseudo_value(store, id, pseudo, &property),
+             None => engine.value(store, id, &property),
+@@ -623,7 +636,7 @@ impl NativeDocument {
+                 e.stats.traverse_ns as f64 / 1e6,
+                 e.stats.restyles as f64,
+                 e.stats.slot_assignments as f64,
+-            ]
++            ].into_iter().chain(crate::stylo::engine::RC.iter().map(|c| c.load(std::sync::atomic::Ordering::Relaxed) as f64)).collect()
+         })
+     }
+ }
+diff --git a/packages/native-core/src/stylo/dom.rs b/packages/native-core/src/stylo/dom.rs
+index 5efcfe0..1450a95 100644
+--- a/packages/native-core/src/stylo/dom.rs
++++ b/packages/native-core/src/stylo/dom.rs
+@@ -72,6 +72,12 @@ pub(crate) struct StyNode {
+ 
+ // SAFETY: the engine runs Stylo's traversal sequentially, and Stylo only mutates
+ // `data` through `ensure_data`/`mutate_data` while it has exclusive access to the element.
++impl Drop for StyNode {
++    fn drop(&mut self) {
++        crate::stylo::engine::RC[15].fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
++    }
++}
++
+ unsafe impl Sync for StyNode {}
+ unsafe impl Send for StyNode {}
+ 
+@@ -130,6 +136,8 @@ fn restyle_siblings_counting_anchor(element: SN<'_>) {
+ 
+ impl StyNode {
+     pub(crate) fn new(local: LocalName, ns: Namespace) -> Self {
++        let live = crate::stylo::engine::RC[15].fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
++        crate::stylo::engine::RC[16].fetch_max(live, std::sync::atomic::Ordering::Relaxed);
+         Self {
+             local,
+             ns,
+diff --git a/packages/native-core/src/stylo/engine/mod.rs b/packages/native-core/src/stylo/engine/mod.rs
+index 5f876f0..cc08260 100644
+--- a/packages/native-core/src/stylo/engine/mod.rs
++++ b/packages/native-core/src/stylo/engine/mod.rs
+@@ -13,6 +13,7 @@ use crate::stylo::{carried, effects, forms, profile, sheets, verify};
+ use crate::stylo::{is_connected, quirks_mode, url_data, AnimationEvent, EngineSheet, SheetHandle};
+ use crate::{DocumentStore, NodeId, NodeKind};
+ use selectors::matching::QuirksMode;
++use std::collections::HashSet;
+ use std::sync::atomic::Ordering;
+ use style::animation::DocumentAnimationSet;
+ use style::context::SharedStyleContext;
+@@ -21,7 +22,7 @@ use style::media_queries::MediaList;
+ use style::queries::values::PrefersColorScheme;
+ use style::selector_parser::SnapshotMap;
+ use style::servo_arc::Arc;
+-use style::shared_lock::StylesheetGuards;
++use style::shared_lock::{SharedRwLockReadGuard, StylesheetGuards};
+ use style::stylesheets::{AllowImportRules, DocumentStyleSheet, Origin, Stylesheet, UrlExtraData};
+ use style::stylist::Stylist;
+ use style::thread_state::{self, ThreadState};
+@@ -30,6 +31,10 @@ use style::traversal_flags::TraversalFlags;
+ use style::Atom;
+ 
+ pub(super) mod animation;
++/// RESEARCH t871: counters.
++pub static RC: [std::sync::atomic::AtomicU64; 20] = [const { std::sync::atomic::AtomicU64::new(0) }; 20];
++pub fn rc(i: usize, n: u64) { RC[i].fetch_add(n, Ordering::Relaxed); }
++pub static QUALIFIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+ mod invalidation;
+ mod sync;
+ mod values;
+@@ -444,6 +449,7 @@ impl StyleEngine {
+             if declarations_changed {
+                 // The cascade data points at the edited blocks: restyle, don't rebuild.
+                 self.update_sheet_capabilities(&wanted);
++                rc(5, 1);
+                 self.restyle_document = true;
+                 self.cascade_dirty = true;
+             }
+@@ -465,16 +471,28 @@ impl StyleEngine {
+             }
+         } else {
+             self.rules_changed = true;
+-            for sheet in self.author_segments.drain(..) {
+-                self.stylist.remove_stylesheet(sheet, &guard);
+-            }
+-            for sheet in &wanted_flat {
+-                let sheet = DocumentStyleSheet((*sheet).clone());
+-                self.stylist.append_stylesheet(sheet.clone(), &guard);
+-                self.author_segments.push(sheet);
++            static NODIFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++            let research_diff = !*NODIFF.get_or_init(|| std::env::var_os("T871_NODIFF").is_some()) && replace_changed_author_segments(
++                &mut self.stylist,
++                &mut self.author_segments,
++                &wanted_flat,
++                &guard,
++            );
++            
++            if !research_diff {
++                for sheet in self.author_segments.drain(..) {
++                    self.stylist.remove_stylesheet(sheet, &guard);
++                }
++                for sheet in &wanted_flat {
++                    let sheet = DocumentStyleSheet((*sheet).clone());
++                    self.stylist.append_stylesheet(sheet.clone(), &guard);
++                    self.author_segments.push(sheet);
++                }
+             }
+         }
++        rc(9, 1);
+         if content_changed {
++            rc(4, 1);
+             // Rules changed in place: rebuild the author cascade data, without the
+             // invalidation scans that removing and re-adding the sheets would cost.
+             self.stylist
+@@ -623,6 +641,15 @@ impl StyleEngine {
+             self.epoch = None;
+         }
+         let full = overflowed || self.epoch != Some(store.style_log.epoch);
++        QUALIFIES.store(
++            !full
++                && !self.cascade_dirty
++                && !self.time_dirty
++                && !self.web_effects.dirty
++                && !self.restyle_document
++                && changes.iter().all(|c| matches!(c, StyleChange::Children(_))),
++            Ordering::Relaxed,
++        );
+         // Layout reads child lists, text, attributes and control state besides styles.
+         // State changes (focus, hover, the top layer) reach it only through styles,
+         // which the traversal records.
+@@ -674,6 +701,9 @@ impl StyleEngine {
+         {
+             self.stats.restyles += 1;
+         }
++        rc(1, 1);
++        if full { rc(2, 1); }
++        if self.cascade_dirty { rc(10, 1); }
+         self.time_dirty = false;
+         self.epoch = Some(store.style_log.epoch);
+         self.cascade_dirty = false;
+@@ -898,6 +928,8 @@ impl StyleEngine {
+             self.tick_animations(store);
+         }
+         self.apply_web_effects_before_traversal(store);
++        let research_t0 = std::time::Instant::now();
++        if self.rules_changed { rc(3, 1); }
+         let traversal_flags = if std::mem::take(&mut self.rules_changed) {
+             TraversalFlags::ForCSSRuleChanges
+         } else {
+@@ -919,9 +951,12 @@ impl StyleEngine {
+             let guard = self.shared.lock.read();
+             let guards = StylesheetGuards::same(&guard);
+             let root_el = SN(self.nodes[root.index()].as_deref().unwrap());
+-            self.stylist
+-                .flush(&guards)
+-                .process_style(root_el, Some(&self.snapshots));
++            let research_t1 = std::time::Instant::now();
++            let research_inv = self.stylist.flush(&guards);
++            if std::env::var_os("T871_TRACE").is_some() { eprintln!("RESEARCH inv pass{pass} {:?}", research_inv); }
++            let research_r = research_inv.process_style(root_el, Some(&self.snapshots));
++            if std::env::var_os("T871_TRACE").is_some() { eprintln!("RESEARCH processed {research_r}"); }
++            rc(7, research_t1.elapsed().as_nanos() as u64);
+             if pass == 0 && self.sheets_have_relative_selectors {
+                 self.invalidate_relative_selectors_for_child_lists(store, &child_lists);
+                 self.invalidate_relative_selectors_for_custom_states(&custom_states_changed);
+@@ -956,6 +991,7 @@ impl StyleEngine {
+                 style::driver::traverse_dom(&traversal, token, None);
+             }
+         }
++        rc(6, research_t0.elapsed().as_nanos() as u64);
+         for opaque in self.snapshots.keys() {
+             if let Some(Some(Entry { el: Some(node), .. })) =
+                 self.nodes.get(opaque.0 - 1).map(|e| e.as_deref())
+@@ -982,3 +1018,68 @@ impl StyleEngine {
+         }
+     }
+ }
++
++/// Moves the author segments to `wanted` by removing the segments it drops and
++/// inserting the ones it adds, when the segments both lists hold keep their order and
++/// neither list holds a segment twice. Returns false, changing nothing, otherwise.
++///
++/// Stylo collects invalidations from each removed or inserted sheet, so a `<style>`
++/// removed from the middle restyles only what its own selectors reach. Removing and
++/// re-adding every sheet made Stylo collect them from all of them, which on antd
++/// (cssinjs sheets, and rc-util's scrollbar measure adding and removing one per call)
++/// restyled most of the document on most `getComputedStyle` reads (t871).
++fn replace_changed_author_segments(
++    stylist: &mut Stylist,
++    segments: &mut Vec<DocumentStyleSheet>,
++    wanted: &[&Arc<Stylesheet>],
++    guard: &SharedRwLockReadGuard,
++) -> bool {
++    fn ptr(sheet: &Arc<Stylesheet>) -> *const Stylesheet {
++        &**sheet
++    }
++    let current: HashSet<*const Stylesheet> = segments.iter().map(|sheet| ptr(&sheet.0)).collect();
++    let wanted_set: HashSet<*const Stylesheet> = wanted.iter().map(|sheet| ptr(sheet)).collect();
++    if current.len() != segments.len() || wanted_set.len() != wanted.len() {
++        return false;
++    }
++    let kept_in_current = segments
++        .iter()
++        .map(|sheet| ptr(&sheet.0))
++        .filter(|sheet| wanted_set.contains(sheet));
++    let kept_in_wanted = wanted
++        .iter()
++        .map(|sheet| ptr(sheet))
++        .filter(|sheet| current.contains(sheet));
++    if !kept_in_current.eq(kept_in_wanted) {
++        return false;
++    }
++    for sheet in segments.iter() {
++        if !wanted_set.contains(&ptr(&sheet.0)) {
++            stylist.remove_stylesheet(sheet.clone(), guard);
++        }
++    }
++    // Each added segment goes before the next kept one, or at the end.
++    let mut next_kept: Option<&Arc<Stylesheet>> = None;
++    let mut added = Vec::new();
++    for sheet in wanted.iter().rev() {
++        if current.contains(&ptr(sheet)) {
++            next_kept = Some(sheet);
++        } else {
++            added.push((*sheet, next_kept));
++        }
++    }
++    for (sheet, before) in added.into_iter().rev() {
++        let sheet = DocumentStyleSheet(sheet.clone());
++        match before {
++            Some(before) => {
++                stylist.insert_stylesheet_before(sheet, DocumentStyleSheet(before.clone()), guard)
++            }
++            None => stylist.append_stylesheet(sheet, guard),
++        }
++    }
++    *segments = wanted
++        .iter()
++        .map(|sheet| DocumentStyleSheet((*sheet).clone()))
++        .collect();
++    true
++}
+diff --git a/packages/native-core/src/stylo/engine/sync.rs b/packages/native-core/src/stylo/engine/sync.rs
+index d81d700..d93913d 100644
+--- a/packages/native-core/src/stylo/engine/sync.rs
++++ b/packages/native-core/src/stylo/engine/sync.rs
+@@ -989,6 +989,8 @@ impl StyleEngine {
+     }
+ 
+     pub(in crate::stylo) fn restyle_subtree(&self, store: &DocumentStore, id: NodeId) {
++        super::rc(8, 1);
++        if id == store.document_element() { super::rc(11, 1); }
+         if let Some(sty) = self.sty(id) {
+             if let Some(mut data) = sty.element_data_mut() {
+                 data.hint.insert(RestyleHint::restyle_subtree());
+diff --git a/packages/native-core/src/stylo/engine/values.rs b/packages/native-core/src/stylo/engine/values.rs
+index 2e9e223..02bb05d 100644
+--- a/packages/native-core/src/stylo/engine/values.rs
++++ b/packages/native-core/src/stylo/engine/values.rs
+@@ -42,6 +42,30 @@ impl StyleEngine {
+         Some(self.resolve_on_demand(entry, None).primary().clone())
+     }
+ 
++    /// RESEARCH t871: the address of `id`'s primary style, 0 when unstyled, plus whether it
++    /// or an ancestor has a restyle hint or dirty descendants.
++    pub fn research_style_state(&self, id: NodeId) -> (usize, bool) {
++        let Some(entry) = self.entry(id) else { return (0, true) };
++        let Some(sty) = entry.el.as_deref() else { return (0, true) };
++        let ptr = sty
++            .element_data()
++            .and_then(|d| d.styles.get_primary().map(|p| &**p as *const _ as usize))
++            .unwrap_or(0);
++        let mut hinted = false;
++        let mut cur = Some(id);
++        while let Some(c) = cur {
++            let Some(e) = self.entry(c) else { break };
++            if let Some(s) = e.el.as_deref() {
++                match s.element_data() {
++                    Some(d) => { if !d.hint.is_empty() { hinted = true; } }
++                    None => { hinted = true; }
++                }
++            }
++            cur = e.parent;
++        }
++        (ptr, hinted || !self.snapshots.is_empty())
++    }
++
+     /// Resolves the styles of `entry` (and of its unstyled ancestors) outside the
+     /// traversal, with its eager pseudo-elements resolved even where they generate no
+     /// box. `pseudo` only tells Stylo's debug checks why an already-styled element is
+diff --git a/packages/native-core/src/stylo/mod.rs b/packages/native-core/src/stylo/mod.rs
+index a9552f7..aac19e7 100644
+--- a/packages/native-core/src/stylo/mod.rs
++++ b/packages/native-core/src/stylo/mod.rs
+@@ -13,7 +13,7 @@ pub(crate) mod device;
+ mod dir;
+ mod dom;
+ mod effects;
+-mod engine;
++pub(crate) mod engine;
+ pub(crate) mod forms;
+ mod hints;
+ mod layout_changes;
+diff --git a/packages/native-core/src/stylo/tests.rs b/packages/native-core/src/stylo/tests.rs
+index ab4b8ed..1e5738b 100644
+--- a/packages/native-core/src/stylo/tests.rs
++++ b/packages/native-core/src/stylo/tests.rs
+@@ -3511,3 +3511,45 @@ fn gives_each_replacing_transition_a_new_id() {
+     assert_eq!(third[0].2, CssAnimationState::Running);
+     assert_eq!(list(&mut engine, &store), third);
+ }
++
++/// A sheet removed from the middle of the author sheets, or one inserted there, keeps the
++/// cascade in the document's sheet order (`replace_changed_author_segments` removes and
++/// inserts just those sheets).
++#[test]
++fn author_sheets_removed_or_inserted_in_the_middle_keep_the_cascade_order() {
++    let mut store = parse_html_document("<div id=b></div><p id=p></p>").unwrap();
++    let div = store.elements_by_id("b")[0];
++    let p = store.elements_by_id("p")[0];
++    let mut engine = StyleEngine::new(1024, 768);
++    let a = super::sheets::CssomSheet::new("p { color: red }");
++    let b = super::sheets::CssomSheet::new("#b { color: green }");
++    let c = super::sheets::CssomSheet::new("p { color: blue }");
++    let handle = super::sheet_handle;
++    engine.set_author_stylesheets(vec![handle(&a), handle(&b), handle(&c)], 0);
++    engine.flush(&mut store, 0.0);
++    assert_eq!(engine.value(&store, div, "color").as_deref(), Some("rgb(0, 128, 0)"));
++    assert_eq!(engine.value(&store, p, "color").as_deref(), Some("rgb(0, 0, 255)"));
++
++    // `b` removed: the runtime keeps `a` and gives `c` again.
++    engine.set_author_stylesheets(vec![handle(&c)], 1);
++    engine.flush(&mut store, 0.0);
++    assert_eq!(engine.value(&store, div, "color").as_deref(), Some("rgb(0, 0, 0)"));
++    assert_eq!(engine.value(&store, p, "color").as_deref(), Some("rgb(0, 0, 255)"));
++
++    // `d` inserted between `a` and `c` cascades before `c`...
++    let d = super::sheets::CssomSheet::new("p { color: green; width: 5px }");
++    engine.set_author_stylesheets(vec![handle(&d), handle(&c)], 1);
++    engine.flush(&mut store, 0.0);
++    assert_eq!(engine.value(&store, p, "color").as_deref(), Some("rgb(0, 0, 255)"));
++    assert_eq!(engine.value(&store, p, "width").as_deref(), Some("5px"));
++
++    // ... and after `a`.
++    engine.set_author_stylesheets(vec![handle(&d)], 1);
++    engine.flush(&mut store, 0.0);
++    assert_eq!(engine.value(&store, p, "color").as_deref(), Some("rgb(0, 128, 0)"));
++
++    // A reorder takes the full path and still cascades in the new order.
++    engine.set_author_stylesheets(vec![handle(&d), handle(&a)], 0);
++    engine.flush(&mut store, 0.0);
++    assert_eq!(engine.value(&store, p, "color").as_deref(), Some("rgb(255, 0, 0)"));
++}
+diff --git a/packages/native-core/src/stylo/traversal.rs b/packages/native-core/src/stylo/traversal.rs
+index 138f80e..18cbbd8 100644
+--- a/packages/native-core/src/stylo/traversal.rs
++++ b/packages/native-core/src/stylo/traversal.rs
+@@ -145,6 +145,10 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+         note_child: F,
+     ) {
+         if let Some(el) = node.as_element() {
++            crate::stylo::engine::rc(0, 1);
++            let research_kind = unsafe { el.ensure_data() }.restyle_kind(context.shared);
++            if research_kind.is_some() { crate::stylo::engine::rc(14, 1); }
++            if std::env::var_os("T871_TRACE").is_some() { eprintln!("RESEARCH visit {:?} {:?} {:?}", el.0.id, el.sty().local, research_kind); }
+             el.sty().traversed.store(self.stamp, Ordering::Relaxed);
+             let mut data = unsafe { el.ensure_data() };
+             // Kept alive, so a new style can't take its address and compare equal.
+@@ -180,6 +184,16 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+             }
+             // Layout builds again the boxes of elements whose style changed, by pointer,
+             // as its reuse compares them (`layout/reuse.rs`).
++            if research_kind.is_some() {
++                if let Some(b) = &before {
++                    crate::stylo::engine::rc(17, 1);
++                    if let Some(a) = data.styles.get_primary() {
++                        if a.rules.as_ref().map(|r| r as *const _) == b.rules.as_ref().map(|r| r as *const _) || a.rules == b.rules {
++                            crate::stylo::engine::rc(18, 1);
++                        }
++                    }
++                }
++            }
+             let same = match (data.styles.get_primary(), &before) {
+                 (Some(after), Some(before)) => Arc::ptr_eq(after, before),
+                 (after, before) => after.is_none() && before.is_none(),
+@@ -187,6 +201,14 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+             if self.notes_layout && !same {
+                 el.shared().layout_changes.borrow_mut().note(el.0.id);
+             }
++            // Stylo's Servo build visits every styled element with damage, which Servo's
++            // layout clears after reading it. Nothing here reads damage, so an element
++            // keeps its damage only during its own visit; left set, each later traversal
++            // visited the styled siblings of every element on its dirty paths (t871).
++            static RESEARCH_KEEP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++            if !*RESEARCH_KEEP.get_or_init(|| std::env::var_os("T871_KEEPDAMAGE").is_some()) {
++                data.damage = Default::default();
++            }
+             unsafe { el.unset_dirty_descendants() };
+         }
+     }

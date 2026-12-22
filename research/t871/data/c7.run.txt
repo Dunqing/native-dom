@@ -1,0 +1,1 @@
+[native-dom] run 1: exit=0 passed=1980/2011 wall=134.20s peakPss=1349MB peakProcPss=1295MB anonHugeAtPeak=38MB duration=133.26s env=13.33s transform=24.45s setup=193.81s import=12.98s tests=116.64s ndSetups=202 ndSetup=2.15s ndPopulate=610ms rtProfiles=- rtWrappers=-
