@@ -1,0 +1,31 @@
+{
+ "task": "t935",
+ "attempt": "a1",
+ "status": "blocked",
+ "question": "land d7838db on main",
+ "plan": "land d7838db on main (wip/perf-2-t935, one commit on e8e8ec0). Without t936 it applies to main 702a760 except an append-only conflict at the end of packages/native-core/src/layout/tests.rs (keep both sides); mod.rs, tree.rs, fieldset.rs, table.rs and the doc apply cleanly. If t936 lands first: git rebase --onto origin/main e8e8ec0.",
+ "sha": "d7838db",
+ "base": "e8e8ec0",
+ "wip_branch": "wip/perf-2-t935",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on d7838db (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy, napi release build, runtime build+test, native-core cargo test, build, typecheck:dts, pack --dry-run, release:packages:pack). Screen e8e8ec0 vs d7838db: no CHANGED row, nothing blocking. WPT: not dispatched; the change is native layout only, the WPT manifest has no CSS layout folders and the runner runs with layout off, so no folder can reach it.",
+ "summary": [
+  "Taffy judged whether a box that avoids floats fits beside them from its styled width/min-width/max-width only, read intrinsic min-width keywords as auto, and laid block-level replaced boxes over floats. Trilium's flow-root h2 with min-width:min-content was squeezed to 50px beside a 250px float; Chromium moves it below at 300px.",
+  "Fix: the parent's block layout reads children through BlockChildStyle (layout/tree.rs). An intrinsic min-width keyword is measured and applied everywhere (also widens blocks without floats, as Chromium). In a BFC that may have floats (float_hazard), a box sized by a width keyword, a table (min-content) and an auto-width replaced box (natural width) get their narrowest width as min-width, which only changes Taffy's fit decision, and block-level replaced boxes avoid floats. Every compute_block_layout call goes through tree::block_layout (fieldset, anonymous table cell, list-box rows included).",
+  "Trilium reproduction (monitor-native-dom c5502bc) now matches Chromium 159: h2 0,300,100 and control 0,100,218. On 41 BFC-root/replaced cases measured in Chromium 159, 37 match (base: 14). Regression tests with Chromium values in layout/tests.rs, including an incremental add/resize/remove of the float. Decision recorded in docs/design/layout-precision.md (Boxes beside floats)."
+ ],
+ "known_gaps": [
+  "multicol is not a BFC root (no multicol layout): lies over floats (Chromium: beside, 50px).",
+  "min-width intrinsic keyword with a fixed-length width or a max-width: Taffy's measurement includes the box's own width/max-width (width:20px;min-width:min-content is 20px, Chromium 90.73). min-width:fit-content is taken as min-content.",
+  "A shrink-to-fit parent (float, inline-block) doesn't count a child's min-width:max-content in its min-content width; the child overflows it.",
+  "Block-level replaced box with an auto width and any percentage height/min-height/max-height gets no natural-width minimum (trimmed after review round 3: Taffy's percentage basis wasn't mirrorable reliably), so where the percentage computes to auto it still lies over floats, as before.",
+  "Pre-existing, not from this change: a zero-height block-level replaced box (canvas height=0) lets margins collapse through it (Chromium doesn't).",
+  "Floats and abspos boxes keep reading intrinsic min-width keywords as auto."
+ ],
+ "review": "code-review medium on e8e8ec0..c1a4ea8: 5 findings; fixed cache-input mismatch, percentage-height replaced, block layouts that skipped the resolve step; conservative float_hazard for replaced boxes verified harmless (margins identical with and without hazard, Chromium-compared); shrink-to-fit gap recorded. Fix-diff review found the percentage skip too broad; the narrower definite-height gating then drew 2 more edge cases, so the heuristic was trimmed to skip any percentage height (no case worse than base) and recorded as a gap. No must-fix remains.",
+ "gotchas": [
+  "vp is not on PATH in these sessions: use pnpm exec tsx for screen:side/screen (CI uses vp exec).",
+  "native-dom's layout cache (layout/cache.rs) is exact and keys on parent_size, so a measurement with parent_size NONE never shares Taffy's entries; Taffy's own Cache comments about matching flags don't apply.",
+  "Don't edit the worktree while a background gate runs: pnpm -w test leaves packages/vitest/test/managed-* temp dirs when stopped."
+ ],
+ "applies_to_main_without_t936": "yes except an append-only tests.rs conflict"
+}
