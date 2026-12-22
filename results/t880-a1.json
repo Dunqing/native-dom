@@ -1,0 +1,36 @@
+{
+ "task": "t880",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 323bf03 and 27f35eb on main (wip/perf-2-t880, rebased on main 2d317fd); then queue the follow-ups below",
+ "sha": "323bf03, 27f35eb on wip/perf-2-t880 (parent 2d317fd, main at time of writing)",
+ "wip_branch": "wip/perf-2-t880",
+ "gate": "27f35eb on 2d317fd (Node 22): full AGENTS.md gate (cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack all pass. /code-review medium on t879+fix (a75d98a0~1..f91f4a4): 3 findings, 2 fixed (percentage cell padding in row height; mul_div divide by zero), 1 not reproduced (out-of-flow table under a cell: native lays it out 0x0 before and after t879, and Chromium doesn't widen it either). Review of the fix diff: 2 findings (stored cell padding basis; sub-unit increases giving the whole width to the last column), both fixed in 27f35eb. No WPT folder has tables (t879); Trilium/CKEditor suite not rerun.",
+ "finding": "positive",
+ "verification": {
+  "harness": "Same markup in Chromium 159 (Playwright setContent with doctype) and native-dom (Window layout:true, document.write with doctype), all element rects compared at 0.02 px; release bindings. Scripts: /tmp scratchpad only (not kept).",
+  "t879_claims": "13 cases (col/colgroup widths, cell fixed and % widths, colspan with spacing, fixed layout, GRIDMIN in flex, RTL, col rects, hit testing skips cols, cell min/max ignored, content-box cell height, thead first): before t879 (1e67b412) 12 differ from Chromium, after 0.",
+  "edge_cases": "52 cases (col spans, colgroup-only, percent overflow auto/fixed, percent in flex/inline-block/cell/float/max-content, fixed layout variants, captions, RTL, tables without cols, mutations of col style/class/width attr/add/remove/table-layout/cell content, 20-row table col restyle): before t879 42 differ, after t879 5, after this fix 4, none worse than before t879 except the figure regression below. The 4 left: table min-width (documented), rowspan column placement (pre-existing), collapsed borders (documented), <col span> mutation (document.rs)."
+ },
+ "summary": [
+  "t879's claimed fixes reproduce: 12 of 13 claim cases wrong against Chromium before a75d98a0, all 13 right after.",
+  "Regression t879 introduced, fixed in 323bf03: CKEditor 5's <figure class=table> (display: table) around a width:100% table with percentage <col>s came out 60 px instead of 40 (matched Chromium before t879). The table sits in an anonymous cell, where Chromium disallows column percentages; percentages_allowed only looked for real cells.",
+  "Gap in the port, fixed in 323bf03: a table-layout: fixed table with a percentage width shrank to its columns in a shrink-to-fit container (inline-block, flex item); Chromium's ComputeMinMaxSizes gives it kTableMaxInlineSize, so it fills the container (800 px wrapper, 400 px table).",
+  "Review fixes in 27f35eb: a cell's content-box height added percentage padding as 0 (row 80 px short for padding:10% in a 400 px table); cells now resolve percentage padding against the table's content width as Chromium does (layout, stored padding, row height). distribute_auto could divide by zero (i128 panic) when a positive increase was under half a layout unit; such increases now count as zero as LayoutUnit sums do.",
+  "Confirmed: setAttribute('span', ...) on a <col> doesn't relayout ('span' is missing from layout_reads_attribute in src/document.rs). Fix to make: add \"span\" to that list, with a test that changes a col's span after layout."
+ ],
+ "follow_ups": [
+  "document.rs: add \"span\" to layout_reads_attribute (confirmed: after span=2, Chromium 258 px table, native keeps 168).",
+  "table.rs push_row ignores rowspan when placing later rows' cells (row 2 of a rowspan=2 table starts at column 0; Chromium skips the occupied column). Pre-existing, not t879.",
+  "An absolutely positioned table inside a non-positioned table cell is laid out 0x0 (Chromium 66x24). Pre-existing.",
+  "A table with a width and no columns (only a caption) is short by one border-spacing (198 vs 200 px). Pre-existing."
+ ],
+ "known_gaps": [
+  "percentages_allowed walks DOM parents, Chromium walks containing boxes; only differs for out-of-flow tables, none observed differing.",
+  "Cell percentage padding isn't snapped to 1/64 px, so a row can be 0.025 px off Chromium (60.4 vs 60.375)."
+ ],
+ "gotchas": [
+  "A worktree for the parent commit that symlinks node_modules from the main checkout loads the main checkout's binding (packages/runtime/node_modules/@native-dom/native-core points at the main checkout); relink native-core to the worktree's own package and compare md5s.",
+  "Main moved under the rebase: t882's tests landed at the end of layout/tests.rs, conflicting with new table tests appended there; keep both blocks."
+ ]
+}
