@@ -1463,6 +1463,24 @@ fn dimension_attributes_hint_an_aspect_ratio() {
     assert_eq!(doc.rect("c").2, 200.0);
 }
 
+/// A video, iframe or object with one dimension attribute takes the default object size's
+/// other dimension, not one scaled by the 2:1 default ratio (Chromium 159).
+#[test]
+fn embedded_content_with_one_dimension_keeps_the_default_other() {
+    let doc = layout(
+        "<video id=v width=100></video><video id=w height=50></video>\
+         <object id=o width=100></object><object id=p height=50></object>\
+         <iframe id=f height=50></iframe>",
+        "body { margin: 0 } :is(video, object, iframe) { display: block }",
+    );
+    assert_eq!(doc.rect("v"), (0.0, 0.0, 100.0, 150.0));
+    assert_eq!(doc.rect("w"), (0.0, 150.0, 300.0, 50.0));
+    assert_eq!(doc.rect("o"), (0.0, 200.0, 100.0, 150.0));
+    assert_eq!(doc.rect("p"), (0.0, 350.0, 300.0, 50.0));
+    // The UA sheet's 2px inset border.
+    assert_eq!(doc.rect("f"), (0.0, 400.0, 304.0, 54.0));
+}
+
 /// A textarea scrolls, so in a line its baseline is its bottom margin edge (Chromium 158:
 /// the line is 41px tall with 16px/20px Arial around it).
 #[test]
