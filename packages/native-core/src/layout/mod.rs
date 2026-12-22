@@ -317,9 +317,13 @@ pub struct LayoutEngine {
     /// Which boxes of the current tree lay out in a block formatting context with floats
     /// ([`reuse::float_hazard`]), kept for the next layout's comparison.
     float_hazard: Vec<bool>,
-    /// The tables in the collapsing border model that the last build built (not moved),
-    /// whose cells [`table::collapse::apply`] gives their collapsed borders.
-    collapsed_tables: Vec<u32>,
+    /// The tables the last build built (not moved). [`table::collapse::apply`] gives the
+    /// cells of those in the collapsing border model their collapsed borders, and takes
+    /// them from the moved cells of the others.
+    built_tables: Vec<u32>,
+    /// Whether a box of the tree may have collapsed table borders or a cell alignment
+    /// shift, which a later build may move out of their table ([`table::collapse::apply`]).
+    table_state: bool,
     /// Per box of the previous tree, one past the last box of its subtree (a buffer kept
     /// between layouts).
     run_ends: Vec<u32>,
@@ -380,7 +384,8 @@ impl LayoutEngine {
             changed: Vec::new(),
             epoch: 0,
             float_hazard: Vec::new(),
-            collapsed_tables: Vec::new(),
+            built_tables: Vec::new(),
+            table_state: false,
             run_ends: Vec::new(),
             stats: LayoutStats::default(),
         }
@@ -460,7 +465,13 @@ impl LayoutEngine {
             }),
         );
         self.run_ends = run_ends;
-        let restyled = table::collapse::apply(&mut self.boxes, styles, &self.collapsed_tables);
+        let (restyled, table_state) = table::collapse::apply(
+            &mut self.boxes,
+            styles,
+            &self.built_tables,
+            moves && self.table_state,
+        );
+        self.table_state = table_state;
         let new_hazard = reuse::float_hazard(&self.boxes);
         let reuse = if same_viewport {
             reuse::carry_over(

@@ -1464,11 +1464,29 @@ impl RowBaselines {
 /// Has cell `cell` move its content down by `shift` in its next full layout
 /// (`tree::shift_cell_content`), laying it out again when the shift changed.
 fn align_cell(pass: &mut LayoutPass<'_>, cell: NodeId, shift: f32) {
+    if shift != 0.0 {
+        // The next build checks the moved cells' shifts (`collapse::apply`).
+        pass.engine.table_state = true;
+    }
     if pass.lbox(cell).cell_shift() != shift {
         let b = pass.lbox_mut(cell);
         b.rare_mut().cell_shift = shift;
         b.cache.clear_layout();
     }
+}
+
+/// The shift cell `cell`'s table moves its content by (`align_cell`), which its layout
+/// applies (`tree::shift_cell_content`, `inline::compute`). A cell moved out of its table
+/// isn't aligned: its shift is dropped, so that it records what its layout applied and a
+/// table it moves back into aligns it again. `collapse::apply` drops it too when the cell
+/// is moved, so that a layout cached with the shift isn't reused.
+pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
+    let shift = pass.lbox(cell).cell_shift();
+    if shift == 0.0 || collapse::table_of(&pass.engine.boxes, usize::from(cell)).is_some() {
+        return shift;
+    }
+    pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
+    0.0
 }
 
 fn is_percentage(size: taffy::Dimension) -> bool {

@@ -59,7 +59,7 @@ fn layout_units(layout: &Layout) -> Layout {
 /// children: their boxes, the out-of-flow candidates' static positions and the baselines.
 /// An inline formatting context root moves its lines itself (`inline::compute`).
 fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut LayoutOutput) {
-    let shift = pass.lbox(node).cell_shift();
+    let shift = super::table::cell_shift(pass, node);
     if shift == 0.0 || pass.lbox(node).inline.is_some() {
         return;
     }
