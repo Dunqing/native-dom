@@ -1,0 +1,30 @@
+{
+ "task": "t873",
+ "attempt": 1,
+ "status": "blocked",
+ "sha": "ef7e699",
+ "commits": {
+  "path2d": "a9fb4db perf(runtime): create an empty Path2D's native path on first use",
+  "code_cache": "ef7e699 perf(runtime): check the code cache with a WebAssembly digest (includes the docs/design/performance.md line)"
+ },
+ "question": "LANDING HOLD: land ef7e699 on main (fast-forward of wip/perf-2-t873, a9fb4db then ef7e699, rebased on b02410a).",
+ "wip_branch": "wip/perf-2-t873",
+ "measured_at": "b90a068 + the change (rebased later on b02410a, no conflicts); release binding md5 a9d4c3e7 (19,351,448 B); Node 22.24.0; 4 vCPU cloud container; monitor-native-dom 4544c97",
+ "gate": "Full AGENTS.md gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack) passed on ef7e699 after the rebase onto b02410a (incoming commits touch dom/element.ts, which canvas.ts imports). /code-review medium on main...branch: 2 important findings (unreadable cache file skipped every directory; a refused WebAssembly compile threw on import), both fixed; review of the fix diff found 1 more (refusal with no cache file kept retrying writes), fixed by compiling the module in codeCacheEnabled; review of that fix: no important findings. No native-core, Cargo or workspace configuration change.",
+ "summary": [
+  "Path2D (t859 rank 7): an empty `new Path2D()` and a copy of one create the skia path when a method, draw or clip first needs it; addPath of an empty path without a transform is a no-op, as in SkPath::addPath (checked with toSVGString). Every native call keeps its throw point. antd's qrcode check `new Path2D().addPath(new Path2D())`: 4.8 ms -> 0.01 ms per process, RSS 72.6 -> 61.0 MB (6 fresh processes each, b90a068 built runtime vs the change). A new test checks skia's js-binding isn't loaded; it fails without the change.",
+  "Code cache (t859 rank 9): t859's 'JS CRC-32' was node:zlib's native crc32 (0.35 ms) plus the 1.1 MB read (~0.6 ms, unavoidable); the avoidable cost was loading node:zlib (0.7 ms per Vitest worker, 2 ms in a bare process). A cold JS hash costs ~3 ms, so a 229-byte WebAssembly module (four 64-bit multiply-xor lanes; any change within one 8-byte word always detected) computes the digest, reading the file straight into its memory. Loader top level + findCache in Vitest workers: 3.23 -> 2.30 ms median per file (96 loads each over forks and threads, 7 interleaved rounds; A/A halves within 0.02 ms). About 0.7 s CPU per Chatwoot run, 0.16 s per antd run (estimated from t859's file counts). Single-byte flips at the data's start, middle and end are rejected without a crash. Format moves to v3; without WebAssembly (--jitless, --no-expose-wasm) or when the embedder refuses wasm, no cache is read or written.",
+  "Screen (b90a068 vs 249aa40, alloc-counter sides, --runs=3): import-runtime jsAllocatedBytes -3.0%, retainedBytes -1.7%, externalBytes -1.5%; dist runtime:index-closure +6.5% (15.3k -> 16.3k bytes); all env-setup and time rows within spread. Both CHANGED counters are named in ef7e699's message, as AGENTS.md asks for CI's screen.",
+  "antd (native-dom only, installed from 81bc647 = the change on b90a068, 1 run): exit 0, 1980/2011 passed with the suite's 31 known failures skipped. Suites not timed: both effects (~0.2 s of a 123 s antd wall, ~0.7 s CPU of ~400 s on Chatwoot) are far below suite noise, so per-process and per-worker measurements above stand in.",
+  "Outside the task's files: the two test files next to the changed code (canvas-backend.test.ts, runtime-compile-cache.test.ts) and one line of docs/design/performance.md ('Key and checks'), which said both checks use node:zlib."
+ ],
+ "known_gaps": [
+  "--jitless users lose the code cache (they used it before); WebAssembly is off there.",
+  "The wasm bytes are a base64 string with its text format in a comment; no generator script is in the repository."
+ ],
+ "gotchas": [
+  "The code cache key includes process.execArgv, so `node warm.mjs` and `node --input-type=module -e ...` use different cache files; a corruption test must reuse the exact command line.",
+  "A CPU profile charges a native builtin (zlib's crc32) to its JS caller, which is how t859 read findCache's time as a JS CRC.",
+  "`vp install` isn't on PATH in this container; node_modules was already installed. monitor-native-dom needs `setup-repo` before bench:real:setup."
+ ]
+}
