@@ -10,7 +10,7 @@
 // dragleave and dragend; it sends no mouseup or click. Text selections don't start drags
 // here, and the DataTransfer is the runtime's, without the protected and read-only modes
 // of the drag data store.
-import { ancestors, onResetPointer, cancelPointerForDrag, dispatchInput } from "./pointer.js";
+import { cancelPointerForDrag, dispatchInput, dragSource, onResetPointer } from "./pointer.js";
 
 const w = globalThis as any;
 
@@ -33,16 +33,6 @@ let drag: {
 export function resetDrag() {
   pending = null;
   drag = null;
-}
-
-/** The element a press on `target` would drag, or null. */
-function dragSource(target: Element): Element | null {
-  for (const el of ancestors(target)) {
-    const value = el.getAttribute("draggable")?.toLowerCase();
-    if (value === "false") return null;
-    if ((el as any).draggable === true) return el;
-  }
-  return null;
 }
 
 /** After a primary press at `point` on `target`: a drag can start from there. */
