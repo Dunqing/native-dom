@@ -3316,7 +3316,7 @@ fn ratio_only_svg_fills_a_flex_row_within_its_min_and_max_width() {
 
 /// A `min-height: min-content` flex item is at least as tall as its content, also as a
 /// scroll container (CKEditor's math form fields, `flex: 1 0 60px`), and its container
-/// grows with it (Chromium 159).
+/// grows with it, but not its scrollable overflow (Chromium 159).
 #[test]
 fn content_min_height_holds_a_scrolling_flex_item() {
     let doc = layout(
@@ -3324,11 +3324,16 @@ fn content_min_height_holds_a_scrolling_flex_item() {
          <div id=i style='flex:1 0 60px;min-height:min-content;overflow:auto'><div style='height:100px'></div></div>\
          <div id=j style='flex:1 0 60px;min-height:min-content;overflow:auto'><div style='height:20px'></div></div></div>\
          <div id=g style='display:flex;width:300px'><div id=k style='flex:0 1 60px;min-width:min-content;overflow:auto'>\
-         <div style='width:100px;height:10px'></div></div><div style='flex:1 0 300px'></div></div>",
+         <div style='width:100px;height:10px'></div></div><div style='flex:1 0 300px'></div></div>\
+         <div id=s style='display:flex;flex-direction:column;width:200px;height:300px;overflow:auto'>\
+         <div style='min-height:min-content;overflow:auto'><div style='width:500px;height:100px'></div></div></div>",
         "body { margin: 0 }",
     );
     assert_size(&doc, "f", (800.0, 160.0), "column");
     assert_size(&doc, "i", (800.0, 100.0), "column");
     assert_size(&doc, "j", (800.0, 60.0), "column");
     assert_eq!(doc.rect("k").2, 100.0);
+    // The scrolling item's content stays out of its container's scrollable overflow.
+    let g = doc.layout.geometry(doc.id("s")).unwrap();
+    assert_eq!((g.scroll_width, g.scroll_height), (200.0, 300.0));
 }
