@@ -1,0 +1,17 @@
+{
+ "status": "blocked",
+ "sha": "7ae88d3",
+ "plan": "land 7ae88d3 on main",
+ "wip_branch": "wip/perf-2-t932",
+ "gate": "Full gate + native-core commands + release:packages:pack passed on 7ae88d3 (3 commits rebased on main f58785e). WPT selection https://github.com/Dunqing/native-dom/actions/runs/51040576158 success on 7ae88d3. An earlier gate run hit a flaky packages/vitest crypto.test.ts 'forks' failure under load; it passed twice alone and in the final full run.",
+ "summary": "89c2e3c, 1767d2a, 7ae88d3. Line moves (Selection.modify line, Up/Down) from an editable caret now go only to editable leaves (text, <br>, atomic inlines), as in Chromium 159. A contenteditable=false widget is passed over. A next line in the caret's own block that holds only the widget sends the caret to the host's end (start). Past that block, lines without an editable leaf are skipped. A tie halfway across a widget goes after it. An editable island in a non-editable inline-block under the x is entered. A non-editable caret and designMode keep the old behavior. Runtime: no-line fallback is the host edge, and a documentboundary end stops at the last caret position of the last block (both Chromium-measured). Probes: 50/52 Chromium cases match (main: 7/41). Trilium ckeditor5 full suite (3275, release binding): main 37 failed, fix 36; the 1 fail->pass is inline_widget_caret 'enters a wrapped widget on its last line, and leaves it from its first', 0 pass->fail. Regression cases with Chromium values are in selection-modify-line.test.ts and selection-modify.test.ts.",
+ "files_outside_brief": "packages/native-core/src/layout/text_geometry.rs (is_editable made pub(super)), packages/runtime/src/editing/selection-modify.ts (host-edge fallback, documentboundary end), its two test files, and docs/design/editing.md (the line-move decision lives there). docs/compatibility.md needed no change.",
+ "review": "Two /code-review medium rounds. Round 1: 4 of 5 findings fixed after Chromium probes (widget text beside an image, trailing-widget edge, non-editable caret, inline-block island). The svg finding was rejected: Chromium also passes over a paragraph holding only an svg. Round 2 (fix diff): 2 findings rejected, as Chromium matches native; 1 left as a known gap.",
+ "known_gaps": [
+  "A host ending in a contenteditable=false block: Chromium doesn't move the caret down from the last editable line; native goes to the line's end (on main too) or the host's end.",
+  "From a position before a widget that starts the line, Chromium's next Down uses the remembered x on that same line (' ab'|2); native goes to the line's end (|3).",
+  "From an editable island in a contenteditable=false inline-block, Chromium's next Down leaves the island's host for the outer <br>; native stays at the island's end.",
+  "designMode documents don't filter by editability, so contenteditable=false content under designMode is still entered, as before."
+ ],
+ "gotchas": "Trilium ckeditor5 setup for native runs: sparse-checkout packages/, workspace of packages/ckeditor5 + packages/commons only, no upstream lockfile, strip workspace: deps from root package.json, strictDepBuilds false + onlyBuiltDependencies esbuild, and symlink node_modules/@native-dom/native-core to the checkout (the override only links it under packages/ckeditor5). The suite is now 3275 tests. Editing sources during a gate run mixes builds: stop and rerun."
+}
