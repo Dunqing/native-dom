@@ -1,0 +1,21 @@
+{
+  "status": "landed",
+  "sha": "f58785e",
+  "plan": "Nothing to fix: land 22476aa and f58785e (wip/perf-2-t911, on main c29ed91, still current main) as they are; t939 does.",
+  "gate": "No code change, so no gate. Probe tests (temporary, not committed) ran with cargo test -p native_dom_native_core --lib in a debug build, which also runs LayoutEngine::verify_full after incremental updates: 34 cases, no verify panic.",
+  "summary": "Reproduced against Chromium 159.0.8154.112 (local Playwright, Arial, the same markup with a doctype). On main c29ed91 the fallback stays 33.75 wide where Chromium gives 400: inline-grid, fieldset/button as grid, display:contents wrapper in grid, abspos with left/right (in a block or grid parent), aspect-ratio:4 in grid (Chromium 400x100), and every dynamic case. On f58785e every case matches Chromium, including: block->grid and grid->block with default and display:block inputs, block->flex column, static->absolute and absolute->static, an image that loads later in a grid (400x16 -> 20x10) and fails later in a grid or abspos (20x10 -> 400x16), and a display:contents wrapper toggled both ways or between the container and the input. In block flow (floats, abspos with one inset or none, block with auto margins) it still shrinks to 33.75. IS_REPLACED has no readers in native-core other than taffy (tree.rs) and, before f58785e, text_geometry::is_leaf.",
+  "findings": [
+    "/code-review medium on c29ed91..f58785e: one finding (important): a display:contents wrapper between a grid and a display:block input could keep a stale flag after the grid becomes a block, because move_boxes reuses boxes without recomputing flags. Dismissed: probed grid->block and flex->block through span and div contents wrappers, wrapper contents->block and block->contents inside a grid, and grid->flow-root and grid->table-cell. All give Chromium's widths, and debug verify_full (which compares flags with a full build) didn't panic. The same finding t911 dismissed.",
+    "No must-fix findings."
+  ],
+  "known_gaps": [
+    "Pre-existing, as t911 recorded: the alt text doesn't wrap. Chromium gives 20x31 in a 20px grid or flex row and 17.75x31 in a min-content grid column; native-dom gives 33.75x16.",
+    "Fixed-position fallback with left/right spans the viewport (800 in the test harness, 1280 in the Chromium page): same behavior, different viewports.",
+    "Not run: WPT, real-world suites and the screen (review only, no code change)."
+  ],
+  "gotchas": [
+    "Debug cargo tests already run LayoutEngine::verify_full after incremental updates (cfg!(debug_assertions)), so a dynamic-case layout test checks the reused boxes' flags against a full build without NATIVE_DOM_LAYOUT_VERIFY.",
+    "A layout test can toggle an image input's image with doc.store.set_image_natural_size(id, Some(NaturalSize{..}) / None); it records the element so its box is rebuilt."
+  ],
+  "wip_branch": null
+}
