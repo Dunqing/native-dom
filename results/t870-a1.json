@@ -1,0 +1,36 @@
+{
+ "task": "t870",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "b5774ab",
+ "wip_branch": "wip/perf-2-t870",
+ "commits": [
+  "4ea342c perf(runtime): free a closed window's removed trees without waiting for new nodes (t869)",
+  "2ce574c fix(runtime): free before sweeping when a window closes (t869)",
+  "f858f11 docs: record what freeing a closed window's trees measured on Mantine (t869)",
+  "d45a642 fix(runtime): hold a closed window's document weakly in the pin release hook (t870)",
+  "b5774ab docs: correct what freeing a closed window's trees measured on Mantine (t870)"
+ ],
+ "gate": "f858f11: full gate (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer) + native-core jobs (clippy, napi release build, runtime build+test 1397, native-core cargo test 436, build, typecheck:dts, pack --dry-run) + release:packages:pack all pass. d45a642 (runtime only): check, typecheck, runtime, jest-environment and vitest tests pass; fmt clean. b5774ab (docs + a Rust doc comment): cargo fmt --check, clippy -D warnings, pnpm -w fmt, docs:links pass. origin/main moved to 1e67b41 (touches native-core, stylo, query and performance.md); the branch merges cleanly, but the lander must rerun the full gate after rebasing.",
+ "review": "/code-review medium on main...f858f11: no important findings. On the fix diff f858f11..d45a642: no important findings.",
+ "summary": [
+  "Must-fix found and fixed (d45a642). t869's TreeLinks.afterReleasePins closure held the document strongly. The process-wide pinHolders FinalizationRegistry holds TreeLinks in static lists' held values until their cleanup runs, so every closed window that made a static list (and, in Jest, its whole context) survived one more major GC. 40 closed windows: base 39 collected at the first forced GC, f858f11 0 (39 at the second), d45a642 39. On Mantine, closed documents alive per probe check averaged 3.0 on base, 5.1 on f858f11 and 3.8 on d45a642. The fix holds the document through a WeakRef; the new test fails 3/3 without it and passes 6/6 with it.",
+  "Use after close: no crash, stale value or DOM difference. A probe touches kept nodes in removed and connected trees, live collections, static lists, ranges and NodeIterators with boundaries in detached trees, TreeWalkers, childNodes iterators, shadow and template contents, MutationObservers, custom elements, late microtasks and promise callbacks, creation and parsing after close, reinsertion and adoption, with forced GCs in between. Its output matched base for raw Window.close(), the Jest environment (including a task after teardown) and Vitest realmPool (state handed to the next file in the same process). Vitest forks and threads go through _closeBeforeExit(), where t869's code doesn't run, and also matched. The one difference: a removed button reachable only through a WeakRef is collected on head, which is GC-observable only.",
+  "Memory on Mantine: t869's metric (reportedExternalMemory) isn't comparable across sides. A closed document updates it only at node-creating calls, so on base it keeps its pre-close figure, and head refreshes it at close. On that metric my first probe made head look worse. With a probe binding that counts live slots x 280 B + free slot bytes + string bytes, closed documents per long-lived Jest worker held 0.8-3.9 MB on base 755ab2b, with 191-434 removed roots waiting in 36 of 55-56 checks, against 0.2-0.8 MB on d45a642 with 0 waiting. f858f11 also had 0 waiting. The win is confirmed but small. docs/design/performance.md and the free_after_close comment now carry these numbers (b5774ab).",
+  "Peak PSS and wall time (Mantine, full suite, 1 run per round, ABBA): r2 base 2062/1977 MB, 111.8/115.6 s; f858f11 2165/2015 MB, 124.4/114.5 s. r3 d45a642 2058/1931 MB, 127.6/111.5 s; base 1966/1882 MB, 118.2/116.7 s. Base-vs-base pairs differ by 4.3-4.5% in peak PSS, and the first run after an install switch is slow, so these are ties. Pass counts were 14839/17275 in all 8 runs. Screen, 3 runs, base 755ab2b worktree vs head d45a642: no count counter changed; only layout nsPerOp (a time counter on a path this change doesn't touch) moved, -3.0%.",
+  "antd: by construction there's no after-number. The harness runs antd's own config (pool: 'threads', --environment native-dom, no realm pool), whose teardown calls _closeBeforeExit(), so t869's code never runs there. t859's 45-49 MB antd peak is untouched by this change.",
+  "Bindings: base 755ab2b release md5 26fed8e7, head f858f11 and d45a642 release md5 636f3489, probe bindings e8a41ce8 (base) and 3307600d (head, native code identical across f858f11 and d45a642), all ~19.3 MB. Node 22.24.0, 4 vCPU cloud container. Each install's binding was checked by md5 in node_modules/@native-dom/native-core."
+ ],
+ "known_gaps": [
+  "Follow-up fix to make (not a must-fix): t869's gap stands. In a closed document a release_wrappers reclaim can move a tree that still holds wrapped nodes onto the sweep list with no sweep after it. That happens only for trees that tasks running after teardown remove; their wrappers then stay strong while the context lives. Fix in packages/runtime/src/dom/document.ts #flushReleasedIds: after releaseWrappers, run the same hook (this._links.afterReleasePins?.(), or a renamed afterRelease) when the window is closed. Outside t870's files.",
+  "Pre-existing, same on base: in realmPool, a node from an earlier file's closed document appended into the next file's document is stringified (body.innerHTML '[object HTMLLIElement]'). This is cross-realm node identity, an edge case no suite is known to hit."
+ ],
+ "gotchas": [
+  "reportedExternalMemory is the last estimate sent to V8 (256 KB steps), refreshed only at node-creating calls and construction. Don't compare it across sides for closed documents: base keeps the pre-close value, including stylo's 190 B/node. For a fair count, add a read-only napi probe (live_slot_count, free_slot_bytes, string_bytes, detached_root_count) to a measurement-only binding.",
+  "WeakRef.prototype.deref() adds its target to V8's keep-during-job list. A probe that counts with deref() and then calls gc() in the same job keeps everything it counted forever, so a one-GC delay looks like a permanent leak. Count with a FinalizationRegistry, or yield a turn between counting and collecting.",
+  "Heap-snapshot retainer paths: drop WeakMap ephemeron edges ('part of key ... pair in WeakMap') or every document looks retained by documentSelections.",
+  "Realm mode isolates process, Buffer and the interface objects per file. To hand state to the next file in the same worker for a probe, use realmPool with isolate:false, maxWorkers 1, a sorted sequencer, and stash the state on a host object such as document._native.constructor. A realm's node:timers callbacks are cancelled at its teardown.",
+  "Vitest only cancels the realm's timers at teardown. Window timers are cleared at close, so a probe's own setTimeout captured from the realm global never fires after close: import node:timers."
+ ],
+ "finding": "must-fix fixed; win confirmed with a corrected metric"
+}
