@@ -1,0 +1,27 @@
+       751,014  tree::create an empty Window::create an empty Window
+     3,772,083  tree::create a Window from 250-row HTML::create a Window from 250-row HTML
+    12,485,248  tree::innerHTML replace 250 rows::innerHTML replace 250 rows
+       470,714  tree::innerHTML serialize 250 rows::innerHTML serialize 250 rows
+    15,040,392  tree::insertAdjacentHTML beforeend 250 rows::insertAdjacentHTML beforeend 250 rows
+    11,150,709  tree::outerHTML replace 100 times::outerHTML replace 100 times
+    18,990,707  tree::createElement and appendChild 250 rows::createElement and appendChild 250 rows
+       137,650  tree::appendChild a fragment of 250 rows::appendChild a fragment of 250 rows
+     3,489,692  tree::cloneNode deep 250 rows::cloneNode deep 250 rows
+     9,789,120  tree::textContent read after text mutation::textContent read after text mutation
+    22,502,898  tree::MutationObserver records for 250 inserts::MutationObserver records for 250 inserts
+     1,605,081  query::querySelectorAll class, warm::querySelectorAll class, warm
+    14,084,009  query::querySelectorAll after class mutation::querySelectorAll after class mutation
+     4,085,683  query::querySelector first match::querySelector first match
+     1,482,918  query::getElementsByClassName mixed tokens::getElementsByClassName mixed tokens
+     3,545,304  query::matches closest contains compareDocumentPosition::matches closest contains compareDocumentPosition
+    11,814,719  style::setAttribute getAttribute removeAttribute on 250 elements::setAttribute getAttribute removeAttribute on 250 elements
+    35,352,656  style::element.style set and read on 250 elements::element.style set and read on 250 elements
+    15,952,600  style::getComputedStyle after class change::getComputedStyle after class change
+   127,635,191  style::getBoundingClientRect after width change::getBoundingClientRect after width change
+     7,317,335  style::CSSOM insertRule 200 rules::CSSOM insertRule 200 rules
+    11,339,993  events::dispatch delegated click on 100 buttons::dispatch delegated click on 100 buttons
+     5,087,187  events::addEventListener and removeEventListener on 250 elements::addEventListener and removeEventListener on 250 elements
+     7,973,772  events::type 22 characters into an input::type 22 characters into an input
+   208,270,382  frameworks::React mount 250-row table::React mount 250-row table
+   140,500,677  frameworks::React update 250-row table::React update 250-row table
+     8,362,861  frameworks::Testing Library getByRole button by name::Testing Library getByRole button by name

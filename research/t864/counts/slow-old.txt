@@ -1,0 +1,13 @@
+     4,229,392  native-dom core paths::parse and serialize body::parse and serialize body
+     6,183,470  native-dom core paths::querySelectorAll warm::querySelectorAll warm
+    73,476,893  native-dom core paths::querySelectorAll after class mutation::querySelectorAll after class mutation
+     7,660,937  native-dom core paths::querySelector button first match::querySelector button first match
+     5,774,543  native-dom core paths::getElementsByClassName mixed tokens::getElementsByClassName mixed tokens
+     7,399,653  native-dom core paths::matches closest contains relations::matches closest contains relations
+    20,928,157  native-dom core paths::append 250 li nodes::append 250 li nodes
+    20,879,488  native-dom core paths::append fragment with 250 li nodes::append fragment with 250 li nodes
+    16,138,843  native-dom core paths::insertAdjacentHTML beforeend 250 rows::insertAdjacentHTML beforeend 250 rows
+    12,274,833  native-dom core paths::outerHTML replace 100 times::outerHTML replace 100 times
+   251,253,214  native-dom core paths::innerHTML set::innerHTML set
+    13,868,013  native-dom core paths::textContent read after text mutation::textContent read after text mutation
+    81,817,662  native-dom core paths::delegated click dispatch::delegated click dispatch

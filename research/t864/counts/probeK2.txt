@@ -1,0 +1,4 @@
+     1,564,228  probe 10 x1000::probe 10 x1000
+     3,453,620  probe 20 x1000::probe 20 x1000
+     9,059,457  probe 50 x1000::probe 50 x1000
+        86,658  probe loop only x1000::probe loop only x1000
