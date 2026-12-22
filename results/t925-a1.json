@@ -1,0 +1,26 @@
+{
+  "task": "t925",
+  "status": "landed",
+  "sha": "2ea4c5d12b567a83d451a172a668ef523b1b6b4b",
+  "wip_branch": "wip/perf-2-t925",
+  "base": "main 835859b",
+  "gate": "pnpm -w fmt: pass; pnpm -w docs:links: pass (736 links in 60 files, none broken)",
+  "summary": [
+    "New docs/design/vitest-browser-mode.md, linked from docs/design/README.md: Chromium-mode parts and their stand-ins (table), what nativeDomBrowser() changes and why browser.enabled is off, one test file's life, page.getByRole().click() from locator to trusted events, a mermaid diagram, API support (works / differs / throws NeedsBrowserError), private Vitest parts and what breaks when each changes, and a summary of the unposted t922 proposal.",
+    "The 'Browser mode' section of vitest-integration.md moved there verbatim as 'Behavior details' (commit refs kept), leaving a pointer; links fixed in compatibility.md, architecture.md, stylo-servo-gaps.md and packages/vitest/README.md (those three docs are outside the task's file list, link-only edits).",
+    "packages/vitest/README.md fixes against code: action point is the middle of the first box in the viewport, not the center; the plugin list gains the client 'browser' resolve condition (clientConditions()). docs/migration.md checked, no change needed.",
+    "'What belongs upstream' and the TESTING_LIBRARY_DOM comment untouched (t923)."
+  ],
+  "vitest_internals_header_misses": [
+    "The __vitest_* command names and argument shapes the client sends through triggerCommand (builtins in browser/commands.ts).",
+    "The worker state's ctx.files, read by refreshWarmModulesAfterEntry() (browser/vitest-internals.ts) - only rpc is listed.",
+    "__vitest_vm_context__.externalModulesExecutor (cjs.requireEsm, esm.requireEsModuleSync, getModuleInformation) in node/realm.ts installRequireEsmFacade().",
+    "project.vite.environments.__vitest__ (Vitest's internal Vite environment) in node/realm-pool.ts resolveEnvironmentId().",
+    "Vitest.reporters (not in Vitest's types) in node/realm-pool.ts otherDomFiles().",
+    "Minor: config.ts also reads _docblock (docblockOnly) and relies on Vitest 5.1.2 running configureVitest hooks in one synchronous pass (_attachProjectServers); node/realm-leak-warning.ts reads __vitest_worker__.filepath and config.root."
+  ],
+  "gotchas": [
+    "Code comment packages/vitest/src/browser/input/pointer.ts:255 still cites docs/design/vitest-integration.md for the no-stable-wait rule, now in vitest-browser-mode.md#behavior-details; left alone to keep this docs-only (vitest-integration.md keeps a pointer).",
+    "Overlap with t923 in vitest-integration.md is only the removed Browser mode section and the intro sentence; resolve at landing."
+  ]
+}
