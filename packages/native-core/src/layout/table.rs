@@ -450,11 +450,22 @@ pub(crate) fn compute(
                 + style.border().bottom.resolve_or_zero(None, resolve_calc);
             let mut first = measured.baselines.first;
             if first.is_none() && has_content && align == CellAlign::Baseline {
-                first = laid_out_baseline(
-                    pass,
-                    node(cell),
-                    cell_inputs(cell_width(col, span), None, RunMode::PerformLayout),
+                let width = cell_width(col, span);
+                first = Some(
+                    laid_out_baseline(
+                        pass,
+                        node(cell),
+                        cell_inputs(width, None, RunMode::PerformLayout),
+                        inputs.run_mode == RunMode::PerformLayout,
+                    )
+                    .unwrap_or(measured.size.height - end_edge),
                 );
+                // The next measure answers with it (a cell without lines with its
+                // content's end), until the cell changes or measures at another width.
+                let mut output = measured.clone();
+                output.baselines.first = first;
+                let measure = cell_inputs(width, None, RunMode::ComputeSize);
+                pass.lbox_mut(node(cell)).cache.store(&measure, output);
             }
             let baseline = has_content.then(|| first.unwrap_or(measured.size.height - end_edge));
             baselines.add(align, baseline, measured.size.height, end_edge, spanned > 1);
@@ -1492,17 +1503,30 @@ pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
     0.0
 }
 
-/// The first baseline of block container cell `cell`'s content, laid out without its
-/// alignment shift. A cell's measure misses it when it's in a block of a known height,
-/// whose own measure Taffy skips: Chromium aligns the cell on that block's first line,
-/// even when the line overflows it.
-fn laid_out_baseline(pass: &mut LayoutPass<'_>, cell: NodeId, inputs: LayoutInput) -> Option<f32> {
-    if pass.lbox(cell).inline.is_some() {
-        // An inline formatting context root's measure has its lines' baselines.
+/// The first baseline of block container cell `cell`'s content, laid out with `inputs`
+/// and without its alignment shift. A cell's measure misses it when it's in a block of a
+/// known height, whose own measure Taffy skips: Chromium aligns the cell on that block's
+/// first line, even when the line overflows it. Unless `layout_follows` (the table's
+/// layout, which lays every cell out next), the cell's last layout is laid out again, so
+/// that its descendants keep it for a table whose layout comes from the cache.
+fn laid_out_baseline(
+    pass: &mut LayoutPass<'_>,
+    cell: NodeId,
+    inputs: LayoutInput,
+    layout_follows: bool,
+) -> Option<f32> {
+    // An inline formatting context root's measure has its lines' baselines, and a cell
+    // without lines has none.
+    if pass.lbox(cell).inline.is_some() || !has_lines(&pass.engine.boxes, usize::from(cell)) {
         return None;
     }
-    // The layout these inputs cache is only read for them (a measure takes the cell's
-    // content), which this call always lays out without a shift.
+    // A table lays its cells out at their rows' heights: a layout without a height is
+    // this function's own, which the cell's shift never applies to.
+    let last = pass
+        .lbox(cell)
+        .cache
+        .layout_input()
+        .filter(|last| last.known_dimensions.height.is_some());
     let shift = pass.lbox(cell).cell_shift();
     if shift != 0.0 {
         pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
@@ -1511,7 +1535,23 @@ fn laid_out_baseline(pass: &mut LayoutPass<'_>, cell: NodeId, inputs: LayoutInpu
     if shift != 0.0 {
         pass.lbox_mut(cell).rare_mut().cell_shift = shift;
     }
+    if let (false, Some(last)) = (layout_follows, last) {
+        pass.compute_child_layout(cell, last);
+    }
     baseline
+}
+
+/// Whether box `root`'s subtree has an inline formatting context with content.
+fn has_lines(boxes: &[super::LBox], root: usize) -> bool {
+    let mut stack = vec![root];
+    while let Some(i) = stack.pop() {
+        let b = &boxes[i];
+        if b.inline.as_ref().is_some_and(|c| !c.atoms.is_empty()) {
+            return true;
+        }
+        stack.extend(b.children.iter().map(|&c| c as usize));
+    }
+    false
 }
 
 fn is_percentage(size: taffy::Dimension) -> bool {
