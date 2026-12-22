@@ -16,6 +16,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the antd computed style redesign\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "finding": "negative"
 }

@@ -6,7 +6,7 @@
  "main_at_start": "75111f1",
  "run_limit": 9,
  "dispatcher": "session_018ogydb1gd3Wk4qpWW2aKqq",
- "pending_check": "trig_01CuLgx9LsCR9dmoN4pqMywJ",
+ "pending_check": "trig_01Mc8Yh5xzSVgwW7vswRFS1C",
  "report_session": "session_018ogydb1gd3Wk4qpWW2aKqq",
  "standing_approvals": [
   "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."

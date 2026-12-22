@@ -17,6 +17,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 36: the coordinator narrowed this task in its worker's session. wip/perf-2-t910 is at a757971, same tree as a047a65."
 }
