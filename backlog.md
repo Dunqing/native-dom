@@ -734,3 +734,8 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - table-layout:fixed collapsing table with colspan=99999 cells: widths 250/248.5 vs Chromium 234.4/264.1. `colgroup span=4` with borders plus an empty tbody: cells 2px narrower.
 - No anonymous table around orphan table parts, and `img` with display:table-cell in a row is sized as a cell; same on 305a1f1.
 - `rowspan=0` over 3,000 rows takes 112 ms (Chromium 165 ms).
+
+## From t958, 2026-12-22 (candidates, recorded, not queued)
+
+- `LayoutEngine::ratio_only_built` is never reset, so once any ratio-only box was built every flex row scans its children (+0.28% on the 250-row width-change bench). A per-box bit (has an in-flow auto-width ratio-only child, also derived for moved children) would drop the row scan.
+- A flex row stretched in a content-height column flex container (400px wrapper) with a 100px `min-width:0` item and a viewBox-only svg: item 95.23, svg 304.75x160; Chromium gives 80 and 320x160. Same on 702a760. No real suite is known to hit it.
