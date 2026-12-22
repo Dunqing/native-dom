@@ -155,8 +155,16 @@ function findCache(directory, hash) {
         if (n === 0) size = read;
       }
     } catch (error) {
-      // No address space for the memory: compile without a cache this time.
-      if (error instanceof RangeError) return;
+      if (error instanceof RangeError) {
+        // A file too large for one memory is bad data, rewritten below. If even one page fails
+        // (no address space, as under a virtual memory limit), writing would fail too: compile
+        // without a cache this time.
+        try {
+          digestMemory(0);
+        } catch {
+          return;
+        }
+      }
       bad = true;
       continue;
     } finally {
