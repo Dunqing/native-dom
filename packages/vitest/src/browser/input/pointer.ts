@@ -690,7 +690,7 @@ export function dragSource(target: Element): Element | null {
 // The shadow roots `node` is in, innermost first.
 function shadowRootsOf(node: Node): ShadowRoot[] {
   const roots: ShadowRoot[] = [];
-  for (let root = node.getRootNode() as ShadowRoot; root.host; ) {
+  for (let root = node.getRootNode() as ShadowRoot; root.host;) {
     roots.push(root);
     root = root.host.getRootNode() as ShadowRoot;
   }
@@ -735,9 +735,34 @@ function firstText(root: Node): Text | null {
   return null;
 }
 
+// Where (node, offset) is against `el`'s contents: < 0 before, 0 in them, > 0 after. One can be
+// in a shadow tree inside the other's: it compares as the shadow host around it there.
+function compareToContents(el: Element, node: Node, offset: number): number {
+  const range = el.ownerDocument.createRange();
+  const root = node.getRootNode();
+  let outer: Node = el;
+  while (outer.getRootNode() !== root && (outer.getRootNode() as ShadowRoot).host) {
+    outer = (outer.getRootNode() as ShadowRoot).host;
+  }
+  if (outer.getRootNode() === root) {
+    if (outer === el) range.selectNodeContents(el);
+    else range.selectNode(outer);
+    return range.comparePoint(node, offset);
+  }
+  let inner: Node = node;
+  while (inner.getRootNode() !== el.getRootNode()) {
+    const shadowHost = (inner.getRootNode() as ShadowRoot).host;
+    if (!shadowHost) return 0;
+    inner = shadowHost;
+  }
+  range.selectNodeContents(el);
+  return el.contains(inner) ? 0 : range.comparePoint(inner, 0) > 0 ? 1 : -1;
+}
+
 // Drag-to-select: the selection runs from the press point to the mouse at `point`. A press in
 // an editing host keeps the selection in it, as Chromium does: past its end, the selection
-// ends at the end of its last text, before its start at the start of its first.
+// ends at the end of its last text, before its start at the start of its first. A press outside
+// one ends at the near edge of an editing host the mouse is in, as in Chromium 159.
 function extendSelection(doc: Document, point: Point) {
   const from = selectionDrag!;
   if (from.node.ownerDocument !== doc || !from.node.isConnected) return;
@@ -746,29 +771,26 @@ function extendSelection(doc: Document, point: Point) {
   // A handler may have moved the pressed text into another editing host since.
   const host = from.host?.isConnected ? from.host : editingHost(from.node);
   if (host && !host.contains(to.node)) {
-    // Over a tree around the host's (the host is in a shadow tree), compare with the shadow
-    // host it is in there.
-    const root = to.node.getRootNode();
-    let outer: Node = host;
-    while (outer.getRootNode() !== root) {
-      const shadowHost = (outer.getRootNode() as ShadowRoot).host;
-      if (!shadowHost) return;
-      outer = shadowHost;
-    }
     // By boundary point: an ancestor of the host, as over blank space below it, comes before
     // it in tree order.
-    const contents = doc.createRange();
-    if (outer === host) contents.selectNodeContents(host);
-    else contents.selectNode(outer);
-    const after = contents.comparePoint(to.node, to.offset) > 0;
+    const after = compareToContents(host, to.node, to.offset) > 0;
     const text = after ? lastText(host) : firstText(host);
     to = text
       ? { node: text, offset: after ? text.data.length : 0 }
       : { node: host, offset: after ? host.childNodes.length : 0 };
+  } else if (!host) {
+    const toHost = editingHost(to.node);
+    const side = toHost ? compareToContents(toHost, from.node, from.offset) : 0;
+    if (toHost && side !== 0) {
+      to = { node: toHost, offset: side < 0 ? 0 : toHost.childNodes.length };
+    }
   }
   // A handler may have shortened the press's node since.
+  const type = from.node.nodeType;
   const length =
-    from.node.nodeType === 1 ? from.node.childNodes.length : (from.node as Text).length;
+    type === 3 || type === 4 || type === 7 || type === 8
+      ? (from.node as CharacterData).length
+      : from.node.childNodes.length;
   doc
     .getSelection?.()
     ?.setBaseAndExtent(from.node, Math.min(from.offset, length), to.node, to.offset);

@@ -68,6 +68,17 @@ test("a drag in an editor selects across its paragraphs and stays in its editing
   expect((await dragSelect(outside, "left", { x: 100, y: 600 }))[1]).toBe("a#text 0 a#text 9");
 });
 
+test("a drag from outside an editor into it ends at the editor's near edge", async () => {
+  const font = `style="margin:0;font:16px Arial"`;
+  const before = `<p id=a ${font}>Wide first para</p><div contenteditable id=ed ${font}><p id=b
+    ${font}>second para text</p></div>`;
+  expect((await dragSelect(before))[1]).toBe("a#text 0 ed 0");
+  // Chromium 159 anchors this one at (a, 0), the same point.
+  const after = `<div contenteditable id=ed ${font}><p id=b ${font}>second para text</p></div><p
+    id=a ${font}>Wide first para</p>`;
+  expect((await dragSelect(after))[1]).toBe("a#text 0 ed 1");
+});
+
 test("a press on editable text selects, also inside a draggable element", async () => {
   const inDraggable = `<div draggable=true style="font:16px Arial"><div contenteditable>
     <p id=a>Wide first para</p><p id=b>second para text</p></div></div>`;
