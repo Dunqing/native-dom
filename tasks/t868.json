@@ -1,22 +1,20 @@
 {
- "id": "t868",
- "title": "Review of t867 (type selector case sensitivity)",
- "depends_on": [
-  "t867"
- ],
- "files": [
-  "packages/native-core/src/query.rs",
-  "packages/native-core/src/query/",
-  "packages/runtime/src/runtime-query.test.ts"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. For the real-world suites also attach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Run suites locally only; never dispatch monitor-native-dom workflows.\n\nIndependent review of t867. Read tasks/t867.json and results/t867-a*.json for SHAs and claims. Reproduce each bug it claims to fix, run /code-review medium on its diff, and look for new bugs (namespaces, adopted nodes between XML and HTML documents, the tag-name index, stylesheet matching). Don't push to main while t867 hasn't landed; a must-fix fix goes to wip/perf-2-t868 on top, status `blocked` with the plan. Otherwise write `landed` with the reviewed SHA.\n\nBoard rules that apply:\n- Every optimization carries a code comment at the optimized site with its reason: the mechanism and the measurement or commit it rests on (decisions.md 2026-12-15).\n- Deslop added or changed docs lines before they are pushed for landing (decisions.md 2026-12-16).\n- Commit subjects follow main's Conventional Commit style.\n- Before investigating, check the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), decisions.md, progress.md and docs/design/, and reuse what is recorded.\n- No vitest-dev/vitest issues or PRs; record upstream findings in your result.\n- Real suites drive the work.\n- Rebase rule (AGENTS.md Gate): rerun the full gate after a rebase only if it had conflicts or the incoming commits touch your files, their imports, packages/native-core, Cargo files or workspace configuration.\n\nLANDING HOLD (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main, even if the v0.0.14 tags exist. main stays frozen until the v0.0.14 release workflows have succeeded and all 13 npm packages are at 0.0.14, and the coordinator schedules landings one at a time. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t868 and report `blocked` with the plan \"land <sha> on main\".",
- "model": null,
- "effort": "high",
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
- "blocked_by": null,
- "archived": false
+  "id": "t868",
+  "title": "Review of t867 (type selector case sensitivity)",
+  "depends_on": [],
+  "files": [
+    "packages/native-core/src/query.rs",
+    "packages/native-core/src/query/",
+    "packages/runtime/src/runtime-query.test.ts"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. For the real-world suites also attach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Run suites locally only; never dispatch monitor-native-dom workflows.\n\nIndependent review of t867. Read tasks/t867.json and results/t867-a*.json for SHAs and claims. The fix is commit 0a5d740 (wip/perf-2-t867, on main b90a068), not landed: review b90a068..0a5d740 now. The listed stylo/ mirror gap is queued as t875; don't fix it here. Reproduce each bug it claims to fix, run /code-review medium on its diff, and look for new bugs (namespaces, adopted nodes between XML and HTML documents, the tag-name index, stylesheet matching). Don't push to main while t867 hasn't landed; a must-fix fix goes to wip/perf-2-t868 on top, status `blocked` with the plan. Otherwise write `landed` with the reviewed SHA.\n\nBoard rules that apply:\n- Every optimization carries a code comment at the optimized site with its reason: the mechanism and the measurement or commit it rests on (decisions.md 2026-12-15).\n- Deslop added or changed docs lines before they are pushed for landing (decisions.md 2026-12-16).\n- Commit subjects follow main's Conventional Commit style.\n- Before investigating, check the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), decisions.md, progress.md and docs/design/, and reuse what is recorded.\n- No vitest-dev/vitest issues or PRs; record upstream findings in your result.\n- Real suites drive the work.\n- Rebase rule (AGENTS.md Gate): rerun the full gate after a rebase only if it had conflicts or the incoming commits touch your files, their imports, packages/native-core, Cargo files or workspace configuration.\n\nLANDING HOLD (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main, even if the v0.0.14 tags exist. main stays frozen until the v0.0.14 release workflows have succeeded and all 13 npm packages are at 0.0.14, and the coordinator schedules landings one at a time. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t868 and report `blocked` with the plan \"land <sha> on main\".",
+  "model": null,
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
+  "blocked_by": null,
+  "archived": false
 }
