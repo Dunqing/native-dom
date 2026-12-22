@@ -10,7 +10,7 @@
  "model": null,
  "effort": "high",
  "status": "running",
- "session": null,
+ "session": "session_018ogydYYUT9mRGcNtUmZk74",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User: \"start the ckeditor follow-ups now that v0.0.14 is out\"",
