@@ -1,0 +1,33 @@
+src/plugins/aside/aside_layout.spec.ts > aside styles > floats a wrapped aside at the side, 22em wide unless resized, with a gap to the text
+src/plugins/aside/aside_layout.spec.ts > aside styles > moves a heading below a wrapped aside that leaves no room for its longest word
+src/plugins/aside/aside_layout.spec.ts > aside styles > sets a scrollable table of the read-only view in the width beside a wrapped aside
+src/plugins/block_reference/block_reference_read_only.spec.ts > showAnchor > scrolls the root of a page that has no scrolling element
+src/plugins/collapsible_headings/collapsible_headings_read_only.spec.ts > isOnHeadingArrow > finds the arrow right after the text with the heading styles without an underline
+src/plugins/collapsible_headings/collapsible_headings_ui.spec.ts > CollapsibleHeadingsUI > takes a press right after the text with the plain heading style
+src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > fills the arrow into a circle while the pointer is on it
+src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > toggles a to-do list item when its gutter arrow is clicked
+src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > toggles when the rendered arrow is clicked at its real on-screen position
+src/plugins/drag_out_of_editor.spec.ts > dragging text out of the editor (#8280) > moves the text into a text box outside the editor
+src/plugins/math/math_input_view.spec.ts > MathInputView > anchors the tooltips of the toggles to them, out of the scrolling field
+src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > borders the widget and darkens alternate rows on the dark theme only on mobile
+src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > keeps its width in a table cell beside long text
+src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > stacks a nested layout by its own width
+src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > stacks the columns below 500px, alternating backgrounds only in the editor
+src/plugins/resizable_widgets/resizable_widgets.spec.ts > ResizableWidgets > shows grips on the edges too on a touch screen
+src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > fades the edges that a scrolling table continues past
+src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > keeps the caption above the table and in view while the table scrolls
+src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > scrolls a table wider than the content
+src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > sizes tables by the reference width where one is set
+src/plugins/table_sticky_header.spec.ts > TableStickyHeader > keeps the header rows in view and measures them again when they change
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > hides the rows under the header rows behind the content background while they stick
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > keeps the header rows at the top of the scrolled area until the table ends
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > keeps the header rows of a table that scrolls sideways in view
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > leaves the header rows in place while `sticky-table-headers-disabled` is set
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > measures the header rows again when the table grows while they stick
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > moves the header rows by device pixels where scroll offsets are rounded
+src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > sticks below the scroll padding of the scrolled area
+src/plugins/table_touch_selection/table_touch_selection.spec.ts > TableTouchSelection > dragging > selects up to the cells at the edge when the handle leaves the table
+src/plugins/table_touch_selection/table_touch_selection.spec.ts > TableTouchSelection > overlay > fades in each time it shows, unless motion is reduced
+src/plugins/table_touch_selection/table_touch_selection.spec.ts > TableTouchSelection > overlay > hides the cells under the stuck header rows, unless the selection includes them
+src/plugins/vim/vim_shell.spec.ts > TriliumVim > loads the modules of Vim mode only once it is turned on
+src/theme/tables.spec.ts > tables.css > fills the width of the content unless resized, on screen and in print
