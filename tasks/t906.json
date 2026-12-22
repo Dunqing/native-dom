@@ -1,0 +1,22 @@
+{
+  "id": "t906",
+  "title": "Review of t905 (on-demand computed style prototype)",
+  "depends_on": [
+    "t905"
+  ],
+  "files": [
+    "packages/native-core/src/stylo/",
+    "packages/runtime/src/layout/rendering.ts and the other computed-style reads",
+    "docs/design/"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFor the real-world suites also attach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Run suites locally only; never dispatch monitor-native-dom workflows.\n\nThe user's request, quoted: \"start the antd computed style redesign\". Independent review of stage A. Read tasks/t905.json and the latest results/t905-a*.json for the SHAs, claim and numbers. This review runs while t905 is `blocked` with its numbers (the pass clears depends_on then).\n\nOn a go: reproduce the gain (screen first, then antd with A/A), check the three go/no-go conditions yourself, look for what the check mode can't see (a case it never exercises: write probes for each item in t905's question 2, compared with a full flush and Chromium), run /code-review medium on the diff, and say go or no-go. On a no-go: check that the reason holds (the measurement behind it) and that the note is accurate.\n\nGo/no-go, set by the coordinator: continue only if antd's wall time improves by at least 3% beyond the A/A spread, no other suite is slower or uses more memory, and the check mode finds no mismatch. Otherwise it is a no-go.\n\nFix clear-cause findings yourself (nits and missing reason comments included) when the fix stays in files you already read and your context is under about half full; otherwise report the fix to make. Status `landed` with your verdict (\"finding\": \"negative\" for a no-go).\n\nMeasuring (AGENTS.md \"Performance measurements\", docs/diagnostics.md): build the release binding with `pnpm --filter @native-dom/native-core build:native` and confirm it (size, md5; `pnpm -w check`, `test` and `build` replace it), and check which binding a suite install loads (.native-dom-install/suites/<suite>/node_modules/@native-dom/native-core). Timings use interleaved base/head rounds with an A/A control and equal pass counts; every number names its commit, binding, Node version and machine. Before investigating, check decisions.md, progress.md, docs/design/ (incremental-restyle.md, stylo-servo-gaps.md, performance.md) and the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), and reuse what is recorded. Every optimized site carries a code comment with its reason: mechanism and measurement or commit. Deslop changed docs lines. Commit subjects follow main's Conventional Commit style. No vitest-dev/vitest issues or PRs.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): you don't push to main. Push only to your wip branch wip/perf-2-t906.",
+  "model": null,
+  "effort": "high",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"start the antd computed style redesign\"",
+  "blocked_by": null,
+  "archived": false
+}
