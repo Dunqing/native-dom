@@ -22,7 +22,15 @@ import { manualSlotForNode } from "../slots.js";
 import { nativeCore } from "../native-binding.js";
 import type { HTMLSlotElement } from "../index.js";
 import type { Document } from "./document.js";
-import { Element, HTMLElement, HTMLMediaElement, Node, ShadowRoot, Text } from "../index.js";
+import {
+  Element,
+  HTMLElement,
+  HTMLInputElement,
+  HTMLMediaElement,
+  Node,
+  ShadowRoot,
+  Text
+} from "../index.js";
 
 export const require = createRequire(import.meta.url);
 export { nativeCore };
@@ -632,7 +640,8 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
   if (name.length > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
     ariaReferenceAttributeChanged(element, name);
   }
-  // An img's relevant mutations restart its image request (html/image-loading.ts).
+  // An img's relevant mutations, and an input's src, restart its image request
+  // (html/image-loading.ts).
   if (
     name === "src" ||
     name === "srcset" ||
@@ -643,6 +652,9 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
   ) {
     (element as { _imageSourceChanged?: (name: string) => void })._imageSourceChanged?.(name);
     if (name === "src" && element instanceof HTMLMediaElement) element._mediaSourceChanged();
+  } else if (name === "type" && element instanceof HTMLInputElement) {
+    // An input's type change starts or ends its image request (type=image).
+    element._imageSourceChanged(name);
   }
   if (
     name === "style" ||

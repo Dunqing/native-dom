@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
-import { type HTMLImageElement, type HTMLTemplateElement, Window } from "../index.js";
+import {
+  type HTMLImageElement,
+  type HTMLInputElement,
+  type HTMLTemplateElement,
+  Window
+} from "../index.js";
 import { imageLoadingOption, type WindowOptions } from "../window-options.js";
 import { abortImageLoads } from "./image-loading.js";
 import { imageSize, needMoreBytes } from "./image-size.js";
@@ -483,5 +488,144 @@ it("lays out an SVG image at the natural size it has", async () => {
   expect((images[0] as unknown as Element).getBoundingClientRect().width).toBe(0);
   await images[0].decode();
   expect((images[0] as unknown as Element).getBoundingClientRect().width).toBe(20);
+  window.close();
+});
+
+function pngUrl(width: number, height: number): string {
+  return `data:image/png;base64,${Buffer.from(pngBytes(width, height)).toString("base64")}`;
+}
+
+// The element's load or error event, or "none" if neither fires within a few tasks.
+function settled(element: Element): Promise<string> {
+  return new Promise((resolve) => {
+    element.addEventListener("load", () => resolve("load"));
+    element.addEventListener("error", () => resolve("error"));
+    setTimeout(() => resolve("none"), 30);
+  });
+}
+
+it("loads an image input's src, and a type change starts or ends it (Chromium)", async () => {
+  // Chromium 159's events and width/height without a box.
+  const window = new Window("", "http://localhost/");
+  const document = window.document;
+  const create = () => document.createElement("input") as unknown as HTMLInputElement & Element;
+  const input = create();
+  input.type = "image";
+  const loaded = new Promise<Event>((resolve) => input.addEventListener("load", resolve));
+  input.src = pngUrl(20, 10);
+  const event = await loaded;
+  expect([event.isTrusted, event.bubbles, event.cancelable]).toEqual([true, false, false]);
+  expect([input.width, input.height]).toEqual([20, 10]);
+  input.setAttribute("width", "33");
+  expect([input.width, input.height]).toEqual([33, 10]);
+  input.setAttribute("width", "-5");
+  expect(input.width).toBe(20);
+  input.setAttribute("width", "1e2");
+  expect(input.width).toBe(1);
+  input.removeAttribute("width");
+  input.removeAttribute("src");
+  expect([input.width, await settled(input)]).toEqual([0, "none"]);
+  // An empty src stays inert without the switch (Where in docs/design/image-loading.md).
+  input.src = "";
+  expect(await settled(input)).toBe("none");
+
+  // Only an image input loads, and leaving the type ends its request.
+  const typed = create();
+  typed.src = pngUrl(37, 23);
+  typed.setAttribute("width", "50");
+  document.body.append(typed);
+  expect([await settled(typed), typed.width, typed.height]).toEqual(["none", 0, 0]);
+  typed.type = "IMAGE";
+  expect(await settled(typed)).toBe("load");
+  typed.remove();
+  expect([typed.width, typed.height]).toEqual([50, 23]);
+  document.body.append(typed);
+  typed.type = "text";
+  expect([typed.width, typed.height]).toEqual([0, 0]);
+  typed.setAttribute("type", "image");
+  typed.removeAttribute("type");
+  expect(await settled(typed)).toBe("none");
+  typed.setAttribute("src", "data:image/png;base64,AAAA");
+  typed.setAttributeNS(null, "type", "image");
+  expect(await settled(typed)).toBe("error");
+
+  // The setters write unsigned longs.
+  const sized = create();
+  sized.width = 12.7;
+  sized.height = -3;
+  expect([sized.getAttribute("width"), sized.getAttribute("height")]).toEqual(["12", "0"]);
+  expect([sized.width, sized.height]).toEqual([0, 0]);
+  sized.type = "image";
+  expect([sized.width, sized.height]).toEqual([12, 0]);
+
+  // Parsed image inputs load, with src before type too; inert documents' don't.
+  const container = document.createElement("div");
+  container.innerHTML = `<input src="${pngUrl(20, 10)}" type=image>`;
+  const parsed = container.firstChild as unknown as HTMLInputElement & Element;
+  expect([await settled(parsed), parsed.width]).toEqual(["load", 20]);
+  const template = document.createElement("template") as HTMLTemplateElement;
+  template.innerHTML = `<input type=image src="${pngUrl(20, 10)}">`;
+  const inert = template.content.firstChild as unknown as HTMLInputElement & Element;
+  expect([await settled(inert), inert.width]).toEqual(["none", 0]);
+
+  // Without the switch an http: source stays inert, as an img's does.
+  const before = requests;
+  const remote = create();
+  remote.type = "image";
+  remote.src = `${origin}/wide.png`;
+  expect([await settled(remote), remote.width, requests - before]).toEqual(["none", 0, 0]);
+  window.close();
+});
+
+it("lays out a loaded image input and returns its content size (Chromium)", async () => {
+  // Chromium 159 in a 1280px wide viewport: [input.width, input.height, rect width, height].
+  const svg = (attributes: string) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}/>`)}`;
+  const window = new Window({ width: 1280, height: 720, layout: true });
+  const png = pngUrl(20, 10);
+  const cases: [string, number, number, number, number][] = [
+    [`src="${png}"`, 20, 10, 20, 10],
+    [`src="${png}" width=50`, 50, 25, 50, 25],
+    [`src="${png}" width=50 height=7`, 50, 7, 50, 7],
+    [`src="${png}" height=40`, 80, 40, 80, 40],
+    [`src="${png}" width=abc`, 20, 10, 20, 10],
+    [`src="${png}" style="width:50.7px"`, 50, 25, 50.6875, 25.34375],
+    [`src="${png}" style="width:50.7px;height:20.6px"`, 50, 20, 50.6875, 20.59375],
+    [`src="${png}" style="padding:3px;border:2px solid"`, 20, 10, 30, 20],
+    ['alt=x style="zoom:2;width:21px;height:11px"', 21, 11, 42, 22],
+    ['alt=x style="zoom:1.5;width:21px;height:11px"', 21, 11, 31.5, 16.5],
+    ['alt=x style="zoom:0.5;width:21px;height:11px"', 20, 10, 10.5, 5.5],
+    ['alt=x style="width:21.99px;height:11.5px"', 21, 11, 21.984375, 11.5],
+    [`src="${png}" style="display:none"`, 20, 10, 0, 0],
+    [`src="${png}" width=44 style="display:none"`, 44, 10, 0, 0],
+    [`src="${pngUrl(37, 23)}"`, 37, 23, 37, 23],
+    [`src="${svg('viewBox="0 0 4 1"')}"`, 1280, 320, 1280, 320],
+    [`src="${svg('width="40" height="30"')}"`, 40, 30, 40, 30]
+  ];
+  const body = window.document.body;
+  body.style.margin = "0";
+  body.innerHTML = cases
+    .map(([attributes]) => `<div><input type=image ${attributes}></div>`)
+    .join("");
+  const inputs = [...body.querySelectorAll("input")] as unknown as (HTMLInputElement & Element)[];
+  await Promise.all(inputs.map((input) => (input.hasAttribute("src") ? settled(input) : null)));
+  cases.forEach(([attributes, width, height, rectWidth, rectHeight], index) => {
+    const input = inputs[index];
+    const rect = input.getBoundingClientRect();
+    expect([input.width, input.height], attributes).toEqual([width, height]);
+    // Layout doesn't round sizes to Chromium's 1/64px units.
+    expect(rect.width, attributes).toBeCloseTo(rectWidth, 1);
+    expect(rect.height, attributes).toBeCloseTo(rectHeight, 1);
+  });
+  // A new source lays out at its size; leaving the image type clears the natural size.
+  const input = inputs[0];
+  input.src = pngUrl(37, 23);
+  expect(await settled(input)).toBe("load");
+  expect([input.width, input.height]).toEqual([37, 23]);
+  input.type = "text";
+  expect([input.width, input.height]).toEqual([0, 0]);
+  input.type = "image";
+  expect(await settled(input)).toBe("load");
+  expect([input.getBoundingClientRect().width, input.width]).toEqual([37, 37]);
   window.close();
 });
