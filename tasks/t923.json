@@ -17,6 +17,6 @@
  "wip_branch": "wip/perf-2-t923",
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 57: on main via t927 (4472ab49; CI, WPT, CodSpeed success)."
 }
