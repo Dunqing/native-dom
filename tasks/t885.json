@@ -2,7 +2,7 @@
  "id": "t885",
  "title": "Four more CodSpeed benchmarks",
  "depends_on": [
-  "t865"
+  "t888"
  ],
  "files": [
   "packages/bench/src/codspeed/",

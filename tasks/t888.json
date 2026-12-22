@@ -1,0 +1,18 @@
+{
+ "id": "t888",
+ "title": "Land 63e6191 (CodSpeed benchmarks no longer count cached reads)",
+ "depends_on": [
+  "t878"
+ ],
+ "files": [],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main 63e6191 (wip/perf-2-t865, one test(bench) commit on 755ab2b, from the t865 review of t864; read results/t865-a1.json). Rebase on the latest main, rerun the gate per the AGENTS.md rebase rule, push, and check CI, WPT and CodSpeed on the pushed head. Verified pushes to main need no approval; this task is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. It changes two CodSpeed benchmark names and two counts on purpose. Commits stay authored and committed by the user.",
+ "model": null,
+ "effort": "medium",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
+ "blocked_by": null,
+ "archived": false
+}
