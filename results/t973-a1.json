@@ -1,0 +1,21 @@
+{
+ "task": "t973",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": "e63295429f8c85b13f78ac269240ac0255247ee3",
+ "finding": "negative",
+ "gate": "Measurement only, no product change. Nothing landed on main; data and scripts are on wip/perf-2-t973 (research/t973).",
+ "summary": [
+  "Not slower. The benchmark's measured call spends 4,380 (head) vs 4,379 (base) of ~8.37M instructions in the native-core binding: it is V8/JS work, and the float fix (layout code, and the benchmark's Window has no layout) has nothing to act on.",
+  "Bindings: release, a target dir per side. 1950207 md5 c7d4cbc1 (19,418,624 B), 18024db md5 da3ed7d6 (19,426,624 B); min_width_plan is only in head. Node 24.24.0, Intel Xeon @ 2.30GHz, 4 vCPU.",
+  "Callgrind of the measured call (vitest bench -t under CodSpeed simulation env, interleaved): head 8,366,729 / 8,375,287 vs base 8,375,257 / 8,361,853 Ir. The means differ by +0.03%. Runs fall in two modes (~8.362-8.367M and ~8.375M) whichever side runs, so ±0.1% is run-to-run V8 noise. With --cache-sim: head 8,363,009 Ir / 10,412,989 est. cycles (Ir+10*L1m+100*LLm) vs base 8,381,659 / 10,443,609 (-0.29%).",
+  "Wall time, 20 rounds of head, base and head2 (A/A byte copy) in rotated order, 20,000 calls per process: per-process median head/base -2.57% (95% CI -7.1% to +2.1%), A/A +1.46% (-2.1% to +5.0%). p10: -0.69% (-3.2% to +1.9%), A/A +1.01% (-2.0% to +5.3%). Process-to-process sd is ~7%, so wall time can't resolve 1% here; callgrind decides.",
+  "CodSpeed history (gql run results): the 11 main commits with a CodSpeed run from 24547c2 to 1950207 read 9.775-9.818 ms (0.44% spread) across six Azure regions; 18024db reads 10.294 ms (+5.2%). Between the same two runs the other 31 benchmarks move within ±0.61%. Both job logs show the same runner image 20261214.36.1, Node 24.24.0, rustc 1.100.1 and CodSpeed runner 5.8.1; region westus2 -> eastus. CodSpeed flags hardware and software changes for this result.",
+  "Conclusion: CodSpeed's -4.96% comes from the runner, not the code. Unverified mechanism: callgrind's cache simulation takes its cache geometry from the host CPU (here LL = 512 MB), so if CodSpeed's does too, a different CPU changes simulated time; V8's CPU-feature-dependent codegen is another possibility. The next CodSpeed run on main should read ~9.8 ms again."
+ ],
+ "gotchas": [
+  "NAPI_RS_NATIVE_LIBRARY_PATH also overrides rolldown's napi binding, so vitest fails at startup ('Cannot read properties of undefined (reading prototype)'). Swap native-core's .node file instead (cp to tmp + mv), one run at a time.",
+  "CodSpeed workflow job logs (gh api repos/.../actions/jobs/<id>/logs) show the Azure region in the first lines. Region alone doesn't predict this benchmark's value: eastus runs read 9.78-9.81 before 18024db."
+ ],
+ "wip_branch": "wip/perf-2-t973"
+}
