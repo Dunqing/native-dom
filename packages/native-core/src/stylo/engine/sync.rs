@@ -713,14 +713,16 @@ impl StyleEngine {
         }
         if empty_changed {
             // `:empty + b`, `:empty ~ b`: the later siblings, when the parent's children
-            // were matched with sibling combinators.
+            // were matched with sibling combinators. Stylo keeps no flags for a shadow
+            // root's children (their parent isn't an element), so those siblings are
+            // always restyled.
             let later = node
                 .parent
-                .and_then(|p| self.styled_element_mut(p))
-                .is_some_and(|p| {
-                    p.selector_flags().contains(
+                .is_some_and(|p| match self.styled_element_mut(p) {
+                    Some(p) => p.selector_flags().contains(
                         selectors::matching::ElementSelectorFlags::HAS_SLOW_SELECTOR_LATER_SIBLINGS,
-                    )
+                    ),
+                    None => store.shadow_host_of(p).is_some(),
                 });
             if later {
                 let mut sibling = node.next_sibling;
