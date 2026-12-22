@@ -1,0 +1,28 @@
+{
+ "task": "t892",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land c9550f1 on main (wip/perf-2-t892, two commits on main 2d317fd: 53772f6 animations, c9550f1 border/outline)",
+ "sha": "c9550f1",
+ "wip_branch": "wip/perf-2-t892",
+ "gate": "Full AGENTS.md gate plus the native-core commands on c9550f1 (rebased on main 2d317fd; incoming commits touch native-core, so all rerun): cargo fmt --check, pnpm -w check (0 errors, 50 warnings as on main), docs:links, fmt, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack: all pass. The first gate run (on 1e67b41) failed only check/fmt on a long line in the new test, fixed with vp fmt. /code-review medium on origin/main...HEAD: no findings, so no fix round. Screen 1e67b41 -> 2c00834 (same code as c9550f1 minus the rebase): no counter changed by more than 2%. WPT css/cssom,css/selectors on 43bc633 (same code; only a test reformat since): https://github.com/Dunqing/native-dom/actions/runs/50988930081 success, 6442/8189 subtests, 0 unexpected failures.",
+ "summary": [
+  "Chromium 159 (Playwright) first: an ended CSS animation is dropped at display: none (no animationcancel) and starts over when the element is shown, for the element itself and under a hidden ancestor, with or without fill-mode forwards. Resolved border, border-{side}, border-block*, border-inline* and outline are 'width style color', none included ('0px none rgb(33, 33, 33)', '3px none rgb(0, 0, 0)', '2px auto rgb(255, 0, 0)'), '' when the sides differ, ignoring border-image.",
+  "Animations (53772f6, stylo/engine/animation.rs): when the element itself became display: none, settle_first_pass emptied its set and restyled it; Stylo then dropped the empty set from the map, so settle_animations never removed its ended marks, and the animation Stylo created on re-show was taken for the ended one and held at its end. Marks now go whenever their set is gone (one contains_key per mark per flush). Running animations and hidden ancestors already worked.",
+  "Shorthands (c9550f1, profile/chromium.rs chromium_border, called from serialize.rs serialize_shorthand under is_chromium): writes width, style, color from the resolved longhands, '' when the sides differ. Stylo's own border-block/border-inline serializers ignore the end side (FIXME in vendor), so the sides are compared here. Specified-value (CSSOM) serialization unchanged.",
+  "Tests: Rust display_none_drops_ended_animations_so_they_restart (fails without the fix); runtime animations.test.ts 'restarts a finished CSS animation when its element is shown again' and style-declaration.test.ts 'resolves border and outline shorthands ...', values read from Chromium 159. Docs: stylo-servo-gaps.md (ended animations) and browser-profiles.md (the Chromium patch list); docs/compatibility.md needed no change.",
+  "Trilium 30d9a544 ckeditor5 (release bindings built from 1e67b41 and from the fix, each loaded via the native-core link, md5 e4a1f98e / e961fa67): the two named spec files 4 failed -> 3 failed of 86. 'menu headings' now passes. table_touch_selection 'fades in each time it shows' now passes line 130 (getAnimations 1) and then fails at line 136 on cdp().send('Emulation.setEmulatedMedia'), a NeedsBrowserError native-dom's browser mode documents, so that test can't pass without CDP emulation support. Full suite (probe specs excluded): main 3263 passed / 61 failed of 3324, fix 3263 / 61: menu headings fixed, and scrollable_bar 'stops a hold at the edge ...' (expected 171 to be 172) failed in the fix run only, see known_gaps."
+ ],
+ "known_gaps": [
+  "scrollable_bar.spec.ts 'stops a hold at the edge or a canceled pointer' is a timing race on both bindings (scroll_fade disables the button within EDGE_EPSILON = 1 px of the end, so the hold can stop at 171 instead of clamping at 172). Interleaved single-test runs: main failed 11/20, fix 18/20, the same assertion. Neither changed path runs in it (no CSS animations, so no marks; no border shorthand reads), so I read it as binary-layout timing noise, but the gap between the two rates wasn't explained further.",
+  "table_touch_selection 'fades in each time it shows, unless motion is reduced' still fails, now at Emulation.setEmulatedMedia (packages/vitest browser mode, out of this task's files).",
+  "Resolved column-rule is '' in native-dom, Chromium '3px rgb(0, 0, 0)' (none left out there). Pre-existing, not in the brief, left alone.",
+  "math_input_view 'anchors the tooltips' and table_touch_selection 'hides the cells under the stuck header rows' still fail (t881's known anchor positioning and scroll-driven groups)."
+ ],
+ "gotchas": [
+  "Trilium's ckeditor5 setup needs packages/commons beside it (workspace:* dependency) and the root tsconfig.base.json in the workspace root, or every spec fails with TSCONFIG_ERROR.",
+  "The vitest.native.config.ts json reporter didn't write ND_JSON at an absolute scratch path in this setup; compare runs by the ' FAIL ' lines of the dot reporter's log instead.",
+  "In the Rust tests, the style verify mode compares against a full restyle that reuses the copied animation sets, so a stale AnimationMarks entry shows up as a verify mismatch (incremental 0px vs full end value), not as a wrong event.",
+  "Swapping release bindings (cp the .node into packages/native-core) is enough for before/after when only Rust changed; check md5 after each swap."
+ ]
+}
