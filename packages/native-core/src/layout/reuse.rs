@@ -63,12 +63,14 @@ impl Moved {
 
 /// Moves the caches and layout results of `old`'s boxes to the clean boxes of `new`, and
 /// clears those of moved boxes that are not clean. `old_hazard` and `new_hazard` are the
-/// trees' [`float_hazard`]s.
+/// trees' [`float_hazard`]s; `restyled` are moved boxes whose collapsed table borders
+/// changed ([`super::table::collapse::apply`]), which are not clean.
 pub(super) fn carry_over(
     new: &mut [LBox],
     old: &mut [Option<LBox>],
     old_node_box: &[u32],
     moved: &Moved,
+    restyled: &[u32],
     old_hazard: &[bool],
     new_hazard: &[bool],
 ) -> Reuse {
@@ -83,6 +85,13 @@ pub(super) fn carry_over(
         old_parent_of_root = vec![NOT_ROOT; new.len()];
         for &(root, parent) in &moved.roots {
             old_parent_of_root[root as usize] = parent;
+        }
+    }
+    let mut restyled_box = vec![];
+    if !restyled.is_empty() {
+        restyled_box = vec![false; new.len()];
+        for &i in restyled {
+            restyled_box[i as usize] = true;
         }
     }
     let mut clean = vec![false; new.len()];
@@ -138,7 +147,9 @@ pub(super) fn carry_over(
                     .iter()
                     .all(|a| a.target == NONE || clean[a.target as usize])
             });
-            clean[i] = targets_clean && b.children.iter().all(|&c| clean[c as usize]);
+            clean[i] = targets_clean
+                && b.children.iter().all(|&c| clean[c as usize])
+                && !restyled_box.get(i).is_some_and(|&r| r);
         }
     }
     // Old index to new index, for the clean boxes.
@@ -298,6 +309,7 @@ fn same_inputs(new: &[LBox], old: &[Option<LBox>], i: usize, m: usize) -> bool {
         && b.out_of_flow == o.out_of_flow
         && b.col_span() == o.col_span()
         && b.row_span() == o.row_span()
+        && b.collapsed_border() == o.collapsed_border()
         && b.replaced() == o.replaced()
         && b.control_text() == o.control_text()
         && b.control_placeholder() == o.control_placeholder()
@@ -349,6 +361,7 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
             b.replaced(),
             b.col_span(),
             b.row_span(),
+            b.collapsed_border(),
             b.control_text().map(str::to_owned),
             b.control_placeholder().map(str::to_owned),
             b.rare.as_ref().is_some_and(|r| r.layout_style.is_some()),
