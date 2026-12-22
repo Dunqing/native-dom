@@ -1,0 +1,29 @@
+{
+ "task": "t865",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 63e6191 on main",
+ "sha": "63e6191",
+ "wip_branch": "wip/perf-2-t865",
+ "gate": "On the final diff (before the rebase onto 755ab2b): pnpm -w check, pnpm -w typecheck, pnpm -w fmt, pnpm -w docs:links and @native-dom/bench tests (88/88) pass. After the rebase (755ab2b touches only docs/design/realm-mode.md): typecheck and bench tests pass. /code-review medium on 896d90e plus the first fix: 5 findings, 3 fixed and 2 kept as known gaps. A second /code-review medium on the fix diff: no important findings.",
+ "summary": [
+  "t864 (896d90e) checked against its brief. Plugin behavior verified in @codspeed/vitest-plugin 6.1.1 dist/v5/provider.mjs runAnalysisTask: beforeAll, then 7 warm-up calls each wrapped in beforeEach/afterEach, then beforeEach, gc(), one counted call, afterEach, afterAll. Setup is excluded and benchEach gives equal state per call, as t864 says. No runtime or native-core change (the diff touches only packages/bench, CONTRIBUTING.md and the codspeed config). The 13 disappearing names match the old file. CI cost confirmed: the Run benchmarks step took 118 s on b02410a (run 50967522298) and 97 s on 540750f (run 50968937803).",
+  "Must-fix found: several benchShared benchmarks counted only cache reads, because the runtime caches results until the document changes and benchShared keeps one document for all 8 calls. A probe (release binding, Node 22) counted native calls in the 8th call: getElementsByClassName mixed tokens made 0 elementsByClassName calls (200 with a mutation before each read); matches/closest/contains/compareDocumentPosition made 0 native calls (contains and compareDocumentPosition are cached per tree version, which a class change doesn't bump). Review also found the delegated click reusing cached event paths and getByRole reusing cached matches() results and computed styles.",
+  "Fixed in 63e6191 (test(bench)): getElementsByClassName changes a marker's class before each of 40 reads; the relation benchmark inserts or removes a text node before each of 200 iterations; both are renamed. The delegated click and getByRole became benchEach (fresh state per call, as after a render), keeping their names, so their counts change on purpose (the commit says so). benchShared's doc comment and the README say why a shared benchmark of cached work must change the document.",
+  "Sensitivity (callgrind, release binding md5 a9d4c3e7 on 540750f, Node 22.24.0, temporary slowdowns never committed: 20000-iteration loop in Document._elementsByClassName after its last-result check, 2000-iteration loop before the native matchesSelectorCompiled call): old benchmarks 1,482,754 -> 1,482,754 and 3,511,682 -> 3,512,082 (invisible). New: getElementsByClassName 13.59M -> 76.81M (+63.2M = 40 x 1.58M), relation benchmark 10.92M -> 42.56M (+31.6M = 200 x 158k), getByRole 12.61M -> 47.57M (its matches() calls are now counted).",
+  "Repeatability (3 runs each): getElementsByClassName after class mutation 13,587,931 / 13,588,253 / 13,587,955; matches closest contains compareDocumentPosition after tree mutation 10,979,734 / 10,919,614 / 10,919,614 (0.55%, first run high); delegated click 14,895,711 / 14,893,782 / 14,895,925; getByRole 12,611,485 / 12,612,086 / 12,611,974. Other query benchmarks unchanged between old and new runs (within 0.1%). CI cost: the new benchmarks add a few tens of millions of instructions and 2 benchEach Window builds per call, so the CI step should stay near today's 97-118 s. Not measured on CI."
+ ],
+ "names_removed": [
+  "packages/bench/src/native-dom.codspeed.bench.ts::query::getElementsByClassName mixed tokens::getElementsByClassName mixed tokens",
+  "packages/bench/src/native-dom.codspeed.bench.ts::query::matches closest contains compareDocumentPosition::matches closest contains compareDocumentPosition"
+ ],
+ "known_gaps": [
+  "'querySelectorAll class, warm' and 'querySelector first match' count only cached reads (0 native calls in the counted call), as the old benchmarks did for all but their first call. The first says so in its name; renaming the second (for example 'querySelector first match, warm') would start another baseline, so it is left for the user to decide.",
+  "'addEventListener and removeEventListener' and 'innerHTML serialize' / 'cloneNode deep' (benchShared) were probed: they run their work in every call (no cache)."
+ ],
+ "gotchas": [
+  "pnpm -w check replaces the release binding with a debug one (314 MB). Rebuild with build:native and confirm the size before callgrind; a measurement run here was stopped and restarted for this.",
+  "pnpm --filter @native-dom/bench test fails 8 WPT worker tests unless the @native-dom/vitest package is built first (pnpm -w test builds it; a filtered run doesn't)."
+ ],
+ "upstream": "none"
+}
