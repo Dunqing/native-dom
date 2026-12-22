@@ -18,5 +18,5 @@
   "approval": null,
   "blocked_by": null,
   "archived": false,
-  "note": "r22 pass 71: queued"
+  "note": "r22 pass 71: queued; r22 pass 75: lands 8735696; first in the landing queue, start as soon as no landing is running (after t942)"
 }

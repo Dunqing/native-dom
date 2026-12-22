@@ -18,5 +18,5 @@
   "approval": null,
   "blocked_by": null,
   "archived": false,
-  "note": "r22 pass 71: blocked only on landing (da8027c); remaining ~1.1% vs f5d9d86 accepted, no follow-up; review t948, landing t949"
+  "note": "r22 pass 75: t948 found the fix correct; land 8735696 (da8027c, comments corrected) through t949"
 }

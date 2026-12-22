@@ -1,0 +1,24 @@
+{
+  "id": "t959",
+  "title": "Land t957 after its review",
+  "depends_on": [
+    "t958",
+    "t949"
+  ],
+  "files": [
+    "packages/native-core/src/layout/",
+    "docs/design/layout-precision.md",
+    "docs/design/incremental-layout.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t957-a1.json and t958-a*.json and land the head t958's plan names, without repeating commits t949 already landed. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so.",
+  "effort": "medium",
+  "note": "r22 pass 75: v0.0.15 waits for it",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
+  "blocked_by": null,
+  "archived": false
+}
