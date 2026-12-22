@@ -1,23 +1,24 @@
 {
  "id": "t937",
- "title": "Review of t936 and t935",
+ "title": "Review of t936",
  "depends_on": [
-  "t936",
-  "t935"
+  "t936"
  ],
  "files": [
   "packages/native-core/src/document.rs",
   "packages/native-core/src/layout/",
   "packages/runtime/src/layout/layout.ts",
   "docs/design/layout-precision.md",
-  "docs/compatibility.md"
+  "docs/compatibility.md",
+  "packages/native-core/src/stylo/engine/values.rs",
+  "packages/runtime/src/runtime-layout.test.ts"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t936 and t935 in a fresh session. Read results/t936-a1.json and t935-a1.json for the SHAs on their wip branches (review them before they land). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t937 and report `blocked` with the plan \"land <sha> on main\".",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t936 in a fresh session, before it lands: 305a1f1..e8e8ec0 on wip/perf-2-t936 (b11c44f, 27983fb, e7dade7, e8e8ec0; results/t936-a1.json). Reproduce each bug it claims to fix (before and after, against Chromium 159), run /code-review on the diff, and look for new bugs, in particular:\n(1) against Chromium 159: rowspan combined with colspan; dynamic attribute and border changes after layout; RTL collapsed borders; nested tables; very large rowspan/colspan/span values, which must not make native-core allocate or loop in proportion to them;\n(2) panics from the collapsed-border port's reads past a row's end (ragged rows, empty rows and row groups);\n(3) cost against 305a1f1, release bindings, a target dir per side: the measurement screen (runs>=3), and the time and instruction count of laying out a plain 1,000-row table and a page with no table;\n(4) local real-world runs, which the author skipped: Trilium ckeditor5 plus one or two suites with table components (antd, Mantine), per monitor-native-dom's harness guide, failures compared with main 305a1f1.\nReport measured numbers with their commits. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule (skill), on wip/perf-2-t937, with the AGENTS.md gate. A must-fix you can't fix that way: report it with evidence. The known gap that a table height taller than its rows doesn't stretch them is recorded in backlog.md: don't chase it. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. t943 lands. With no must-fix left, report `blocked` with the plan \"land <sha> on main\" (e8e8ec0, or your corrected head, pushed to wip/perf-2-t937).",
  "model": null,
  "effort": "high",
- "status": "todo",
+ "status": "running",
  "session": null,
- "attempts": 0,
+ "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
