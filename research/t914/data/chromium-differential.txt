@@ -1,0 +1,12 @@
+== all
+chromium 159.0.8154.112: 300 seeds; all match 287; base and head identical but differ from Chromium 13; head-only difference 0; base-only 0
+chromium 159.0.8154.112: 300 seeds; all match 287; base and head identical but differ from Chromium 5; head-only difference 0; base-only 8
+== nohas
+chromium 159.0.8154.112: 300 seeds; all match 181; base and head identical but differ from Chromium 119; head-only difference 0; base-only 0
+chromium 159.0.8154.112: 300 seeds; all match 181; base and head identical but differ from Chromium 9; head-only difference 0; base-only 110
+== all (base af68db9 vs head b0e3293)
+chromium 159.0.8154.112: 300 seeds; all match 287; base and head identical but differ from Chromium 5; head-only difference 0; base-only 8
+b0e3293 identical to c034efa in 300 of 300 seeds
+== nohas (base af68db9 vs head b0e3293)
+chromium 159.0.8154.112: 300 seeds; all match 181; base and head identical but differ from Chromium 9; head-only difference 0; base-only 110
+b0e3293 identical to c034efa in 300 of 300 seeds
