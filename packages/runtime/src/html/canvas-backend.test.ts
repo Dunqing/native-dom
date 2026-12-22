@@ -13,6 +13,9 @@ it("creates empty paths without loading skia", () => {
     const empty = new window.Path2D();
     empty.addPath(new window.Path2D());
     const copy = new window.Path2D(empty);
+    const { addPath } = window.Path2D.prototype;
+    expect(() => addPath.call({}, new window.Path2D())).toThrow(TypeError);
+    expect(() => empty.addPath({} as never)).toThrow(TypeError);
     expect(require.cache[binding]).toBeUndefined();
 
     copy.addPath(new window.Path2D("M 0 0 h 4 v 4 h -4 z"));

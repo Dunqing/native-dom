@@ -110,10 +110,12 @@ export class Path2D {
   }
 
   addPath(path: Path2D, transform?: DOMMatrixInit): void {
+    // Read before the early return, so that a receiver that isn't a Path2D still throws.
+    const target = this.#path;
     // Adding an empty path without a transform appends nothing (SkPath::addPath returns early).
     if (path.#path === undefined && transform === undefined) return;
     const source = path.#native();
-    if (source) this.#native()?.addPath(source, transform);
+    if (source) (target ?? this.#native())?.addPath(source, transform);
   }
   arc(
     x: number,
