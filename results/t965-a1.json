@@ -1,0 +1,27 @@
+{
+ "task": "t965",
+ "attempt": "a1",
+ "status": "blocked",
+ "question": "Must-fix found, from 14f32ac (t963's head reproduces it identically): in a display:table box whose children sit in an anonymous cell, removing a float leaves a box the float fix measures (here a table with min-width:min-content) below where the float was after the relayout (head y=20, main and Chromium 159 y=0). Root cause is pre-existing in main: reuse::float_hazard doesn't count children of a display:table box as sharing a context with floats, so their layouts are reused across float changes; main already gets fixed-width flow-roots wrong this way (verify panics on main too), and 14f32ac makes every box it measures reachable. Fix float_hazard for anonymous-cell contexts before landing (outside this review's few-line limit, and it changes reuse in main code), or land 14f32ac+2b646e6 with this recorded as a known difference?",
+ "plan": "If you choose to land as is: land 2b646e6 on main (wip/perf-2-t965 = wip/perf-2-t963 = 14f32ac + 2b646e6 on main 1950207, main unchanged), adding this case to layout-precision.md Known differences. If fixed first: in reuse::float_hazard's `shares`, treat an in-flow child of a display:table box that has an anonymous cell (table.rs has_anonymous_cell) as laying out in a context rooted at that table, so a float among them sets the siblings' hazard; then rerun research/t965 fuzz and repro on the fix.",
+ "sha": "2b646e6",
+ "base": "1950207",
+ "wip_branch": "wip/perf-2-t965",
+ "gate": "Not run: stopped at the must-fix as the brief says. Not done either: Trilium ckeditor5 run (checkout set up under /tmp/native-dom-realworld, no run) and the callgrind instruction counts.",
+ "summary": [
+  "Flags going stale: none. 2,500 random mutation sequences (gen.py seeds 1-5 × 500; floats added/removed/moved/resized, min-width and width keywords, canvas/img width/height attributes, display/position, moves between parents, fieldset/legend) in debug builds with verify on: head 2b646e6 gives the same rects as 14f32ac at every step of every sequence, and the same verify panics. t953's 105 cases: head output identical to 14f32ac and to t963's recorded head output. The flag buffer is per LayoutEngine (one per document, so per iframe document) and is cleared and resized after every build, the only place boxes change; block_item_candidate is set in push_box after the style, rare.replaced and kind are final. /code-review high on 14f32ac..2b646e6: no important findings.",
+  "MUST-FIX (14f32ac, wrong after a relayout and worse than main): seed 3 case 160 panicked verify on head and 14f32ac, not on main. Minimized (repro/p160m.txt): <div style=display:table><div id=f8 style=width:170px></div><div><table id=t style=min-width:min-content><tr><td></td></tr></table></div></div>, then f8 floats: the incremental layout reuses t at y=0, the full one puts it at y=20. Reverse direction with verify off (repro/tbl3.txt, case 0): the float starts at float:right;width:170px;height:20px and is removed; head reports t at 0,20 6x6 after the relayout, main and Chromium 0,0.",
+  "Cause, pre-existing in main: reuse::float_hazard excludes children of a parent with display-inside table, but table.rs lays a table's non-table-part children out in an anonymous cell, a block formatting context where they can sit beside floats. So hazard is false for them, carry_over reuses their layouts when a float there appears, goes or changes, and block_item_flags gives them no float-context bits. On main, fixed-width boxes in this spot already go wrong (repro/tbl.txt: flow-root width:50px, a 6px table, overflow:hidden all panic verify on main; tbl3 case 1 is stale on main and head alike). 14f32ac makes every box whose layout now depends on the float reachable: min-width keyword boxes, tables, width-keyword boxes.",
+  "Also from 14f32ac, full layouts (no relayout involved) worse than main in 4 of 2,500 sequences (seed 2 cases 55, 211; seed 5 cases 234, 443), and about 33 more where head is wrong on an element main gets right. In the four, a box with min-width:min-content or fit-content contains a replaced box with max-width:100% (measured at its natural width; Chromium counts it as compressible: d6 100 vs 80, d4 240 vs 180), or is a fit-content table or flex box (2-4 px wider). Overall against Chromium 159: main mismatches 1,751 of 2,500 final layouts, head 1,577 (head better in 178, worse in 4). This contradicts t953's 'every case head gets wrong, base gets wrong too'."
+ ],
+ "known_gaps": [
+  "Not classified further: the ~33 partly-worse fuzz cases (fuzz/zN.cmp, 'both mismatch' lines).",
+  "Canvas (block, auto width) in a display:table anonymous cell beside a float lies over it on main and head (Chromium below): float_hazard's same blind spot keeps AVOIDS_FLOATS off there."
+ ],
+ "data": "wip/perf-2-t965-data 4d3086e, research/t965/ (gen.py, probe5.rs, fcmp.py, minimize.py, fuzz/ outputs for chrome/main/t953/head, repro/)",
+ "gotchas": [
+  "chromium.js (t953's) needs a .cjs name to run outside a package with type:module, or run it from a dir without one.",
+  "In debug builds verify panics hide the stale geometry; set doc.layout.verify = false in the probe (zz_fuzz_nv) to see what a release build reports.",
+  "Fuzzing a layout change: compare with the previous commit at every step, not only the final rects, and with main on the same cases; a fixed side-by-side generator found in 10 minutes what 105 hand cases missed."
+ ]
+}
