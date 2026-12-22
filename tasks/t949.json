@@ -1,0 +1,22 @@
+{
+  "id": "t949",
+  "title": "Land t938 after its review",
+  "depends_on": [
+    "t948"
+  ],
+  "files": [
+    "packages/native-core/src/layout/",
+    "docs/design/layout-precision.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t938-a1.json and t948-a*.json. Land the head t948's plan names (da8027c on wip/perf-2-t938, or its corrected head on wip/perf-2-t948). A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so.",
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "note": "r22 pass 71: queued"
+}
