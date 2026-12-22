@@ -307,8 +307,10 @@ pub(crate) fn compute(
             width: true,
             height: true,
         },
+        // Cells resolve percentage padding against the table's content width, border
+        // spacing included.
         parent_size: Size {
-            width: Some(columns_width),
+            width: Some(content_width),
             height: None,
         },
         available_space: Size {
@@ -367,12 +369,13 @@ pub(crate) fn compute(
                     cell_inputs(width, Some(*height), RunMode::PerformLayout),
                 );
                 let style = pass.style(node(cell));
+                // The basis the cell's layout used (`cell_inputs`).
                 let padding = style
                     .padding()
-                    .resolve_or_zero(Some(columns_width), resolve_calc);
+                    .resolve_or_zero(Some(content_width), resolve_calc);
                 let border = style
                     .border()
-                    .resolve_or_zero(Some(columns_width), resolve_calc);
+                    .resolve_or_zero(Some(content_width), resolve_calc);
                 let b = pass.lbox_mut(node(cell));
                 b.layout = Layout {
                     location: Point {
@@ -912,13 +915,15 @@ fn cell_height(
     // A content-box `height` excludes the cell's padding and borders, except in quirks
     // mode, where Chromium counts them in.
     let quirks_mode = pass.engine.quirks_mode;
+    // Percentage padding resolves against the table's width, as in the cell's layout.
+    let basis = inputs(None, RunMode::ComputeSize).parent_size.width;
     let specified = style
         .size()
         .height
         .maybe_resolve(None, resolve_calc)
         .map(|h| {
             if style.box_sizing() == BoxSizing::ContentBox && !quirks_mode {
-                h + (style.padding().resolve_or_zero(None, resolve_calc)
+                h + (style.padding().resolve_or_zero(basis, resolve_calc)
                     + style.border().resolve_or_zero(None, resolve_calc))
                 .vertical_axis_sum()
             } else {

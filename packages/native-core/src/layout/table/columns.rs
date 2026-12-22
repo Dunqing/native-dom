@@ -28,9 +28,16 @@ fn from_raw(v: i64) -> f32 {
     v as f32 / 64.0
 }
 
+/// Whether `v` is at least one layout unit, as a `LayoutUnit` sum above 0 is.
+fn positive(v: f32) -> bool {
+    raw(v) > 0
+}
+
 /// `LayoutUnit::MulDiv`: `a * b / c` in whole layout units, truncated.
 fn mul_div(a: f32, b: f32, c: f32) -> f32 {
-    from_raw(((raw(a) as i128 * raw(b) as i128) / raw(c) as i128) as i64)
+    // Callers check `positive(c)`; this only guards against a division by zero.
+    let c = raw(c).max(1);
+    from_raw(((raw(a) as i128 * raw(b) as i128) / c as i128) as i64)
 }
 
 /// `LayoutUnit / unsigned`: truncated.
@@ -542,7 +549,7 @@ pub(super) fn distribute_auto(
                 if column.percent.is_some() {
                     last = Some(i);
                     let column_increase = column.resolve_percent(target) - column.min();
-                    let delta = if increase[PERCENT] > 0.0 {
+                    let delta = if positive(increase[PERCENT]) {
                         mul_div(distributable, column_increase, increase[PERCENT])
                     } else {
                         div(distributable, percent_count)
@@ -569,7 +576,7 @@ pub(super) fn distribute_auto(
                     sizes[i] = column.resolve_percent(target);
                 } else if column.constrained {
                     last = Some(i);
-                    let delta = if increase[SPECIFIED] > 0.0 {
+                    let delta = if positive(increase[SPECIFIED]) {
                         mul_div(
                             distributable,
                             column.max() - column.min(),
@@ -605,7 +612,7 @@ pub(super) fn distribute_auto(
                     sizes[i] = column.max();
                 } else {
                     last = Some(i);
-                    let delta = if increase[MAX] > 0.0 {
+                    let delta = if positive(increase[MAX]) {
                         mul_div(distributable, column.max() - column.min(), increase[MAX])
                     } else {
                         div(distributable, auto_count)
@@ -633,7 +640,7 @@ pub(super) fn distribute_auto(
                         sizes[i] = column.max();
                     } else {
                         last = Some(i);
-                        let delta = if auto_max > 0.0 {
+                        let delta = if positive(auto_max) {
                             mul_div(distributable, column.max(), auto_max)
                         } else {
                             div(distributable, auto_count)
@@ -651,7 +658,7 @@ pub(super) fn distribute_auto(
                         sizes[i] = column.resolve_percent(target);
                     } else {
                         last = Some(i);
-                        let delta = if fixed_max > 0.0 {
+                        let delta = if positive(fixed_max) {
                             mul_div(distributable, column.max(), fixed_max)
                         } else {
                             div(distributable, fixed_count)

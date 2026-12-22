@@ -3093,6 +3093,18 @@ fn an_image_input_without_an_image_shows_its_alt_text() {
 
 // Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
 #[test]
+fn cell_height_adds_percentage_padding_of_the_table_width() {
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='width:400px;border-spacing:3px'><tr><td id=a style='height:50px;padding:10%'><i class=b style='width:5px'></i></td><td id=b><i class=b style='width:5px'></i></td></tr></table>",
+        TABLE_COLUMNS_CSS,
+    );
+    assert_eq!(doc.rect("t"), (0.0, 0.0, 400.0, 136.0));
+    assert_eq!(doc.rect("a"), (3.0, 3.0, 195.5, 130.0));
+    assert_eq!(doc.rect("b"), (201.5, 3.0, 195.5, 130.0));
+}
+
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
 fn shrink_to_fit_tables_with_percentages() {
     let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
         // A fixed table with a percentage width fills a shrink-to-fit container.
