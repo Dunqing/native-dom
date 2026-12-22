@@ -16,5 +16,6 @@
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"start the antd computed style redesign\"",
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "r22 pass 35: the coordinator sent this worker t885's :first-child lead: measure how many antd and Mantine restyles it causes; it may commit a small fix on wip/perf-2-t905-edge-child with its own landing plan. That plan needs its own review and landing turn."
 }
