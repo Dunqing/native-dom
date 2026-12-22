@@ -1,0 +1,34 @@
+{
+ "task": "t951",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 1c44b6e on main: wip/perf-2-t951 holds 92803b4 (t919, rebased), aea70db (t950) and 1c44b6e (this task's fix for t950's known gap) on main 4fb4487. main is now 702a760, whose 3 commits touch only native-core layout files, so the rebase should be clean.",
+ "sha": "1c44b6e",
+ "wip_branch": "wip/perf-2-t951",
+ "finding": "no must-fix",
+ "gate": "Full gate, native-core commands and release:packages:pack all passed on 1c44b6e (cargo test: 473 passed; runtime: 1429 passed). Also ran the t920 probes against Chromium 159.0.8154.112 and the cost probes on release bindings, with a target dir per side. Ran bits-ui and base-ui-solid in browser mode on main 4fb4487 and on c1458d1, which is 1c44b6e minus a 6-line native allocation tweak. /code-review medium ran on 4fb4487..aea70db and on 4fb4487..c1458d1. No second review on the tweak.",
+ "summary": [
+  "t950's fixes hold against Chromium 159. busyThenHide is now [0,idle], as in Chromium. pauseStale's new run is now running; the stale object ends idle where Chromium has it paused (known gap). removed, playAfterEnd, hideRunning and pseudoGone match Chromium, apart from the recorded 'getters don't flush' gap.",
+  "Finding 1 is fixed. On t920's probe, element.getAnimations() takes 24.5-30.0 us on main, 26.4-33.0 on aea70db and 29.2-33.9 on the fix at 0, 200 and 1,000 ended animations (release, 3 interleaved rounds).",
+  "Confirmed t950's known gap, and the first /code-review found it again. After document.getAnimations() during n short animations, each element.getAnimations() took 418-427 us at n=200 and 2,269-2,374 us at n=1,000 on aea70db. main takes 9-11 and 24-30 us. Cause: every listing asked native-core to list each held ended object's animation again.",
+  "Fixed it in 1c44b6e, about 70 lines. The runtime no longer lists held ended objects. It asks native-core which of their runs are gone (new napi styloGoneCssAnimationRuns) and cancels only those. Ended animations are still listed for the elements of live objects script got, which keeps t950's finding-2 fix. Result: 41-43 us at n=200 and 127-129 us at n=1,000, about 0.1 us per held object. Frame CPU is unchanged.",
+  "Side effect, good: t920's finding 4 no longer gets worse on this branch. reverseAfterEnd now matches Chromium ([running,0,finished,0]); aea70db stayed running at its end forever. reverseDetail runs back to 0 and finishes, as on main.",
+  "Cost: a held ended object that doesn't fill no longer follows later animation-* timing changes until it fills, script plays it, or a drop cancels it. This is documented in stylo-servo-gaps.md.",
+  "Real-world, release bindings: bits-ui passed 1609/1620 (0 failed) and base-ui-solid 10166/10644 (0 failed), with the same counts on main 4fb4487 and on the fix.",
+  "Data and probes: research/t951/ on wip/perf-2-t951-research (e8436c9)."
+ ],
+ "known_gaps": [
+  "/code-review on the fix, none must-fix. (a) Frames with only held ended objects and no live ones still restyle and list, as on aea70db; with live objects, main lists every frame too. (b) Held ended objects stay strongly referenced until native-core drops their run, as Chromium's CSSAnimations does; a WeakRef would release them but drop the cancel events of objects script no longer references. (c) A held ended object's creation time can leave TimelineTimes, so a later relisting may round startTime differently. Only a non-scripted object that runs again sees it, and that takes a restart, which makes a new object.",
+  "From aea70db, unchanged: pauseStale's stale object ends idle (Chromium: paused). A delay-phase restart keeps the old object (run 0). reverseFill (fill forwards) still freezes at its end, as on main.",
+  "Measurement screen not run: pages without held ended objects never reach the new call. CI runs the screen on main."
+ ],
+ "review": "/code-review medium on 4fb4487..aea70db found one issue, the known O(held) gap; fixed in 1c44b6e. On 4fb4487..c1458d1 it found 4 issues, all judged not must-fix (known_gaps). I took one cheap improvement from them: the gone-run set is now sized by the held runs, not by all marks.",
+ "gotchas": [
+  "A fresh git worktree needs `pnpm install --frozen-lockfile` before `pnpm exec napi` works.",
+  "Copying a release target dir (587 MB) to a new worktree's CARGO_TARGET_DIR cuts the first release build to about 100 s."
+ ],
+ "cleanup": [
+  "wip/perf-2-t951 (landing candidate)",
+  "wip/perf-2-t951-research (research only)"
+ ]
+}
