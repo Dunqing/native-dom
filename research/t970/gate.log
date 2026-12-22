@@ -1,0 +1,35 @@
+== cargo fmt --all -- --check
+ok
+== pnpm -w check
+ok
+== pnpm -w docs:links
+ok
+== pnpm -w fmt
+ok
+== pnpm -w typecheck
+ok
+== pnpm -w test
+ok
+== pnpm -w build
+ok
+== pnpm -w pack:js:check
+ok
+== pnpm -w test:consumer
+ok
+== cargo clippy -p native_dom_native_core -- -D warnings
+ok
+== (cd packages/native-core && pnpm exec napi build --platform --release)
+ok
+== pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+ok
+== pnpm --filter @native-dom/native-core test
+ok
+== pnpm --filter @native-dom/native-core build
+ok
+== pnpm --filter @native-dom/native-core typecheck:dts
+ok
+== pnpm --filter @native-dom/native-core pack --dry-run
+ok
+== pnpm -w release:packages:pack
+ok
+done
