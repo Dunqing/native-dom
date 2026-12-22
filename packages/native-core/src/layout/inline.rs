@@ -1497,7 +1497,15 @@ pub(crate) fn compute(
     // block algorithm normally handles this, but inline roots place their
     // own lines. Keep overflowing content at the start and round down to a
     // layout unit when the remaining space cannot be split evenly.
-    let shift = if pass.lbox(node).flags.contains(StyleFlags::IS_BUTTON)
+    let cell_shift = pass.lbox(node).cell_shift();
+    let shift = if cell_shift != 0.0 {
+        // A table cell's lines, moved by its table to align them (`table::align_cell`).
+        if perform {
+            cell_shift
+        } else {
+            0.0
+        }
+    } else if pass.lbox(node).flags.contains(StyleFlags::IS_BUTTON)
         && !root_style.writing_mode.is_vertical()
     {
         let spare = final_size.height - pb_sum.height - measured_size.height;

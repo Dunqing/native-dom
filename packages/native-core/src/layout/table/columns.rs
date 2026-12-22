@@ -20,28 +20,28 @@ pub(super) fn lu(v: f32) -> f32 {
     (v * 64.0 + 0.05f32.copysign(v)).trunc() / 64.0
 }
 
-fn raw(v: f32) -> i64 {
+pub(super) fn raw(v: f32) -> i64 {
     (v * 64.0).round() as i64
 }
 
-fn from_raw(v: i64) -> f32 {
+pub(super) fn from_raw(v: i64) -> f32 {
     v as f32 / 64.0
 }
 
 /// Whether `v` is at least one layout unit, as a `LayoutUnit` sum above 0 is.
-fn positive(v: f32) -> bool {
+pub(super) fn positive(v: f32) -> bool {
     raw(v) > 0
 }
 
 /// `LayoutUnit::MulDiv`: `a * b / c` in whole layout units, truncated.
-fn mul_div(a: f32, b: f32, c: f32) -> f32 {
+pub(super) fn mul_div(a: f32, b: f32, c: f32) -> f32 {
     // Callers check `positive(c)`; this only guards against a division by zero.
     let c = raw(c).max(1);
     from_raw(((raw(a) as i128 * raw(b) as i128) / c as i128) as i64)
 }
 
 /// `LayoutUnit / unsigned`: truncated.
-fn div(a: f32, n: usize) -> f32 {
+pub(super) fn div(a: f32, n: usize) -> f32 {
     from_raw(raw(a) / n as i64)
 }
 
