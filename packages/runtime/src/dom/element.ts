@@ -1204,8 +1204,15 @@ export class Element extends Node {
     if (arguments.length < 2) {
       requireArguments(arguments.length, 2, "setAttribute", "Element");
     }
+    // From setAttributeNS(): the name matches only as written, so "OPEN" isn't `open`. The
+    // reads below consume the flag, so it is taken here.
+    const exact = exactAttributeName;
     if (
-      (name === "type" || (name?.length === 4 && asciiLowercase(name) === "type")) &&
+      (name === "type" ||
+        (!exact &&
+          name?.length === 4 &&
+          (String(name).charCodeAt(0) | 32) === 116 &&
+          asciiLowercase(name) === "type")) &&
       this instanceof HTMLInputElement
     ) {
       const previousType = canonicalInputType(this);
@@ -1214,7 +1221,11 @@ export class Element extends Node {
       return;
     }
     if (
-      (name === "popover" || (name?.length === 7 && asciiLowercase(name) === "popover")) &&
+      (name === "popover" ||
+        (!exact &&
+          name?.length === 7 &&
+          (String(name).charCodeAt(0) | 32) === 112 &&
+          asciiLowercase(name) === "popover")) &&
       this instanceof HTMLElement
     ) {
       const oldValue = getAttributeOf(this, "popover");
@@ -1223,7 +1234,11 @@ export class Element extends Node {
       return;
     }
     if (
-      (name === "open" || (name?.length === 4 && asciiLowercase(name) === "open")) &&
+      (name === "open" ||
+        (!exact &&
+          name?.length === 4 &&
+          (String(name).charCodeAt(0) | 32) === 111 &&
+          asciiLowercase(name) === "open")) &&
       this instanceof HTMLDetailsElement
     ) {
       const wasOpen = hasAttributeOf(this, "open");
@@ -1236,14 +1251,18 @@ export class Element extends Node {
     }
     this.#setAttribute(name, value);
     if (
-      (name === "disabled" || (name?.length === 8 && asciiLowercase(name) === "disabled")) &&
+      (name === "disabled" ||
+        (!exact &&
+          name?.length === 8 &&
+          (String(name).charCodeAt(0) | 32) === 100 &&
+          asciiLowercase(name) === "disabled")) &&
       this instanceof HTMLFieldSetElement
     ) {
       blurFocusInDisabledFieldset(this);
     } else if (this[NODE_DOCUMENT]._activeElementRaw() === this) {
       const len = typeof name === "string" ? name.length : -1;
       if (len === 6 || len === 8 || len === 15 || len === -1) {
-        blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
+        blurAfterFocusAttributeChange(this, exact ? name : asciiLowercase(String(name)), false);
       }
     }
   }
@@ -2331,10 +2350,13 @@ export class Element extends Node {
   }
 
   removeAttribute(name: string): void {
+    // From removeAttributeNS(): the name matches only as written (see setAttribute()).
+    const exact = exactAttributeName;
     const len = typeof name === "string" ? name.length : 0;
     if (
       len === 4 &&
-      (name === "type" || ((name.charCodeAt(0) | 32) === 116 && asciiLowercase(name) === "type")) &&
+      (name === "type" ||
+        (!exact && (name.charCodeAt(0) | 32) === 116 && asciiLowercase(name) === "type")) &&
       this instanceof HTMLInputElement
     ) {
       const previousType = canonicalInputType(this);
@@ -2345,7 +2367,7 @@ export class Element extends Node {
     if (
       len === 7 &&
       (name === "popover" ||
-        ((name.charCodeAt(0) | 32) === 112 && asciiLowercase(name) === "popover")) &&
+        (!exact && (name.charCodeAt(0) | 32) === 112 && asciiLowercase(name) === "popover")) &&
       this instanceof HTMLElement
     ) {
       const oldValue = getAttributeOf(this, "popover");
@@ -2355,7 +2377,8 @@ export class Element extends Node {
     }
     if (
       len === 4 &&
-      (name === "open" || ((name.charCodeAt(0) | 32) === 111 && asciiLowercase(name) === "open")) &&
+      (name === "open" ||
+        (!exact && (name.charCodeAt(0) | 32) === 111 && asciiLowercase(name) === "open")) &&
       this instanceof HTMLDetailsElement
     ) {
       const wasOpen = hasAttributeOf(this, "open");
@@ -2367,7 +2390,7 @@ export class Element extends Node {
     }
     this.#removeAttribute(name);
     if (this[NODE_DOCUMENT]._activeElementRaw() === this) {
-      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), true);
+      blurAfterFocusAttributeChange(this, exact ? name : asciiLowercase(String(name)), true);
     }
   }
 

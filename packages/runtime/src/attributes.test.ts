@@ -176,3 +176,100 @@ it("iterates DOMTokenList live, as Array.prototype's iterators do", () => {
   expect([list.keys, list.entries]).toEqual([Array.prototype.keys, Array.prototype.entries]);
   expect(list[Symbol.iterator]).toBe(list.values);
 });
+
+it("keeps the case of a null-namespace *NS name on HTML elements, as Chromium does", async () => {
+  const window = new Window();
+  const { document } = window;
+  const { body } = document;
+  const toggles: string[] = [];
+  const details = (open: boolean) => {
+    const element = document.createElement("details") as unknown as HTMLDetailsElement;
+    if (open) element.setAttribute("open", "");
+    element.addEventListener("toggle", (event) => {
+      const { oldState, newState } = event as ToggleEvent;
+      toggles.push(`${oldState}>${newState}`);
+    });
+    body.append(element as unknown as Element);
+    return element;
+  };
+  const frame = () => new Promise((resolve) => window.setTimeout(resolve, 30));
+  const closed = details(false);
+  const open = details(true);
+  await frame();
+  toggles.length = 0;
+  closed.setAttributeNS(null, "OPEN", "");
+  open.setAttributeNS(null, "OPEN", "");
+  expect([
+    closed.open,
+    closed.getAttributeNames(),
+    closed.hasAttribute("open"),
+    closed.getAttribute("OPEN"),
+    closed.getAttributeNS(null, "OPEN"),
+    open.open,
+    open.getAttributeNames()
+  ]).toEqual([false, ["OPEN"], false, null, "", true, ["open", "OPEN"]]);
+  closed.removeAttributeNS(null, "OPEN");
+  open.removeAttributeNS(null, "OPEN");
+  expect([closed.open, closed.getAttributeNames(), open.open, open.getAttributeNames()]).toEqual([
+    false,
+    [],
+    true,
+    ["open"]
+  ]);
+  await frame();
+  expect(toggles).toEqual([]);
+  // The lowercase name is still `open`: removing it closes the details, setting it opens one.
+  open.setAttributeNS(null, "OPEN", "");
+  open.removeAttributeNS(null, "open");
+  closed.setAttribute("open", "");
+  expect([open.open, open.getAttributeNames(), closed.open]).toEqual([false, ["OPEN"], true]);
+  await frame();
+  expect(toggles).toEqual(["open>closed", "closed>open"]);
+
+  const input = document.createElement("input") as unknown as HTMLInputElement;
+  input.setAttributeNS(null, "TYPE", "checkbox");
+  expect([input.type, input.getAttributeNames()]).toEqual(["text", ["TYPE"]]);
+  input.setAttribute("type", "checkbox");
+  input.removeAttributeNS(null, "TYPE");
+  expect([input.type, input.getAttributeNames()]).toEqual(["checkbox", ["type"]]);
+
+  const popover = document.createElement("div") as unknown as HTMLElement;
+  body.append(popover as unknown as Element);
+  popover.setAttributeNS(null, "POPOVER", "");
+  expect([popover.popover, popover.getAttributeNames()]).toEqual([null, ["POPOVER"]]);
+
+  const fieldset = document.createElement("fieldset") as unknown as HTMLFieldSetElement;
+  const inner = document.createElement("button") as unknown as HTMLButtonElement;
+  fieldset.append(inner);
+  body.append(fieldset as unknown as Element);
+  inner.focus();
+  fieldset.setAttributeNS(null, "DISABLED", "");
+  expect([
+    fieldset.disabled,
+    document.activeElement === (inner as unknown as Element),
+    fieldset.getAttributeNames()
+  ]).toEqual([false, true, ["DISABLED"]]);
+
+  const button = document.createElement("button") as unknown as HTMLButtonElement;
+  body.append(button as unknown as Element);
+  button.focus();
+  button.setAttributeNS(null, "HIDDEN", "");
+  expect([
+    button.hidden,
+    document.activeElement === (button as unknown as Element),
+    button.getAttributeNames()
+  ]).toEqual([false, true, ["HIDDEN"]]);
+
+  const div = document.createElement("div") as unknown as HTMLElement;
+  div.setAttributeNS(null, "Title", "x");
+  div.setAttributeNS(null, "ID", "y");
+  expect([
+    div.title,
+    div.id,
+    div.getAttributeNames(),
+    div.getAttribute("title"),
+    div.getAttribute("Title")
+  ]).toEqual(["", "", ["Title", "ID"], null, null]);
+
+  window.close();
+});
