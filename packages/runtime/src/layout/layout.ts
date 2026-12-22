@@ -1120,10 +1120,15 @@ export function cssomClientSize(
   if (isInlineBox(element)) {
     return 0;
   }
+  // Floored at 0, as Chromium's `LayoutBox::ClientWidth` (`ClampNegativeToZero`): a
+  // fixed-layout table cell can be narrower than its borders.
   return cssomPx(
-    axis === "width"
-      ? box.width - box.borderLeft - box.borderRight
-      : box.height - box.borderTop - box.borderBottom,
+    Math.max(
+      0,
+      axis === "width"
+        ? box.width - box.borderLeft - box.borderRight
+        : box.height - box.borderTop - box.borderBottom
+    ),
     box
   );
 }

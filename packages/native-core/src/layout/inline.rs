@@ -1109,6 +1109,16 @@ pub(crate) fn compute(
                 )
         }
     };
+    // A table (whose inline content sits in an anonymous cell) is never narrower than its
+    // content's min-content width, whatever its width, `max-width` or the width its
+    // parent gives it (Chromium's table layout).
+    let is_table = pass.lbox(node).style.clone_display().inside()
+        == style::values::specified::box_::DisplayInside::Table;
+    let width = if is_table {
+        width.max(min_content())
+    } else {
+        width
+    };
 
     if run_mode == RunMode::ComputeSize && inputs.axis == RequestedAxis::Horizontal {
         pass.lbox_mut(node).inline = Some(content);
@@ -1116,11 +1126,14 @@ pub(crate) fn compute(
             width: width + pbw,
             height: 0.0,
         };
-        let size = known_dimensions
+        let mut size = known_dimensions
             .or(node_size)
             .unwrap_or(measured_size)
             .maybe_clamp(node_min_size, node_max_size)
             .maybe_max(pb_sum.map(Some));
+        if is_table {
+            size.width = size.width.max(width + pbw);
+        }
         return LayoutOutput::from_outer_size(size);
     }
 
@@ -1481,10 +1494,13 @@ pub(crate) fn compute(
     let measured_size = Size { width, height: y };
 
     let content_box_inset = container_pb;
-    let clamped = known_dimensions
+    let mut clamped = known_dimensions
         .or(node_size)
         .unwrap_or(measured_size + content_box_inset.sum_axes())
         .maybe_clamp(node_min_size, node_max_size);
+    if is_table {
+        clamped.width = clamped.width.max(width + pbw);
+    }
     let final_size = Size {
         width: clamped.width,
         height: clamped
