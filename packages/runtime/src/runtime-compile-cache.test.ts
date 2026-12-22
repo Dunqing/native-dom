@@ -219,7 +219,9 @@ describe("runtime code cache", () => {
 
   it("runs without a cache when WebAssembly, which checks the digest, is off", () => {
     rmSync(cacheDir, { recursive: true, force: true });
-    expectRuns(run({}, ["--no-expose-wasm"]), "no WebAssembly");
+    // As --jitless does; Node 24 dropped --no-expose-wasm, and Node 22 warns under --jitless.
+    const noWasm = "--import=data:text/javascript,delete globalThis.WebAssembly";
+    expectRuns(run({}, [noWasm]), "no WebAssembly");
     expect(cacheFiles()).toEqual([]);
   });
 
