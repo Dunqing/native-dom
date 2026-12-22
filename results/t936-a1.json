@@ -1,0 +1,29 @@
+{
+ "task": "t936",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land e8e8ec0 on main (four commits on wip/perf-2-t936, rebased on main 305a1f1: b11c44f rowspan + vertical-align, 27983fb collapsed borders, e7dade7 narrow fixed cells / empty table parts / table min widths, e8e8ec0 review fixes)",
+ "sha": "e8e8ec0",
+ "wip_branch": "wip/perf-2-t936",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on e8e8ec0 (rebased on 305a1f1). No WPT run: the manifest has no css-tables or cssom-view folder (only css/cssom and css/selectors). Real-world suites not run; the Trilium collapsed-borders repro (monitor-native-dom research/trilium-ckeditor5-layout) now matches Chromium 159: table 200,20, last td 199.5,19.5.",
+ "summary": [
+  "Measured against Chromium 159 with ~100 probe cases (rowspan, vertical-align, collapsed borders, fixed narrow cells, columns/row groups without rows, t918 #1/#2): every cell, column and row-group rect matches; remaining diffs are the known gaps below.",
+  "(1)(2) rowspan read and placed (ColspanCellTabulator), clamped to the row group, 0 = rest of group; rows grow by Chromium's DistributeExcessBlockSizeToRows (layout/table/rows.rs); 'rowspan' and 'span' added to layout_reads_attribute so attribute changes relayout. Cell vertical-align top/middle/bottom/baseline with row baselines.",
+  "(6) Collapsed borders: port of Chromium TableBorders (layout/table/collapse.rs), including its lazily grown edge grid and GetCellBorders' read past a row end; computed after each build for built collapsing tables, stored as a derived layout style (half borders, table padding dropped); moved cells whose borders changed are marked dirty in reuse::carry_over. Anonymous-cell tables keep their border.",
+  "(b) A cell keeps its column width below its padding/borders (LTR and RTL); clientWidth/clientHeight floor at 0 in runtime cssomClientSize. (c) Columns without rows at the table top, columns past the last one empty; empty row groups where preceding rows end, row width. t918 #1 (inline-content display:table never below min-content) and #2 (grid/abspos tables keep their laid-out width) fixed.",
+  "Files outside the task's list: stylo/engine/values.rs (StyleEngine::with_collapsed_borders), packages/runtime/src/runtime-layout.test.ts (clientWidth test)."
+ ],
+ "known_gaps": [
+  "A table height taller than its rows doesn't grow them (pre-existing; e.g. 100px table, one row stays 20px; Chromium stretches rows).",
+  "A table's clientWidth/clientHeight leave out its borders; Chromium reports the border box. Scroll sizes of a cell narrower than its padding differ (s25 vs s17).",
+  "<img style=display:table> inside a collapsing table: Chromium 104x54 (border kept, padding dropped), native 112x62.",
+  "Cell vertical alignment: align-content on inline-root cells and abspos static positions in shifted inline cells not checked; colspan is read on non-td display:table-cell elements (pre-existing).",
+  "Real-world suites and happy-dom upstream compat not run."
+ ],
+ "review": "/code-review medium: round 1 found two (collapsed table without rows lost its border around an anonymous cell; replaced elements with table display lost their layout style), both fixed in e8e8ec0; round 2 on the fix diff: no important findings.",
+ "gotchas": [
+  "Chromium's collapsed-border edge grid only grows to columns/rows that have borders, and GetCellBorders indexes past a row's end into the next row's start edge, so a table can take a 0.5px end border from the next row's first cell; a full-size grid is off by half a border there.",
+  "Taffy's block layout already aligns block-container cells for top/middle/bottom (stylo_taffy maps vertical-align to align-content); only baseline and inline-root cells need a native shift, or content shifts twice.",
+  "Probe in standards mode (document.write with doctype); document.body.innerHTML leaves native in quirks mode and table cell heights differ."
+ ]
+}
