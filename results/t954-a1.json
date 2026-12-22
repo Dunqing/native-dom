@@ -1,0 +1,18 @@
+{
+ "task": "t954",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": "18024db23ceb5f930fe0d61d0bd4b2fad6e20369",
+ "base": "1950207",
+ "gate": "main was still 1950207, so the landing was a fast-forward of wip/perf-2-t970 (ten commits, all Dunqing %an/%cn, not tidied). t970's passing gate on 18024db stands (full gate, native-core commands, release:packages:pack); not rerun.",
+ "ci": "CI success: https://github.com/Dunqing/native-dom/actions/runs/51176721743",
+ "wpt": "WPT success (push run, full manifest): https://github.com/Dunqing/native-dom/actions/runs/51176721378",
+ "codspeed": "CodSpeed workflow success (https://github.com/Dunqing/native-dom/actions/runs/51176721408). The 'CodSpeed Performance Analysis' check reports failure: 1 regressed, 31 untouched, 29 skipped. The regression is 'type 22 characters into an input', 9.8 ms -> 10.3 ms (-4.96%). CodSpeed warns that this benchmark's base and head ran on different hardware and a different software environment, so the change may not come from the code. The diff only touches layout float handling, and t970 screened no counter change. Likely environmental, but this is unverified (not rerun or profiled). Performance Gate passed on 1950207.",
+ "summary": [
+  "Fast-forwarded main 1950207 -> 18024db (the float fix: t935, t963, t969, t970).",
+  "CI and WPT are green on 18024db.",
+  "CodSpeed flags one benchmark at -4.96% (typing into an input), with CodSpeed's own hardware- and environment-change warnings. The coordinator may want a later CodSpeed run on main to confirm it was noise."
+ ],
+ "gotchas": [],
+ "wip_branch": "wip/perf-2-t970"
+}
