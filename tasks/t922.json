@@ -1,19 +1,19 @@
 {
-  "id": "t922",
-  "title": "Draft Vitest upstream texts: public API proposal, @testing-library/dom issue",
-  "depends_on": [],
-  "files": [
-    "research/t922/ on wip/perf-2-t922"
-  ],
-  "brief": "Goal: two texts the user can read and approve: (A) a short proposal for a public Vitest API to run the browser-mode client without a browser, and (B) an issue for the @testing-library/dom bug.\n\nPost nothing: no issue, PR, discussion or comment on vitest-dev/vitest or anywhere else. Put no vitest-dev/vitest#N reference or upstream issue/PR URL in any commit message, PR or issue comment (GitHub shows those as backlinks upstream); they may appear inside the draft files. No public StackBlitz or new repository for the reproduction.\n\nRead: packages/vitest/src/browser/vitest-internals.ts (its header lists the private parts used); the workaround comment on TESTING_LIBRARY_DOM in packages/vitest/src/browser/index.ts; docs/design/vitest-integration.md (\"What belongs upstream\"); and Vitest's CONTRIBUTING, issue templates and AGENTS.md on upstream main. Attach Dunqing/vitest with add_repo for reading and for drafts, and fetch vitest-dev/vitest main to read current code.\n\n(B) Issue draft: a minimal reproduction with no native-dom in it, run on Vitest 5.1.2 and on current upstream main (5.2.0-beta.3 or later). If it does not reproduce without native-dom, or main already fixes it, say so instead of drafting an issue. Search existing issues and PRs first.\n\n(A) Proposal draft: first check for existing public API, issues or discussions that cover it. State the use case, the private parts needed today, the smallest API that would replace them, which of our internals each piece removes, and what stays private. About one page; separate the smallest useful step from the rest. Verify each claim about Vitest against current upstream main, with file references.\n\nFollow the repositories' templates and any AI-disclosure rule; the writing-commits-and-prs style applies to both texts.\n\nOutput: both drafts as Markdown under research/t922/ on Dunqing/native-dom branch wip/perf-2-t922, the reproduction beside them. Result file: a three-line summary of each draft and the open questions for the user. No change to main, no expensive suites, no review task (the user reviews the text).",
-  "model": null,
-  "effort": "high",
-  "status": "running",
-  "session": "session_018ogydcn77D3iRgxgeyxn9Z",
-  "attempts": 1,
-  "wip_branch": "wip/perf-2-t922",
-  "approval": "User (2026-12-22, r22): \"yes, start those two drafts\" (drafts only; nothing posted without approval of the exact text)",
-  "blocked_by": null,
-  "archived": false,
-  "note": "r22 pass 49"
+ "id": "t922",
+ "title": "Draft Vitest upstream texts: public API proposal, @testing-library/dom issue",
+ "depends_on": [],
+ "files": [
+  "research/t922/ on wip/perf-2-t922"
+ ],
+ "brief": "Goal: two texts the user can read and approve: (A) a short proposal for a public Vitest API to run the browser-mode client without a browser, and (B) an issue for the @testing-library/dom bug.\n\nPost nothing: no issue, PR, discussion or comment on vitest-dev/vitest or anywhere else. Put no vitest-dev/vitest#N reference or upstream issue/PR URL in any commit message, PR or issue comment (GitHub shows those as backlinks upstream); they may appear inside the draft files. No public StackBlitz or new repository for the reproduction.\n\nRead: packages/vitest/src/browser/vitest-internals.ts (its header lists the private parts used); the workaround comment on TESTING_LIBRARY_DOM in packages/vitest/src/browser/index.ts; docs/design/vitest-integration.md (\"What belongs upstream\"); and Vitest's CONTRIBUTING, issue templates and AGENTS.md on upstream main. Attach Dunqing/vitest with add_repo for reading and for drafts, and fetch vitest-dev/vitest main to read current code.\n\n(B) Issue draft: a minimal reproduction with no native-dom in it, run on Vitest 5.1.2 and on current upstream main (5.2.0-beta.3 or later). If it does not reproduce without native-dom, or main already fixes it, say so instead of drafting an issue. Search existing issues and PRs first.\n\n(A) Proposal draft: first check for existing public API, issues or discussions that cover it. State the use case, the private parts needed today, the smallest API that would replace them, which of our internals each piece removes, and what stays private. About one page; separate the smallest useful step from the rest. Verify each claim about Vitest against current upstream main, with file references.\n\nFollow the repositories' templates and any AI-disclosure rule; the writing-commits-and-prs style applies to both texts.\n\nOutput: both drafts as Markdown under research/t922/ on Dunqing/native-dom branch wip/perf-2-t922, the reproduction beside them. Result file: a three-line summary of each draft and the open questions for the user. No change to main, no expensive suites, no review task (the user reviews the text).",
+ "model": null,
+ "effort": "high",
+ "status": "landed",
+ "session": "session_018ogydcn77D3iRgxgeyxn9Z",
+ "attempts": 1,
+ "wip_branch": "wip/perf-2-t922",
+ "approval": "User (2026-12-22, r22): \"yes, start those two drafts\" (drafts only; nothing posted without approval of the exact text)",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 50: drafts on wip/perf-2-t922 (5573e5a). @testing-library/dom bug already filed by the user as vitest-dev/vitest#12182, open; proposal draft waits for the user's reading; nothing posted."
 }

@@ -1273,3 +1273,7 @@ Supersedes the ordering of steps (b) and (c) in the pass 46 entry. The user, cor
 ## 2026-12-22 ~08:13 UTC (r22 pass 49): two Vitest drafts requested
 
 The user said: "yes, start those two drafts", answering the coordinator's offer to draft (1) a short proposal for a public Vitest API to run the browser-mode client without a browser and (2) an issue for the @testing-library/dom bug, both for the user to read first, with nothing posted without approval of the exact text. Task t922. This allows these two drafts only; the 2026-12-16 "don't create a vitest issues/Prs now" still bars posting.
+
+## 2026-12-22 ~08:28 UTC (r22 pass 50): known gap recorded, not queued
+
+window.fetch(url, init) throws synchronously rather than rejecting when init is a Proxy whose getOwnPropertyDescriptor trap throws (t862's withHostBody). Very unlikely in real code; no task.
