@@ -12,11 +12,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t879 (col/colgroup widths in table layout) in a fresh session. Read results/t879-a1.json for the landed SHAs. Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in (col spans, colgroup-only widths, percent overflow, table-layout: fixed, captions, mutation of col style after layout and incremental box-tree reuse, tables without cols). Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t880 and report `blocked` with the plan \"land <sha> on main\".\n\nOwnership: t882 (svg and input type=image layout sizes) shares packages/native-core/src/layout/: it owns layout/replaced.rs, you own table.rs and the table code. tests.rs and docs/compatibility.md are shared: add separate tests and edit only your own lines.\n\nt879 landed a75d98a0. Its result also reports: changing a <col>'s `span` attribute doesn't relayout ('span' is missing from layout_reads_attribute in packages/native-core/src/document.rs). Confirm it and report it as a fix to make (document.rs is outside your files).",
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "blocked",
  "session": "session_018ogydZyG11pcbb7DZA7Hjg",
  "attempts": 1,
  "wip_branch": null,
  "approval": null,
- "blocked_by": null,
- "archived": false
+ "blocked_by": "t901",
+ "archived": false,
+ "note": "r22 pass 41: fix commits 323bf03, 27f35eb go to main in t901's landing (told 2026-12-22 06:59, priority next); no second review. Set landed once t901 lists their SHAs on main; if t901 had already pushed, add a landing task before t909. Follow-ups: t917, review t918."
 }

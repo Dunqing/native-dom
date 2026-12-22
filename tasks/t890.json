@@ -19,5 +19,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "note": "r22 pass 41: told (priority next) to rebase on wip/perf-2-t880 27f35eb and re-measure the RTL table case first."
 }

@@ -1,0 +1,21 @@
+{
+ "id": "t916",
+ "title": "Land t892 after its review",
+ "depends_on": [
+  "t893",
+  "t901",
+  "t909"
+ ],
+ "files": [],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main 53772f6 and c9550f1 (wip/perf-2-t892; results/t892-a1.json) plus any fix commits in the latest results/t893-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the full gate and the native-core commands, push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Verified pushes to main need no approval; this is the coordinator's scheduled landing. Already reviewed: no new /code-review. Commits stay authored and committed by the user.",
+ "model": null,
+ "effort": "medium",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 41"
+}
