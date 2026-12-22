@@ -1,0 +1,14 @@
+
+> monitor-native-dom@0.0.0 bench:real:raw /home/user/monitor-native-dom
+> tsx src/realworld.ts -- --suite=antd --dom=native-dom --runs=1 --warmup=0 --env=NODE_OPTIONS=--require=/home/user/research-t905/scripts/count-preload.cjs --env=T905_OUT=/home/user/research-t905/data/q1-antd --env=T905_BINDING=/tmp/native-dom-realworld/.native-dom-install/suites/antd/node_modules/@native-dom/native-core
+
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, layout off, f26b853db7 dirty)
+
+antd [native-dom]
+  31 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=1980/2011 wall=149.27s peakPss=1420MB peakProcPss=1347MB anonHugeAtPeak=58MB duration=148.10s env=14.68s transform=41.72s setup=205.33s import=13.01s tests=125.34s ndSetups=202 ndSetup=2.56s ndPopulate=722ms rtProfiles=- rtWrappers=-
+
+suite  dom         runs  wall med  wall p95  peak PSS  peak proc PSS  env med  transform med  setup med  import med  tests med  nd setups  nd setup med  nd populate med  nd window med  nd host med  rt profiles  rt wrappers
+-----  ----------  ----  --------  --------  --------  -------------  -------  -------------  ---------  ----------  ---------  ---------  ------------  ---------------  -------------  -----------  -----------  -----------
+antd   native-dom  1     149.27s   149.27s   1420MB    1347MB         14.68s   41.72s         205.33s    13.01s      125.34s    202        2.56s         722ms            1.27s          52ms         -            -          
+exit 0
