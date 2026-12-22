@@ -538,6 +538,10 @@ fn break_lines(
             if is_content && !collapsible && has_content && next.position() > limit + 0.01 {
                 if let Some(at) = last_break.or(last_overflow_break) {
                     j = at + 1;
+                    // The spans that close at the break end on this line (Chromium).
+                    while j < n && atoms[j].kind == AtomKind::SpanEnd {
+                        j += 1;
+                    }
                     break;
                 }
             }
