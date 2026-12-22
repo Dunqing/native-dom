@@ -743,3 +743,9 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t966, 2026-12-22 (candidate, recorded, not queued)
 
 - A tbody or tr with `display:block` or `flex` as a direct child of a table after another row group: full layout drops the box (no anonymous table wrapper, CSS 2 17.2.1) and incremental layout keeps its descendants' stale geometry; both differ from Chromium 159. Same on v0.0.14 and main 1950207. Repro in results/t966-a1.json.
+
+## From t969, 2026-12-22 (candidate for after v0.0.15, not queued)
+
+- Patch Taffy's `determine_content_based_container_width` so max-content adds floats to a following float-avoiding child (vendor taffy-0.16.1 with `[patch.crates-io]`): a 240px float and a 100px image in a `width:max-content` box give 240, Chromium 340, so the image goes below the float.
+- An atomic inline that doesn't fit beside a float stays beside it.
+- Both are recorded in layout-precision.md Known differences; coordinator's call for v0.0.15 is to leave them unless t970 disagrees.

@@ -17,12 +17,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t936-a1.json, t937-a*.json, t961-a*.json, t962-a*.json, t964-a*.json, t967-a*.json and t968-a*.json and land the reviewed head t968's plan names (on wip/perf-2-t968). Landings go one at a time: if the other of t943/t954 has landed first, rebase on it and rerun the full gate (plus native-core commands and release:packages:pack) before pushing. Do not land t935: t954 does. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so.\n\nReview rule (decisions.md, r22 pass 81): a fix a reviewer wrote needs its own review by another session before it lands, unless it is a small correction of a few lines; a new mechanism or API is never small. If the head to land holds such a fix with no later review, don't land: write `blocked` and name the commits.",
  "model": null,
  "effort": "medium",
- "status": "todo",
+ "status": "blocked",
  "session": null,
  "attempts": 0,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and then run the real-world suites once on the final commit so v0.0.15 is ready for the user to release. Test run only: no release, tag, publish, version bump or workflow dispatch. Then User (2026-12-22, r22): \"Wait for both fixes\". Then User: \"fix the table bug too\"",
- "blocked_by": null,
+ "blocked_by": "t968",
  "archived": false,
- "note": "r22 pass 73: t936 only (t935 lands separately in t954); neither waits for the other; r22 pass 81: review rule added; before starting it, queue a review of any reviewer-written fix that isn't small and add it to depends_on; r22 pass 82: lands t961's reviewed head; r22 pass 87: lands t964's head; r22 pass 92: lands t968's head"
+ "note": "r22 pass 73: t936 only (t935 lands separately in t954); neither waits for the other; r22 pass 81: review rule added; before starting it, queue a review of any reviewer-written fix that isn't small and add it to depends_on; r22 pass 82: lands t961's reviewed head; r22 pass 87: lands t964's head; r22 pass 92: lands t968's head; r22 pass 99: waits for the user's answer on t968"
 }
