@@ -1,0 +1,9 @@
+{
+ "task": "t923",
+ "status": "landed",
+ "sha": "e5fa35d",
+ "wip_branch": "wip/perf-2-t923",
+ "gate": "On wip head e5fa35d (based on main 835859b): pnpm -w check, typecheck, fmt, docs:links pass; @native-dom/runtime tests 1410/1410; @native-dom/vitest tests 221 passed, 2 skipped (after building runtime and vitest, as pnpm -w test does). pnpm -w compat:happy-dom:upstream: 4 unexpected failures, all HTMLInputElement width/height get/set; identical on main 835859b, so not from this change. /code-review medium on origin/main...wip: no findings.",
+ "summary": "Ready for the next landing; not pushed to main. 2412850 fix(runtime): Path2D addPath reads the receiver's private field before the empty-path early return, so addPath.call({}, new Path2D()) throws a TypeError again, still without loading skia; regression in canvas-backend.test.ts failed before the fix. The other methods t873 made lazy all reach this.#native(), and the constructor and pathOf read private fields, so no other gap. e5fa35d docs(vitest): links vitest-dev/vitest#12182 in the TESTING_LIBRARY_DOM comment (TODO removed) and in 'What belongs upstream'; the commit message names no issue.",
+ "gotchas": "Main 835859b has 4 unexpected happy-dom upstream failures in nodes/html-input-element/HTMLInputElement.test.ts (get/set width and height return 0); likely from 835859b's image input load-on-size change. The vitest package tests fail with 'Cannot find module .../@native-dom/runtime/dist/index.js' unless runtime and vitest are built first."
+}
