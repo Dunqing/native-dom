@@ -4782,6 +4782,45 @@ fn tables_are_never_narrower_than_their_content() {
 }
 
 #[test]
+fn a_cell_aligns_on_a_first_line_that_overflows_its_block() {
+    // Measured in Chromium 159: a cell aligns on its first line even when the line
+    // overflows a block of a fixed height, in a block or not, so the cell keeps its content
+    // at its top and the other cell's span moves down as when the block fits its line. A
+    // scroll container clips its baseline to its height. Relayouts keep it.
+    let html = |x: &str, wrap: bool| {
+        let x = format!("<div id=x style='font-size:30px;{x}'>A</div>");
+        let x = if wrap {
+            format!("<div style='height:5px'>{x}</div>")
+        } else {
+            x
+        };
+        format!(
+            "<!DOCTYPE html><table><tr style='vertical-align:baseline'><td id=a rowspan=2>{x}\
+             <td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>"
+        )
+    };
+    for (x, wrap, rects) in [
+        ("", false, [3.0, 14.0, 53.0]),
+        ("height:10px", false, [3.0, 14.0, 53.0]),
+        ("height:10px", true, [3.0, 14.0, 53.0]),
+        ("height:0", false, [3.0, 14.0, 53.0]),
+        ("height:10px;overflow:hidden", false, [8.0, 9.0, 48.0]),
+    ] {
+        let mut doc = layout(&html(x, wrap), TABLE_CSS);
+        let rects_of = |doc: &Doc| [doc.rect("x").1, doc.rect("y").1, doc.rect("a").3];
+        assert_eq!(rects_of(&doc), rects, "{x}");
+        let a = doc.id("a");
+        doc.store
+            .set_attribute(a, "style", "vertical-align:middle")
+            .unwrap();
+        doc.relayout(2.0);
+        doc.store.set_attribute(a, "style", "").unwrap();
+        doc.relayout(3.0);
+        assert_eq!(rects_of(&doc), rects, "{x} after relayouts");
+    }
+}
+
+#[test]
 fn cells_align_their_content_vertically() {
     // Measured in Chromium 159. Cells are `vertical-align: middle` by default (the UA
     // sheet's `tr`), and taller cells center a line.
