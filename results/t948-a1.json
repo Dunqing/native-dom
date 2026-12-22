@@ -1,0 +1,23 @@
+{
+ "task": "t948",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 8735696 on main",
+ "question": null,
+ "sha": "8735696",
+ "wip_branch": "wip/perf-2-t948",
+ "gate": "Full AGENTS.md gate plus the native-core commands and release:packages:pack (17 steps) passed on 8735696 (on main 305a1f1). /code-review medium on da8027c: no important findings. No second review: the correction changes only comments and docs.",
+ "summary": [
+  "da8027c keeps layout results identical to 305a1f1. Reading the diff: the refill condition, pb and inner width are computed as before. flex_basis_fill_width now recomputes the inner width from the same style, known width and parent width instead of reading a stored copy. The content_min logic moved out of line and is unchanged.",
+  "Layout comparison on release builds (one target dir per side; the bindings differ by md5 and only head has scroll_item_content_min): 2,520 generated cases. They cover flex and inline-flex rows, row-reverse, percentage, calc, min/max and box-sizing widths with % padding, percentage flex-basis, nested rows, a viewBox-only svg, scroll items with min-width:min-content, an RTL scroll container and grid/float/abspos/inline-block wrappers. Each case also gets 6 incremental mutations: the wrapper's width, % padding, svg min-width, wrap, and the flex-basis of the first item. Every element's rect, scroll size and scrollLeft were identical across all 7 steps of every case, with NATIVE_DOM_LAYOUT_VERIFY=1 and without it.",
+  "Instruction count (CodSpeed 'getBoundingClientRect after width change', callgrind, Node 24.24, own release builds): 305a1f1 132,938,308; da8027c 130,260,712 (-2.68M, -2.01%). This matches t938's 132,961,510 and 130,263,224.",
+  "Correction 8735696 (da8027c amended, on main 305a1f1): the compute_child_layout comment now cites 133.0M -> 130.3M on 305a1f1, as the commit message does. The get_flexbox_child_style comment drops its 2.4M/132.6M bisect figure and points to that measurement. layout-precision.md says 2.0% instead of 2.3%.",
+  "Pre-existing bug, also present on 305a1f1 (not from t938), needing its own fix task: with verify on, 786 of the 2,520 cases panic with 'incremental layout differs from a full one', at the same case and step on base and head. Every one has a ratio-only svg in a flex row. Minimal repro: <div id=wrap style=\"width:400px\"><div style=\"display:flex\"><div style=\"width:100px;min-width:0\"></div><svg viewBox=\"0 0 40 20\"></svg></div></div>, then set #wrap width to 260px. In release without verify, the svg reads 208x104 where a fresh layout gives 187.77x93.875. The svg's flex-basis is stale at the old inner width of 400 because its leaf cache doesn't key on the row's inner width (flex_basis_fill_width). Debug builds panic on it."
+ ],
+ "known_gaps": [
+  "The verify-mode panics stop a case at its first panic, so 786 cases were compared under verify only up to that step. The verify-off run compared all 7 steps of all 2,520 cases."
+ ],
+ "gotchas": [
+  "A verify panic aborts the Node process ('failed to initiate panic, error 5'), so a comparison script has to run each case resumably: record progress to a file and restart after an abort. Scripts were in the scratchpad: layout-cmp.mjs and drive.sh."
+ ]
+}
