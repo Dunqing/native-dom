@@ -627,5 +627,13 @@ it("lays out a loaded image input and returns its content size (Chromium)", asyn
   input.type = "image";
   expect(await settled(input)).toBe("load");
   expect([input.getBoundingClientRect().width, input.width]).toEqual([37, 37]);
+  // A clone has no request until a script reads its size (Not done in image-loading.md), also
+  // when its fallback box answers the read; Chromium loads it on insertion.
+  const clone = input.cloneNode() as unknown as HTMLInputElement & Element;
+  body.append(clone);
+  const cloneLoaded = settled(clone);
+  void clone.width;
+  expect(await cloneLoaded).toBe("load");
+  expect([clone.width, clone.height]).toEqual([37, 23]);
   window.close();
 });

@@ -36,6 +36,7 @@ import { flushPendingElementInit } from "../pending-element-init.js";
 import { FileList } from "../platform/platform.js";
 import { layoutBoxOf } from "../layout/layout.js";
 import {
+  ensureImageRequest,
   inputImageSourceChanged,
   naturalImageHeight,
   naturalImageWidth,
@@ -468,9 +469,12 @@ export class HTMLInputElement extends HTMLElement {
  * rendered or disconnected) its valid non-negative attribute, else its image's natural size.
  */
 function imageInputSize(input: HTMLInputElement, dimension: "width" | "height"): number {
-  if (input.type !== "image") {
+  if (canonicalInputType(input) !== "image") {
     return 0;
   }
+  // A cloned or imported image input has no request yet: reading its size starts it, as
+  // reading an img's does, also when its box answers the read.
+  ensureImageRequest(input);
   const box = layoutBoxOf(input);
   if (box) {
     const content =
