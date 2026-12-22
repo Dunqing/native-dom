@@ -1,0 +1,23 @@
+{
+  "status": "blocked",
+  "sha": "f58785e",
+  "plan": "land f58785e on main (wip/perf-2-t911: two commits on main c29ed91: 22476aa stretches the fallback (build.rs, tests.rs); f58785e keeps caretPositionFromPoint beside it (text_geometry.rs, outside the task's files: a one-line regression fix, see findings). To keep the task's files only, land 22476aa alone and queue the caret fix.",
+  "gate": "Full gate plus every native-core command from AGENTS.md (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test (1425), native-core cargo test (467), build, typecheck:dts, pack --dry-run, release:packages:pack) passed on f58785e (main c29ed91 + 2 commits). The same full run also passed on 3ce070c (the stretch commit alone on main b61b71d).",
+  "summary": "Chromium 159 (Playwright, Arial) stretches an <input type=image> alt fallback as a grid item (400x16, 400x100 in a 100px tall grid; alt=' ' and no alt too), in a flex column (400x16), with abspos left/right (400x16) and top/bottom (33.8x100), but not in block flow: display:block stays 33.8x16 (margin:auto centers it), and empty alt stays 0x0. Skipping IS_REPLACED for every ImageAlt { text_width: Some(_) } (the plan in t883's result) also stretched display:block to 400, because taffy's block layout reads IS_REPLACED (is_compressible_replaced) for shrink-to-fit. So build.rs drops the flag only when the fallback is a flex or grid item (parent box display) or absolutely positioned; Stylo recascades children when a parent flips to/from an item container, so the box is rebuilt (tested: grid -> block, with and without a display:contents wrapper; debug full-layout verification passes). tests.rs: an_image_input_alt_fallback_stretches with 13 Chromium rects plus the dynamic case; it fails without the fix.",
+  "findings": [
+    "Fixed, important (found by me and by /code-review): text_geometry::is_leaf read IS_REPLACED, so caretPositionFromPoint over a stretched fallback returned (input, 0). f58785e makes is_leaf read lbox.replaced() (identical for every other box); the test assertion fails without it. This touches text_geometry.rs, outside the task's files.",
+    "Dismissed /code-review finding: a display:contents wrapper between the grid and the input keeping a stale flag after the grid becomes a block. Probed: the input is rebuilt, 33.8 wide afterwards, both with display:block and the default display."
+  ],
+  "review": "/code-review medium on 3ce070c (the stretch commit): two findings, one fixed (caret), one dismissed (does not reproduce). Second /code-review medium on the caret fix diff only: no important findings.",
+  "known_gaps": [
+    "text-transform on alt text and input button labels (t883's minor finding): not fixed; no real suite or common test pattern known to hit it, and the fix belongs in the control-text measuring outside build.rs.",
+    "A grid narrower than the alt text: Chromium wraps the text (20x31 in a 20px grid); native-dom keeps 33.8x16 (pre-existing: the fallback text doesn't wrap).",
+    "Chromium puts the caret before the input at any x over a stretched fallback ((g, 0)); native-dom gives (g, 1) on the right half, as for other replaced boxes (pre-existing).",
+    "Not run: WPT (not asked; no WPT folder known to measure image-input fallback boxes) and the screen (one flag condition, no allocation; CI screens the push to main)."
+  ],
+  "gotchas": [
+    "In a layout test, flushing styles and calling LayoutEngine::update with the same version as the previous layout (1.0) after a style attribute change left the boxes unchanged; flushing and updating with a new version (2.0) laid them out again. Use a new version for dynamic cases.",
+    "stylo_taffy's IS_REPLACED drives three things at once: grid/abspos stretch (is_replaced), block shrink-to-fit (is_compressible_replaced) and, in native-dom, caret leaf detection; a box can't opt out of one without the others except by context."
+  ],
+  "wip_branch": "wip/perf-2-t911"
+}
