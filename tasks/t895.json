@@ -14,8 +14,9 @@
   "status": "blocked",
   "session": "session_018ogydaPhuwqxQ8hDBHtaio",
   "attempts": 1,
-  "wip_branch": "wip/perf-2-t895 (d78a3be; do not land as is, see t901)",
+  "wip_branch": "wip/perf-2-t895 (a047a65)",
   "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "r22 pass 36: updated result approves bcd6626 plus three drag-to-select fixes (a047a65 on 1e67b41). Not landed as is: t910 reviews the three fixes and t901 lands the SHA t910 names."
 }

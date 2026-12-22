@@ -16,5 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": true
+  "archived": true,
+  "note": "review done, no must-fix; the reviewed change landed as 1e67b41 (t900)."
 }

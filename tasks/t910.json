@@ -1,6 +1,6 @@
 {
   "id": "t910",
-  "title": "Second and last review: t894 as updated plus t895's drag-select fixes (before landing)",
+  "title": "Second and last review: t895's three drag-to-select fixes (before landing)",
   "depends_on": [],
   "files": [
     "packages/vitest/",
@@ -8,7 +8,7 @@
     "packages/runtime/src/attributes.test.ts",
     "docs/compatibility.md"
   ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nSecond and last review round for t894, before it lands. Read results/t894-a1.json, results/t895-a1.json and results/t896-a1.json. First cherry-pick 3a6f894, 1515c4b, d78a3be (wip/perf-2-t895) onto bcd6626 (wip/perf-2-t894), rebase that on current main, and push it as wip/perf-2-t910. Never branch from d78a3be itself: under it sits the superseded 287588c line. Review two things only: (1) the difference between 287588c and bcd6626 (17e3461: t896's findings 1 and 2, the first-letter prefilter nit in element.ts, the docs/compatibility.md entry and the longer test); (2) the three drag-to-select fixes (findings A, B, C in t895's result: reproduce before and after against Chromium). Run /code-review medium on those diffs and look for new bugs they brought in. Don't reopen t895's known gaps. This is the last round: fix a must-fix finding yourself and name minor ones as known gaps in your result. Run the AGENTS.md gate on the final SHA (and the suites it asks for), push it to wip/perf-2-t910, and name that exact SHA in your result: t901 lands it.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t910 and report `blocked` with the plan \"land <sha> on main\".",
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nSecond and last review round for t894, before it lands (narrowed by the coordinator, r22). Start from a047a65 (wip/perf-2-t895: the bcd6626 stack and t895's three fixes on main 1e67b41) and push it, rebased on current main, as wip/perf-2-t910. Review only the three drag-to-select fixes (63f34c1, 5540570, a047a65; findings A, B, C in results/t895-a1.json): reproduce each before and after against Chromium, run /code-review medium on their diff and look for new bugs they brought in. t895 already approved bcd6626: don't review it again, and don't reopen t895's known gaps. This is the last round: fix a must-fix finding yourself and name minor ones as known gaps in your result. Run the AGENTS.md gate on the final SHA (and the suites it asks for), push it to wip/perf-2-t910, and name that exact SHA in your result: t901 lands it.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t910 and report `blocked` with the plan \"land <sha> on main\".",
   "model": null,
   "effort": "high",
   "status": "running",
@@ -17,5 +17,6 @@
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "note": "r22 pass 36: the coordinator narrowed this task in its worker's session. wip/perf-2-t910 is at a757971, same tree as a047a65."
 }
