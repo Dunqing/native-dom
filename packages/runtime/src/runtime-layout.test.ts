@@ -638,6 +638,16 @@ describe("table cells", () => {
     );
     expect(rows).toEqual([40, 40, 27, 30, 39]);
   });
+
+  it("keep a fixed table's column width when narrower than their borders", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<table style="table-layout: fixed; width: 4px; border-spacing: 0"><tr>` +
+        `<td id=a style="border: 5px solid; padding: 0">a</td></tr></table>`
+    );
+    const cell = window.document.getElementById("a")!;
+    expect([cell.offsetWidth, cell.clientWidth]).toEqual([4, 0]);
+  });
 });
 
 describe("calc() lengths", () => {
