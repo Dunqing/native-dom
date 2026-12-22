@@ -1,0 +1,67 @@
+      Tests  64 failed | 3260 passed (3324)
+   Duration  175.37s (tests 65%, setup 25%, transform 5%, environment 3%, import 2%)
+ FAIL  src/plugins/aside/aside_layout.spec.ts > aside styles > floats a wrapped aside at the side, 22em wide unless resized, with a gap to the text
+ FAIL  src/plugins/aside/aside_layout.spec.ts > aside styles > moves a heading below a wrapped aside that leaves no room for its longest word
+ FAIL  src/plugins/aside/aside_layout.spec.ts > aside styles > sets a heading, a code block and a table in the width beside a wrapped aside
+ FAIL  src/plugins/aside/aside_layout.spec.ts > aside styles > sets a scrollable table of the read-only view in the width beside a wrapped aside
+ FAIL  src/plugins/block_reference/block_reference_read_only.spec.ts > showAnchor > scrolls the root of a page that has no scrolling element
+ FAIL  src/plugins/collapsible/open_state.spec.ts > collapsible open state > toggling > keeps the arrow's aria-expanded in sync
+ FAIL  src/plugins/collapsible_headings/collapsible_headings_read_only.spec.ts > isOnHeadingArrow > finds the arrow right after the text with the heading styles without an underline
+ FAIL  src/plugins/collapsible_headings/collapsible_headings_ui.spec.ts > CollapsibleHeadingsUI > takes a press right after the text with the plain heading style
+ FAIL  src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > fills the arrow into a circle while the pointer is on it
+ FAIL  src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > toggles a to-do list item when its gutter arrow is clicked
+ FAIL  src/plugins/collapsible_list_items.spec.ts > CollapsibleListItems > toggles when the rendered arrow is clicked at its real on-screen position
+ FAIL  src/plugins/drag_out_of_editor.spec.ts > dragging text out of the editor (#8280) > moves the text into a text box outside the editor
+ FAIL  src/plugins/format_painter/format_painter_ui.spec.ts > FormatPainterUI > one-shot painting > paints onto a real click's selection, not the one it replaced
+ FAIL  src/plugins/format_painter/format_painter_ui.spec.ts > FormatPainterUI > one-shot painting > paints onto a real drag-selection
+ FAIL  src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drags a collapsed section whole with the handle, which stays collapsed
+ FAIL  src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drags the section of a heading selected whole, without the handle
+ FAIL  src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drops a block below a collapsed heading after its section, which expands
+ FAIL  src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drops a collapsed section below a collapsed heading after its section
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves down from the start of a widget over its middle line to its end
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves down to the edge between two widgets
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves up from the text after a widget over its middle line to its start
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > real key presses > enters a wrapped widget on its last line, and leaves it from its first
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > real key presses > goes on from the edge between two widgets to the line after it
+ FAIL  src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > real key presses > moves over the middle line of a widget, and on from the line after it
+ FAIL  src/plugins/math/main_form_view.spec.ts > MainFormView > with the preview enabled > grows the math field to fit a tall formula
+ FAIL  src/plugins/math/main_form_view.spec.ts > MainFormView > with the preview enabled > shares the height of a resized form evenly between its two fields
+ FAIL  src/plugins/math/math_command.spec.ts > getBalloonPositionData > opens the form above the equation only when it does not fit below
+ FAIL  src/plugins/math/math_input_view.spec.ts > MathInputView > anchors the tooltips of the toggles to them, out of the scrolling field
+ FAIL  src/plugins/math/math_input_view.spec.ts > MathInputView > lets a theme draw the menu headings
+ FAIL  src/plugins/math/math_input_view_unavailable.spec.ts > MathInputView when MathLive fails to load > shows a notice in place of the math field and keeps the LaTeX field working
+ FAIL  src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > borders the widget and darkens alternate rows on the dark theme only on mobile
+ FAIL  src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > keeps its width in a table cell beside long text
+ FAIL  src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > stacks a nested layout by its own width
+ FAIL  src/plugins/multicolumn/multicolumn_layout.spec.ts > multicolumn layout styles > stacks the columns below 500px, alternating backgrounds only in the editor
+ FAIL  src/plugins/resizable_widgets/resizable_widgets.spec.ts > ResizableWidgets > shows grips on the edges too on a touch screen
+ FAIL  src/plugins/scrollable_bar.spec.ts > scrollable bar > stops a hold at the edge or a canceled pointer, and holds the main button
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > grows a column by the distance dragged in a table aligned to a side
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps a narrow column at its width or wider
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps a scrolled table still while the last divider moves into the room
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps pixels for a table sized in pixels
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > resizes towards the left in right-to-left content
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > restores the saved widths of a resized table on a cancel
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > scrolls the table near the ends of its visible part
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > shows a resize on the table and saves it to the model on release
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > snaps to the start width and the widths beside it
+ FAIL  src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > layout > leaves room after the end of a scrolling table while touch is in use
+ FAIL  src/plugins/table_distribute_columns.spec.ts > DistributeTableColumnsCommand > on a table that was never resized > measures right-to-left content
+ FAIL  src/plugins/table_scroll.spec.ts > the edge fades of a scrolling table > leaves the scrolling tables that a widget draws to their own editor
+ FAIL  src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > fades the edges that a scrolling table continues past
+ FAIL  src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > keeps the caption above the table and in view while the table scrolls
+ FAIL  src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > scrolls a table wider than the content
+ FAIL  src/plugins/table_scroll_read_only.spec.ts > applyTableScroll > sizes tables by the reference width where one is set
+ FAIL  src/plugins/table_sticky_header.spec.ts > TableStickyHeader > keeps the header rows in view and measures them again when they change
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > hides the rows under the header rows behind the content background while they stick
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > keeps the header rows at the top of the scrolled area until the table ends
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > keeps the header rows of a table that scrolls sideways in view
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > leaves the header rows in place while `sticky-table-headers-disabled` is set
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > measures the header rows again when the table grows while they stick
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > moves the header rows by device pixels where scroll offsets are rounded
+ FAIL  src/plugins/table_sticky_header_read_only.spec.ts > applyStickyTableHeaders > sticks below the scroll padding of the scrolled area
+ FAIL  src/plugins/table_touch_selection/table_touch_selection.spec.ts > TableTouchSelection > overlay > fades in each time it shows, unless motion is reduced
+ FAIL  src/plugins/table_touch_selection/table_touch_selection.spec.ts > TableTouchSelection > overlay > hides the cells under the stuck header rows, unless the selection includes them
+ FAIL  src/plugins/vim/vim_shell.spec.ts > TriliumVim > loads the modules of Vim mode only once it is turned on
+ FAIL  src/theme/tables.spec.ts > tables.css > fills the width of the content unless resized, on screen and in print
+ Test Files  26 failed | 206 passed (232)

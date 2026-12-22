@@ -1,0 +1,183 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19351568,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "be9a13d007d0cb393959b6deba939fe56318d2af",
+    "dirty": false,
+    "source": "/tmp/claude-0/s/004737308261/scratchpad/nd-packed-head"
+  },
+  "checkouts": {
+    "reka-ui-core": {
+      "dir": "reka-ui",
+      "commit": "0f0dfe60eb0397f9309620f4b647b37f5786977c",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "reka-ui-core": {
+      "excludedFiles": 0,
+      "nativeDom": 52,
+      "byDom": {
+        "native-dom": 1
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "reka-ui-core",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 135475.924112,
+      "peakPssMB": 2364.6,
+      "peakProcessPssMB": 2255.5,
+      "anonHugePagesAtPeakPssMB": 174,
+      "pssSamples": 271,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 7071,
+        "failed": 3,
+        "skipped": 95,
+        "todo": 0,
+        "total": 7169
+      },
+      "domVersion": "0.0.13",
+      "durationMs": 133120,
+      "transformMs": 18371.563471998208,
+      "setupMs": 26235.989584999945,
+      "importMs": 20302.317833002024,
+      "testsMs": 305126.49317599996,
+      "environmentMs": 5600.823248000007,
+      "nativeDomSetupCount": 170,
+      "nativeDomSetupMs": 1429.3664429999956,
+      "nativeDomPopulateGlobalMs": 384.6232290000196,
+      "nativeDomCreateWindowMs": 732.6409610000889,
+      "nativeDomHostCompatMs": 44.65350100003752,
+      "outputTail": "stderr | src/agent/contract.test.ts > fifth review findings > 3: allow is told the whole text of the button a press resolves to, and an exact match wins\nWarning: Missing `Description` or `aria-describedby=\"undefined\"` for DialogContent.\n\nstderr | src/agent/contract.test.ts > fifth review findings > 6: a hidden or private chosen item's label never leaks through what the select's trigger shows\nWarning: Missing `Description` or `aria-describedby=\"undefined\"` for DialogContent.\n\nstderr | src/agent/noop.test.ts > without the agent entry > a bridge created after mount sees native fields but not components set up before it\n[reka-ui] createAgent ran after an app mounted: components set up before it are not seen, and content their portals moved stays hidden from agents. Create the bridge before app.mount().\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.6995069999975385,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":3.3134700000082375,\"captureHostCompatMs\":0.2833450000034645,\"installHostCompatMs\":0.049810000011348166,\"populateGlobalMs\":1.5765649999957532,\"installEventTargetMs\":0.22197100000630599,\"totalMs\":6.27584499999648,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.9841770000057295,\"captureHostCompatMs\":0.11292200000025332,\"installHostCompatMs\":0.013488000011420809,\"populateGlobalMs\":1.4821320000046398,\"installEventTargetMs\":0.16527599999972153,\"totalMs\":5.5092489999951795,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.3771240000060061,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":11.624744999993709,\"captureHostCompatMs\":0.10162099999433849,\"installHostCompatMs\":0.012854000000515953,\"populateGlobalMs\":9.675557000009576,\"installEventTargetMs\":0.2528500000044005,\"totalMs\":22.425282999989577,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | src/agent/contract.test.ts > sixth review findings > note: press \"\" presses no unnamed button\nWarning: Missing `Description` or `aria-describedby=\"undefined\"` for DialogContent.\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.5665180000069086,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":7.810675999993691,\"captureHostCompatMs\":0.12901099999726284,\"installHostCompatMs\":0.013347000000067055,\"populateGlobalMs\":1.6208990000013728,\"installEventTargetMs\":0.21779199999582488,\"totalMs\":14.720484999998007,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | src/agent/contract.test.ts > sixth review findings > note: a native radio group spanning an open modal picks no radio behind it\nWarning: Missing `Description` or `aria-describedby=\"undefined\"` for DialogContent.\n\nstderr | src/agent/contract.test.ts > sixth review findings > note: closing a dialog with a hidden button in it goes ahead, since closing presses none\nWarning: Missing `Description` or `aria-describedby=\"undefined\"` for DialogContent.\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.7077529999951366,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":1.0173519999952987,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":7.129973999995855,\"captureHostCompatMs\":0.0912430000025779,\"installHostCompatMs\":0.013623000006191432,\"populateGlobalMs\":1.3412090000056196,\"installEventTargetMs\":4.2979209999903105,\"totalMs\":13.606236999999965,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":5.923471000001882,\"captureHostCompatMs\":0.12208499999542255,\"installHostCompatMs\":0.016313000000081956,\"populateGlobalMs\":1.9454339999938384,\"installEventTargetMs\":0.2454240000079153,\"totalMs\":9.688994999989518,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.41607600000861567,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.40697199999704026,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.9911600000050385,\"captureHostCompatMs\":0.1253969999961555,\"installHostCompatMs\":0.015308999994886108,\"populateGlobalMs\":1.418457000007038,\"installEventTargetMs\":0.5604330000060145,\"totalMs\":8.612205999990692,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.8422889999928884,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.9938779999938561,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":4.168487000002642,\"captureHostCompatMs\":0.1291930000006687,\"installHostCompatMs\":0.0184410000074422,\"populateGlobalMs\":2.3961679999920307,\"installEventTargetMs\":0.35118500000680797,\"totalMs\":8.060584999999264,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":3.698787999994238,\"captureHostCompatMs\":0.10799599999154452,\"installHostCompatMs\":0.01791199999570381,\"populateGlobalMs\":1.6475349999964237,\"installEventTargetMs\":0.21121300000231713,\"totalMs\":6.54089400000521,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.4794649999967078,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.46693300000333693,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":4.28896399999212,\"captureHostCompatMs\":0.2294489999912912,\"installHostCompatMs\":0.028285000007599592,\"populateGlobalMs\":2.0200670000049286,\"installEventTargetMs\":0.399822999999742,\"totalMs\":8.313129000001936,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.382335999995121,\"captureHostCompatMs\":0.28811700000369456,\"installHostCompatMs\":0.029927000010502525,\"populateGlobalMs\":1.9428250000055414,\"installEventTargetMs\":0.2429450000054203,\"totalMs\":5.715192999996361,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.5004519999929471,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.9232239999982994,\"captureHostCompatMs\":0.12321000000520144,\"installHostCompatMs\":0.01826099999016151,\"populateGlobalMs\":2.069266999998945,\"installEventTargetMs\":0.2965059999987716,\"totalMs\":6.148654999997234,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.49736599999596365,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.9401360000047134,\"captureHostCompatMs\":0.2485259999957634,\"installHostCompatMs\":0.017334999996819533,\"populateGlobalMs\":2.12888999999268,\"installEventTargetMs\":0.22657600000093225,\"totalMs\":6.627822000009473,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.3879379999998491,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.7708740000089165,\"captureHostCompatMs\":0.163607000009506,\"installHostCompatMs\":0.011745999989216216,\"populateGlobalMs\":1.0970739999902435,\"installEventTargetMs\":0.9081700000097044,\"totalMs\":5.715800999998464,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.7428130000043893,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":4.586386000009952,\"captureHostCompatMs\":0.4253420000022743,\"installHostCompatMs\":0.02901299999211915,\"populateGlobalMs\":3.392779999994673,\"installEventTargetMs\":0.6485150000080466,\"totalMs\":10.324153000008664,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":1.2998570000054315,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":5.530461999995168,\"captureHostCompatMs\":0.18187900001066737,\"installHostCompatMs\":0.02769099999568425,\"populateGlobalMs\":3.056137999999919,\"installEventTargetMs\":0.46602000000711996,\"totalMs\":10.55086499999743,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.5402170000015758,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":14382,\"createWindowMs\":2.8152889999910258,\"captureHostCompatMs\":0.10360900001251139,\"installHostCompatMs\":0.014259000003221445,\"populateGlobalMs\":2.0548580000031507,\"installEventTargetMs\":0.21319300000322983,\"totalMs\":5.862348000009661,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.5994400000054156,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":14382,\"totalMs\":0.6123139999981504,\"globalKeys\":613}\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation\n FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation\n FAIL  src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation\nError: Value is none of these types `BindingPluginOptions`, `BindingBuiltinPlugin`,  on BindingInputOptions.plugins on BindingBundlerOptions.inputOptions\n ❯ #build ../../node_modules/.pnpm/rolldown@1.2.18/node_modules/rolldown/dist/shared/rolldown-CJ6mB9Xd.mjs:145:38\n ❯ bundleConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38122:12\n ❯ bundleAndLoadConfigFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:38018:18\n ❯ loadConfigFromFile ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37979:42\n ❯ resolveConfig ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:37580:22\n ❯ createBuilder ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:35183:17\n ❯ build ../../node_modules/.pnpm/vite@8.3.8_@types+node@26.6.6_esbuild@0.27.7_jiti@2.6.1_tsx@4.20.3_yaml@2.9.0/node_modules/vite/dist/node/chunks/node.js:34639:18\n ❯ bundle src/Popper/PopperContent.build.test.ts:17:18\n     15|\n     16| async function bundle(source: string, names: string[]) {\n     17|   const result = await build({\n       |                  ^\n     18|     configFile: fileURLToPath(new URL('../../vite.config.ts', import.m…\n     19|     logLevel: 'silent',\n ❯ src/Popper/PopperContent.build.test.ts:53:12\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/Popper/PopperContent.build.test.ts > given a bundle of @/Popover > should load @floating-ui/vue only with the content implementation",
+        "src/Popper/PopperContent.build.test.ts > given a bundle of @/Tooltip > should load @floating-ui/vue only with the content implementation",
+        "src/Popper/PopperContent.build.test.ts > given a bundle of @/HoverCard > should load @floating-ui/vue only with the content implementation"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/reka-ui-core-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "reka-ui-core\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 135475.924112,
+        "p95": 135475.924112,
+        "min": 135475.924112,
+        "max": 135475.924112
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2364.6,
+        "p95": 2364.6,
+        "min": 2364.6,
+        "max": 2364.6
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2255.5,
+        "p95": 2255.5,
+        "min": 2255.5,
+        "max": 2255.5
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 133120,
+        "p95": 133120,
+        "min": 133120,
+        "max": 133120
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 5600.823248000007,
+        "p95": 5600.823248000007,
+        "min": 5600.823248000007,
+        "max": 5600.823248000007
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 18371.563471998208,
+        "p95": 18371.563471998208,
+        "min": 18371.563471998208,
+        "max": 18371.563471998208
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 26235.989584999945,
+        "p95": 26235.989584999945,
+        "min": 26235.989584999945,
+        "max": 26235.989584999945
+      },
+      "importMs": {
+        "count": 1,
+        "median": 20302.317833002024,
+        "p95": 20302.317833002024,
+        "min": 20302.317833002024,
+        "max": 20302.317833002024
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 305126.49317599996,
+        "p95": 305126.49317599996,
+        "min": 305126.49317599996,
+        "max": 305126.49317599996
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 170,
+        "p95": 170,
+        "min": 170,
+        "max": 170
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 1429.3664429999956,
+        "p95": 1429.3664429999956,
+        "min": 1429.3664429999956,
+        "max": 1429.3664429999956
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 384.6232290000196,
+        "p95": 384.6232290000196,
+        "min": 384.6232290000196,
+        "max": 384.6232290000196
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 732.6409610000889,
+        "p95": 732.6409610000889,
+        "min": 732.6409610000889,
+        "max": 732.6409610000889
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 44.65350100003752,
+        "p95": 44.65350100003752,
+        "min": 44.65350100003752,
+        "max": 44.65350100003752
+      }
+    }
+  }
+}

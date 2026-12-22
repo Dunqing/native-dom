@@ -1,0 +1,24 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, be9a13d007)
+
+vuetify [native-dom]
+  [native-dom] run 1: exit=0 1455/1491 passed, 0 failed, 36 skipped wall=121.5s log=/home/user/monitor-native-dom/tmp/browser-mode/vuetify-native-dom-1.log
+
+bits-ui [native-dom]
+  [native-dom] run 1: exit=0 1609/1620 passed, 0 failed, 11 skipped wall=47.5s log=/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-1.log
+
+umbraco-ui [native-dom]
+  [native-dom] run 1: exit=0 1122/1122 passed, 0 failed, 0 skipped wall=14.4s log=/home/user/monitor-native-dom/tmp/browser-mode/umbraco-ui-native-dom-1.log
+
+bootstrap [native-dom]
+  excluded in every mode: js/tests/unit/collapse.spec.js (recurses until the stack overflows on native-dom, and the run never ends)
+  [native-dom] run 1: exit=0 1664/1664 passed, 0 failed, 0 skipped wall=20.8s log=/home/user/monitor-native-dom/tmp/browser-mode/bootstrap-native-dom-1.log
+
+preact [native-dom]
+  [native-dom] run 1: exit=0 1486/1497 passed, 0 failed, 11 skipped wall=15.6s log=/home/user/monitor-native-dom/tmp/browser-mode/preact-native-dom-1.log
+
+vueuse [native-dom]
+  [native-dom] run 1: exit=1 750/766 passed, 8 failed, 0 skipped wall=11.7s log=/home/user/monitor-native-dom/tmp/browser-mode/vueuse-native-dom-1.log
+
+base-ui-solid [native-dom]
+  [native-dom] run 1: exit=0 10166/10644 passed, 0 failed, 478 skipped wall=168.6s log=/home/user/monitor-native-dom/tmp/browser-mode/base-ui-solid-native-dom-1.log
+JSON report written to /tmp/claude-0/s/004737308261/scratchpad/browser-head.json

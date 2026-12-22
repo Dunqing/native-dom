@@ -1,0 +1,211 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19351568,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "be9a13d007d0cb393959b6deba939fe56318d2af",
+    "dirty": false,
+    "source": "/tmp/claude-0/s/004737308261/scratchpad/nd-packed-head"
+  },
+  "checkouts": {
+    "vuetify": {
+      "dir": "vuetify",
+      "commit": "9a5ca3b983d23b771581fe2974d2f1b9da0a27de",
+      "pinned": true
+    },
+    "bits-ui": {
+      "dir": "bits-ui",
+      "commit": "951affd85fee36889059c718c85c52037a69df21",
+      "pinned": true
+    },
+    "umbraco-ui": {
+      "dir": "umbraco-ui",
+      "commit": "7aa90326ce6a8ca46b9035c9bc21f4fed3bf392d",
+      "pinned": true
+    },
+    "bootstrap": {
+      "dir": "bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f",
+      "pinned": true
+    },
+    "preact": {
+      "dir": "preact",
+      "commit": "05d9e9bfbf89fd0e9d2121f7b8eb92982fcc1295",
+      "pinned": true
+    },
+    "vueuse": {
+      "dir": "vueuse-browser",
+      "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c",
+      "pinned": true
+    },
+    "base-ui-solid": {
+      "dir": "base-ui-solid",
+      "commit": "7110af2ca04074ad4c8339e49ce46c89a78260b8",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "vuetify": {
+      "excludedFiles": 0,
+      "nativeDom": 36
+    },
+    "bits-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 9
+    },
+    "umbraco-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    },
+    "bootstrap": {
+      "excludedFiles": 1,
+      "nativeDom": 0
+    },
+    "preact": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    },
+    "vueuse": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    },
+    "base-ui-solid": {
+      "excludedFiles": 0,
+      "nativeDom": 4
+    }
+  },
+  "runs": [
+    {
+      "project": "vuetify",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 121479.832162,
+      "tests": {
+        "passed": 1455,
+        "failed": 0,
+        "skipped": 36,
+        "todo": 0,
+        "total": 1491
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/vuetify-native-dom-1.log"
+    },
+    {
+      "project": "bits-ui",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 47471.537334999986,
+      "tests": {
+        "passed": 1609,
+        "failed": 0,
+        "skipped": 11,
+        "todo": 0,
+        "total": 1620
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-1.log"
+    },
+    {
+      "project": "umbraco-ui",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 14439.214735999994,
+      "tests": {
+        "passed": 1122,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1122
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/umbraco-ui-native-dom-1.log"
+    },
+    {
+      "project": "bootstrap",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 20778.36874200002,
+      "tests": {
+        "passed": 1664,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1664
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/bootstrap-native-dom-1.log"
+    },
+    {
+      "project": "preact",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 15632.28121300001,
+      "tests": {
+        "passed": 1486,
+        "failed": 0,
+        "skipped": 11,
+        "todo": 0,
+        "total": 1497
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/preact-native-dom-1.log"
+    },
+    {
+      "project": "vueuse",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 11744.045260000014,
+      "tests": {
+        "passed": 750,
+        "failed": 8,
+        "skipped": 0,
+        "todo": 7,
+        "total": 766
+      },
+      "failedTests": [
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > isSupported reflects BroadcastChannel availability",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > broadcasts set message when data changes",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > broadcasts delete message when data is set to null",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > updates data when receiving a set message from another tab",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > resets data to initial value when receiving a delete message from another tab",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > does not write back to IDB or re-broadcast when receiving a message from another tab",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > calls onError and keeps watcher active if serializer.read throws on incoming message",
+        "packages/integrations/useIDBKeyval/index.browser.test.ts > cross-tab syncing via BroadcastChannel > does not sync changes when listenToStorageChanges is false"
+      ],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/vueuse-native-dom-1.log"
+    },
+    {
+      "project": "base-ui-solid",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 168636.985941,
+      "tests": {
+        "passed": 10166,
+        "failed": 0,
+        "skipped": 478,
+        "todo": 0,
+        "total": 10644
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/base-ui-solid-native-dom-1.log"
+    }
+  ]
+}
