@@ -1067,6 +1067,27 @@ pub(crate) fn inline_content_inputs(
     }
 }
 
+/// Whether the pass of table `table` places every in-flow child on each layout: when it
+/// lays its content out in an anonymous cell ([`compute`]). Otherwise it places only its
+/// table parts ([`is_placed_part`]).
+pub(super) fn places_every_child(boxes: &[LBox], table: NodeId) -> bool {
+    has_anonymous_cell(&boxes[usize::from(table)].children, |c| &boxes[c as usize])
+}
+
+/// Whether child `b` of a table is a part its table pass places on each layout: a row, a
+/// row group, a caption or a column. Any other child keeps the position it had (see
+/// "boxes the table pass doesn't visit" in `docs/design/layout-precision.md`).
+pub(super) fn is_placed_part(b: &LBox) -> bool {
+    let d = b.style.clone_display();
+    matches!(
+        d,
+        Display::TableRow
+            | Display::TableCaption
+            | Display::TableColumn
+            | Display::TableColumnGroup
+    ) || collapse::is_row_group(d)
+}
+
 /// Whether a table whose children are `children` holds them in an anonymous cell: no row
 /// or row group, and an in-flow child that isn't a cell, caption or column, with no cell or
 /// column among them. Cells without a row keep their old layout (see
