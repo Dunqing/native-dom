@@ -399,6 +399,7 @@ impl Builder<'_> {
             b.flags |= StyleFlags::IS_BUTTON;
         }
         if let Some(r) = replaced {
+            self.engine.ratio_only_built |= replaced::is_ratio_only(r);
             let layout_style = replaced::overrides_aspect_ratio(r, &b.style)
                 .then(|| self.styles.without_aspect_ratio(&b.style));
             let rare = b.rare_mut();

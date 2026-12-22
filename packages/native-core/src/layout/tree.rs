@@ -236,20 +236,30 @@ impl LayoutPass<'_> {
                 // With no definite inner width, the padding and borders of a row container
                 // with a ratio-only replaced item, laid out again below.
                 let mut refill_pb = None;
-                if row {
+                if row && self.engine.ratio_only_built && self.has_ratio_only_item(node) {
+                    // A ratio-only item's flex basis is the row's inner width
+                    // (`flex_basis_fill_width`), which its cache key doesn't hold: Taffy
+                    // measures it with no parent width in the main axis. Its sizes from an
+                    // earlier layout of the row, in this pass or a previous one, may have
+                    // another inner width, so the row measures it afresh (t957). Rows look
+                    // for such items only once one was built: scanning every row's children
+                    // cost CodSpeed's "getBoundingClientRect after width change" 0.23%.
+                    self.clear_ratio_only_caches(node);
                     // Only a ratio-only item reads the row's inner width: the second pass
                     // below, for a row whose width isn't known, and `flex_basis_fill_width`,
                     // which resolves it from `FlexRow` when asked. Deferring it, with the
                     // per-item work in `get_flexbox_child_style`, took CodSpeed's
                     // "getBoundingClientRect after width change" (250 flex rows) from 133.0M
                     // to 130.3M instructions on 305a1f1 (callgrind, t938).
-                    if inputs.known_dimensions.width.is_none() && self.has_ratio_only_item(node) {
+                    if inputs.known_dimensions.width.is_none() {
                         let (pb, inner_width) =
                             self.flex_row_inner_width(node, None, inputs.parent_size.width);
                         if inner_width.is_none() {
                             refill_pb = Some(pb);
                         }
                     }
+                }
+                if row {
                     self.flex_rows.push(FlexRow {
                         node,
                         definite,
@@ -271,8 +281,7 @@ impl LayoutPass<'_> {
                     if let Some(row) = self.flex_rows.last_mut() {
                         row.known_width = Some(width);
                     }
-                    // Their cached sizes were measured without the width, and the ones
-                    // measured with it must not answer a later first pass.
+                    // Their cached sizes were measured without the width.
                     self.clear_ratio_only_caches(node);
                     let known_dimensions = taffy::Size {
                         width: Some(width),
@@ -286,7 +295,6 @@ impl LayoutPass<'_> {
                             ..inputs
                         },
                     );
-                    self.clear_ratio_only_caches(node);
                 }
                 if row {
                     self.flex_rows.pop();

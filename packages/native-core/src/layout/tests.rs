@@ -3415,6 +3415,56 @@ fn ratio_only_svg_fills_a_flex_row_within_its_min_and_max_width() {
     }
 }
 
+/// A ratio-only `<svg>`'s flex basis is its row's inner width, so it follows a width
+/// change of the row's container in an incremental layout, also through a percentage
+/// padding, and when it gets its viewBox after the first layout (Chromium 159). Debug
+/// builds check each step against a full layout.
+#[test]
+fn ratio_only_svg_follows_its_flex_rows_width() {
+    let item = "<div style='width:100px;min-width:0'></div>";
+    let sizes = [
+        (320.0, 160.0),
+        (187.78, 93.89),
+        (416.67, 208.33),
+        (187.78, 93.89),
+    ];
+    let cases = [
+        (
+            format!("<div style='display:flex'>{item}<svg id=s viewBox='0 0 40 20'></svg></div>"),
+            sizes,
+        ),
+        (
+            format!("<div style='display:flex;padding:0 10%'>{item}<svg id=s viewBox='0 0 40 20'></svg></div>"),
+            [(243.81, 121.91), (140.47, 70.23), (320.0, 160.0), (140.47, 70.23)],
+        ),
+        // No ratio-only box at the first layout.
+        (
+            format!("<div style='display:flex'>{item}<svg id=s></svg></div>"),
+            sizes,
+        ),
+    ];
+    for (html, sizes) in &cases {
+        let mut doc = layout(
+            &format!("<!DOCTYPE html><div id=wrap style='width:400px'>{html}</div>"),
+            "body { margin: 0 }",
+        );
+        let (wrap, svg) = (doc.id("wrap"), doc.id("s"));
+        doc.store
+            .set_attribute(svg, "viewBox", "0 0 40 20")
+            .unwrap();
+        doc.relayout(2.0);
+        for (step, (width, size)) in [400, 260, 500, 260].into_iter().zip(sizes).enumerate() {
+            if step > 0 {
+                doc.store
+                    .set_attribute(wrap, "style", &format!("width:{width}px"))
+                    .unwrap();
+                doc.relayout(step as f64 + 2.0);
+            }
+            assert_size(&doc, "s", *size, &format!("{html} at {width}px"));
+        }
+    }
+}
+
 /// A `min-height: min-content` flex item is at least as tall as its content, also as a
 /// scroll container (CKEditor's math form fields, `flex: 1 0 60px`), and its container
 /// grows with it, but not its scrollable overflow (Chromium 159).

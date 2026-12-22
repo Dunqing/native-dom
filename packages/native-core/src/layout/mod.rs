@@ -270,6 +270,10 @@ pub struct LayoutEngine {
     /// Whether the document is in quirks mode, where a table cell's `height` includes its
     /// padding and borders whatever its `box-sizing`.
     quirks_mode: bool,
+    /// Whether a ratio-only replaced box ([`replaced::is_ratio_only`]) was ever built: only
+    /// then do row flex containers look for ratio-only items among their children
+    /// (`tree.rs`). It stays set, as a moved box isn't built again.
+    ratio_only_built: bool,
     /// Boxes in painting order and their `clip-path` owners, built on the first hit test
     /// after a layout.
     paint_order: std::cell::RefCell<Option<hit::PaintOrder>>,
@@ -341,6 +345,7 @@ impl LayoutEngine {
             scrolled: Vec::new(),
             body: None,
             quirks_mode: false,
+            ratio_only_built: false,
             paint_order: Default::default(),
             key: None,
             generation: 0,
