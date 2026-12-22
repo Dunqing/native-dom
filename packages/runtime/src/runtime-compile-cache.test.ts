@@ -200,6 +200,12 @@ describe("runtime code cache", () => {
     expectRuns(run(), "rewritten");
   }, 60_000);
 
+  it("runs without a cache when WebAssembly, which checks the digest, is off", () => {
+    rmSync(cacheDir, { recursive: true, force: true });
+    expectRuns(run({}, ["--no-expose-wasm"]), "no WebAssembly");
+    expect(cacheFiles()).toEqual([]);
+  });
+
   it("lets concurrent workers share one cache file", async () => {
     rmSync(cacheDir, { recursive: true, force: true });
     const results = await Promise.all(
