@@ -1,21 +1,21 @@
 {
- "id": "t971",
- "title": "Table fix: last round (M1, M2, no-table cost)",
- "depends_on": [],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLast fix round for the second table task. The user approved one round; another must-fix in its review moves the task to v0.0.16. Read results/t968-a1.json, t967-a1.json, t964-a1.json, t962-a1.json and t937-a1.json. Data and repros: wip/perf-2-t968-data 228c43b, research/t968-probe/ (README, gen968.py, harness, cases, minimized repros). Start from 0b0b4b8 (on wip/perf-2-t967, on main 1950207; on a later main, say which). Push to wip/perf-2-t971, data and probes to wip/perf-2-t971-data.\n\n(a) M1: a collapsing table that the outer table's grid takes as a cell loses its own collapsed border on a later relayout. t968's likely cause (collapse::apply's grid loop clearing collapsed_border) is unverified: confirm it first. Add a regression test that fails before.\n(b) M2: a baseline cell's shift moves the static position of out-of-flow content. Chromium 159 still counts such a cell for the row's height, so dropping its baseline is wrong. Add a regression test that fails before.\n(c) Bring the +0.73% layout instructions on a page without tables (t968 item 5: LayoutEngine::update, callgrind, release bindings) to 0.3% or less against main 1950207, for example with a per-box flag set at build, without raising table::compute.\n(d) Before handing over: t967's and t968's generators on their existing seeds plus at least 2,000 sequences with new seeds weighted to nested tables moved between rows, row groups and cells, and out-of-flow content in aligned cells: zero head-only incremental-against-full differences (NATIVE_DOM_LAYOUT_VERIFY=1, release-like geometry too), and no layout worse than main against Chromium 159. Report seeds and counts. The full AGENTS.md gate plus the native-core commands and release:packages:pack must pass.\n\nA fix that needs a new mechanism: don't write it; report `blocked` with the evidence and a question (the coordinator decides). Done when (a)-(d) hold: report `blocked` with the plan \"land <sha> on main\".\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t972 reviews and t943 lands. No issues or PRs anywhere.",
- "status": "running",
- "note": "r22 pass 100: from t968; last fix round, t972 reviews, t943 lands",
- "model": null,
- "effort": "high",
- "session": null,
- "attempts": 1,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"Yes\", to the coordinator's question \"Should the table task get one last fix round, or be left out of v0.0.15?\" (the coordinator recommended the fix round).",
- "blocked_by": null,
- "archived": false,
- "files": [
-  "packages/native-core/src/layout/",
-  "packages/native-core/src/stylo/engine/animation.rs",
-  "docs/design/layout-precision.md"
- ]
+  "id": "t971",
+  "title": "Table fix: last round (M1, M2, no-table cost)",
+  "depends_on": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLast fix round for the second table task. The user approved one round; another must-fix in its review moves the task to v0.0.16. Read results/t968-a1.json, t967-a1.json, t964-a1.json, t962-a1.json and t937-a1.json. Data and repros: wip/perf-2-t968-data 228c43b, research/t968-probe/ (README, gen968.py, harness, cases, minimized repros). Start from 0b0b4b8 (on wip/perf-2-t967, on main 1950207; on a later main, say which). Push to wip/perf-2-t971, data and probes to wip/perf-2-t971-data.\n\n(a) M1: a collapsing table that the outer table's grid takes as a cell loses its own collapsed border on a later relayout. t968's likely cause (collapse::apply's grid loop clearing collapsed_border) is unverified: confirm it first. Add a regression test that fails before.\n(b) M2: a baseline cell's shift moves the static position of out-of-flow content. Chromium 159 still counts such a cell for the row's height, so dropping its baseline is wrong. Add a regression test that fails before.\n(c) Bring the +0.73% layout instructions on a page without tables (t968 item 5: LayoutEngine::update, callgrind, release bindings) to 0.3% or less against main 1950207, for example with a per-box flag set at build, without raising table::compute.\n(d) Before handing over: t967's and t968's generators on their existing seeds plus at least 2,000 sequences with new seeds weighted to nested tables moved between rows, row groups and cells, and out-of-flow content in aligned cells: zero head-only incremental-against-full differences (NATIVE_DOM_LAYOUT_VERIFY=1, release-like geometry too), and no layout worse than main against Chromium 159. Report seeds and counts. The full AGENTS.md gate plus the native-core commands and release:packages:pack must pass.\n\nA fix that needs a new mechanism: don't write it; report `blocked` with the evidence and a question (the coordinator decides). Done when (a)-(d) hold: report `blocked` with the plan \"land <sha> on main\".\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t972 reviews and t943 lands. No issues or PRs anywhere.",
+  "status": "running",
+  "note": "r22 pass 100: from t968; last fix round, t972 reviews, t943 lands",
+  "model": null,
+  "effort": "high",
+  "session": "session_018ogydZp9ZHP8qBFmSmwWTY",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"Yes\", to the coordinator's question \"Should the table task get one last fix round, or be left out of v0.0.15?\" (the coordinator recommended the fix round).",
+  "blocked_by": null,
+  "archived": false,
+  "files": [
+    "packages/native-core/src/layout/",
+    "packages/native-core/src/stylo/engine/animation.rs",
+    "docs/design/layout-precision.md"
+  ]
 }
