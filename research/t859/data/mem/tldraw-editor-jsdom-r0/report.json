@@ -1,0 +1,117 @@
+{
+  "checkouts": {
+    "tldraw-editor": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tldraw-editor": {
+      "excludedFiles": 0,
+      "nativeDom": 104,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-editor",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 55015.06291,
+      "peakPssMB": 785.7,
+      "peakProcessPssMB": 640.6,
+      "anonHugePagesAtPeakPssMB": 42,
+      "pssSamples": 110,
+      "tests": {
+        "passed": 1185,
+        "failed": 0,
+        "skipped": 104,
+        "todo": 0,
+        "total": 1289
+      },
+      "domVersion": "29.1.1",
+      "durationMs": 53960,
+      "transformMs": 10694.540989999932,
+      "setupMs": 12316.548998000004,
+      "importMs": 15290.692738000042,
+      "testsMs": 11379.289351999996,
+      "environmentMs": 90323.806491,
+      "outputTail": "\n RUN  v5.0.0 /tmp/native-dom-realworld/tldraw/packages/editor\n\n·······················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································----------------------------------------------------------------------------··········································································································································----------------------------\n\n Test Files  61 passed | 1 skipped (62)\n      Tests  1185 passed | 104 skipped (1289)\n   Start at  01:42:07\n   Duration  53.96s (environment 64%, import 11%, setup 9%, tests 8%, transform 8%, worker 1%)\n\n    Isolate  62 workers spawned · ~1.69s startup each (spawn + environment, per file)\n             at least ~33.19s faster with isolate: false — reuses workers across files instead of one per file\n\n\n[native-dom:vitest-phases] {\"files\":62,\"transformMs\":10694.540989999932,\"setupMs\":12316.548998000004,\"importMs\":15290.692738000042,\"testsMs\":11379.289351999996,\"environmentMs\":90323.806491}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - import \"../../internal/config/vitest/node-preset\" without a file extension (vitest.config.ts:3:24). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../internal/config/vitest/node-preset.ts:1:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tldraw-editor\u0000jsdom": {
+      "wallMs": {
+        "count": 1,
+        "median": 55015.06291,
+        "p95": 55015.06291,
+        "min": 55015.06291,
+        "max": 55015.06291
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 785.7,
+        "p95": 785.7,
+        "min": 785.7,
+        "max": 785.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 640.6,
+        "p95": 640.6,
+        "min": 640.6,
+        "max": 640.6
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 53960,
+        "p95": 53960,
+        "min": 53960,
+        "max": 53960
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 90323.806491,
+        "p95": 90323.806491,
+        "min": 90323.806491,
+        "max": 90323.806491
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 10694.540989999932,
+        "p95": 10694.540989999932,
+        "min": 10694.540989999932,
+        "max": 10694.540989999932
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 12316.548998000004,
+        "p95": 12316.548998000004,
+        "min": 12316.548998000004,
+        "max": 12316.548998000004
+      },
+      "importMs": {
+        "count": 1,
+        "median": 15290.692738000042,
+        "p95": 15290.692738000042,
+        "min": 15290.692738000042,
+        "max": 15290.692738000042
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 11379.289351999996,
+        "p95": 11379.289351999996,
+        "min": 11379.289351999996,
+        "max": 11379.289351999996
+      }
+    }
+  }
+}

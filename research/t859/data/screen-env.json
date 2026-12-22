@@ -1,0 +1,313 @@
+{
+  "sides": [
+    {
+      "label": "head",
+      "root": "/home/user/native-dom",
+      "commit": "be9a13d"
+    }
+  ],
+  "runs": 3,
+  "node": "v22.24.0",
+  "seconds": 1.8880463700000003,
+  "rows": [
+    {
+      "probe": "dist",
+      "counter": "browser:commands.js",
+      "kind": "count",
+      "medians": {
+        "head": 93414
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:setup.js",
+      "kind": "count",
+      "medians": {
+        "head": 97683
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:context.js",
+      "kind": "count",
+      "medians": {
+        "head": 96164
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:locators.js",
+      "kind": "count",
+      "medians": {
+        "head": 145
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:entries-closure",
+      "kind": "count",
+      "medians": {
+        "head": 98198
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:entries-closure-maps",
+      "kind": "count",
+      "medians": {
+        "head": 0
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "runtime:index-closure",
+      "kind": "count",
+      "medians": {
+        "head": 15300
+      },
+      "spread": 0
+    },
+    {
+      "probe": "dist",
+      "counter": "runtime:dist-js",
+      "kind": "count",
+      "medians": {
+        "head": 1956536
+      },
+      "spread": 0
+    },
+    {
+      "probe": "env-setup",
+      "counter": "firstCpuMs",
+      "kind": "time",
+      "medians": {
+        "head": 16.691
+      },
+      "spread": 1.1674555149481758
+    },
+    {
+      "probe": "env-setup",
+      "counter": "firstJsBytes",
+      "kind": "count",
+      "medians": {
+        "head": 1324536
+      },
+      "spread": 0.08897908399620698
+    },
+    {
+      "probe": "env-setup",
+      "counter": "cpuMsPerFile",
+      "kind": "time",
+      "medians": {
+        "head": 4.1593
+      },
+      "spread": 0.2648041737792419
+    },
+    {
+      "probe": "env-setup",
+      "counter": "jsBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "head": 610500.8
+      },
+      "spread": 0.0012592940091152157
+    },
+    {
+      "probe": "env-setup",
+      "counter": "retainedBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "head": 34597.6
+      },
+      "spread": 0.026938284736513517
+    },
+    {
+      "probe": "env-setup",
+      "counter": "gcMsPerFile",
+      "kind": "time",
+      "medians": {
+        "head": 0.180256
+      },
+      "spread": 1.2835633765311556
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "jsAllocatedBytes",
+      "kind": "count",
+      "medians": {
+        "head": 6842840
+      },
+      "spread": 0.0026304867569605602
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "retainedBytes",
+      "kind": "count",
+      "medians": {
+        "head": 4645024
+      },
+      "spread": 0.00001550045812465124
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "externalBytes",
+      "kind": "count",
+      "medians": {
+        "head": 2173415
+      },
+      "spread": 0
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "nativeContexts",
+      "kind": "count",
+      "medians": {
+        "head": 1
+      },
+      "spread": 0
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "detachedContexts",
+      "kind": "count",
+      "medians": {
+        "head": 0
+      },
+      "spread": 0
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "scavenges",
+      "kind": "count",
+      "medians": {
+        "head": 3
+      },
+      "spread": 0
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "majorGcs",
+      "kind": "time",
+      "medians": {
+        "head": 0
+      },
+      "spread": 0
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "gcMs",
+      "kind": "time",
+      "medians": {
+        "head": 5.052587
+      },
+      "spread": 0.3841794312497737
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "cpuMs",
+      "kind": "time",
+      "medians": {
+        "head": 50.523
+      },
+      "spread": 0.27415236624903505
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "wallMs",
+      "kind": "time",
+      "medians": {
+        "head": 50.90536800000001
+      },
+      "spread": 0.26542607451536343
+    }
+  ],
+  "threshold": 2,
+  "blocking": [],
+  "samples": {
+    "head": {
+      "dist": [
+        {
+          "browser:commands.js": 93414,
+          "browser:setup.js": 97683,
+          "browser:context.js": 96164,
+          "browser:locators.js": 145,
+          "browser:entries-closure": 98198,
+          "browser:entries-closure-maps": 0,
+          "runtime:index-closure": 15300,
+          "runtime:dist-js": 1956536
+        }
+      ],
+      "env-setup": [
+        {
+          "firstCpuMs": 28.661,
+          "firstJsBytes": 1442392,
+          "cpuMsPerFile": 3.3503999999999996,
+          "jsBytesPerFile": 609877.6,
+          "retainedBytesPerFile": 33665.6,
+          "gcMsPerFile": 0.408348
+        },
+        {
+          "firstCpuMs": 9.175,
+          "firstJsBytes": 1324536,
+          "cpuMsPerFile": 4.1593,
+          "jsBytesPerFile": 610500.8,
+          "retainedBytesPerFile": 34597.6,
+          "gcMsPerFile": 0.180256
+        },
+        {
+          "firstCpuMs": 16.691,
+          "firstJsBytes": 1324536,
+          "cpuMsPerFile": 4.4518,
+          "jsBytesPerFile": 610646.4,
+          "retainedBytesPerFile": 34597.6,
+          "gcMsPerFile": 0.176978
+        }
+      ],
+      "import-runtime": [
+        {
+          "jsAllocatedBytes": 6842824,
+          "retainedBytes": 4645024,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 3.85337,
+          "cpuMs": 52.472,
+          "wallMs": 51.590333
+        },
+        {
+          "jsAllocatedBytes": 6860824,
+          "retainedBytes": 4645024,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 5.7944700000000005,
+          "cpuMs": 38.621,
+          "wallMs": 38.078721
+        },
+        {
+          "jsAllocatedBytes": 6842840,
+          "retainedBytes": 4645096,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 5.052587,
+          "cpuMs": 50.523,
+          "wallMs": 50.90536800000001
+        }
+      ]
+    }
+  },
+  "skipped": []
+}

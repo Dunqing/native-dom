@@ -1,0 +1,6 @@
+
+antd [happy-dom]
+  excluded in every environment: components/timeline/__tests__/semantic.test.tsx (never finishes on happy-dom 20.9: its worker spins at 100% CPU)
+  79 known failure entries skipped in every environment
+[happy-dom] run 1: exit=0 passed=1934/2008 wall=219.43s peakPss=2315MB peakProcPss=2249MB anonHugeAtPeak=46MB duration=218.48s env=79.39s transform=29.84s setup=204.07s import=18.81s tests=262.58s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/antd-happy-dom-r0/report.json

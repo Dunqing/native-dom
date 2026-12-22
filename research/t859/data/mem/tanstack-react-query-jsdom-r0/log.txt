@@ -1,0 +1,5 @@
+
+tanstack-react-query [jsdom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/tanstack-react-query
+[jsdom] run 1: exit=0 passed=447/447 wall=22.42s peakPss=695MB peakProcPss=163MB anonHugeAtPeak=44MB duration=21.37s env=21.53s transform=938ms setup=22.51s import=1.41s tests=12.12s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tanstack-react-query-jsdom-r0/report.json

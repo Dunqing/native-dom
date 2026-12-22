@@ -1,0 +1,5 @@
+
+tanstack-react-query [happy-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/tanstack-react-query
+[happy-dom] run 1: exit=0 passed=447/447 wall=16.97s peakPss=617MB peakProcPss=129MB anonHugeAtPeak=52MB duration=15.95s env=10.83s transform=1.63s setup=23.63s import=1.57s tests=5.16s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tanstack-react-query-happy-dom-r0/report.json

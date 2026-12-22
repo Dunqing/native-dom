@@ -1,0 +1,5 @@
+
+antd [jsdom]
+  31 known failure entries skipped in every environment
+[jsdom] run 1: exit=0 passed=1980/2011 wall=214.40s peakPss=1256MB peakProcPss=1206MB anonHugeAtPeak=28MB duration=213.44s env=146.06s transform=26.34s setup=219.39s import=15.41s tests=183.28s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/antd-jsdom-r1/report.json

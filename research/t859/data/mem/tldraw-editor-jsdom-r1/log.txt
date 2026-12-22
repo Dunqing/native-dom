@@ -1,0 +1,5 @@
+
+tldraw-editor [jsdom]
+  104 known failure entries skipped in every environment
+[jsdom] run 1: exit=0 passed=1185/1289 wall=36.18s peakPss=731MB peakProcPss=584MB anonHugeAtPeak=44MB duration=35.12s env=61.31s transform=4.43s setup=6.74s import=10.55s tests=7.77s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tldraw-editor-jsdom-r1/report.json

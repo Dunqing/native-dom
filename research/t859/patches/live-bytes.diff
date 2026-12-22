@@ -1,0 +1,34 @@
+diff --git a/packages/native-core/Cargo.toml b/packages/native-core/Cargo.toml
+index a573b93..c79d792 100644
+--- a/packages/native-core/Cargo.toml
++++ b/packages/native-core/Cargo.toml
+@@ -78,6 +78,7 @@ mimalloc-safe = { version = "0.2.1", features = [
+ [features]
+ # Counts Rust allocator calls for the zero-allocation binding check.
+ alloc-counter = []
++live-bytes = []
+ # In-process SIGPROF sampling profiler for performance research
+ # (src/native_profiler.rs). Never part of a published binding.
+ native-profiler = ["dep:pprof"]
+diff --git a/packages/native-core/src/lib.rs b/packages/native-core/src/lib.rs
+index 5eec6c2..e1dcc09 100644
+--- a/packages/native-core/src/lib.rs
++++ b/packages/native-core/src/lib.rs
+@@ -1,7 +1,7 @@
+ // Must match the target dependencies on `mimalloc-safe` in Cargo.toml. Tests and the
+ // `alloc-counter` build install their own counting allocators instead.
+ #[cfg(all(
+-    not(any(test, feature = "alloc-counter")),
++    not(any(test, feature = "alloc-counter", feature = "live-bytes")),
+     any(
+         target_os = "macos",
+         all(target_os = "linux", not(target_arch = "arm"))
+@@ -35,6 +35,8 @@ pub(crate) fn release_freed_memory() {
+ 
+ #[cfg(all(feature = "alloc-counter", not(test)))]
+ mod alloc_counter;
++#[cfg(all(feature = "live-bytes", not(test)))]
++mod live_bytes;
+ mod document;
+ mod layout;
+ mod napi;

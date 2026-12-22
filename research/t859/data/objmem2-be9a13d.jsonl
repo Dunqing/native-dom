@@ -1,0 +1,11 @@
+{"scenario":"div","n":100000,"heapB":173,"rssB":402,"extB":469,"physB":215,"rustB":153,"rssMinusPhysB":187}
+{"scenario":"div-id","n":100000,"heapB":489,"rssB":1298,"extB":469,"physB":829,"rustB":265,"rssMinusPhysB":469}
+{"scenario":"div-title","n":100000,"heapB":174,"rssB":632,"extB":469,"physB":355,"rustB":201,"rssMinusPhysB":277}
+{"scenario":"div-classlist-empty","n":100000,"heapB":471,"rssB":925,"extB":469,"physB":703,"rustB":153,"rssMinusPhysB":222}
+{"scenario":"div-classlist-add","n":100000,"heapB":656,"rssB":1207,"extB":469,"physB":909,"rustB":211,"rssMinusPhysB":298}
+{"scenario":"div-classlist","n":100000,"heapB":656,"rssB":1221,"extB":469,"physB":918,"rustB":222,"rssMinusPhysB":303}
+{"scenario":"div-style-read","n":100000,"heapB":519,"rssB":942,"extB":469,"physB":727,"rustB":153,"rssMinusPhysB":215}
+{"scenario":"div-style-setprop","n":100000,"heapB":712,"rssB":1892,"extB":469,"physB":957,"rustB":683,"rssMinusPhysB":935}
+{"scenario":"div-style","n":100000,"heapB":712,"rssB":1923,"extB":469,"physB":965,"rustB":683,"rssMinusPhysB":958}
+{"scenario":"div-style2","n":100000,"heapB":720,"rssB":1920,"extB":469,"physB":977,"rustB":683,"rssMinusPhysB":943}
+{"scenario":"div-styled-flush","n":100000,"heapB":173,"rssB":800,"extB":469,"physB":263,"rustB":475,"rssMinusPhysB":537}

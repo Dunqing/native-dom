@@ -1,0 +1,5 @@
+
+tldraw-editor [happy-dom]
+  107 known failure entries skipped in every environment
+[happy-dom] run 1: exit=0 passed=1185/1289 wall=21.73s peakPss=587MB peakProcPss=440MB anonHugeAtPeak=44MB duration=20.77s env=22.18s transform=4.69s setup=5.98s import=11.19s tests=5.21s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tldraw-editor-happy-dom-r1/report.json

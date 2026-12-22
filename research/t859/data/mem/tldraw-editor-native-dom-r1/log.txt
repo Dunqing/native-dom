@@ -1,0 +1,6 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.7 MB, release, stylo+layout, layout off, be9a13d007 dirty)
+
+tldraw-editor [native-dom]
+  104 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=1185/1289 wall=16.64s peakPss=592MB peakProcPss=445MB anonHugeAtPeak=54MB duration=15.62s env=4.57s transform=5.36s setup=7.05s import=11.83s tests=5.79s ndSetups=62 ndSetup=869ms ndPopulate=329ms rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tldraw-editor-native-dom-r1/report.json

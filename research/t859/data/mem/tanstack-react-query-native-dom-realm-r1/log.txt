@@ -1,0 +1,6 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.7 MB, release, stylo+layout, layout off, be9a13d007 dirty)
+
+tanstack-react-query [native-dom]
+  copied vitest.native-dom.config.ts from benchmarks/realworld-configs/tanstack-react-query
+[native-dom] run 1: exit=0 passed=447/447 wall=5.69s peakPss=1030MB peakProcPss=351MB anonHugeAtPeak=58MB duration=4.71s env=1.01s transform=142ms setup=6.99s import=775ms tests=3.03s ndSetups=24 ndSetup=193ms ndPopulate=55ms rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/mem/tanstack-react-query-native-dom-realm-r1/report.json

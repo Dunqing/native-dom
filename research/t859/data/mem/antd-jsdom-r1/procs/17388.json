@@ -1,0 +1,1 @@
+{"pid":17388,"ppid":17374,"argv":["/opt/node22/bin/pnpm","exec"],"worker":false,"samples":852,"peak":{"pss":62496768,"pssAnon":53932032,"pssFile":8564736,"rss":98693120,"v8Physical":44707840,"v8Used":34599128,"v8Total":52424704,"v8Malloced":950440,"v8External":2888480,"arrayBuffers":290593,"contexts":1,"detached":0,"rustLive":null,"rustPeak":null,"miCommit":null,"at":1847}}

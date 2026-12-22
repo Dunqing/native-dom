@@ -1,0 +1,119 @@
+{
+  "checkouts": {
+    "tldraw-editor": {
+      "dir": "tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tldraw-editor": {
+      "excludedFiles": 0,
+      "nativeDom": 104,
+      "byDom": {
+        "happy-dom": 3
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tldraw-editor",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 21730.300461,
+      "peakPssMB": 586.8,
+      "peakProcessPssMB": 439.8,
+      "anonHugePagesAtPeakPssMB": 44,
+      "pssSamples": 44,
+      "tests": {
+        "passed": 1185,
+        "failed": 0,
+        "skipped": 104,
+        "todo": 0,
+        "total": 1289
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 20770,
+      "transformMs": 4692.993956000039,
+      "setupMs": 5981.250555999984,
+      "importMs": 11189.955087999972,
+      "testsMs": 5213.194173000005,
+      "environmentMs": 22178.203354999998,
+      "outputTail": "\n RUN  v5.0.0 /tmp/native-dom-realworld/tldraw/packages/editor\n\n····························································································································································································································································································································································································································································································································································································································································································································································································································································································----------------------------------------------------------------------------·····································································································································································································································································································································----------------------------\n\n Test Files  61 passed | 1 skipped (62)\n      Tests  1185 passed | 104 skipped (1289)\n   Start at  02:00:57\n   Duration  20.77s (environment 45%, import 22%, setup 12%, tests 10%, transform 9%, worker 1%)\n\n    Isolate  62 workers spawned · ~514ms startup each (spawn + environment, per file)\n             at least ~10.10s faster with isolate: false — reuses workers across files instead of one per file\n\n\n[native-dom:vitest-phases] {\"files\":62,\"transformMs\":4692.993956000039,\"setupMs\":5981.250555999984,\"importMs\":11189.955087999972,\"testsMs\":5213.194173000005,\"environmentMs\":22178.203354999998}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - import \"../../internal/config/vitest/node-preset\" without a file extension (vitest.config.ts:3:24). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../internal/config/vitest/node-preset.ts:1:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\nstderr | src/lib/exports/FontEmbedder.test.ts > FontEmbedder > embeds every family in a font-family list, even when an earlier one was already seen\nTypeError: response.blob is not a function\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:30:56\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:14:18\nTypeError: response.blob is not a function\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:30:56\n    at /tmp/native-dom-realworld/tldraw/packages/editor/src/lib/exports/fetchCache.ts:14:18\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tldraw-editor\u0000happy-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 21730.300461,
+        "p95": 21730.300461,
+        "min": 21730.300461,
+        "max": 21730.300461
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 586.8,
+        "p95": 586.8,
+        "min": 586.8,
+        "max": 586.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 439.8,
+        "p95": 439.8,
+        "min": 439.8,
+        "max": 439.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 20770,
+        "p95": 20770,
+        "min": 20770,
+        "max": 20770
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 22178.203354999998,
+        "p95": 22178.203354999998,
+        "min": 22178.203354999998,
+        "max": 22178.203354999998
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 4692.993956000039,
+        "p95": 4692.993956000039,
+        "min": 4692.993956000039,
+        "max": 4692.993956000039
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 5981.250555999984,
+        "p95": 5981.250555999984,
+        "min": 5981.250555999984,
+        "max": 5981.250555999984
+      },
+      "importMs": {
+        "count": 1,
+        "median": 11189.955087999972,
+        "p95": 11189.955087999972,
+        "min": 11189.955087999972,
+        "max": 11189.955087999972
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 5213.194173000005,
+        "p95": 5213.194173000005,
+        "min": 5213.194173000005,
+        "max": 5213.194173000005
+      }
+    }
+  }
+}

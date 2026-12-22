@@ -1,0 +1,119 @@
+{
+  "checkouts": {
+    "antd": {
+      "dir": "antd",
+      "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "antd": {
+      "excludedFiles": 1,
+      "nativeDom": 31,
+      "byDom": {
+        "happy-dom": 48
+      },
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "antd",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 219432.62143,
+      "peakPssMB": 2314.7,
+      "peakProcessPssMB": 2248.9,
+      "anonHugePagesAtPeakPssMB": 46,
+      "pssSamples": 438,
+      "tests": {
+        "passed": 1934,
+        "failed": 0,
+        "skipped": 74,
+        "todo": 0,
+        "total": 2008
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 218480,
+      "transformMs": 29835.79533099534,
+      "setupMs": 204065.8198140046,
+      "importMs": 18807.864659000155,
+      "testsMs": 262577.5665620002,
+      "environmentMs": 79388.62861499998,
+      "outputTail": "\nstderr | components/__tests__/setup.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/useSyncState.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/theme/__tests__/presetPalettes.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/tabs/__tests__/animated.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/useMergeSemantic.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/ContextIsolator.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/useMergeSemanticNew.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/config-provider/__tests__/useSize.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/util.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/copy.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/copy.test.ts > Test copy > copy failed, When the cutting object is not a string\nWarning: [antd: The clipboard content must be of string type] \n\nstderr | components/_util/__tests__/semanticType.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/getScroll.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/__tests__/blog.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/reactNode.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/isPrimitive.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/capitalize.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/easings.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/theme/__tests__/util.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/convertToTooltipProps.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/table/__tests__/Table.filterData.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/motion.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/normalizeIcon.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/config-provider/__tests__/static.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/statusUtils.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/tree/__tests__/checkable-align-debug.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "antd\u0000happy-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 219432.62143,
+        "p95": 219432.62143,
+        "min": 219432.62143,
+        "max": 219432.62143
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2314.7,
+        "p95": 2314.7,
+        "min": 2314.7,
+        "max": 2314.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 2248.9,
+        "p95": 2248.9,
+        "min": 2248.9,
+        "max": 2248.9
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 218480,
+        "p95": 218480,
+        "min": 218480,
+        "max": 218480
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 79388.62861499998,
+        "p95": 79388.62861499998,
+        "min": 79388.62861499998,
+        "max": 79388.62861499998
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 29835.79533099534,
+        "p95": 29835.79533099534,
+        "min": 29835.79533099534,
+        "max": 29835.79533099534
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 204065.8198140046,
+        "p95": 204065.8198140046,
+        "min": 204065.8198140046,
+        "max": 204065.8198140046
+      },
+      "importMs": {
+        "count": 1,
+        "median": 18807.864659000155,
+        "p95": 18807.864659000155,
+        "min": 18807.864659000155,
+        "max": 18807.864659000155
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 262577.5665620002,
+        "p95": 262577.5665620002,
+        "min": 262577.5665620002,
+        "max": 262577.5665620002
+      }
+    }
+  }
+}
