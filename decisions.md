@@ -1319,3 +1319,7 @@ As t921 reported (not rerun by the pass). tiptap and directus ran happy-dom 20.9
 trilium-ckeditor5 is drafted: native-dom 24547c2 passes 3288/3337, Chromium 3337/3337. It waits for the t890 layout landing.
 
 Under the user's "start the ckeditor follow-ups now that v0.0.14 is out": width max-content/stretch ignored on display:table and collapsed borders off by half a border are merged into t917; the flow-root box not moved below a float is t935; t918 reviews both.
+
+## 2026-12-22 ~09:45 UTC (r22 pass 60): t934 candidate
+
+Candidate from t929/t934, recorded and not queued: a content-height column flex item that is a shrink-to-fit row with a ratio-only svg is 150 wide where Chromium gives 100 (main 835859b: 400). A fix would track whether the enclosing column's height is definite and drop the known height from the row's width measure when the item's flex basis is content-based (results/t934-a1.json).
