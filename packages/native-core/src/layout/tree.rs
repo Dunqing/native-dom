@@ -727,6 +727,11 @@ fn min_width_plan(b: &super::LBox, floats: bool) -> Option<MinWidthPlan> {
     if b.out_of_flow || b.kind == Kind::Span || b.style.clone_float().is_floating() {
         return None;
     }
+    // `min-width` doesn't apply to an inline box (CSS 2 §10.4), which is a block child
+    // here when it holds blocks.
+    if b.style.clone_display() == style::values::specified::box_::Display::Inline {
+        return None;
+    }
     let position = b.layout_style().get_position();
     // Outside a context with floats only an intrinsic `min-width` keyword needs anything,
     // so other boxes return here, before any style is converted.
@@ -820,6 +825,15 @@ pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option
         natural,
         styled_min,
     } = min_width_plan(pass.lbox(child), pass.in_float_context(child))?;
+    // Taffy overstates a min-content width through a compressible replaced box with a
+    // percentage size, so the box is left to Taffy, as before.
+    let min_content =
+        |space: Option<taffy::AvailableSpace>| space == Some(taffy::AvailableSpace::MinContent);
+    if (is_table || min_content(min_keyword) || min_content(width_keyword.map(|(space, _)| space)))
+        && has_compressible_replaced(pass, child)
+    {
+        return None;
+    }
     let style = pass.style(child);
     let pb = (style.padding().resolve_or_zero(None, resolve_calc)
         + style.border().resolve_or_zero(None, resolve_calc))
@@ -863,6 +877,30 @@ pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option
         min = Some(min.map_or(width, |m| m.max(width)));
     }
     min.map(|m| if content_box { (m - pb).max(0.0) } else { m })
+}
+
+/// Whether a box in `node`'s subtree is a replaced box with a percentage `width` or
+/// `max-width`. Its min-content contribution is its size with the percentage resolved
+/// against zero (CSS Sizing 3 §5.2.2, compressible replaced elements; Chromium 159), but
+/// Taffy only caps it where it measures the box, not where the box has a length `width`
+/// (an `<img width>`), so a min-content width measured through it is its natural width.
+fn has_compressible_replaced(pass: &LayoutPass<'_>, node: NodeId) -> bool {
+    use style::values::generics::length::{GenericMaxSize as M, GenericSize as S};
+    let percent = |lp: &style::values::computed::LengthPercentage| lp.to_length().is_none();
+    let mut stack = vec![u32::try_from(usize::from(node)).unwrap_or(NONE)];
+    while let Some(i) = stack.pop() {
+        let b = pass.lbox(NodeId::from(i as usize));
+        if b.replaced().is_some() {
+            let position = b.layout_style().get_position();
+            if matches!(&position.width, S::LengthPercentage(lp) if percent(&lp.0))
+                || matches!(&position.max_width, M::LengthPercentage(lp) if percent(&lp.0))
+            {
+                return true;
+            }
+        }
+        stack.extend_from_slice(&b.children);
+    }
+    false
 }
 
 /// A block-level box's style as its parent's block layout reads it: a `min-width` from
