@@ -1,0 +1,2 @@
+native-dom binding: /home/user/inst-base-cnt/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, layout off, 86fa26ac49)
+[native-dom] run 1: exit=0 passed=1980/2011 wall=124.73s peakPss=1474MB peakProcPss=1399MB anonHugeAtPeak=56MB duration=124.02s env=11.90s transform=33.78s setup=178.52s import=11.83s tests=100.87s ndSetups=202 ndSetup=2.03s ndPopulate=580ms rtProfiles=- rtWrappers=-

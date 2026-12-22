@@ -1,0 +1,6 @@
+processes 1, JS read calls 6426, read time 2659 ms
+flushes 9787 (read 9382, other 405); read flushes with deferred restyles 2255; reads hitting pending 1375
+full world: 108556 restyles, 1978 ms; in read flushes 106214, 1854 ms
+lazy: read chain now 5566 409 ms; pending needed by later read 1828 140 ms; pending styled by full-need flush 1162 23 ms; non-read flush restyles 2342 124 ms
+saved: merged 4343 159 ms; removed 91558 1088 ms; still pending 1757 34 ms
+lazy total 696 ms vs full 1978 ms: saving 1282 ms (64.8%)

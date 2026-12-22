@@ -1,0 +1,21 @@
+> tsx src/realworld-paired.ts --suite=antd,mantine --base=/home/user/inst-base --head=/home/user/inst-final --rounds=3 --json=/home/user/t913/data/paired.json
+antd project round 1 aa: 126.68 s
+antd project round 1 base: 128.38 s
+antd project round 1 head: 127.72 s
+antd project round 2 base: 128.26 s
+antd project round 2 head: 126.77 s
+antd project round 2 aa: 134.35 s
+antd project round 3 head: 120.81 s
+antd project round 3 aa: 125.94 s
+antd project round 3 base: 114.22 s
+antd (project): head/base -0.5% [-1.2%, +5.8%], A/A +4.2% [-0.8%, +6.0%]: within noise
+mantine project round 1 aa: 116.90 s
+mantine project round 1 base: 120.62 s
+mantine project round 1 head: 117.13 s
+mantine project round 2 base: 111.56 s
+mantine project round 2 head: 108.59 s
+mantine project round 2 aa: 111.60 s
+mantine project round 3 head: 113.61 s
+mantine project round 3 aa: 113.24 s
+mantine project round 3 base: 113.94 s
+mantine (project): head/base -2.7% [-2.9%, -0.3%], A/A -0.2% [-0.3%, +2.8%]: within noise
