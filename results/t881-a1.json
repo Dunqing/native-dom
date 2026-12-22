@@ -29,5 +29,6 @@
     "Exclude probe and debug specs from a full Trilium run; they ran as part of the suite until moved out.",
     "wpt.yml's folders input takes manifest entries only: 'shadow-dom' fails the Plan job, the manifest entry is 'shadow-dom/declarative'."
   ],
-  "wip_branch": "wip/perf-2-t881 (2b5f30a, research; keep or delete once read). wip/perf-2-t881-fix (50c54dd, the fix branch used for WPT; can be deleted after landing)."
+  "wip_branch": "wip/perf-2-t881 (2b5f30a, research; keep or delete once read). wip/perf-2-t881-fix (50c54dd, the fix branch used for WPT; can be deleted after landing).",
+  "landing_rule_note": "The coordinator's 04:09Z message (land through wip/perf-2-t881 and report blocked) reached this session at 04:56Z, after the push to main. 9c99de3 and f1567aa are on main, gated. Revert or keep is the coordinator's call. The worker did not revert. The t882 files (layout/replaced.rs, document.rs image sizes, napi/state.rs, html/image-*.ts, embedded.ts) were not touched."
 }
