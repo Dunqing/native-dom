@@ -9,13 +9,13 @@
  ],
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix t961's findings in the second table task before v0.0.15. Read results/t961-a1.json, t937-a1.json and t936-a1.json. Probes: wip/perf-2-t961-data 997a069 (research/t961-probe/) and wip/perf-2-t937-data (research/t937-probe/). Start from wip/perf-2-t961 (d344034), rebased on main 1950207 (or later main, say which). Push to wip/perf-2-t962.\n\n(a) Must-fix: reuse::carry_over puts an old cell_shift back on clean boxes after collapse::apply's scan, so a cell keeps a stale vertical-align shift once its row leaves the table. Fix the cause (when shifts are kept and how table_state is computed), not only the repro. Test every way a cell or row can leave or enter a table (DOM moves of cells, rows and row groups; table, row group, row and cell display changes; border-collapse toggles; display:none ancestors), with clean and with dirty cells, incremental against fresh layout, NATIVE_DOM_LAYOUT_VERIFY=1 on. Add a regression test that fails before.\n(b) A baseline cell whose first line overflows a fixed-height box moves the box down 2-20px, worse than main. Match Chromium 159, or at least never be worse than main.\n(c) Keep the table instruction count at or below 091d3c8's (callgrind, release bindings, t937's plain 1,000-row table relayout: table::compute and LayoutEngine::update; compare builds on the same base). Run Mantine with --layout (t937 and t961 didn't finish it) on your head against main, with monitor-native-dom's harness, and report pass counts and new failures with their commits.\n\nDone when (a)-(c) hold and the AGENTS.md gate plus the native-core commands and release:packages:pack pass. t963 is changing float/block layout in parallel: keep your changes to the table and reuse code where you can. Report `blocked` with the plan \"land <sha> on main\".\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t964 reviews and t943 lands. No issues or PRs anywhere.",
  "effort": "high",
- "status": "running",
+ "status": "blocked",
  "model": null,
  "session": "session_018ogydbyFYuzg5aYApuJGNj",
  "attempts": 1,
- "wip_branch": null,
+ "wip_branch": "wip/perf-2-t962",
  "approval": "User (2026-12-22, r22): \"Wait for both fixes\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 87: from t961; before v0.0.15"
+ "note": "r22 pass 87: from t961; before v0.0.15; r22 pass 89: blocked only on landing (48ba911 on main 1950207); review t964, t943 lands"
 }
