@@ -834,8 +834,9 @@ function placeCaret(target: Element, pressCount: number, keep: boolean, point?: 
   ) {
     return;
   }
-  // Chromium fires selectstart at the pressed element before the press moves the selection,
-  // and a canceled one leaves the selection where it was. Editors such as CKEditor read the
+  // Chromium fires selectstart before the press moves the selection, and a canceled one
+  // leaves the selection where it was. It goes to the pressed element here; Chromium's goes
+  // to the Text node under the point when there is one (editing.md, "Not matched"). Editors such as CKEditor read the
   // new selection on mouseup only after one.
   if (!dispatchInput(target, new w.Event("selectstart", { bubbles: true, cancelable: true }))) {
     return;

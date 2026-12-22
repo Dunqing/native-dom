@@ -83,9 +83,10 @@ it("groups details by exact name in one tree", async () => {
   expect([byId("a").open, x!.open]).toEqual([true, true]);
   y!.open = true;
   expect([x!.open, y!.open]).toEqual([false, true]);
-  // So is a disconnected tree, and nesting doesn't matter.
+  // So is a disconnected tree, and nesting doesn't matter below its root.
   const outer = details("outer", "h", true);
   const inner = details("inner", "h", false);
+  document.createElement("div").append(outer);
   outer.append(inner);
   inner.open = true;
   expect([outer.open, inner.open]).toEqual([false, true]);
@@ -151,6 +152,34 @@ it("closes an inserted open details whose group is open, the first of several st
     await settle();
     expect(log).toEqual(["k open>closed", "k2 open>closed", "y open>closed", "r open>closed"]);
   }
+});
+
+it("closes an inserted details for an open member deeper in the same node", async () => {
+  const { document, log, settle, details } = setup();
+  // Nested open members: a details that is a disconnected tree's root isn't in its
+  // descendants' groups, as in Chromium, so neither closes here.
+  const o = details("o", "g", true);
+  const i = details("i", "g", true);
+  o.append(i);
+  expect([o.open, i.open]).toEqual([true, true]);
+  const copy = o.cloneNode(true);
+  expect([copy.open, copy.firstChild.open]).toEqual([true, true]);
+  // A descendant's group leaves the root out, the root's group doesn't.
+  const later = details("l", "g", false);
+  o.append(later);
+  later.open = true;
+  expect([o.open, i.open, later.open]).toEqual([true, false, true]);
+  later.remove();
+  i.open = true;
+  // The insertion steps of o see i, inserted with it, so o closes and i stays open, also
+  // when o comes before another node with an open member.
+  const p = details("p", "g", true);
+  await settle();
+  log.length = 0;
+  document.body.append(o, p);
+  expect([o.open, i.open, p.open]).toEqual([false, true, false]);
+  await settle();
+  expect(log).toEqual(["o open>closed", "p open>closed"]);
 });
 
 it("closes an open details adopted into an open group", () => {
