@@ -80,7 +80,9 @@ impl FontMetrics {
     pub(crate) fn advance(&self, c: char) -> f32 {
         let units = match self.face {
             Face::Mono => {
-                if is_wide(c) {
+                if is_zero_width(c) {
+                    0
+                } else if is_wide(c) {
                     2048
                 } else {
                     1229
@@ -120,11 +122,15 @@ impl FontMetrics {
         units as f32 * self.size / 2048.0
     }
 
-    /// The advance of `text`, with letter spacing after every character, unrounded.
+    /// The advance of `text`, with letter spacing after every character but the zero-width
+    /// ones (Chromium spaces neither U+2060 nor U+200B), unrounded.
     pub(crate) fn advance_of(&self, text: &str) -> f32 {
         let mut width = 0.0;
         for c in text.chars() {
-            width += self.advance(c) + self.letter_spacing;
+            width += self.advance(c);
+            if !is_zero_width(c) {
+                width += self.letter_spacing;
+            }
             if c == ' ' {
                 width += self.word_spacing;
             }
