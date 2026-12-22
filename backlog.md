@@ -722,3 +722,7 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t936, 2026-12-22 (candidate, recorded, not queued)
 
 - A table height taller than its rows doesn't stretch the rows: a 100px table keeps its one row at 20px; Chromium stretches it. Pre-existing.
+
+## From t957, 2026-12-22 (candidate, recorded, not queued)
+
+- A ratio-only svg with horizontal % padding differs from Chromium 159 on fresh layout (brief repro with the svg `padding:0 5%`, row `padding:0 10%`, wrapper 400px): native-dom 239.09x119.55, Chromium 245.77x106.88. The ratio is applied to the border box and the padding resolves differently. Predates t957; v0.0.14 not checked.

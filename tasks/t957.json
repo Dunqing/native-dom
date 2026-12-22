@@ -1,21 +1,21 @@
 {
-  "id": "t957",
-  "title": "Fix the stale viewBox svg size in a flex row after a width change (t948)",
-  "depends_on": [],
-  "files": [
-    "packages/native-core/src/layout/",
-    "docs/design/layout-precision.md",
-    "docs/design/incremental-layout.md"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix a bug t948 found (results/t948-a1.json). Base your work on 8735696 (wip/perf-2-t948: t938's speed fix on main 305a1f1, not landed yet; t949 lands it), rebased on main if main already holds it or has moved.\n\nBug: a viewBox-only svg in a flex row keeps its old size after its container's width changes, because its leaf cache doesn't key on the row's inner width (flex_basis_fill_width). Repro: <div id=wrap style=\"width:400px\"><div style=\"display:flex\"><div style=\"width:100px;min-width:0\"></div><svg viewBox=\"0 0 40 20\"></svg></div></div>, then set #wrap's width to 260px. Release without verify: the svg reads 208x104, a fresh layout gives 187.77x93.875. Debug builds (and NATIVE_DOM_LAYOUT_VERIFY=1) panic with \"incremental layout differs from a full one\".\n\nv0.0.14 does not have it (pass 75 ran the repro on the npm 0.0.14 packages, with verify on and off: 300x150 at 400, then 195x97.5 both incremental and fresh), and it has no flex_basis_fill_width. So it comes with the unreleased t890/t929 work and must be fixed before v0.0.15. Check main's fresh values against Chromium 159 and say in your result if they differ.\n\nDone when: a regression test fails before and passes after; the 786 panicking cases of t948's comparison (2,520 generated cases: flex and inline-flex rows, row-reverse, percentage/calc/min/max and box-sizing widths with % padding, percentage flex-basis, nested rows, a viewBox-only svg, scroll items with min-width:min-content, RTL scroll container, grid/float/abspos/inline-block wrappers, 6 incremental mutations each; its scripts were in its scratchpad and are gone, so regenerate them) pass under verify mode; and CodSpeed's 'getBoundingClientRect after width change' stays at about 130.3M instructions (callgrind setup in results/t938-a1.json's gotchas; a target dir per side). No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t958 reviews and t959 lands. Push to wip/perf-2-t957 and report `blocked` with the plan \"land <sha> on main\".",
-  "effort": "high",
-  "note": "r22 pass 75: from t948; before v0.0.15 (v0.0.14 lacks it)",
-  "model": null,
-  "status": "running",
-  "session": "session_018ogydb2VVthh4im5Bd93SZ",
-  "attempts": 1,
-  "wip_branch": "wip/perf-2-t948",
-  "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
-  "blocked_by": null,
-  "archived": false
+ "id": "t957",
+ "title": "Fix the stale viewBox svg size in a flex row after a width change (t948)",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/layout/",
+  "docs/design/layout-precision.md",
+  "docs/design/incremental-layout.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix a bug t948 found (results/t948-a1.json). Base your work on 8735696 (wip/perf-2-t948: t938's speed fix on main 305a1f1, not landed yet; t949 lands it), rebased on main if main already holds it or has moved.\n\nBug: a viewBox-only svg in a flex row keeps its old size after its container's width changes, because its leaf cache doesn't key on the row's inner width (flex_basis_fill_width). Repro: <div id=wrap style=\"width:400px\"><div style=\"display:flex\"><div style=\"width:100px;min-width:0\"></div><svg viewBox=\"0 0 40 20\"></svg></div></div>, then set #wrap's width to 260px. Release without verify: the svg reads 208x104, a fresh layout gives 187.77x93.875. Debug builds (and NATIVE_DOM_LAYOUT_VERIFY=1) panic with \"incremental layout differs from a full one\".\n\nv0.0.14 does not have it (pass 75 ran the repro on the npm 0.0.14 packages, with verify on and off: 300x150 at 400, then 195x97.5 both incremental and fresh), and it has no flex_basis_fill_width. So it comes with the unreleased t890/t929 work and must be fixed before v0.0.15. Check main's fresh values against Chromium 159 and say in your result if they differ.\n\nDone when: a regression test fails before and passes after; the 786 panicking cases of t948's comparison (2,520 generated cases: flex and inline-flex rows, row-reverse, percentage/calc/min/max and box-sizing widths with % padding, percentage flex-basis, nested rows, a viewBox-only svg, scroll items with min-width:min-content, RTL scroll container, grid/float/abspos/inline-block wrappers, 6 incremental mutations each; its scripts were in its scratchpad and are gone, so regenerate them) pass under verify mode; and CodSpeed's 'getBoundingClientRect after width change' stays at about 130.3M instructions (callgrind setup in results/t938-a1.json's gotchas; a target dir per side). No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t958 reviews and t959 lands. Push to wip/perf-2-t957 and report `blocked` with the plan \"land <sha> on main\".",
+ "effort": "high",
+ "note": "r22 pass 75: from t948; before v0.0.15 (v0.0.14 lacks it); r22 pass 80: blocked only on landing (731cb25 on main 702a760); t958 reviews, t959 lands",
+ "model": null,
+ "status": "blocked",
+ "session": "session_018ogydb2VVthh4im5Bd93SZ",
+ "attempts": 1,
+ "wip_branch": "wip/perf-2-t948",
+ "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
+ "blocked_by": null,
+ "archived": false
 }
