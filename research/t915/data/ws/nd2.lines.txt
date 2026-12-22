@@ -1,0 +1,2 @@
+[native-dom] run 1: exit=1 passed=113/122 wall=91.22s peakPss=2971MB peakProcPss=2229MB anonHugeAtPeak=196MB duration=89.35s env=127ms transform=13.25s setup=462ms import=3.33s tests=0ms ndSetups=1 ndSetup=16ms ndPopulate=4ms rtProfiles=- rtWrappers=-
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory

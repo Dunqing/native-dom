@@ -1,0 +1,291 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19416544,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "2d317fdbfaa21d107a3b7feed65f173627831c56",
+    "dirty": false,
+    "source": "/tmp/claude-0/s/485601849164/scratchpad/nd-packed"
+  },
+  "checkouts": {
+    "n8n": {
+      "dir": "n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "n8n": {
+      "excludedFiles": 8,
+      "nativeDom": 195,
+      "byDom": {
+        "happy-dom": 258
+      },
+      "skipList": 0,
+      "runInPlace": 8
+    }
+  },
+  "shard": {
+    "index": 6,
+    "count": 12
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "n8n",
+      "dom": "happy-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 183827.531483,
+      "peakPssMB": 3309,
+      "peakProcessPssMB": 1748.1,
+      "anonHugePagesAtPeakPssMB": 202,
+      "pssSamples": 367,
+      "shard": "6/12",
+      "tests": {
+        "passed": 2135,
+        "failed": 0,
+        "skipped": 47,
+        "todo": 0,
+        "total": 2182
+      },
+      "domVersion": "20.9.0",
+      "durationMs": 182100,
+      "transformMs": 104518.12119000002,
+      "setupMs": 58194.78695699998,
+      "importMs": 241265.54631599993,
+      "testsMs": 80023.35284800001,
+      "environmentMs": 40339.72220799999,
+      "outputTail": "    at BrowserFrameFactory.destroyFrame (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:30:16)\n    at #unloadPage (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:363:33)\n    at [disconnectedFromDocument] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:238:25)\n    at [connectedToNode] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/node/Node.js:797:58)\nDOMException [AbortError]: The operation was aborted.\n    at Fetch.onAsyncTaskManagerAbort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)\n    at Object.<anonymous> (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)\n    at AsyncTaskManager.abortAll (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)\n    at AsyncTaskManager.destroy (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:64:21)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:43:22\n    at new Promise (<anonymous>)\n    at BrowserFrameFactory.destroyFrame (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:30:16)\n    at #unloadPage (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:363:33)\n    at [disconnectedFromDocument] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:238:25)\n    at [connectedToNode] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/node/Node.js:797:58)\nDOMException [AbortError]: The operation was aborted.\n    at Fetch.onAsyncTaskManagerAbort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)\n    at Object.<anonymous> (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)\n    at AsyncTaskManager.abortAll (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)\n    at AsyncTaskManager.destroy (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:64:21)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:43:22\n    at new Promise (<anonymous>)\n    at BrowserFrameFactory.destroyFrame (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:30:16)\n    at #unloadPage (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:363:33)\n    at [disconnectedFromDocument] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:238:25)\n    at [connectedToNode] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/node/Node.js:797:58)\nDOMException [AbortError]: The operation was aborted.\n    at Fetch.onAsyncTaskManagerAbort (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)\n    at Object.<anonymous> (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)\n    at AsyncTaskManager.abortAll (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)\n    at AsyncTaskManager.destroy (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:64:21)\n    at file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:43:22\n    at new Promise (<anonymous>)\n    at BrowserFrameFactory.destroyFrame (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/browser/utilities/BrowserFrameFactory.js:30:16)\n    at #unloadPage (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:363:33)\n    at [disconnectedFromDocument] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:238:25)\n    at [connectedToNode] (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/nodes/node/Node.js:797:58)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\nDOMException [NetworkError]: Failed to execute \"fetch()\" on \"Window\" with URL \"https://live.example.com/1?navbar=false\": The operation was aborted.\n    at Fetch.onError (file:///home/user/monitor-native-dom/node_modules/.pnpm/happy-dom@20.9.0/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)\n    at ClientRequest.emit (node:events:514:28)\n    at emitErrorEvent (node:_http_client:115:11)\n    at _destroy (node:_http_client:1196:9)\n    at onSocketNT (node:_http_client:1217:5)\n    at process.processTicksAndRejections (node:internal/process/task_queues:91:21)\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    },
+    {
+      "suite": "n8n",
+      "dom": "jsdom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 194988.701567,
+      "peakPssMB": 3267.9,
+      "peakProcessPssMB": 1713.1,
+      "anonHugePagesAtPeakPssMB": 188,
+      "pssSamples": 389,
+      "shard": "6/12",
+      "tests": {
+        "passed": 2135,
+        "failed": 0,
+        "skipped": 47,
+        "todo": 0,
+        "total": 2182
+      },
+      "domVersion": "23.0.1",
+      "durationMs": 193200,
+      "transformMs": 109642.34957,
+      "setupMs": 55204.86781800001,
+      "importMs": 249179.595686,
+      "testsMs": 90535.45540400001,
+      "environmentMs": 52381.08996900001,
+      "outputTail": "\n RUN  v5.0.1 /tmp/native-dom-realworld/n8n/packages/frontend/editor-ui\n\n·································································································································································································································································································································································································································--·························································································································································--------·········································································································································································································································-··········------------··············································································------------······················································································------·························································································································································································································································································································································--·--···--·········································································································································································································································································································································································································································································································································································································································································································································································································································\n\n Test Files  137 passed (137)\n      Tests  2135 passed | 47 skipped (2182)\n   Start at  08:46:35\n   Duration  193.20s (import 45%, transform 20%, tests 16%, setup 10%, environment 9%)\n\n     Import  4101 modules were evaluated 192832 times · 249.18s total, 45% of tracked time\n             ~78.59s faster with isolate: false — shared modules are evaluated once per worker instead of once per file\n             learn more: https://vitest.dev/guide/improving-performance#test-isolation\n\n\n[native-dom:vitest-phases] {\"files\":137,\"transformMs\":109642.34957,\"setupMs\":55204.86781800001,\"importMs\":249179.595686,\"testsMs\":90535.45540400001,\"environmentMs\":52381.08996900001}\n\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vite.config.mts:28:29). Use `import.meta.dirname` instead\n  - import \"../@n8n/design-system/src/icons/lucide/vite\" without a file extension (vite.config.mts:12:35). Add the file extension\n  - import \"./vite/i18n-locales-hmr-helpers\" without a file extension (vite.config.mts:15:48). Add the file extension\n  - import \"../../@n8n/constants/src/csp\" without a file extension (vite.config.mts:20:40). Add the file extension\n  - ESM syntax in a file loaded as CommonJS (../../@n8n/constants/src/csp.ts:6:1). Use a `.mjs` extension or set `\"type\": \"module\"` in the closest package.json\n  - import \"./bucket\" without a file extension (../@n8n/design-system/src/icons/lucide/vite.ts:5:46). Add the file extension\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\nBrowserslist: browsers data (caniuse-lite) is 9 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\nError: Not implemented: navigation (except hash changes)\n    at module.exports (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)\n    at navigateFetch (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)\n    at exports.navigate (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)\n    at Timeout._onTimeout (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7) undefined\nError: Not implemented: navigation (except hash changes)\n    at module.exports (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)\n    at navigateFetch (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)\n    at exports.navigate (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)\n    at Timeout._onTimeout (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7) undefined\nError: Not implemented: navigation (except hash changes)\n    at module.exports (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)\n    at navigateFetch (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)\n    at exports.navigate (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)\n    at Timeout._onTimeout (/tmp/native-dom-realworld/n8n/node_modules/.pnpm/jsdom@23.0.1_bufferutil@4.0.9_supports-color@8.1.1_utf-8-validate@5.0.10/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)\n    at listOnTimeout (node:internal/timers:685:17)\n    at process.processTimers (node:internal/timers:618:7) undefined\n\u001b[1m\u001b[33m[@vue/compiler-sfc]\u001b[0m\u001b[33m `withDefaults` is a compiler macro and no longer needs to be imported.\u001b[0m\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "n8n\u0000happy-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 183827.531483,
+        "p95": 183827.531483,
+        "min": 183827.531483,
+        "max": 183827.531483
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 3309,
+        "p95": 3309,
+        "min": 3309,
+        "max": 3309
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1748.1,
+        "p95": 1748.1,
+        "min": 1748.1,
+        "max": 1748.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 182100,
+        "p95": 182100,
+        "min": 182100,
+        "max": 182100
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 40339.72220799999,
+        "p95": 40339.72220799999,
+        "min": 40339.72220799999,
+        "max": 40339.72220799999
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 104518.12119000002,
+        "p95": 104518.12119000002,
+        "min": 104518.12119000002,
+        "max": 104518.12119000002
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 58194.78695699998,
+        "p95": 58194.78695699998,
+        "min": 58194.78695699998,
+        "max": 58194.78695699998
+      },
+      "importMs": {
+        "count": 1,
+        "median": 241265.54631599993,
+        "p95": 241265.54631599993,
+        "min": 241265.54631599993,
+        "max": 241265.54631599993
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 80023.35284800001,
+        "p95": 80023.35284800001,
+        "min": 80023.35284800001,
+        "max": 80023.35284800001
+      }
+    },
+    "n8n\u0000jsdom": {
+      "wallMs": {
+        "count": 1,
+        "median": 194988.701567,
+        "p95": 194988.701567,
+        "min": 194988.701567,
+        "max": 194988.701567
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 3267.9,
+        "p95": 3267.9,
+        "min": 3267.9,
+        "max": 3267.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1713.1,
+        "p95": 1713.1,
+        "min": 1713.1,
+        "max": 1713.1
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 193200,
+        "p95": 193200,
+        "min": 193200,
+        "max": 193200
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 52381.08996900001,
+        "p95": 52381.08996900001,
+        "min": 52381.08996900001,
+        "max": 52381.08996900001
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 109642.34957,
+        "p95": 109642.34957,
+        "min": 109642.34957,
+        "max": 109642.34957
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 55204.86781800001,
+        "p95": 55204.86781800001,
+        "min": 55204.86781800001,
+        "max": 55204.86781800001
+      },
+      "importMs": {
+        "count": 1,
+        "median": 249179.595686,
+        "p95": 249179.595686,
+        "min": 249179.595686,
+        "max": 249179.595686
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 90535.45540400001,
+        "p95": 90535.45540400001,
+        "min": 90535.45540400001,
+        "max": 90535.45540400001
+      }
+    }
+  },
+  "ownCost": {
+    "runs": [
+      {
+        "suite": "n8n",
+        "dom": "happy-dom",
+        "index": 1,
+        "wallMs": 227750.37599699997,
+        "environmentMs": 54059.01380000001,
+        "workerProfiles": 137,
+        "workerCpuMs": 543393.8869999979,
+        "environmentSetupCpuMs": 69897.07300000025,
+        "domCpuMs": 18722.602999999905,
+        "domSelfCpuMs": 16717.387999999857,
+        "domStackCpuMs": 19138.57699999993,
+        "domInEnvironmentSetupCpuMs": 3332.840999999996,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      },
+      {
+        "suite": "n8n",
+        "dom": "jsdom",
+        "index": 1,
+        "wallMs": 239176.79105200002,
+        "environmentMs": 71465.98643399996,
+        "workerProfiles": 137,
+        "workerCpuMs": 581526.1120000257,
+        "environmentSetupCpuMs": 89300.68500000105,
+        "domCpuMs": 24963.808999999972,
+        "domSelfCpuMs": 23587.28399999999,
+        "domStackCpuMs": 25438.801999999967,
+        "domInEnvironmentSetupCpuMs": 61153.690999999846,
+        "environmentCpuMs": 0,
+        "missingWorkerProfiles": 0,
+        "unreadableProfiles": [],
+        "unreadableWorkerProfiles": 0
+      }
+    ],
+    "suites": {
+      "n8n": {
+        "happy-dom": {
+          "environmentMs": 40339.72220799999,
+          "domCpuMs": 18722.602999999905,
+          "domSelfCpuMs": 16717.387999999857,
+          "workerCpuMs": 543393.8869999979,
+          "profiledRuns": 1,
+          "ownCostMs": 59062.32520799989
+        },
+        "jsdom": {
+          "environmentMs": 52381.08996900001,
+          "domCpuMs": 24963.808999999972,
+          "domSelfCpuMs": 23587.28399999999,
+          "workerCpuMs": 581526.1120000257,
+          "profiledRuns": 1,
+          "ownCostMs": 77344.89896899997
+        }
+      }
+    }
+  }
+}

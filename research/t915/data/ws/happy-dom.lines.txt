@@ -1,0 +1,2 @@
+[happy-dom] run 1: exit=1 passed=72/122 wall=191.54s peakPss=2911MB peakProcPss=2162MB anonHugeAtPeak=218MB duration=189.44s env=795ms transform=14.22s setup=482ms import=3.56s tests=0ms ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory

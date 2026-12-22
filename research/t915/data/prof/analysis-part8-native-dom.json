@@ -1,0 +1,439 @@
+{
+ "dir": "prof-part8-native-dom/n8n-native-dom",
+ "profiles": 137,
+ "workerCpuMs": 540469.7520000059,
+ "setupCpuMs": 26137.612999999983,
+ "ndSetupCpuMs": 9104.64599999999,
+ "gcMs": 31129.81199999988,
+ "programMs": 2194.4470000000033,
+ "nd": {
+  "nearestMs": 17804.52000000001,
+  "selfJsMs": 17014.43000000001,
+  "nativeMs": 790.0899999999995,
+  "stackMs": 19151.569999999985
+ },
+ "byPackage": [
+  [
+   "vitest",
+   251690
+  ],
+  [
+   "vue",
+   50809
+  ],
+  [
+   "(garbage collector)",
+   31130
+  ],
+  [
+   "(setup window)",
+   26138
+  ],
+  [
+   "vite/rolldown",
+   18898
+  ],
+  [
+   "native-dom",
+   17805
+  ],
+  [
+   "n8n other packages",
+   17198
+  ],
+  [
+   "zod",
+   14992
+  ],
+  [
+   "(no userland frame)",
+   12876
+  ],
+  [
+   "@vue/test-utils",
+   11842
+  ],
+  [
+   "aria-query",
+   10356
+  ],
+  [
+   "n8n editor-ui",
+   5590
+  ],
+  [
+   "@testing-library/dom",
+   4194
+  ],
+  [
+   "element-plus",
+   4127
+  ],
+  [
+   "transliteration",
+   3991
+  ],
+  [
+   "pinia",
+   3543
+  ],
+  [
+   "lodash",
+   3469
+  ],
+  [
+   "ast-types",
+   3458
+  ],
+  [
+   "validator",
+   3444
+  ],
+  [
+   "core-js",
+   2390
+  ],
+  [
+   "(program)",
+   2194
+  ],
+  [
+   "reka-ui",
+   1941
+  ],
+  [
+   "sanitize-html",
+   1895
+  ],
+  [
+   "@testing-library/vue",
+   1594
+  ],
+  [
+   "markdown-it",
+   1512
+  ],
+  [
+   "recast",
+   1357
+  ],
+  [
+   "@internationalized/number",
+   1342
+  ],
+  [
+   "@testing-library/user-event",
+   1209
+  ],
+  [
+   "get-intrinsic",
+   1198
+  ],
+  [
+   "semver",
+   1190
+  ],
+  [
+   "xmlbuilder",
+   1158
+  ],
+  [
+   "entities",
+   1039
+  ],
+  [
+   "dom-accessibility-api",
+   1022
+  ],
+  [
+   "postcss",
+   943
+  ],
+  [
+   "pretty-format",
+   838
+  ],
+  [
+   "deep-equal",
+   826
+  ],
+  [
+   "marked",
+   743
+  ],
+  [
+   "axios",
+   705
+  ],
+  [
+   "source-map-js",
+   667
+  ],
+  [
+   "form-data",
+   653
+  ]
+ ],
+ "ndSelfTop": [
+  [
+   "styloComputedStyleFor @native-dom/runtime/dist/index.script.js:12267",
+   895
+  ],
+  [
+   "#setAttribute @native-dom/runtime/dist/index.script.js:42928",
+   827
+  ],
+  [
+   "#insertBefore @native-dom/runtime/dist/index.script.js:34187",
+   751
+  ],
+  [
+   "#createHTMLElement @native-dom/runtime/dist/index.script.js:40193",
+   564
+  ],
+  [
+   "_setInlineStyleProperty @native-dom/runtime/dist/index.script.js:43050",
+   422
+  ],
+  [
+   "ensurePreInsertionValidity @native-dom/runtime/dist/index.script.js:16523",
+   314
+  ],
+  [
+   "createTextNode @native-dom/runtime/dist/index.script.js:40282",
+   240
+  ],
+  [
+   "setAttribute @native-dom/runtime/dist/index.script.js:42901",
+   201
+  ],
+  [
+   "_bumpMutationVersion @native-dom/runtime/dist/index.script.js:41790",
+   197
+  ],
+  [
+   "#removeChild @native-dom/runtime/dist/index.script.js:34287",
+   181
+  ],
+  [
+   "addEventListener @native-dom/runtime/dist/index.script.js:5708",
+   175
+  ],
+  [
+   "#finishInsertion @native-dom/runtime/dist/index.script.js:34891",
+   171
+  ]
+ ],
+ "ndNativeLeafTop": [
+  [
+   "clearTimeout node:timers",
+   93
+  ],
+  [
+   "structuredClone node:internal/worker/js_transferable",
+   85
+  ],
+  [
+   "getCallSites node:util",
+   80
+  ],
+  [
+   "listenerCount node:events",
+   49
+  ],
+  [
+   "unenroll node:timers",
+   47
+  ],
+  [
+   "setTimeout node:timers",
+   44
+  ],
+  [
+   "(anonymous) node:timers",
+   33
+  ],
+  [
+   "insert node:internal/timers",
+   32
+  ],
+  [
+   "Timeout node:internal/timers",
+   22
+  ],
+  [
+   "getCallSites",
+   18
+  ],
+  [
+   "getLibuvNow",
+   18
+  ],
+  [
+   "createCachedData",
+   17
+  ]
+ ],
+ "ndInclusiveTop": [
+  [
+   "insertBefore @native-dom/runtime/dist/index.script.js:34153",
+   2631
+  ],
+  [
+   "_insertBefore @native-dom/runtime/dist/index.script.js:34176",
+   2558
+  ],
+  [
+   "#insertBefore @native-dom/runtime/dist/index.script.js:34187",
+   2386
+  ],
+  [
+   "setAttribute @native-dom/runtime/dist/index.script.js:42901",
+   1747
+  ],
+  [
+   "_propertyValue @native-dom/runtime/dist/index.script.js:2725",
+   1554
+  ],
+  [
+   "#setAttribute @native-dom/runtime/dist/index.script.js:42928",
+   1527
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:2511",
+   1365
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:3030",
+   1305
+  ],
+  [
+   "createElement @native-dom/runtime/dist/index.script.js:40171",
+   1242
+  ],
+  [
+   "computedStyleFor @native-dom/runtime/dist/index.script.js:12459",
+   1181
+  ],
+  [
+   "#createHTMLElement @native-dom/runtime/dist/index.script.js:40193",
+   1112
+  ],
+  [
+   "styloComputedStyleFor @native-dom/runtime/dist/index.script.js:12267",
+   1042
+  ]
+ ],
+ "ndEntryTop": [
+  [
+   "insertBefore @native-dom/runtime/dist/index.script.js:34153",
+   2631
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:2511",
+   1362
+  ],
+  [
+   "createElement @native-dom/runtime/dist/index.script.js:40171",
+   1242
+  ],
+  [
+   "setAttribute @native-dom/runtime/dist/index.script.js:42901",
+   1050
+  ],
+  [
+   "set @native-dom/runtime/dist/index.script.js:2515",
+   978
+  ],
+  [
+   "removeChild @native-dom/runtime/dist/index.script.js:34250",
+   636
+  ],
+  [
+   "createTextNode @native-dom/runtime/dist/index.script.js:40282",
+   534
+  ],
+  [
+   "set className @native-dom/runtime/dist/index.script.js:42647",
+   442
+  ],
+  [
+   "appendChild @native-dom/runtime/dist/index.script.js:33939",
+   432
+  ],
+  [
+   "dispatchEvent @native-dom/runtime/dist/index.script.js:5779",
+   424
+  ],
+  [
+   "focus @native-dom/runtime/dist/index.script.js:44979",
+   379
+  ],
+  [
+   "createComment @native-dom/runtime/dist/index.script.js:40291",
+   359
+  ]
+ ],
+ "ndCallerPackage": [
+  [
+   "vue",
+   9052
+  ],
+  [
+   "element-plus",
+   1794
+  ],
+  [
+   "@testing-library/dom",
+   977
+  ],
+  [
+   "@testing-library/user-event",
+   963
+  ],
+  [
+   "n8n editor-ui",
+   864
+  ],
+  [
+   "(no userland caller)",
+   863
+  ],
+  [
+   "vitest",
+   706
+  ],
+  [
+   "reka-ui",
+   516
+  ],
+  [
+   "@vue/test-utils",
+   440
+  ],
+  [
+   "n8n other packages",
+   385
+  ],
+  [
+   "@testing-library/vue",
+   323
+  ],
+  [
+   "dom-accessibility-api",
+   219
+  ],
+  [
+   "ag-grid-community",
+   205
+  ],
+  [
+   "@vueuse/core",
+   121
+  ],
+  [
+   "@floating-ui/dom",
+   80
+  ]
+ ]
+}

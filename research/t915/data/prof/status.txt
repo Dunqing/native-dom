@@ -1,0 +1,4 @@
+part6-native-dom exit 0
+part8-native-dom exit 0
+part4-native-dom exit 0
+part6-happy-dom-jsdom exit 0

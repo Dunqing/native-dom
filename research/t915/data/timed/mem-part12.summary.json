@@ -1,0 +1,67 @@
+{
+ "processes": {
+  "vitest main": {
+   "count": 1,
+   "nodes": [
+    "v24.24.0"
+   ],
+   "peakRssProcess": {
+    "ms": 142044,
+    "rss": 1648,
+    "heapUsed": 869,
+    "heapPhys": 1185,
+    "external": 68,
+    "arrayBuffers": 2,
+    "v8Malloc": 2
+   },
+   "medianPeakRss": 1648
+  },
+  "worker": {
+   "count": 137,
+   "nodes": [
+    "v24.24.0"
+   ],
+   "peakRssProcess": {
+    "ms": 34149,
+    "rss": 1166,
+    "heapUsed": 931,
+    "heapPhys": 1021,
+    "external": 13,
+    "arrayBuffers": 1,
+    "v8Malloc": 4
+   },
+   "medianPeakRss": 414
+  }
+ },
+ "workerPeaks": {
+  "n": 137,
+  "rssP50": 414,
+  "rssP90": 496,
+  "rssMax": 1166,
+  "heapUsedP50": 235,
+  "heapUsedMax": 931,
+  "lifetimeMsP50": 3133,
+  "lifetimeMsMax": 34149
+ },
+ "atPeakSummedRss": {
+  "rssMB": 4013,
+  "byKind": {
+   "vitest main": {
+    "n": 1,
+    "rss": 1474,
+    "heapUsed": 1001,
+    "heapPhys": 1094,
+    "external": 68,
+    "nonHeapRss": 380
+   },
+   "worker": {
+    "n": 5,
+    "rss": 2539,
+    "heapUsed": 1687,
+    "heapPhys": 2009,
+    "external": 44,
+    "nonHeapRss": 530
+   }
+  }
+ }
+}

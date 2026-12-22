@@ -1,0 +1,245 @@
+{
+ "dir": "prof-part6-happy-dom-jsdom/n8n-jsdom",
+ "profiles": 137,
+ "workerCpuMs": 581526.1120000257,
+ "setupCpuMs": 83935.70000000071,
+ "ndSetupCpuMs": 0,
+ "gcMs": 31077.87999999994,
+ "programMs": 2203.690000000001,
+ "nd": {
+  "nearestMs": 0,
+  "selfJsMs": 0,
+  "nativeMs": 0,
+  "stackMs": 0
+ },
+ "byPackage": [
+  [
+   "vitest",
+   256768
+  ],
+  [
+   "(setup window)",
+   83936
+  ],
+  [
+   "vue",
+   34581
+  ],
+  [
+   "(garbage collector)",
+   31078
+  ],
+  [
+   "vite/rolldown",
+   18299
+  ],
+  [
+   "n8n other packages",
+   17348
+  ],
+  [
+   "jsdom",
+   15549
+  ],
+  [
+   "zod",
+   15440
+  ],
+  [
+   "(no userland frame)",
+   13803
+  ],
+  [
+   "aria-query",
+   9224
+  ],
+  [
+   "@vue/test-utils",
+   6107
+  ],
+  [
+   "n8n editor-ui",
+   5327
+  ],
+  [
+   "transliteration",
+   4440
+  ],
+  [
+   "@testing-library/dom",
+   4119
+  ],
+  [
+   "validator",
+   3635
+  ],
+  [
+   "lodash",
+   3535
+  ],
+  [
+   "ast-types",
+   3432
+  ],
+  [
+   "nwsapi",
+   3293
+  ],
+  [
+   "cssstyle",
+   3212
+  ],
+  [
+   "element-plus",
+   2718
+  ],
+  [
+   "pinia",
+   2620
+  ],
+  [
+   "core-js",
+   2274
+  ],
+  [
+   "(program)",
+   2204
+  ],
+  [
+   "symbol-tree",
+   1813
+  ],
+  [
+   "sanitize-html",
+   1724
+  ],
+  [
+   "markdown-it",
+   1586
+  ],
+  [
+   "reka-ui",
+   1503
+  ],
+  [
+   "@testing-library/vue",
+   1433
+  ],
+  [
+   "@internationalized/number",
+   1376
+  ],
+  [
+   "semver",
+   1260
+  ],
+  [
+   "recast",
+   1252
+  ],
+  [
+   "xmlbuilder",
+   1250
+  ],
+  [
+   "deep-equal",
+   1071
+  ],
+  [
+   "@testing-library/user-event",
+   1004
+  ],
+  [
+   "entities",
+   956
+  ],
+  [
+   "postcss",
+   857
+  ],
+  [
+   "pretty-format",
+   798
+  ],
+  [
+   "source-map-js",
+   670
+  ],
+  [
+   "marked",
+   668
+  ],
+  [
+   "@babel/parser",
+   626
+  ]
+ ],
+ "ndSelfTop": [],
+ "ndNativeLeafTop": [],
+ "ndInclusiveTop": [],
+ "ndEntryTop": [],
+ "ndCallerPackage": [],
+ "setupByPackage": [
+  [
+   "jsdom",
+   42171
+  ],
+  [
+   "(no userland frame)",
+   13906
+  ],
+  [
+   "vitest",
+   7384
+  ],
+  [
+   "psl",
+   3870
+  ],
+  [
+   "parse5",
+   2368
+  ],
+  [
+   "tough-cookie",
+   1601
+  ],
+  [
+   "whatwg-url",
+   1591
+  ],
+  [
+   "cssstyle",
+   1109
+  ],
+  [
+   "tr46",
+   1084
+  ],
+  [
+   "chai",
+   890
+  ],
+  [
+   "ws",
+   812
+  ],
+  [
+   "rrweb-cssom",
+   801
+  ],
+  [
+   "get-intrinsic",
+   756
+  ],
+  [
+   "entities",
+   585
+  ],
+  [
+   "mime-db",
+   342
+  ]
+ ],
+ "setupNativeDomTop": []
+}

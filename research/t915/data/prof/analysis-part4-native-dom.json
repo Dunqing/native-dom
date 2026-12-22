@@ -1,0 +1,487 @@
+{
+ "dir": "prof-part4-native-dom/n8n-native-dom",
+ "profiles": 137,
+ "workerCpuMs": 536219.6310000004,
+ "setupCpuMs": 26627.392000000087,
+ "ndSetupCpuMs": 9036.639999999976,
+ "gcMs": 32726.867000000064,
+ "programMs": 2156.3740000000053,
+ "nd": {
+  "nearestMs": 20930.570999999985,
+  "selfJsMs": 20046.581999999995,
+  "nativeMs": 883.9889999999998,
+  "stackMs": 22415.82699999996
+ },
+ "byPackage": [
+  [
+   "vitest",
+   226706
+  ],
+  [
+   "vue",
+   63970
+  ],
+  [
+   "(garbage collector)",
+   32727
+  ],
+  [
+   "(setup window)",
+   26627
+  ],
+  [
+   "native-dom",
+   20931
+  ],
+  [
+   "@vue/test-utils",
+   20109
+  ],
+  [
+   "vite/rolldown",
+   16782
+  ],
+  [
+   "n8n other packages",
+   16229
+  ],
+  [
+   "zod",
+   13589
+  ],
+  [
+   "(no userland frame)",
+   11734
+  ],
+  [
+   "aria-query",
+   10620
+  ],
+  [
+   "n8n editor-ui",
+   7032
+  ],
+  [
+   "pinia",
+   5460
+  ],
+  [
+   "@testing-library/dom",
+   4082
+  ],
+  [
+   "transliteration",
+   3747
+  ],
+  [
+   "element-plus",
+   3524
+  ],
+  [
+   "ast-types",
+   3084
+  ],
+  [
+   "lodash",
+   3012
+  ],
+  [
+   "validator",
+   2890
+  ],
+  [
+   "core-js",
+   2443
+  ],
+  [
+   "reka-ui",
+   2318
+  ],
+  [
+   "(program)",
+   2156
+  ],
+  [
+   "sanitize-html",
+   1652
+  ],
+  [
+   "@testing-library/vue",
+   1498
+  ],
+  [
+   "@testing-library/user-event",
+   1482
+  ],
+  [
+   "markdown-it",
+   1369
+  ],
+  [
+   "recast",
+   1312
+  ],
+  [
+   "@internationalized/number",
+   1201
+  ],
+  [
+   "get-intrinsic",
+   1157
+  ],
+  [
+   "semver",
+   1099
+  ],
+  [
+   "xmlbuilder",
+   1045
+  ],
+  [
+   "entities",
+   1026
+  ],
+  [
+   "deep-equal",
+   824
+  ],
+  [
+   "pretty-format",
+   819
+  ],
+  [
+   "postcss",
+   804
+  ],
+  [
+   "dom-accessibility-api",
+   756
+  ],
+  [
+   "@vueuse/core",
+   710
+  ],
+  [
+   "axios",
+   678
+  ],
+  [
+   "@pinia/testing",
+   672
+  ],
+  [
+   "source-map-js",
+   656
+  ]
+ ],
+ "ndSelfTop": [
+  [
+   "_setInlineStyleProperty @native-dom/runtime/dist/index.script.js:43050",
+   1206
+  ],
+  [
+   "#setAttribute @native-dom/runtime/dist/index.script.js:42928",
+   1078
+  ],
+  [
+   "styloComputedStyleFor @native-dom/runtime/dist/index.script.js:12267",
+   746
+  ],
+  [
+   "#createHTMLElement @native-dom/runtime/dist/index.script.js:40193",
+   729
+  ],
+  [
+   "#insertBefore @native-dom/runtime/dist/index.script.js:34187",
+   678
+  ],
+  [
+   "ensurePreInsertionValidity @native-dom/runtime/dist/index.script.js:16523",
+   383
+  ],
+  [
+   "createTextNode @native-dom/runtime/dist/index.script.js:40282",
+   350
+  ],
+  [
+   "_bumpMutationVersion @native-dom/runtime/dist/index.script.js:41790",
+   297
+  ],
+  [
+   "#finishInsertion @native-dom/runtime/dist/index.script.js:34891",
+   256
+  ],
+  [
+   "#removeChild @native-dom/runtime/dist/index.script.js:34287",
+   239
+  ],
+  [
+   "addEventListener @native-dom/runtime/dist/index.script.js:5708",
+   234
+  ],
+  [
+   "get parentNode @native-dom/runtime/dist/index.script.js:33801",
+   214
+  ],
+  [
+   "appendPendingElementInit @native-dom/runtime/dist/index.script.js:16185",
+   209
+  ],
+  [
+   "Node @native-dom/runtime/dist/index.script.js:33648",
+   204
+  ],
+  [
+   "dispatchAlongPath @native-dom/runtime/dist/index.script.js:5896",
+   196
+  ]
+ ],
+ "ndNativeLeafTop": [
+  [
+   "clearTimeout node:timers",
+   114
+  ],
+  [
+   "structuredClone node:internal/worker/js_transferable",
+   98
+  ],
+  [
+   "getCallSites node:util",
+   78
+  ],
+  [
+   "insert node:internal/timers",
+   68
+  ],
+  [
+   "setTimeout node:timers",
+   53
+  ],
+  [
+   "listenerCount node:events",
+   52
+  ],
+  [
+   "Timeout node:internal/timers",
+   39
+  ],
+  [
+   "(anonymous) node:timers",
+   38
+  ],
+  [
+   "unenroll node:timers",
+   21
+  ],
+  [
+   "createCachedData",
+   20
+  ],
+  [
+   "getCallSites",
+   19
+  ],
+  [
+   "get aborted node:internal/abort_controller",
+   19
+  ],
+  [
+   "initAsyncResource node:internal/timers",
+   18
+  ],
+  [
+   "enqueueMicrotask",
+   15
+  ],
+  [
+   "remove node:internal/linkedlist",
+   13
+  ]
+ ],
+ "ndInclusiveTop": [
+  [
+   "insertBefore @native-dom/runtime/dist/index.script.js:34153",
+   2973
+  ],
+  [
+   "_insertBefore @native-dom/runtime/dist/index.script.js:34176",
+   2940
+  ],
+  [
+   "#insertBefore @native-dom/runtime/dist/index.script.js:34187",
+   2791
+  ],
+  [
+   "setAttribute @native-dom/runtime/dist/index.script.js:42901",
+   1997
+  ],
+  [
+   "#setProperty @native-dom/runtime/dist/index.script.js:2766",
+   1865
+  ],
+  [
+   "set @native-dom/runtime/dist/index.script.js:2515",
+   1844
+  ],
+  [
+   "#setAttribute @native-dom/runtime/dist/index.script.js:42928",
+   1780
+  ],
+  [
+   "set @native-dom/runtime/dist/index.script.js:3033",
+   1669
+  ],
+  [
+   "setStyleAttribute @native-dom/runtime/dist/index.script.js:2762",
+   1630
+  ],
+  [
+   "createElement @native-dom/runtime/dist/index.script.js:40171",
+   1629
+  ],
+  [
+   "#createHTMLElement @native-dom/runtime/dist/index.script.js:40193",
+   1471
+  ],
+  [
+   "_propertyValue @native-dom/runtime/dist/index.script.js:2725",
+   1445
+  ],
+  [
+   "_setInlineStyleProperty @native-dom/runtime/dist/index.script.js:43050",
+   1419
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:2511",
+   1262
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:3030",
+   1166
+  ]
+ ],
+ "ndEntryTop": [
+  [
+   "insertBefore @native-dom/runtime/dist/index.script.js:34153",
+   2973
+  ],
+  [
+   "set @native-dom/runtime/dist/index.script.js:2515",
+   1844
+  ],
+  [
+   "createElement @native-dom/runtime/dist/index.script.js:40171",
+   1629
+  ],
+  [
+   "get @native-dom/runtime/dist/index.script.js:2511",
+   1246
+  ],
+  [
+   "setAttribute @native-dom/runtime/dist/index.script.js:42901",
+   1140
+  ],
+  [
+   "removeChild @native-dom/runtime/dist/index.script.js:34250",
+   713
+  ],
+  [
+   "createTextNode @native-dom/runtime/dist/index.script.js:40282",
+   693
+  ],
+  [
+   "dispatchEvent @native-dom/runtime/dist/index.script.js:5779",
+   635
+  ],
+  [
+   "set className @native-dom/runtime/dist/index.script.js:42647",
+   511
+  ],
+  [
+   "addEventListener @native-dom/runtime/dist/index.script.js:5708",
+   438
+  ],
+  [
+   "(anonymous) @native-dom/runtime/dist/index.script.js:46882",
+   416
+  ],
+  [
+   "appendChild @native-dom/runtime/dist/index.script.js:33939",
+   388
+  ],
+  [
+   "createComment @native-dom/runtime/dist/index.script.js:40291",
+   362
+  ],
+  [
+   "getPropertyValue @native-dom/runtime/dist/index.script.js:2716",
+   309
+  ],
+  [
+   "focus @native-dom/runtime/dist/index.script.js:44979",
+   293
+  ]
+ ],
+ "ndCallerPackage": [
+  [
+   "vue",
+   11624
+  ],
+  [
+   "element-plus",
+   1270
+  ],
+  [
+   "@testing-library/user-event",
+   1182
+  ],
+  [
+   "(no userland caller)",
+   1148
+  ],
+  [
+   "n8n editor-ui",
+   1097
+  ],
+  [
+   "n8n other packages",
+   942
+  ],
+  [
+   "vitest",
+   720
+  ],
+  [
+   "@testing-library/dom",
+   649
+  ],
+  [
+   "@vue/test-utils",
+   545
+  ],
+  [
+   "reka-ui",
+   454
+  ],
+  [
+   "@vueuse/core",
+   382
+  ],
+  [
+   "@testing-library/vue",
+   307
+  ],
+  [
+   "@floating-ui/dom",
+   291
+  ],
+  [
+   "@floating-ui/utils",
+   70
+  ],
+  [
+   "aria-hidden",
+   59
+  ]
+ ]
+}

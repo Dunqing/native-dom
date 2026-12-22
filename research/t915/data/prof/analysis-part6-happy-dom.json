@@ -1,0 +1,1039 @@
+{
+ "dir": "prof-part6-happy-dom-jsdom/n8n-happy-dom",
+ "profiles": 137,
+ "workerCpuMs": 543393.8869999979,
+ "setupCpuMs": 66632.1870000002,
+ "ndSetupCpuMs": 0,
+ "gcMs": 30832.88700000017,
+ "programMs": 2178.843000000003,
+ "nd": {
+  "nearestMs": 0,
+  "selfJsMs": 0,
+  "nativeMs": 0,
+  "stackMs": 0
+ },
+ "byPackage": [
+  [
+   "vitest",
+   243946
+  ],
+  [
+   "(setup window)",
+   66632
+  ],
+  [
+   "vue",
+   34163
+  ],
+  [
+   "(garbage collector)",
+   30833
+  ],
+  [
+   "happy-dom",
+   18599
+  ],
+  [
+   "vite/rolldown",
+   18055
+  ],
+  [
+   "n8n other packages",
+   16647
+  ],
+  [
+   "zod",
+   15144
+  ],
+  [
+   "(no userland frame)",
+   12703
+  ],
+  [
+   "aria-query",
+   9742
+  ],
+  [
+   "@vue/test-utils",
+   5911
+  ],
+  [
+   "n8n editor-ui",
+   5010
+  ],
+  [
+   "transliteration",
+   4349
+  ],
+  [
+   "@testing-library/dom",
+   3642
+  ],
+  [
+   "validator",
+   3567
+  ],
+  [
+   "lodash",
+   3515
+  ],
+  [
+   "ast-types",
+   3443
+  ],
+  [
+   "element-plus",
+   2608
+  ],
+  [
+   "pinia",
+   2606
+  ],
+  [
+   "core-js",
+   2510
+  ],
+  [
+   "(program)",
+   2179
+  ],
+  [
+   "markdown-it",
+   1587
+  ],
+  [
+   "sanitize-html",
+   1563
+  ],
+  [
+   "reka-ui",
+   1541
+  ],
+  [
+   "@testing-library/vue",
+   1499
+  ],
+  [
+   "recast",
+   1285
+  ],
+  [
+   "@internationalized/number",
+   1264
+  ],
+  [
+   "entities",
+   1221
+  ],
+  [
+   "semver",
+   1214
+  ],
+  [
+   "xmlbuilder",
+   1156
+  ],
+  [
+   "get-intrinsic",
+   956
+  ],
+  [
+   "@testing-library/user-event",
+   918
+  ],
+  [
+   "deep-equal",
+   906
+  ],
+  [
+   "postcss",
+   843
+  ],
+  [
+   "pretty-format",
+   834
+  ],
+  [
+   "marked",
+   638
+  ],
+  [
+   "dom-accessibility-api",
+   610
+  ],
+  [
+   "source-map-js",
+   599
+  ],
+  [
+   "@babel/parser",
+   558
+  ],
+  [
+   "@intlify/core-base",
+   552
+  ]
+ ],
+ "ndSelfTop": [],
+ "ndNativeLeafTop": [],
+ "ndInclusiveTop": [],
+ "ndEntryTop": [],
+ "ndCallerPackage": [],
+ "setupByPackage": [
+  [
+   "vite/rolldown",
+   45285
+  ],
+  [
+   "(no userland frame)",
+   14234
+  ],
+  [
+   "vitest",
+   2482
+  ],
+  [
+   "happy-dom",
+   1971
+  ],
+  [
+   "chai",
+   796
+  ],
+  [
+   "ws",
+   586
+  ],
+  [
+   "entities",
+   566
+  ],
+  [
+   "node-gyp-build",
+   272
+  ],
+  [
+   "whatwg-mimetype",
+   209
+  ],
+  [
+   "expect-type",
+   86
+  ],
+  [
+   "other userland",
+   68
+  ],
+  [
+   "bufferutil",
+   60
+  ],
+  [
+   "tinybench",
+   17
+  ]
+ ],
+ "leafTopAll": [
+  [
+   "Script node:vm <- _runInlinedModule vitest/dist/module-evaluator.js:183",
+   45402
+  ],
+  [
+   "_runInlinedModule vitest/dist/module-evaluator.js:183",
+   44832
+  ],
+  [
+   "compileSourceTextModule node:internal/modules/esm/utils <- (anonymous) vitest/dist/module-evaluator.js:100",
+   30968
+  ],
+  [
+   "writeBuffer  <- post vitest/dist/chunks/init-forks.DgHqDQHC.js:16",
+   19309
+  ],
+  [
+   "readFileSync node:fs <- fetchModule vitest/dist/chunks/index.D4dXTzh9.js:737",
+   9671
+  ],
+  [
+   "readFileUtf8  <- fetchModule vitest/dist/chunks/index.D4dXTzh9.js:737",
+   6219
+  ],
+  [
+   "internalModuleStat  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   6037
+  ],
+  [
+   "runMicrotasks  <- -",
+   4185
+  ],
+  [
+   "ZodType zod/v3/types.js:255",
+   3551
+  ],
+  [
+   "getPackageScopeConfig node:internal/modules/package_json_reader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   3108
+  ],
+  [
+   "(anonymous) transliteration/dist/node/data/charmap.js:1",
+   2898
+  ],
+  [
+   "parse  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   2883
+  ],
+  [
+   "writeChannelMessage node:internal/child_process/serialization <- post vitest/dist/chunks/init-forks.DgHqDQHC.js:16",
+   2791
+  ],
+  [
+   "directRequest vite/dist/node/module-runner.js:1217",
+   2608
+  ],
+  [
+   "serializeToString happy-dom/lib/html-serializer/HTMLSerializer.js:48",
+   2542
+  ],
+  [
+   "fetchModule vitest/dist/chunks/index.D4dXTzh9.js:737",
+   2476
+  ],
+  [
+   "get node:internal/modules/package_json_reader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   2463
+  ],
+  [
+   "getPackageScopeConfig  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   2219
+  ],
+  [
+   "parseChannelMessages node:internal/child_process/serialization <- -",
+   2173
+  ],
+  [
+   "createMockInstance vitest/dist/chunks/spy.DQ0ZsPbi.js:15",
+   2133
+  ],
+  [
+   "realpathSync node:fs <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1945
+  ],
+  [
+   "(anonymous) file:///tmp/native-dom-realworld/n8n/packages/frontend/editor-ui/src/features/shared/nodeCreator/composables/useViewStacks.ts:38",
+   1881
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/compiler-core/dist/compiler-core.cjs.js:1",
+   1863
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/runtime-dom/dist/runtime-dom.cjs.js:1",
+   1812
+  ],
+  [
+   "(anonymous) vitest/dist/task-utils.js:193",
+   1717
+  ],
+  [
+   "(anonymous) zod/v4/classic/schemas.js:6",
+   1702
+  ],
+  [
+   "#getOrCreateModuleJobAfterResolve node:internal/modules/esm/loader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1524
+  ],
+  [
+   "detectModuleFormat node:internal/modules/esm/get_format <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1519
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/compiler-dom/dist/compiler-dom.cjs.js:1",
+   1448
+  ],
+  [
+   "cachedRequest vite/dist/node/module-runner.js:1159",
+   1444
+  ],
+  [
+   "syncLink node:internal/modules/esm/module_job <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1439
+  ],
+  [
+   "request vite/dist/node/module-runner.js:1218",
+   1434
+  ],
+  [
+   "createSetupStore pinia/dist/pinia.mjs:1266",
+   1415
+  ],
+  [
+   "lstat  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1405
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) validator/index.js:1",
+   1380
+  ],
+  [
+   "parse  <- URL happy-dom/lib/url/URL.js:15",
+   1348
+  ],
+  [
+   "(anonymous) @internationalized/number/dist/NumberFormatter.mjs:1",
+   1263
+  ],
+  [
+   "getComponentNameInSetup @vue/test-utils/dist/vue-test-utils.cjs.js:1415",
+   1261
+  ],
+  [
+   "init zod/v4/core/core.js:6",
+   1249
+  ],
+  [
+   "dirname vite/dist/node/module-runner.js:224",
+   1244
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) transliteration/dist/node/src/common/transliterate.js:1",
+   1225
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/etc/roles/ariaLiteralRoles.js:1",
+   1214
+  ],
+  [
+   "resolveSync node:internal/modules/esm/loader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1148
+  ],
+  [
+   "ensureModule vite/dist/node/module-runner.js:326",
+   1148
+  ],
+  [
+   "open  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1139
+  ],
+  [
+   "cachedRequest vitest/dist/chunks/index.D4dXTzh9.js:573",
+   1117
+  ],
+  [
+   "runInThisContext node:vm <- _runInlinedModule vitest/dist/module-evaluator.js:183",
+   1095
+  ],
+  [
+   "set @vue/reactivity/dist/reactivity.cjs.js:1024",
+   1090
+  ],
+  [
+   "channel.onread node:internal/child_process <- -",
+   1081
+  ],
+  [
+   "getModuleInformation vite/dist/node/module-runner.js:1196",
+   1051
+  ],
+  [
+   "deserializePackageJSON node:internal/modules/package_json_reader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   1045
+  ],
+  [
+   "loadLanguage file:///tmp/native-dom-realworld/n8n/packages/frontend/@n8n/i18n/src/index.ts:331",
+   1039
+  ],
+  [
+   "(anonymous) happy-dom/lib/nodes/node/Node.js:749",
+   963
+  ],
+  [
+   "get node:internal/modules/esm/module_map <- (anonymous) vitest/dist/module-evaluator.js:100",
+   936
+  ],
+  [
+   "(anonymous) element-plus/dist/index.full.mjs:1",
+   923
+  ],
+  [
+   "_createCJSGlobals vitest/dist/module-evaluator.js:129",
+   895
+  ],
+  [
+   "encodeHTMLAttributeValue happy-dom/lib/utilities/XMLEncodeUtility.js:68",
+   861
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @testing-library/vue/dist/render.js:1",
+   855
+  ],
+  [
+   "read  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   852
+  ],
+  [
+   "defaultLoadSync node:internal/modules/esm/load <- (anonymous) vitest/dist/module-evaluator.js:100",
+   836
+  ],
+  [
+   "ContextifyScript  <- _runInlinedModule vitest/dist/module-evaluator.js:183",
+   818
+  ],
+  [
+   "ModuleWrap  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   816
+  ],
+  [
+   "URL node:internal/url <- (anonymous) vitest/dist/module-evaluator.js:100",
+   809
+  ],
+  [
+   "#asyncInstantiate node:internal/modules/esm/module_job <- -",
+   808
+  ],
+  [
+   "(anonymous) vitest/dist/module-evaluator.js:127",
+   792
+  ],
+  [
+   "cachedModule vite/dist/node/module-runner.js:1174",
+   783
+  ],
+  [
+   "createRequireFromPath node:internal/modules/cjs/loader <- createRequire vitest/dist/module-evaluator.js:268",
+   755
+  ],
+  [
+   "(anonymous) @vue/test-utils/dist/vue-test-utils.cjs.js:1416",
+   744
+  ],
+  [
+   "invoke vitest/dist/chunks/index.D4dXTzh9.js:443",
+   733
+  ],
+  [
+   "context vite/dist/node/module-runner.js:1255",
+   727
+  ],
+  [
+   "callWithErrorHandling @vue/runtime-core/dist/runtime-core.cjs.js:198",
+   713
+  ],
+  [
+   "get @vue/reactivity/dist/reactivity.cjs.js:966",
+   709
+  ],
+  [
+   "resolve vite/dist/node/module-runner.js:185",
+   695
+  ],
+  [
+   "pathToFileURL  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   687
+  ],
+  [
+   "decode node:internal/encoding <- (anonymous) vitest/dist/module-evaluator.js:100",
+   686
+  ],
+  [
+   "_call vitest/dist/chunks/index.DmDMHCg8.js:34",
+   679
+  ],
+  [
+   "getCachedVitestImport vitest/dist/chunks/index.D4dXTzh9.js:628",
+   670
+  ],
+  [
+   "getSelectorGroups happy-dom/lib/query-selector/SelectorParser.js:115",
+   659
+  ],
+  [
+   "normalizeString vite/dist/node/module-runner.js:194",
+   658
+  ],
+  [
+   "emit node:events <- process.emit vitest/suppress-warnings.cjs:15",
+   643
+  ],
+  [
+   "process.emit vitest/suppress-warnings.cjs:15",
+   637
+  ],
+  [
+   "setOwnProperty node:internal/util <- createRequire vitest/dist/module-evaluator.js:268",
+   636
+  ],
+  [
+   "afterLoad node:internal/modules/esm/loader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   615
+  ],
+  [
+   "createReactiveObject @vue/reactivity/dist/reactivity.cjs.js:1399",
+   603
+  ],
+  [
+   "normalizeModuleId vite/dist/node/module-runner.js:368",
+   595
+  ],
+  [
+   "onMessage vitest/dist/chunks/index.DmDMHCg8.js:141",
+   590
+  ],
+  [
+   "(anonymous) vitest/dist/chunks/rpc.Bvs-iVxs.js:73",
+   579
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/etc/roles/ariaDpubRoles.js:1",
+   573
+  ],
+  [
+   "trackFetchTime vitest/dist/chunks/index.D4dXTzh9.js:680",
+   545
+  ],
+  [
+   "withSafeTimers vitest/dist/chunks/rpc.Bvs-iVxs.js:21",
+   542
+  ],
+  [
+   "finalizeResolution node:internal/modules/esm/resolve <- (anonymous) vitest/dist/module-evaluator.js:100",
+   524
+  ],
+  [
+   "(anonymous) node:internal/modules/cjs/loader <- createRequire vitest/dist/module-evaluator.js:268",
+   522
+  ],
+  [
+   "mergeProps @vue/runtime-core/dist/runtime-core.cjs.js:7763",
+   517
+  ],
+  [
+   "renderComponentRoot @vue/runtime-core/dist/runtime-core.cjs.js:4437",
+   514
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- -",
+   508
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/index.js:1",
+   506
+  ],
+  [
+   "(anonymous) file:///tmp/native-dom-realworld/n8n/packages/frontend/@n8n/design-system/src/components/N8nIcon/icons.ts:1",
+   504
+  ],
+  [
+   "posixPathToFileHref vite/dist/node/module-runner.js:235",
+   492
+  ],
+  [
+   "useStore pinia/dist/pinia.mjs:1731",
+   487
+  ],
+  [
+   "update  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   486
+  ],
+  [
+   "ZodString zod/v3/types.js:477",
+   481
+  ],
+  [
+   "target._send node:internal/child_process <- post vitest/dist/chunks/init-forks.DgHqDQHC.js:16",
+   480
+  ],
+  [
+   "toRaw @vue/reactivity/dist/reactivity.cjs.js:1443",
+   479
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/runtime-core/dist/runtime-core.cjs.js:1",
+   476
+  ],
+  [
+   "invoke vite/dist/node/module-runner.js:552",
+   474
+  ],
+  [
+   "getPathFromURLPosix node:internal/url <- (anonymous) vitest/dist/module-evaluator.js:100",
+   469
+  ],
+  [
+   "use ast-types/lib/fork.js:42",
+   469
+  ],
+  [
+   "_loop aria-query/lib/rolesMap.js:34",
+   467
+  ],
+  [
+   "isRef @vue/reactivity/dist/reactivity.cjs.js:1456",
+   465
+  ],
+  [
+   "get vitest/dist/chunks/index.D4dXTzh9.js:1098",
+   456
+  ],
+  [
+   "kebabToPascalCase @vue/test-utils/dist/vue-test-utils.cjs.js:7884",
+   455
+  ],
+  [
+   "defaultResolve node:internal/modules/esm/resolve <- (anonymous) vitest/dist/module-evaluator.js:100",
+   450
+  ],
+  [
+   "getRegex marked/lib/marked.esm.js:13",
+   444
+  ],
+  [
+   "getSelectorGroupItem happy-dom/lib/query-selector/SelectorParser.js:265",
+   444
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/server-renderer/dist/server-renderer.cjs.js:1",
+   442
+  ],
+  [
+   "(anonymous) @vue/runtime-core/dist/runtime-core.cjs.js:3441",
+   441
+  ],
+  [
+   "ZodObject zod/v3/types.js:1880",
+   440
+  ],
+  [
+   "_cachedRequest vitest/dist/chunks/index.D4dXTzh9.js:566",
+   432
+  ],
+  [
+   "isAbsolute vite/dist/node/module-runner.js:222",
+   432
+  ],
+  [
+   "compileSourceTextModule node:internal/modules/esm/utils <- (anonymous) sanitize-html/index.js:1",
+   416
+  ],
+  [
+   "(anonymous) node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/etc/roles/ariaLiteralRoles.js:1",
+   411
+  ],
+  [
+   "componentUpdateFn @vue/runtime-core/dist/runtime-core.cjs.js:5930",
+   410
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) vue/dist/vue.cjs.js:1",
+   406
+  ],
+  [
+   "exportAll vite/dist/node/module-runner.js:1265",
+   399
+  ],
+  [
+   "getModuleByUrl vite/dist/node/module-runner.js:316",
+   395
+  ],
+  [
+   "reparentMockPrototype vitest/dist/chunks/spy.DQ0ZsPbi.js:364",
+   393
+  ],
+  [
+   "processTicksAndRejections node:internal/process/task_queues <- -",
+   393
+  ],
+  [
+   "handler vitest/dist/chunks/index.DmDMHCg8.js:56",
+   393
+  ],
+  [
+   "setFullProps @vue/runtime-core/dist/runtime-core.cjs.js:4849",
+   392
+  ],
+  [
+   "(anonymous) vite/dist/node/module-runner.js:1179",
+   387
+  ],
+  [
+   "Node happy-dom/lib/nodes/node/Node.js:32",
+   385
+  ],
+  [
+   "normalizeWindowsPath vite/dist/node/module-runner.js:178",
+   380
+  ],
+  [
+   "normalizePropsOptions @vue/runtime-core/dist/runtime-core.cjs.js:4927",
+   379
+  ],
+  [
+   "emit$1 @vue/runtime-core/dist/runtime-core.cjs.js:575",
+   378
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) zod/v3/external.cjs:1",
+   378
+  ],
+  [
+   "invoke vite/dist/node/module-runner.js:654",
+   367
+  ],
+  [
+   "resolve node:path <- (anonymous) vitest/dist/module-evaluator.js:100",
+   351
+  ],
+  [
+   "(anonymous) pinia/dist/pinia.mjs:1480",
+   349
+  ],
+  [
+   "track @vue/reactivity/dist/reactivity.cjs.js:653",
+   338
+  ],
+  [
+   "decodeUTF8  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   335
+  ],
+  [
+   "normalizeString node:path <- (anonymous) vitest/dist/module-evaluator.js:100",
+   333
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @testing-library/dom/dist/queries/index.js:1",
+   325
+  ],
+  [
+   "applyOptions @vue/runtime-core/dist/runtime-core.cjs.js:3620",
+   323
+  ],
+  [
+   "createRequire node:internal/modules/cjs/loader <- createRequire vitest/dist/module-evaluator.js:268",
+   323
+  ],
+  [
+   "read node:internal/modules/package_json_reader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   322
+  ],
+  [
+   "popAsyncContext node:internal/async_hooks <- -",
+   320
+  ],
+  [
+   "renderFnWithContext @vue/runtime-core/dist/runtime-core.cjs.js:685",
+   320
+  ],
+  [
+   "(anonymous) file:///tmp/native-dom-realworld/n8n/packages/frontend/@n8n/i18n/src/locales/en.json:1",
+   320
+  ],
+  [
+   "zod.ZodType.openapi @asteasolutions/zod-to-openapi/dist/index.cjs:60",
+   318
+  ],
+  [
+   "runInContext  <- _runInlinedModule vitest/dist/module-evaluator.js:183",
+   315
+  ],
+  [
+   "normalizeString node:path <- createRequire vitest/dist/module-evaluator.js:268",
+   312
+  ],
+  [
+   "getAttributes happy-dom/lib/html-serializer/HTMLSerializer.js:116",
+   309
+  ],
+  [
+   "internalModuleStat  <- (anonymous) aria-query/lib/etc/roles/ariaLiteralRoles.js:1",
+   305
+  ],
+  [
+   "createScript node:vm <- _runInlinedModule vitest/dist/module-evaluator.js:183",
+   303
+  ],
+  [
+   "hasOwn @vue/shared/dist/shared.cjs.js:33",
+   301
+  ],
+  [
+   "createComponentInstance @vue/runtime-core/dist/runtime-core.cjs.js:7796",
+   294
+  ],
+  [
+   "isNodeBuiltin vitest/dist/chunks/modules.BJuCwlRJ.js:20",
+   294
+  ],
+  [
+   "(anonymous) vitest/dist/module-evaluator.js:17",
+   292
+  ],
+  [
+   "(anonymous) aria-query/lib/rolesMap.js:22",
+   290
+  ],
+  [
+   "#ensureSearchParamsUpdated node:internal/url <- posixPathToFileHref vite/dist/node/module-runner.js:235",
+   288
+  ],
+  [
+   "(anonymous) node:internal/modules/cjs/loader <- (anonymous) mime-db/index.js:1",
+   283
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) @vue/test-utils/dist/vue-test-utils.cjs.js:1",
+   282
+  ],
+  [
+   "encodePathChars vite/dist/node/module-runner.js:231",
+   282
+  ],
+  [
+   "pathToFileURL node:internal/url <- (anonymous) vitest/dist/module-evaluator.js:100",
+   280
+  ],
+  [
+   "(anonymous) node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/etc/roles/ariaDpubRoles.js:1",
+   278
+  ],
+  [
+   "set node:internal/modules/esm/module_map <- (anonymous) vitest/dist/module-evaluator.js:100",
+   277
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) semver/index.js:1",
+   276
+  ],
+  [
+   "fileURLToPath node:internal/url <- (anonymous) vitest/dist/module-evaluator.js:100",
+   276
+  ],
+  [
+   "getComputedStyle happy-dom/lib/css/declaration/computed-style/CSSStyleDeclarationComputedStyle.js:38",
+   276
+  ],
+  [
+   "(anonymous) vitest/dist/chunks/run.C5UmxDPh.js:1619",
+   275
+  ],
+  [
+   "createDevRenderContext @vue/runtime-core/dist/runtime-core.cjs.js:3434",
+   274
+  ],
+  [
+   "DefImpl.finalize ast-types/lib/types.js:537",
+   273
+  ],
+  [
+   "nanoid vitest/dist/chunks/index.DmDMHCg8.js:16",
+   273
+  ],
+  [
+   "$ vitest/dist/traces.js:141",
+   273
+  ],
+  [
+   "validateProps @vue/runtime-core/dist/runtime-core.cjs.js:5030",
+   270
+  ],
+  [
+   "link node:internal/modules/esm/module_job <- (anonymous) vitest/dist/module-evaluator.js:100",
+   266
+  ],
+  [
+   "(anonymous) happy-dom/lib/nodes/node/Node.js:672",
+   266
+  ],
+  [
+   "(anonymous) zod/v4/classic/schemas.js:103",
+   266
+  ],
+  [
+   "get vitest/dist/module-evaluator.js:107",
+   262
+  ],
+  [
+   "(anonymous) zod/v4/core/schemas.js:8",
+   260
+  ],
+  [
+   "decodeBase64 entities/dist/commonjs/internal/decode-shared.js:8",
+   258
+  ],
+  [
+   "readFileUtf8  <- (anonymous) aria-query/lib/etc/roles/ariaLiteralRoles.js:1",
+   257
+  ],
+  [
+   "refreshComputed @vue/reactivity/dist/reactivity.cjs.js:375",
+   254
+  ],
+  [
+   "maybeCacheSourceMap node:internal/source_map/source_map_cache <- (anonymous) vitest/dist/module-evaluator.js:100",
+   254
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) aria-query/lib/rolesMap.js:1",
+   253
+  ],
+  [
+   "(anonymous) happy-dom/lib/nodes/node/Node.js:483",
+   253
+  ],
+  [
+   "afterResolve node:internal/modules/esm/loader <- (anonymous) vitest/dist/module-evaluator.js:100",
+   252
+  ],
+  [
+   "close  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   250
+  ],
+  [
+   "(anonymous) node:internal/modules/cjs/loader <- -",
+   248
+  ],
+  [
+   "resolve node:path <- createRequire vitest/dist/module-evaluator.js:268",
+   248
+  ],
+  [
+   "slash vite/dist/node/module-runner.js:12",
+   245
+  ],
+  [
+   "moduleResolve node:internal/modules/esm/resolve <- (anonymous) vitest/dist/module-evaluator.js:100",
+   245
+  ],
+  [
+   "findAll happy-dom/lib/query-selector/QuerySelector.js:303",
+   244
+  ],
+  [
+   "readPackageJSON  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   243
+  ],
+  [
+   "parse  <- createRequire vitest/dist/module-evaluator.js:268",
+   237
+  ],
+  [
+   "readFileSync node:fs <- (anonymous) vitest/dist/module-evaluator.js:100",
+   236
+  ],
+  [
+   "wrapSafe node:internal/modules/cjs/loader <- (anonymous) ast-types/lib/main.js:1",
+   236
+  ],
+  [
+   "link  <- (anonymous) vitest/dist/module-evaluator.js:100",
+   233
+  ],
+  [
+   "(anonymous) zod/v4/core/schemas.js:1343",
+   232
+  ],
+  [
+   "setAttribute happy-dom/lib/nodes/element/Element.js:579",
+   231
+  ]
+ ],
+ "setupNativeDomTop": []
+}

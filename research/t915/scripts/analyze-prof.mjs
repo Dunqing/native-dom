@@ -52,6 +52,9 @@ const ndNative = new Map(); // leaf non-userland frame under a native-dom frame 
 const ndIncl = new Map(); // native-dom function -> inclusive ms (nearest-userland samples, once per sample)
 const ndEntry = new Map(); // outermost native-dom frame below non-native-dom code -> ms of nearest-native-dom samples
 const ndCaller = new Map(); // package of the frame that called the outermost native-dom frame -> ms
+const leafAll = new Map(); // outside setup: every leaf frame (with its nearest userland frame when native)
+const setupPkg = new Map(); // setup window, by package of the nearest userland frame
+const setupND = new Map(); // setup window, native-dom samples by leaf function (userland or native)
 const add = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v);
 
 for (const file of files) {
@@ -114,9 +117,12 @@ for (const file of files) {
       total.setupCpuMs += ms;
       if (nearestND) total.ndSetupCpuMs += ms;
       add(byPkg, "(setup window)", ms);
+      add(setupPkg, v.nearest ? pkgOf(v.nearest.url) : "(no userland frame)", ms);
+      if (nearestND) add(setupND, isUserland(node.callFrame.url) ? v.nearest.key : `${fn || "(anonymous)"} ${node.callFrame.url}`.trim(), ms);
       continue;
     }
     add(byPkg, v.nearest ? pkgOf(v.nearest.url) : "(no userland frame)", ms);
+    add(leafAll, isUserland(node.callFrame.url) ? v.nearest.key : `${fn || "(anonymous)"} ${node.callFrame.url} <- ${v.nearest ? v.nearest.key : "-"}`, ms);
     if (v.ndFrames.length) total.nd.stackMs += ms;
     if (!nearestND) continue;
     total.nd.nearestMs += ms;
@@ -143,11 +149,14 @@ const result = {
   ndInclusiveTop: sorted(ndIncl),
   ndEntryTop: sorted(ndEntry),
   ndCallerPackage: sorted(ndCaller, 15),
+  setupByPackage: sorted(setupPkg, 15),
+  leafTopAll: sorted(leafAll, 200),
+  setupNativeDomTop: sorted(setupND),
 };
 const r = (x) => Math.round(x);
 console.log(`profiles ${total.profiles}  worker CPU ${r(total.workerCpuMs)} ms  setup window ${r(total.setupCpuMs)} (native-dom nearest ${r(total.ndSetupCpuMs)})  GC ${r(total.gcMs)}  (program) ${r(total.programMs)}`);
 console.log(`native-dom outside setup: nearest ${r(total.nd.nearestMs)} = self JS ${r(total.nd.selfJsMs)} + native/builtins ${r(total.nd.nativeMs)}; on stack ${r(total.nd.stackMs)}`);
-for (const [name, list] of [["by package", result.byPackage], ["native-dom self JS", result.ndSelfTop], ["native/builtin leaves under native-dom", result.ndNativeLeafTop], ["native-dom inclusive", result.ndInclusiveTop], ["native-dom entry points", result.ndEntryTop], ["callers of native-dom", result.ndCallerPackage]]) {
+for (const [name, list] of [["by package", result.byPackage], ["native-dom self JS", result.ndSelfTop], ["native/builtin leaves under native-dom", result.ndNativeLeafTop], ["native-dom inclusive", result.ndInclusiveTop], ["native-dom entry points", result.ndEntryTop], ["callers of native-dom", result.ndCallerPackage], ["setup window by package", result.setupByPackage], ["setup window, native-dom leaves", result.setupNativeDomTop]]) {
   console.log(`\n== ${name}`);
   for (const [k, ms] of list.slice(0, top)) console.log(`${String(ms).padStart(8)}  ${k}`);
 }

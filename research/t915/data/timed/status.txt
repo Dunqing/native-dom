@@ -1,0 +1,12 @@
+part1 exit 0
+part2 exit 0
+part3 exit 0
+part5 exit 0
+part6 exit 0
+part7 exit 0
+part8 exit 0
+part9 exit 0
+part12 exit 0
+part4 exit 0
+part10 exit 0
+part11 exit 0

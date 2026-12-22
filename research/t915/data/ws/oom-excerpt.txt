@@ -1,0 +1,4 @@
+<--- Last few GCs --->
+
+[31170:0x33bf6000]    87715 ms: Scavenge (interleaved) 2030.2 (2052.3) -> 2026.5 (2060.3) MB, pooled: 0 MB, 6.59 / 0.00 ms  (average mu = 0.303, current mu = 0.219) allocation failure; 
+[31170:0x33bf6000]    89160 ms: Mark-Compact (reduce) 2035.0 (2060.6) -> 2025.0 (2046.1) MB, pooled: 0 MB, 787.71 / 0.00 ms  (+ 578.5 ms in 96 steps since start of marking, biggest step 11.4 ms, walltime since start of marking 1433 ms) (average mu = 0.265

@@ -1,0 +1,6 @@
+[happy-dom] run 1: exit=0 passed=2135/2182 wall=183.83s peakPss=3309MB peakProcPss=1748MB anonHugeAtPeak=202MB duration=182.10s env=40.34s transform=104.52s setup=58.19s import=241.27s tests=80.02s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[jsdom] run 1: exit=0 passed=2135/2182 wall=194.99s peakPss=3268MB peakProcPss=1713MB anonHugeAtPeak=188MB duration=193.20s env=52.38s transform=109.64s setup=55.20s import=249.18s tests=90.54s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[happy-dom] profiled run 1: exit=0 passed=2135/2182 wall=227.75s peakPss=3522MB peakProcPss=1783MB anonHugeAtPeak=206MB duration=225.21s env=54.06s transform=122.53s setup=72.40s import=303.43s tests=92.41s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[happy-dom] own cost profile: workers=137 workerCpu=543.39s envSetupCpu=69.90s domCpu=18.72s domSelfCpu=16.72s domInEnvSetup=3.33s
+[jsdom] profiled run 1: exit=0 passed=2135/2182 wall=239.18s peakPss=3401MB peakProcPss=1502MB anonHugeAtPeak=194MB duration=236.68s env=71.47s transform=118.85s setup=70.92s import=314.92s tests=100.76s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[jsdom] own cost profile: workers=137 workerCpu=581.53s envSetupCpu=89.30s domCpu=24.96s domSelfCpu=23.59s domInEnvSetup=61.15s
