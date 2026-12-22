@@ -39,6 +39,9 @@ pub(super) struct Reuse {
     pub clean_boxes: usize,
     /// Which boxes were clean, kept for [`super::LayoutEngine::verify_full`]'s report.
     pub clean: Vec<bool>,
+    /// Whether a clean box kept a table cell's alignment shift
+    /// ([`super::table::collapse::apply`] checks the shifts of the next build's moved cells).
+    pub cell_shifts: bool,
 }
 
 /// The boxes the build moved from the previous tree ([`super::build::build`]).
@@ -138,7 +141,11 @@ pub(super) fn carry_over(
                 (Some(a), Some(z)) => same_atoms(a, z, &matched, &clean),
                 _ => false,
             };
-            clean[i] = children_clean && inline_clean;
+            // A cell's cached layout has its content moved by its table's alignment shift,
+            // which only a table applies: a cell whose row left its table lays out again.
+            let shift_kept =
+                o.cell_shift() == 0.0 || super::table::collapse::table_of(new, i).is_some();
+            clean[i] = children_clean && inline_clean && shift_kept;
         } else {
             // The same box: its inputs and children are those it had.
             let targets_clean = b.inline.as_ref().is_none_or(|content| {
@@ -168,6 +175,7 @@ pub(super) fn carry_over(
         n
     };
     let mut clean_boxes = 0;
+    let mut cell_shifts = false;
     for (i, b) in new.iter_mut().enumerate() {
         if moved.from(i) != NONE {
             if clean[i] {
@@ -206,6 +214,7 @@ pub(super) fn carry_over(
             let hoisted: Vec<u32> = old_rare.hoisted.iter().map(|&h| renumber(h)).collect();
             // The cached layout has the cell's content moved by this much.
             let cell_shift = old_rare.cell_shift;
+            cell_shifts |= cell_shift != 0.0;
             if !hoisted.is_empty()
                 || !matches!(detailed, taffy::DetailedLayoutInfo::None)
                 || cell_shift != 0.0
@@ -232,6 +241,7 @@ pub(super) fn carry_over(
         root_clean: clean[0],
         clean_boxes,
         clean,
+        cell_shifts,
     }
 }
 

@@ -472,7 +472,7 @@ fn collapses(b: &LBox) -> bool {
 
 /// The table box `child`, a child of a row, is in: directly in the row's table or in a row
 /// group of it. `None` when its parent isn't a row of a table (it was moved out of one).
-pub(super) fn table_of(boxes: &[LBox], child: usize) -> Option<usize> {
+pub(in crate::layout) fn table_of(boxes: &[LBox], child: usize) -> Option<usize> {
     let parent = |i: usize| {
         let p = boxes[i].parent as usize;
         (p < boxes.len()).then_some(p)
