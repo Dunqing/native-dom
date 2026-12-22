@@ -4123,6 +4123,48 @@ fn collapsed_borders_split_between_cells_and_table() {
 }
 
 #[test]
+fn cells_drop_collapsed_borders_and_alignment_outside_their_table() {
+    // A row's child that isn't a cell keeps its own border: Chromium 159 puts it in an
+    // anonymous cell, 34px wide with its 1px padding.
+    let doc = layout(
+        "<!DOCTYPE html><table style='border-collapse:collapse'><tr>\
+         <td style='border:4px solid'>a<td id=x style='display:block;width:20px;\
+         border:6px solid'>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_eq!(doc.rect("x").2, 34.0);
+    // Moved cells lose the collapsed borders and the vertical alignment of a table that
+    // stopped collapsing or being a table, and get them back when it is one again. Debug
+    // builds check each incremental layout against a full one.
+    let cells = "<tbody style='border-collapse:collapse'><tr style='border-collapse:collapse'>\
+         <td id=a style='width:20px;border:8px solid;border-collapse:collapse;\
+         vertical-align:middle'>a</td><td id=b style='border:2px solid'><div \
+         style='height:40px'></div></td></tr></tbody>";
+    for (first, then) in [
+        ("border-collapse:collapse", "border-collapse:separate"),
+        ("border-collapse:collapse", "display:block"),
+        (
+            "border-collapse:collapse",
+            "display:flex;border-collapse:collapse",
+        ),
+        ("", "display:block"),
+    ] {
+        let html =
+            |style: &str| format!("<!DOCTYPE html><table id=t style='{style}'>{cells}</table>");
+        let mut doc = layout(&html(first), TABLE_CSS);
+        let t = doc.id("t");
+        doc.store.set_attribute(t, "style", then).unwrap();
+        doc.relayout(2.0);
+        let fresh = layout(&html(then), TABLE_CSS);
+        assert_eq!(doc.rect("a"), fresh.rect("a"), "{first} to {then}");
+        doc.store.set_attribute(t, "style", first).unwrap();
+        doc.relayout(3.0);
+        let fresh = layout(&html(first), TABLE_CSS);
+        assert_eq!(doc.rect("a"), fresh.rect("a"), "{then} to {first}");
+    }
+}
+
+#[test]
 fn table_columns_and_row_groups_without_rows() {
     // Measured in Chromium 159. A fixed table's cell keeps its column's width below its
     // padding and borders, in either direction.

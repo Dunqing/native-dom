@@ -1513,7 +1513,7 @@ pub(crate) fn compute(
     // block algorithm normally handles this, but inline roots place their
     // own lines. Keep overflowing content at the start and round down to a
     // layout unit when the remaining space cannot be split evenly.
-    let cell_shift = pass.lbox(node).cell_shift();
+    let cell_shift = super::table::cell_shift(pass, node);
     let shift = if cell_shift != 0.0 {
         // A table cell's lines, moved by its table to align them (`table::align_cell`).
         if perform {
