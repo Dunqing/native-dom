@@ -138,6 +138,11 @@ pub(crate) struct Rare {
     /// in the box's `box-sizing` box, when it replaces the styled one
     /// ([`tree::item_min_width`]). Set before each block layout of the parent.
     pub item_min_width: Option<f32>,
+    /// A table's box (`display: table` or `inline-table`), which Taffy's grid and absolute
+    /// layout must not make narrower than its columns (`tree::set_unrounded_layout`). Set
+    /// when the box is built, so that the layout of other boxes doesn't read their style:
+    /// they test that they have no rare fields ([`LBox::is_table`]).
+    pub table: bool,
 }
 
 impl Default for Rare {
@@ -154,6 +159,7 @@ impl Default for Rare {
             control_text: None,
             control_placeholder: None,
             item_min_width: None,
+            table: false,
         }
     }
 }
@@ -197,6 +203,12 @@ impl LBox {
         self.rare.as_ref().and_then(|r| r.collapsed_border)
     }
 
+    /// Whether the box is a table's ([`Rare::table`]).
+    #[inline]
+    pub(crate) fn is_table(&self) -> bool {
+        self.rare.as_ref().is_some_and(|r| r.table)
+    }
+
     pub(crate) fn cell_shift(&self) -> f32 {
         self.rare.as_ref().map_or(0.0, |r| r.cell_shift)
     }
@@ -213,6 +225,8 @@ impl LBox {
 
     fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
         let out_of_flow = style.clone_position().is_absolutely_positioned() && kind != Kind::Span;
+        let table = style.get_box().display.inside()
+            == style::values::specified::box_::DisplayInside::Table;
         Self {
             node,
             kind,
@@ -227,7 +241,12 @@ impl LBox {
             containing_block: NONE,
             inline_root: NONE,
             fragments: Vec::new(),
-            rare: None,
+            rare: table.then(|| {
+                Box::new(Rare {
+                    table,
+                    ..Rare::default()
+                })
+            }),
             line_if_empty: false,
             fieldset: FieldsetRole::None,
             fixed: false,

@@ -1016,10 +1016,7 @@ pub(crate) fn inline_content_inputs(
     node: NodeId,
     inputs: LayoutInput,
 ) -> LayoutInput {
-    if inputs.known_dimensions.width.is_some()
-        || pass.lbox(node).style.clone_display().inside()
-            != style::values::specified::box_::DisplayInside::Table
-    {
+    if inputs.known_dimensions.width.is_some() || !pass.lbox(node).is_table() {
         return inputs;
     }
     let Some(keyword) = WidthKeyword::of(pass, node, inputs) else {

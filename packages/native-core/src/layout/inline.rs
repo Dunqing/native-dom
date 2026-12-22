@@ -1142,8 +1142,7 @@ pub(crate) fn compute(
     // A table (whose inline content sits in an anonymous cell) is never narrower than its
     // content's min-content width, whatever its width, `max-width` or the width its
     // parent gives it (Chromium's table layout).
-    let is_table = pass.lbox(node).style.clone_display().inside()
-        == style::values::specified::box_::DisplayInside::Table;
+    let is_table = pass.lbox(node).is_table();
     let width = if is_table {
         width.max(min_content())
     } else {

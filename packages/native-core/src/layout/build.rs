@@ -129,10 +129,7 @@ impl Builder<'_> {
             self.engine.node_box[slot] = index;
         }
         // A replaced element with a table display lays out as replaced content.
-        if !self.query
-            && b.replaced().is_none()
-            && b.style.get_box().display.inside() == DisplayInside::Table
-        {
+        if !self.query && b.replaced().is_none() && b.is_table() {
             self.engine.built_tables.push(index);
         }
         self.engine.boxes.push(b);

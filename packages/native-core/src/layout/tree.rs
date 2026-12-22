@@ -58,7 +58,10 @@ fn layout_units(layout: &Layout) -> Layout {
 /// with (`table::align_cell`), as Chromium's `FinalizeTableCellLayout` moves a cell's
 /// children: their boxes, the out-of-flow candidates' static positions (not in a baseline
 /// cell without in-flow content, `table::shift_moves_out_of_flow`) and the baselines.
-/// An inline formatting context root moves its lines itself (`inline::compute`).
+/// An inline formatting context root moves its lines itself (`inline::compute`). Out of
+/// line, for a box with a shift: the layout of every other box skips it.
+#[cold]
+#[inline(never)]
 fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut LayoutOutput) {
     let shift = super::table::cell_shift(pass, node);
     if shift == 0.0 || pass.lbox(node).inline.is_some() {
@@ -82,6 +85,18 @@ fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut Layo
     output.baselines.last = output.baselines.last.map(|b| b + shift);
     // The scrollable overflow already reaches the cell's bottom, which the moved content
     // stays above: the row has room for it below its baseline.
+}
+
+/// Keeps table box `b` as wide as its layout made it, never narrower than its columns,
+/// where Taffy's grid and absolute layout give a box the width they computed for it
+/// (clamped by `max-width`), as Chromium. Out of line: every other box skips it with one
+/// flag read (`LBox::table`).
+#[cold]
+#[inline(never)]
+fn widen_table(b: &mut super::LBox) {
+    if let Some(size) = b.cache.layout_size() {
+        b.layout.size.width = b.layout.size.width.max(size.width);
+    }
 }
 
 pub(crate) struct LayoutPass<'a> {
@@ -194,7 +209,9 @@ impl LayoutPass<'_> {
     ) -> LayoutOutput {
         let mut output = self.dispatch(node, inputs, block_ctx);
         if inputs.run_mode == RunMode::PerformLayout {
-            shift_cell_content(self, node, &mut output);
+            if self.lbox(node).cell_shift() != 0.0 {
+                shift_cell_content(self, node, &mut output);
+            }
             end_margins_overflow(self, node, inputs, &mut output);
             let span_hoisted = std::mem::take(&mut self.span_hoisted);
             compute_oof_layout(self, node, &mut output);
@@ -238,9 +255,7 @@ impl LayoutPass<'_> {
             let inputs = super::table::inline_content_inputs(self, node, inputs);
             return super::inline::compute(self, node, inputs);
         }
-        if self.lbox(node).style.clone_display().inside()
-            == style::values::specified::box_::DisplayInside::Table
-        {
+        if b.is_table() {
             return super::table::compute(self, node, inputs);
         }
         let display = taffy::CoreStyle::box_generation_mode(&self.style(node));
@@ -487,19 +502,12 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn set_unrounded_layout(&mut self, node: NodeId, layout: &Layout) {
-        let mut layout = layout_units(layout);
-        // A table is as wide as its layout made it, never narrower than its columns, where
-        // Taffy's grid and absolute layout give a box the width they computed for it
-        // (clamped by `max-width`), as Chromium.
-        let b = self.lbox(node);
-        if b.style.get_box().display.inside()
-            == style::values::specified::box_::DisplayInside::Table
-        {
-            if let Some(size) = b.cache.layout_size() {
-                layout.size.width = layout.size.width.max(size.width);
-            }
+        let layout = layout_units(layout);
+        let b = self.lbox_mut(node);
+        b.layout = layout;
+        if b.is_table() {
+            widen_table(b);
         }
-        self.lbox_mut(node).layout = layout;
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
