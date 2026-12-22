@@ -1,21 +1,21 @@
 {
  "id": "t912",
  "title": "Review of t911",
- "depends_on": [
-  "t911"
- ],
+ "depends_on": [],
  "files": [
   "packages/native-core/src/layout/build.rs",
-  "packages/native-core/src/layout/tests.rs"
+  "packages/native-core/src/layout/tests.rs",
+  "packages/native-core/src/layout/text_geometry.rs"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t911 in a fresh session. Read results/t911-a*.json for the SHAs. Reproduce the bug it claims to fix (before and after, against Chromium), run /code-review medium on its diff, and look for new bugs. Fix clear-cause findings yourself when they stay in files you already read and your context is under about half full.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t912 and report `blocked` with the plan \"land <sha> on main\".",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t911 in a fresh session. Read results/t911-a1.json. Review 22476aa and f58785e (wip/perf-2-t911, on main c29ed91); f58785e's one-line text_geometry.rs change is accepted as part of the fix. Compare with Chromium 159, including dynamic changes of the parent's display and of position, and image inputs whose image loads or fails later. Don't land them: t939 does, after this review. In your result, say which SHAs to land or name the unfixed must-fix finding. Reproduce the bug it claims to fix (before and after, against Chromium), run /code-review medium on its diff, and look for new bugs. Fix clear-cause findings yourself when they stay in files you already read and your context is under about half full.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t912 and report `blocked` with the plan \"land <sha> on main\".",
  "model": null,
  "effort": "high",
- "status": "todo",
+ "status": "running",
  "session": null,
- "attempts": 0,
+ "attempts": 1,
  "wip_branch": null,
  "approval": "User: \"start the svg and input type=image layout gaps too\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "note": "r22 pass 64: started while t911 is blocked only on landing (depends_on was [t911])."
 }

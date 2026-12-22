@@ -1329,3 +1329,9 @@ Candidates from t914 (results/t914-a1.json), recorded and not queued: (1) lists 
 ## 2026-12-22 ~10:30 UTC (r22 pass 63): performance round ends
 
 Coordinator's pass instruction (not a user quote): the performance round ends once t928 lands, except checking CodSpeed's "getBoundingClientRect after width change" (139 -> 144.3 ms on b61b71d). No new performance tasks without the user or a new lead above the bar. t915 (n8n profile) was negative: no lead above the bar, no follow-ups (results/t915-a1.json). t928 has landed (c29ed91) and the benchmark reads 144.20 ms there, so t938 compares f5d9d867 with b61b71d by instruction count.
+
+## 2026-12-22 ~10:45 UTC (r22 pass 64): t911 accepted, candidates
+
+Coordinator's pass instruction (not a user quote): f58785e's one-line text_geometry.rs change, outside t911's files, is accepted because it fixes a regression the stretch would cause. t912 reviews 22476aa and f58785e; t939 lands them after it, one landing at a time.
+
+Candidates, recorded and not queued: (1) ::before/::after boxes and line boxes beside floats; (2) quirks-mode scrollingElement; (3) resource timing entries; (4) drag from selected text; (5) view-timeline, container queries, max-width: stretch and anchor positioning (19 tests); (6) image-input alt text that doesn't wrap in a narrow grid.

@@ -6,12 +6,12 @@
  "brief": "The user's request, quoted: \"yes, add both trilium suites, start a session in monitor-native-dom.\" The coordinator created the worker directly with the full brief in its prompt. It works in monitor-native-dom, touches no native-dom file, reports by message instead of a result file, and counts toward the run limit. It lands trilium-client itself; trilium-ckeditor5 waits until t890 and t916 are on native-dom's main: The pass that sees both t890's and t916's commits on native-dom main sends session_018ogydbGRtscXCgrvAA19Jt (t921) a message saying so, with the SHAs; it waits for this before landing trilium-ckeditor5 in monitor-native-dom.",
  "model": null,
  "effort": null,
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydbGRtscXCgrvAA19Jt",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"yes, add both trilium suites, start a session in monitor-native-dom.\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 58: happy-dom fix on monitor-native-dom main at da65207. trilium-ckeditor5 drafted (native-dom 24547c2: 3288/3337; Chromium 3337/3337), waits for the t890 landing (t930) on native-dom main; then the coordinator messages this session."
+ "note": "r22 pass 58: happy-dom fix on monitor-native-dom main at da65207. trilium-ckeditor5 drafted (native-dom 24547c2: 3288/3337; Chromium 3337/3337), waits for the t890 landing (t930) on native-dom main; then the coordinator messages this session.; r22 pass 64: landed on monitor-native-dom main: 588a1cf (trilium-client), da65207 (happy-dom versions), 76cb650 (trilium-ckeditor5; %an/%cn Dunqing, Void Build success). As t921 reported: at native-dom b61b71d the same 36 tests fail in 3 of 3 runs plus one flaky; 109-115 s, 1.64-1.87 GB; Chromium 78-89 s, 2.54 GB."
 }
