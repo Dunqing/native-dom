@@ -54,6 +54,31 @@ fn layout_units(layout: &Layout) -> Layout {
     }
 }
 
+/// Moves the in-flow content of table cell `node` down by the shift its table aligns it
+/// with (`table::align_cell`), as Chromium's `FinalizeTableCellLayout` moves a cell's
+/// children: their boxes, the out-of-flow candidates' static positions and the baselines.
+/// An inline formatting context root moves its lines itself (`inline::compute`).
+fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut LayoutOutput) {
+    let shift = pass.lbox(node).cell_shift();
+    if shift == 0.0 || pass.lbox(node).inline.is_some() {
+        return;
+    }
+    for i in 0..pass.lbox(node).children.len() {
+        let child = pass.lbox(node).children[i] as usize;
+        let b = &mut pass.engine.boxes[child];
+        if !b.out_of_flow {
+            b.layout.location.y += shift;
+        }
+    }
+    output
+        .oof_candidates
+        .translate(taffy::Point { x: 0.0, y: shift });
+    output.baselines.first = output.baselines.first.map(|b| b + shift);
+    output.baselines.last = output.baselines.last.map(|b| b + shift);
+    // The scrollable overflow already reaches the cell's bottom, which the moved content
+    // stays above: the row has room for it below its baseline.
+}
+
 pub(crate) struct LayoutPass<'a> {
     pub engine: &'a mut LayoutEngine,
     /// The out-of-flow boxes the positioned spans of the inline formatting context just laid
@@ -119,6 +144,7 @@ impl LayoutPass<'_> {
     ) -> LayoutOutput {
         let mut output = self.dispatch(node, inputs, block_ctx);
         if inputs.run_mode == RunMode::PerformLayout {
+            shift_cell_content(self, node, &mut output);
             end_margins_overflow(self, node, inputs, &mut output);
             let span_hoisted = std::mem::take(&mut self.span_hoisted);
             compute_oof_layout(self, node, &mut output);
