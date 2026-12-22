@@ -1,22 +1,22 @@
 {
-  "id": "t877",
-  "title": "Land held work: t857, t862/t863, t855",
-  "depends_on": [],
-  "files": [
-    "packages/runtime/src/dom/element.ts",
-    "docs/design/performance.md",
-    "packages/runtime/src/window-options.ts",
-    "packages/runtime/src/document-io.ts",
-    "docs/design/realm-mode.md"
-  ],
-  "status": "landed",
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand three held changes on main, one at a time, in this order: (1) t857: 0b6ac1a and e984503 (wip/perf-2-t857; not 4248b5c, which only adds research/); (2) t862/t863: 74a7477, 08f5b5d and t863's fix up to a650ff7 (wip/perf-2-t863, on be9a13d); (3) t855: 39e3ae9 (wip/perf-2-t855, docs only; not cf522e4). Read results/t857-a1.json, t863-a1.json and t855-a1.json first. In your result list each change's SHA on main and main's CI state.\n\nRules: the landing hold is lifted (both v0.0.14 release workflows succeeded and all 13 npm packages are at 0.0.14, 2026-12-22 03:51 UTC); this task is the coordinator's scheduled landing and overrides older hold text. The commits are already reviewed: no new /code-review. Verified pushes to main need no approval. Rebase (cherry-pick) with GIT_COMMITTER_* set to the user as the global guide says, and check %an/%cn. Run the gate AGENTS.md asks for each change after its rebase (main moved by the release commit b90a068, which touches version and workspace files, so read the Gate section's rebase rule against it); push one change at a time, only when its gate passes and main is not red. If a rebase conflicts in a way that changes behavior or a gate fails for a reason in the change, don't land that one: report `blocked` with the finding. Each push cancels main's older WPT run; that is expected. Release workflows, tags and publishing are off limits.",
-  "model": null,
-  "effort": "medium",
-  "session": "session_018ogydbqzjx1Yc5mRt6SDyU",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false
+ "id": "t877",
+ "title": "Land held work: t857, t862/t863, t855",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src/dom/element.ts",
+  "docs/design/performance.md",
+  "packages/runtime/src/window-options.ts",
+  "packages/runtime/src/document-io.ts",
+  "docs/design/realm-mode.md"
+ ],
+ "status": "landed",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand three held changes on main, one at a time, in this order: (1) t857: 0b6ac1a and e984503 (wip/perf-2-t857; not 4248b5c, which only adds research/); (2) t862/t863: 74a7477, 08f5b5d and t863's fix up to a650ff7 (wip/perf-2-t863, on be9a13d); (3) t855: 39e3ae9 (wip/perf-2-t855, docs only; not cf522e4). Read results/t857-a1.json, t863-a1.json and t855-a1.json first. In your result list each change's SHA on main and main's CI state.\n\nRules: the landing hold is lifted (both v0.0.14 release workflows succeeded and all 13 npm packages are at 0.0.14, 2026-12-22 03:51 UTC); this task is the coordinator's scheduled landing and overrides older hold text. The commits are already reviewed: no new /code-review. Verified pushes to main need no approval. Rebase (cherry-pick) with GIT_COMMITTER_* set to the user as the global guide says, and check %an/%cn. Run the gate AGENTS.md asks for each change after its rebase (main moved by the release commit b90a068, which touches version and workspace files, so read the Gate section's rebase rule against it); push one change at a time, only when its gate passes and main is not red. If a rebase conflicts in a way that changes behavior or a gate fails for a reason in the change, don't land that one: report `blocked` with the finding. Each push cancels main's older WPT run; that is expected. Release workflows, tags and publishing are off limits.",
+ "model": null,
+ "effort": "medium",
+ "session": "session_018ogydbqzjx1Yc5mRt6SDyU",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": true
 }

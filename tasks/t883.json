@@ -1,29 +1,27 @@
 {
-  "id": "t883",
-  "title": "Review of t882 (svg and input type=image layout sizes)",
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t882 (layout sizes for svg and input type=image) in a fresh session. Read results/t882-a1.json for the SHAs (on wip/perf-2-t882 unless landed) and tasks/t882.json for the brief. Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs (percentages, max/min sizes, flex and grid items, src or viewBox changes after layout, images off, broken images, other replaced elements). Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t883 and report `blocked` with the plan \"land <sha> on main\".",
-  "depends_on": [
-    "t882"
-  ],
-  "files": [
-    "packages/native-core/src/layout/replaced.rs",
-    "packages/native-core/src/layout/tests.rs",
-    "packages/native-core/src/document.rs",
-    "packages/native-core/src/document/",
-    "packages/native-core/src/napi/state.rs",
-    "packages/runtime/src/html/image-loading.ts",
-    "packages/runtime/src/html/image-size.ts",
-    "packages/runtime/src/html/embedded.ts",
-    "docs/design/image-loading.md",
-    "docs/compatibility.md"
-  ],
-  "model": null,
-  "effort": "high",
-  "status": "todo",
-  "session": null,
-  "attempts": 0,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false
+ "id": "t883",
+ "title": "Review of t882 (svg and input type=image layout sizes)",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t882 (layout sizes for svg and input type=image) in a fresh session. Read results/t882-a1.json for the SHAs (e6c3c7b, one commit on main 6c4fb25, wip/perf-2-t882; not landed: review that SHA) and tasks/t882.json for the brief. Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs (percentages, max/min sizes, flex and grid items, src or viewBox changes after layout, images off, broken images, other replaced elements). Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nThe result's known_gaps are already recorded (input type=image loading is follow-up t898; the viewBox-only flex/block sizing is t890): check they are accurate, don't report them again. main 6c4fb25 is red from another task's commits (runtime-compile-cache.test.ts WebAssembly-off test, Benchmarks 'window is not defined', screen closure +7.1% on purpose); t884 owns it, not yours.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t883 and report `blocked` with the plan \"land <sha> on main\".",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/layout/replaced.rs",
+  "packages/native-core/src/layout/tests.rs",
+  "packages/native-core/src/document.rs",
+  "packages/native-core/src/document/",
+  "packages/native-core/src/napi/state.rs",
+  "packages/runtime/src/html/image-loading.ts",
+  "packages/runtime/src/html/image-size.ts",
+  "packages/runtime/src/html/embedded.ts",
+  "docs/design/image-loading.md",
+  "docs/compatibility.md"
+ ],
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
 }
