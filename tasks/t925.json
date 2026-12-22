@@ -1,23 +1,23 @@
 {
- "id": "t925",
- "title": "Document how Vitest browser mode works in native-dom",
- "depends_on": [],
- "files": [
-  "docs/design/vitest-browser-mode.md",
-  "docs/design/vitest-integration.md",
-  "docs/design/README.md",
-  "packages/vitest/README.md",
-  "docs/migration.md"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nThe user's request, quoted: \"let's document how brwoser mode we support in Vitest now.\"\n\nGoal: a reader who knows Vitest but not this repository understands how native-dom runs browser-mode tests today without a browser. Today docs/design/vitest-integration.md \"Browser mode\" lists behaviors one by one and never describes the whole.\n\nNew doc: docs/design/vitest-browser-mode.md, linked from docs/design/README.md. Move the existing \"Browser mode\" section of docs/design/vitest-integration.md into it, keeping its content and commit references, and leave a pointer. Fix every link and anchor to the old section.\n\nCover, in this order:\n1. What a real browser-mode run does and what replaces each part (orchestrator page, tester iframe, provider, WebSocket RPC).\n2. What nativeDomBrowser() changes in the project config, and why browser.enabled is turned off.\n3. One test file's life from config to teardown.\n4. One action's path, such as page.getByRole().click(), from locator to dispatched events.\n5. One small diagram.\n6. Which vitest/browser APIs work, which differ, and which throw NeedsBrowserError. Take this from the code, not memory.\n7. The private Vitest parts used: point to the header of packages/vitest/src/browser/vitest-internals.ts rather than copying it, and say what breaks if one changes.\n8. What Vitest could make public: a summary of the proposal on wip/perf-2-t922 (research/t922/), marked as not posted.\n\nUser-facing usage stays in packages/vitest/README.md and docs/migration.md: link, don't repeat. If either is wrong against the code, fix it.\n\nCheck every claim in the code at main, with file references. Plain, short sentences. Check the header of vitest-internals.ts against the actual private uses in packages/vitest/src (for example src/node) and report in your result any it misses.\n\nLeave alone \"What belongs upstream\" in docs/design/vitest-integration.md and the comment above TESTING_LIBRARY_DOM in packages/vitest/src/browser/index.ts: t923 (running, branch wip/perf-2-t923) is editing them.\n\nDeslop pass over added and changed lines before pushing (cut filler, hedges, intensifiers, restated summaries; every claim with its source). Commit subjects follow main's Conventional Commit style (docs:). Post nothing upstream; put no vitest-dev/vitest issue or PR number or URL in a commit message.\n\nGate: docs only, `pnpm -w fmt` and `pnpm -w docs:links`. No separate review task: the coordinator shows the doc to the user.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main. Push the gated commits, rebased on main, to wip/perf-2-t925 and write status `landed` in your result, with sha = the wip head (the board's meaning here: ready for the user to read and for the next landing after that).",
- "model": null,
- "effort": "high",
- "status": "done",
- "session": "session_018ogydbMzkodmnGeuLDH322",
- "attempts": 1,
- "wip_branch": "wip/perf-2-t925",
- "approval": null,
- "blocked_by": null,
- "archived": false,
- "note": "r22 pass 52: 2ea4c5d1 on wip/perf-2-t925, not on main; the coordinator showed the page to the user, their OK to land is pending."
+  "id": "t925",
+  "title": "Document how Vitest browser mode works in native-dom",
+  "depends_on": [],
+  "files": [
+    "docs/design/vitest-browser-mode.md",
+    "docs/design/vitest-integration.md",
+    "docs/design/README.md",
+    "packages/vitest/README.md",
+    "docs/migration.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nThe user's request, quoted: \"let's document how brwoser mode we support in Vitest now.\"\n\nGoal: a reader who knows Vitest but not this repository understands how native-dom runs browser-mode tests today without a browser. Today docs/design/vitest-integration.md \"Browser mode\" lists behaviors one by one and never describes the whole.\n\nNew doc: docs/design/vitest-browser-mode.md, linked from docs/design/README.md. Move the existing \"Browser mode\" section of docs/design/vitest-integration.md into it, keeping its content and commit references, and leave a pointer. Fix every link and anchor to the old section.\n\nCover, in this order:\n1. What a real browser-mode run does and what replaces each part (orchestrator page, tester iframe, provider, WebSocket RPC).\n2. What nativeDomBrowser() changes in the project config, and why browser.enabled is turned off.\n3. One test file's life from config to teardown.\n4. One action's path, such as page.getByRole().click(), from locator to dispatched events.\n5. One small diagram.\n6. Which vitest/browser APIs work, which differ, and which throw NeedsBrowserError. Take this from the code, not memory.\n7. The private Vitest parts used: point to the header of packages/vitest/src/browser/vitest-internals.ts rather than copying it, and say what breaks if one changes.\n8. What Vitest could make public: a summary of the proposal on wip/perf-2-t922 (research/t922/), marked as not posted.\n\nUser-facing usage stays in packages/vitest/README.md and docs/migration.md: link, don't repeat. If either is wrong against the code, fix it.\n\nCheck every claim in the code at main, with file references. Plain, short sentences. Check the header of vitest-internals.ts against the actual private uses in packages/vitest/src (for example src/node) and report in your result any it misses.\n\nLeave alone \"What belongs upstream\" in docs/design/vitest-integration.md and the comment above TESTING_LIBRARY_DOM in packages/vitest/src/browser/index.ts: t923 (running, branch wip/perf-2-t923) is editing them.\n\nDeslop pass over added and changed lines before pushing (cut filler, hedges, intensifiers, restated summaries; every claim with its source). Commit subjects follow main's Conventional Commit style (docs:). Post nothing upstream; put no vitest-dev/vitest issue or PR number or URL in a commit message.\n\nGate: docs only, `pnpm -w fmt` and `pnpm -w docs:links`. No separate review task: the coordinator shows the doc to the user.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main. Push the gated commits, rebased on main, to wip/perf-2-t925 and write status `landed` in your result, with sha = the wip head (the board's meaning here: ready for the user to read and for the next landing after that).",
+  "model": null,
+  "effort": "high",
+  "status": "landed",
+  "session": "session_018ogydbMzkodmnGeuLDH322",
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t925",
+  "approval": "User (2026-12-22, r22): \"yes, land the browser mode page with that change\"",
+  "blocked_by": null,
+  "archived": false,
+  "note": "r22 pass 52: 2ea4c5d1 on wip/perf-2-t925, not on main; the coordinator showed the page to the user, their OK to land is pending. r22 pass 53: user OKd landing with the change (decisions.md); lands via t927."
 }

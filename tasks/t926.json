@@ -1,22 +1,21 @@
 {
- "id": "t926",
- "title": "Follow-up to t925: private Vitest uses in the header, stale doc reference",
- "depends_on": [
-  "t903"
- ],
- "files": [
-  "docs/design/vitest-browser-mode.md",
-  "packages/vitest/src/browser/vitest-internals.ts",
-  "packages/vitest/src/browser/input/pointer.ts"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFollow-up to t925 (read results/t925-a1.json). Start only after the user's OK to land t925; docs/design/vitest-browser-mode.md exists on wip/perf-2-t925 until that lands, so base on main once it is there. t923 edits docs/design/vitest-integration.md too: rebase over it.\n\n(1) In docs/design/vitest-browser-mode.md, replace the reference to the wip/perf-2-t922 branch in \"What Vitest could make public\" with a sentence on what a public API would remove.\n(2) Add the private uses listed in t925-a1.json's vitest_internals_header_misses to the header comment of packages/vitest/src/browser/vitest-internals.ts (check each against the code), then drop the page's own duplicate list if the header now covers it.\n(3) Fix the stale doc reference at packages/vitest/src/browser/input/pointer.ts:255 (the rule is now in vitest-browser-mode.md#behavior-details).\n\nDocs and comments only. Deslop the changed lines. Gate per AGENTS.md. Commit subjects follow main's Conventional Commit style.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push to wip/perf-2-t926 and write status `landed` with sha = the wip head.",
- "model": null,
- "effort": "medium",
- "status": "blocked",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": null,
- "blocked_by": "user's OK to land t925",
- "archived": false
+  "id": "t926",
+  "title": "Follow-up to t925: private Vitest uses in the header, stale doc reference",
+  "depends_on": [],
+  "files": [
+    "docs/design/vitest-browser-mode.md",
+    "packages/vitest/src/browser/vitest-internals.ts",
+    "packages/vitest/src/browser/input/pointer.ts"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFollow-up to t925 (read results/t925-a1.json). User (2026-12-22, r22): \"yes, land the browser mode page with that change\". The change: remove the temporary-branch link from the page and complete the list of private Vitest parts in the code.\n\nBase: wip/perf-2-t925 rebased over wip/perf-2-t923 (head e5fa35d). t923 and t925 both edit docs/design/vitest-integration.md: keep both changes. Neither is on main yet.\n\n(1) In docs/design/vitest-browser-mode.md, replace the reference to the wip/perf-2-t922 branch in \"What Vitest could make public\" with a sentence on what a public API would remove.\n(2) Add the private uses listed in t925-a1.json's vitest_internals_header_misses to the header comment of packages/vitest/src/browser/vitest-internals.ts (check each against the code), then drop the page's own duplicate list if the header now covers it.\n(3) Fix the stale doc reference at packages/vitest/src/browser/input/pointer.ts:255 (the rule is now in vitest-browser-mode.md#behavior-details).\n\nDocs and comments only. Deslop the changed lines. Gate per AGENTS.md. Commit subjects follow main's Conventional Commit style.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push to wip/perf-2-t926 and write status `landed` with sha = the wip head.",
+  "model": null,
+  "effort": "medium",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t926",
+  "approval": "User (2026-12-22, r22): \"yes, land the browser mode page with that change\"",
+  "blocked_by": null,
+  "archived": false,
+  "note": "r22 pass 53: wait on t903 dropped: t902 did not change pointer.ts and t903 has pushed nothing; t926 changes only the comment at pointer.ts:255."
 }

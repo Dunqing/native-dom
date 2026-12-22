@@ -1287,3 +1287,7 @@ The user said: "let's document how brwoser mode we support in Vitest now." Task 
 The user's effort rule changed today (dotfiles 0c7b1f6, task-board-coordination skill): `high` for writing, fixing, investigating or reviewing code; `medium` for landing reviewed work, docs, PR text, restacks, and reviews of trivial fixes. board.json's fix_task_flow note corrected: batch reviews get high.
 
 As the coordinator reports it: the user has the shorter Vitest API proposal text from the coordinator's chat, to rewrite in their own words. Nothing is posted.
+
+## 2026-12-22 ~08:37 UTC (r22 pass 53): land the browser mode page
+
+The user said: "yes, land the browser mode page with that change". The change: remove the temporary-branch (wip/perf-2-t922) link from the page, and complete the list of private Vitest parts in the code (header of vitest-internals.ts). t926 makes it; t927 lands t923, t925 and t926 (t902 too if t903 is done).
