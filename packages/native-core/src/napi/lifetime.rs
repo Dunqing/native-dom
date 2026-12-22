@@ -175,8 +175,8 @@ impl NativeDocument {
     /// on `release_wrappers` and `release_pins` free what they release at once. Frees what
     /// nothing holds now and returns how many nodes went. The nodes script still reaches
     /// stay usable, as after any reclaim. On Mantine's Jest suite the closed documents a
-    /// worker still held after a forced collection reported 0.5-1.8 MB on b90a068 and
-    /// 0.0-0.3 MB with this (docs/design/performance.md, "Closing a window").
+    /// long-lived worker still held after a forced collection held 0.8-3.9 MB on 755ab2b
+    /// and 0.2-0.8 MB with this (docs/design/performance.md, "Closing a window").
     #[napi]
     pub fn free_after_close(&mut self, env: Env) -> u32 {
         self.window_closed = true;
