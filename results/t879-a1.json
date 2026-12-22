@@ -1,0 +1,37 @@
+{
+ "task": "t879",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "a75d98a0 on main (parent 1e67b412)",
+ "wip_branch": "wip/perf-2-t879 (copy of the landed commit, for cleanup)",
+ "gate": "a75d98a0 rebased on 1e67b412 (Node 22): full AGENTS.md gate (cargo fmt --check, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack all pass; main was green before the push. /code-review medium: two findings; thead order in fixed layout fixed (sections now laid out in table order), the <col span> relayout left as a gap (needs src/document.rs, outside the task's files); reviews of both fix diffs found nothing.",
+ "wpt": "https://github.com/Dunqing/native-dom/actions/runs/50982368198 on 2faae59d (the same tree before the last rebase onto 1e67b412, which only touched stylo): css/cssom, dom/ranges, selection, intersection-observer, resize-observer, html/semantics/forms, html/interaction/focus, success. The manifest has no table or col folder.",
+ "screen": "18b724b5 vs 2faae59d, 3 runs, alloc-counter bindings: no counter CHANGED (layout jsBytesPerOp 713/713, rustCallsPerOp 357/357); only time rows moved, within spread.",
+ "ckeditor_suite": {
+  "setup": "Trilium 30d9a544 packages/ckeditor5, release bindings, Node 22, pool forks",
+  "before": "main 755ab2b9: 3261 passed / 63 failed",
+  "after_same_base": "branch on 755ab2b9 (before the quirks and section-order fixes): 3271 / 53; 12 fail->pass, 2 pass->fail (scrollable_bar 'stops a hold...' also fails alone on main's binding; table_touch_selection edge test below)",
+  "after_final": "2faae59d on 18b724b5: 3274 passed / 50 failed; the 3 extra passes against the same-base run come from main's new commits or flake, not tables",
+  "fail_to_pass": [
+   "all 8 TableColumnBar dividers targets",
+   "9th: 'scrolls the table near the ends of its visible part' passes",
+   "TableColumnBar layout leaves room after the end of a scrolling table while touch is in use",
+   "DistributeTableColumnsCommand measures right-to-left content",
+   "the edge fades of a scrolling table leaves the scrolling tables that a widget draws to their own editor"
+  ],
+  "pass_to_fail": [
+   "TableTouchSelection dragging selects up to the cells at the edge when the handle leaves the table: it probes the table's last pixel (box.right - 1 = 382). Chromium's collapsed table border is 0.5 px, so its last cell ends at 382.5; native-dom keeps the whole 1 px border, so the cell ends at exactly 382 (LayoutUnit). On main it ended at 382.00003 from f32 rounding and the point hit it by luck. Classified under the documented collapsed-border gap (docs/compatibility.md table line now says so); a fix is collapsed-border geometry, a separate feature."
+  ]
+ },
+ "summary": [
+  "Ported Chromium's column algorithm (table_layout_utils.cc) to layout/table/columns.rs: <col>/<colgroup> widths and span, cell fixed/percentage widths, colspan, auto and fixed table-layout in LayoutUnits, GRIDMIN as a floor even under a flex container's known width (this stopped CKEditor's overflow toggle loop).",
+  "RTL tables place columns from the right; <col>/<colgroup> get rects over their columns and are skipped by hit testing and caret-from-point; cells take the table's size whatever their own min/max; content-box cell height leaves out padding except in quirks mode; sections laid out in table order.",
+  "Regression tests: 6 generated table tests with Chromium 159 rects (standards mode), hit-test and caret tests, quirks cell height."
+ ],
+ "gotchas": [
+  "The preinstalled Chromium is 159, not 158 as docs/compatibility.md says.",
+  "layout/tests.rs's layout() helper parses without a doctype, so tests run in quirks mode; Chromium probes with page.setContent need the same doctype choice (table cell height differs between modes).",
+  "Changing a <col>'s span attribute doesn't relayout: 'span' isn't in layout_reads_attribute (src/document.rs, outside this task's files). One-line follow-up.",
+  "The Trilium/CKEditor workspace had to be rebuilt in the scratchpad (standalone pnpm workspace with native-core linked via a pnpm override); without the override pnpm nests the npm release binding."
+ ]
+}
