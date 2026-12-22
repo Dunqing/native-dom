@@ -4400,29 +4400,41 @@ fn a_cell_aligns_on_a_first_line_that_overflows_its_block() {
     // Measured in Chromium 159: a cell aligns on its first line even when the line
     // overflows a block of a fixed height, in a block or not, so the cell keeps its content
     // at its top and the other cell's span moves down as when the block fits its line. A
-    // scroll container clips its baseline to its height. Relayouts keep it.
-    let html = |x: &str, wrap: bool| {
-        let x = format!("<div id=x style='font-size:30px;{x}'>A</div>");
-        let x = if wrap {
-            format!("<div style='height:5px'>{x}</div>")
-        } else {
-            x
-        };
+    // scroll container clips its baseline to its height, a flex or grid container without
+    // lines gives its item's end, and a block without either gives none. Relayouts keep it.
+    let line = |x: &str| format!("<div id=x style='font-size:30px;{x}'>A</div>");
+    let item = |display: &str| {
         format!(
-            "<!DOCTYPE html><table><tr style='vertical-align:baseline'><td id=a rowspan=2>{x}\
-             <td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>"
+            "<div style='height:10px'><div id=x style='display:{display}'>\
+             <div style='width:20px;height:50px'></div></div></div>"
         )
     };
-    for (x, wrap, rects) in [
-        ("", false, [3.0, 14.0, 53.0]),
-        ("height:10px", false, [3.0, 14.0, 53.0]),
-        ("height:10px", true, [3.0, 14.0, 53.0]),
-        ("height:0", false, [3.0, 14.0, 53.0]),
-        ("height:10px;overflow:hidden", false, [8.0, 9.0, 48.0]),
+    for (content, rects) in [
+        (line(""), [3.0, 14.0, 53.0]),
+        (line("height:10px"), [3.0, 14.0, 53.0]),
+        (
+            format!("<div style='height:5px'>{}</div>", line("height:10px")),
+            [3.0, 14.0, 53.0],
+        ),
+        (line("height:0"), [3.0, 14.0, 53.0]),
+        (line("height:10px;overflow:hidden"), [8.0, 9.0, 48.0]),
+        (item("flex"), [3.0, 44.0, 83.0]),
+        (item("grid"), [3.0, 44.0, 83.0]),
+        (
+            "<div style='height:10px'><div id=x style='height:30px'></div></div>".to_owned(),
+            [8.0, 9.0, 48.0],
+        ),
     ] {
-        let mut doc = layout(&html(x, wrap), TABLE_CSS);
+        let mut doc = layout(
+            &format!(
+                "<!DOCTYPE html><table><tr style='vertical-align:baseline'><td id=a rowspan=2>\
+                 {content}<td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr>\
+                 </table>"
+            ),
+            TABLE_CSS,
+        );
         let rects_of = |doc: &Doc| [doc.rect("x").1, doc.rect("y").1, doc.rect("a").3];
-        assert_eq!(rects_of(&doc), rects, "{x}");
+        assert_eq!(rects_of(&doc), rects, "{content}");
         let a = doc.id("a");
         doc.store
             .set_attribute(a, "style", "vertical-align:middle")
@@ -4430,7 +4442,7 @@ fn a_cell_aligns_on_a_first_line_that_overflows_its_block() {
         doc.relayout(2.0);
         doc.store.set_attribute(a, "style", "").unwrap();
         doc.relayout(3.0);
-        assert_eq!(rects_of(&doc), rects, "{x} after relayouts");
+        assert_eq!(rects_of(&doc), rects, "{content} after relayouts");
     }
 }
 
