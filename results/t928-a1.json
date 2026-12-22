@@ -1,0 +1,17 @@
+{
+ "task": "t928",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "c29ed91 (main, b61b71d..c29ed91: 38af42b = af68db9, 9d219ab = c034efa, c29ed91 = eed3578)",
+ "gate": "On c29ed91 before the push: cargo fmt --check, clippy -D warnings, pnpm -w check, docs:links, typecheck, test, build, pack:js:check, test:consumer, native-core test/napi release build/runtime build+test/build/typecheck:dts/pack --dry-run and release:packages:pack all passed. WPT css/selectors,dom/nodes on wip/perf-2-t928 (c29ed91): 13808/16855, 0 unexpected (run 51029934273). After the push, on c29ed91: CI success, WPT success, CodSpeed success (32 untouched, 29 skipped).",
+ "summary": [
+  "Cherry-picked af68db9, c034efa, eed3578 onto main b61b71d with no conflicts; main did not move before the push. 0c985cc (research) stays on wip/perf-2-t914.",
+  "CodSpeed 'getBoundingClientRect after width change', absolute (CodSpeed API, run 6b2a4f30 on c29ed91 vs 6b2a4974 on b61b71d): 144.20 ms vs 144.34 ms. Near 144, not 139: the 139 -> 144.3 ms move at t930's push is likely real (or the runner's hardware changed for good), not one-run noise; t913 doesn't change it.",
+  "WPT pass count equals t914's run on b0e3293 (13808/16855)."
+ ],
+ "gotchas": [
+  "vp is not on PATH in a fresh container; setup-repo installs the workspace dependencies.",
+  "CodSpeed summaries omit absolute times for untouched benchmarks. The public GraphQL endpoint answers unauthenticated: POST https://gql.codspeed.io/ with query{repository(owner:\"Dunqing\",name:\"native-dom\",provider:GITHUB){run(id:\"<run id from the compare URL>\"){results{time benchmark{name}}}}} (time in seconds)."
+ ],
+ "wip_branch": "wip/perf-2-t928 (same as c29ed91; can be deleted)"
+}
