@@ -1,0 +1,12 @@
+src/plugins/inline_widget_caret.spec.ts
+src/plugins/format_painter/format_painter_ui.spec.ts
+src/plugins/hidden_blocks.spec.ts
+src/plugins/collapsible/open_state.spec.ts
+src/plugins/table_column_bar/table_column_bar.spec.ts
+src/plugins/table_touch_selection/table_touch_selection.spec.ts
+src/plugins/table_distribute_columns.spec.ts
+src/plugins/table_scroll.spec.ts
+src/plugins/math/main_form_view.spec.ts
+src/plugins/math/math_command.spec.ts
+src/plugins/math/math_input_view.spec.ts
+src/plugins/math/math_input_view_unavailable.spec.ts
