@@ -21,6 +21,6 @@
   "wip_branch": "wip/perf-2-t898",
   "approval": "User: \"start the svg and input type=image layout gaps too\"",
   "blocked_by": "t916",
-  "archived": false,
+  "archived": true,
   "note": "r22 pass 43: blocked only on its landing turn (30cf748, plan \"land 30cf748 on main\"); review t899 started, a landing task follows the review. r22 pass 45: reviewed by t899; t916 lands it."
 }
