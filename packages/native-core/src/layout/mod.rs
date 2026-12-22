@@ -495,11 +495,12 @@ impl LayoutEngine {
             }),
         );
         self.run_ends = run_ends;
+        let old_table_state = self.table_state;
         let (restyled, table_state) = table::collapse::apply(
             &mut self.boxes,
             styles,
             &self.built_tables,
-            moves && self.table_state,
+            moves && old_table_state,
         );
         self.table_state = table_state;
         let new_hazard = reuse::float_hazard(&self.boxes);
@@ -509,7 +510,7 @@ impl LayoutEngine {
                 &mut old_boxes,
                 &old_node_box,
                 &moved,
-                &restyled,
+                (&restyled, old_table_state),
                 &self.float_hazard,
                 &new_hazard,
             )

@@ -67,13 +67,14 @@ impl Moved {
 /// Moves the caches and layout results of `old`'s boxes to the clean boxes of `new`, and
 /// clears those of moved boxes that are not clean. `old_hazard` and `new_hazard` are the
 /// trees' [`float_hazard`]s; `restyled` are moved boxes whose collapsed table borders
-/// changed ([`super::table::collapse::apply`]), which are not clean.
+/// changed ([`super::table::collapse::apply`]), which are not clean. `old_shifts` is
+/// whether a cell of `old` may have an alignment shift.
 pub(super) fn carry_over(
     new: &mut [LBox],
     old: &mut [Option<LBox>],
     old_node_box: &[u32],
     moved: &Moved,
-    restyled: &[u32],
+    (restyled, old_shifts): (&[u32], bool),
     old_hazard: &[bool],
     new_hazard: &[bool],
 ) -> Reuse {
@@ -141,11 +142,7 @@ pub(super) fn carry_over(
                 (Some(a), Some(z)) => same_atoms(a, z, &matched, &clean),
                 _ => false,
             };
-            // A cell's cached layout has its content moved by its table's alignment shift,
-            // which only a table applies: a cell whose row left its table lays out again.
-            let shift_kept =
-                o.cell_shift() == 0.0 || super::table::collapse::table_of(new, i).is_some();
-            clean[i] = children_clean && inline_clean && shift_kept;
+            clean[i] = children_clean && inline_clean;
         } else {
             // The same box: its inputs and children are those it had.
             let targets_clean = b.inline.as_ref().is_none_or(|content| {
@@ -157,6 +154,32 @@ pub(super) fn carry_over(
             clean[i] = targets_clean
                 && b.children.iter().all(|&c| clean[c as usize])
                 && !restyled_box.get(i).is_some_and(|&r| r);
+        }
+    }
+    // A cell's cached layout has its content moved by its table's alignment shift, which
+    // only a table applies: a cell whose row left its table lays out again, and so do the
+    // boxes it is in. A moved cell keeps its shift until `collapse::apply` checks it.
+    let mut cell_shifts = false;
+    if old_shifts {
+        for i in 0..new.len() {
+            if !clean[i] || moved.from(i) != NONE {
+                continue;
+            }
+            if old[matched[i] as usize]
+                .as_ref()
+                .is_none_or(|o| o.cell_shift() == 0.0)
+            {
+                continue;
+            }
+            if super::table::collapse::table_of(new, i).is_some() {
+                cell_shifts = true;
+                continue;
+            }
+            let mut j = i as u32;
+            while j != NONE && clean[j as usize] {
+                clean[j as usize] = false;
+                j = new[j as usize].parent;
+            }
         }
     }
     // Old index to new index, for the clean boxes.
@@ -175,7 +198,6 @@ pub(super) fn carry_over(
         n
     };
     let mut clean_boxes = 0;
-    let mut cell_shifts = false;
     for (i, b) in new.iter_mut().enumerate() {
         if moved.from(i) != NONE {
             if clean[i] {
@@ -214,7 +236,6 @@ pub(super) fn carry_over(
             let hoisted: Vec<u32> = old_rare.hoisted.iter().map(|&h| renumber(h)).collect();
             // The cached layout has the cell's content moved by this much.
             let cell_shift = old_rare.cell_shift;
-            cell_shifts |= cell_shift != 0.0;
             if !hoisted.is_empty()
                 || !matches!(detailed, taffy::DetailedLayoutInfo::None)
                 || cell_shift != 0.0
