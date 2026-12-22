@@ -253,3 +253,63 @@ Not run: `pnpm release`, tag creation, publishing. Cloud sessions can't create t
    - pushes `main` and both tags to origin (bumpp pushes the commit and `native-core-v0.0.14` after asking for confirmation; the script then pushes `packages-v0.0.14`).
 3. The tag pushes start `Release: native core` (eight platform bindings and `@native-dom/native-core`) and `Release: JS packages` (runtime, vitest, vitest-environment-native-dom, jest-environment), which publish 0.0.14 to npm. Published Smoke runs after them.
 4. The release builds on whatever main is at step 2: check that head's CI, and that it includes t851, first.
+
+## 8. Addendum (t854): re-audit of `ac52bdc..be9a13d`
+
+**Verdict: go for `be9a13d007d0cb393959b6deba939fe56318d2af`** (main's head when checked, 2026-12-22 ~03:10 UTC). No new failure in any suite, CI, WPT and CodSpeed are green, and `release:unified:check` passes. The review found two non-blocking issues in `9b60e45` (below), for follow-up tasks. Data: `wip/perf-2-t854` `research/t854/`.
+
+Range: 10 commits after the audited candidate `ac52bdc` (20ea41e, 9b7896c, 9aeedfe, cfb1e31, 1103cb6 #2, efe6156 #3, a34424f #4, 9b60e45, d84b184, be9a13d), 31 files, +1028/-84.
+
+### Review (`/code-review medium` on the range)
+
+- **Link mirror contract holds.** efe6156 widens a mirror chunk to its link slots plus one name code per node. `link_mirror.rs` hands out 256*8 + 256 = 2304 words, and `tree-links.ts` checks `MIRROR_CHUNK_WORDS`, also 2304, in 4865c13's load-time check. Held chunks are unchanged. The 132 name codes match `MIRRORED_HTML_NAMES` in name and order (checked by script and by `mirror-names.test.ts`). `STATUS_MAY_HAVE_FORM` is 11 on both sides. So `linkChunk(0).length` is now 2304, not 2048.
+- **Follow-up, not a blocker:** `window-options.ts:388` (9b60e45). A fetch that replaced Node's global before the Window was created now gets a Proxy over the caller's init. An unlinked window FormData reaches it as a multipart Blob. This is intended (comment and new test: wrapper fetches send multipart), but a mock that asserts `toBe(init)` or `body instanceof FormData` on that path now fails. The Vitest environment creates its Window before setup files, so mocks installed by tests don't take this path. No suite hit it.
+- **Follow-up, not a blocker:** `document-io.ts:165` (9b60e45). DOMParser's XML copy cache now parses and keeps a copy on first sight. A one-off parse costs a parse plus a native import (about 260 + 110 µs by t847's figures, against 260 µs before), and a window keeps up to 128 copies. The doc comment still says "null the first time". This is performance only: the output is the same.
+
+### CI, WPT and CodSpeed on `be9a13d`
+
+- CI [50811540105](https://github.com/Dunqing/native-dom/actions/runs/50811540105): success (Workspace on Node 22, 24 and 26, Measurement screen). The native-core jobs were skipped on `be9a13d`, which has no native change. They last ran green on `a34424f` and `cfb1e31`, whose pushes contain every native change in the range (9b7896c, 9aeedfe, 20ea41e and efe6156).
+- WPT [50811540613](https://github.com/Dunqing/native-dom/actions/runs/50811540613): success (Plan, 8 shards, Merge and classify).
+- CodSpeed [50811540264](https://github.com/Dunqing/native-dom/actions/runs/50811540264): success.
+- Every push in the range ran CI green. No run on the range failed or is pending.
+
+### Real-world suites in realm mode, on `be9a13d`
+
+Same harness command as section 3 (`bench:real --dom=native-dom --pool=<vmThreads|vmForks> --runs=1 --warmup=0`), monitor-native-dom `4544c97`, Node 24.24.0, installed from packs of `be9a13d` with a release binding (19,351,568 bytes, harness `profile: release`, commit `be9a13d`, not dirty).
+
+**All 24 runs match `46c7b858` (section 3) in pass, fail and skip counts, and the failing tests have the same names.** The failures are section 3's pre-existing vm-pool failures: tanstack-query-core 3, vueuse vmThreads 4, reka-ui-core 3, element-plus 2 and nuxt-ui 3 accepted. Table: `research/t854/realm-suites/compare-46c7b858-vs-be9a13d.md`.
+
+### Browser-mode projects, on `be9a13d`
+
+`bench:browser --mode=native-dom`, same install and binding (release, stylo+layout, `be9a13d`), Node 24.24.0. The counts are identical to t849's run on `2eeb49f` (release binding from that commit, Node 22):
+
+| Project       | `2eeb49f` (t849)      | `be9a13d`             |
+| ------------- | --------------------- | --------------------- |
+| vuetify       | 1455/1491, 0 failed   | 1455/1491, 0 failed   |
+| bits-ui       | 1609/1620, 0 failed   | 1609/1620, 0 failed   |
+| umbraco-ui    | 1122/1122             | 1122/1122             |
+| bootstrap     | 1664/1664             | 1664/1664             |
+| preact        | 1486/1497, 0 failed   | 1486/1497, 0 failed   |
+| base-ui-solid | 10166/10644, 0 failed | 10166/10644, 0 failed |
+| vueuse        | 750/766, 8 failed     | 750/766, 8 failed     |
+
+All 8 vueuse failures are `useIDBKeyval` cross-tab tests. They are not a regression: IndexedDB is a listed missing API, and the same tests failed in t849's run.
+
+### Trilium ckeditor5, on `be9a13d`
+
+Trilium `30d9a544`, `packages/ckeditor5` in browser mode (t850's `vitest.native.config.ts`, pool forks), with runtime and vitest packed from `be9a13d`. t851's pnpm override links native-core to the checkout's **release** binding. The runtime loads `/home/user/native-dom/packages/native-core` (no nested copy), and `linkChunk(0).length` is 2304, head's size.
+
+- Full suite: **3260 passed / 64 failed of 3324**, 26 failed files. t851's `b8c046e` run (debug binding) got 3260 / 64 with **the same 64 failing tests by name**. The known-flaky "scrollable bar stops a hold…" test failed in both runs.
+- `content_embed_caret`: 29/29 (none of its tests are among the failures).
+
+### `pnpm release:unified:check` on `be9a13d`
+
+**Passed (exit 0) in 9 min 40 s**, Node 22.24.0, debug binding for the tests. Notices are current (125 crates). `check` and `typecheck` report 0 errors and 50 warnings. Tests: native-core `cargo test` 436 passed, 1 ignored; Vitest 1394/1394, 221 passed with 2 skipped, 187/187, 88/88 and 32/32. build, pack:js:check, the consumer smoke, `release:packages:pack` and the native-core `pack --dry-run` passed. No tracked file changed. Log: `research/t854/release-check-be9a13d.txt`.
+
+### Not covered
+
+Directus, n8n, Element Web, Mattermost and antd (as in section 3), the default `realmPool()` side, and `suite:element-plus` with the extended options. No commit in the range touches timers, `requestAnimationFrame` or observers.
+
+### Release plan update
+
+Section 7 applies with **`be9a13d007d0cb393959b6deba939fe56318d2af`** as the head to release, provided main hasn't moved. If main moves, a new commit needs its own check. `pnpm release`, tags and publishing remain the user's steps.

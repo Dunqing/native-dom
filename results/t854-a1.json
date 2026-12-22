@@ -1,0 +1,22 @@
+{
+  "task": "t854",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "be9a13d007d0cb393959b6deba939fe56318d2af",
+  "verdict": "go",
+  "head_sha": "be9a13d007d0cb393959b6deba939fe56318d2af",
+  "gate": "No code change (audit only). pnpm release:unified:check on be9a13d: exit 0, 9 min 40 s.",
+  "summary": "GO for be9a13d (main head, unchanged since the brief). ac52bdc..be9a13d (10 commits): CI 50811540105, WPT 50811540613 and CodSpeed 50811540264 green on be9a13d. The native-core jobs ran green on a34424f and cfb1e31, which cover every native change. Realm suites (12 suites x vmThreads/vmForks, release binding be9a13d, Node 24.24.0, monitor 4544c97) match 46c7b858 exactly, with the same failing tests. Browser-mode projects on be9a13d have the same counts as t849's 2eeb49f run (vueuse's 8 useIDBKeyval failures, known missing IndexedDB). Trilium ckeditor5 30d9a544 with the same-commit release binding (linkChunk(0).length 2304, no nested copy): 3260/64 of 3324, the same 64 failing tests as t851's b8c046e run, content_embed_caret 29/29. The link mirror contract matches 4865c13's check: chunks are now 2304 words (efe6156 name codes), and 132 name codes match in order. Addendum: section 8 of RELEASE-AUDIT-0.0.14.md.",
+  "finding": "Two non-blocking review findings in 9b60e45, each needing a follow-up task (no fix landed): (1) window-options.ts:388: a fetch that replaced the global before the Window was created now gets a Proxy init, and an unlinked FormData arrives as a Blob. The change is intended, but mocks asserting identity or FormData on that path break. (2) document-io.ts:165: the DOMParser XML cache now parses and imports on first sight (a one-off parse costs about +110 us, up to 128 copies kept per window), and the doc comment is stale.",
+  "known_gaps": [
+    "Not run: Directus, n8n, Element Web, Mattermost, antd, the default realmPool() side, and the extended element-plus run (no timer, rAF or observer change in the range).",
+    "Trilium baseline (t851) used a debug binding; this run used a release one."
+  ],
+  "gotchas": [
+    "Head's mirror chunks are 2304 words (2048 link slots + 256 name codes since efe6156), so harness checks expecting 2048 must use 2304 from efe6156 on.",
+    "bench:real:install --tarballs from a pack made with --pack keeps the harness install independent of the checkout, so a later release:unified:check (debug rebuild) doesn't make the install stale.",
+    "/opt/node24 is now Node 24.24.0, not t848's 24.22.3."
+  ],
+  "wip_branch": "wip/perf-2-t854",
+  "research_sha": "6da7af37"
+}
