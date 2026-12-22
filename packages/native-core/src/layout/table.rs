@@ -135,6 +135,10 @@ pub(crate) fn compute(
             table_style.get_position().width,
             GenericSize::Auto | GenericSize::MaxContent
         );
+    let percentage_width = matches!(
+        &table_style.get_position().width,
+        GenericSize::LengthPercentage(lp) if lp.0.has_percentage()
+    );
 
     // Column constraints from <col> and <colgroup>, then from the cells: an automatic
     // table measures every cell, a fixed one the first row's.
@@ -209,12 +213,17 @@ pub(crate) fn compute(
     drop(cells);
     let columns = constraints.len();
     let distributed = constraints.iter().filter(|c| !c.mergeable).count();
-    let (grid_min, grid_max) = columns::grid_min_max(
+    let (grid_min, mut grid_max) = columns::grid_min_max(
         &constraints,
         fixed_table,
         percentages_allowed(pass, table, inputs),
     );
 
+    // A fixed table whose percentage width doesn't resolve yet is as wide as its container
+    // lets it be (Chromium's `TableLayoutAlgorithm::ComputeMinMaxSizes`).
+    if fixed_table && percentage_width && specified_width.is_none() {
+        grid_max = columns::TABLE_MAX_INLINE_SIZE;
+    }
     let spacing_total = spacing_x * (distributed + 1) as f32;
     let available = match inputs.known_dimensions.width {
         Some(w) => Some(w - pb.horizontal_axis_sum()),
@@ -539,7 +548,8 @@ struct ColumnElement {
 
 /// Whether percentage columns widen the table's maximum width (Chromium's
 /// `TableNode::AllowColumnPercentages`): not for `width: max-content`, and when measuring
-/// the table's intrinsic width, not inside a table cell, flex or grid container.
+/// the table's intrinsic width, not inside a table cell (anonymous ones too), flex or grid
+/// container.
 fn percentages_allowed(pass: &LayoutPass<'_>, table: NodeId, inputs: LayoutInput) -> bool {
     if matches!(
         pass.lbox(table).style.get_position().width,
@@ -552,11 +562,13 @@ fn percentages_allowed(pass: &LayoutPass<'_>, table: NodeId, inputs: LayoutInput
     if !measuring {
         return true;
     }
+    let mut child = table;
     let mut parent = pass.lbox(table).parent;
     while parent != super::NONE {
         let b = pass.lbox(node(parent));
+        let display = b.style.clone_display();
         if matches!(
-            b.style.clone_display(),
+            display,
             Display::TableCell
                 | Display::Flex
                 | Display::InlineFlex
@@ -565,6 +577,21 @@ fn percentages_allowed(pass: &LayoutPass<'_>, table: NodeId, inputs: LayoutInput
         ) {
             return false;
         }
+        // Other than a caption, a child of a table part sits in an anonymous cell, as
+        // CKEditor 5's `<table>` does in its `display: table` figure.
+        if matches!(
+            display,
+            Display::Table
+                | Display::InlineTable
+                | Display::TableRowGroup
+                | Display::TableHeaderGroup
+                | Display::TableFooterGroup
+                | Display::TableRow
+        ) && pass.lbox(child).style.clone_display() != Display::TableCaption
+        {
+            return false;
+        }
+        child = node(parent);
         parent = b.parent;
     }
     true

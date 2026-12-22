@@ -11,6 +11,9 @@ use style::values::computed::length_percentage::Unpacked;
 use style::values::computed::LengthPercentage;
 use style::values::generics::length::{GenericMaxSize, GenericSize};
 
+/// The widest a table gets (Chromium's `TableTypes::kTableMaxInlineSize`).
+pub(super) const TABLE_MAX_INLINE_SIZE: f32 = 1_000_000.0;
+
 /// Truncates to a 1/64 px layout unit, as `LayoutUnit(float)` does, allowing 0.05 unit of
 /// float error as `layout_units` in `tree.rs` does.
 pub(super) fn lu(v: f32) -> f32 {
@@ -460,8 +463,7 @@ pub(super) fn grid_min_max(columns: &[Column], fixed_table: bool, percentages: b
         let from_percent = if non_percent_max == 0.0 {
             0.0
         } else if percent_sum == 100.0 {
-            // Chromium's `TableTypes::kTableMaxInlineSize`.
-            1_000_000.0
+            TABLE_MAX_INLINE_SIZE
         } else {
             lu((100.0 / (100.0 - percent_sum)) * non_percent_max)
         };

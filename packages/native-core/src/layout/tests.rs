@@ -3090,3 +3090,48 @@ fn an_image_input_without_an_image_shows_its_alt_text() {
     assert_eq!(doc.rect("alt").2, 0.0);
     assert_eq!(doc.rect("title").2, 0.0);
 }
+
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn shrink_to_fit_tables_with_percentages() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // A fixed table with a percentage width fills a shrink-to-fit container.
+        (
+            "<div id=w style='display:inline-block'><table id=t style='table-layout:fixed;width:50%'><col style='width:80px'><tr><td id=a><i class=b style='width:10px'></i></td><td id=b><i class=b style='width:10px'></i></td></tr></table></div>",
+            &[
+                ("w", (0.0, 0.0, 800.0, 20.0)),
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 80.0, 20.0)),
+                ("b", (80.0, 0.0, 320.0, 20.0)),
+            ],
+        ),
+        // CKEditor 5's figure: the table sits in an anonymous cell, where percentage
+        // columns don't widen it.
+        (
+            "<figure id=f style='display:table;margin:0'><table id=t style='width:100%'><colgroup><col style='width:33.33%'><col style='width:66.67%'></colgroup><tr><td id=a><i class=b style='width:20px'></i></td><td id=b><i class=b style='width:20px'></i></td></tr></table></figure>",
+            &[
+                ("f", (0.0, 0.0, 40.0, 20.0)),
+                ("t", (0.0, 0.0, 40.0, 20.0)),
+                ("a", (0.0, 0.0, 20.0, 20.0)),
+                ("b", (20.0, 0.0, 20.0, 20.0)),
+            ],
+        ),
+        // A caption isn't a cell: percentages widen a table in it.
+        (
+            "<div id=f style='display:table'><div id=c style='display:table-caption'><table id=t style='width:100%'><col style='width:25%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:60px'></i></td></tr></table></div></div>",
+            &[
+                ("f", (0.0, 0.0, 90.0, 20.0)),
+                ("c", (0.0, 0.0, 90.0, 20.0)),
+                ("t", (0.0, 0.0, 90.0, 20.0)),
+                ("a", (0.0, 0.0, 30.0, 20.0)),
+                ("b", (30.0, 0.0, 60.0, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
