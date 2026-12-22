@@ -1,0 +1,12 @@
+{
+ "task": "t924",
+ "status": "landed",
+ "sha": "e5fa35d",
+ "wip_branch": "wip/perf-2-t923",
+ "gate": "Review only, no code change. On wip head e5fa35d (main 835859b, unmoved): canvas-backend.test.ts 2/2 pass with a debug binding; with main's canvas.ts and the new test it fails ('expected function to throw an error, but it didn't'), so the regression reproduces before and is fixed after, with skia still unloaded (require.cache check after the calls). /code-review medium on origin/main...origin/wip/perf-2-t923: no findings. Commit authors and committers are Dunqing.",
+ "summary": "Land 2412850 and e5fa35d from wip/perf-2-t923 as they are. Path2D methods t873 (8c25a3b) made lazy all go through this.#native(), which reads the private field, and pathOf, the constructor and addPath's argument read private fields, so no other receiver gap. Both files link vitest-dev/vitest#12182 (index.ts comment, TODO removed; vitest-integration.md 'What belongs upstream'); neither commit message names the issue. The issue's existence on GitHub wasn't checked from here (outside this session's repository scope).",
+ "findings": [
+  "Pre-existing nit, not from t873 or t923: Path2D.roundRect runs checkRadii before reading the receiver, so roundRect.call({}, 0, 0, 1, 1, -1) throws RangeError where WebIDL (and Chromium) throw TypeError for the receiver first. Same order before 8c25a3b. Not fixed."
+ ],
+ "gotchas": "packages/runtime tests need packages/native-core's binding (index.js plus .node); a fresh container has none, so build it first (build:native:debug took 1m24s cold). This container's binding is now a debug build."
+}
