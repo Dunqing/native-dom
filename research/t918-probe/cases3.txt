@@ -1,0 +1,15 @@
+body { margin: 0; font: 16px/1 monospace } td { padding: 0; font-size: 0 } caption { font-size: 0 } i, u, b { display: inline-block; height: 10px } i { width: 30px } u { width: 100px } b { width: 400px }
+<div style='width:300px'><div id=f style='display:table;width:max-content;max-width:50px;font-size:0;text-align:right'><u id=a></u> <u id=b></u></div></div>
+<div style='width:300px'><div id=f style='display:table;width:max-content;max-width:50px;font-size:0;text-align:center'><u id=a></u><br><i id=b></i></div></div>
+<div style='width:300px'><div id=f style='display:table;max-width:50px;font-size:0;text-align:right'><u id=a></u><br><i id=b></i></div></div>
+<div style='width:300px'><div id=f style='display:table;width:min-content;min-width:200px;font-size:0;text-align:right'><u id=a></u><br><i id=b></i></div></div>
+<table id=t style='position:absolute;left:0;right:0;max-width:100px'><tr><td id=a><i></i></td></tr></table>
+<table id=t style='position:absolute;left:0;right:600px;min-width:300px'><tr><td id=a><i></i></td></tr></table>
+<div style='display:flex;width:300px'><table id=t style='flex:1;max-width:100px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:flex;width:300px'><table id=t style='flex:1;min-width:400px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:flex;flex-direction:column;width:300px'><table id=t style='max-width:100px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:grid;grid-template-columns:100px;width:300px'><table id=t style='justify-self:stretch;min-width:150px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:grid;grid-template-columns:200px;width:300px'><table id=t style='justify-self:stretch;max-width:120px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:flex;width:300px'><table id=t style='flex:1;max-width:100px;width:max-content'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:flex;flex-direction:column;align-items:stretch;width:300px'><table id=t style='width:stretch;max-width:100px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:grid;width:300px'><div id=f style='display:table;max-width:120px;font-size:0'><u id=a></u></div></div>

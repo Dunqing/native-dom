@@ -1,0 +1,55 @@
+body { margin: 0; font: 16px/1 monospace } td { padding: 0; font-size: 0 } caption { font-size: 0 } i, u, b { display: inline-block; height: 10px } i { width: 30px } u { width: 100px } b { width: 400px }
+<table id=t style='width:min-content'><tr><td id=a><i></i> <i></i></td><td><i></i> <i></i> <i></i></td></tr></table>
+<table id=t style='width:max-content'><tr><td id=a><i></i></td><td><b></b> <b></b></td></tr></table>
+<div style='width:300px'><figure id=f style='display:table;width:stretch;margin:0 auto'><table id=t><tr><td id=a><i></i></td><td><i></i></td></tr></table></figure></div>
+<table id=t style='min-width:200px'><tr><td id=a><i></i></td></tr></table>
+<table id=t style='width:200px;border-spacing:2px'><caption id=c><i></i></caption></table>
+<table id=t><tr><td id=a><i></i><div id=x style='position:absolute;width:20px;height:5px'></div></td></tr></table>
+<table id=o style='width:min-content'><tr><td id=oc><table id=t style='width:max-content'><tr><td id=a><u></u> <u></u></td></tr></table></td></tr></table>
+<table id=o style='width:max-content'><tr><td id=oc><table id=t style='width:min-content'><tr><td id=a><u></u> <u></u></td></tr></table></td></tr></table>
+<table id=o><tr><td id=oc><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></td><td><u></u></td></tr></table>
+<div style='width:300px'><table id=o style='width:100%'><tr><td id=oc><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></td><td><u></u></td></tr></table></div>
+<div style='display:flex;width:300px'><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:flex;width:300px'><table id=t style='min-width:200px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:flex;width:300px'><table id=t style='max-width:50px'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:flex;flex-direction:column;width:300px'><table id=t style='width:max-content'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:flex;flex-direction:column;width:300px'><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:grid;width:300px'><table id=t style='width:min-content'><tr><td id=a><i></i> <i></i></td></tr></table></div>
+<div style='display:grid;width:300px'><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></div>
+<div style='display:grid;width:300px'><table id=t style='max-width:100px'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:grid;grid-template-columns:200px 100px;width:300px'><table id=t style='width:max-content'><tr><td id=a><u></u> <u></u> <u></u></td></tr></table></div>
+<div style='width:300px'><table id=t style='width:50%;min-width:200px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='width:300px'><table id=t style='max-width:50%'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:inline-block'><table id=t style='max-width:50%'><tr><td id=a><u></u> <u></u></td></tr></table></div>
+<div style='display:inline-block'><table id=t style='width:50%;min-width:120px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='width:300px'><table id=t style='width:min-content;min-width:50%'><tr><td id=a><i></i></td></tr></table></div>
+<div dir=rtl style='width:300px'><table id=t style='width:max-content'><tr><td id=a><u></u></td><td id=b><i></i></td></tr></table></div>
+<div dir=rtl style='width:300px'><table id=t style='min-width:200px'><tr><td id=a><u></u></td><td id=b><i></i></td></tr></table></div>
+<div dir=rtl style='width:300px'><table id=t style='position:relative'><tr><td id=a><u></u></td><td id=b><i></i><div id=x style='position:absolute;width:20px;height:5px'></div></td></tr></table></div>
+<div dir=rtl style='width:300px'><table id=t style='position:relative'><tr><td id=a><u></u></td><td id=b><i></i><div id=x style='position:absolute;top:0;left:0;width:20px;height:5px'></div></td></tr></table></div>
+<div dir=rtl style='width:300px'><table id=t><tr style='position:relative'><td id=a><u></u></td><td id=b><i></i><div id=x style='position:absolute;top:1px;right:2px;width:20px;height:5px'></div></td></tr></table></div>
+<table id=t style='position:relative;border:3px solid;padding:4px'><tr><td id=a><i></i></td><td><i></i><div id=x style='position:absolute;right:0;bottom:0;width:20px;height:5px'></div></td></tr></table>
+<table id=t style='position:relative;border:3px solid'><caption id=c><i></i><div id=x style='position:absolute;left:0;top:0;width:20px;height:5px'></div></caption><tr><td id=a><i></i></td></tr></table>
+<table id=t style='position:relative'><tbody id=g style='position:relative'><tr><td id=a><i></i></td></tr><tr id=r><td id=b><i></i><div id=x style='position:absolute;left:0;top:0;width:20px;height:5px'></div></td></tr></tbody></table>
+<table id=t><thead id=g style='position:relative'><tr><td id=a><i></i><div id=x style='position:absolute;right:0;bottom:0;width:20px;height:5px'></div></td></tr></thead><tbody><tr><td><u></u></td></tr></tbody></table>
+<div style='position:relative;width:300px;height:100px'><table id=t><tr><td id=a><i></i><div id=x style='position:absolute;right:0;bottom:0;width:20px;height:5px'></div></td></tr></table></div>
+<table id=t><tr><td id=a style='position:relative'><i></i><div id=x style='position:absolute;right:0;bottom:0;width:20px;height:5px'></div></td></tr></table>
+<div id=s style='overflow:auto;width:100px;height:50px'><table id=t style='position:relative'><tr id=r style='position:relative'><td id=a><i></i><div id=x style='position:absolute;left:200px;top:100px;width:20px;height:5px'></div></td></tr></table></div>
+<table id=t style='width:fit-content'><tr><td id=a><b></b> <b></b></td></tr></table>
+<span><table id=t style='display:inline-table;width:min-content'><tr><td id=a><i></i> <i></i></td></tr></table></span>
+<div style='width:300px'><div id=f style='display:inline-table;width:stretch;font-size:0'><u></u></div></div>
+<table id=t style='width:min-content'><caption id=c><u></u></caption><tr><td id=a><i></i></td></tr></table>
+<table id=t style='max-width:50px'><caption id=c><u></u></caption><tr><td id=a><i></i></td></tr></table>
+<table id=t style='border-collapse:collapse'><tr><td id=a style='border:1px solid'><i></i></td><td id=b style='border:3px solid'><i></i></td></tr></table>
+<table id=t style='border-collapse:collapse;border:4px solid'><tr><td id=a style='border:2px solid'><i></i></td></tr></table>
+<div style='width:300px'><table id=t style='width:max-content;max-width:100%'><tr><td id=a><b></b></td></tr></table></div>
+<div style='width:300px'><table id=t style='width:max-content;max-width:100%;table-layout:fixed'><tr><td id=a><b></b></td></tr></table></div>
+<table id=t style='width:max-content'></table>
+<table id=t style='width:max-content'><tbody></tbody></table>
+<div style='width:300px'><table id=t style='width:stretch;min-width:400px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='width:300px'><table id=t style='width:stretch;max-width:120px;margin:0 auto'><tr><td id=a><i></i></td></tr></table></div>
+<div style='width:300px'><table id=t style='width:120px;margin:0 auto;min-width:150px'><tr><td id=a><i></i></td></tr></table></div>
+<div style='float:left'><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></div>
+<div style='position:absolute;width:200px'><table id=t style='width:stretch'><tr><td id=a><i></i></td></tr></table></div>
+<table id=t style='position:absolute;width:stretch;left:10px;right:20px'><tr><td id=a><i></i></td></tr></table>
+<table id=t style='position:absolute;width:max-content;max-width:100px'><tr><td id=a><u></u> <u></u></td></tr></table>
