@@ -1,24 +1,24 @@
 {
-  "id": "t889",
-  "title": "Second review of t874's fixes (code cache digest, oversized cache file)",
-  "depends_on": [
-    "t874"
-  ],
-  "files": [
-    "packages/runtime/build/code-cache-loader.js",
-    "packages/runtime/src/runtime-compile-cache.test.ts",
-    "packages/runtime/src/html/canvas.ts",
-    "packages/runtime/src/html/canvas-backend.test.ts",
-    "docs/design/performance.md"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview d68ffdc and 4e58821 on wip/perf-2-t874 before they land (git diff ef7e699...4e58821; the whole branch is on main b02410a). Read results/t874-a1.json for the claims. Reproduce both bugs on the parent commits (top-bit flips of two words 32 bytes apart load as valid and crash with SIGTRAP on ef7e699; a cache file over 4 GiB is never rewritten), confirm the fixes, run /code-review on the fix diff, and check the hand-assembled WebAssembly module (280 bytes) against its stated algorithm, the 2-bit-error claim for files under 512 MiB, and the load time (claimed 1.27 ms against 1.26 ms for ef7e699). The reviews already done settle the rest: re-review only this diff. This is the second and last round: fix a must-fix here if it stays in these files (push to wip/perf-2-t889 and give the final SHA in your result; do not land on main), and list minor findings as known gaps. If a must-fix remains, report blocked. No finding: status landed with sha 4e58821.",
-  "model": null,
-  "effort": "high",
-  "status": "landed",
-  "session": "session_018ogydYfCHHxEuGpMimp9RA",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": null,
-  "blocked_by": null,
-  "archived": false
+ "id": "t889",
+ "title": "Second review of t874's fixes (code cache digest, oversized cache file)",
+ "depends_on": [
+  "t874"
+ ],
+ "files": [
+  "packages/runtime/build/code-cache-loader.js",
+  "packages/runtime/src/runtime-compile-cache.test.ts",
+  "packages/runtime/src/html/canvas.ts",
+  "packages/runtime/src/html/canvas-backend.test.ts",
+  "docs/design/performance.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview d68ffdc and 4e58821 on wip/perf-2-t874 before they land (git diff ef7e699...4e58821; the whole branch is on main b02410a). Read results/t874-a1.json for the claims. Reproduce both bugs on the parent commits (top-bit flips of two words 32 bytes apart load as valid and crash with SIGTRAP on ef7e699; a cache file over 4 GiB is never rewritten), confirm the fixes, run /code-review on the fix diff, and check the hand-assembled WebAssembly module (280 bytes) against its stated algorithm, the 2-bit-error claim for files under 512 MiB, and the load time (claimed 1.27 ms against 1.26 ms for ef7e699). The reviews already done settle the rest: re-review only this diff. This is the second and last round: fix a must-fix here if it stays in these files (push to wip/perf-2-t889 and give the final SHA in your result; do not land on main), and list minor findings as known gaps. If a must-fix remains, report blocked. No finding: status landed with sha 4e58821.",
+ "model": null,
+ "effort": "high",
+ "status": "landed",
+ "session": "session_018ogydYfCHHxEuGpMimp9RA",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": true
 }
