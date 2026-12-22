@@ -358,9 +358,18 @@ export function moveCaret(
   if (!view || !editing) {
     return null;
   }
-  const [scope, editable] = editing;
+  const model = scopeModel(view, editing);
+  const index = model.indexOf(node, offset);
+  const target = moveIndex(model, index, forward, granularity);
+  return model.pointAt(target, forward && granularity === "character");
+}
+
+function scopeModel(
+  view: NonNullable<Document["defaultView"]>,
+  [scope, editable]: [Element, boolean]
+): TextModel {
   const styles = new Map<Element, CSSStyleDeclarationLike>();
-  const model = new TextModel(scope, editable, (element) => {
+  return new TextModel(scope, editable, (element) => {
     let style = styles.get(element);
     if (!style) {
       style = view.getComputedStyle(element) as unknown as CSSStyleDeclarationLike;
@@ -368,9 +377,6 @@ export function moveCaret(
     }
     return style;
   });
-  const index = model.indexOf(node, offset);
-  const target = moveIndex(model, index, forward, granularity);
-  return model.pointAt(target, forward && granularity === "character");
 }
 
 /**
@@ -425,13 +431,17 @@ export function moveByLine(
       : toScopeEdge();
   }
   // No line after the caret's in the editing host, from an editable caret in a <table>
-  // (which then ends the host): Chromium goes to the host's end, after the table.
-  if (
-    forward &&
-    (editing[1] || designModeDocuments.has(document)) &&
-    inTable(scope, node)
-  ) {
-    return toScopeEdge();
+  // that ends the host: Chromium goes to the host's end, after the table.
+  if (forward && (editing[1] || designModeDocuments.has(document))) {
+    const table = enclosingTable(scope, node);
+    const view = document.defaultView;
+    if (table && view) {
+      const model = scopeModel(view, editing);
+      if ((model.ends.get(table) ?? 0) > lastContent(model)) {
+        const end = moveIndex(model, 0, true, "documentboundary");
+        return { point: model.pointAt(end, false), x: moved.x };
+      }
+    }
   }
   // No line after (before) the caret's: the end (start) of its own line.
   if (moved.edgeNode !== 0) {
@@ -451,14 +461,33 @@ export function moveByLine(
   return end ? { point: end, x: moved.x } : null;
 }
 
-// Whether `node` is in a <table> element inside `scope`.
-function inTable(scope: Element, node: Node): boolean {
+// The <table> element around `node` inside `scope`, if no contenteditable=false element
+// (under designMode) is between them.
+function enclosingTable(scope: Element, node: Node): Element | null {
+  let table: Element | null = null;
   for (let n: Node | null = node; n && n !== scope; n = n.parentNode) {
-    if (n.nodeType === ELEMENT_NODE && (n as Element).localName === "table") {
-      return true;
+    if (n.nodeType !== ELEMENT_NODE) {
+      continue;
+    }
+    const element = n as Element;
+    if (getAttributeOf(element, "contenteditable")?.toLowerCase() === "false") {
+      return null;
+    }
+    if (!table && element.localName === "table") {
+      table = element;
     }
   }
-  return false;
+  return table;
+}
+
+// The unit index after the scope's last rendered content: before the boundaries that
+// close its last block.
+function lastContent(model: TextModel): number {
+  let target = model.length;
+  while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
+    target--;
+  }
+  return target;
 }
 
 // Whether a table in the scope ends after unit `index`, past the scope's last rendered
@@ -513,10 +542,7 @@ function moveIndex(
       // ends after that content (in its last cell, or before it when its cells render
       // nothing), the end is after the table: the scope's end here, which Chromium places
       // right after the table when empty blocks follow it.
-      let target = length;
-      while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
-        target--;
-      }
+      const target = lastContent(model);
       return tableEndsAfter(model, target) ? length : target;
     }
   }
