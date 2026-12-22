@@ -90,3 +90,32 @@ test("no drag selection after a cancelled selectstart, under user-select: none o
   expect((await dragSelect(none))[1]).toBe("null 0 null 0");
   expect((await dragSelect(paragraphs, "right"))[1]).toBe("a#text 0 a#text 0");
 });
+
+test("a drag in an editor in a shadow tree selects in it and stays in its editing host", async () => {
+  document.body.innerHTML = `<div id=host style="font:16px Arial"></div>
+    <p id=after style="margin:0;font:16px Arial">after text</p>`;
+  const root = document.getElementById("host")!.attachShadow({ mode: "open" });
+  root.innerHTML = `<div contenteditable style="font:16px Arial"><p id=a style="margin:0">Wide
+    first para</p><p id=b style="margin:0">second para text</p></div>`;
+  const a = root.getElementById("a")!.getBoundingClientRect();
+  const b = root.getElementById("b")!.getBoundingClientRect();
+  const after = document.getElementById("after")!.getBoundingClientRect();
+  const press = { x: a.left + 2, y: a.top + a.height / 2 };
+  const composed = () => {
+    const range = getSelection()!.getComposedRanges({ shadowRoots: [root] })[0];
+    return `${name(range.startContainer)} ${range.startOffset} ${name(range.endContainer)} ${range.endOffset}`;
+  };
+  const results = [];
+  for (const end of [
+    { x: b.left + b.width / 2, y: b.top + b.height / 2 },
+    { x: after.left + 20, y: after.top + after.height / 2 }
+  ]) {
+    getSelection()!.removeAllRanges();
+    await send({ type: "mouseMoved", ...press });
+    await send({ type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...press });
+    await send({ type: "mouseMoved", button: "left", buttons: 1, ...end });
+    await send({ type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...end });
+    results.push(composed());
+  }
+  expect(results).toEqual(["a#text 0 b#text 16", "a#text 0 b#text 16"]);
+});
