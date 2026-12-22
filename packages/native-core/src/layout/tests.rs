@@ -3147,3 +3147,30 @@ fn shrink_to_fit_tables_with_percentages() {
         }
     }
 }
+
+/// Zero-width characters have no advance and take no letter spacing in any face (Chromium
+/// 159): CKEditor's inline filler, seven U+2060, took 67.22px in monospace.
+#[test]
+fn zero_width_characters_have_no_advance_in_monospace() {
+    let filler = "\u{2060}".repeat(7);
+    let doc = layout(
+        &format!(
+            "<!DOCTYPE html><span id=a>{filler}</span><br><span id=b>\u{200b}\u{200b}\u{200b}</span><br>\
+             <span id=c>\u{feff}x</span><br><span id=d style='letter-spacing:5px'>{filler}</span><br>\
+             <span id=e style='letter-spacing:5px'>a{filler}b</span><br>\
+             <span id=f style='font-family:Arial;letter-spacing:5px'>a{filler}b</span>"
+        ),
+        "body { margin: 0; font: 16px monospace }",
+    );
+    for (id, width) in [
+        ("a", 0.0),
+        ("b", 0.0),
+        ("c", 9.6),
+        ("d", 0.0),
+        ("e", 29.2),
+        ("f", 27.8),
+    ] {
+        let w = doc.rect(id).2;
+        assert!((w - width).abs() < 0.1, "{id}: {w}, Chromium {width}");
+    }
+}
