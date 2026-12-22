@@ -262,7 +262,8 @@ pub(crate) fn compute(
             let border_padding = (cell_style.padding().resolve_or_zero(None, resolve_calc)
                 + cell_style.border().resolve_or_zero(None, resolve_calc))
             .horizontal_axis_sum();
-            let style = pass.lbox(node(cell)).style.clone();
+            // Read before measuring, instead of keeping a clone of the style.
+            let style = columns::CellStyle::of(&pass.lbox(node(cell)).style, border_padding);
             let constraint = columns::Cell::of(&style, border_padding, fixed_table, || {
                 let min = columns::lu(measure(pass, cell, AvailableSpace::MinContent));
                 let max = columns::lu(measure(pass, cell, AvailableSpace::MaxContent));
@@ -1513,7 +1514,18 @@ fn align_cell(pass: &mut LayoutPass<'_>, cell: NodeId, shift: f32) {
 /// is moved, so that a layout cached with the shift isn't reused.
 pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
     let shift = pass.lbox(cell).cell_shift();
-    if shift == 0.0 || collapse::table_of(&pass.engine.boxes, usize::from(cell)).is_some() {
+    if shift == 0.0 {
+        return 0.0;
+    }
+    kept_cell_shift(pass, cell, shift)
+}
+
+/// [`cell_shift`] for a cell with shift `shift`. Out of line: with the table check
+/// inlined, `cell_shift` stayed a call, and the inline layout that calls it compiled to
+/// about 20 more instructions per call.
+#[inline(never)]
+fn kept_cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId, shift: f32) -> f32 {
+    if collapse::table_of(&pass.engine.boxes, usize::from(cell)).is_some() {
         return shift;
     }
     pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
