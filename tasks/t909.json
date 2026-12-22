@@ -1,0 +1,23 @@
+{
+  "id": "t909",
+  "title": "Land t885 (four more CodSpeed benchmarks) after its review",
+  "depends_on": [
+    "t886",
+    "t884"
+  ],
+  "files": [
+    "packages/bench/src/codspeed/",
+    "packages/bench/src/native-dom.codspeed.bench.ts",
+    "packages/bench/README.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main d84d91f79c565be661aa4b67aaf3b409a141e5c3 (wip/perf-2-t885; results/t885-a1.json) plus any fix commits in the latest results/t886-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the gate AGENTS.md asks for the change (packages/bench), push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Report the CodSpeed benchmark step's time and count. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.",
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
+  "blocked_by": null,
+  "archived": false
+}

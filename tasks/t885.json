@@ -1,22 +1,22 @@
 {
- "id": "t885",
- "title": "Four more CodSpeed benchmarks",
- "depends_on": [
-  "t888"
- ],
- "files": [
-  "packages/bench/src/codspeed/",
-  "packages/bench/src/native-dom.codspeed.bench.ts (if needed)",
-  "packages/bench/README.md (CodSpeed section)"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nAdd four benchmarks to the CodSpeed suite (the rework is on main as 896d90e; read results/t864-a1.json, then t865's result, and apply what it says about conventions).\n\n1. getComputedStyle first styles of newly rendered elements under many cssinjs-like rules with custom properties, modelled on t871's antd finding (about 106,000 restyles per run at about 27 us, 93% first styles; results/t871-a1.json). Synthetic rules, no antd dependency.\n2. DOMParser XML: one-off markup, and the same markup repeated, as separate counts, so the \"warm-up\" calls don't turn the one-off case into a cached one (CodSpeed calls the function 7 times before counting; use fresh markup or a fresh window per call).\n3. Custom elements: define, create, upgrade, and the connected, disconnected and attributeChanged callbacks.\n4. A form flow: focus, checkbox, select, submit with validation, and FormData.\n\nFollow the suite's conventions: benchEach/benchShared, setup outside the count, one bench file, existing names unchanged. Report repeatability over 3 runs, and one deliberate-slowdown check for each new area. The CI benchmark step stays under about 3 minutes (118 s with 27 benchmarks). No new dependency, no runtime change, no dispatch of the CodSpeed workflow. Keep the README's CodSpeed section accurate.\n\nDo not land: push to wip/perf-2-t885, then report `blocked` with your landing plan (branch and SHA). A landing task lands it in turn.\n\nAlso fix the existing benchmark 'querySelector first match', which counts only cached reads: change the document before each read, and give it a new name, so it starts a new baseline (coordinator's decision, 2026-12-22 r22; the user was told and can overrule it). This is the one exception to 'existing names unchanged'.",
- "model": null,
- "effort": "high",
- "status": "running",
- "session": "session_018ogydcWMpxXkzJqK1vairk",
- "attempts": 1,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
- "blocked_by": null,
- "archived": false
+  "id": "t885",
+  "title": "Four more CodSpeed benchmarks",
+  "depends_on": [
+    "t888"
+  ],
+  "files": [
+    "packages/bench/src/codspeed/",
+    "packages/bench/src/native-dom.codspeed.bench.ts (if needed)",
+    "packages/bench/README.md (CodSpeed section)"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nAdd four benchmarks to the CodSpeed suite (the rework is on main as 896d90e; read results/t864-a1.json, then t865's result, and apply what it says about conventions).\n\n1. getComputedStyle first styles of newly rendered elements under many cssinjs-like rules with custom properties, modelled on t871's antd finding (about 106,000 restyles per run at about 27 us, 93% first styles; results/t871-a1.json). Synthetic rules, no antd dependency.\n2. DOMParser XML: one-off markup, and the same markup repeated, as separate counts, so the \"warm-up\" calls don't turn the one-off case into a cached one (CodSpeed calls the function 7 times before counting; use fresh markup or a fresh window per call).\n3. Custom elements: define, create, upgrade, and the connected, disconnected and attributeChanged callbacks.\n4. A form flow: focus, checkbox, select, submit with validation, and FormData.\n\nFollow the suite's conventions: benchEach/benchShared, setup outside the count, one bench file, existing names unchanged. Report repeatability over 3 runs, and one deliberate-slowdown check for each new area. The CI benchmark step stays under about 3 minutes (118 s with 27 benchmarks). No new dependency, no runtime change, no dispatch of the CodSpeed workflow. Keep the README's CodSpeed section accurate.\n\nDo not land: push to wip/perf-2-t885, then report `blocked` with your landing plan (branch and SHA). A landing task lands it in turn.\n\nAlso fix the existing benchmark 'querySelector first match', which counts only cached reads: change the document before each read, and give it a new name, so it starts a new baseline (coordinator's decision, 2026-12-22 r22; the user was told and can overrule it). This is the one exception to 'existing names unchanged'.",
+  "model": null,
+  "effort": "high",
+  "status": "blocked",
+  "session": "session_018ogydcWMpxXkzJqK1vairk",
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t885",
+  "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
+  "blocked_by": null,
+  "archived": false
 }

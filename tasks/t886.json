@@ -1,22 +1,20 @@
 {
- "id": "t886",
- "title": "Review of t885 (four more CodSpeed benchmarks)",
- "depends_on": [
-  "t885"
- ],
- "files": [
-  "packages/bench/src/codspeed/",
-  "packages/bench/src/native-dom.codspeed.bench.ts (if needed)",
-  "packages/bench/README.md (CodSpeed section)"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nIndependent review of t885. Read tasks/t885.json and its latest results/t885-a*.json for the SHAs, names and claims (review the wip SHA if it hasn't landed). Check the diff against each point of t885's brief: each benchmark measures what it claims with setup outside the count and equal state per call, the one-off XML case stays uncached across the warm-up calls, existing names are unchanged, the CI step stays under about 3 minutes, and no dependency or runtime change. Reproduce the repeatability and slowdown checks for each new area, run /code-review medium on the diff, and look for new bugs. Report each finding as a fix to make; don't dispatch the CodSpeed workflow.",
- "model": null,
- "effort": "high",
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
- "blocked_by": null,
- "archived": false
+  "id": "t886",
+  "title": "Review of t885 (four more CodSpeed benchmarks)",
+  "depends_on": [],
+  "files": [
+    "packages/bench/src/codspeed/",
+    "packages/bench/src/native-dom.codspeed.bench.ts (if needed)",
+    "packages/bench/README.md (CodSpeed section)"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nIndependent review of t885. Read tasks/t885.json and its latest results/t885-a*.json for the SHAs, names and claims (review the wip SHA if it hasn't landed). Check the diff against each point of t885's brief: each benchmark measures what it claims with setup outside the count and equal state per call, the one-off XML case stays uncached across the warm-up calls, existing names are unchanged, the CI step stays under about 3 minutes, and no dependency or runtime change. Reproduce the repeatability and slowdown checks for each new area, run /code-review medium on the diff, and look for new bugs. Report each finding as a fix to make; don't dispatch the CodSpeed workflow.\n\nt885 finished blocked only on its turn to land: review d84d91f79c565be661aa4b67aaf3b409a141e5c3 (wip/perf-2-t885, one commit on f1567aa). Also check, for every new benchmark and the renamed querySelector one, that its work happens in the counted call and is not served from a cache: the runtime keeps results until the document changes, and t865 found benchmarks that counted only cache reads (results/t865-a1.json; probe the native calls made in the 8th call, as it did).",
+  "model": null,
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
+  "blocked_by": null,
+  "archived": false
 }
