@@ -1,0 +1,27 @@
+{
+  "task": "t906",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "verdict": "t905's no-go stands. Its arithmetic is right, but its 'upper bound' covers restyle CPU only. Adding the rest of each read's flush and the worst case of CPU against wall time still keeps antd's saving under 2% of wall time, below the 3% bar.",
+  "sha": {
+    "docs": "68b8bda (wip/perf-2-t906): lands in place of fcac64c (t909). Same two lines, corrected. It applies cleanly to main (no drift in either file since 1e67b41).",
+    "research": "f5e4b66 (wip/perf-2-t906, under 68b8bda): adds a 'Check of the method (t906)' section to research/t905/FINDINGS.md; not for main"
+  },
+  "gate": "docs only: pnpm -w fmt (after fmt:fix reflowed the FINDINGS table) and pnpm -w docs:links (720 links, none broken) pass on 68b8bda. No script rerun: existing data answered every question.",
+  "answers": {
+    "q1_upper_bound": "It is an upper bound for restyle CPU only. The replay times recalc_style_at of elements that have a restyle kind. The traversal is sequential (traverse_dom(.., None)), so the thread-local recording misses nothing. Left out, and partly saveable: the cascade-data rebuild (~0.75 s per run, t871), visits on dirty paths that don't restyle (~9% of visits, t871), process_preorder work around each visit, and post-traversal work. On antd the wrapped read methods take 3.18 s, 1.05 s more than the restyles in read flushes (2.13 s). Saving all of that too gives ~2.5 s, 1.7% of 149.3 s. That figure is generous, and approximate: ~2,900 of the 9,434 read flushes come from methods the preload doesn't wrap. Arithmetic checked: both columns add up to the restyle totals, and the saving equals merged + removed + still pending.",
+    "q2_cpu_vs_wall": "antd runs in one process (Vitest threads). Its per-file durations sum to ~400 s over 148 s, ~2.7 busy workers on 4 vCPU, so a CPU second on the critical path costs ~1 wall second. 1.47 s spread over the workers is ~0.5 s of wall (0.4%). The worst case, all on the critical path, is 1.0%, or 1.7% with the left-out work. Mantine's counters come from 12 Jest processes, and the data doesn't show how many ran at once. If all 12 shared 4 vCPU, the worst case is 3x: 1.7 s, 1.0%. FINDINGS' '12 Jest workers' is now '12 Jest processes'. The bar is set on antd.",
+    "q3_cascade_rebuilds": "They rightly stay out. A read needs current cascade data before it styles its path, and 93% of antd's restyles are first styles of new elements (t871). Skipping rebuilds would need lazy cascade data, which Stylo doesn't support (Stylist::flush rebuilds the origin). That is a different change, worth at most the 0.75 s already in the 1.7% ceiling.",
+    "docs_lines": "Fixed in 68b8bda: (a) '108,400 elements' -> '108,400 restyles' (merged restyles count an element twice); (b) 'removed before anything reads them' -> 'before a read or a frame needs them'; (c) 'below its run-to-run spread of about 3%' was not a measured spread, now cites t860 (a 3.1% change was a tie in 10 rounds); (d) added that the model counts restyles only, that the ~1 s rest of a read's flush (mostly the 0.75 s rebuilds) stays, and that saving it too stays under 2%; (e) performance.md: 'at most 1.47 s of CPU' -> 'of restyle CPU'."
+  },
+  "summary": [
+    "No-go stands. t905's replay arithmetic is correct. Its 1.47 s / 0.57 s bound covers restyle CPU only.",
+    "The ceiling including everything else in a read's flush (cascade rebuilds, traversal overhead) is ~2.5 s, 1.7% of antd's wall time. That is also the worst case with all of it on the critical path: antd's ~2.7 busy workers don't oversubscribe 4 vCPU.",
+    "Docs replacement for fcac64c: 68b8bda on wip/perf-2-t906."
+  ],
+  "gotchas": [
+    "The t905 preload wraps only styloComputedValue(s) and styloCheckVisibility, while the native ReadGuard also covers styloTransform, styloResolveLength and styloComputedAll. So the JS 'read time' (3.18 s) doesn't cover all 9,434 read flushes, and read time minus restyle time is only approximate."
+  ],
+  "wip_branch": "wip/perf-2-t906"
+}
