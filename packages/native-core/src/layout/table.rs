@@ -449,26 +449,23 @@ pub(crate) fn compute(
                 .bottom
                 .resolve_or_zero(Some(content_width), resolve_calc)
                 + style.border().bottom.resolve_or_zero(None, resolve_calc);
-            let mut first = measured.baselines.first;
-            if first.is_none() && has_content && align == CellAlign::Baseline {
-                let width = cell_width(col, span);
-                first = Some(
+            let baseline = has_content.then(|| match measured.baselines.first {
+                Some(first) => first,
+                None if align == CellAlign::Baseline => {
+                    let width = cell_width(col, span);
                     laid_out_baseline(
                         pass,
                         node(cell),
-                        cell_inputs(width, None, RunMode::PerformLayout),
+                        [
+                            cell_inputs(width, None, RunMode::ComputeSize),
+                            cell_inputs(width, None, RunMode::PerformLayout),
+                        ],
                         inputs.run_mode == RunMode::PerformLayout,
+                        measured.size.height - end_edge,
                     )
-                    .unwrap_or(measured.size.height - end_edge),
-                );
-                // The next measure answers with it (a cell without lines with its
-                // content's end), until the cell changes or measures at another width.
-                let mut output = measured.clone();
-                output.baselines.first = first;
-                let measure = cell_inputs(width, None, RunMode::ComputeSize);
-                pass.lbox_mut(node(cell)).cache.store(&measure, output);
-            }
-            let baseline = has_content.then(|| first.unwrap_or(measured.size.height - end_edge));
+                }
+                None => measured.size.height - end_edge,
+            });
             baselines.add(align, baseline, measured.size.height, end_edge, spanned > 1);
             cell_aligns.push((align, measured.size.height, baseline));
             if spanned > 1 {
@@ -1514,50 +1511,71 @@ pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
     0.0
 }
 
-/// The first baseline of block container cell `cell`'s content, laid out with `inputs`
-/// and without its alignment shift. A cell's measure misses it when it's in a block of a
-/// known height, whose own measure Taffy skips: Chromium aligns the cell on that block's
-/// first line, even when the line overflows it. Unless `layout_follows` (the table's
-/// layout, which lays every cell out next), the cell's last layout is laid out again, so
-/// that its descendants keep it for a table whose layout comes from the cache.
+/// The baseline of block container cell `cell`, whose content's measure (with
+/// `[measure, _]`) has none: its first baseline laid out with `[_, layout]` and without its
+/// alignment shift, else `content_end`. A cell's measure misses it
+/// when it's in a block of a known height, whose own measure Taffy skips: Chromium aligns
+/// the cell on that block's first line, even when the line overflows it. The cell's
+/// measure keeps the result. Unless `layout_follows` (the table's layout, which lays every
+/// cell out next), the cell's last layout is laid out again, so that its descendants keep
+/// it for a table whose layout comes from the cache.
+#[cold]
+#[inline(never)]
 fn laid_out_baseline(
     pass: &mut LayoutPass<'_>,
     cell: NodeId,
-    inputs: LayoutInput,
+    [measure, layout]: [LayoutInput; 2],
     layout_follows: bool,
-) -> Option<f32> {
+    content_end: f32,
+) -> f32 {
     // An inline formatting context root's measure has its lines' baselines, and a cell
-    // without lines has none.
-    if pass.lbox(cell).inline.is_some() || !has_lines(&pass.engine.boxes, usize::from(cell)) {
-        return None;
+    // without a box that could give one has none.
+    let mut baseline = None;
+    if pass.lbox(cell).inline.is_none() && may_have_baseline(&pass.engine.boxes, cell.into()) {
+        // A table lays its cells out at their rows' heights: a layout without a height is
+        // this function's own, which the cell's shift never applies to.
+        let last = pass
+            .lbox(cell)
+            .cache
+            .layout_input()
+            .filter(|last| last.known_dimensions.height.is_some());
+        let shift = pass.lbox(cell).cell_shift();
+        if shift != 0.0 {
+            pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
+        }
+        baseline = pass.compute_child_layout(cell, layout).baselines.first;
+        if shift != 0.0 {
+            pass.lbox_mut(cell).rare_mut().cell_shift = shift;
+        }
+        if let (false, Some(last)) = (layout_follows, last) {
+            pass.compute_child_layout(cell, last);
+        }
     }
-    // A table lays its cells out at their rows' heights: a layout without a height is
-    // this function's own, which the cell's shift never applies to.
-    let last = pass
-        .lbox(cell)
-        .cache
-        .layout_input()
-        .filter(|last| last.known_dimensions.height.is_some());
-    let shift = pass.lbox(cell).cell_shift();
-    if shift != 0.0 {
-        pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
-    }
-    let baseline = pass.compute_child_layout(cell, inputs).baselines.first;
-    if shift != 0.0 {
-        pass.lbox_mut(cell).rare_mut().cell_shift = shift;
-    }
-    if let (false, Some(last)) = (layout_follows, last) {
-        pass.compute_child_layout(cell, last);
+    let baseline = baseline.unwrap_or(content_end);
+    // The next measure answers with it, until the cell changes or measures at another
+    // width. (The table's hot loop passes no output: borrowing it costs every cell a copy.)
+    let cache = &mut pass.lbox_mut(cell).cache;
+    if let Some(mut output) = cache.get(&measure) {
+        output.baselines.first = Some(baseline);
+        cache.store(&measure, output);
     }
     baseline
 }
 
-/// Whether box `root`'s subtree has an inline formatting context with content.
-fn has_lines(boxes: &[super::LBox], root: usize) -> bool {
-    let mut stack = vec![root];
+/// Whether a box in box `root`'s subtree may give it a baseline: an inline formatting
+/// context with content, a replaced box, or a flex, grid or table container.
+fn may_have_baseline(boxes: &[super::LBox], root: usize) -> bool {
+    use style::values::specified::box_::DisplayInside;
+    let mut stack: Vec<usize> = boxes[root].children.iter().map(|&c| c as usize).collect();
     while let Some(i) = stack.pop() {
         let b = &boxes[i];
-        if b.inline.as_ref().is_some_and(|c| !c.atoms.is_empty()) {
+        if b.inline.as_ref().is_some_and(|c| !c.atoms.is_empty())
+            || b.replaced().is_some()
+            || matches!(
+                b.style.get_box().display.inside(),
+                DisplayInside::Flex | DisplayInside::Grid | DisplayInside::Table
+            )
+        {
             return true;
         }
         stack.extend(b.children.iter().map(|&c| c as usize));
