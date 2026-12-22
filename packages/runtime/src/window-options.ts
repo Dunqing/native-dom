@@ -383,9 +383,9 @@ export function createFetchFunction(
   // Test environments can install this wrapper as globalThis.fetch after setup.
   const hostFetch = globalThis.fetch;
   // A replaced fetch (a mock) gets the caller's init unless its body is a FormData made
-  // before the link: then it gets a copy with the multipart Blob (withHostBody). A mock and
-  // a wrapper that calls Node's fetch look the same from here, and the wrapper must send
-  // multipart, so a mock can't get the FormData itself (9b60e45).
+  // before the link: then it gets the init with the multipart Blob as body (withHostBody).
+  // A mock and a wrapper that calls Node's fetch look the same from here, and the wrapper
+  // must send multipart, so a mock can't get the FormData itself (9b60e45).
   if (hostFetch !== nodeFetch) {
     return (input, init) =>
       inRealm(
@@ -446,8 +446,9 @@ function rethrowInRealm(error: unknown): never {
  * undici, so linking the window's FormData to Node's adds no load here. A FormData that
  * Node's constructor didn't make, because it was made before the link, or because a test
  * environment installed the window's FormData on the global and left nothing to link, is
- * replaced by its multipart encoding. Any other init comes back as it is, so a replaced
- * fetch (a mock) gets the caller's object, as in v0.0.13.
+ * replaced by its multipart encoding. An init whose own data body needs no conversion comes
+ * back as it is, so a replaced fetch (a mock) gets the caller's object, as in v0.0.13. A
+ * getter or inherited body is left for undici to read once, so its init comes in a Proxy.
  */
 function withHostBody(init: RequestInit | undefined): RequestInit | undefined {
   linkGlobalHostFormData();
@@ -474,28 +475,44 @@ function withHostBody(init: RequestInit | undefined): RequestInit | undefined {
   }
   if (own.writable || own.configurable) {
     // The init's own getters keep it as their receiver. A wrapper that copies the init by
-    // its descriptors gets the Blob too.
+    // its descriptors gets the Blob too, and one that sets another body gets that body,
+    // encoded if it is such a FormData too.
+    const hostBody = (value: unknown) => (value === own.value ? body : hostFetchBody(value));
     return new Proxy(init, {
       get(target, key) {
-        return key === "body" ? body : Reflect.get(target, key, target);
+        const value = Reflect.get(target, key, target);
+        return key === "body" ? hostBody(value) : value;
       },
       getOwnPropertyDescriptor(target, key) {
-        return key === "body"
-          ? { ...own, value: body }
-          : Reflect.getOwnPropertyDescriptor(target, key);
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        return key === "body" && descriptor !== undefined && "value" in descriptor
+          ? { ...descriptor, value: hostBody(descriptor.value) }
+          : descriptor;
       }
     });
   }
-  // A Proxy over a frozen init must return its FormData, so the host gets a copy, whose
-  // getters run with the copy as receiver.
+  // A Proxy over a frozen init must return its FormData, so this one's target is a copy
+  // with the Blob and every property configurable, which binds the Proxy to nothing. Reads
+  // see what a wrapper writes to the copy (its body and new members: the others stay
+  // read-only, as on the init), and getters run with the init as receiver, which they
+  // expect (private fields, for one).
   const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(init);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    descriptors[key]!.configurable = true;
+  }
   descriptors.body = {
     value: body,
     writable: true,
     enumerable: own.enumerable,
     configurable: true
   };
-  return Object.create(Object.getPrototypeOf(init) as object | null, descriptors) as RequestInit;
+  const copy = Object.create(Object.getPrototypeOf(init) as object | null, descriptors) as object;
+  return new Proxy(copy, {
+    get(target, key) {
+      const value = Reflect.get(target, key, init);
+      return key === "body" ? hostFetchBody(value) : value;
+    }
+  }) as RequestInit;
 }
 
 /** The caller's init, read through, with the host dispatcher unless it names one. */
