@@ -16,6 +16,6 @@
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "plan": "land 0a5d740 (wip/perf-2-t867, one commit on main b90a068) on main after v0.0.14 is tagged, in landing order after t857"
 }

@@ -563,8 +563,7 @@
  "pending_user_items": [
   "P3 upstream: lift the Vitest PR rule for Dunqing/vitest wip/perf-2-t844-p3 836933b (forks only), or keep it on the fork.",
   "t829: approve the one-PR-after-#12322 plan, or fold it into #12322.",
-  "t835 session: OK to archive (its question was answered by t844)?",
-  "Open question (CodSpeed): add the four proposed benchmarks (antd-style computed style, DOMParser XML, custom elements, form flow)? Proposed only; no task until the user says so."
+  "t835 session: OK to archive (its question was answered by t844)?"
  ],
  "handoff": "HANDOFF-r22.md on wip/perf-2-handoff-r22",
  "coordinator": "session_018ogydb1gd3Wk4qpWW2aKqq",
