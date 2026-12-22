@@ -1,0 +1,27 @@
+{
+  "task": "t871",
+  "attempt": 1,
+  "status": "blocked",
+  "finding": "negative",
+  "plan": "land acd8d5b on main (docs only: two 'Measured and not done' entries in docs/design/performance.md), after the landing hold",
+  "sha": {
+    "docs": "acd8d5b (wip/perf-2-t871, one commit on b90a068)",
+    "research": "ca2e90f (wip/perf-2-t871-research: research/t871/FINDINGS.md, data/, scripts/, patches/instrumentation-and-candidates.diff)"
+  },
+  "measured_at": "b90a068 plus research counters; release binding (base md5 a9d4c3e7); Node 22.24.0; monitor-native-dom 4544c97; 4 vCPU / 15 GiB cloud container. Counts from single antd runs; wall times not comparable (some overlapped cargo builds).",
+  "gate": "docs only: pnpm -w fmt and pnpm -w docs:links pass on acd8d5b. No code change, so no /code-review.",
+  "summary": [
+    "Item 1 (CPU): it didn't grow. antd was never profiled by function before t859; the earlier <=5.6% profiles were other suites. antd's ~7,300 reads include ~1,500 slow ones (98% of the time) that flush ~106,000 element restyles per run, 93% of them first styles of newly rendered elements, at ~27 us each (cssinjs rules, custom properties). ~1,000 author sheet list changes rebuild Stylo's author cascade data, ~0.75 s per run.",
+    "Tried and dropped: moving author sheets by diff (remove/insert only changed sheets) cut re-styles of styled elements 9,526 -> 7,369 (~2% of restyles, ~60 ms); clearing Stylo's never-read servo damage changed visited elements <2%; skipping the traversal when the read element keeps its style covers 37% of flush time (1.37 s), but only 86 ms of it is safe to skip (insert-only flushes), since Stylo invalidates attribute/state changes during the traversal.",
+    "Item 2 (memory): peak live mirror nodes are ~1,950 per antd process and at most 4,573 per Mantine Jest worker, so the 100-150 B trim saves <1 MB per process, inside peak PSS spread. The 45-68 MB Rust t859 saw isn't the mirror.",
+    "Lead for later: Mantine also spends 3.4 s per run flushing inside styloComputedValue (60,000 calls, 170,000 restyles). A real win on antd would need invalidation run apart from the traversal so a read styles only its element and ancestors (upper bound 1.37 s/run), a flush redesign."
+  ],
+  "upstream": "Stylo: removing or inserting a sheet anywhere but the end rebuilds the origin's cascade data (DataValidity::FullyInvalid / CascadeInvalid).",
+  "gotchas": [
+    "Suites load the binding from .native-dom-install/suites/<suite>/node_modules/@native-dom/native-core (created per run), not the top-level install; a preload requiring the top-level path wraps a different module instance.",
+    "Process-global native counters must be read once per process (antd runs on a threads pool), not summed per thread.",
+    "Stylo verify mode is always on in cargo tests and restyles the whole document each flush, so a unit test can't observe restyle scope by style pointers or traversal stamps.",
+    "bench:real:install refuses a run when the checkout's release binding differs from the installed one: don't rebuild native while queued runs are pending."
+  ],
+  "wip_branch": "wip/perf-2-t871 (docs commit to land), wip/perf-2-t871-research (research, for cleanup later)"
+}
