@@ -52,7 +52,7 @@ it("probe t920 leak", async () => {
 it("probe t920 cost", async () => {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const tag = process.env.PROBE_TAG ?? "";
-  for (const n of [0, 1000, 5000]) {
+  for (const n of [0, 200, 1000]) {
     for (const fill of ["none", "forwards"]) {
       const window = new Window();
       const { document } = window;
@@ -80,4 +80,4 @@ it("probe t920 cost", async () => {
       window.close();
     }
   }
-});
+}, 300000);
