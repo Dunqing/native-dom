@@ -1,0 +1,14 @@
+{
+  "task": "t858",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "e984503",
+  "note": "Reviewed SHA on wip/perf-2-t857 (0b6ac1a code + e984503 docs on be9a13d); not on main. t857's plan stands: land e984503 on main after v0.0.14.",
+  "wip_branch": null,
+  "finding": "no must-fix findings",
+  "gate": "not rerun (no code change in this review; t857's gate result stands). /code-review medium on be9a13d..e984503: no important findings.",
+  "summary": "Correctness: the Bloom bits are kept natively from the stored attributes (link_mirror attr_bloom_mask on every set, mirror_node_flags recomputes on create, parse and remove), independent of the JS name cache; seeding only makes hasAttribute/getAttribute/removeAttribute trust them before the first setAttribute of these names, and the seeded meta equals what cacheValidLowercaseAttributeName already stored after that first call (no special-set or change-step bits: runAttributeChangeSteps has nothing for commandfor/popovertarget). A path probe (scratch script, 50 elements x 6 names, each read checked against getAttributeNames()) gave identical output on be9a13d and e984503 and 0 mismatches: innerHTML, DOMParser html and xhtml, insertAdjacentHTML, outerHTML, setHTMLUnsafe, template content and clone, importNode (same and other document), adoptNode, contextual fragment, shadow innerHTML, cloneNode, setAttribute (detached, inserted, uppercase), toggleAttribute, setAttributeNS (null, prefixed, namespaced without prefix), removeAttributeNS, setAttributeNode(NS), Attr.value, removeAttributeNode, setNamedItem/removeNamedItem, commandForElement/popoverTargetElement set and cleared, pending init, SVG and foreign namespace case, MutationObserver records, custom element callbacks, selector queries. Clicks (dialog show-modal by commandfor, popover by popovertarget, after removal, submit button in a form) behave the same. Native hasAttribute calls per click: plain button 2 -> 0, button with class and type 2 -> 1 (commandfor collides with them), button with popovertarget 3 -> 2.\nScreen (be9a13d vs e984503, --runs=3, release bindings 19,351,168 bytes, md5 6106ea4c on both sides, Node 22.24.0): no counter CHANGED; all 51 rows within spread (import-runtime jsAllocatedBytes +0.1%, env-setup jsBytesPerFile +0.4%, create-element 720 -> 720 B/op, events 387 -> 387 B/op).",
+  "gotchas": [
+    "Native code is identical between be9a13d and e984503, so with one CARGO_TARGET_DIR both sides got the same release binding (same md5), which is correct here; for commits that change native code use a target dir per side (AGENTS.md)."
+  ]
+}
