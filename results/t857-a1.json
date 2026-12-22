@@ -1,0 +1,22 @@
+{
+  "task": "t857",
+  "attempt": 1,
+  "status": "blocked",
+  "plan": "land e984503 on main after v0.0.14 (two commits on be9a13d: 0b6ac1a perf(runtime) commandfor/popovertarget Bloom bit, e984503 docs(performance) Measured and not done entry). Not 4248b5c, which only adds research/ on the wip branch.",
+  "sha": {
+    "land": "e984503",
+    "code": "0b6ac1a",
+    "docs": "e984503",
+    "research": "4248b5c"
+  },
+  "wip_branch": "wip/perf-2-t857",
+  "finding": "mostly negative",
+  "gate": "pass on 0b6ac1a+docs: cargo fmt --check, pnpm -w check, pnpm -w typecheck, pnpm -w docs:links, @native-dom/runtime tests. /code-review medium on be9a13d..e984503: no important findings. Screen and suite own cost not run: the kept change touches only button clicks (one napi call), far below suite resolution.",
+  "summary": "P4's premise is mostly a microbenchmark artifact. On be9a13d (release binding md5 0fe7f0f8, Node 22.24.0) t729's per-op gap remains (createElement 1.4-2.0 vs happy-dom 1.05-1.26 us; appendChild with 4 attrs 3.4 vs 0.8-1.1 us), but 28-41% of its self time is #holdAlone: the wrapper sweep gives each element still detached a WeakRef plus a FinalizationRegistry entry with an unregister token (~0.5 us; a WeakRef alone 0.87 us in one long sync job, as V8 keeps targets until the job ends), and insertion unregisters it. In tldraw-ui (domCpu 16.61 s, one profiled run on be9a13d) the sweep path is ~100 ms (#holdAlone 6 ms): React appends soon after creating. The remaining per-element cost is spread out, and its largest parts are napi calls (createElement ~0.33 us, setAttribute) and materializePendingStyle (767 ms). P4c: React expandos add +2.3% (one tag) and +1.7% (mixed) instructions per element (cachegrind), not 1.44x. Landed-to-wip: t731 #3 (seed commandfor/popovertarget): one napi hasAttribute fewer per button click, -4.9% instructions per click, outside the A/A spread. Dropped: releasePendingElementInit fresh arrays (70 ns in isolation, a tie per element, 0.7% vs 984-instruction A/A spread). Recorded in performance.md 'Measured and not done'; data in research/element-creation/ on the wip branch.",
+  "gotchas": [
+    "Wall timings on this 4-core VM varied +-40% between runs; cachegrind instruction counts (valgrind --tool=cachegrind --cache-sim=no, /opt/node22/bin/node --single-threaded, not the ~/.local/bin/node shim, which valgrind doesn't follow) separated 1-5% effects with an A/A spread under 2%.",
+    "Microbenchmarks that create thousands of detached elements before inserting them measure the wrapper sweep's weak hold, not createElement/appendChild; insert soon after creating to compare with real suites.",
+    "commandfor's 8-bit Bloom bit collides with class or type, so a button with those still makes one native hasAttribute call per click."
+  ],
+  "next": "No fix task proposed from P4. Larger per-element wins would be native-core (batching a pending element's attributes into one call without array conversion) or the inline-style materialization, both outside t857's files."
+}
