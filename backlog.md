@@ -739,3 +739,7 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 
 - `LayoutEngine::ratio_only_built` is never reset, so once any ratio-only box was built every flex row scans its children (+0.28% on the 250-row width-change bench). A per-box bit (has an in-flow auto-width ratio-only child, also derived for moved children) would drop the row scan.
 - A flex row stretched in a content-height column flex container (400px wrapper) with a 100px `min-width:0` item and a viewBox-only svg: item 95.23, svg 304.75x160; Chromium gives 80 and 320x160. Same on 702a760. No real suite is known to hit it.
+
+## From t966, 2026-12-22 (candidate, recorded, not queued)
+
+- A tbody or tr with `display:block` or `flex` as a direct child of a table after another row group: full layout drops the box (no anonymous table wrapper, CSS 2 17.2.1) and incremental layout keeps its descendants' stale geometry; both differ from Chromium 159. Same on v0.0.14 and main 1950207. Repro in results/t966-a1.json.
