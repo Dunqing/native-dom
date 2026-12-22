@@ -1,0 +1,22 @@
+{
+ "id": "t892",
+ "title": "Stylo: restart CSS animations after display:none; border/outline shorthand serialization",
+ "depends_on": [
+  "t875"
+ ],
+ "files": [
+  "packages/native-core/src/stylo/",
+  "packages/runtime/src/ tests for computed style",
+  "docs/compatibility.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nThe user's request, quoted: \"start the ckeditor follow-ups now that v0.0.14 is out\". This fixes native-dom bugs t881 classified against Chromium: read results/t881-a1.json, and on branch wip/perf-2-t881 (2b5f30a) research/t881/FINDINGS.md, probes/, runs/ and probe.sh (Trilium 30d9a544 packages/ckeditor5 setup). Trilium and ckeditor are read-only: no issues, PRs or comments anywhere outside this repository's branches.\n\nFix two bugs (2 tests), matching Chromium:\n1. A finished CSS animation restarts when its element is shown again after display: none (table_touch_selection.spec.ts line 130). Chromium getAnimations().length is 1, here 0: stylo/engine/animation.rs keeps the ended animation; display: none must drop an element's CSS animations (check running ones and descendants too).\n2. Resolved border-* and outline shorthands keep the style (math_input_view.spec.ts 'lets a theme draw the menu headings'): Chromium '0px none rgb(33, 33, 33)', here '0px rgb(33, 33, 33)'; outline '3px none rgb(0, 0, 0)' vs 'rgb(0, 0, 0) 3px'. The exact function isn't traced.\nRead results/t875-a1.json first. Run the WPT css folders reached through wpt.yml on the wip branch, and the screen.\n\nMeasure Chromium first (the probes' values are starting points), add regression tests with Chromium's values, run the named spec files before and after with a same-commit binding (linkChunk(0).length 2304; pnpm -w check/test replace it with a debug build), then the full Trilium ckeditor5 suite (3263 passed / 61 failed of 3324 on t881's fixes; exclude probe specs). Full gate plus what AGENTS.md asks for the paths touched. Commit subjects follow main's Conventional Commit style; deslop changed docs lines.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t892 and report `blocked` with the plan \"land <sha> on main\".",
+ "model": null,
+ "effort": "high",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": null,
+ "archived": false
+}
