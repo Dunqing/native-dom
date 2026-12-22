@@ -1225,3 +1225,5 @@ Decision (2026-12-22, r22 pass 9, release): the coordinator asked: "Will you rel
 Decision (2026-12-22, r22 pass 12, CodSpeed): the user said, quoted: "start the CodSpeed rework on a branch". It answers the coordinator's proposal above (open question of pass 8). Queued as t864 (rework) and t865 (review). Work goes to wip/perf-2-t864; landing on main waits for both v0.0.14 tags.
 
 Decision (2026-12-22, r22, release run): the coordinator asked: "Want me to cancel the outdated release run 50957826963 on native-dom?" The user answered: "yes". The coordinator cancelled it at about 03:10 UTC (the run reads completed/cancelled at 03:09:37, head 4d84deb). This covers that run only; no other release workflow is to be cancelled, re-run or dispatched, and nothing published or tagged.
+
+2026-12-22 03:51 UTC (r22 pass 16): the landing hold's condition is met (release runs 50958284719 and 50965653443 succeeded, all 13 packages at 0.0.14). Landings on main are scheduled one at a time by the pass (t877, then t878).
