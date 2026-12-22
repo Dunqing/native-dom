@@ -1,0 +1,19 @@
+{
+  "task": "t855",
+  "attempt": 1,
+  "status": "blocked",
+  "plan": "land 39e3ae9 on main after v0.0.14 (docs only; research commit cf522e4 stays on the wip branch)",
+  "finding": "negative",
+  "sha": "39e3ae9",
+  "research_sha": "cf522e4",
+  "wip_branch": "wip/perf-2-t855",
+  "gate": "docs-only: pnpm -w fmt and pnpm -w docs:links pass on 39e3ae9 (718 links, none broken); no code change, so no /code-review",
+  "summary": "Not a v0.0.14 commit: the step comes from Node 26.14.0, which made the default (forks) pool faster; realmPool's time did not change. Monitor CI job logs: within runs #30 and #31 the Directus shard on Node 26.13.1 has realm/forks 0.34-0.40 and the shard on 26.15.0 0.61-0.65; #27 ran both shards on 26.13.1 (0.38) and #32 on both on 26.15.0 (0.60). Local repro, 4 CPU/16 GiB, release bindings, warmup + 2 interleaved rounds, 118,865/118,901 passed in every run: 26.13.1 forks 196-284 s / realm 67-89 s; 26.15.0 forks 148-170 s / realm 80-91 s; 04343e1 and be9a13d match. Vitest's summed import phase in forks fell from 441-646 s to 274-318 s. A fresh process importing 20 Directus deps natively: 26.13.1 1.2-2.7 s, 26.14.0 0.49-0.66 s, 26.15.0 0.51-0.71 s. Forks import node_modules once per file with Node's own ESM loader; realm mode evaluates them per realm through Vitest's vm executor, which doesn't benefit. Sharing dependency instances across realms is ruled out (t829), so there is nothing to fix in native-dom. Recorded in docs/design/realm-mode.md (Why a realm per file).",
+  "upstream": "Node 26.14.0 sped up native ESM import ~2.4x for Directus's dependencies; candidate changes, not bisected: nodejs/node#66786 (Reapply 'module: synchronously load most ES modules') and #66982 (avoid reparsing package.json in ESM format detection). Nothing to post.",
+  "gotchas": [
+    "Monitor's Directus row is 2 shards on different machines and, through #31, sometimes different Node 26 patch releases (setup-node '26' picks whatever the runner caches); the per-shard Node version is only in the job log ('Found in cache @ .../node/<version>'). Compare realm/forks per shard when the run's nodeVersions lists two.",
+    "A realm/forks ratio can move because the forks side changed; normalize against happy-dom's forks time in the same run before blaming realmPool.",
+    "Local Directus timings on this container drifted ~30% within one session (be9a13d 26.13.1 forks 284 s then 196 s; Vitest's tests phase 75 s vs 52 s), so compare within a round."
+  ],
+  "measured_on": "native-dom be9a13d (md5 0fe7f0f801d001f33202de7e153d12e0) and 04343e1 (md5 82f51c56e9f3cae167282b0bae8ef7e1), release, stylo+layout; Node 26.13.1, 26.14.0 (import microbenchmark only), 26.15.0; Directus d1ce52c6 via monitor-native-dom 4544c97; 4-CPU, 16 GiB cloud container"
+}
