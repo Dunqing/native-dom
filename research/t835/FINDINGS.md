@@ -117,3 +117,17 @@ VueUse, isolated forks, 7 interleaved rounds against upstream main `eb03e649` (`
 | happy-dom | 1.024 (0.965-1.094) | **0.937** (0.910-1.002) | 1.037 | 0.929 | 25.9 |
 
 Pass counts equal on every run. The file-based version measured 0.972 (native-dom) and 0.873 (happy-dom) in an earlier session; that run's numbers aren't comparable with this one's, and part of the gap is the Vitest runtime graph this version no longer covers.
+
+## Restructured worker entry, on the projects' own configs
+
+`perf/shared-resolve-cache-entry` (`e29b4766`): fork and thread workers wait for `start`, register the resolve hook, then import the runtime, so the cache also covers Vitest's own runtime (136 hits on Vitest's dist per later worker in a small fixture). Measured with each project's own `vitest run`, config, environment and pool; only the Vitest build swapped (upstream main `eb03e649` vs the branch), one warmup, then rotating rounds (`scripts/own-rounds.sh`).
+
+VueUse `vitest run --project unit` (its own jsdom environment, forks), 3 rounds, 964 passed on every run (`own/vueuse-jsdom-summary.txt`):
+
+| round | A/A wall | branch wall | A/A tree CPU | branch tree CPU |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.985 | 0.883 | 0.979 | 0.879 |
+| 2 | 0.998 | 0.898 | 1.001 | 0.899 |
+| 3 | 0.932 | 0.960 | 0.925 | 0.961 |
+
+Element Web's own `vitest run --project unit` doesn't run in this checkout: 630 of 815 files fail to load on the upstream build too (`matrix-js-sdk`, built locally by the harness setup, gets an undefined `EventEmitter` base class), so no Element Web number.
