@@ -61,11 +61,20 @@ function wrapperOf(document: Document, id: NodeId): Element {
   }
 }
 
-/** The details elements matching `selector` in `id`'s inclusive subtree, in tree order. */
-function detailsIn(document: Document, id: NodeId, selector: string, into: Element[]): void {
+/**
+ * The details elements matching `selector` in `id`'s inclusive subtree, in tree order, or
+ * only its descendants when `withRoot` is false.
+ */
+function detailsIn(
+  document: Document,
+  id: NodeId,
+  selector: string,
+  into: Element[],
+  withRoot = true
+): void {
   const type = document._native.nodeType(id);
   if (type === 1) {
-    if (document._matchesSelector(id, selector)) {
+    if (withRoot && document._matchesSelector(id, selector)) {
       const element = wrapperOf(document, id);
       if (isDetails(element)) {
         into.push(element);
@@ -90,7 +99,9 @@ function noteOpenDetails(details: Element, name: string | null): void {
 /**
  * The other open member of `details`'s name group `name`: a details element in the same tree
  * (the same root, so a shadow tree is a group of its own) with the same name, compared
- * case-sensitively, other than those in `skip`. At most one member is open.
+ * case-sensitively, other than those in `skip`. At most one member is open. As in Chromium,
+ * which walks the root's descendants, a details element that is the root of a disconnected
+ * tree isn't a member of its descendants' groups, though they are members of its group.
  */
 function openGroupMember(
   details: Element,
@@ -101,7 +112,7 @@ function openGroupMember(
   const id = details[NODE_ID];
   const rootId = document._links.rootNodeId(id, false) ?? document._native.rootNode(id);
   const members: Element[] = [];
-  detailsIn(document, rootId, "details[open][name]", members);
+  detailsIn(document, rootId, "details[open][name]", members, false);
   for (const member of members) {
     if (
       member !== details &&
@@ -175,7 +186,9 @@ export function detailsCreated(
   for (const details of created) {
     const name = getAttributeOf(details, "name");
     noteOpenDetails(details, name);
-    if (!name) {
+    // A copy whose root is a details element: its descendants' groups leave it out
+    // (`openGroupMember`), as Chromium appends them to it.
+    if (!name || (!inserted && ids.length === 1 && details[NODE_ID] === ids[0])) {
       continue;
     }
     names ??= new Set();
@@ -197,13 +210,18 @@ export function detailsCreated(
 /**
  * The insertion steps of the details elements in `nodes`' inclusive subtrees, just inserted
  * in tree order into a tree of `document`: an open one whose group has an open member there
- * closes. The DOM Standard inserts the nodes one at a time, so a member counts only if it
- * was there before or came earlier: of several open ones, the first stays open. Callers run
- * it only once the document may hold an open named details element (`DETAILS_OPEN_NAMED`).
+ * closes. The DOM Standard inserts the nodes one at a time, each with its subtree, so a
+ * member counts only if it was there before or is in the same or an earlier node: of
+ * several nodes with open ones, the first node's stay open, and within a node an open
+ * details closes for an open one deeper in it. Callers run it only once the document may
+ * hold an open named details element (`DETAILS_OPEN_NAMED`).
  */
 export function closeInsertedDetails(document: Document, nodes: readonly Node[]): void {
   const inserted: Element[] = [];
+  // Where each node's details start in `inserted`.
+  const starts: number[] = [];
   for (const node of nodes) {
+    starts.push(inserted.length);
     detailsIn(document, node._nativeId, "details[open][name]", inserted);
   }
   if (inserted.length < 2) {
@@ -212,10 +230,18 @@ export function closeInsertedDetails(document: Document, nodes: readonly Node[])
     }
     return;
   }
+  // The details of the nodes after the one being inserted.
   const later = new Set(inserted);
   const open = new Set<string>();
-  for (const details of inserted) {
-    later.delete(details);
+  let node = 0;
+  for (let index = 0; index < inserted.length; index++) {
+    for (; node < starts.length && starts[node]! <= index; node++) {
+      const end = node + 1 < starts.length ? starts[node + 1]! : inserted.length;
+      for (let member = starts[node]!; member < end; member++) {
+        later.delete(inserted[member]!);
+      }
+    }
+    const details = inserted[index]!;
     const name = getAttributeOf(details, "name");
     if (!name || !hasAttributeOf(details, "open")) {
       continue;
