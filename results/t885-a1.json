@@ -1,0 +1,24 @@
+{
+ "task": "t885",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Landing plan (the brief says do not land): land wip/perf-2-t885 at d84d91f (one commit on main f1567aa, test(bench): add XML, CSS-in-JS, custom element and form CodSpeed benchmarks) onto main, rebasing if main moved. The t886 review comes first.",
+ "sha": "d84d91f79c565be661aa4b67aaf3b409a141e5c3",
+ "wip_branch": "wip/perf-2-t885",
+ "gate": "Passed on d84d91f's tree: pnpm -w check (0 errors, the 50 warnings that were already there), pnpm -w typecheck, pnpm --filter @native-dom/bench test (after building runtime and vitest), pnpm -w docs:links. No Rust changes. /code-review medium on the diff against main found one must-fix: 4 type errors where DOM-lib and runtime types were mixed in style.ts and elements.ts. Fixed. A second review of the fix diff found no important issues.",
+ "summary": [
+  "Added 6 benchmarks in 3 new describes that run last: xml::DOMParser XML 10 distinct SVG icons (59.6M; one-off parses, fresh window per call), xml::DOMParser XML one SVG icon 10 times (16.7M; 2 parses + 8 copies), css-in-js::getComputedStyle first styles under CSS-in-JS rules with custom properties (10.8M; 180 first styles under 31 antd-shaped sheets, 120 theme custom properties, cascade data built in setup), elements::custom elements define, upgrade, create and lifecycle callbacks (19.8M), elements::form flow focus, checkbox, select, validated submit and FormData (46.2M; 10 forms). Renamed 'querySelector first match' to 'querySelector first match after class mutation' (6.1M; a class change before each of 200 reads; the old one counted cached reads, 4.1M).",
+  "Order matters: with the new benchmarks placed among the existing ones, later existing benchmarks moved, deterministically: CSSOM insertRule +18%, setAttribute +10%, createElement +3.7%, React mount +3.4%. A count depends on what ran before it in the worker. Run last, every existing benchmark is within 0.25% of main (main's own A/A max 0.67%), except 'appendChild a fragment of 250 rows' at -2.6% (141k -> 137.5k). The README and the bench file comment now say to add new benchmarks last.",
+  "Repeatability (3 full callgrind runs, release binding md5 76f80394 built on f1567aa, Node 22.24.0): the new benchmarks spread 0.01-0.13%, and all 32 benchmarks at most 0.43% (delegated click).",
+  "Deliberate slowdowns (temporary, never committed): a 2,000-iteration loop at five sites, K = 773k instructions per call calibrated on the query benchmark (exactly 200 calls). The deltas matched the expected call counts: querySelector 200.0 K; getComputedStyle after class change 25.9 K (25 expected), css-in-js 20.1 K (20); _replaceWithXml one-off 10.0 K (10) vs repeated 2.0 K (2), which shows the one-off case isn't cached; custom element reactions 351.0 K (350); checkValidityOf in the form flow 140.6 K (140).",
+  "CI cost: run in parallel on this 4-core container, a cold full callgrind run of the new suite took 243 s and main's 210 s (+16%). From CI's 97-118 s step, that projects to about 112-137 s, under the 3-minute cap. Separate runs here were too noisy for this comparison (main alone took 297 s, the new suite alone 258 s). Not measured on CI; the CodSpeed workflow wasn't dispatched.",
+  "Lead for the coordinator (runtime, not changed here): any :first-child rule in the sheets (even .cN-part:first-child with no combinator) made the CSS-in-JS benchmark ~20x slower (45 ms vs 2.3 ms natively for 20 inserts): each insertion into the container also restyled the earlier components (callgrind showed 41% in Stylo transition processing, which runs only for already-styled elements). antd ships :first-child rules, so this may contribute to the 7% of its restyles that aren't first styles. The benchmark leaves those rules out so it measures first styles; a comment says why."
+ ],
+ "gotchas": [
+  "Adding benchmarks in the middle of the CodSpeed file moves the counts of the existing benchmarks after them (up to 18%). Add new ones last (now in the README).",
+  "A probe test file under packages/bench must be named *.bench.ts to run with vitest.codspeed.config.ts (include is src/**/*.bench.ts), and console output needs --silent=false.",
+  "Runtime stats (resetRuntimeStats(true)) wrap native documents in a proxy that breaks DOMParser's XML copy path ('Failed to recover NativeDocument type'), so use them only for probes.",
+  "A second worktree for a baseline needs packages/native-core/index.js and index.d.ts (generated, gitignored) copied over, besides the .node file.",
+  "Wall time of separate callgrind runs on this container varied by ~15%. Compare suites by running them in parallel."
+ ]
+}
