@@ -1,22 +1,22 @@
 {
-  "id": "t906",
-  "title": "Short check of t905's replay method and arithmetic",
-  "depends_on": [],
-  "files": [
-    "packages/native-core/src/stylo/",
-    "packages/runtime/src/layout/rendering.ts and the other computed-style reads",
-    "docs/design/"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nt905's no-go (on-demand computed style) is accepted. This is a short check of the measurement behind it, not a new measurement run or a design review. Read results/t905-a1.json, research/t905/ (FINDINGS.md, data/, scripts/, patches/) at 413232f and the docs commit fcac64c, both on wip/perf-2-t905. Answer: (1) is the 1.47 s (antd) / 0.57 s (Mantine) figure really an upper bound: is there a saving an on-demand read could get that the replay counts as still paid or leaves out? (2) are CPU seconds of parallel workers compared with wall time correctly? A sum over N workers can overstate or understate the wall saving (critical path, worker count); say what the worst case is against the 3% bar. (3) does main-thread style time outside restyles, such as cascade-data rebuilds of about 0.75 s per run, rightly stay out of the bound (would on-demand reads avoid any of it)? Also check fcac64c's two docs lines are accurate. Rerun a script only if an answer needs it.\n\nFix a wrong number or sentence in the docs commit or FINDINGS.md yourself on your wip branch and give the new SHA to land in place of fcac64c (t909 lands it). Status `landed` with your verdict (\"finding\": \"negative\" if the no-go stands). If the bound doesn't hold, report `blocked` with the corrected figures.\n\nBefore investigating, check decisions.md, progress.md, docs/design/ (incremental-restyle.md, stylo-servo-gaps.md, performance.md) and the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), and reuse what is recorded. Every optimized site carries a code comment with its reason: mechanism and measurement or commit. Deslop changed docs lines. Commit subjects follow main's Conventional Commit style. No vitest-dev/vitest issues or PRs.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): you don't push to main. Push only to your wip branch wip/perf-2-t906.",
-  "model": null,
-  "effort": "high",
-  "status": "landed",
-  "session": "session_018ogydc3S5LVDgG321DbF8p",
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": "User (2026-12-22, r22): \"start the antd computed style redesign\"",
-  "blocked_by": null,
-  "archived": true,
-  "finding": "negative",
-  "note": "r22 pass 49: docs on main via t916 as e815176."
+ "id": "t906",
+ "title": "Short check of t905's replay method and arithmetic",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/stylo/",
+  "packages/runtime/src/layout/rendering.ts and the other computed-style reads",
+  "docs/design/"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nt905's no-go (on-demand computed style) is accepted. This is a short check of the measurement behind it, not a new measurement run or a design review. Read results/t905-a1.json, research/t905/ (FINDINGS.md, data/, scripts/, patches/) at 413232f and the docs commit fcac64c, both on wip/perf-2-t905. Answer: (1) is the 1.47 s (antd) / 0.57 s (Mantine) figure really an upper bound: is there a saving an on-demand read could get that the replay counts as still paid or leaves out? (2) are CPU seconds of parallel workers compared with wall time correctly? A sum over N workers can overstate or understate the wall saving (critical path, worker count); say what the worst case is against the 3% bar. (3) does main-thread style time outside restyles, such as cascade-data rebuilds of about 0.75 s per run, rightly stay out of the bound (would on-demand reads avoid any of it)? Also check fcac64c's two docs lines are accurate. Rerun a script only if an answer needs it.\n\nFix a wrong number or sentence in the docs commit or FINDINGS.md yourself on your wip branch and give the new SHA to land in place of fcac64c (t909 lands it). Status `landed` with your verdict (\"finding\": \"negative\" if the no-go stands). If the bound doesn't hold, report `blocked` with the corrected figures.\n\nBefore investigating, check decisions.md, progress.md, docs/design/ (incremental-restyle.md, stylo-servo-gaps.md, performance.md) and the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), and reuse what is recorded. Every optimized site carries a code comment with its reason: mechanism and measurement or commit. Deslop changed docs lines. Commit subjects follow main's Conventional Commit style. No vitest-dev/vitest issues or PRs.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): you don't push to main. Push only to your wip branch wip/perf-2-t906.",
+ "model": null,
+ "effort": "high",
+ "status": "landed",
+ "session": "session_018ogydc3S5LVDgG321DbF8p",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the antd computed style redesign\"",
+ "blocked_by": null,
+ "archived": true,
+ "finding": "negative",
+ "note": "r22 pass 49: docs on main via t916 as e815176."
 }
