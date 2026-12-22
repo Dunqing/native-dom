@@ -26,7 +26,7 @@
 //! excluded (the context's root can still be clean as a whole).
 
 use style::servo_arc::Arc;
-use style::values::specified::box_::DisplayInside;
+use style::values::specified::box_::{Display, DisplayInside};
 use stylo_taffy::CopyStyleGetters as _;
 
 use super::inline::InlineContent;
@@ -388,16 +388,31 @@ pub(super) fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
     };
     let mut context = vec![NONE; boxes.len()];
     let mut has_floats = vec![false; boxes.len()];
+    // Set ahead for the children of a table's anonymous cell, which `shares` leaves out.
     let mut share = vec![false; boxes.len()];
     for i in 0..boxes.len() {
-        share[i] = shares(i);
-        // The context box `i`'s own children lay out in: its parent's when it shares it.
-        context[i] = if share[i] {
-            context[boxes[i].parent as usize]
+        share[i] |= shares(i);
+        let b = &boxes[i];
+        // A table without rows lays its in-flow children other than captions out in an
+        // anonymous cell, a block formatting context rooted at the table, where they can
+        // sit beside floats (`table::anonymous_cell`).
+        let anonymous_cell = b.style.clone_display().inside() == DisplayInside::Table
+            && super::table::has_anonymous_cell(&b.children, |c| &boxes[c as usize]);
+        if anonymous_cell {
+            for &c in &b.children {
+                let child = &boxes[c as usize];
+                share[c as usize] = !child.out_of_flow
+                    && child.kind != Kind::Span
+                    && child.style.clone_display() != Display::TableCaption;
+            }
+        }
+        // The context box `i`'s own children lay out in: its parent's when it shares it,
+        // its own when it establishes one (conservatively, only a table's anonymous cell).
+        context[i] = if share[i] && !anonymous_cell {
+            context[b.parent as usize]
         } else {
             i as u32
         };
-        let b = &boxes[i];
         if b.parent != NONE && b.kind != Kind::Span && b.style.clone_float().is_floating() {
             has_floats[context[b.parent as usize] as usize] = true;
         }

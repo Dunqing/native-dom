@@ -4238,3 +4238,72 @@ fn block_item_flags_follow_moves_and_style_changes() {
     doc.relayout(8.0);
     check(&doc, "widened", &[("r", "c", (0.0, 100.0, 100.0, 10.0))]);
 }
+
+/// A table without rows lays its children out in an anonymous cell, a block formatting
+/// context where they sit beside floats: a float there appearing, going or changing width
+/// lays out its siblings again (`reuse::float_hazard`), and the boxes that avoid floats
+/// move below it when they don't fit beside it. Before, their layouts were reused: a
+/// fixed-width flow root stayed where the float had been. Expected values from Chromium 159;
+/// debug builds also check each relayout against a full layout.
+#[test]
+fn floats_in_a_tables_anonymous_cell_lay_out_their_siblings_again() {
+    let mut doc = layout(
+        "<div id=a style='display:table; width:200px'>\
+           <div id=f1 style='float:right; width:170px; height:20px'></div>\
+           <div id=g style='display:flow-root; width:50px; height:6px'></div></div>\
+         <div id=b style='display:table; width:200px'>\
+           <div id=f2 style='float:right; width:170px; height:20px'></div>\
+           <canvas id=r width=40 height=10 style='display:block'></canvas></div>\
+         <div id=c style='display:table'>\
+           <div id=f3 style='float:right; width:170px; height:20px'></div>\
+           <div><table id=t style='min-width:min-content'><tr><td></td></tr></table></div></div>",
+        "body { margin: 0; font: 16px/1 Arial }",
+    );
+    // Each box's offset from its table and its size, and the table's height.
+    let check = |doc: &Doc, step: &str, expected: [(&str, &str, (f32, f32, f32, f32), f32); 3]| {
+        for (id, table, rect, height) in expected {
+            let (r, c) = (doc.rect(id), doc.rect(table));
+            let got = (r.0 - c.0, r.1 - c.1, r.2, r.3);
+            assert_eq!((got, c.3), (rect, height), "{step}: {id} in {table}");
+        }
+    };
+    let below = [
+        ("g", "a", (0.0, 20.0, 50.0, 6.0), 26.0),
+        ("r", "b", (0.0, 20.0, 40.0, 10.0), 30.0),
+        ("t", "c", (0.0, 20.0, 6.0, 6.0), 26.0),
+    ];
+    check(&doc, "initial", below);
+    let floats = ["f1", "f2", "f3"].map(|id| doc.id(id));
+    let mut version = 1.0;
+    let mut restyle = |doc: &mut Doc, style: &str| {
+        for f in floats {
+            doc.store.set_attribute(f, "style", style).unwrap();
+        }
+        version += 1.0;
+        doc.relayout(version);
+    };
+    restyle(&mut doc, "width:170px");
+    check(
+        &doc,
+        "floats removed",
+        [
+            ("g", "a", (0.0, 0.0, 50.0, 6.0), 6.0),
+            ("r", "b", (0.0, 0.0, 40.0, 10.0), 10.0),
+            ("t", "c", (0.0, 0.0, 6.0, 6.0), 6.0),
+        ],
+    );
+    restyle(&mut doc, "float:right; width:170px; height:20px");
+    check(&doc, "floats back", below);
+    // Narrower floats leave room beside them in the fixed-width tables.
+    restyle(&mut doc, "float:right; width:100px; height:20px");
+    check(
+        &doc,
+        "floats narrowed",
+        [
+            ("g", "a", (0.0, 0.0, 50.0, 6.0), 20.0),
+            ("r", "b", (0.0, 0.0, 40.0, 10.0), 20.0),
+            ("t", "c", (0.0, 20.0, 6.0, 6.0), 26.0),
+        ],
+    );
+}
+

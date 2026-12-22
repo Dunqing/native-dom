@@ -89,7 +89,8 @@ pub(crate) fn compute(
         }
     }
     let captions = Captions::of(pass, &children);
-    if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
+    if rows.is_empty() && groups.is_empty() && has_anonymous_cell(&children, |c| pass.lbox(node(c)))
+    {
         return anonymous_cell(pass, table, inputs, &captions);
     }
 
@@ -854,16 +855,26 @@ pub(crate) fn inline_content_inputs(
     }
 }
 
-/// Whether table children `children`, none of them a row or row group, would sit in an
-/// anonymous cell: an in-flow child that isn't a cell, caption or column, with no cell or
+/// Whether a table whose children are `children` holds them in an anonymous cell: no row
+/// or row group, and an in-flow child that isn't a cell, caption or column, with no cell or
 /// column among them. Cells without a row keep their old layout (see
-/// `docs/design/layout-precision.md`).
-fn has_anonymous_cell(pass: &LayoutPass<'_>, children: &[u32]) -> bool {
+/// `docs/design/layout-precision.md`). [`super::reuse::float_hazard`] reads it too: the
+/// cell's children lay out in a block formatting context of their own.
+pub(super) fn has_anonymous_cell<'a>(
+    children: &[u32],
+    lbox: impl Fn(u32) -> &'a super::LBox,
+) -> bool {
     let mut any = false;
     for &child in children {
-        let b = pass.lbox(node(child));
+        let b = lbox(child);
         match b.style.clone_display() {
-            Display::TableCell | Display::TableColumn | Display::TableColumnGroup => return false,
+            Display::TableRow
+            | Display::TableRowGroup
+            | Display::TableHeaderGroup
+            | Display::TableFooterGroup
+            | Display::TableCell
+            | Display::TableColumn
+            | Display::TableColumnGroup => return false,
             Display::TableCaption => {}
             _ => any |= !b.out_of_flow,
         }
