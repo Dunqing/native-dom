@@ -3196,3 +3196,120 @@ fn spans_closing_at_a_break_end_on_its_line() {
     let width = last.right - last.left;
     assert!((width - 283.45).abs() < 0.1, "{last:?}");
 }
+
+/// Asserts a box's size against Chromium's, to 0.1px (the font model has no kerning).
+#[track_caller]
+fn assert_size(doc: &Doc, id: &str, (width, height): (f32, f32), case: &str) {
+    let (_, _, w, h) = doc.rect(id);
+    assert!(
+        (w - width).abs() < 0.1 && (h - height).abs() < 0.1,
+        "{id} in {case}: {w}x{h}, Chromium {width}x{height}"
+    );
+}
+
+/// An `<svg>` with only a viewBox has a natural ratio and no natural size: it fills the
+/// width it is laid out in and adds nothing to its container's min- and max-content
+/// widths. Sizes from Chromium 159 (CKEditor's icon buttons and drag handle).
+#[test]
+fn ratio_only_svg_fills_its_width_and_has_no_content_width() {
+    let svg = |id: &str, ratio: &str| format!("<svg id={id} viewBox='0 0 {ratio}'></svg>");
+    let square = svg("s", "20 20");
+    let wide = svg("s", "20 10");
+    let cases: Vec<(String, Vec<(&str, (f32, f32))>)> = vec![
+        (
+            format!("<div id=d style='position:absolute'><button id=b>{square}<span>Label text</span></button></div>"),
+            vec![("d", (73.8, 81.8)), ("s", (57.8, 57.8))],
+        ),
+        (
+            format!("<div id=d style='position:absolute'><button id=b>{square}</button></div>"),
+            vec![("d", (16.0, 21.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div style='width:400px'><span id=sp style='display:inline-block'>{square}</span></div>"),
+            vec![("sp", (0.0, 18.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div style='width:400px'><span id=sp style='display:inline-block'>{square}Label text</span></div>"),
+            vec![("sp", (69.39, 91.39)), ("s", (69.39, 69.39))],
+        ),
+        (
+            format!("<div style='width:400px'><span id=sp style='display:inline-block'><svg id=s style='min-width:30px' viewBox='0 0 20 10'></svg></span></div>"),
+            vec![("sp", (30.0, 19.0)), ("s", (30.0, 15.0))],
+        ),
+        (
+            format!("<div style='width:400px'><div id=fl style='float:left'>{square}</div></div>"),
+            vec![("fl", (0.0, 18.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div style='width:400px'><div id=fl style='float:left'><svg id=s style='display:block' viewBox='0 0 20 20'></svg><span>Label</span></div></div>"),
+            vec![("fl", (39.16, 57.16)), ("s", (39.16, 39.16))],
+        ),
+        (
+            format!("<div style='width:400px'><div id=fl style='display:inline-flex'>{square}</div></div>"),
+            vec![("fl", (0.0, 0.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div style='width:400px'><div id=fl style='display:inline-grid'>{square}</div></div>"),
+            vec![("fl", (0.0, 0.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div id=f style='display:flex;width:400px'>{square}</div>"),
+            vec![("f", (400.0, 400.0)), ("s", (400.0, 400.0))],
+        ),
+        (
+            format!("<div id=f style='display:flex;width:400px'>{square}<span id=t>hello world text</span></div>"),
+            vec![("s", (315.75, 315.75)), ("t", (84.25, 315.75))],
+        ),
+        (
+            format!("<div style='display:flex;width:400px'>{square}{}</div>", svg("s2", "20 10")),
+            vec![("s", (200.0, 200.0)), ("s2", (200.0, 200.0))],
+        ),
+        (
+            format!("<div style='display:grid;width:400px;grid-template-columns:auto auto'>{wide}<span>hi</span></div>"),
+            vec![("s", (193.75, 96.88))],
+        ),
+        (
+            format!("<table><tr><td id=c>{wide}</td><td>hi</td></tr></table>"),
+            vec![("c", (2.0, 20.0)), ("s", (0.0, 0.0))],
+        ),
+        (
+            format!("<div id=d style='width:max-content'>{wide}abc</div>"),
+            vec![("d", (25.8, 36.0)), ("s", (25.78, 12.89))],
+        ),
+        (
+            "<svg id=s style='position:absolute' viewBox='0 0 20 10'></svg>".to_owned(),
+            vec![("s", (800.0, 400.0))],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(
+            &format!("<!DOCTYPE html>{html}"),
+            "body { margin: 0; font-family: Arial }",
+        );
+        for (id, size) in expected {
+            assert_size(&doc, id, size, &html);
+        }
+    }
+}
+
+/// A flex row fills a viewBox-only `<svg>` to its width clamped by `min-width` and
+/// `max-width` (Chromium 159).
+#[test]
+fn ratio_only_svg_fills_a_flex_row_within_its_min_and_max_width() {
+    let cases = [
+        (
+            "<div style='display:flex;width:500px;max-width:300px'><svg id=s viewBox='0 0 2 1'></svg></div>",
+            "s",
+            (300.0, 150.0),
+        ),
+        (
+            "<div style='width:200px'><div style='display:flex;width:100px;min-width:300px'><svg id=s viewBox='0 0 2 1'></svg></div></div>",
+            "s",
+            (300.0, 150.0),
+        ),
+    ];
+    for (html, id, size) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), "body { margin: 0 }");
+        assert_size(&doc, id, size, html);
+    }
+}

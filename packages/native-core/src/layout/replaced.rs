@@ -489,7 +489,7 @@ pub(crate) fn compute(
     };
     // An image sizes itself from its aspect ratio and min/max constraints, which the leaf
     // layout below doesn't transfer through.
-    let image_size = image_used_size(replaced, &b.style, &style, inputs, &font, line);
+    let image_size = image_used_size(pass, node, replaced, &b.style, &style, inputs, &font, line);
     let leaf_inputs = match image_size {
         Some(size) => LayoutInput {
             known_dimensions: size.map(Some),
@@ -504,23 +504,10 @@ pub(crate) fn compute(
             intrinsic_size(replaced, &font, line, &b.style)
         };
         let ratio = natural_ratio(replaced);
-        // With only a ratio, an auto width fills the available width, as Chromium sizes an
-        // <svg> that has a viewBox but no width or height.
-        let ratio_only = matches!(
-            replaced,
-            Replaced::Image {
-                width: None,
-                height: None,
-                ratio: Some(_),
-                ..
-            }
-        );
+        let ratio_only = is_ratio_only(replaced);
         let width = known.width.unwrap_or(match (known.height, ratio) {
             (Some(h), Some(r)) => h * r,
-            _ if ratio_only => match available.width {
-                taffy::AvailableSpace::Definite(w) => w,
-                _ => intrinsic.width,
-            },
+            _ if ratio_only => fill_width(pass, node, inputs, available.width),
             _ => intrinsic.width,
         });
         let height = known.height.unwrap_or_else(|| match ratio {
@@ -583,6 +570,74 @@ pub(crate) fn compute(
     output
 }
 
+/// Whether `replaced` has a natural aspect ratio but no natural size, as an `<svg>` with a
+/// viewBox and no width or height.
+pub(crate) fn is_ratio_only(replaced: Replaced) -> bool {
+    matches!(
+        replaced,
+        Replaced::Image {
+            width: None,
+            height: None,
+            ratio: Some(_),
+            ..
+        }
+    )
+}
+
+/// The content width of a ratio-only replaced box ([`is_ratio_only`]) with an `auto` width,
+/// for `available`, its available content width. As in Chromium, it fills the width it is
+/// laid out in and contributes nothing to its container's min- and max-content widths:
+/// in an inline-block, a float or an absolutely positioned box it is as wide as the rest
+/// of the content (0 alone), in a table cell or an inline flex or grid container 0, and in
+/// a grid track as wide as the track.
+fn fill_width(
+    pass: &LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+    available: taffy::AvailableSpace,
+) -> f32 {
+    match available {
+        // Block layout measures a child's contribution to its own content-based width in a
+        // definite available width without a percentage basis.
+        taffy::AvailableSpace::Definite(_)
+            if inputs.run_mode == taffy::RunMode::ComputeSize
+                && inputs.axis == taffy::RequestedAxis::Horizontal
+                && inputs.sizing_mode == taffy::SizingMode::InherentSize
+                && inputs.parent_size.width.is_none() =>
+        {
+            0.0
+        }
+        taffy::AvailableSpace::Definite(w) => w.max(0.0),
+        taffy::AvailableSpace::MaxContent => {
+            flex_basis_fill_width(pass, node, inputs).unwrap_or(0.0)
+        }
+        taffy::AvailableSpace::MinContent => 0.0,
+    }
+}
+
+/// Taffy measures a flex item's content-based flex basis at the max-content width, where
+/// Chromium lays a ratio-only replaced item out in the container's inner width, so it fills
+/// a flex row with a definite width and shrinks with its siblings. In a row without one (an
+/// inline flex container), the item contributes nothing.
+pub(crate) fn flex_basis_fill_width(
+    pass: &LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+) -> Option<f32> {
+    use taffy::{CoreStyle as _, ResolveOrZero as _};
+    let &(row, _, inner_width) = pass.flex_rows.last()?;
+    if inputs.sizing_mode != taffy::SizingMode::ContentSize
+        || usize::from(row) != pass.lbox(node).parent as usize
+    {
+        return None;
+    }
+    let style = pass.style(node);
+    let inset = style.margin().resolve_or_zero(inner_width, resolve_calc)
+        + style.padding().resolve_or_zero(inner_width, resolve_calc)
+        + style.border().resolve_or_zero(inner_width, resolve_calc);
+    Some((inner_width? - inset.horizontal_axis_sum()).max(0.0))
+}
+
 /// The natural aspect ratio of an image: its natural width over its natural height, or an
 /// `<svg>`'s viewBox ratio. A zero dimension gives no ratio (Chromium), which would
 /// otherwise divide a known width by 0.
@@ -620,7 +675,10 @@ pub(crate) fn overrides_aspect_ratio(
 /// unless `aspect-ratio` names another (`auto r` only for an image without one). `None`
 /// for other boxes, intrinsic sizing, and a non-`auto` ratio on a border box with
 /// padding or borders, which the leaf layout handles.
+#[allow(clippy::too_many_arguments)]
 fn image_used_size(
+    pass: &LayoutPass<'_>,
+    node: NodeId,
     replaced: Replaced,
     computed: &style::properties::ComputedValues,
     style: &super::tree::BoxStyle<'_>,
@@ -677,29 +735,20 @@ fn image_used_size(
         .or_else(|| {
             content(size.height, inset.height).map(|h| h.maybe_clamp(Some(min_h), Some(max_h)))
         });
-    let natural = || {
-        let natural = intrinsic_size(replaced, font, line, computed);
-        // With only a ratio, an auto width fills the available width, as Chromium sizes an
-        // <svg> that has a viewBox but no width or height.
-        match (replaced, ratio, inputs.available_space.width) {
-            (
-                Replaced::Image {
-                    width: None,
-                    height: None,
-                    ratio: Some(_),
-                    ..
-                },
-                Some(r),
-                taffy::AvailableSpace::Definite(available),
-            ) => {
-                let w = (available - inset.width).max(0.0);
-                Size {
-                    width: w,
-                    height: w / r,
-                }
+    let natural = || match ratio {
+        Some(r) if is_ratio_only(replaced) => {
+            let w = fill_width(
+                pass,
+                node,
+                inputs,
+                inputs.available_space.width.maybe_sub(inset.width),
+            );
+            Size {
+                width: w,
+                height: w / r,
             }
-            _ => natural,
         }
+        _ => intrinsic_size(replaced, font, line, computed),
     };
     let (w, h) = match (width, height) {
         (Some(w), Some(h)) => (w, h),
