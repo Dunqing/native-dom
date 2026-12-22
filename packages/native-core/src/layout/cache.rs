@@ -85,6 +85,11 @@ impl ExactCache {
         }
     }
 
+    /// Drops the last full layout, keeping the measurements.
+    pub(crate) fn clear_layout(&mut self) {
+        self.layout = None;
+    }
+
     pub(crate) fn clear(&mut self) {
         self.layout = None;
         self.measurements.clear();

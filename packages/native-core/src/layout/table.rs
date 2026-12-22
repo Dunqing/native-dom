@@ -23,11 +23,65 @@ use stylo_taffy::CopyStyleGetters as _;
 use super::tree::{resolve_calc, LayoutPass};
 
 mod columns;
+mod rows;
 
 struct Row {
     row: u32,
     group: Option<u32>,
-    cells: Vec<(u32, usize, usize)>,
+    cells: Vec<Cell>,
+}
+
+/// A cell placed in the grid: its box, first column, and the columns and rows it spans
+/// (`rows` clamped to the rest of its row group).
+#[derive(Clone, Copy)]
+struct Cell {
+    cell: u32,
+    col: usize,
+    span: usize,
+    rows: usize,
+}
+
+/// Places the cells of a row group's rows `rows` in columns, after the cells of earlier rows
+/// that span down into them (Chromium's `ColspanCellTabulator`), and appends the rows.
+fn place_section(pass: &LayoutPass<'_>, rows: &[u32], group: Option<u32>, out: &mut Vec<Row>) {
+    // The columns cells of earlier rows still cover: (first column, span, rows left).
+    let mut covered: Vec<(usize, usize, usize)> = Vec::new();
+    for (i, &row) in rows.iter().enumerate() {
+        let mut col = 0;
+        let mut cells = Vec::new();
+        for &cell in &pass.lbox(node(row)).children {
+            for &(start, span, _) in &covered {
+                if start <= col && col < start + span {
+                    col = start + span;
+                }
+            }
+            let b = pass.lbox(node(cell));
+            let span = b.col_span().max(1) as usize;
+            let row_span = b.row_span();
+            let left = rows.len() - i;
+            let spanned = if row_span == u16::MAX {
+                left
+            } else {
+                (row_span as usize).min(left)
+            };
+            cells.push(Cell {
+                cell,
+                col,
+                span,
+                rows: spanned,
+            });
+            if row_span > 1 {
+                covered.push((col, span, spanned));
+            }
+            col += span;
+        }
+        out.push(Row { row, group, cells });
+        covered.retain_mut(|c| {
+            c.2 -= 1;
+            c.2 > 0
+        });
+        covered.sort_by_key(|c| c.0);
+    }
 }
 
 fn node(index: u32) -> NodeId {
@@ -39,20 +93,13 @@ pub(crate) fn compute(
     table: NodeId,
     inputs: LayoutInput,
 ) -> LayoutOutput {
-    // Table structure: rows directly in the table or in row groups, cells in rows.
+    // Table structure: rows directly in the table or in row groups, cells in rows. Rows
+    // directly in the table form row groups between the others, and each row group starts
+    // at index `sections[i]` of `rows`.
     let mut rows: Vec<Row> = Vec::new();
     let mut groups: Vec<u32> = Vec::new();
+    let mut sections: Vec<usize> = Vec::new();
     let children = pass.lbox(table).children.clone();
-    let push_row = |pass: &LayoutPass<'_>, row: u32, group: Option<u32>, rows: &mut Vec<Row>| {
-        let mut col = 0;
-        let mut cells = Vec::new();
-        for &cell in &pass.lbox(node(row)).children {
-            let span = pass.lbox(node(cell)).col_span().max(1) as usize;
-            cells.push((cell, col, span));
-            col += span;
-        }
-        rows.push(Row { row, group, cells });
-    };
     // Sections in table order: the first `<thead>`, the bodies and rows, then the first
     // `<tfoot>` (Chromium's section order).
     let first = |display| {
@@ -65,7 +112,7 @@ pub(crate) fn compute(
         first(Display::TableHeaderGroup),
         first(Display::TableFooterGroup),
     );
-    let sections = header
+    let sections_in_order = header
         .into_iter()
         .chain(
             children
@@ -74,20 +121,33 @@ pub(crate) fn compute(
                 .filter(|&c| Some(c) != header && Some(c) != footer),
         )
         .chain(footer);
-    for child in sections {
+    let mut loose_rows = Vec::new();
+    let flush = |pass: &LayoutPass<'_>,
+                 loose: &mut Vec<u32>,
+                 rows: &mut Vec<Row>,
+                 sections: &mut Vec<usize>| {
+        if !loose.is_empty() {
+            sections.push(rows.len());
+            place_section(pass, loose, None, rows);
+            loose.clear();
+        }
+    };
+    for child in sections_in_order {
         let display = pass.lbox(node(child)).style.clone_display();
         if display == Display::TableRow {
-            push_row(pass, child, None, &mut rows);
+            loose_rows.push(child);
         } else if matches!(
             display,
             Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup
         ) {
+            flush(pass, &mut loose_rows, &mut rows, &mut sections);
             groups.push(child);
-            for row in pass.lbox(node(child)).children.clone() {
-                push_row(pass, row, Some(child), &mut rows);
-            }
+            sections.push(rows.len());
+            let group_rows = pass.lbox(node(child)).children.clone();
+            place_section(pass, &group_rows, Some(child), &mut rows);
         }
     }
+    flush(pass, &mut loose_rows, &mut rows, &mut sections);
     let captions = Captions::of(pass, &children);
     if rows.is_empty() && groups.is_empty() && has_anonymous_cell(&children, |c| pass.lbox(node(c)))
     {
@@ -163,7 +223,10 @@ pub(crate) fn compute(
         .width
     };
     for (r, row) in rows.iter().enumerate() {
-        for &(cell, col, span) in &row.cells {
+        for &Cell {
+            cell, col, span, ..
+        } in &row.cells
+        {
             let count = if fixed_table { col + span } else { col + 1 };
             if cells.len() < count {
                 cells.resize(count, None);
@@ -330,21 +393,97 @@ pub(crate) fn compute(
         run_mode,
         vertical_margins_are_collapsible: taffy::Line::FALSE,
     };
-    let mut heights = Vec::with_capacity(rows.len());
-    for row in &rows {
+    // Row heights: each row's own and its single-row cells', then the cells spanning rows
+    // grow the rows of their row group.
+    let mut constraints_y: Vec<rows::Row> = Vec::with_capacity(rows.len());
+    let mut spanning: Vec<rows::RowspanCell> = Vec::new();
+    // Per cell in row order, how its content aligns: its alignment, the height of its
+    // content and its baseline (`None` without in-flow content to align).
+    let mut cell_aligns: Vec<(CellAlign, f32, Option<f32>)> = Vec::new();
+    let mut row_baselines = Vec::with_capacity(rows.len());
+    for (r, row) in rows.iter().enumerate() {
+        let mut baselines = RowBaselines::default();
         let row_style = pass.style(node(row.row));
-        let mut height = row_style
-            .size()
-            .height
-            .maybe_resolve(None, resolve_calc)
-            .unwrap_or(0.0);
-        for &(cell, col, span) in &row.cells {
-            height = height.max(cell_height(pass, node(cell), |known, mode| {
+        let row_height = row_style.size().height;
+        let mut constraint = rows::Row {
+            height: row_height.maybe_resolve(None, resolve_calc).unwrap_or(0.0),
+            constrained: !row_height.is_auto(),
+            percent: is_percentage(row_height),
+            rowspan_start: false,
+        };
+        for &Cell {
+            cell,
+            col,
+            span,
+            rows: spanned,
+        } in &row.cells
+        {
+            let height = cell_height(pass, node(cell), |known, mode| {
                 cell_inputs(cell_width(col, span), known, mode)
-            }));
+            });
+            // The cell's content, which its own `height` doesn't stretch.
+            let measured = pass.compute_child_layout(
+                node(cell),
+                cell_inputs(cell_width(col, span), None, RunMode::ComputeSize),
+            );
+            let align = CellAlign::of(&pass.lbox(node(cell)).style);
+            let b = pass.lbox(node(cell));
+            let has_content =
+                !b.children.is_empty() || b.inline.as_ref().is_some_and(|c| !c.atoms.is_empty());
+            let style = pass.style(node(cell));
+            let end_edge = style
+                .padding()
+                .bottom
+                .resolve_or_zero(Some(content_width), resolve_calc)
+                + style.border().bottom.resolve_or_zero(None, resolve_calc);
+            let baseline = has_content.then(|| {
+                measured
+                    .baselines
+                    .first
+                    .unwrap_or(measured.size.height - end_edge)
+            });
+            baselines.add(align, baseline, measured.size.height, end_edge, spanned > 1);
+            cell_aligns.push((align, measured.size.height, baseline));
+            if spanned > 1 {
+                constraint.rowspan_start = true;
+                spanning.push(rows::RowspanCell {
+                    start: r,
+                    rows: spanned,
+                    height,
+                });
+            } else {
+                let cell_height = pass.style(node(cell)).size().height;
+                constraint.constrained |= !cell_height.is_auto();
+                constraint.percent |= is_percentage(cell_height);
+                constraint.height = constraint.height.max(height);
+            }
         }
-        heights.push(height);
+        constraint.height = baselines.row_height(constraint.height);
+        row_baselines.push(baselines.baseline(constraint.height));
+        constraints_y.push(constraint);
     }
+    for (i, &start) in sections.iter().enumerate() {
+        let end = sections.get(i + 1).copied().unwrap_or(rows.len());
+        let mut cells: Vec<rows::RowspanCell> = spanning
+            .iter()
+            .filter(|c| (start..end).contains(&c.start))
+            .copied()
+            .collect();
+        rows::distribute_rowspans(&mut cells, spacing_y, &mut constraints_y);
+    }
+    let heights: Vec<f32> = constraints_y.iter().map(|r| r.height).collect();
+    // Each row's top from the first row's.
+    let mut row_y = Vec::with_capacity(rows.len());
+    let mut next = 0.0;
+    for height in &heights {
+        row_y.push(next);
+        next += height + spacing_y;
+    }
+    // The height of a cell spanning `spanned` rows from row `r`.
+    let span_height = |r: usize, spanned: usize| {
+        let last = r + spanned.max(1) - 1;
+        row_y[last] + heights[last] - row_y[r]
+    };
     let rows_height: f32 = heights.iter().sum::<f32>()
         + spacing_y * (rows.len() + 1) as f32 * (!rows.is_empty() as u8 as f32);
     let inner_height = specified_height.unwrap_or(0.0).max(rows_height);
@@ -375,13 +514,32 @@ pub(crate) fn compute(
         let mut group_extent: Vec<(u32, f32, f32)> = Vec::new();
         // Candidates from each row group's rows, from the group's border box.
         let mut group_candidates: Vec<(u32, OofCandidates)> = Vec::new();
-        for (row, height) in rows.iter().zip(&heights) {
+        let mut aligns = cell_aligns.iter().copied();
+        for (r, (row, height)) in rows.iter().zip(&heights).enumerate() {
             let mut row_candidates = OofCandidates::new();
-            for &(cell, col, span) in &row.cells {
+            for &Cell {
+                cell,
+                col,
+                span,
+                rows: spanned,
+            } in &row.cells
+            {
                 let width = cell_width(col, span);
+                let height = span_height(r, spanned);
+                let (align, content, baseline) = aligns.next().expect("a cell's alignment");
+                // Taffy's block layout aligns a block container cell's content at the
+                // start, center or end itself (`align-content`, which stylo_taffy takes
+                // from `vertical-align` for cells), but not on a baseline.
+                let shift =
+                    if align == CellAlign::Baseline || pass.lbox(node(cell)).inline.is_some() {
+                        align.shift(height, content, baseline, row_baselines[r])
+                    } else {
+                        0.0
+                    };
+                align_cell(pass, node(cell), shift);
                 let mut out = pass.compute_child_layout(
                     node(cell),
-                    cell_inputs(width, Some(*height), RunMode::PerformLayout),
+                    cell_inputs(width, Some(height), RunMode::PerformLayout),
                 );
                 // Columns run from the right in a right-to-left table.
                 let x = if rtl {
@@ -1185,6 +1343,113 @@ impl Captions {
     }
 }
 
+/// How a cell's content aligns in the rows it spans (Chromium's
+/// `ComputeContentAlignmentForTableCell` from `vertical-align`): `top` at the start,
+/// `middle` centered and `bottom` at the end, never above the start; any other value on the
+/// row's baseline.
+#[derive(Clone, Copy, PartialEq)]
+enum CellAlign {
+    Start,
+    Baseline,
+    Center,
+    End,
+}
+
+impl CellAlign {
+    fn of(style: &style::properties::ComputedValues) -> Self {
+        use style::values::generics::box_::{BaselineShiftKeyword, GenericBaselineShift};
+        use style::values::specified::box_::AlignmentBaseline;
+        let b = style.get_box();
+        match b.baseline_shift {
+            GenericBaselineShift::Keyword(BaselineShiftKeyword::Top) => return Self::Start,
+            GenericBaselineShift::Keyword(BaselineShiftKeyword::Bottom) => return Self::End,
+            _ => {}
+        }
+        if b.alignment_baseline == AlignmentBaseline::Middle {
+            Self::Center
+        } else {
+            Self::Baseline
+        }
+    }
+
+    /// How far down the content of a cell `height` tall moves, given its content's height,
+    /// its baseline (`None` without in-flow content) and its row's baseline.
+    fn shift(self, height: f32, content: f32, baseline: Option<f32>, row_baseline: f32) -> f32 {
+        let free = (height - content).max(0.0);
+        match self {
+            Self::Start => 0.0,
+            Self::Baseline => baseline.map_or(0.0, |b| row_baseline - b),
+            // `LayoutUnit / 2`, truncated.
+            Self::Center => columns::from_raw(columns::raw(free) / 2),
+            Self::End => free,
+        }
+    }
+}
+
+/// A row's baseline from its cells (Chromium's `RowBaselineTabulator`): the lowest baseline
+/// of its baseline-aligned cells with content, else the row's height less the smallest
+/// bottom padding and border of the cells before the first such cell.
+#[derive(Default)]
+struct RowBaselines {
+    ascent: Option<f32>,
+    descent: Option<f32>,
+    fallback: Option<f32>,
+}
+
+impl RowBaselines {
+    fn add(
+        &mut self,
+        align: CellAlign,
+        baseline: Option<f32>,
+        height: f32,
+        end_edge: f32,
+        spans_rows: bool,
+    ) {
+        if let (CellAlign::Baseline, Some(baseline)) = (align, baseline) {
+            self.ascent = Some(self.ascent.map_or(baseline, |a| a.max(baseline)));
+            self.descent = Some(if spans_rows {
+                self.descent.unwrap_or(0.0)
+            } else {
+                self.descent
+                    .map_or(height - baseline, |d| d.max(height - baseline))
+            });
+        }
+        if self.ascent.is_none() {
+            self.fallback = Some(self.fallback.map_or(end_edge, |f| f.min(end_edge)));
+        }
+    }
+
+    /// The row's height, at least `height`, with room for its baseline-aligned cells.
+    fn row_height(&self, height: f32) -> f32 {
+        match (self.ascent, self.descent) {
+            (Some(a), Some(d)) => height.max(a + d),
+            _ => height,
+        }
+    }
+
+    fn baseline(&self, height: f32) -> f32 {
+        match (self.ascent, self.fallback) {
+            (Some(a), _) => a,
+            (None, Some(f)) => (height - f).max(0.0),
+            (None, None) => 0.0,
+        }
+    }
+}
+
+/// Has cell `cell` move its content down by `shift` in its next full layout
+/// (`tree::shift_cell_content`), laying it out again when the shift changed.
+fn align_cell(pass: &mut LayoutPass<'_>, cell: NodeId, shift: f32) {
+    if pass.lbox(cell).cell_shift() != shift {
+        let b = pass.lbox_mut(cell);
+        b.rare_mut().cell_shift = shift;
+        b.cache.clear_layout();
+    }
+}
+
+fn is_percentage(size: taffy::Dimension) -> bool {
+    size.tag() == taffy::CompactLength::PERCENT_TAG
+}
+
 /// The height a cell asks of its row. Chromium takes a cell's `height` as its border-box
 /// height whatever its box-sizing, and never below the height of its content.
 fn cell_height(
@@ -1212,18 +1477,10 @@ fn cell_height(
                 h
             }
         });
-    let Some(specified) = specified else {
-        return pass
-            .compute_child_layout(cell, inputs(None, RunMode::ComputeSize))
-            .size
-            .height;
-    };
-    let border_bottom = style.border().bottom.resolve_or_zero(None, resolve_calc);
-    // Laid out at no height, the cell's scrollable overflow is its content and padding.
-    let probe = pass.compute_child_layout(cell, inputs(Some(0.0), RunMode::PerformLayout));
-    let content = probe
+    // The cell's content, which its own `height` doesn't stretch (`SizingMode::ContentSize`).
+    let content = pass
+        .compute_child_layout(cell, inputs(None, RunMode::ComputeSize))
         .size
-        .height
-        .max(probe.scrollable_overflow_rect.bottom() + border_bottom);
-    specified.max(content)
+        .height;
+    specified.map_or(content, |specified| specified.max(content))
 }
