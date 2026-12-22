@@ -13,7 +13,7 @@
  "status": "running",
  "attempts": 1,
  "model": null,
- "session": null,
+ "session": "session_018ogydZAwwEWVc3YENNTLK1",
  "wip_branch": "wip/perf-2-t923",
  "approval": null,
  "blocked_by": null,
