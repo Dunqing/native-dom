@@ -13,13 +13,13 @@
     "Finding 5 (cancelled selectstart into an unfocused editor, or a press on a contenteditable=false island under user-select: none, leaves an empty selection empty; Chromium puts the caret at the host's start): no code change, no real suite depends on it. Recorded in editing.md 'Not matched', next to the existing focus()-on-host gap.",
     "Finding 7 (toggle task after a setTimeout(0) queued before it): out of scope, recorded in dialog-popover.md 'Not done'.",
     "Details groups inside template contents (and declarative shadow roots) parsed from markup: the parse's subtree query doesn't reach them, so two open members stay open there until the contents are moved, cloned or imported, where groups apply. Recorded in dialog-popover.md.",
-    "Closings during a parse (two open members of a group in one markup string) send attribute mutation records to observers of the parse's parent; Chromium closes them in its fragment, which nothing observes. Recorded in dialog-popover.md.",
-    "Not reviewed further: two minor files outside the task's file list changed by one hook each, packages/runtime/src/html-fragment.ts (fragment parses) and packages/runtime/src/document-node-helpers.ts (adoption carries the flags)."
+    "Closings during a parse (two open members of a group in one markup string) send attribute mutation records to observers of the parse's parent; Chromium closes them in its fragment, which nothing observes. Recorded in dialog-popover.md."
   ],
   "gotchas": [
     "html/semantics/interactive-elements isn't in the WPT manifest, so wpt.yml refuses it in Plan. Adding it needs pass-counts and classification for the whole folder; a local run with a temporary manifest entry works for evidence.",
     "main 835859b has 4 unexpected happy-dom upstream failures (HTMLInputElement get/set width/height: expected +0 to be 20/50), reproduced on main without t902; likely from 835859b's image input size change. Whoever lands next will see compat:happy-dom:upstream exit 1.",
     "The screen's first run after building a fresh base worktree showed import-runtime retainedBytes 4.50M on base; an A/A and a rerun gave 4.57M on both sides. Rerun before attributing a retainedBytes change.",
     "A base worktree for the screen needs packages/native-core/index.js and index.d.ts (generated, gitignored) besides the .node, else its layout and events probes are skipped."
-  ]
+  ],
+  "files_outside_list": "One hook each, reviewed with the rest of the diff: packages/runtime/src/html-fragment.ts (fragment parses), packages/runtime/src/document-node-helpers.ts (adoption carries the flags), docs/design/dialog-popover.md (the details design note)."
 }
