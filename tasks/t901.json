@@ -17,6 +17,6 @@
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
   "blocked_by": null,
-  "archived": false,
-  "note": "r22 pass 41: also land t880's 323bf03 and 27f35eb as separate commits if not pushed yet (sent 2026-12-22 06:59). Check its result lists them. r22 pass 45: nothing bundled by accident; dist growth is drag-to-select and vi.mock code, create-element bytes 720->696 from bdb65cc. main green for landings."
+  "archived": true,
+  "note": "r22 pass 41: also land t880's 323bf03 and 27f35eb as separate commits if not pushed yet (sent 2026-12-22 06:59). Check its result lists them. r22 pass 45: nothing bundled by accident; dist growth is drag-to-select and vi.mock code, create-element bytes 720->696 from bdb65cc. main green for landings. r22 pass 49: archived."
 }

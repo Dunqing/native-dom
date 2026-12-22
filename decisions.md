@@ -1269,3 +1269,7 @@ Supersedes the ordering of steps (b) and (c) in the pass 46 entry. The user, cor
 - The CommonJS PR is dropped, not planned.
 - vitest-dev/vitest#12322 is merged (c2d3aa9, 2026-12-18).
 - The only remaining Vitest candidate is the shared resolution cache for isolated forks. The user has newer work on it at Dunqing/vitest perf/shared-resolve-cache-experimental (86f9a32, 2026-12-21, opt-in experimental.sharedResolveCache). Nothing is done on it unless the user asks, and no Vitest PR is opened without the user's confirmation of its exact text.
+
+## 2026-12-22 ~08:13 UTC (r22 pass 49): two Vitest drafts requested
+
+The user said: "yes, start those two drafts", answering the coordinator's offer to draft (1) a short proposal for a public Vitest API to run the browser-mode client without a browser and (2) an issue for the @testing-library/dom bug, both for the user to read first, with nothing posted without approval of the exact text. Task t922. This allows these two drafts only; the 2026-12-16 "don't create a vitest issues/Prs now" still bars posting.
