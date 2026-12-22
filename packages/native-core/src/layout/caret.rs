@@ -191,9 +191,8 @@ impl LayoutEngine {
                 // Out of the editing host: it has no line with an editable leaf left.
                 Some(next)
                     if host.is_some_and(|host| {
-                        !self
-                            .box_node(next.root)
-                            .is_some_and(|n| is_inclusive_descendant(store, n, host))
+                        next.first_node()
+                            .is_some_and(|n| !is_inclusive_descendant(store, n, host))
                     }) =>
                 {
                     break
@@ -294,18 +293,6 @@ impl LayoutEngine {
                     return Some(point);
                 }
             }
-        }
-        None
-    }
-
-    /// The node of box `b`, or of its nearest ancestor box with one (an anonymous box).
-    fn box_node(&self, mut b: u32) -> Option<NodeId> {
-        while b != NONE {
-            let lbox = &self.boxes[b as usize];
-            if lbox.node.is_some() {
-                return lbox.node;
-            }
-            b = lbox.parent;
         }
         None
     }
@@ -642,6 +629,17 @@ impl Context {
     /// starting there). A point over an atomic inline is before it.
     pub(super) fn point_at(&self, store: &DocumentStore, line: usize, x: f32) -> Option<Hit> {
         self.point_in(store, line, x, None)
+    }
+
+    /// The node of the context's first atom with one: where its content starts in the DOM,
+    /// whether or not its root box has a node (a `display: contents` parent has none).
+    fn first_node(&self) -> Option<NodeId> {
+        (0..self.atoms.len()).find_map(|k| {
+            self.sources[k]
+                .as_ref()
+                .map(|source| source.node)
+                .or(self.nodes[k])
+        })
     }
 
     /// [`Self::point_at`] over the leaves (text, `<br>`s and atomic inlines) whose

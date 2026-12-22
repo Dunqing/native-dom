@@ -441,38 +441,14 @@ export function moveByLine(
   return end ? { point: end, x: moved.x } : null;
 }
 
-// Whether the scope's rendered content ends inside a block-level table.
-function endsInTable(model: TextModel): boolean {
-  const scope = model.scope;
-  let node = scope.lastChild;
-  while (node) {
-    if (node.nodeType === ELEMENT_NODE) {
-      const element = node as Element;
-      const display = model.getStyle(element).display;
-      if (display === "table") {
-        return true;
-      }
-      if (display !== "none") {
-        if (ATOMIC_ELEMENTS.has(element.localName)) {
-          return false;
-        }
-        if (node.lastChild) {
-          node = node.lastChild;
-          continue;
-        }
-      }
-    } else if (
-      isTextNode(node) &&
-      /[^ \t\n\r\f]/.test((node as unknown as { data: string }).data)
-    ) {
-      return false;
+// Whether the unit before `index` (the scope's last rendered content) is inside a table
+// in the scope.
+function inTable(model: TextModel, index: number): boolean {
+  for (let node = model.nodes[index - 1] ?? null; node && node !== model.scope;) {
+    if (node.nodeType === ELEMENT_NODE && model.getStyle(node as Element).display === "table") {
+      return true;
     }
-    // Nothing rendered here (a hidden or empty element, white space, a comment): the node
-    // before it in tree order.
-    while (node !== scope && !node.previousSibling) {
-      node = node.parentNode!;
-    }
-    node = node === scope ? null : node.previousSibling;
+    node = node.parentNode;
   }
   return false;
 }
@@ -509,16 +485,15 @@ function moveIndex(
         return 0;
       }
       // Before the boundary that closes the scope's last block: Chromium's canonical
-      // end is the last caret position in that block, not the scope's end. After a table
-      // that ends the scope, it is after the table, not in its last cell.
+      // end is the last caret position in that block, not the scope's end. When that
+      // content is in a table, the end is after the table, not in its last cell: the
+      // scope's end here, which Chromium places right after the table when empty blocks
+      // follow it.
       let target = length;
-      if (endsInTable(model)) {
-        return target;
-      }
       while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
         target--;
       }
-      return target;
+      return inTable(model, target) ? length : target;
     }
   }
 }
