@@ -679,7 +679,21 @@ function placeCaret(target: Element, pressCount: number, keep: boolean) {
     return;
   }
   if (keep || !selection || ancestors(target).some(keepsSelection)) return;
-  if (target.ownerDocument.defaultView?.getComputedStyle(target).userSelect === "none") return;
+  // Chromium starts a selection in editable content whatever its user-select (Blink's
+  // Node::CanStartSelection), so a press into an editor that inherits user-select: none still
+  // places the caret.
+  if (
+    !(target as HTMLElement).isContentEditable &&
+    target.ownerDocument.defaultView?.getComputedStyle(target).userSelect === "none"
+  ) {
+    return;
+  }
+  // Chromium fires selectstart at the pressed element before the press moves the selection,
+  // and a canceled one leaves the selection where it was. Editors such as CKEditor read the
+  // new selection on mouseup only after one.
+  if (!dispatchInput(target, new w.Event("selectstart", { bubbles: true, cancelable: true }))) {
+    return;
+  }
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
     return;
