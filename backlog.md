@@ -708,3 +708,7 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - From an editable island in a contenteditable=false inline-block, Chromium's next Down leaves the island's host for the outer <br>; native stays at the island's end.
 - designMode documents don't filter by editability, so contenteditable=false content is still entered, as before.
 - packages/vitest crypto.test.ts 'forks' failed once under load in a gate run (passed twice alone and in the final full run).
+
+## From t919, 2026-12-22 (recorded, not queued)
+
+- A CSS animation restarted while still in its delay (run id 0 until its start is delivered) reuses the old CSSAnimation object; Chromium makes a new one. Pre-existing; assigning run ids at creation would fix it.

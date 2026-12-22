@@ -14,12 +14,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix findings 3 and 4 of results/t893-a1.json, matching Chromium (measure with the Chromium the repo's Playwright ships; t892 and t893 used 159).\n3. packages/runtime/src/animations/animations.ts syncCssAnimations: while the element is display: none, a finished CSSAnimation stays listed by getAnimations() as 'finished' (Chromium: not listed, playState 'idle'), and after show the old object is reused (Chromium: a new one, the old stays idle). Cancel the JS object when native-core drops the animation because its element or pseudo isn't rendered.\n4. An ended ::before/::after animation doesn't restart when its host is hidden and shown again (stylo/engine/animation.rs or stylo/dom.rs; the stale-pseudo-style cause is an unverified hypothesis).\nOptional, only if cheap: finding 5 (ended animation not restarted after remove() and append() with other style changes in one task) and finding 6 (outline-width under zoom: 2 with outline-style none, 1.5px vs 3px).\nAdd regression tests. Full gate and what AGENTS.md asks for the paths touched.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t919 and report `blocked` with the plan \"land <sha> on main\".",
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "blocked",
  "session": "session_018ogydbfkb1ijNY82QXbu2L",
  "attempts": 1,
- "wip_branch": null,
+ "wip_branch": "wip/perf-2-t919",
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
- "blocked_by": null,
+ "blocked_by": "landing only: t942",
  "archived": false,
- "note": "r22 pass 42; r22 pass 54: waits until t913 is on main (t928); r22 pass 63: t928 on main, started"
+ "note": "r22 pass 42; r22 pass 54: waits until t913 is on main (t928); r22 pass 63: t928 on main, started; r22 pass 68: ready 3b40b04, files outside the list accepted; review t920, landing t942"
 }
