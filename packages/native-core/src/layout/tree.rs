@@ -59,10 +59,21 @@ pub(crate) struct LayoutPass<'a> {
     /// The out-of-flow boxes the positioned spans of the inline formatting context just laid
     /// out claimed; they are hoisted to that context's root, which owns their geometry.
     pub span_hoisted: Vec<NodeId>,
-    /// The row flex containers being laid out, innermost last, with whether each has a
-    /// definite cross size its stretched items take ([`stretch_measure_without_definite_height`])
-    /// and its definite inner width, if any ([`super::replaced::flex_basis_fill_width`]).
-    pub flex_rows: Vec<(NodeId, bool, Option<f32>)>,
+    /// The row flex containers being laid out, innermost last.
+    pub flex_rows: Vec<FlexRow>,
+}
+
+/// A row flex container being laid out.
+#[derive(Clone, Copy)]
+pub(crate) struct FlexRow {
+    pub node: NodeId,
+    /// Whether the row has a definite cross size its stretched items take
+    /// ([`stretch_measure_without_definite_height`]).
+    pub definite: bool,
+    /// The row's known border-box width and its parent's width, which give its definite
+    /// inner width, if any ([`LayoutPass::flex_row_inner_width`]).
+    pub known_width: Option<f32>,
+    pub parent_width: Option<f32>,
 }
 
 pub(crate) type BoxStyle<'a> = TaffyStyloStyle<&'a ComputedValues>;
@@ -93,6 +104,40 @@ impl LayoutPass<'_> {
             && taffy::CoreStyle::size(&self.style(NodeId::from(child as usize)))
                 .width
                 .is_auto()
+    }
+
+    /// The horizontal padding and borders of row flex container `node`, and its definite
+    /// inner width, if any, from its known border-box width or else its `width`, clamped by
+    /// `min-width` and `max-width`, as Taffy sizes the container.
+    pub(crate) fn flex_row_inner_width(
+        &self,
+        node: NodeId,
+        known_width: Option<f32>,
+        parent: Option<f32>,
+    ) -> (f32, Option<f32>) {
+        use taffy::{CoreStyle as _, MaybeResolve as _, ResolveOrZero as _};
+        let style = self.style(node);
+        let pb = (style.padding().resolve_or_zero(parent, resolve_calc)
+            + style.border().resolve_or_zero(parent, resolve_calc))
+        .horizontal_axis_sum();
+        let inner_width = known_width
+            .or_else(|| {
+                let border_box = |w: Option<f32>| {
+                    w.map(|w| match style.box_sizing() {
+                        taffy::BoxSizing::ContentBox => w + pb,
+                        taffy::BoxSizing::BorderBox => w,
+                    })
+                };
+                let width = border_box(style.size().width.maybe_resolve(parent, resolve_calc))?;
+                let min = border_box(style.min_size().width.maybe_resolve(parent, resolve_calc));
+                let max = border_box(style.max_size().width.maybe_resolve(parent, resolve_calc));
+                Some(taffy::MaybeMath::maybe_max(
+                    taffy::MaybeMath::maybe_min(width, max),
+                    min,
+                ))
+            })
+            .map(|w| (w - pb).max(0.0));
+        (pb, inner_width)
     }
 
     #[inline]
@@ -192,45 +237,25 @@ impl LayoutPass<'_> {
                 // with a ratio-only replaced item, laid out again below.
                 let mut refill_pb = None;
                 if row {
-                    use taffy::ResolveOrZero as _;
-                    let pb = (style
-                        .padding()
-                        .resolve_or_zero(inputs.parent_size.width, resolve_calc)
-                        + style
-                            .border()
-                            .resolve_or_zero(inputs.parent_size.width, resolve_calc))
-                    .horizontal_axis_sum();
-                    let inner_width = inputs
-                        .known_dimensions
-                        .width
-                        .or_else(|| {
-                            // The border-box width from `width`, clamped by `min-width` and
-                            // `max-width`, as Taffy sizes the container.
-                            let parent = inputs.parent_size.width;
-                            let border_box = |w: Option<f32>| {
-                                w.map(|w| match style.box_sizing() {
-                                    taffy::BoxSizing::ContentBox => w + pb,
-                                    taffy::BoxSizing::BorderBox => w,
-                                })
-                            };
-                            let width =
-                                border_box(style.size().width.maybe_resolve(parent, resolve_calc))?;
-                            let min = border_box(
-                                style.min_size().width.maybe_resolve(parent, resolve_calc),
-                            );
-                            let max = border_box(
-                                style.max_size().width.maybe_resolve(parent, resolve_calc),
-                            );
-                            Some(taffy::MaybeMath::maybe_max(
-                                taffy::MaybeMath::maybe_min(width, max),
-                                min,
-                            ))
-                        })
-                        .map(|w| (w - pb).max(0.0));
-                    if inner_width.is_none() && self.has_ratio_only_item(node) {
-                        refill_pb = Some(pb);
+                    // Only a ratio-only item reads the row's inner width: the second pass
+                    // below, for a row whose width isn't known, and `flex_basis_fill_width`,
+                    // which resolves it from `FlexRow` when asked. Deferring it, with the
+                    // per-item work in `get_flexbox_child_style`, took CodSpeed's
+                    // "getBoundingClientRect after width change" (250 flex rows) from 133.0M
+                    // to 130.3M instructions on 305a1f1 (callgrind, t938).
+                    if inputs.known_dimensions.width.is_none() && self.has_ratio_only_item(node) {
+                        let (pb, inner_width) =
+                            self.flex_row_inner_width(node, None, inputs.parent_size.width);
+                        if inner_width.is_none() {
+                            refill_pb = Some(pb);
+                        }
                     }
-                    self.flex_rows.push((node, definite, inner_width));
+                    self.flex_rows.push(FlexRow {
+                        node,
+                        definite,
+                        known_width: inputs.known_dimensions.width,
+                        parent_width: inputs.parent_size.width,
+                    });
                 }
                 let mut output = compute_flexbox_layout(self, node, inputs);
                 let refill = refill_pb.filter(|&pb| {
@@ -238,13 +263,13 @@ impl LayoutPass<'_> {
                         && !(inputs.run_mode == taffy::RunMode::ComputeSize
                             && inputs.axis == taffy::RequestedAxis::Horizontal)
                 });
-                if let Some(pb) = refill {
+                if refill.is_some() {
                     // Chromium lays the items out again in the width the container took,
                     // where a ratio-only item's flex basis is the inner width, so it fills
                     // the container and shrinks with its siblings.
                     let width = output.size.width;
                     if let Some(row) = self.flex_rows.last_mut() {
-                        row.2 = Some(width - pb);
+                        row.known_width = Some(width);
                     }
                     // Their cached sizes were measured without the width, and the ones
                     // measured with it must not answer a later first pass.
@@ -551,7 +576,12 @@ fn stretch_measure_without_definite_height(
         return inputs;
     }
     let b = tree.lbox(node);
-    let Some(&(parent, definite, _)) = tree.flex_rows.last() else {
+    let Some(&FlexRow {
+        node: parent,
+        definite,
+        ..
+    }) = tree.flex_rows.last()
+    else {
         return inputs;
     };
     if definite || b.out_of_flow || usize::from(parent) != b.parent as usize {
@@ -668,9 +698,32 @@ impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
         self.style(node)
     }
 
+    #[inline]
     fn get_flexbox_child_style(&self, child: NodeId) -> Self::FlexboxItemStyle<'_> {
-        use taffy::FlexboxContainerStyle as _;
         let style = self.style(child);
+        // Only a scroll container's automatic minimum is 0; an item that clips without
+        // scrolling keeps its own overflow. Taffy asks for an item's style several times per
+        // layout, so the parent's direction and the item's min size are read for scroll
+        // containers alone, out of line, and this stays inlined (with the flex row's inner
+        // width, measured in `compute_child_layout`, t938).
+        let overflow = taffy::CoreStyle::overflow(&style);
+        let content_min = if overflow.x.is_scroll_container() || overflow.y.is_scroll_container() {
+            self.scroll_item_content_min(child)
+        } else {
+            None
+        };
+        FlexItemStyle { style, content_min }
+    }
+}
+
+impl LayoutPass<'_> {
+    /// For flex item `child`, a scroll container, whether its main min size is a content
+    /// size ([`FlexItemStyle`]): `Some(row)` if so, where `row` is whether its container is a
+    /// row.
+    #[cold]
+    #[inline(never)]
+    fn scroll_item_content_min(&self, child: NodeId) -> Option<bool> {
+        use taffy::FlexboxContainerStyle as _;
         let parent = self.lbox(child).parent;
         let row = parent != NONE
             && matches!(
@@ -679,23 +732,15 @@ impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
             );
         let position = self.lbox(child).layout_style().get_position();
         use style::values::generics::length::GenericSize as S;
-        // Only a scroll container's automatic minimum is 0; an item that clips without
-        // scrolling keeps its own overflow.
-        let overflow = taffy::CoreStyle::overflow(&style);
-        let scrolls = overflow.x.is_scroll_container() || overflow.y.is_scroll_container();
-        let content_min = scrolls
-            && if row {
-                matches!(position.min_width, S::MinContent)
-            } else {
-                matches!(
-                    position.min_height,
-                    S::MinContent | S::MaxContent | S::FitContent
-                )
-            };
-        FlexItemStyle {
-            style,
-            content_min: content_min.then_some(row),
-        }
+        let content_min = if row {
+            matches!(position.min_width, S::MinContent)
+        } else {
+            matches!(
+                position.min_height,
+                S::MinContent | S::MaxContent | S::FitContent
+            )
+        };
+        content_min.then_some(row)
     }
 }
 
