@@ -3337,3 +3337,42 @@ fn content_min_height_holds_a_scrolling_flex_item() {
     let g = doc.layout.geometry(doc.id("s")).unwrap();
     assert_eq!((g.scroll_width, g.scroll_height), (200.0, 300.0));
 }
+
+/// A row flex container without a definite width lays a ratio-only `<svg>` out again in
+/// the width it took from its other items and its `min-width`, where the `<svg>`'s flex
+/// basis is that width (Chromium 159).
+#[test]
+fn ratio_only_svg_fills_a_shrink_to_fit_flex_row() {
+    let square = "<svg id=s viewBox='0 0 10 10'></svg>";
+    let cases: Vec<(String, Vec<(&str, (f32, f32))>)> = vec![
+        (
+            format!("<span id=f style='display:inline-flex;min-width:300px'>{square}</span>"),
+            vec![("f", (300.0, 300.0)), ("s", (300.0, 300.0))],
+        ),
+        (
+            format!("<span id=f style='display:inline-flex;min-width:300px'>{square}<i id=i style='width:100px;height:10px'></i></span>"),
+            vec![("f", (300.0, 225.0)), ("s", (225.0, 225.0)), ("i", (75.0, 10.0))],
+        ),
+        (
+            format!("<div id=f style='display:inline-flex'>{square}<i id=i style='width:100px;min-width:0;height:10px'></i></div>"),
+            vec![("f", (100.0, 50.0)), ("s", (50.0, 50.0)), ("i", (50.0, 10.0))],
+        ),
+        (
+            format!("<div id=f style='display:inline-flex;padding:0 10px;border:5px solid;min-width:100px'><svg id=s style='margin:0 5px' viewBox='0 0 10 10'></svg></div>"),
+            vec![("f", (130.0, 100.0)), ("s", (90.0, 90.0))],
+        ),
+        (
+            "<div style='position:relative'><div id=f style='display:flex;position:absolute;min-width:120px;max-width:80px'><svg id=s viewBox='0 0 20 10'></svg></div></div>".to_owned(),
+            vec![("f", (120.0, 60.0)), ("s", (120.0, 60.0))],
+        ),
+    ];
+    for (html, sizes) in &cases {
+        let doc = layout(
+            &format!("<!DOCTYPE html><div style='width:500px'>{html}</div>"),
+            "body { margin: 0 }",
+        );
+        for &(id, size) in sizes {
+            assert_size(&doc, id, size, html);
+        }
+    }
+}

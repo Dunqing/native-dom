@@ -68,6 +68,24 @@ pub(crate) struct LayoutPass<'a> {
 pub(crate) type BoxStyle<'a> = TaffyStyloStyle<&'a ComputedValues>;
 
 impl LayoutPass<'_> {
+    /// Whether flex container `node` has an in-flow ratio-only replaced item with an
+    /// `auto` width ([`super::replaced::is_ratio_only`]).
+    fn has_ratio_only_item(&self, node: NodeId) -> bool {
+        self.lbox(node)
+            .children
+            .iter()
+            .any(|&child| self.is_ratio_only_item(child))
+    }
+
+    fn is_ratio_only_item(&self, child: u32) -> bool {
+        let b = &self.engine.boxes[child as usize];
+        !b.out_of_flow
+            && b.replaced().is_some_and(super::replaced::is_ratio_only)
+            && taffy::CoreStyle::size(&self.style(NodeId::from(child as usize)))
+                .width
+                .is_auto()
+    }
+
     #[inline]
     pub(crate) fn style(&self, node: NodeId) -> BoxStyle<'_> {
         let b = &self.engine.boxes[usize::from(node)];
@@ -160,6 +178,9 @@ impl LayoutPass<'_> {
                             .height
                             .maybe_resolve(inputs.parent_size.height, resolve_calc)
                             .is_some());
+                // With no definite inner width, the padding and borders of a row container
+                // with a ratio-only replaced item, laid out again below.
+                let mut refill_pb = None;
                 if row {
                     use taffy::ResolveOrZero as _;
                     let pb = (style
@@ -196,9 +217,45 @@ impl LayoutPass<'_> {
                             ))
                         })
                         .map(|w| (w - pb).max(0.0));
+                    if inner_width.is_none() && self.has_ratio_only_item(node) {
+                        refill_pb = Some(pb);
+                    }
                     self.flex_rows.push((node, definite, inner_width));
                 }
-                let output = compute_flexbox_layout(self, node, inputs);
+                let mut output = compute_flexbox_layout(self, node, inputs);
+                let refill = refill_pb.filter(|&pb| {
+                    output.size.width > pb
+                        && !(inputs.run_mode == taffy::RunMode::ComputeSize
+                            && inputs.axis == taffy::RequestedAxis::Horizontal)
+                });
+                if let Some(pb) = refill {
+                    // Chromium lays the items out again in the width the container took,
+                    // where a ratio-only item's flex basis is the inner width, so it fills
+                    // the container and shrinks with its siblings.
+                    let width = output.size.width;
+                    if let Some(row) = self.flex_rows.last_mut() {
+                        row.2 = Some(width - pb);
+                    }
+                    // Their cached sizes were measured without the width.
+                    for i in 0..self.lbox(node).children.len() {
+                        let child = self.lbox(node).children[i];
+                        if self.is_ratio_only_item(child) {
+                            taffy::CacheTree::cache_clear(self, NodeId::from(child as usize));
+                        }
+                    }
+                    let known_dimensions = taffy::Size {
+                        width: Some(width),
+                        ..inputs.known_dimensions
+                    };
+                    output = compute_flexbox_layout(
+                        self,
+                        node,
+                        LayoutInput {
+                            known_dimensions,
+                            ..inputs
+                        },
+                    );
+                }
                 if row {
                     self.flex_rows.pop();
                 }
