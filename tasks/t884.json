@@ -1,0 +1,19 @@
+{
+  "id": "t884",
+  "title": "Land t873 (lazy Path2D, code-cache check) after its review",
+  "depends_on": [
+    "t874",
+    "t878"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main the SHA in the latest results/t874-a*.json (ef7e699 from wip/perf-2-t873, plus any fix commits on wip/perf-2-t874). Rebase on the latest main, rerun the gate per the AGENTS.md rebase rule, push, and check CI, WPT and CodSpeed on the pushed head. The screen moves on purpose (import-runtime jsAllocatedBytes -3.0%, runtime dist closure +6.5%), and ef7e699's message says so. Commits stay authored and committed by the user.",
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
+  "blocked_by": null,
+  "archived": false
+}
