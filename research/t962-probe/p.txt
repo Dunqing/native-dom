@@ -1,0 +1,5 @@
+body { margin: 0; font: 16px/20px Arial }
+<table><tr style='vertical-align:baseline'><td id=a rowspan=2><div style='height:10px'><div id=x style='display:flex'><div style='width:20px;height:50px'></div></div></div><td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>
+<table><tr style='vertical-align:baseline'><td id=a rowspan=2><div style='height:10px'><div id=x style='display:grid'><div style='width:20px;height:50px'></div></div></div><td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>
+<table><tr style='vertical-align:baseline'><td id=a rowspan=2><div style='height:10px'><div id=x style='height:30px'></div></div><td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>
+<table><tr style='vertical-align:baseline'><td id=a rowspan=2><div id=x style='display:flex;height:10px'><div style='width:20px;height:50px'></div></div><td><span id=y style='font-size:10px'>b</span></tr><tr><td>c</tr></table>

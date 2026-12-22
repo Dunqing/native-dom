@@ -1,0 +1,20 @@
+== cg.base.2
+   138,074,398 (27.22%)  ???:<native_dom_native_core::layout::LayoutEngine>::update
+    99,991,602 (19.72%)  ???:native_dom_native_core::layout::table::compute
+     5,397,284 ( 1.06%)  ???:native_dom_native_core::layout::reuse::carry_over
+== cg.a
+   138,194,664 (27.50%)  ???:<native_dom_native_core::layout::LayoutEngine>::update
+    99,991,644 (19.90%)  ???:native_dom_native_core::layout::table::compute
+     5,517,420 ( 1.10%)  ???:native_dom_native_core::layout::reuse::carry_over
+== cg.head.2
+   138,862,091 (27.33%)  ???:<native_dom_native_core::layout::LayoutEngine>::update
+   100,658,842 (19.81%)  ???:native_dom_native_core::layout::table::compute
+     5,517,420 ( 1.09%)  ???:native_dom_native_core::layout::reuse::carry_over
+== cg.head3
+   138,936,561 (27.60%)  ???:<native_dom_native_core::layout::LayoutEngine>::update
+   100,670,153 (20.00%)  ???:native_dom_native_core::layout::table::compute
+     5,581,460 ( 1.11%)  ???:native_dom_native_core::layout::reuse::carry_over
+== cg.head5
+   137,933,545 (27.45%)  ???:<native_dom_native_core::layout::LayoutEngine>::update
+    99,881,739 (19.88%)  ???:native_dom_native_core::layout::table::compute
+     5,365,356 ( 1.07%)  ???:native_dom_native_core::layout::reuse::carry_over
