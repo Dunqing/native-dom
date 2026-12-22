@@ -1229,3 +1229,5 @@ Decision (2026-12-22, r22, release run): the coordinator asked: "Want me to canc
 2026-12-22 03:51 UTC (r22 pass 16): the landing hold's condition is met (release runs 50958284719 and 50965653443 succeeded, all 13 packages at 0.0.14). Landings on main are scheduled one at a time by the pass (t877, then t878).
 
 Decision (2026-12-22 ~04:05 UTC, r22 pass 17, ckeditor follow-ups): the user said, quoted: "start the ckeditor follow-ups now that v0.0.14 is out". It covers the two ckeditor items left from t842: <col>/<colgroup> widths (t879, review t880) and verifying the 23 unverified failures (t881). The t850 layout gaps (SVG with only a viewBox or width, input type=image) were not asked for and stay unqueued.
+
+Decision (2026-12-22 ~04:15 UTC, r22 pass 18, layout gaps): the user said, quoted: "start the svg and input type=image layout gaps too". It covers the two gaps t850 found (SVG with only a viewBox or only a width; input type=image, both laid out at 0x0). Queued as t882 (one task, both are replaced-element sizing) and t883 (review). This replaces "not asked for and stay unqueued" in the ckeditor decision above.

@@ -16,6 +16,7 @@
   "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
  },
  "queue_order": [
+  "t882",
   "t855",
   "t856",
   "t857",
@@ -563,8 +564,7 @@
  "pending_user_items": [
   "P3 upstream: lift the Vitest PR rule for Dunqing/vitest wip/perf-2-t844-p3 836933b (forks only), or keep it on the fork.",
   "t829: approve the one-PR-after-#12322 plan, or fold it into #12322.",
-  "t835 session: OK to archive (its question was answered by t844)?",
-  "Layout gaps found by t850, not queued (track only if a real suite hits them): an img whose SVG has only a viewBox or only a width lays out at 0x0; input type=image lays out at 0x0."
+  "t835 session: OK to archive (its question was answered by t844)?"
  ],
  "handoff": "HANDOFF-r22.md on wip/perf-2-handoff-r22",
  "coordinator": "session_018ogydb1gd3Wk4qpWW2aKqq",
