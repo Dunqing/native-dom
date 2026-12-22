@@ -17,11 +17,12 @@
   ],
   "model": null,
   "effort": "high",
-  "status": "blocked",
+  "status": "landed",
   "session": "session_018ogydaRFBSmRwwcx6cRwAq",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t882",
   "approval": "User: \"start the svg and input type=image layout gaps too\"",
   "blocked_by": null,
-  "archived": true
+  "archived": true,
+  "note": "Landed on main by t897 (2d317fd; results/t897-a2.json)."
 }

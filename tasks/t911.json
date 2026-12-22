@@ -3,7 +3,8 @@
  "title": "Stretch the input type=image alt fallback in grid and by abspos insets",
  "depends_on": [
   "t897",
-  "t879"
+  "t879",
+  "t890"
  ],
  "files": [
   "packages/native-core/src/layout/build.rs",
@@ -18,5 +19,6 @@
  "wip_branch": null,
  "approval": "User: \"start the svg and input type=image layout gaps too\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "note": "r22 pass 40: after t890, which edits the same layout files."
 }
