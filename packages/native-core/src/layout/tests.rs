@@ -4412,6 +4412,93 @@ fn rowspan_cells_cover_the_rows_they_span() {
 }
 
 #[test]
+fn collapsed_borders_split_between_cells_and_table() {
+    // Measured in Chromium 159. Each cell and the table lay out with half of each edge's
+    // widest border; the table drops its padding.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='border-collapse:collapse;width:200px'><tr>\
+         <td id=a style='border:1px solid;padding:0'>a\
+         <td id=b style='border:1px solid;padding:0'>b</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 200.0, 22.0),
+            ("a", 0.5, 0.5, 99.5, 21.0),
+            ("b", 100.0, 0.5, 99.5, 21.0),
+        ],
+    );
+    // `hidden` wins over every border; a row's border joins its cells'.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='border-collapse:collapse;border:6px solid;\
+         padding:9px'><tr><td id=a style='border:2px solid'>a\
+         <td id=b style='border:3px hidden'>b</tr><tr style='border-bottom:4px solid'>\
+         <td id=c>c<td id=d>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 33.81, 58.0),
+            ("a", 3.0, 3.0, 13.91, 26.0),
+            ("b", 16.91, 3.0, 13.91, 26.0),
+            ("d", 16.91, 29.0, 13.91, 26.0),
+        ],
+    );
+    // A `<col>`'s border beats its `<colgroup>`'s.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='border-collapse:collapse;width:200px'>\
+         <colgroup style='border:7px solid'><col></colgroup><col style='border:5px double'>\
+         <tr><td id=a>a<td id=b>b<td id=c>c</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 200.0, 36.0),
+            ("a", 3.5, 3.5, 74.36, 29.0),
+            ("b", 77.86, 3.5, 70.2, 29.0),
+            ("c", 148.06, 3.5, 51.94, 29.0),
+        ],
+    );
+    // Chromium's edge grid only reaches the columns with borders, and the table's end
+    // border reads the next row's start edge: here `c`'s left border.
+    let mut doc = layout(
+        "<!DOCTYPE html><table id=t style='border-collapse:collapse'><tr>\
+         <td id=a style='padding:0'>a<td id=b>b</tr><tr>\
+         <td id=c style='border:1px solid'>c<td id=d>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 23.41, 45.5),
+            ("a", 0.5, 0.0, 11.0, 22.0),
+            ("c", 0.5, 22.0, 11.0, 23.0),
+            ("d", 11.5, 22.0, 11.41, 23.0),
+        ],
+    );
+    // A border change reaches the cells of the rows that didn't change.
+    let a = doc.id("a");
+    doc.store
+        .set_attribute(a, "style", "padding:0;border-bottom:8px solid")
+        .unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 23.41, 51.0),
+            ("a", 0.5, 0.0, 11.0, 24.0),
+            ("b", 11.5, 0.0, 11.41, 24.0),
+            ("c", 0.5, 24.0, 11.0, 26.5),
+            ("d", 11.5, 24.0, 11.41, 26.5),
+        ],
+    );
+}
+
+#[test]
 fn cells_align_their_content_vertically() {
     // Measured in Chromium 159. Cells are `vertical-align: middle` by default (the UA
     // sheet's `tr`), and taller cells center a line.

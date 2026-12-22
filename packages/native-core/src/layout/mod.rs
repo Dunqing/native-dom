@@ -127,6 +127,9 @@ pub(crate) struct Rare {
     /// (`vertical-align`), which the cell's last full layout applied
     /// ([`tree::shift_cell_content`], `inline::compute`).
     pub cell_shift: f32,
+    /// For a table cell or table in the collapsing border model: the borders it lays out
+    /// with, `[top, right, bottom, left]` (`table::collapse`).
+    pub collapsed_border: Option<[f32; 4]>,
     /// For a text field or textarea: its value, laid out as its scrollable content.
     pub control_text: Option<Box<str>>,
     /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
@@ -147,6 +150,7 @@ impl Default for Rare {
             col_span: None,
             row_span: None,
             cell_shift: 0.0,
+            collapsed_border: None,
             control_text: None,
             control_placeholder: None,
             item_min_width: None,
@@ -187,6 +191,10 @@ impl LBox {
     /// A cell's `rowspan`: 1 when absent, `u16::MAX` for 0.
     pub(crate) fn row_span(&self) -> u16 {
         self.rare.as_ref().and_then(|r| r.row_span).unwrap_or(1)
+    }
+
+    pub(crate) fn collapsed_border(&self) -> Option<[f32; 4]> {
+        self.rare.as_ref().and_then(|r| r.collapsed_border)
     }
 
     pub(crate) fn cell_shift(&self) -> f32 {
@@ -335,6 +343,9 @@ pub struct LayoutEngine {
     /// Per box of the current tree, how its parent's block layout reads its style
     /// ([`tree::block_item_flags`]); a buffer kept between layouts.
     block_item_flags: Vec<u8>,
+    /// The tables in the collapsing border model that the last build built (not moved),
+    /// whose cells [`table::collapse::apply`] gives their collapsed borders.
+    collapsed_tables: Vec<u32>,
     /// Per box of the previous tree, one past the last box of its subtree (a buffer kept
     /// between layouts).
     run_ends: Vec<u32>,
@@ -397,6 +408,7 @@ impl LayoutEngine {
             epoch: 0,
             float_hazard: Vec::new(),
             block_item_flags: Vec::new(),
+            collapsed_tables: Vec::new(),
             run_ends: Vec::new(),
             stats: LayoutStats::default(),
         }
@@ -476,6 +488,7 @@ impl LayoutEngine {
             }),
         );
         self.run_ends = run_ends;
+        let restyled = table::collapse::apply(&mut self.boxes, styles, &self.collapsed_tables);
         let new_hazard = reuse::float_hazard(&self.boxes);
         let reuse = if same_viewport {
             reuse::carry_over(
@@ -483,6 +496,7 @@ impl LayoutEngine {
                 &mut old_boxes,
                 &old_node_box,
                 &moved,
+                &restyled,
                 &self.float_hazard,
                 &new_hazard,
             )
