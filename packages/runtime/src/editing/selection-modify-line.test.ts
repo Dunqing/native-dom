@@ -594,6 +594,45 @@ const CASES: Case[] = [
       ["move backward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]],
       ["move backward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]]
     ]
+  },
+  {
+    // Over an image right after a widget: the point before the image, not the widget's text
+    // end.
+    name: "widget-before-image",
+    html: '<div contenteditable style="width: 300px"><p>aaaaaaa</p><p><span contenteditable="false">chip</span><img width=40 height=10></p><p>b</p></div>',
+    start: [[0, 0, 0], 5],
+    steps: [
+      ["move forward", [[0, 1], 1], [[0, 1], 1]],
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]]
+    ]
+  },
+  {
+    // On the host's only line, past a widget that ends it: the host's end, after the widget.
+    name: "widget-ends-line",
+    html: '<div contenteditable style="width: 300px"><p>ab <span contenteditable="false">chip</span></p></div>',
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 0], 2], [[0, 0], 2]],
+      ["move backward", [[0, 0, 0], 0], [[0, 0, 0], 0]]
+    ]
+  },
+  {
+    // A caret in non-editable content goes into editable text too.
+    name: "widget-from-non-editable",
+    html: '<div style="width:300px"><p>xx <span contenteditable>edit edit edit edit edit edit edit edit edit edit edit edit edit edit </span>yy</p><p>more</p></div>',
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 0, 1, 0], 26], [[0, 0, 1, 0], 26]],
+      ["move forward", [[0, 0, 1, 0], 56], [[0, 0, 1, 0], 56]]
+    ]
+  },
+  {
+    // Into the editable island of a contenteditable=false inline-block. (Chromium's next move
+    // leaves the island for the <br>; native-dom keeps the caret in the island's host.)
+    name: "widget-inline-block-island",
+    html: '<div contenteditable style="width: 300px"><p>a</p><p><span contenteditable=false style="display:inline-block">lorem <span contenteditable>ed it</span> lorem</span><br></p><p>b</p></div>',
+    start: [[0, 0, 0], 1],
+    steps: [["move forward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]]]
   }
 ];
 

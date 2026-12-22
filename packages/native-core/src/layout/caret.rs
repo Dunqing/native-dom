@@ -102,9 +102,10 @@ impl LayoutEngine {
     ) -> Option<(LineMove, f32)> {
         let (mut context, located) = self.locate(store, styles, node, offset, downstream)?;
         let x = x.unwrap_or(located.x);
-        // As in Chromium, the caret goes only to leaves as editable as its own node. Under
-        // designMode, which `is_editable` doesn't read, to all of them, as before.
-        let editable = (!store.design_mode()).then(|| is_editable(store, node));
+        // As in Chromium, an editable caret goes only to editable leaves (`Some(true)`); a
+        // caret in non-editable content, or under designMode, which `is_editable` doesn't
+        // read, goes to any leaf.
+        let editable = (!store.design_mode() && is_editable(store, node)).then_some(true);
         // Just past the end (or before the start) of the caret's line: a finite x, as
         // every candidate is infinitely far from an infinite one.
         let (first, last) = context.placed.lines[located.line];
@@ -119,11 +120,15 @@ impl LayoutEngine {
                 .fold(f32::INFINITY, f32::min)
                 - 1.0
         };
-        let edge = match context.point_in(store, located.line, far, editable) {
+        let far_point = |editable| match context.point_in(store, located.line, far, editable) {
             Some(Hit::Point(node, offset)) => Some((node, offset)),
             Some(Hit::Atomic(_, before)) => Some(before),
             None => None,
         };
+        let edge = far_point(editable);
+        // A line that ends (starts) with left-out content (a widget): Chromium goes to the
+        // host's end (start), past the widget, rather than to the edge of the line's text.
+        let edge = edge.filter(|_| editable.is_none() || far_point(None) == edge);
         let mut line = Some(located.line);
         // Past the caret's own context, lines without such a leaf are passed over, as
         // Chromium goes to the line of the next (previous) one.
@@ -199,35 +204,75 @@ impl LayoutEngine {
         forward: bool,
         editable: Option<bool>,
     ) -> Option<(NodeId, u32)> {
-        match context.point_in(store, line, x, editable)? {
-            Hit::Point(node, offset) => Some((node, offset)),
-            Hit::Atomic(atomic, before) => {
-                let inner = self.inner_contexts(atomic);
-                let ordered: Vec<u32> = if forward {
-                    inner
-                } else {
-                    inner.into_iter().rev().collect()
+        if editable.is_some() {
+            // A left-out atomic inline under `x` (a contenteditable=false inline-block) with
+            // an editable island: Chromium goes into the island.
+            let (start, end) = context.placed.lines[line];
+            for k in start..end {
+                let atom = &context.atoms[k];
+                if atom.kind != AtomKind::Atomic || context.placed.out_of_flow[k] {
+                    continue;
+                }
+                let left = context.x_of(k);
+                if x < left || x > left + context.placed.advances[k] {
+                    continue;
+                }
+                let Some(node) = context.nodes[k] else {
+                    continue;
                 };
-                for root in ordered {
-                    let Some(inner) = self.context(store, styles, root) else {
-                        continue;
-                    };
-                    let lines = inner.placed.lines.len();
-                    let mut order: Vec<usize> = (0..lines).collect();
-                    if !forward {
-                        order.reverse();
-                    }
-                    for l in order {
-                        if let Some(point) =
-                            self.point_on_line(store, styles, &inner, l, x, forward, editable)
-                        {
-                            return Some(point);
-                        }
+                if editable.is_some_and(|e| is_editable(store, node) != e) {
+                    if let Some(point) =
+                        self.point_in_atomic(store, styles, atom.target, x, forward, editable)
+                    {
+                        return Some(point);
                     }
                 }
-                Some(before)
             }
         }
+        match context.point_in(store, line, x, editable)? {
+            Hit::Point(node, offset) => Some((node, offset)),
+            Hit::Atomic(atomic, before) => Some(
+                self.point_in_atomic(store, styles, atomic, x, forward, editable)
+                    .unwrap_or(before),
+            ),
+        }
+    }
+
+    /// The caret position nearest `x` on the first (`forward`) or last line in atomic inline
+    /// `atomic` with a leaf whose editability is `editable`.
+    fn point_in_atomic(
+        &mut self,
+        store: &DocumentStore,
+        styles: &StyleEngine,
+        atomic: u32,
+        x: f32,
+        forward: bool,
+        editable: Option<bool>,
+    ) -> Option<(NodeId, u32)> {
+        let inner = self.inner_contexts(atomic);
+        let ordered: Vec<u32> = if forward {
+            inner
+        } else {
+            inner.into_iter().rev().collect()
+        };
+        for root in ordered {
+            let Some(inner) = self.context(store, styles, root) else {
+                continue;
+            };
+            let lines = inner.placed.lines.len();
+            let mut order: Vec<usize> = (0..lines).collect();
+            if !forward {
+                order.reverse();
+            }
+            for l in order {
+                if let Some(point) =
+                    self.point_on_line(store, styles, &inner, l, x, forward, editable)
+                {
+                    return Some(point);
+                }
+            }
+        }
+        None
     }
 
     /// The inline formatting context roots in atomic inline box `atomic` (itself, or boxes
@@ -657,14 +702,18 @@ impl Context {
                     if !kept(node) {
                         continue;
                     }
-                    let before = self.text_before(k).unwrap_or((parent, index));
+                    // Beside left-out text (a widget), the point beside the element.
+                    let same = |&(node, _): &(NodeId, u32)| {
+                        editable.is_none_or(|e| is_editable(store, node) == e)
+                    };
+                    let before = self.text_before(k).filter(same).unwrap_or((parent, index));
                     let (left, right) = (self.x_of(k), self.x_of(k) + self.placed.advances[k]);
                     // Chromium finds the box at its right edge too.
                     if x >= left && x <= right {
                         return Some(Hit::Atomic(self.atoms[k].target, before));
                     }
                     consider(left, before != (parent, index), before.0, before.1);
-                    let after = self.text_after(k);
+                    let after = self.text_after(k).filter(same);
                     let (node, offset) = after.unwrap_or((parent, index + 1));
                     consider(right, after.is_some(), node, offset);
                 }
