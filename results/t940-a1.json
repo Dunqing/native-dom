@@ -1,0 +1,17 @@
+{
+  "task": "t940",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "305a1f1",
+  "gate": "Full gate plus every native-core command and release:packages:pack passed locally on 305a1f1 (t917's 873644e, beb39cb, 2e222dd rebased cleanly on main f58785e as f3cf250, 997f5cd, 305a1f1). CI success, CodSpeed success (Performance Gate Passed). WPT run 51046581387: first attempt failed on one lost harness result in dom/nodes/NodeList-static-length-getter-tampered-indexOf-3.html (shard 1); dom/nodes locally on a release binding of 305a1f1 had 0 unexpected failures, and the rerun of the failed jobs passed (112378/127136, 0 unexpected failures).",
+  "summary": [
+    "Landed t917 (table width keywords, min/max-width clamps, absolute boxes in table rows and cells) on main as 305a1f1 after t918's review found nothing must-fix.",
+    "Clean rebase, no conflicts; authored and committed as Dunqing.",
+    "WPT on main passed after a rerun of a flaky timing test unrelated to layout. The same run gained 28 subtests in html/semantics/forms/the-input-element/image-width-height.html and 6 in CharacterData-surrogates.html that aren't recorded in pass-counts.json yet."
+  ],
+  "gotchas": [
+    "dom/nodes/NodeList-static-length-getter-tampered-indexOf-3.html can lose its harness result in CI (timing-heavy loop). It passed locally and on rerun.",
+    "The bench wpt runner has no per-file filter; run the whole folder. A local run rewrites tests/compat/wpt/report.json, so restore that file afterwards."
+  ],
+  "wip_branch": "wip/perf-2-t940"
+}
