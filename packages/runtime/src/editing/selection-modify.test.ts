@@ -30,3 +30,19 @@ it("moves the selection with modify() by character, word and line boundary", () 
   selection.modify("move", "forward", "line");
   expect(selection.isCollapsed).toBe(false);
 });
+
+it("ends a document boundary move in the host's last block, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<div contenteditable><p>a</p><p>b <span contenteditable=false>chip</span></p></div>" +
+    "<div contenteditable>ab<div>cd</div></div>";
+  const [first, second] = document.querySelectorAll("div[contenteditable]");
+  const selection = window.getSelection()!;
+  selection.collapse(first!.firstChild!.firstChild!, 0);
+  selection.modify("move", "forward", "documentboundary");
+  expect([selection.focusNode, selection.focusOffset]).toEqual([first!.lastChild, 2]);
+  selection.collapse(second!.firstChild!, 0);
+  selection.modify("move", "forward", "documentboundary");
+  expect([selection.focusNode, selection.focusOffset]).toEqual([second!.lastChild!.firstChild, 2]);
+});

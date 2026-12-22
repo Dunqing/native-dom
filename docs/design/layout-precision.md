@@ -57,7 +57,6 @@ With layout on, native-dom reports geometry the way Chromium 158 does, down to t
   - Over a textarea, lines are the value's hard lines: soft wraps are not modelled.
   - Vertical percentages in the insets of a relatively positioned span count as zero in text rects.
   - Text rects carry the font differences above: 16px monospace text is 18 px tall here and 19 px in Chromium.
-  - A line move (`Selection.modify(..., "line")`, Up and Down in browser mode) can put the caret inside a `contenteditable=false` inline that wraps over several lines. Chromium moves only between editable positions and skips it: from the line above, down to the position after it on its last line, or past its block when that line has no editable position.
 - DOMMatrix rotations by angles other than multiples of 90 degrees can differ from Chromium's in the last bit. Chromium takes sines and cosines from the platform's libm, native-dom from V8 (`rotate(45)`'s `b` is 0.7071067811865475 where Chromium gives 0.7071067811865476).
 - Not laid out (release binding with layout at cbad2366, against Chrome for Testing 158). These lay out as if the property were absent, as plain blocks and inline text:
   - vertical `writing-mode` (`vertical-rl` lays out horizontally: 800 px wide where Chromium gives 20);

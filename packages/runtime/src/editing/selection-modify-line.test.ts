@@ -17,6 +17,10 @@ interface Case {
 // the CSS below: "Courier New" is metric-compatible with Liberation Mono, which Chromium
 // uses there and native-dom's font model measures, and "Arial" with Liberation Sans.
 const CSS = `body { margin: 8px; font: 16px/20px "Courier New"; } p { margin: 10px 0; }`;
+// Labels of contenteditable=false widgets that wrap over three and two lines of a 300px
+// host. The widget cases were recorded in Chromium 159 the same way.
+const WIDGET_LINES = "lorem ".repeat(14);
+const WIDGET_TWO_LINES = "lorem ".repeat(8);
 const CASES: Case[] = [
   {
     name: "wraps",
@@ -499,6 +503,96 @@ const CASES: Case[] = [
     steps: [
       ["move forward", [[0, 1, 2], 2], [[0, 1, 2], 2]],
       ["move forward", [[0, 2], 3], [[0, 2], 3]]
+    ]
+  },
+  {
+    // A wrapped contenteditable=false widget with a block filler after it, as CKEditor draws
+    // an inline widget alone in a paragraph: the caret goes to the filler, and from the
+    // widget's last line up to the host's start, as no line before holds an editable position.
+    name: "widget-wrapped",
+    html: `<div contenteditable style="width: 300px"><p>x</p><p>a</p><p><span class="chip" contenteditable="false"><span>${WIDGET_LINES}</span></span><br></p><p>b</p><p>y</p></div>`,
+    start: [[0, 1, 0], 1],
+    steps: [
+      ["move forward", [[0, 2], 1], [[0, 2], 1]],
+      ["move forward", [[0, 3, 0], 1], [[0, 3, 0], 1]],
+      ["move backward", [[0, 2], 1], [[0, 2], 1]],
+      ["move backward", [[0, 0, 0], 0], [[0, 0, 0], 0]]
+    ]
+  },
+  {
+    // Without the filler the paragraph has no editable position and is passed over.
+    name: "widget-without-filler",
+    html: `<div contenteditable style="width: 300px"><p>x</p><p>a</p><p><span class="chip" contenteditable="false"><span>${WIDGET_LINES}</span></span></p><p>b</p><p>y</p></div>`,
+    start: [[0, 1, 0], 1],
+    steps: [
+      ["move forward", [[0, 3, 0], 1], [[0, 3, 0], 1]],
+      ["move forward", [[0, 4, 0], 1], [[0, 4, 0], 1]],
+      ["move backward", [[0, 3, 0], 1], [[0, 3, 0], 1]],
+      ["move backward", [[0, 1, 0], 1], [[0, 1, 0], 1]]
+    ]
+  },
+  {
+    name: "widget-text-after",
+    html: `<div contenteditable style="width: 300px"><p>a</p><p><span class="chip" contenteditable="false"><span>${WIDGET_LINES}</span></span>cd</p><p>b</p></div>`,
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 1, 1], 0], [[0, 1, 1], 0]],
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]],
+      ["move backward", [[0, 1, 1], 0], [[0, 1, 1], 0]],
+      ["move backward", [[0, 0, 0], 0], [[0, 0, 0], 0]]
+    ]
+  },
+  {
+    // The line after the caret's holds only the widget: the host's end.
+    name: "widget-middle-line",
+    html: `<div contenteditable style="width: 300px"><p>x</p><p>ab <span class="chip" contenteditable="false"><span>${WIDGET_LINES}</span></span>cd</p><p>y</p></div>`,
+    start: [[0, 1, 0], 1],
+    steps: [
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]],
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]],
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]]
+    ]
+  },
+  {
+    // The host's end is after the widget, not in it.
+    name: "widget-host-end",
+    html: `<div contenteditable style="width: 300px"><p>a</p><p>b <span class="chip" contenteditable="false"><span>${WIDGET_LINES}</span></span></p></div>`,
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 1, 0], 1], [[0, 1, 0], 1]],
+      ["move forward", [[0, 1], 2], [[0, 1], 2]],
+      ["move backward", [[0, 0, 0], 0], [[0, 0, 0], 0]]
+    ]
+  },
+  {
+    // Halfway across a widget between two editable positions: the one after it.
+    name: "widget-halfway",
+    html: '<div contenteditable style="width: 300px"><p>aaaaaaaaaaaaaaaaaaaa</p><p>ab<span class="chip" contenteditable="false">xxxxxxxxxx</span>cd</p></div>',
+    start: [[0, 0, 0], 7],
+    steps: [
+      ["move forward", [[0, 1, 2], 0], [[0, 1, 2], 0]],
+      ["move backward", [[0, 0, 0], 7], [[0, 0, 0], 7]]
+    ]
+  },
+  {
+    // No position before a widget that starts its line.
+    name: "widget-line-start",
+    html: '<div contenteditable style="width: 300px"><p>aaaaaaaaaaaaaaaaaaaa</p><p><span class="chip" contenteditable="false">xxxxxxxxxx</span>cd</p><p>bbbbbbbbbbbbbbbbbbbbbbbbbb</p></div>',
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 1, 1], 0], [[0, 1, 1], 0]],
+      ["move forward", [[0, 2, 0], 1], [[0, 2, 0], 1]]
+    ]
+  },
+  {
+    name: "widget-editable-inside",
+    html: `<div contenteditable style="width: 300px"><p>a</p><p><span class="chip" contenteditable="false">${WIDGET_TWO_LINES}<span contenteditable>ed it</span> ${WIDGET_TWO_LINES}</span><br></p><p>b</p></div>`,
+    start: [[0, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]],
+      ["move forward", [[0, 1, 0, 1, 0], 5], [[0, 1, 0, 1, 0], 5]],
+      ["move backward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]],
+      ["move backward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]]
     ]
   }
 ];
