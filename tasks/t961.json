@@ -11,7 +11,7 @@
  ],
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview the fixes t937 wrote while reviewing t936, before they land: only 44ffb59 and 091d3c8. One round, and it is the last one. 091d3c8 adds about 180 lines of new mechanism. Read results/t937-a1.json and t936-a1.json; t937's probe cases are on wip/perf-2-t937-data (research/t937-probe/).\n\nFirst rebase wip/perf-2-t937 (091d3c8, on main 4fb4487) onto main 702a760 (or later main, say which), push the result to wip/perf-2-t961, run the AGENTS.md gate on it (full gate plus native-core commands and release:packages:pack), and review the two commits there.\n\nReproduce each bug they claim to fix (before and after, against Chromium 159), run /code-review on those two commits only, and check in particular:\n(1) skipped cell measuring (44ffb59) never leaves a stale size: incremental relayouts compared with a fresh layout, with NATIVE_DOM_LAYOUT_VERIFY=1;\n(2) cells moved out of a table and back into one, both directions, again compared incremental against fresh with verify on;\n(3) t937's follow-up 3 (a baseline cell whose first line overflows a fixed-height block moves the wrong cell): say plainly whether it is worse than main 702a760;\n(4) what pages without tables pay;\n(5) Mantine, which t937 skipped: run it locally with release bindings per monitor-native-dom's harness guide, rebased head against main 702a760, and report the pass counts and new failures with their commits.\n\nMust-fix means worse than main, or wrong after a relayout. If you find one, write no fix: report it with its evidence as `blocked` with a question, and stop. The coordinator decides with the user. Record other findings as known gaps (at most a correction of a few lines; no new mechanism or API). No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main. t943 lands. With nothing must-fix, report `blocked` with the plan \"land <sha> on main\", where <sha> is the reviewed head you pushed to wip/perf-2-t961.",
  "effort": "high",
- "status": "running",
+ "status": "blocked",
  "model": null,
  "session": "session_018ogydbqx1iWMFcQKMVigke",
  "attempts": 1,
@@ -19,5 +19,5 @@
  "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 81: queued; t943 waits for it (review rule); r22 pass 82: started, last round"
+ "note": "r22 pass 81: queued; t943 waits for it (review rule); r22 pass 82: started, last round; r22 pass 83: must-fix in 091d3c8 (stale vertical-align shift; baseline overflow worse than main). OPEN question to the user: leave the second table task out of v0.0.15 (coordinator recommends) or fix first. No fix, landing or postponement until answered"
 }

@@ -1373,3 +1373,7 @@ So: t952 (landing 1c44b6e, t951's own fix, about 80 lines with a new napi call) 
 ## 2026-12-22 ~13:27 UTC (r22 pass 82): t961 is the last review round of t937's fixes
 
 Coordinator's instruction (not a user quote). t961 reviews 44ffb59 and 091d3c8 only, one round, the last one. Must-fix means worse than main or wrong after a relayout; on one, it reports and stops, and the coordinator decides with the user. t943 then lands the reviewed, rebased head; one landing at a time.
+
+## 2026-12-22 ~13:45 UTC (r22 pass 83): OPEN, the second table task and v0.0.15
+
+Not decided. t961 found a must-fix in 091d3c8 (a clean cell keeps a stale vertical-align shift after its row leaves the table; a baseline cell overflowing a fixed-height box is also worse than main). The coordinator asked the user whether to leave it out of v0.0.15 (the coordinator recommends this) or fix it first. No answer yet: nothing is fixed, landed or postponed.

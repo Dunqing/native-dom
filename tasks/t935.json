@@ -13,12 +13,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nThe user's request, quoted: \"start the ckeditor follow-ups now that v0.0.14 is out\". A flow-root box is not moved below a float it doesn't fit beside; match Chromium (measure it first; add a regression test with its values; check other block formatting context roots too). Found while drafting trilium-ckeditor5; Reproductions of the Trilium gaps with Chromium's values: monitor-native-dom branch wip/trilium-ckeditor5-layout c5502bc (read-only for you; add_repo if needed), research/trilium-ckeditor5-layout/ (values in its README.md). If it needs a large feature, report `blocked` with a cost estimate. Full gate plus the native-core commands, the WPT folders the change can reach, and the screen.\n\nr22 pass 73: base your work on e8e8ec0 (wip/perf-2-t936, on main 305a1f1; it edits layout/ too and is not on main yet: t937 reviews it, t943 lands it). Your change lands separately (t954), so keep your commits free of t936 code where you can, and say in your result whether they apply to main without t936.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. t954 lands. Push the gated commits on top of e8e8ec0 (if t936 is on main by then, rebase onto main: git rebase --onto origin/main e8e8ec0) to wip/perf-2-t935 and report `blocked` with the plan \"land <sha> on main\".",
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "blocked",
  "session": "session_018ogydYL17ZKpCN4zWmeN1y",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 73: started on e8e8ec0 (declared files overlap t936 in layout/); review t953, landing t954"
+ "note": "r22 pass 73: started on e8e8ec0 (declared files overlap t936 in layout/); review t953, landing t954; r22 pass 83: blocked only on landing (d7838db on e8e8ec0); review t953, landing t954, neither needs t936"
 }
