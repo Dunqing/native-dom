@@ -4165,6 +4165,109 @@ fn cells_drop_collapsed_borders_and_alignment_outside_their_table() {
 }
 
 #[test]
+fn cells_leaving_and_entering_a_table_match_a_full_layout() {
+    // Every way a cell or row can leave its table and come back, with the cell moved
+    // unchanged, rebuilt but clean (an attribute layout reads, on its content) or changed,
+    // in the same relayout as the move or in the one before. Each layout is compared with
+    // a full one (debug builds also check each incremental layout themselves). Cell `a`'s
+    // inline content and cell `c`'s baseline are moved by their table's alignment.
+    let css = "body { margin: 0; font: 16px/1 monospace } td { padding: 0 } \
+               u { display: inline-block; width: 10px; height: 40px; vertical-align: top }";
+    let html = "<!DOCTYPE html><div id=w><table id=t style='border-collapse:collapse'>\
+                <tbody id=g><tr id=r><td id=a style='vertical-align:middle;border:3px solid'>\
+                <span id=s>x</span></td><td id=c style='vertical-align:baseline'><div id=e>\
+                y</div></td><td id=b style='border:1px solid'><u></u></td></tr></tbody></table>\
+                </div><div id=d></div><table id=t2><tbody id=g2><tr id=r2><td id=f>\
+                <u></u></td></tr></tbody></table>";
+    // Leaving, then entering again: a node and its new parent (`>`) or its new style. A
+    // cell or row moved to table `t2` leaves its table for another one.
+    let moves: &[[(&str, &str); 2]] = &[
+        [("d", ">a"), ("r", ">a")],
+        [("d", ">c"), ("r", ">c")],
+        [("d", ">r"), ("g", ">r")],
+        [("d", ">g"), ("t", ">g")],
+        [("d", ">t"), ("w", ">t")],
+        [("r2", ">a"), ("r", ">a")],
+        [("g2", ">r"), ("g", ">r")],
+        [("t", "display:block"), ("t", "border-collapse:collapse")],
+        [("t", "display:flex"), ("t", "border-collapse:collapse")],
+        [
+            ("t", "border-collapse:separate"),
+            ("t", "border-collapse:collapse"),
+        ],
+        [("g", "display:block"), ("g", "")],
+        [("r", "display:block"), ("r", "")],
+        [
+            ("a", "display:block"),
+            ("a", "vertical-align:middle;border:3px solid"),
+        ],
+        [("c", "display:block"), ("c", "vertical-align:baseline")],
+        [("w", "display:none"), ("w", "")],
+        [("g", "display:none"), ("g", "")],
+    ];
+    let apply = |doc: &mut Doc, (id, op): (&str, &str)| {
+        let node = doc.id(id);
+        match op.strip_prefix('>') {
+            Some(child) => {
+                let child = doc.id(child);
+                doc.store.append_child(node, child).unwrap();
+            }
+            None => doc.store.set_attribute(node, "style", op).unwrap(),
+        }
+    };
+    let check = |doc: &mut Doc, version: f64, case: &str| {
+        doc.relayout(version);
+        let mut fresh = LayoutEngine::new();
+        fresh.update(&doc.store, &doc.styles, version, (800, 600));
+        for id in [
+            "w", "t", "g", "r", "a", "s", "c", "e", "b", "d", "t2", "r2", "f",
+        ] {
+            let node = doc.id(id);
+            let rect = |layout: &LayoutEngine| {
+                layout.geometry(node).map(|g| (g.x, g.y, g.width, g.height))
+            };
+            assert_eq!(rect(&doc.layout), rect(&fresh), "#{id} after {case}");
+        }
+    };
+    for (n, &[leave, enter]) in moves.iter().enumerate() {
+        // The cells' content: unchanged, an attribute of `s` and `e`, or their style.
+        for content in 0..3 {
+            for same_relayout in [false, true] {
+                if content == 0 && same_relayout {
+                    continue;
+                }
+                let mut doc = layout(html, css);
+                let mut version = 2.0;
+                for (step, edit) in [leave, enter].into_iter().enumerate() {
+                    let case = format!("{edit:?} (move {n}, content {content}, step {step})");
+                    for id in ["s", "e"] {
+                        let node = doc.id(id);
+                        match content {
+                            1 => doc
+                                .store
+                                .set_attribute(node, "name", &format!("q{step}"))
+                                .unwrap(),
+                            2 => doc
+                                .store
+                                .set_attribute(node, "style", &format!("font-size:{}px", 20 - step))
+                                .unwrap(),
+                            _ => {}
+                        }
+                    }
+                    if content != 0 && !same_relayout {
+                        check(&mut doc, version, &case);
+                        version += 1.0;
+                    }
+                    apply(&mut doc, edit);
+                    check(&mut doc, version, &case);
+                    version += 1.0;
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn table_columns_and_row_groups_without_rows() {
     // Measured in Chromium 159. A fixed table's cell keeps its column's width below its
     // padding and borders, in either direction.
