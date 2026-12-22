@@ -56,23 +56,28 @@ fn layout_units(layout: &Layout) -> Layout {
 
 /// Moves the in-flow content of table cell `node` down by the shift its table aligns it
 /// with (`table::align_cell`), as Chromium's `FinalizeTableCellLayout` moves a cell's
-/// children: their boxes, the out-of-flow candidates' static positions and the baselines.
+/// children: their boxes, the out-of-flow candidates' static positions (not in a baseline
+/// cell without in-flow content, `table::shift_moves_out_of_flow`) and the baselines.
 /// An inline formatting context root moves its lines itself (`inline::compute`).
 fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut LayoutOutput) {
     let shift = super::table::cell_shift(pass, node);
     if shift == 0.0 || pass.lbox(node).inline.is_some() {
         return;
     }
+    let mut in_flow = false;
     for i in 0..pass.lbox(node).children.len() {
         let child = pass.lbox(node).children[i] as usize;
         let b = &mut pass.engine.boxes[child];
         if !b.out_of_flow {
             b.layout.location.y += shift;
+            in_flow = true;
         }
     }
-    output
-        .oof_candidates
-        .translate(taffy::Point { x: 0.0, y: shift });
+    if super::table::shift_moves_out_of_flow(pass, node, in_flow) {
+        output
+            .oof_candidates
+            .translate(taffy::Point { x: 0.0, y: shift });
+    }
     output.baselines.first = output.baselines.first.map(|b| b + shift);
     output.baselines.last = output.baselines.last.map(|b| b + shift);
     // The scrollable overflow already reaches the cell's bottom, which the moved content

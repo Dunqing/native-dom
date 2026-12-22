@@ -1520,6 +1520,15 @@ pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
     kept_cell_shift(pass, cell, shift)
 }
 
+/// Whether cell `cell`'s shift moves the static positions of its out-of-flow content, given
+/// whether the cell has in-flow content (`in_flow`). Chromium 159 leaves them at the top of
+/// a baseline-aligned cell without in-flow content (an empty line counts as content), whose
+/// shift only counts toward its row's height; a middle or bottom one moves them.
+#[cold]
+pub(super) fn shift_moves_out_of_flow(pass: &LayoutPass<'_>, cell: NodeId, in_flow: bool) -> bool {
+    in_flow || CellAlign::of(&pass.lbox(cell).style) != CellAlign::Baseline
+}
+
 /// [`cell_shift`] for a cell with shift `shift`. Out of line: with the table check
 /// inlined, `cell_shift` stayed a call, and the inline layout that calls it compiled to
 /// about 20 more instructions per call.

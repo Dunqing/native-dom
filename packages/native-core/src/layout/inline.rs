@@ -573,6 +573,36 @@ fn max_line_width(atoms: &[Atom], measured: &[Measured], lines: &[LineRange]) ->
         .fold(0.0, f32::max)
 }
 
+/// Whether `atoms` (with `measured`), the start of a line up to a block-level out-of-flow
+/// box, hold content, which places the box's static position below the line: Chromium 159
+/// leaves it on the line's top after collapsible spaces, out-of-flow boxes and span starts
+/// alone, and moves it below after text, an atomic inline or a span's end.
+#[cold]
+fn content_before(atoms: &[Atom], measured: &[Measured]) -> bool {
+    atoms.iter().zip(measured).any(|(a, m)| match a.kind {
+        AtomKind::Space { collapsible } => !collapsible,
+        AtomKind::Atomic => !m.out_of_flow,
+        AtomKind::SpanStart => false,
+        _ => true,
+    })
+}
+
+/// Whether `lines` hold in-flow content: anything but out-of-flow boxes and collapsible
+/// spaces, so that an empty span counts, as the empty line it makes in Chromium.
+#[cold]
+fn has_in_flow(atoms: &[Atom], measured: &[Measured], lines: &[LineRange]) -> bool {
+    lines.iter().any(|line| {
+        atoms[line.start..line.end]
+            .iter()
+            .zip(&measured[line.start..line.end])
+            .any(|(a, m)| match a.kind {
+                AtomKind::Space { collapsible } => !collapsible,
+                AtomKind::Atomic => !m.out_of_flow,
+                _ => true,
+            })
+    })
+}
+
 /// The width of `line` with leading and trailing collapsible spaces removed.
 fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
     let slice = &atoms[line.start..line.end];
@@ -1425,7 +1455,10 @@ pub(crate) fn compute(
                             == style::values::specified::box_::DisplayOutside::Inline;
                         let static_x =
                             if is_inline { xs[k] } else { 0.0 } + container_pb.left + offset.x;
-                        let static_y = if is_inline || !line_has_content {
+                        let static_y = if is_inline
+                            || !line_has_content
+                            || !content_before(&slice[..k], &measured[line.start..line.start + k])
+                        {
                             y
                         } else {
                             y + height
@@ -1534,7 +1567,14 @@ pub(crate) fn compute(
     // The scrollable overflow of the boxes positioned against spans.
     let mut span_overflow: Option<Rect<f32>> = None;
     if perform {
-        if shift > 0.0 {
+        if shift > 0.0
+            && (cell_shift == 0.0
+                || super::table::shift_moves_out_of_flow(
+                    pass,
+                    node,
+                    has_in_flow(&content.atoms, &measured, &lines),
+                ))
+        {
             // Only direct candidates have already been placed. Candidates
             // inside atomic children inherit the shift from their parent.
             oof_candidates.translate(Point { x: 0.0, y: shift });
