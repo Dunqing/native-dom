@@ -1,0 +1,6 @@
+head != 14f32ac (any step): [] 0
+panics main: 0 t953: 0 head: 0
+cases 500; mismatching Chromium: main 345, head 312
+head mismatches, main matches (worse): [234, 443]
+main mismatches, head matches (better): 35
+both mismatch, head wrong on elements main gets right: [52, 83, 98, 118, 204, 284, 456]

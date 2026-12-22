@@ -1,0 +1,7 @@
+head != 14f32ac (any step): [] 0
+panics main: 0 t953: 1 head: 1
+  head-only panic vs main 160 160 #panic incremental layout differs from a full one in the layout of box 0 (Element Some(NodeId { slot: 3, generation: 1 }) Some((Atom('html' type=inline), None, None)), parent 4294967295, children [(1, false)], reused false):   increment
+cases 500; mismatching Chromium: main 334, head 306
+head mismatches, main matches (worse): []
+main mismatches, head matches (better): 28
+both mismatch, head wrong on elements main gets right: [81, 124, 371, 499]

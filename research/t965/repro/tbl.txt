@@ -1,0 +1,9 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } legend, fieldset { margin: 0; padding: 0 } fieldset { border: 2px solid } p { margin: 0 }
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><div id=t style='display:flow-root;width:50px;height:6px'></div></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><table id=t style='width:6px'><tr><td></td></tr></table></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><div id=t style='overflow:hidden;width:50px;height:6px'></div></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><p id=t style='height:6px'>x</p></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><div id=t style='display:flow-root;width:50px;height:6px'></div></div></div>	f8	float:left;width:100px;height:20px
+<div id=d3 style='display:table-cell'><div id=f8 style='width:170px'></div><div id=d9><div id=t style='display:flow-root;width:50px;height:6px'></div></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><table id=t style='min-width:min-content'><tr><td></td></tr></table></div></div>	f8	float:right;width:170px;height:20px
+<div id=d3 style='display:table'><div id=f8 style='width:170px'></div><div id=d9><canvas id=t style='display:block' width=20 height=6></canvas></div></div>	f8	float:right;width:170px;height:20px
