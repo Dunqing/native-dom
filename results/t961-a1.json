@@ -1,0 +1,31 @@
+{
+ "task": "t961",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Must-fix in 091d3c8 (d344034 rebased): a table cell keeps a stale vertical-align shift after its row leaves the table, so incremental layout is wrong after a relayout (main 702a760 is right). Under the brief I wrote no fix and stopped. Should a fix round (t937's area, likely a small change in table/collapse.rs or reuse.rs ordering) run, or should 091d3c8/t936's alignment be held back from v0.0.15?",
+ "sha": "d344034",
+ "wip_branch": "wip/perf-2-t961",
+ "data": "wip/perf-2-t961-data 997a069, research/t961-probe/ (cases, Chromium 159 and native outputs, probe5.diff)",
+ "gate": "Partial, stopped at the must-fix: on d344034 (wip/perf-2-t937 rebased cleanly onto main 702a760), cargo fmt --check, pnpm -w check, docs:links and typecheck passed; pnpm -w test was running (the suites that had finished passed) when I stopped it. Native-core commands, release:packages:pack and Mantine not run.",
+ "must_fix": {
+  "summary": "reuse::carry_over (reuse.rs ~208-216) copies an old cell_shift onto built-but-clean boxes after collapse::apply's scan, so the scan neither drops nor counts that shift. When the table's cached layout is reused, align_cell doesn't run, so table_state becomes false while the cell still has a shift. A later build that moves the row out of the table skips the scan (moves && table_state is false), and the moved cell's cached, shifted layout is reused. Collapsed borders are safe: same_inputs compares collapsed_border.",
+  "repro": "CSS u{display:inline-block;width:10px;height:40px;vertical-align:top}. <table><tbody><tr id=r><td style='vertical-align:middle'><span id=s>x</span></td><td><u></u></td></tr></tbody></table>. Relayout 1: s.setAttribute('name','q') (any layout-read attribute such as value, name or width inside the cell rebuilds its ancestors, and the cell stays clean). Relayout 2: r.style = 'display:block'. Debug: verify panics at the td (scrollable overflow bottom 28 vs 16, span fragments differ). With verify off: span y 13 incremental vs 1 fresh (the 12px middle shift). The same happens with both changes in one batch. Main 702a760: no panic, correct. Found by /code-review medium on the two commits and reproduced (i.txt case 2, j.txt cases 0, 2, 3).",
+  "fix_direction": "Not implemented: check the shifts and compute table_state after carry_over, or have carry_over keep an old shift only while table_of still finds a table and report it to table_state."
+ },
+ "summary": [
+  "Rebased wip/perf-2-t937 (091d3c8 on 4fb4487) onto main 702a760 with no conflicts: a5db2c4, ff83e4f, 82d064c, fd87568, 57c73cb (was 44ffb59), d344034 (was 091d3c8). Pushed as wip/perf-2-t961.",
+  "(1) 44ffb59: the reused measure has the same inputs as the removed second call (cell_inputs(width, None, ComputeSize)), and cell_height has no other caller, so the change can't produce a stale size. Probe e.txt (8 cases, 5-6 incremental steps each: content heights, font sizes, rowspan attribute changes, table and cell widths, collapsed borders, row heights, nested tables, images): no verify panic. Head differs from Chromium in 2 cases vs 5 on base.",
+  "(2) Cells moved out of a table and back, both directions (g.txt, 14 cases: DOM moves of rows, cells and row groups into divs and other tables; table, row group and row display changes; collapse/separate toggles; display:none ancestors): head matches Chromium in all 14 with no panic; base 702a760 panics on case 5 (display:block to table with collapse). The must-fix above is the gap: a clean rebuilt cell (h.txt and i.txt).",
+  "(3) Follow-up 3 IS worse than main 702a760. f.txt: a baseline cell whose first line overflows a 10px div moves that div down by 2, 5, 20 and 2px (cases 0, 1, 2, 4), where Chromium and main leave it at y 2. Neither moves the other cell's span to Chromium's place (y 18; both give 6). With a second line in the cell (case 5), head is closer to Chromium than main is (16 vs 6, Chromium 18). This comes from t936's baseline alignment, not from t937's fixes.",
+  "(4) Pages without tables: not measured in this round. By reading the code, they pay one more bool test per build (the collapse::apply scan runs only when table_state is set) and the cell_shift lookups in tree::shift_cell_content and inline::compute, which return at once for a zero shift. t937 measured no change for a no-table page on 091d3c8.",
+  "(5) Mantine not run: I stopped at the must-fix as the brief asks. The harness is set up locally (monitor-native-dom pnpm install and bench:real:setup mantine done)."
+ ],
+ "known_gaps": [
+  "Follow-up 3 (above): worse than main for an overflowing first line. The coordinator decides whether it is must-fix.",
+  "Not done after the stop: the rest of the gate, the native-core commands, release:packages:pack, Mantine, and a no-table timing."
+ ],
+ "gotchas": [
+  "Attributes in document.rs layout_reads_attribute (name, value, width, rowspan and so on) record a layout change on any element, so they rebuild the ancestors of a span without changing its box. That is how a box comes out built but clean in carry_over; title or data-* attributes don't do it.",
+  "The probe now batches mutations (prefix an id with + to skip the relayout after it) and takes PROBE_NOVERIFY=1 to read release-like geometry from a debug test (see probe5.diff)."
+ ]
+}
