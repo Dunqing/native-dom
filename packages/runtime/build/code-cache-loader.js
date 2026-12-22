@@ -28,6 +28,9 @@ const { Script } = process.getBuiltinModule("node:vm");
 
 const magic = "native-dom code cache 3\n";
 const digestLength = 64;
+// The cache is about 1 MB. A larger file than this is bad data, rewritten without being read: one
+// over 4 GiB doesn't fit a WebAssembly memory, and the digest catches every 2-bit error below it.
+const maxCacheSize = 2 ** 28;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
@@ -148,6 +151,10 @@ function findCache(directory, hash) {
     try {
       // Read straight into the digest's memory, which V8 then reads the data from.
       size = fstatSync(fd).size;
+      if (size > maxCacheSize) {
+        bad = true;
+        continue;
+      }
       memory = digestMemory(size);
       const file = new Uint8Array(memory.buffer, 0, size);
       for (let read = 0, n; read < size; read += n) {
@@ -155,16 +162,8 @@ function findCache(directory, hash) {
         if (n === 0) size = read;
       }
     } catch (error) {
-      if (error instanceof RangeError) {
-        // A file too large for one memory is bad data, rewritten below. If even one page fails
-        // (no address space, as under a virtual memory limit), writing would fail too: compile
-        // without a cache this time.
-        try {
-          digestMemory(0);
-        } catch {
-          return;
-        }
-      }
+      // No address space for the memory: compile without a cache this time.
+      if (error instanceof RangeError) return;
       bad = true;
       continue;
     } finally {
@@ -220,8 +219,8 @@ function findCache(directory, hash) {
 // file under 512 MiB, as with the CRC-32 it replaced. Multiply lanes, `(a ^ word) * odd`, missed
 // 2-bit errors: a flipped top bit stays the top bit through the multiply, and the lane's next word
 // cancels it (t874: 6 of 16,384 same-lane bit pairs). Reading and checking 1.1 MB in a fresh process
-// took 1.27 ms with xorshift, 1.26 ms with multiply lanes (an A/A pair differed by 0.01 ms) and
-// 3.29 ms with node:zlib (t874: medians of 60 interleaved runs, Node 22.24, 4 vCPUs).
+// took 1.71 ms with xorshift and 1.56 ms with multiply lanes, of which the digest took 0.55 and
+// 0.40 ms (t889: medians of 60 interleaved runs, an A/A pair within 0.02 ms, Node 22.24, 4 vCPUs).
 const digestWasm =
   "AGFzbQEAAAABBwFgA39/fwACCAEBbQFtAgAAAwIBAAcFAQFoAAAK7wEB7AEBBH4gAq1C05GMrYjR2p8khSEDQsTmwZvgxeKMEyEEQtDj/MyihM6EpH8hBUKJ2bnijtO+lwghBgNAIAMgACkAAIUiAyADQg2GhSIDIANCB4iFIgMgA0IRhoUhAyAEIAApAAiFIgQgBEINhoUiBCAEQgeIhSIEIARCEYaFIQQgBSAAKQAQhSIFIAVCDYaFIgUgBUIHiIUiBSAFQhGGhSEFIAYgACkAGIUiBiAGQg2GhSIGIAZCB4iFIgYgBkIRhoUhBiAAQSBqIgAgAUkNAAsgASADNwAAIAEgBDcACCABIAU3ABAgASAGNwAYCw==";
 let digestModule;

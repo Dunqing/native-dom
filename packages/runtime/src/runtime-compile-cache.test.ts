@@ -197,7 +197,8 @@ describe("runtime code cache", () => {
     expectRuns(run(), "two bits");
     expect(readFileSync(path).equals(twoBits)).toBe(false);
 
-    // Too large for a WebAssembly memory (4 GiB at most): bad data, rewritten. Sparse, so cheap.
+    // Far larger than a cache, and too large for a WebAssembly memory (4 GiB at most): bad data,
+    // rewritten without being read. Sparse, so cheap.
     truncateSync(path, 5 * 2 ** 30);
     expectRuns(run(), "too large");
     expect(statSync(path).size).toBeLessThan(2 ** 30);
