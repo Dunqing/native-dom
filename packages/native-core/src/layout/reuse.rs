@@ -369,46 +369,54 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
 /// The boxes that lay out in a block formatting context shared with their parent whose
 /// context has floats. Parents come before their children in the box list.
 pub(super) fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
-    // Whether a box lays out in its parent's context (conservatively: any in-flow child of
-    // a box Taffy's block algorithm lays out, which includes table cells and boxes that
-    // establish a context of their own), and the root of the context each box's children
-    // lay out in.
-    let shares = |i: usize| {
-        let b = &boxes[i];
-        b.parent != NONE
-            && !b.out_of_flow
-            && b.kind != Kind::Span
-            && boxes[b.parent as usize].kind != Kind::Span
-            && boxes[b.parent as usize].inline.is_none()
-            && boxes[b.parent as usize].replaced().is_none()
-            && !matches!(
-                boxes[b.parent as usize].style.clone_display().inside(),
-                DisplayInside::Flex | DisplayInside::Grid | DisplayInside::Table
-            )
-    };
+    // Per box: whether it lays out in its parent's context (conservatively: any in-flow
+    // child of a box Taffy's block algorithm lays out, which includes table cells and
+    // boxes that establish a context of their own), and whether its children may share
+    // its context, worked out when the box comes up, before its children.
+    const SHARES: u8 = 1;
+    const CHILDREN_SHARE: u8 = 2;
+    let mut state = vec![0u8; boxes.len()];
+    // The root of the context each box's children lay out in.
     let mut context = vec![NONE; boxes.len()];
     let mut has_floats = vec![false; boxes.len()];
-    // Set ahead for the children of a table's anonymous cell, which `shares` leaves out.
-    let mut share = vec![false; boxes.len()];
     for i in 0..boxes.len() {
-        share[i] |= shares(i);
         let b = &boxes[i];
+        if b.parent != NONE
+            && !b.out_of_flow
+            && b.kind != Kind::Span
+            && state[b.parent as usize] & CHILDREN_SHARE != 0
+        {
+            state[i] |= SHARES;
+        }
+        let inside = b.style.clone_display().inside();
         // A table without rows lays its in-flow children other than captions out in an
         // anonymous cell, a block formatting context rooted at the table, where they can
         // sit beside floats (`table::anonymous_cell`).
-        let anonymous_cell = b.style.clone_display().inside() == DisplayInside::Table
+        let anonymous_cell = inside == DisplayInside::Table
             && super::table::has_anonymous_cell(&b.children, |c| &boxes[c as usize]);
         if anonymous_cell {
             for &c in &b.children {
                 let child = &boxes[c as usize];
-                share[c as usize] = !child.out_of_flow
+                if !child.out_of_flow
                     && child.kind != Kind::Span
-                    && child.style.clone_display() != Display::TableCaption;
+                    && child.style.clone_display() != Display::TableCaption
+                {
+                    state[c as usize] |= SHARES;
+                }
             }
+        } else if b.kind != Kind::Span
+            && b.inline.is_none()
+            && b.replaced().is_none()
+            && !matches!(
+                inside,
+                DisplayInside::Flex | DisplayInside::Grid | DisplayInside::Table
+            )
+        {
+            state[i] |= CHILDREN_SHARE;
         }
         // The context box `i`'s own children lay out in: its parent's when it shares it,
         // its own when it establishes one (conservatively, only a table's anonymous cell).
-        context[i] = if share[i] && !anonymous_cell {
+        context[i] = if state[i] & SHARES != 0 && !anonymous_cell {
             context[b.parent as usize]
         } else {
             i as u32
@@ -418,6 +426,6 @@ pub(super) fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
         }
     }
     (0..boxes.len())
-        .map(|i| share[i] && has_floats[context[boxes[i].parent as usize] as usize])
+        .map(|i| state[i] & SHARES != 0 && has_floats[context[boxes[i].parent as usize] as usize])
         .collect()
 }
