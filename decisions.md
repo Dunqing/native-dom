@@ -1295,3 +1295,13 @@ The user said: "yes, land the browser mode page with that change". The change: r
 ## 2026-12-22 ~08:43 UTC (r22 pass 54): Path2D.roundRect nit, not queued
 
 From t924's review, pre-existing (same order before 8c25a3b), recorded and not queued: Path2D.roundRect checks radii before the receiver, so `roundRect.call({}, 0, 0, 1, 1, -1)` throws RangeError where WebIDL and Chromium throw TypeError.
+
+## 2026-12-22 ~08:45 UTC (r22 pass 55): t921 trilium-client, ownHappyDom, two candidates
+
+trilium-client landed on monitor-native-dom main at 588a1cf, in Compatibility only: native-dom 191.9 s and 1.31 GB peak PSS, happy-dom 248.9 s and 1.45 GB, both 10,500/10,657 with 157 known failures, on native-dom 24547c2 (as t921 reported; not rerun by the pass).
+
+The ownHappyDom version mismatch (suites run happy-dom 20.9 but report 21.0.4): the user said "yes, fix it in the Trilium session"; the coordinator sent that brief to session_018ogydbGRtscXCgrvAA19Jt.
+
+trilium-ckeditor5 waits for t890 on native-dom main; the coordinator then messages that session.
+
+Candidates from t921, unverified, not queued: (1) style.height "0.000123456789px" reads back 0.000123457px (Chromium 0.0001234px); (2) DOMParser's parsererror document for image/svg+xml lacks the xhtml xmlns on <html>.

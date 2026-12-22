@@ -1,0 +1,20 @@
+{
+ "id": "t929",
+ "title": "Review of t890",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/layout/",
+  "docs/design/layout-precision.md",
+  "docs/compatibility.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t890 before it lands (read results/t890-a1.json and tasks/t890.json). Head e88083d on wip/perf-2-t890 (90b0553, e51a860, c4dd7d6, e88083d on main 835859b). Reproduce each bug it claims to fix against Chromium, run /code-review on the diff, look for new bugs it brought in (shrink-to-fit, flex min-content, table and svg sizing). Fix clear-cause findings yourself on wip/perf-2-t929 (based on e88083d) when the fix stays in files you already read and context is under about half full. Don't push to main. Write status `landed` with sha = the reviewed head and every must-fix finding left unfixed.",
+ "effort": "high",
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "blocked_by": null,
+ "archived": false,
+ "status": "todo"
+}

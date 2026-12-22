@@ -1,0 +1,22 @@
+{
+ "id": "t931",
+ "title": "Land t902 after its review t903",
+ "depends_on": [
+  "t903",
+  "t927"
+ ],
+ "files": [
+  "packages/runtime/",
+  "docs/"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t902-a1.json and t903-a1.json; take 9275a37 and t903's commits (wip/perf-2-t903). A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate for the combined diff, one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time.",
+ "effort": "medium",
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "blocked_by": null,
+ "archived": false,
+ "status": "todo"
+}
