@@ -10,6 +10,7 @@
 // layout when it is on (`moveByLine`) and do nothing without it.
 import { getAttributeOf } from "../attribute-access.js";
 import { isTextNode } from "../character-data-utils.js";
+import { designModeDocuments } from "../html-helpers.js";
 import type { Document, Element, Node } from "../index.js";
 import { caretLineOf, lineMoveOf } from "../layout/layout.js";
 
@@ -429,29 +430,49 @@ export function moveByLine(
       ? { point: { node: edge, offset: moved.edgeOffset }, x: moved.x }
       : toScopeEdge();
   }
-  // Without one (the next line holds only content of another editability, such as a
-  // contenteditable=false widget): the scope's end (start), as in Chromium.
-  return toScopeEdge();
+  // Without one, for a caret that native-core moves only to editable positions (not under
+  // designMode): the next (previous) line holds only content of another editability, such
+  // as a contenteditable=false widget, and Chromium goes to the scope's end (start).
+  if (editing[1] && !designModeDocuments.has(document)) {
+    return toScopeEdge();
+  }
+  // Otherwise the caret's line has no position at its far x: its line boundary.
+  const end = moveCaret(document, node, offset, forward, "lineboundary");
+  return end ? { point: end, x: moved.x } : null;
 }
 
 // Whether the scope's rendered content ends inside a block-level table.
 function endsInTable(model: TextModel): boolean {
-  let node = model.scope.lastChild;
+  const scope = model.scope;
+  let node = scope.lastChild;
   while (node) {
     if (node.nodeType === ELEMENT_NODE) {
-      const display = model.getStyle(node as Element).display;
+      const element = node as Element;
+      const display = model.getStyle(element).display;
       if (display === "table") {
         return true;
       }
       if (display !== "none") {
-        node = node.lastChild;
-        continue;
+        if (ATOMIC_ELEMENTS.has(element.localName)) {
+          return false;
+        }
+        if (node.lastChild) {
+          node = node.lastChild;
+          continue;
+        }
       }
-    } else if (isTextNode(node) && /[^ \t\n\r\f]/.test((node as unknown as { data: string }).data)) {
+    } else if (
+      isTextNode(node) &&
+      /[^ \t\n\r\f]/.test((node as unknown as { data: string }).data)
+    ) {
       return false;
     }
-    // Hidden elements, white space and comments render nothing.
-    node = node.previousSibling;
+    // Nothing rendered here (a hidden or empty element, white space, a comment): the node
+    // before it in tree order.
+    while (node !== scope && !node.previousSibling) {
+      node = node.parentNode!;
+    }
+    node = node === scope ? null : node.previousSibling;
   }
   return false;
 }
