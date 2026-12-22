@@ -1,0 +1,31 @@
+{
+ "task": "t914",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Landing plan (the brief says don't land): land af68db9 (t913), c034efa and eed3578 on main, in that order (wip/perf-2-t914, on main 835859b). 0c985cc above them (research/t914: scripts and data) stays on the wip branch. eed3578 fixes a must-fix regression in af68db9, so af68db9 must not land without it.",
+ "sha": {
+  "land": ["af68db9", "c034efa", "eed3578"],
+  "research": "0c985cc (wip/perf-2-t914, not for main)"
+ },
+ "wip_branch": "wip/perf-2-t914",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on b0e3293. eed3578 differs from it only in comments, docs and a test's doc comment (cargo fmt --check, pnpm -w fmt, docs:links and the changed tests rerun). WPT css/selectors,dom/nodes on b0e3293: 13808/16855, 0 unexpected (run 51022149190). /code-review medium on 835859b..2569c52: one must-fix (below), fixed; second review on the fix diff: 2 findings, neither must-fix (known gaps).",
+ "summary": [
+  "Must-fix in t913, fixed in eed3578: a :has() anchored on an earlier sibling (.x:has(~ div + .a), div inserted before .a) stayed stale; main's whole-container restyle had covered Stylo's insertion-invalidation miss. Children a sibling-direction :has() anchors or searches now keep the whole-container restyle. Stylo copies that flag to inserted siblings, so lists whose items anchor a descendant :has() (.row:has(b)) also fall back to main's cost (1,000 appends with :first-child: main 2.5-4.4 s, af68db9 0.21-0.29 s, eed3578 2.9-3.2 s). Nothing is slower than main.",
+  "Pre-existing on main, fixed in c034efa: :empty + * among a shadow root's children stayed stale after an earlier sibling's emptiness flipped (parent flags read from a shadow root, which has none).",
+  "Correctness vs Chromium 159: random insert/prepend/remove/move/text/class changes, 32 positional rules (edge, :nth-*, :*-of-type, + and ~, inside :is/:not/:where/:has, ::slotted, :host, light and shadow trees), 300 seeds x 40 steps, sheets with and without :has(): af68db9 equals main in all 600 seeds; with the fixes, the remaining differences are 14 seeds where Chromium itself is stale (Chromium with a forced full restyle equals native-dom at every step) and 5 :has(:first-child + .x) seeds stale on main too. Rust verify-mode fuzz with edge-only and :has()-over-edges sheets: af68db9 240 seeds, final 180 seeds pass; it catches mutants dropping the edge or later-sibling restyle.",
+  "Restyle counts rerun (instrumented af68db9, one run each, pass counts equal t913's): antd 42 child-list changes take the narrow path, 69 styled elements restyled instead of 232, of 108,870 restyles; Mantine 1 change, 0 instead of 1, of 163,989. t913 reported 36 (67 vs 215) and 1 (1 vs 1). Not rerun on eed3578.",
+  "Timing claims: t913's 1,000-append numbers match its append-1000.jsonl, except one :first-child base round at 3.0 s outside its stated 1.8-2.2 s, and its head rows come from 86fa26a, not the landing commit. Reproduced on 835859b vs af68db9 (release dbefbb42 vs bc1fd52a, Node 22.24.0, 4 vCPU, 3 interleaved rounds with A/A): :first-child 3.1-3.4 s -> 0.20-0.28 s, .row + .row 3.3-3.7 -> 0.24-0.27, :empty 3.4 -> 0.22-0.26, :nth-last-child(2) unchanged, no rule equal. The paired antd/Mantine timing (within noise) was not rerun; its .run.txt labels name 86fa26a on every side (pack-time checkout, not the binding), so binding identity rests on md5s in logs not committed.",
+  "t905's 080750d vs t913's af68db9: same edge and later-sibling logic (t905 compares element-only prefixes, so text inserts restyle less), but t905 narrows containers a :has() anchors or searches and :nth-child(of S), which is what made t913's first version fail 14 WPT css/selectors tests (has-non-identifying-compound-insertion) and has-complexity.html take 55 s. af68db9 handles every case 080750d does."
+ ],
+ "known_gaps": [
+  "Lists whose items anchor any :has() (sibling or descendant) keep main's whole-container restyle on child-list changes. Narrowing them needs either Stylo's insertion invalidation fixed for type-only compounds (invalidation.rs) or a check of the stylist's relative-selector type map for the inserted element's name. Suggested follow-up task.",
+  "Pre-existing on main: :has(:first-child + .x) stays stale in 5 of 300 random seeds (verify mode aborts; harness seeds 3, 62, 182, 194, 239 with the :has sheet); simple remove/move cases are correct. Cause not found. Suggested follow-up task with research/t914/scripts.",
+  "Second review's finding that a flagless parent skips the sibling check (.x:has(~ div)): probed, .x:has(~ div), .y:has(~ div ~ span), .z:has(+ div) and .v:has(~ div) ~ * pass verify mode on insert, remove and append; not changed.",
+  "Restyle counts and the paired antd/Mantine timing were not rerun on eed3578; the 1,000-append microbenchmark was (b0e3293, same code)."
+ ],
+ "gotchas": [
+  "Inserted elements inherit Stylo's RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING from a flagged previous sibling, so that bit doesn't identify sibling-direction :has() anchors.",
+  "Custom properties inherit, so a Chromium differential that marks matches with --rN needs a :where(*) reset of each to initial; Chromium's own invalidation is stale for some :nth-last-child(of S) and host-children cases, so compare against Chromium with a forced full restyle before calling a difference a native-dom bug.",
+  "t913's instrument patch needs t905's on-demand-replay-counters.diff (research.rs) applied first, with RC widened to 28 entries; monitor's 'native-dom binding' line names the pack-time checkout, not the binding."
+ ]
+}
