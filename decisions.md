@@ -1381,3 +1381,11 @@ Not decided. t961 found a must-fix in 091d3c8 (a clean cell keeps a stale vertic
 ## 2026-12-22 ~14:50 UTC (r22 pass 86): OPEN, pre-release tests now; float fix and second table task to v0.0.16
 
 Not decided. The coordinator asked the user whether to start the pre-release tests (t944-t946) on main 1950207 now and leave the float fix (t935/t954) and the second table task (t936/t961) for v0.0.16. The coordinator recommends yes to both. t953 found no must-fix in 14f32ac, but it costs +3.3% layout instructions on a block-only page without floats and +4.3% with one. No answer yet: nothing is started, landed, fixed or postponed.
+
+## 2026-12-22 ~14:56 UTC (r22 pass 87): DECIDED, v0.0.15 waits for both fixes
+
+Closes both open questions (pass 83, the second table task; pass 86, pre-release tests now). The coordinator asked whether to start the pre-release tests now and leave the float and table fixes for v0.0.16. The user: "Wait for both fixes".
+
+So v0.0.15 waits for the float fix (t935) and the second table task (t936); t944-t946 start only after both land. The caret change (t941) and the getAnimations() change (t952) stay after v0.0.15.
+
+Coordinator's instruction (not a user quote): t962 fixes t961's findings and t963 fixes t953's cost; each gets one review (t964, t965) by a session that wrote none of its code, then its landing (t943, t954), one at a time, the second rebased on the first with its gate rerun. A must-fix in a review goes to the coordinator; no reviewer writes more than a few lines.

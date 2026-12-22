@@ -2,22 +2,22 @@
  "id": "t954",
  "title": "Land t935 after its review",
  "depends_on": [
-  "t953"
+  "t965"
  ],
  "files": [
   "packages/native-core/src/layout/",
   "docs/design/layout-precision.md",
   "docs/compatibility.md"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t935-a1.json and t953-a*.json and land the head t953's plan names (t935's one commit rebased onto main without t936, on wip/perf-2-t953). A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so. Land only t935's own commits, not t936's (t943 lands those): if t936 isn't on main and t935's commits don't apply or pass the gate without it, write `blocked` and say so.\n\nReview rule (decisions.md, r22 pass 81): a fix a reviewer wrote needs its own review by another session before it lands, unless it is a small correction of a few lines; a new mechanism or API is never small. If the head to land holds such a fix with no later review, don't land: write `blocked` and name the commits.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t935-a1.json, t953-a*.json, t963-a*.json and t965-a*.json and land the reviewed head t965's plan names (on wip/perf-2-t965). Landings go one at a time: if the other of t943/t954 has landed first, rebase on it and rerun the full gate (plus native-core commands and release:packages:pack) before pushing. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so. Land only t935's own commits, not t936's (t943 lands those): if t936 isn't on main and t935's commits don't apply or pass the gate without it, write `blocked` and say so.\n\nReview rule (decisions.md, r22 pass 81): a fix a reviewer wrote needs its own review by another session before it lands, unless it is a small correction of a few lines; a new mechanism or API is never small. If the head to land holds such a fix with no later review, don't land: write `blocked` and name the commits.",
  "effort": "medium",
- "note": "r22 pass 73: does not wait for t943 unless the commits need t936; r22 pass 81: review rule added; before starting it, queue a review of any reviewer-written fix that isn't small and add it to depends_on; r22 pass 83: does not depend on t936",
+ "note": "r22 pass 73: does not wait for t943 unless the commits need t936; r22 pass 81: review rule added; before starting it, queue a review of any reviewer-written fix that isn't small and add it to depends_on; r22 pass 83: does not depend on t936; r22 pass 87: lands t965's head",
  "model": null,
- "status": "blocked",
+ "status": "todo",
  "session": null,
  "attempts": 0,
  "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
- "blocked_by": "t953",
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\" Then User (2026-12-22, r22): \"Wait for both fixes\"",
+ "blocked_by": null,
  "archived": false
 }

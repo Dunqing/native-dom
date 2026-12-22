@@ -1,0 +1,23 @@
+{
+ "id": "t964",
+ "title": "Review of t962 (table fix)",
+ "depends_on": [
+  "t962"
+ ],
+ "files": [
+  "packages/native-core/src/layout/",
+  "packages/native-core/src/stylo/engine/animation.rs",
+  "docs/design/layout-precision.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview the second table task with t962's fix before it lands. Read results/t962-a*.json, t961-a1.json and t937-a1.json. t962's head is on wip/perf-2-t962; review what it changed over d344034 (rebased), and push your reviewed head to wip/perf-2-t964. Reproduce each bug it claims to fix (before and after, against Chromium 159), run /code-review on its diff, compare incremental with fresh layout under NATIVE_DOM_LAYOUT_VERIFY=1 for cells and rows leaving and entering tables (clean and dirty), check overflowing baseline cells against main and Chromium, and check the instruction count is at or below 091d3c8's and the Mantine --layout result. You wrote none of this code. One round. Must-fix means worse than main or wrong after a relayout: on one, write no fix, report it with its evidence as `blocked` with a question, and stop. Record other findings as known gaps; write at most a correction of a few lines, no new mechanism or API. Run the AGENTS.md gate plus the native-core commands and release:packages:pack on the head, rebased on current main. With nothing must-fix, report `blocked` with the plan \"land <sha> on main\", <sha> being the reviewed head you pushed.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t943 lands. No issues or PRs anywhere.",
+ "effort": "high",
+ "status": "todo",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"Wait for both fixes\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 87: starts when t962 is blocked only on landing (that counts as its dependency met)"
+}

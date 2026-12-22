@@ -1,0 +1,23 @@
+{
+ "id": "t965",
+ "title": "Review of t963 (float fix cost)",
+ "depends_on": [
+  "t963"
+ ],
+ "files": [
+  "packages/native-core/src/layout/",
+  "docs/design/layout-precision.md",
+  "docs/compatibility.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview the float fix with t963's cost change before it lands. Read results/t963-a*.json, t953-a1.json and t935-a1.json. t963's head is on wip/perf-2-t963; review what it changed over 14f32ac, and push your reviewed head to wip/perf-2-t965. Check that layout results are identical to 14f32ac on t953's 105 cases, attack the skip condition (moved children, style changes, floats added or removed, under NATIVE_DOM_LAYOUT_VERIFY=1), run /code-review on the diff, and reproduce the instruction counts (release and dist) against main. You wrote none of this code. One round. Must-fix means worse than main or wrong after a relayout: on one, write no fix, report it with its evidence as `blocked` with a question, and stop. Record other findings as known gaps; write at most a correction of a few lines, no new mechanism or API. Run the AGENTS.md gate plus the native-core commands and release:packages:pack on the head, rebased on current main. With nothing must-fix, report `blocked` with the plan \"land <sha> on main\", <sha> being the reviewed head you pushed.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t954 lands. No issues or PRs anywhere.",
+ "effort": "high",
+ "status": "todo",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"Wait for both fixes\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 87: starts when t963 is blocked only on landing (that counts as its dependency met)"
+}
