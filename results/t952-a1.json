@@ -1,0 +1,11 @@
+{
+  "status": "blocked",
+  "sha": null,
+  "gate": null,
+  "summary": "Stopped on the coordinator's r22 instruction before any code work; nothing pushed to main or a wip branch.",
+  "gotchas": [],
+  "wip_branch": null,
+  "question": null,
+  "plan": "Land t950 (1c44b6e) after v0.0.15, once an independent review of 1c44b6e is done.",
+  "finding": "postponed until after v0.0.15; 1c44b6e needs a review first"
+}
