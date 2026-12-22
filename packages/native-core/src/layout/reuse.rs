@@ -7,7 +7,7 @@
 //! boxes and inline boxes by their node, anonymous boxes by their position among their
 //! parent's anonymous children. A box is *clean* when everything the build read for it is
 //! unchanged (the same computed style, by pointer, and the same replaced content, column
-//! span, control text and inline content; a moved box by construction), it has the same
+//! and row span, control text and inline content; a moved box by construction), it has the same
 //! parent, and all its children are clean. A clean box's subtree lays out exactly as before for the same inputs, so it
 //! keeps its Taffy cache and the layout of its subtree from the previous pass; Taffy then
 //! only lays out again the boxes on the paths from changed boxes to the root, and the clean
@@ -193,10 +193,16 @@ pub(super) fn carry_over(
                 std::mem::replace(&mut old_rare.detailed, taffy::DetailedLayoutInfo::None);
             // The boxes a clean box hoisted are in its subtree, so they are clean too.
             let hoisted: Vec<u32> = old_rare.hoisted.iter().map(|&h| renumber(h)).collect();
-            if !hoisted.is_empty() || !matches!(detailed, taffy::DetailedLayoutInfo::None) {
+            // The cached layout has the cell's content moved by this much.
+            let cell_shift = old_rare.cell_shift;
+            if !hoisted.is_empty()
+                || !matches!(detailed, taffy::DetailedLayoutInfo::None)
+                || cell_shift != 0.0
+            {
                 let rare = b.rare_mut();
                 rare.detailed = detailed;
                 rare.hoisted = hoisted;
+                rare.cell_shift = cell_shift;
             }
         }
         // Outside the subtree, the containing block lays the box out again and sets it.
@@ -291,6 +297,7 @@ fn same_inputs(new: &[LBox], old: &[Option<LBox>], i: usize, m: usize) -> bool {
         && b.flags == o.flags
         && b.out_of_flow == o.out_of_flow
         && b.col_span() == o.col_span()
+        && b.row_span() == o.row_span()
         && b.replaced() == o.replaced()
         && b.control_text() == o.control_text()
         && b.control_placeholder() == o.control_placeholder()
@@ -341,6 +348,7 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
         (
             b.replaced(),
             b.col_span(),
+            b.row_span(),
             b.control_text().map(str::to_owned),
             b.control_placeholder().map(str::to_owned),
             b.rare.as_ref().is_some_and(|r| r.layout_style.is_some()),
