@@ -21,7 +21,7 @@
   "wip_branch": "wip/perf-2-t840",
   "approval": "the user said \"i think these docs need to shorten up\" and then \"go ahead\" (2026-12-17).",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "notes": [
     "2026-12-17 r20: queued with the fresh-eyes review of 70c07b1.",
     "2026-12-17 r20: dispatched session_018ogydbfGKigk54Lh2Bo49h (claude-opus-5-5, effort medium).",

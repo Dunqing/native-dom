@@ -15,7 +15,7 @@
   "wip_branch": "wip/perf-2-t841",
   "approval": "the user said \"do it\" (2026-12-17) to whether location.reload() should fire beforeunload.",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "notes": [
     "2026-12-17 r20: queued from the Trilium 0.0.13 quick check (item 2).",
     "2026-12-17 r20: dispatched session_018ogydbqtJ8o6zhrdQmT2rW (claude-opus-5-5, effort high).",
