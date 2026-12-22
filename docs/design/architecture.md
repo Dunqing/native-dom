@@ -75,7 +75,7 @@ How each environment puts a window behind the test's globals, and what it adds f
 
 - **Vitest.** `environment: "native-dom"` loads `@native-dom/vitest` and keeps Vitest's pool. The environment installs window members on the test global, leaves Node's lazy globals untouched until read and restores replaced members at teardown. See [Vitest integration](vitest-integration.md).
 - **Jest.** `@native-dom/jest-environment` makes the window Jest's global, as jest-environment-jsdom does. Jest runs each file in a vm context in a long-lived worker, so its teardown restores the shared interfaces a file patched.
-- **Browser mode.** [`nativeDomBrowser()`](vitest-integration.md#browser-mode) turns off Vitest's browser runner and implements its APIs in Node. It enables layout, integer timer ids, [image loading](image-loading.md), [tester focus](environments.md#focus-in-vitest-browser-mode) and [inline scripts](environments.md#dynamically-inserted-scripts).
+- **Browser mode.** [`nativeDomBrowser()`](vitest-browser-mode.md) turns off Vitest's browser runner and implements its APIs in Node. It enables layout, integer timer ids, [image loading](image-loading.md), [tester focus](environments.md#focus-in-vitest-browser-mode) and [inline scripts](environments.md#dynamically-inserted-scripts).
 - **Realm mode.** `nativeDom()` and `nativeDomBrowser()` select [`realmPool()`](realm-mode.md) unless the project specifies a pool. Each native-dom file gets its own runtime instance over the shared native core. Files selecting Vitest's `node` environment get a fresh process.
 
 ## Where code lives

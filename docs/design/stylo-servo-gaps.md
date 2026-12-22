@@ -190,7 +190,7 @@ Native-core gives each transition a stable ID. Moving the start preserves the `C
 `requestAnimationFrame` callbacks run on the next macrotask, about 1.7 ms apart, not at Chromium's 60 Hz vsync times. Frames 16.7 ms apart were tried and rejected (t698, branch `wip/perf-2-t698` at `27ecfe5`, against `692735c`):
 
 - Reka UI's suite ran 25.6% slower. Its agent settles each action with two nested frames, and `src/agent/contract.test.ts` went from 116 s to 163 s.
-- 18 Vuetify browser-mode tests failed. Their menus open in a frame, and the tests query right after a click. Chromium passes because Playwright waits two frames before each action, which native-dom's browser mode doesn't ([Vitest integration](vitest-integration.md)).
+- 18 Vuetify browser-mode tests failed. Their menus open in a frame, and the tests query right after a click. Chromium passes because Playwright waits two frames before each action, which native-dom's browser mode doesn't ([Vitest browser mode](vitest-browser-mode.md#behavior-details)).
 - Radix UI's password-toggle selection test failed in 4 of 8 runs.
 - The flaky Vuetify carousel test the change targeted failed in 1 of 15 runs without it.
 
