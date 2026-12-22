@@ -1,0 +1,66 @@
+0 t0 0 0 12 42
+0 g0 0 0 12 42
+0 r0 0 0 12 42
+0 c0 0 0 12 42
+0 s0 1 1 10 40
+0 d 0 42 5 0
+0 #ms 93.76
+1 t0 0 0 16 46
+1 g0 2 2 12 42
+1 r0 2 2 12 42
+1 c0 2 2 12 42
+1 s0 3 3 10 40
+1 d 0 46 5 0
+1 #ms 83.14
+2 t0 0 0 16 46
+2 g0 2 2 12 42
+2 r0 2 2 12 42
+2 c0 2 2 12 42
+2 s0 3 3 10 40
+2 d 0 46 5 0
+2 #ms 76.89
+3 t0 0 0 16 46
+3 g0 2 2 0 0
+3 r0 2 2 12 42
+3 c0 2 2 12 42
+3 s0 3 3 10 40
+3 d 0 46 5 0
+3 #ms 78.67
+4 t0 0 0 12 42
+4 g0 0 0 12 42
+4 r0 0 0 12 42
+4 c0 0 0 12 42
+4 s0 1 1 10 40
+4 d 0 42 5 0
+4 #ms 107.02
+5 #panic incremental layout differs from a full one in the layout of box 6 (Element Some(NodeId { slot: 10, generation: 1 }) Some((Atom('u' type=inline), None, None)), parent 5, children [], reused true):   incremental Layout { order: 0, location: Point { x: 1.0, y: 1.0 }, size: Size { width: 10.0, height: 40.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 10.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 1.0, y: 1.0 }   full        Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 0.0, height: 0.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 } 
+6 #panic incremental layout differs from a full one in the layout of box 7 (Element Some(NodeId { slot: 9, generation: 1 }) Some((Atom('td' type=inline), None, None)), parent 6, children [(8, true)], reused true):   incremental Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 12.0, height: 42.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 12.0, top: 0.0, bottom: 42.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 1.0, right: 1.0, top: 1.0, bottom: 1.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 }   full        Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 0.0, height: 0.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 } the layout of box 8 (Element Some(NodeId { slot: 10, generation: 1 }) Some((Atom('u' type=inline), None, None)), parent 7, children [], reused true):   incremental Layout { order: 0, location: Point { x: 1.0, y: 1.0 }, size: Size { width: 10.0, height: 40.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 10.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 1.0, y: 1.0 }   full        Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 0.0, height: 0.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 } 
+7 t0 0 0 12 42
+7 g0 0 0 12 42
+7 r0 0 0 12 42
+7 c0 0 0 12 42
+7 s0 1 1 10 40
+7 d 0 42 5 0
+7 #ms 105.57
+8 #panic incremental layout differs from a full one in the layout of box 6 (Element Some(NodeId { slot: 10, generation: 1 }) Some((Atom('u' type=inline), None, None)), parent 5, children [], reused true):   incremental Layout { order: 0, location: Point { x: 1.0, y: 1.0 }, size: Size { width: 10.0, height: 40.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 10.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 1.0, y: 1.0 }   full        Layout { order: 0, location: Point { x: 0.0, y: 0.0 }, size: Size { width: 0.0, height: 0.0 }, scrollable_overflow_rect: ScrollableOverflow(Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }), scrollbar_size: Size { width: 0.0, height: 0.0 }, border: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, padding: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }, margin: Rect { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 } } [] [] Point { x: 0.0, y: 0.0 } 
+9 t0 0 0 12 42
+9 g0 0 0 12 42
+9 r0 0 0 12 42
+9 c0 0 0 12 42
+9 s0 1 1 10 40
+9 d 0 42 5 0
+9 #ms 80.45
+10 t0 0 0 12 42
+10 g0 0 0 12 42
+10 r0 0 0 12 42
+10 c0 0 0 12 42
+10 s0 1 1 10 40
+10 d 0 42 5 0
+10 #ms 76.46
+11 t0 0 0 12 42
+11 g0 0 0 12 42
+11 r0 0 0 12 42
+11 c0 0 0 12 42
+11 s0 1 1 10 40
+11 d 0 42 5 0
+11 #ms 45.43

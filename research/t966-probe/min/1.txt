@@ -1,0 +1,1 @@
+<table id=t0><tbody id=g0></tbody></table><table id=t1><tbody id=g1><tr id=r10><td id=c101></td></tr></tbody></table>	g1	display:block	t1	>g0
