@@ -403,6 +403,8 @@ impl StyleEngine {
         let mut empty_changed = false;
         // Existing children a child-list change moved in a way a selector sees.
         let mut restyle_children: Vec<NodeId> = Vec::new();
+        // A child-list change took the narrower path (see below).
+        let mut narrowed = false;
         if fresh {
             let selector_local = match selector_local_name(store, id, element) {
                 name if name == &*local => local.clone(),
@@ -611,6 +613,7 @@ impl StyleEngine {
                         data.hint.insert(RestyleHint::restyle_subtree());
                     }
                 } else {
+                    narrowed = !flags.is_empty();
                     // Only the children whose position a selector can see changed, as
                     // Gecko's `RestyleForInsertOrChange`, `RestyleForAppend` and
                     // `ContentRemoved` restyle them. Restyling the whole container for
@@ -703,6 +706,30 @@ impl StyleEngine {
             }
             if shadow_attached {
                 added.extend(shadow_root);
+            }
+        }
+        if narrowed && self.sheets_have_relative_selectors {
+            // Children a sibling-direction `:has()` anchors or searches
+            // (`.x:has(~ div + .a)`) keep the whole-container restyle: Stylo's insertion
+            // invalidation misses a type-only compound there, as it does for a parent
+            // anchor (above), and the restyle also reaches the anchor's later siblings
+            // (`.x:has(~ div + .a) ~ .y`) (t914). Stylo flags both the anchor and the
+            // siblings it searched, and copies the flag to an element inserted after a
+            // flagged sibling, so items anchoring a descendant `:has()` (`.row:has(b)`)
+            // lose the narrower path once one is inserted: 1,000 appended rows under
+            // `.row:first-child` and `.row:has(b)` take 3.0 s again, as on main.
+            use selectors::matching::ElementSelectorFlags as Flags;
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                if self.sty(c).is_some_and(|sty| {
+                    sty.selector_flags()
+                        .contains(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING)
+                }) {
+                    self.restyle_subtree(store, id);
+                    restyle_children.clear();
+                    break;
+                }
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
             }
         }
         for c in restyle_children {
