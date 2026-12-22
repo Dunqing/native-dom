@@ -1,0 +1,45 @@
+{
+  "task": "t918",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "2e222dd",
+  "reviewed": "c29ed91..2e222dd (wip/perf-2-t917: 873644e, beb39cb, 2e222dd)",
+  "verdict": "t917 is correct and safe to land as is (t940): no must-fix finding, none structural.",
+  "gate": "No code change of my own. On 2e222dd: cargo test -p native_dom_native_core --lib layout:: 100 passed. Measurement screen (release alloc-counter bindings built by screen:side, base c29ed91 vs head 2e222dd, --runs=3): no counter changed by more than 2% (no CHANGED row).",
+  "summary": [
+    "Every bug t917 claims to fix reproduces on c29ed91 and matches Chromium 159 (800x600) on 2e222dd: width min-content/max-content/stretch (also fixed layout and inline-content display:table), min-width/max-width clamps, no border spacing without columns, absolutely positioned boxes in cells and captions (positioned table, row, row group, thead, rowspan, nested positioned tables, percentage sizes in a positioned row, fixed in a transformed table, RTL).",
+    "90 probe cases (nested tables with keyword widths, tables in flex and grid items, percentage widths and min/max-width, RTL, abspos in cells, and 7 incremental relayouts that change width, max-width, caption-side or a row's position): 33 cases differed from Chromium before, every remaining difference after is pre-existing and unchanged by t917 (listed in findings).",
+    "Intrinsic measuring stays linear: nested tables at depths 1, 2, 4, 8, 12, 16 (auto, width:max-content, min-content with min/max-width, stretch, inline-table max-content and stretch, abspos in positioned rows) scale about 2x per doubling of depth, before and after alike (debug build, whole parse+style+layout time).",
+    "/code-review (medium) on the diff gave 3 findings: one reproduces but predates t917 (finding 1 below); one doesn't reproduce (known width above max-width: flex, grid and abspos callers already clamp it, 14 probes match Chromium); one is moot (RTL reversal flag on the table's overflow: Chromium computes overflow:visible on a table, so it is never a scroll container and the flag isn't read).",
+    "Probe harness, cases and outputs: wip/perf-2-t918 88254cf, research/t918-probe/."
+  ],
+  "findings": [
+    {
+      "id": 1,
+      "must_fix": false,
+      "structural": false,
+      "pre_existing": true,
+      "summary": "A display:table box with inline content and max-width below its min-content width is laid out max-width wide. <div style='width:300px'><div style='display:table;width:max-content;max-width:50px;font-size:0'><u></u> <u></u></div></div> (u 100px): native 50, Chromium 100; same without the keyword (max-width:50px alone). table::inline_content_inputs sets the known width to the min-content floor, but inline::compute (InherentSize) clamps a known width by max-width again (inline.rs available width and final size). Same on c29ed91. Fix task: make inline layout keep a table's min-content floor (for example skip the width min/max clamp in inline::compute for display-inside-table boxes and apply min/max-width in inline_content_inputs for auto widths too); layout-precision.md's 'never narrower than its columns' minimum' currently doesn't hold for this case."
+    },
+    {
+      "id": 2,
+      "must_fix": false,
+      "structural": false,
+      "pre_existing": true,
+      "summary": "A table given a known width below its columns' minimum keeps that width and its grid overflows: grid item with max-width:100px (and abspos width:max-content;max-width:100px) around a 100px cell: native 100, Chromium 104. Same on c29ed91. table::compute's final width takes the known width as is; Chromium never makes a table narrower than its minimum."
+    },
+    {
+      "id": 3,
+      "must_fix": false,
+      "structural": false,
+      "pre_existing": true,
+      "summary": "Already known, unchanged by t917: abspos static position in an RTL inline formatting context (inside a cell too: x 166 vs Chromium 176, t917's follow_up); inline-table baseline 1px high when its font-size differs from the line's (y 2 vs 3); rowspan height split (documented); collapsed borders (t936 item 6, not in t917 although decisions.md 'r22' says it was merged into t917); empty table width:max-content 0 vs 4 (t917 known_gap)."
+    }
+  ],
+  "structural": "None. t917's absolute-box handling (claim_oof per row and row group, with_oof on the table output) and WidthKeyword sit beside the parts t936 changes (push_row rowspan placement, collapsed borders, fixed-layout cells) without constraining them; a rowspan cell's absolute boxes are claimed by its starting row, as Chromium does (probe matches).",
+  "gotchas": [
+    "Chromium reports a table's computed overflow as visible whatever is specified, so a table is never a scroll container; reviewers flag the RTL reversal flag on table overflow, which only scroll containers read.",
+    "screen:side with one CARGO_TARGET_DIR for both sides built correctly (fresh worktrees have newer mtimes), checked by md5 and a symbol (claim_oof) present only on the head binding."
+  ],
+  "wip_branch": "wip/perf-2-t918"
+}
