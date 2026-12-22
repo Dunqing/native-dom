@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "f58785e",
+  "gate": "Main was still c29ed91, so t911's full gate, native-core commands and release:packages:pack run on exactly f58785e stands (results/t911-a1.json); not rerun. Post-push on main f58785e: CI success (https://github.com/Dunqing/native-dom/actions/runs/51039791290), WPT success (https://github.com/Dunqing/native-dom/actions/runs/51039791324), CodSpeed success, Performance Gate Passed (https://github.com/Dunqing/native-dom/actions/runs/51039791254).",
+  "summary": "Fast-forwarded main c29ed91 -> f58785e (22476aa stretches an <input type=image> alt fallback in grid, flex and abspos; f58785e keeps caretPositionFromPoint beside it). t912 found no must-fix findings. No rebase needed; commits authored and committed as Dunqing.",
+  "gotchas": [],
+  "wip_branch": "wip/perf-2-t911"
+}
