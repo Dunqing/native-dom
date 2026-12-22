@@ -39,5 +39,21 @@
   "Overlaying a fork build: move dist aside and copy (new inodes), or pnpm's hard-linked store is modified.",
   "A resolve-hook cache must not return format null for .node addons."
  ],
- "next": "If wanted: P3 vs a base with #12135 on VueUse and Element Web (about 2 h here), with peak-memory check. Optional docs update recording the split in docs/design/vitest-integration.md 'What belongs upstream' (not done)."
+ "next": "If wanted: P3 vs a base with #12135 on VueUse and Element Web (about 2 h here), with peak-memory check. Optional docs update recording the split in docs/design/vitest-integration.md 'What belongs upstream' (not done).",
+ "followup": {
+  "date": "2026-12-22",
+  "summary": "P3 was ported to upstream main as a shared resolution cache over the worker protocol, with a restructured worker entry so it also covers Vitest's runtime (Dunqing/vitest perf/shared-resolve-cache-entry e29b4766; v5.1.2 backport wip/perf-2-t835-entry-512 15cb655b). On the projects' own configs, only Vitest swapped: VueUse (jsdom, forks) wall 0.883/0.898/0.960 vs A/A 0.985/0.998/0.932; Element Web (happy-dom, threads, v5.1.2 base) 0.979 and 1.036 vs A/A 1.105 and 1.085, within noise. Element Web's own config does not load with upstream main eb03e649 overlaid (630/815 files fail on the unchanged build too).",
+  "decision": "The user said, quoted: \"Drop the cache\". Not pursued; matches the Dec 21 removal on perf/shared-resolve-cache (c404ce36).",
+  "branches_for_cleanup": [
+   "Dunqing/vitest perf/shared-resolve-cache-entry",
+   "wip/perf-2-t835-entry-512",
+   "wip/perf-2-t835-instrument",
+   "wip/perf-2-t835-p1-compile-cache",
+   "wip/perf-2-t835-p2-skip-cached-fetch",
+   "wip/perf-2-t835-p3-resolve-cache",
+   "wip/perf-2-t835-all",
+   "Dunqing/native-dom wip/perf-2-t835 (research data; keep or delete)"
+  ],
+  "research": "native-dom wip/perf-2-t835, research/t835/FINDINGS.md"
+ }
 }
