@@ -17,5 +17,5 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": "landing: t878 lands acd8d5b",
- "archived": false
+ "archived": true
 }
