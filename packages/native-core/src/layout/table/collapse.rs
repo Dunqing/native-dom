@@ -1,0 +1,470 @@
+//! The collapsing border model (`border-collapse: collapse`), ported from Chromium's
+//! `TableBorders`: every edge between two cells, and around the grid, takes the widest
+//! border of the cells, rows, row groups, columns, column groups and table along it
+//! (`hidden` wins, then the wider border, then the stronger style, then the earlier box in
+//! that order). Each cell lays out with half of each of its edges as its border, and the
+//! table with half of the grid's outer edges and no padding, so the table's border box ends
+//! half an outer border outside its edge cells.
+//!
+//! Computed after each build for the tables it built ([`apply`]), as each cell's and the
+//! table's [`super::super::Rare::collapsed_border`] and a layout style with those borders.
+
+use std::collections::HashMap;
+
+use style::computed_values::direction::T as Direction;
+use style::computed_values::table_layout::T as TableLayout;
+use style::properties::ComputedValues;
+use style::servo_arc::Arc;
+use style::values::computed::BorderStyle;
+use style::values::generics::length::GenericSize;
+use style::values::specified::box_::Display;
+
+use super::columns::{from_raw, lu, raw, Column};
+use super::Grid;
+use crate::layout::LBox;
+use crate::stylo::StyleEngine;
+
+/// An edge's border: its width and its style's rank in Chromium's `EBorderStyle` order
+/// (`hidden` 1, then `inset`, `groove`, `outset`, `ridge`, `dotted`, `dashed`, `solid`,
+/// `double`); 0 when no box set it.
+#[derive(Clone, Copy, Default)]
+struct Edge {
+    width: f32,
+    style: u8,
+}
+
+const HIDDEN: u8 = 1;
+
+/// A box's border on one physical side, as an [`Edge`] would take it.
+fn side(style: BorderStyle, width: style::values::computed::BorderSideWidth) -> Edge {
+    // Chromium's `ComputedStyle::CollapsedBorderStyle` draws `inset` as `ridge` and
+    // `outset` as `groove`.
+    let rank = match style {
+        BorderStyle::None => 0,
+        BorderStyle::Hidden => HIDDEN,
+        BorderStyle::Groove | BorderStyle::Outset => 3,
+        BorderStyle::Ridge | BorderStyle::Inset => 5,
+        BorderStyle::Dotted => 6,
+        BorderStyle::Dashed => 7,
+        BorderStyle::Solid => 8,
+        BorderStyle::Double => 9,
+    };
+    Edge {
+        width: lu(width.0.to_f32_px()),
+        style: rank,
+    }
+}
+
+/// The physical `[top, right, bottom, left]` borders of `style`.
+fn borders(style: &ComputedValues) -> [Edge; 4] {
+    let b = style.get_border();
+    [
+        side(b.border_top_style, b.border_top_width.clone()),
+        side(b.border_right_style, b.border_right_width.clone()),
+        side(b.border_bottom_style, b.border_bottom_width.clone()),
+        side(b.border_left_style, b.border_left_width.clone()),
+    ]
+}
+
+/// Chromium's `TableBorders` edges: per row line, for each column line the vertical edge at
+/// its start (even index) and the horizontal edge on top of its column (odd index). Like
+/// Chromium, the grid only grows to the rows and columns of the boxes with borders, and
+/// [`Edges::half_borders`] reads past a row's last edge into the next row's first ones the
+/// way Chromium's `GetCellBorders` does (an edge table whose last column has no borders
+/// takes the next row's start edge as its end border).
+#[derive(Default)]
+struct Edges {
+    edges: Vec<Slot>,
+    per_row: usize,
+    /// Chromium's `last_column_index_`: the table's column count.
+    columns: usize,
+    rtl: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Slot {
+    edge: Edge,
+    /// Inside a spanning cell: no box fills it (`EdgeSide::kDoNotFill`).
+    do_not_fill: bool,
+}
+
+impl Edges {
+    fn ensure_column(&mut self, column: usize) {
+        let desired = (column + 2) * 2;
+        if desired <= self.per_row {
+            return;
+        }
+        let rows = if self.per_row == 0 {
+            1
+        } else {
+            self.edges.len() / self.per_row
+        };
+        let mut edges = vec![Slot::default(); rows * desired];
+        for row in 0..rows {
+            for i in 0..self.per_row {
+                edges[row * desired + i] = self.edges[row * self.per_row + i];
+            }
+        }
+        self.edges = edges;
+        self.per_row = desired;
+    }
+
+    fn ensure_row(&mut self, row: usize) {
+        let desired = (row + 2) * self.per_row;
+        if desired > self.edges.len() {
+            self.edges.resize(desired, Slot::default());
+        }
+    }
+
+    /// Chromium's `IsSourceMoreSpecificThanEdge`, applied.
+    fn merge(&mut self, index: usize, source: Edge) {
+        let Some(slot) = self.edges.get_mut(index) else {
+            return;
+        };
+        let edge = slot.edge;
+        let wins = !slot.do_not_fill
+            && (edge.style == 0
+                || source.style == HIDDEN
+                || (edge.style != HIDDEN
+                    && (raw(source.width) > raw(edge.width)
+                        || (raw(source.width) == raw(edge.width) && source.style > edge.style))));
+        if wins {
+            slot.edge = source;
+        }
+    }
+
+    /// Chromium's `MergeBorders` for a box with `style` covering `rows` rows and `cols`
+    /// columns from (`row`, `col`); a cell's `rows` are already clamped to its row group.
+    fn merge_box(
+        &mut self,
+        row: usize,
+        col: usize,
+        rows: usize,
+        cols: usize,
+        style: &ComputedValues,
+        cell: bool,
+    ) {
+        let cols = cols.min(self.columns.saturating_sub(col));
+        if rows == 0 || cols == 0 {
+            return;
+        }
+        let [top, right, bottom, left] = borders(style);
+        let (start, end) = if self.rtl {
+            (right, left)
+        } else {
+            (left, right)
+        };
+        let spans = cell && (rows > 1 || cols > 1);
+        if spans {
+            self.ensure_column(col + cols - 1);
+            self.ensure_row(row + rows - 1);
+        } else {
+            let none = |e: Edge| e.style == 0;
+            if none(start) && none(end) && none(top) && none(bottom) {
+                return;
+            }
+            self.ensure_column(if none(end) && none(top) && none(bottom) {
+                col
+            } else {
+                col + cols - 1
+            });
+            self.ensure_row(if none(start) && none(end) && none(bottom) {
+                row
+            } else {
+                row + rows - 1
+            });
+        }
+        let per_row = self.per_row;
+        if top.style != 0 {
+            for c in col..col + cols {
+                self.merge(per_row * row + c * 2 + 1, top);
+            }
+        }
+        if bottom.style != 0 {
+            for c in col..col + cols {
+                self.merge(per_row * (row + rows) + c * 2 + 1, bottom);
+            }
+        }
+        if start.style != 0 {
+            for r in row..row + rows {
+                self.merge(per_row * r + col * 2, start);
+            }
+        }
+        if end.style != 0 {
+            for r in row..row + rows {
+                self.merge(per_row * r + (col + cols) * 2, end);
+            }
+        }
+        if spans {
+            // Chromium's `MarkInnerBordersAsDoNotFill`.
+            for r in row..row + rows {
+                for c in col + 1..col + cols {
+                    self.mark_do_not_fill(r * per_row + c * 2);
+                }
+            }
+            for r in row + 1..row + rows {
+                for c in col..col + cols {
+                    self.mark_do_not_fill(r * per_row + c * 2 + 1);
+                }
+            }
+        }
+    }
+
+    fn mark_do_not_fill(&mut self, index: usize) {
+        if let Some(slot) = self.edges.get_mut(index).filter(|s| s.edge.style == 0) {
+            slot.do_not_fill = true;
+        }
+    }
+
+    /// The width of an edge that paints (Chromium's `CanPaint`), else 0.
+    fn width(&self, index: usize) -> f32 {
+        match self.edges.get(index) {
+            Some(slot) if slot.edge.style > HIDDEN && !slot.do_not_fill => slot.edge.width,
+            _ => 0.0,
+        }
+    }
+
+    /// Chromium's `GetCellBorders`: half of the widest edge along each side of the cells
+    /// (`row`, `col`) to (`row + rows`, `col + cols`), as physical `[top, right, bottom,
+    /// left]` widths.
+    fn half_borders(&self, row: usize, col: usize, rows: usize, cols: usize) -> [f32; 4] {
+        let per_row = self.per_row;
+        if per_row == 0 || col * 2 >= per_row || row >= self.edges.len() / per_row {
+            return [0.0; 4];
+        }
+        let (mut top, mut bottom, mut start, mut end) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let first_start = row * per_row + col * 2;
+        let first_end = first_start + cols * 2;
+        for i in 0..rows {
+            let start_index = first_start + i * per_row;
+            start = start.max(self.width(start_index));
+            if start_index >= self.edges.len() {
+                break;
+            }
+            end = end.max(self.width(first_end + i * per_row));
+        }
+        for i in 0..cols {
+            let column = col * 2 + 1 + i * 2;
+            if column >= per_row {
+                break;
+            }
+            let start_index = row * per_row + column;
+            top = top.max(self.width(start_index));
+            bottom = bottom.max(self.width(start_index + rows * per_row));
+        }
+        // `LayoutUnit / 2`, truncated.
+        let half = |w: f32| from_raw(raw(w) / 2);
+        let (left, right) = if self.rtl { (end, start) } else { (start, end) };
+        [half(top), half(right), half(bottom), half(left)]
+    }
+}
+
+/// Sets the collapsed borders of the cells of each table `tables` names, and of the table.
+/// Returns the boxes whose collapsed borders changed: a moved box among them must not
+/// keep its layout ([`super::super::reuse::carry_over`]). A built box starts without
+/// collapsed borders, so one that stopped being in a collapsing table has none.
+pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) -> Vec<u32> {
+    let mut changed = Vec::new();
+    let mut derived: HashMap<(usize, [u32; 4], bool), Arc<ComputedValues>> = HashMap::new();
+    for &table in tables {
+        let children = boxes[table as usize].children.clone();
+        let grid = Grid::of(boxes, &children);
+        let table_style = boxes[table as usize].style.clone();
+        let fixed = table_style.get_table().table_layout == TableLayout::Fixed
+            && !matches!(
+                table_style.get_position().width,
+                GenericSize::Auto | GenericSize::MaxContent
+            );
+        // The column count (Chromium's `ComputeMaximumNonMergeableColumnCount` and
+        // `ComputeMaxColumn`): column elements up to the last non-mergeable one, and the
+        // cells' columns.
+        let columns = column_elements(boxes, &children, fixed);
+        let mut cols = columns
+            .iter()
+            .filter(|c| !c.mergeable)
+            .map(|c| c.start + c.span)
+            .max()
+            .unwrap_or(0);
+        for row in &grid.rows {
+            for cell in &row.cells {
+                cols = cols.max(if fixed {
+                    cell.col + cell.span
+                } else {
+                    cell.col + 1
+                });
+            }
+        }
+        let rows = grid.rows.len();
+        let mut edges = Edges {
+            columns: cols,
+            rtl: table_style.get_inherited_box().direction == Direction::Rtl,
+            ..Edges::default()
+        };
+        // Cells, rows, row groups, columns, column groups and the table, in that order.
+        for (r, row) in grid.rows.iter().enumerate() {
+            for cell in &row.cells {
+                let style = boxes[cell.cell as usize].style.clone();
+                edges.merge_box(r, cell.col, cell.rows, cell.span, &style, true);
+            }
+        }
+        for (r, row) in grid.rows.iter().enumerate() {
+            let style = boxes[row.row as usize].style.clone();
+            edges.merge_box(r, 0, 1, cols, &style, false);
+        }
+        for (i, &start) in grid.sections.iter().enumerate() {
+            let end = grid.sections.get(i + 1).copied().unwrap_or(rows);
+            if let Some(group) = grid
+                .rows
+                .get(start)
+                .and_then(|r| r.group)
+                .filter(|_| end > start)
+            {
+                let style = boxes[group as usize].style.clone();
+                edges.merge_box(start, 0, end - start, cols, &style, false);
+            }
+        }
+        for group in [false, true] {
+            for c in columns
+                .iter()
+                .filter(|c| c.group == group && c.start < cols)
+            {
+                let style = boxes[c.element as usize].style.clone();
+                if group {
+                    edges.merge_box(0, c.start, rows, c.span, &style, false);
+                } else {
+                    for col in c.start..(c.start + c.span).min(cols) {
+                        edges.merge_box(0, col, rows, 1, &style, false);
+                    }
+                }
+            }
+        }
+        edges.merge_box(0, 0, rows, cols, &table_style, false);
+
+        for (r, row) in grid.rows.iter().enumerate() {
+            for cell in &row.cells {
+                let half = edges.half_borders(r, cell.col, cell.rows, cell.span);
+                set(
+                    boxes,
+                    styles,
+                    &mut derived,
+                    &mut changed,
+                    cell.cell,
+                    Some(half),
+                    false,
+                );
+            }
+        }
+        let half = edges.half_borders(0, 0, rows, cols);
+        set(
+            boxes,
+            styles,
+            &mut derived,
+            &mut changed,
+            table,
+            Some(half),
+            true,
+        );
+    }
+    changed
+}
+
+/// A `<col>` or `<colgroup>` box of a table.
+struct ColumnElement {
+    element: u32,
+    start: usize,
+    span: usize,
+    group: bool,
+    /// Whether its columns are mergeable (Chromium's `is_mergeable`); true for a group with
+    /// `<col>`s, whose columns are theirs.
+    mergeable: bool,
+}
+
+/// The `<col>` and `<colgroup>` boxes among a table's children `children`, as Chromium's
+/// `VisitLayoutTableColumn` visits them: a column group's `<col>`s give its columns, else
+/// its own span does.
+fn column_elements(boxes: &[LBox], children: &[u32], fixed: bool) -> Vec<ColumnElement> {
+    let mut out = Vec::new();
+    let mut col = 0;
+    let span = |b: u32| boxes[b as usize].col_span().max(1) as usize;
+    let display = |b: u32| boxes[b as usize].style.get_box().display;
+    for &child in children {
+        match display(child) {
+            Display::TableColumn => {
+                let mergeable = Column::of(&boxes[child as usize].style, None, fixed).mergeable;
+                out.push(ColumnElement {
+                    element: child,
+                    start: col,
+                    span: span(child),
+                    group: false,
+                    mergeable,
+                });
+                col += span(child);
+            }
+            Display::TableColumnGroup => {
+                let start = col;
+                let group = Column::of(&boxes[child as usize].style, None, fixed);
+                let default = if fixed { None } else { group.max };
+                let mut has_cols = false;
+                for &c in &boxes[child as usize].children {
+                    if display(c) == Display::TableColumn {
+                        let column = Column::of(&boxes[c as usize].style, default, fixed);
+                        out.push(ColumnElement {
+                            element: c,
+                            start: col,
+                            span: span(c),
+                            group: false,
+                            mergeable: column.mergeable,
+                        });
+                        col += span(c);
+                        has_cols = true;
+                    }
+                }
+                if !has_cols {
+                    col += span(child);
+                }
+                out.push(ColumnElement {
+                    element: child,
+                    start,
+                    span: col - start,
+                    group: true,
+                    // Its `<col>`s count for themselves.
+                    mergeable: has_cols || group.mergeable,
+                });
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Gives box `index` the collapsed borders `half` (`None` outside the collapsing model) and
+/// a layout style with them, without padding for a table.
+fn set(
+    boxes: &mut [LBox],
+    styles: &StyleEngine,
+    derived: &mut HashMap<(usize, [u32; 4], bool), Arc<ComputedValues>>,
+    changed: &mut Vec<u32>,
+    index: u32,
+    half: Option<[f32; 4]>,
+    table: bool,
+) {
+    let b = &mut boxes[index as usize];
+    if b.collapsed_border() == half {
+        return;
+    }
+    let layout_style = half.map(|half| {
+        let key = (
+            &*b.style as *const ComputedValues as usize,
+            half.map(f32::to_bits),
+            table,
+        );
+        derived
+            .entry(key)
+            .or_insert_with(|| styles.with_collapsed_borders(&b.style, half, table))
+            .clone()
+    });
+    let rare = b.rare_mut();
+    rare.collapsed_border = half;
+    rare.layout_style = layout_style;
+    changed.push(index);
+}
