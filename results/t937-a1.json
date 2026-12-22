@@ -1,0 +1,31 @@
+{
+ "task": "t937",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 091d3c8 on main (wip/perf-2-t937: t936's four commits rebased on main 4fb4487 as 19dd9e5, f5f9b98, 2f0583a, c7e5ddd, then 44ffb59 perf fix and 091d3c8 correctness fix; main has since moved to 702a760, so rebase before landing)",
+ "sha": "091d3c8",
+ "wip_branch": "wip/perf-2-t937",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on 091d3c8 (rebased on main 4fb4487). /code-review medium on the fix diff: 2 findings. One fixed in 091d3c8 (a clean moved cell's cached shifted layout). The other is recorded as a gap (the anonymous cell's half edges).",
+ "summary": [
+  "Reproduced t936's fixes against Chromium 159 with 69 probe cases (rowspan with colspan, attribute and border changes after layout, RTL collapsed borders, nested tables, huge spans, ragged and empty rows and groups, vertical-align with relayouts). e8e8ec0 matches Chromium in all but the gaps below. No panic from reads past a row's end; collapse.rs indexes with get().",
+  "Must-fix, fixed in 091d3c8: cells moved out of a collapsing table, or out of any table, kept its collapsed borders and vertical-align shift. With table display:block or display:flex, or border-collapse switched to separate while the table's parts set it too, incremental layout differed from a full one (debug verify panicked; release gives stale geometry). Each build now drops them from such cells when the previous tree had either. The shift applies only while the cell's row is in a table. A row child that isn't a cell (display:block td, replaced element) keeps its own border (Chromium: 34px, t936: 28px). Regression test: cells_drop_collapsed_borders_and_alignment_outside_their_table.",
+  "Must-fix, fixed in 44ffb59: t936 measured every cell twice per row pass (54,000 to 81,000 cell layout calls over 9 layouts). Relayout of a plain 1,000-row table: wall time 1,332 to 1,514 us (+13.6%, medians of 8 interleaved rounds, ranges disjoint, release+alloc-counter bindings 305a1f1 vs e8e8ec0). Instructions (callgrind): table::compute 97.8M (305a1f1), 119.0M (e8e8ec0), 108.1M (091d3c8); LayoutEngine::update 137.7M, 157.6M, 148.2M. The remaining +10.5% is per-cell alignment and baseline bookkeeping (about 370 instructions per cell). After the fix, wall time was too noisy to resolve: per-round ratio median 1.02, range 0.72-1.34. Page without a table: no change.",
+  "Measurement screen, runs=3, against 305a1f1: no counter CHANGED for e8e8ec0 or 091d3c8. A first 091d3c8 run showed import-runtime CHANGED from a cold code cache in the fresh side (identical dist); the rerun was within spread.",
+  "Real-world, local, release bindings, base 305a1f1 vs head 091d3c8: Trilium ckeditor5 browser mode 3300/3337 passed on both (1 accepted flaky failure, 36 skipped, no unexpected failure). antd with --layout: 1893/2011 on both, the same 85 failing tests (layout-on failures that predate t936; default runs keep layout off). Mantine not run."
+ ],
+ "follow_ups": [
+  "Pathological span products allocate a dense collapsed-border grid of rows x columns. ensure_column copies the whole grid each time it grows. Collapsing table with 100 td colspan=1000 and 1000 bordered rows: 2.9 s on 091d3c8 vs 27 ms on base; Chromium 159 crashes. 200 rows each td rowspan=65534 colspan=1000: 65.7 s vs 5 ms on base and 28.8 s in Chromium, same height 22 as Chromium. Single large values stay cheap (clamped). Suggested fix: grow a storage stride geometrically, apart from the logical per_row the read-past-row-end quirk needs, or keep the edges sparse.",
+  "A row child that isn't a cell gets no share of the row, column and table edges: Chromium's anonymous cell takes half of them (review finding on the fix diff). Before t936 it got nothing either.",
+  "A baseline cell whose first line overflows a fixed-height block (div height:10px, 30px font): native moves that cell down by 5px; Chromium moves the other cell (span at y 8) instead. New with t936's baseline alignment."
+ ],
+ "known_gaps": [
+  "table-layout:fixed collapsing table with colspan=99999 cells: widths 250/248.5 vs Chromium 234.4/264.1. colgroup span=4 with borders plus an empty tbody: cells 2px narrower.",
+  "No anonymous table around orphan table parts (a tbody or row under a block or flex box), and img display:table-cell in a row is sized as a cell; same on 305a1f1.",
+  "Review findings on t936 not reproduced: an abspos-only cell's baseline and a rowspan baseline cell's overflow both match Chromium's rects (scrollHeight not checked). rowspan=0 over 3000 rows takes 112 ms (Chromium 165 ms); the quadratic part comes from HTML's own column count."
+ ],
+ "data": "wip/perf-2-t937-data 5985b7e, research/t937-probe/ (cases, Chromium and native outputs, timing and screen logs)",
+ "gotchas": [
+  "The screen's first run against a freshly built side can flag import-runtime CHANGED (cpu +114%, retained -1.5%) while the side writes its code cache: rerun before believing it.",
+  "Wall-time timing in this VM drifted by up to 50% within minutes. callgrind on node (use the real binary /opt/node22/bin/node; the PATH node is a shim) gives stable per-function instruction counts for native-core."
+ ]
+}
