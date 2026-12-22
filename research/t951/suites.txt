@@ -1,0 +1,4 @@
+main 4fb4487   [native-dom] run 1: exit=0 1609/1620 passed, 0 failed, 11 skipped wall=31.7s log=/home/user/dunqing/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-1.log
+main 4fb4487   [native-dom] run 1: exit=0 10166/10644 passed, 0 failed, 478 skipped wall=125.0s log=/home/user/dunqing/monitor-native-dom/tmp/browser-mode/base-ui-solid-native-dom-1.log
+fix c1458d1   [native-dom] run 1: exit=0 1609/1620 passed, 0 failed, 11 skipped wall=32.3s log=/home/user/dunqing/monitor-native-dom/tmp/browser-mode/bits-ui-native-dom-1.log
+fix c1458d1   [native-dom] run 1: exit=0 10166/10644 passed, 0 failed, 478 skipped wall=129.0s log=/home/user/dunqing/monitor-native-dom/tmp/browser-mode/base-ui-solid-native-dom-1.log
