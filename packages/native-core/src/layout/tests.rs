@@ -2777,3 +2777,276 @@ fn percentage_columns_widen_an_automatic_table() {
         }
     }
 }
+
+/// An inline `<svg>`'s width and height attributes are CSS sizes (presentational hints) and
+/// its viewBox a natural ratio, with no natural size: an `auto` dimension without the ratio
+/// is the default object size's (300x150), and `max-width` leaves a height the attribute
+/// set (Chromium 159, in a 400px wide block).
+#[test]
+fn an_inline_svg_has_a_natural_ratio_but_no_natural_size() {
+    let cases = [
+        ("vb", "viewBox='0 0 20 10'", (400.0, 200.0)),
+        ("w", "width=50", (50.0, 150.0)),
+        ("h", "height=40", (300.0, 40.0)),
+        ("wh", "width=50 height=40", (50.0, 40.0)),
+        ("none", "", (300.0, 150.0)),
+        ("wvb", "width=50 viewBox='0 0 20 10'", (50.0, 25.0)),
+        ("hvb", "height=40 viewBox='0 0 20 10'", (80.0, 40.0)),
+        (
+            "whvb",
+            "width=50 height=40 viewBox='0 0 20 10'",
+            (50.0, 40.0),
+        ),
+        ("cw", "style='width:80px'", (80.0, 150.0)),
+        ("ch", "style='height:80px'", (300.0, 80.0)),
+        (
+            "cwvb",
+            "style='width:80px' viewBox='0 0 20 10'",
+            (80.0, 40.0),
+        ),
+        (
+            "chvb",
+            "style='height:80px' viewBox='0 0 20 10'",
+            (160.0, 80.0),
+        ),
+        ("pw", "width='50%'", (200.0, 150.0)),
+        ("ph", "height='50%'", (300.0, 150.0)),
+        ("pwvb", "width='50%' viewBox='0 0 20 10'", (200.0, 100.0)),
+        ("em", "width=10em", (160.0, 150.0)),
+        (
+            "mvb",
+            "style='max-width:100px' viewBox='0 0 20 10'",
+            (100.0, 50.0),
+        ),
+        (
+            "mwvb",
+            "style='max-width:100px' width=200 viewBox='0 0 20 10'",
+            (100.0, 50.0),
+        ),
+        ("mw", "style='max-width:100%' width=500", (400.0, 150.0)),
+        (
+            "mwh",
+            "style='max-width:100%' width=500 height=100",
+            (400.0, 100.0),
+        ),
+        (
+            "mwhvb",
+            "style='max-width:100%' width=500 height=100 viewBox='0 0 50 10'",
+            (400.0, 100.0),
+        ),
+        (
+            "minvb",
+            "style='min-width:500px' viewBox='0 0 20 10'",
+            (500.0, 250.0),
+        ),
+        (
+            "maxhvb",
+            "style='max-height:50px' viewBox='0 0 20 10'",
+            (100.0, 50.0),
+        ),
+        (
+            "pad",
+            "style='padding:5px;border:2px solid' viewBox='0 0 20 10'",
+            (400.0, 207.0),
+        ),
+    ];
+    let html: String = cases
+        .iter()
+        .map(|(id, attrs, _)| format!("<div><svg id={id} {attrs}></svg></div>"))
+        .collect();
+    let doc = layout(
+        &html,
+        "body { margin: 0; font: 16px Arial } div { width: 400px }",
+    );
+    for (id, _, (width, height)) in cases {
+        let (.., w, h) = doc.rect(id);
+        assert_eq!((w, h), (width, height), "{id}");
+    }
+}
+
+/// An `<img>` or `<input type=image>` with an SVG image lays out at the SVG's natural size,
+/// which may lack a width or a height and have a ratio without either; a missing one is
+/// the default object size's (Chromium 159, in a 400px wide block).
+#[test]
+fn an_svg_image_lays_out_at_the_natural_size_it_has() {
+    use crate::document::NaturalSize;
+    let natural = |width, height, ratio| NaturalSize {
+        width,
+        height,
+        ratio,
+    };
+    let sizes = [
+        ("vb", natural(None, None, Some(2.0))),
+        ("w", natural(Some(50.0), None, None)),
+        ("h", natural(None, Some(40.0), None)),
+        ("wh", natural(Some(50.0), Some(40.0), None)),
+        ("none", natural(None, None, None)),
+        // A width and the viewBox's ratio: the runtime passes the height they give.
+        ("wvb", natural(Some(50.0), Some(25.0), Some(2.0))),
+    ];
+    // The element's style, then the expected size for each natural size above.
+    let cases: [(&str, &str, [(f32, f32); 6]); 6] = [
+        (
+            "",
+            "",
+            [
+                (400.0, 200.0),
+                (50.0, 150.0),
+                (300.0, 40.0),
+                (50.0, 40.0),
+                (300.0, 150.0),
+                (50.0, 25.0),
+            ],
+        ),
+        (
+            "cw",
+            "width:80px",
+            [
+                (80.0, 40.0),
+                (80.0, 150.0),
+                (80.0, 40.0),
+                (80.0, 64.0),
+                (80.0, 150.0),
+                (80.0, 40.0),
+            ],
+        ),
+        (
+            "ch",
+            "height:80px",
+            [
+                (160.0, 80.0),
+                (50.0, 80.0),
+                (300.0, 80.0),
+                (100.0, 80.0),
+                (300.0, 80.0),
+                (160.0, 80.0),
+            ],
+        ),
+        (
+            "cpw",
+            "width:50%",
+            [
+                (200.0, 100.0),
+                (200.0, 150.0),
+                (200.0, 40.0),
+                (200.0, 160.0),
+                (200.0, 150.0),
+                (200.0, 100.0),
+            ],
+        ),
+        (
+            "maxw",
+            "max-width:100px",
+            [
+                (100.0, 50.0),
+                (50.0, 150.0),
+                (100.0, 40.0),
+                (50.0, 40.0),
+                (100.0, 150.0),
+                (50.0, 25.0),
+            ],
+        ),
+        (
+            "block",
+            "display:block",
+            [
+                (400.0, 200.0),
+                (50.0, 150.0),
+                (300.0, 40.0),
+                (50.0, 40.0),
+                (300.0, 150.0),
+                (50.0, 25.0),
+            ],
+        ),
+    ];
+    let mut html = String::new();
+    for (tag, extra) in [("img", ""), ("input", " type=image")] {
+        for (suffix, style, _) in &cases {
+            for (natural, _) in &sizes {
+                html.push_str(&format!(
+                    "<div><{tag}{extra} id={tag}-{natural}-{suffix} style='{style}'></div>"
+                ));
+            }
+        }
+    }
+    let mut doc = layout(
+        &html,
+        "body { margin: 0; font: 16px Arial } div { width: 400px }",
+    );
+    for tag in ["img", "input"] {
+        for (suffix, ..) in &cases {
+            for (name, size) in &sizes {
+                let id = doc.id(&format!("{tag}-{name}-{suffix}"));
+                doc.store.set_image_natural_size(id, Some(*size)).unwrap();
+            }
+        }
+    }
+    doc.styles.flush(&mut doc.store, 1.0);
+    doc.layout.update(&doc.store, &doc.styles, 1.0, (800, 600));
+    for tag in ["img", "input"] {
+        for (suffix, _, expected) in &cases {
+            for ((name, _), (width, height)) in sizes.iter().zip(expected) {
+                let id = format!("{tag}-{name}-{suffix}");
+                let (.., w, h) = doc.rect(&id);
+                assert_eq!((w, h), (*width, *height), "{id}");
+            }
+        }
+    }
+}
+
+/// An `<input type=image>` without an available image shows its alt text (else its title,
+/// else its value, else "Submit") after a 16px icon, as Chromium 159 lays out its fallback
+/// content; an empty one shows nothing. Sizes in Chromium for 13.333px Arial, rounded to 1/4 px.
+#[test]
+fn an_image_input_without_an_image_shows_its_alt_text() {
+    let doc = layout(
+        "<div><input id=none type=image></div><div><input id=alt type=image alt=Go></div>\
+         <div><input id=value type=image value=Go></div><div><input id=empty type=image alt=''></div>\
+         <div><input id=title type=image title=Search value=Go></div>\
+         <div><input id=spaces type=image alt='  Go  '></div>\
+         <div><input id=big type=image alt=Go style='font-size:30px'></div>\
+         <div><input id=w type=image alt=Go width=100></div>\
+         <div><input id=wh type=image alt=Go width=100 height=50></div>\
+         <div><input id=cw type=image style='width:80px'></div>\
+         <div><input id=pad type=image alt=Go style='padding:5px;border:3px solid'></div>\
+         <div><input id=block type=image alt=Go style='display:block'></div>\
+         <div id=line>x<input id=inline type=image alt=Go></div>\
+         <div><input id=blank type=image alt='   '></div>\
+         <div><input id=pre type=image alt='Go   now' style='white-space:pre'></div>\
+         <div><input id=spaced type=image alt='Go   now'></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    let size = |id| {
+        let (.., w, h) = doc.rect(id);
+        ((w * 4.0).round() / 4.0, h)
+    };
+    assert_eq!(size("none"), (57.5, 16.0));
+    assert_eq!(size("alt"), (33.75, 16.0));
+    assert_eq!(size("value"), size("alt"));
+    assert_eq!(size("empty"), (0.0, 0.0));
+    assert_eq!(size("title"), (58.25, 16.0));
+    assert_eq!(size("spaces"), size("alt"));
+    assert_eq!(size("big"), (56.0, 34.0));
+    assert_eq!(size("w"), (100.0, 16.0));
+    assert_eq!(size("wh"), (100.0, 50.0));
+    assert_eq!(size("cw"), (80.0, 16.0));
+    assert_eq!(size("pad"), (49.75, 32.0));
+    assert_eq!(size("block"), (33.75, 16.0));
+    // On the line's baseline by its text, inside the 20px line (Chromium 159).
+    assert_eq!(doc.rect("line").3, 20.0);
+    // White space alone shows the icon; `white-space: pre` keeps the spaces, which are
+    // 3.7px wide each.
+    assert_eq!(size("blank"), (16.0, 16.0));
+    assert_eq!(size("spaced"), (62.0, 16.0));
+    assert_eq!(size("pre"), (69.25, 16.0));
+
+    // A new alt text or title lays the input out again.
+    let mut doc = doc;
+    let (alt, title) = (doc.id("alt"), doc.id("title"));
+    doc.store.set_attribute(alt, "alt", "").unwrap();
+    doc.store.set_attribute(title, "title", "").unwrap();
+    doc.styles.flush(&mut doc.store, 1.0);
+    doc.layout.update(&doc.store, &doc.styles, 1.0, (800, 600));
+    assert_eq!(doc.rect("alt").2, 0.0);
+    assert_eq!(doc.rect("title").2, 0.0);
+}

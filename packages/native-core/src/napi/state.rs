@@ -155,27 +155,48 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    /// Mirrors the natural size, in CSS pixels, of the image the `<img>` `element_id` has
-    /// loaded, which layout sizes it by: `None` while no image with a natural size is
-    /// available. Returns whether it changed.
+    /// Mirrors the natural size, in CSS pixels, of the image the `<img>` or
+    /// `<input type=image>` `element_id` has available, which layout sizes it by: a width
+    /// and a height, either of which an SVG image may lack, and an SVG's natural ratio
+    /// (its viewBox's). Returns whether it changed.
     #[napi]
     pub fn set_image_natural_size(
         &mut self,
         element_id: i64,
         width: Option<f64>,
         height: Option<f64>,
+        ratio: Option<f64>,
     ) -> Result<bool> {
-        // A dimension outside Chromium's LayoutUnit range, from its 1/64 px resolution to
-        // its maximum (an SVG header with a 40-digit width), counts as no size: layout
-        // scales by the ratio, which would overflow to infinity. The bounds keep the ratio
-        // under 2^31.
-        const RANGE: std::ops::RangeInclusive<f64> = 1.0 / 64.0..=33_554_431.0;
-        let size = width
-            .zip(height)
-            .filter(|(w, h)| RANGE.contains(w) && RANGE.contains(h))
-            .map(|(w, h)| (w as f32, h as f32));
+        // Chromium's LayoutUnit holds 1/64 px to 33,554,431 px: a smaller dimension is 0
+        // and a larger one (an SVG header with a 40-digit width) is the maximum, which
+        // keeps the ratios layout scales by under 2^31 rather than infinite.
+        let dimension = |v: f64| {
+            (v.is_finite() && v >= 0.0).then(|| {
+                if v < 1.0 / 64.0 {
+                    0.0
+                } else {
+                    v.min(33_554_431.0) as f32
+                }
+            })
+        };
+        let size = crate::document::NaturalSize {
+            width: width.and_then(dimension),
+            height: height.and_then(dimension),
+            ratio: ratio
+                .filter(|r| r.is_finite() && *r > 0.0)
+                .map(|r| r.clamp(1.0 / 64.0 / 33_554_431.0, 33_554_431.0 * 64.0) as f32),
+        };
         self.store
-            .set_image_natural_size(decode_node_id(element_id)?, size)
+            .set_image_natural_size(decode_node_id(element_id)?, Some(size))
+            .map_err(to_napi_error)
+    }
+
+    /// Clears the natural size of the element `element_id`, which has no image available.
+    /// Returns whether it had one.
+    #[napi]
+    pub fn clear_image_natural_size(&mut self, element_id: i64) -> Result<bool> {
+        self.store
+            .set_image_natural_size(decode_node_id(element_id)?, None)
             .map_err(to_napi_error)
     }
 
