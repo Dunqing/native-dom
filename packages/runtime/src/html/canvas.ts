@@ -86,7 +86,8 @@ export class Path2D {
   // @rc-component/qrcode runs `new Path2D().addPath(new Path2D())` at import to detect support,
   // and loading skia for it cost 0.63 s per antd run (t859, be9a13d): about 4.8 ms and 11 MB of
   // RSS per process. So an empty path creates its native path when a method, a draw or a clip
-  // first needs it, and every native call still throws where it did.
+  // first needs it. Every native call still throws where it did, but an @napi-rs/canvas that fails
+  // to load (other than by being absent) now throws at that first use, not at construction.
   #path?: NativePath | null;
   static {
     pathOf = (path) => path.#native();

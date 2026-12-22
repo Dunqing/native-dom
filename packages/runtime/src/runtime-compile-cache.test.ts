@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   utimesSync,
   writeFileSync
 } from "node:fs";
@@ -195,6 +196,11 @@ describe("runtime code cache", () => {
     writeFileSync(path, twoBits);
     expectRuns(run(), "two bits");
     expect(readFileSync(path).equals(twoBits)).toBe(false);
+
+    // Too large for a WebAssembly memory (4 GiB at most): bad data, rewritten. Sparse, so cheap.
+    truncateSync(path, 5 * 2 ** 30);
+    expectRuns(run(), "too large");
+    expect(statSync(path).size).toBeLessThan(2 ** 30);
 
     // A cache made under other V8 flags, under this key and with a valid digest: V8 rejects it.
     expectRuns(run({}, ["--no-lazy"]), "other flags");
