@@ -1,0 +1,36 @@
+{
+ "task": "t894",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Plan: land 287588c on main (wip/perf-2-t894, three commits on main 18b724b: 312262d fix(runtime) setAttributeNS name case, 2960cc6 fix(vitest) drag-to-select, 287588c fix(vitest) vi.mock factory reads). Per the LANDING RULE this worker didn't push to main.",
+ "sha": {
+  "wip": "287588c (wip/perf-2-t894, rebased on main 18b724b)",
+  "commits": [
+   "312262d fix(runtime): keep the case of a null-namespace *NS attribute name",
+   "2960cc6 fix(vitest): select text with a held left-button drag in browser mode",
+   "287588c fix(vitest): read a vi.mock factory's exports at import in browser mode"
+  ]
+ },
+ "gate": "Code in two packages (runtime, vitest), no Rust: pnpm -w check and pnpm -w typecheck pass; runtime 1401 tests and vitest 221 passed / 2 skipped, rerun after rebasing onto 18b724b (incoming commits touch runtime canvas/code cache and bench, none of these files). /code-review medium: 2 findings, both fixed (drag direction past an editing host via Range.comparePoint; a right press while left is held no longer drops the drag anchor); review of the fix diff: 1 finding fixed (re-derive the editing host if it was detached). WPT dom/nodes on 287588c: https://github.com/Dunqing/native-dom/actions/runs/50981464304 success. Screen (base f1567aa vs head, same release binding): only browser dist byte counters CHANGED, +3.8% (commands.js, setup.js, context.js, entries-closure; the added code); no allocation or retention counter changed. Commit messages of 2960cc6 and 287588c say so.",
+ "summary": [
+  "Chromium 160 measured first (Playwright CDP probes and real Vitest browser mode on the Trilium workspace); regression tests carry its values and pass in Chromium too.",
+  "setAttributeNS/removeAttributeNS(null, 'OPEN'|'TYPE'|'POPOVER'|'DISABLED'|'HIDDEN') keep the name as written and change no state: setAttribute/removeAttribute's special branches read the old value first, which consumed the one-shot exact-name flag (element.ts).",
+  "Drag-to-select (pointer.ts): a single left press that starts a selection records caretPositionFromPoint at the press point; held left-button moves select from there to the mouse, also with mousemove cancelled; none after a canceled selectstart, under user-select: none, in text controls, with the right button or on a non-editable draggable; clamped to the press's editing host. dragSource() now returns null for editable text (Chromium drag-selects even under draggable=true; only images drag), which also affects userEvent.dragAndDrop.",
+  "Browser-mode vi.mock (vitest-internals.ts readFactoryExportsAtImport, installed in setup.ts): wraps the worker mocker's resolveFunctionMock to read the factory result's own keys at import; a throw rejects this and every later import. Node mode unchanged.",
+  "Trilium 30d9a544 packages/ckeditor5, same release binding (md5 76f80394, linkChunk(0).length 2304): named specs before (main f1567aa) 2 failed / 15 passed, after 17/17 (also rechecked on the final code). Full suite on the change: 3265 passed / 59 failed of 3324 (t881: 3263/61); probe specs excluded."
+ ],
+ "known_gaps": [
+  "A press still puts the caret at the end of the pressed text (Chromium: the press point); listed in docs/compatibility.md known gaps.",
+  "vi.mock in browser mode re-reads getters on each access after import, and an export the factory omits throws Vitest's 'No export' error (Chromium: snapshot values, undefined); listed in docs/compatibility.md.",
+  "Drag-select inside a text control (Chromium selects within the value) and word/paragraph granularity after a double/triple press aren't implemented.",
+  "The blank-space drag case in drag-select.test.ts passes with and without the comparePoint fix here: native-dom's caretPositionFromPoint below the editor returns the last text position, not an ancestor."
+ ],
+ "gotchas": [
+  "Trilium's ckeditor5 package needs Trilium's root tsconfig.base.json copied into the standalone workspace, or the setup file fails to transform.",
+  "Playwright 1.66 wants chromium-1259; link /opt/pw-browsers' 1243 dirs under a PLAYWRIGHT_BROWSERS_PATH as 1259.",
+  "packages/vitest's 'runs browser-mode tests in process' test needs the runtime and vitest dist built first, or it fails with no commands counted.",
+  "CKEditor's DragDrop sets draggable=true on the editable root on mousedown; Chromium still drag-selects there, so the drag source check has to exclude editable text.",
+  "Fetching Trilium by a short sha fails; fetch with --filter=blob:none --shallow-since and check out the full sha (30d9a544a164d13c2f8ce35a36115c31e457d6b7)."
+ ],
+ "wip_branch": "wip/perf-2-t894 (287588c)"
+}
