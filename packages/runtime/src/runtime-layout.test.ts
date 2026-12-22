@@ -646,7 +646,7 @@ describe("table cells", () => {
         `<td id=a style="border: 5px solid; padding: 0">a</td></tr></table>`
     );
     const cell = window.document.getElementById("a")!;
-    expect([cell.offsetWidth, cell.clientWidth]).toEqual([4, 0]);
+    expect([cell.getBoundingClientRect().width, cell.clientWidth]).toEqual([4, 0]);
   });
 });
 
