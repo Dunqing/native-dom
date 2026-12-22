@@ -1,0 +1,28 @@
+{
+ "task": "t893",
+ "attempt": 1,
+ "status": "landed",
+ "plan": null,
+ "sha": "c9550f1",
+ "wip_branch": null,
+ "verdict": "t892 (53772f6, c9550f1 on wip/perf-2-t892, main 2d317fd) can land as is: no must-fix finding. Follow-ups below are pre-existing gaps, or nearby ones that t892 now makes reachable. None is a regression.",
+ "gate": "Not run: a review with no code change. I reproduced before and after against Playwright Chromium 159.0.8154.112 with release bindings: main 2d317fd sources (md5 09eb9b39) and c9550f1 (md5 c7cbe51d), each with the runtime built from c9550f1. The probe covers 20 border/outline elements x 12 shorthands, disconnected, ::after, CSSOM outline, and 6 animation scenarios. Chromium vs native-dom: main 129 of 269 values differ, c9550f1 7 of 269 (all 7 listed below, none caused by t892). /code-review medium on origin/main...origin/wip/perf-2-t892 made one finding, refuted (finding 2).",
+ "summary": [
+  "1. The claims reproduce. Resolved border, border-{side}, border-block*, border-inline* and outline now match Chromium 159 in every probed case. The cases cover currentcolor, hidden, thin/thick, logical sides under vertical-rl and rtl, a differing block-end side giving '', border-image left out, display: none, a disconnected element, ::after, rgba and outline auto. Animations: an ended animation (with or without fill forwards) restarts after display: none on the element itself or on an ancestor, with the same animationstart events and opacity 0 as Chromium. Not must-fix.",
+  "2. The /code-review finding is refuted: it said Chromium's resolved outline is color-first. Chromium 159 gives '2px solid rgb(255, 0, 0)', '2px auto rgb(255, 0, 0)' and '3px none rgb(0, 0, 0)', as c9550f1 writes them. No fix.",
+  "3. Follow-up fix task (runtime, packages/runtime/src/animations/animations.ts syncCssAnimations, outside t893's files), not must-fix. While its element is display: none, a finished fill-forwards CSSAnimation is still listed by getAnimations() as 'finished'; in Chromium it isn't listed and its playState is 'idle'. Cause: the keep-listed branch only checks host.animationIndex, and a hidden element still names the animation. A non-fill ended one also stays 'finished' where Chromium has 'idle'. After the element is shown, native-dom reuses the old object and flips it from finished to running (getAnimations()[0] === old). Chromium returns a new CSSAnimation and leaves the old one idle. The reuse is newly reachable with t892, since before it nothing restarted. Fix: cancel the JS object when native-core drops the animation because its element or pseudo isn't rendered.",
+  "4. Follow-up fix task (engine, stylo/engine/animation.rs or stylo/dom.rs), pre-existing, not must-fix. A ::before/::after animation that ended doesn't restart when its host is hidden and shown again; Chromium restarts it. A Rust probe (a host with '::before { animation: h 1s forwards }', ended, class hide, then shown) gives no animationstart and no animation. The runtime then keeps listing the stale 'finished' object for fill-forwards. When the pseudo itself is hidden (::before { display: none }) it restarts correctly. Unverified hypothesis: Stylo keeps the stale pseudo style of a display: none host, so animation-name looks unchanged when the host shows again.",
+  "5. Pre-existing, low priority, not narrowed: an ended animation on an element taken out with remove() and put back with body.append(), after other style changes in the same task, doesn't restart (Chromium: running). A plain append() move did restart in a second probe.",
+  "6. Pre-existing: outline-width under zoom: 2 with outline-style none reads 1.5px, Chromium 3px. The new outline shorthand carries it over ('1.5px none rgb(0, 0, 0)' vs '3px none rgb(0, 0, 0)'). Border widths under zoom match.",
+  "7. Follow-up (CSSOM, stylo/declarations.rs chromium_outline and its tests), pre-existing. Specified outline serialization follows Chromium 158's color/style/width order ('outline: solid 2px;', 'outline: red none;', element.style.outline 'red auto 2px'). Chromium 159 writes width, style, color: '2px solid', 'none red' (sic), '2px auto red', '2px solid red' for 'red solid 2px'. Resolved values now follow 159 and specified values 158. Fix if the repo targets 159."
+ ],
+ "known_gaps": [
+  "I didn't run real-world suites. Resolved border/outline strings and ended-animation restarts are observable in suites that snapshot computed styles (mantine and mattermost list 'resolved computed styles'). t892 checked only ckeditor5. The monitor runs Compatibility on main after landing.",
+  "Findings 3 and 4 also leave the runtime test in t892 (no fill forwards, no pseudo) blind to these cases."
+ ],
+ "gotchas": [
+  "setup-repo doesn't put vp on PATH here, but pnpm -w and pnpm --filter scripts work after it.",
+  "Global require('playwright') (1.63) matches the preinstalled chromium-1243, which is Chromium 159.0.8154.112.",
+  "For before/after in one worktree, check out main's packages/native-core/src only, build:native, copy the .node aside, then restore. The rebuild after that took 32 s."
+ ]
+}
