@@ -13,5 +13,5 @@
  "approval": "User (2026-12-22, r22): \"yes, add both trilium suites, start a session in monitor-native-dom.\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 55: trilium-client landed on monitor-native-dom main at 588a1cf. trilium-ckeditor5 waits for t890 on native-dom main; then the coordinator messages this session."
+ "note": "r22 pass 58: happy-dom fix on monitor-native-dom main at da65207. trilium-ckeditor5 drafted (native-dom 24547c2: 3288/3337; Chromium 3337/3337), waits for the t890 landing (t930) on native-dom main; then the coordinator messages this session."
 }

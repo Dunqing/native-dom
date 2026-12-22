@@ -1311,3 +1311,11 @@ Candidates from t921, unverified, not queued: (1) style.height "0.000123456789px
 Coordinator's decision, under the user's "start the ckeditor follow-ups now that v0.0.14 is out": queue the caret line move fix from t890's question (t932, review t933), after t890 is on main.
 
 Candidates from t902/t903, recorded and not queued: (1) reflected booleans such as details.open are true after setAttributeNS('urn:x','open',''), Chromium false; (2) WPT html/semantics/interactive-elements isn't in the manifest, so wpt.yml can't run it.
+
+## 2026-12-22 ~09:15 UTC (r22 pass 58): happy-dom versions of tiptap and directus, trilium-ckeditor5 draft, ckeditor layout bugs
+
+As t921 reported (not rerun by the pass). tiptap and directus ran happy-dom 20.9.0 while reports said 21.0.4; fixed on monitor-native-dom main at da65207, and they now run 21.0.4. tiptap 2607/2619 on both, 93.1 -> 87.8 s, 1126 -> 1061 MB; directus 118865/118901 on both, 361.9 -> 379.9 s, 2947 -> 2672 MB (single runs on a shared machine). Every Benchmark row's happy-dom side for these two suites from 2026-12-09 to da65207 is mislabeled.
+
+trilium-ckeditor5 is drafted: native-dom 24547c2 passes 3288/3337, Chromium 3337/3337. It waits for the t890 layout landing.
+
+Under the user's "start the ckeditor follow-ups now that v0.0.14 is out": width max-content/stretch ignored on display:table and collapsed borders off by half a border are merged into t917; the flow-root box not moved below a float is t935; t918 reviews both.

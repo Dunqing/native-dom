@@ -12,11 +12,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t890 in a fresh session. Read results/t890-a1.json for the SHAs (on its wip branch or main). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t891 and report `blocked` with the plan \"land <sha> on main\".",
  "model": null,
  "effort": "high",
- "status": "todo",
+ "status": "cancel",
  "session": null,
  "attempts": 0,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false
+ "archived": true,
+ "note": "r22 pass 58: never started; duplicate of t929, which reviewed t890."
 }

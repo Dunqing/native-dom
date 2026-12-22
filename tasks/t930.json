@@ -4,13 +4,14 @@
  "depends_on": [
   "t929",
   "t927",
-  "t931"
+  "t931",
+  "t934"
  ],
  "files": [
   "packages/native-core/",
   "docs/"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t890-a1.json and t929-a1.json; take e88083d's four commits and any fix commits from wip/perf-2-t929. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate for native-core (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t890-a1.json, t929-a1.json and t934-a*.json; take e88083d's four commits, t929's three fixes (up to dbabd94, wip/perf-2-t929) and any fix commits t934 names (wip/perf-2-t934): land dbabd94 or the head t934 reviewed, not e88083d alone. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate for native-core (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time.",
  "effort": "medium",
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "model": null,
@@ -20,5 +21,5 @@
  "blocked_by": null,
  "archived": false,
  "status": "todo",
- "note": "r22 pass 56: after t931. Landings go one at a time: don't start t928 and t930 together."
+ "note": "r22 pass 58: after t931; then this or t928 (t913), whichever is reviewed first, one at a time."
 }

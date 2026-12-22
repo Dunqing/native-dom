@@ -20,5 +20,5 @@
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 56: after t931. Landings go one at a time: don't start t928 and t930 together."
+ "note": "r22 pass 58: after t931; then this or t930, whichever is reviewed first, one at a time."
 }
