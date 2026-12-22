@@ -1,0 +1,23 @@
+{
+ "id": "t960",
+ "title": "Review of 1c44b6e (t951's own fix)",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src/animations/",
+  "packages/runtime/src/layout/rendering.ts",
+  "packages/native-core/src/napi/style.rs",
+  "packages/native-core/src/stylo/",
+  "docs/design/stylo-servo-gaps.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview aea70db..1c44b6e (wip/perf-2-t951), the fix t951 wrote itself (about 80 lines, a new napi call, styloGoneCssAnimationRuns). Read results/t950-a1.json and t951-a1.json, including its known_gaps. Reproduce the cost it claims to fix (before and after), run /code-review on that diff, and look for new bugs against Chromium. If main has moved, rebase on it and say what the rebased head is. Each finding comes back in your result as a fix to make; say plainly whether any is must-fix. A fix you write beyond a small correction of a few lines, or any new mechanism or API, needs its own review before landing: say so. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main. With nothing must-fix, report `blocked` with the plan \"land <sha> on main\".",
+ "effort": "high",
+ "status": "blocked",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": "postponed until after v0.0.15 is released",
+ "archived": false,
+ "note": "r22 pass 81: queued; a pass sets todo once v0.0.15 is released"
+}

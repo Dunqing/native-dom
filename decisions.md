@@ -1363,3 +1363,9 @@ For whoever resumes it:
 - The must-fix: a host ending in a display:block or display:inline-table <table> with content after the host; Down from the last cell stays in the line, main and Chromium go to the host's end (4 steps).
 - Three rounds each found a new regression around tables ending the host. All come from the editable-only search skipping lines outside the host, where main finds one there and clamps to the scope edge.
 - Resume with a different rule, not another special case: when the search leaves the host, clamp to the host's end as main does.
+
+## 2026-12-22 ~13:22 UTC (r22 pass 81): reviewer-written fixes get their own review; t952 postponed
+
+Coordinator's instruction (not a user quote). A fix a reviewer writes gets its own review by another session before it lands, unless it is a small correction of a few lines; a new mechanism or API is never small. It applies to every landing task, including t943, t954 and t959.
+
+So: t952 (landing 1c44b6e, t951's own fix, about 80 lines with a new napi call) was stopped before any code and is postponed until after v0.0.15; t960 reviews aea70db..1c44b6e then, by another session. t937's own fixes (44ffb59, 091d3c8, not small) get review t961 before t943 lands.

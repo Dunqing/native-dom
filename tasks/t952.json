@@ -3,7 +3,8 @@
  "title": "Land t950 after its review",
  "depends_on": [
   "t951",
-  "t942"
+  "t942",
+  "t960"
  ],
  "files": [
   "packages/runtime/src/animations/",
@@ -12,15 +13,15 @@
   "packages/native-core/src/stylo/",
   "docs/design/stylo-servo-gaps.md"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t950-a*.json and t951-a*.json and land the head t951's plan names. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so. v0.0.15 does not wait for this, and nothing from t950 lands between the start of t944-t946 and the release, so the tested commit stays the released one: if any of tasks/t944.json, t945.json or t946.json on the board is running or has a result and the tag packages-v0.0.15 doesn't exist, don't land; write `blocked` with \"lands after v0.0.15\".",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t950-a*.json and t951-a*.json and land the head t951's plan names. A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate (full gate plus native-core commands and release:packages:pack), one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time: if another landing task is running, write `blocked` and say so. v0.0.15 does not wait for this, and nothing from t950 lands between the start of t944-t946 and the release, so the tested commit stays the released one: if any of tasks/t944.json, t945.json or t946.json on the board is running or has a result and the tag packages-v0.0.15 doesn't exist, don't land; write `blocked` with \"lands after v0.0.15\".\n\nr22 pass 81: lands only after v0.0.15 is released and after t960 has reviewed 1c44b6e; land the head t960's result names.",
  "effort": "medium",
- "status": "running",
+ "status": "blocked",
  "model": null,
  "session": "session_018ogyda5P6rnU4rGq74EvLq",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
- "blocked_by": null,
+ "blocked_by": "postponed until after v0.0.15; then needs t960 (review of 1c44b6e)",
  "archived": false,
- "note": "r22 pass 72: queued; if t944-t946 start first, hold until after v0.0.15; r22 pass 76: no landing between the start of t944-t946 and the v0.0.15 release; r22 pass 80: started on 1c44b6e"
+ "note": "r22 pass 72: queued; if t944-t946 start first, hold until after v0.0.15; r22 pass 76: no landing between the start of t944-t946 and the v0.0.15 release; r22 pass 80: started on 1c44b6e; r22 pass 81: stopped before any code, nothing pushed (results/t952-a1.json); postponed until after v0.0.15 (decisions.md)"
 }

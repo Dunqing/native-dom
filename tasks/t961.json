@@ -1,0 +1,23 @@
+{
+ "id": "t961",
+ "title": "Review of t937's own table fixes",
+ "depends_on": [
+  "t937"
+ ],
+ "files": [
+  "packages/native-core/src/layout/",
+  "packages/native-core/src/stylo/engine/animation.rs",
+  "docs/design/layout-precision.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview the fixes t937 wrote while reviewing t936, before they land: 44ffb59 and 091d3c8 on wip/perf-2-t937, plus any later commit of t937's own that its result (results/t937-a*.json) names. 091d3c8 adds about 180 lines of new mechanism. Reproduce each bug they claim to fix (before and after, against Chromium 159), run /code-review on that diff only, run the layout comparison under NATIVE_DOM_LAYOUT_VERIFY=1, and look for new bugs, including what pages without tables pay. One round. Each finding comes back in your result as a fix to make; say plainly whether any is must-fix (worse than main). A fix you write beyond a small correction of a few lines, or any new mechanism or API, needs its own review before landing: say so. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main. With nothing must-fix, report `blocked` with the plan \"land <sha> on main\".",
+ "effort": "high",
+ "status": "todo",
+ "model": null,
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and those their reviews require, then run the real-world suites once for v0.0.15",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 81: queued; t943 waits for it (review rule)"
+}
