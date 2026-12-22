@@ -1,0 +1,30 @@
+{
+  "task": "t861",
+  "attempt": 1,
+  "status": "blocked",
+  "plan": "land f2332c2 and 1e2c5c6 on main (wip/perf-2-t861, rebased on main 1e67b41; full gate green)",
+  "question": null,
+  "sha": {
+    "change": "f2332c2 (t860's e87340a, rebased on main 1e67b41)",
+    "fix": "1e2c5c6 refactor(native-core): take mimalloc's allow_thp option from its bindings",
+    "branch_head": "1e2c5c6"
+  },
+  "measured_at": "release bindings built in this container from 18b724b (base, md5 76f80394) and 18b724b + the change + the fix (head, md5 e8bb7359), swapped under one runtime build; Node 22.24.0; 4 vCPU cloud container, THP madvise",
+  "gate": "full gate + native-core jobs + release:packages:pack pass on 2b2e7c9 (on 18b724b) and again on 1e2c5c6 after rebasing onto 1e67b41, which touched packages/native-core. /code-review medium on origin/main...HEAD (change + fix): no important findings.",
+  "summary": [
+    "Gain reproduced with t860's thp-probe (3 interleaved runs each, identical within 0.2 MB): PSS 61.0 -> 57.2 MB with an empty window and 70.9 -> 64.0 MB with ~30,000 nodes; RSS in MADV_HUGEPAGE mappings 4.0 -> 0 and 14 -> 0 MB; process THP stays enabled. MIMALLOC_ALLOW_THP=1 restores base (70.8 MB, huge pages back); =0 gives the same PSS with process THP off.",
+    "Large-tree timing (60,000 elements: build, 20 querySelectorAll, getComputedStyle, teardown; 6 interleaved rounds): base ~490 ms, head ~492 ms, head A/A ~487 ms, a tie, so no TLB cost visible. The screen counts allocations, which the change doesn't touch, so it wasn't rerun; t860's screen showed no CHANGED counter.",
+    "Fix: the constructor passed option 37 to a hand-declared mi_option_set. In mimalloc 3, 37 is page_max_candidates, so turning on mimalloc-safe's v3 feature (t577 compared it) would have set that to 0 silently. It now uses mimalloc_safe::ffi::{mi_option_allow_thp, mi_option_set, mi_process_init} through the `extended` feature (adds the tiny `cty` crate to Cargo.lock). The comment also wrongly said the `cc` build uses GCC: mimalloc builds through CMake, and under Clang its constructor is also at priority 101. Checked in mimalloc's source that either order works: neither constructor maps a segment, and allow_thp is read for the prctl during mi_process_init before the option is cleared.",
+    "Checked mimalloc-safe's `no_thp` feature as an alternative: it sets MI_DEFAULT_ALLOW_THP=0, which runs the process-wide prctl, so it isn't a replacement. Verdict: worth landing. The gain outside noise is 4-7 MB PSS per process plus the huge pages at peak, it costs no time, and the code is about 40 lines with a reason comment and an env override. The suite PSS changes stay within A/A noise, as t860 reported."
+  ],
+  "finding": "positive",
+  "gotchas": [
+    "mimalloc-safe 0.2.1's `no_thp` feature disables THP process-wide (MI_DEFAULT_ALLOW_THP=0 makes mi_process_init call prctl), unlike t860's constructor.",
+    "mimalloc option numbers differ between mimalloc 2 and 3 (allow_thp is 37 vs 43); take them from libmimalloc-sys2's `extended` constants."
+  ],
+  "follow_ups": [
+    "t860's follow-ups on packages/vitest/README.md and docs/diagnostics.md (MIMALLOC_ALLOW_THP advice) still stand."
+  ],
+  "upstream": "none",
+  "wip_branch": "wip/perf-2-t861"
+}
