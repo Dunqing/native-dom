@@ -1415,3 +1415,7 @@ Closes the question from pass 99 (t968). The coordinator asked "Should the table
 Coordinator's reading (not a user quote): one last fix round, and if the review after it finds another must-fix, the table task moves to v0.0.16 without asking again.
 
 Coordinator's instruction (not a user quote): t971 fixes M1, M2 and the no-table cost (0.3% or less) on 0b0b4b8; a fix that needs a new mechanism comes back to the coordinator. t972, one independent review by a session that wrote none of the table code, finishes its whole list; then t943 lands, one at a time with t954. If t972 finds a must-fix: postpone the table task and t943 to v0.0.16 with its head and data recorded, let t944-t946 go ahead without it (remove t943 from their depends_on), and tell the coordinator.
+
+## 2026-12-22 ~21:40 UTC (r22 pass 102): float fix limits stay known differences in v0.0.15
+
+Coordinator's instruction (not a user quote), following t970's recommendation (results/t970-a1.json): both remaining causes (Taffy's block max-content width with floats; an atomic inline that doesn't fit beside a float stays beside it) stay known differences in v0.0.15. The vendored Taffy max-content fix is a candidate for after v0.0.15, not queued.
