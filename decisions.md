@@ -1257,3 +1257,7 @@ The user said, quoted: "yes, add both trilium suites, start a session in monitor
 ## 2026-12-22 ~07:30 UTC (r22 pass 44): Measurement screen change at 24547c2 accepted
 
 Coordinator's decision (not the user's): the screen's change at 24547c2 (browser dist +5.5 to 5.7%, create-element bytes -3.3%) is accepted if t901 (session_018ogydZkjvMvqx6RspwduWt) confirms that nothing was bundled by accident. main counts as green for landings once t901 reports; then t916 (with t909) and t902 start.
+
+## 2026-12-22 ~07:41 UTC (r22 pass 46): order for the two finished Vitest changes
+
+The user, answering the coordinator's proposal on the two finished Vitest changes on the user's fork, said: "yes, that order is ok". Order: (a) leave vitest-dev/vitest#12322 as it is; (b) after it is merged or closed, open the CommonJS change as its own PR (Dunqing/vitest perf/vm-cjs-resolve-cache, b620d0dd and 17aa8333; draft text in pr-draft.md on wip/vm-cjs-resolve-bench; worker session_018ogydah1E6ktTLAKtRNguj); (c) after that, the shared resolution cache for isolated forks (wip/perf-2-t844-p3 836933b), prepared against current Vitest first. The order is approved, not any PR: each PR still needs the user's confirmation of its exact text, and no Vitest issue or PR is opened before that. The user's no-Vitest-PRs rule stays until then.
