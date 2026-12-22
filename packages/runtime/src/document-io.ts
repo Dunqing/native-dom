@@ -150,7 +150,12 @@ const parsedXml = new WeakMap<Window, Map<string, Document | false | null>>();
 const PARSED_XML_LIMIT = 128;
 const PARSED_XML_MAX_LENGTH = 1 << 16;
 
-/** null the first time, then the parsed copy, or null for good if it had an error. */
+/**
+ * null the first time, then the parsed copy, or null for good if it had an error. A one-off
+ * parse costs only the parse: keeping a copy on first sight (9b60e45) added a native import,
+ * 273 against 212 us (median) for a 21-element SVG, while markup parsed exactly twice cost
+ * 169 against 210 us a parse (t862, release binding, Node 22).
+ */
 function parsedXmlFor(window: Window, markup: string, contentType: string): Document | null {
   if (markup.length > PARSED_XML_MAX_LENGTH) {
     return null;
@@ -162,13 +167,16 @@ function parsedXmlFor(window: Window, markup: string, contentType: string): Docu
   }
   const key = contentType + "\n" + markup;
   const known = documents.get(key);
-  if (known !== undefined) {
+  if (known === undefined) {
+    if (documents.size >= PARSED_XML_LIMIT) {
+      documents.clear();
+    }
+    documents.set(key, null);
+    return null;
+  }
+  if (known !== null) {
     return known || null;
   }
-  if (documents.size >= PARSED_XML_LIMIT) {
-    documents.clear();
-  }
-  documents.set(key, null);
   const parsed = new Document(window, "", false, false);
   const kept = parsed._replaceWithXml(markup, contentType) ? parsed : false;
   documents.set(key, kept);
