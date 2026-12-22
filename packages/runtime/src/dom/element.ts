@@ -3226,7 +3226,13 @@ function seedCommonAttributeNames(): void {
     "popover",
     "open",
     "inert",
-    "lang"
+    "lang",
+    // Optimization: a button's click activation asks hasAttribute for these two on every
+    // click. A name without an entry here gets no Bloom bit, so the read went native even
+    // when the mirror shows the element lacks it. One napi call fewer per click on a button
+    // with a class and a type, 4.9% fewer instructions per click (t731 #3, t857).
+    "commandfor",
+    "popovertarget"
   ]) {
     lowercaseAttributeNames.add(common);
     validLowercaseAttributeNames.set(common, computeAttrNameMeta(common));
