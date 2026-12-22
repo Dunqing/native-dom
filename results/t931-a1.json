@@ -1,0 +1,18 @@
+{
+  "task": "t931",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "f5d9d867cf31df35ad48650c525c21020c7a008e (main; a5765d4 t902 details groups, 790f258 t903 nested-details fix, 46dc534 happy-dom width/height deliberate differences, f5d9d86 dialog-popover.md details note) on main 4472ab4",
+  "gate": "Rebase of wip/perf-2-t903 onto 4472ab4 had no conflicts. pnpm -w check, typecheck, fmt, docs:links pass; runtime tests 97 files / 1425 tests pass; vitest package 19 files (221 pass, 2 skipped) pass; pnpm -w compat:happy-dom:upstream exits 0 (its upstream-report.json rewrite was only generatedAt and an Event timeStamp value, discarded). No Rust, manifests or native-core changed, so no full gate.",
+  "runs": {
+    "CI": "51019530176 success",
+    "WPT": "51019529420 success",
+    "CodSpeed": "51019529486 success"
+  },
+  "summary": "Landed t902 and t903 as one push to main (f5d9d86). Added the sentence t903 named to the Details section of docs/design/dialog-popover.md: a details that is a disconnected tree's root isn't a member of its descendants' groups (they are of its), and an inserted details closes when an open member of its group is nested in the same inserted node, worded from details-groups.ts's comments. CI, WPT and CodSpeed on f5d9d86 all succeeded.",
+  "gotchas": [
+    "vp isn't on PATH in a fresh worker container; setup-repo /home/user/native-dom installs the dependencies.",
+    "pnpm -w compat:happy-dom:upstream rewrites upstream-report.json with a new generatedAt and timing-dependent messages; discard it unless the counts changed."
+  ],
+  "wip_branch": "wip/perf-2-t931 (same as main f5d9d86; can be deleted)"
+}
