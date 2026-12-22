@@ -1,0 +1,63 @@
+// Selector matching, class collections and tree relations.
+import { benchEach, benchShared, byId, closeWindow, consume, NativeWindow } from "./shared.js";
+
+let mixedRows = "";
+for (let index = 0; index < 250; index++) {
+  mixedRows += `<li class="item ${index % 2 === 0 ? "selected" : "other"}" data-index="${index}"><button type="button" id="m${index}">Row ${index}</button></li>`;
+}
+const mixedHtml = `<main id="app"><ul id="list">${mixedRows}</ul></main>`;
+const shared = { setup: () => ({ window: new NativeWindow(mixedHtml) }), teardown: closeWindow };
+
+export function queryBenchmarks(): void {
+  benchShared("querySelectorAll class, warm", shared, ({ window }) => {
+    for (let index = 0; index < 100; index++) {
+      consume(window.document.querySelectorAll(".item").length);
+    }
+  });
+
+  benchEach(
+    "querySelectorAll after class mutation",
+    {
+      setup: () => {
+        const window = new NativeWindow(mixedHtml);
+        const marker = window.document.createElement("div");
+        window.document.body.appendChild(marker);
+        return { window, marker };
+      },
+      teardown: closeWindow
+    },
+    ({ window, marker }) => {
+      for (let index = 0; index < 20; index++) {
+        marker.className = index % 2 === 0 ? "item" : "other";
+        consume(window.document.querySelectorAll(".item").length);
+      }
+    }
+  );
+
+  benchShared("querySelector first match", shared, ({ window }) => {
+    for (let index = 0; index < 1_000; index++) {
+      if (window.document.querySelector("button")) {
+        consume(1);
+      }
+    }
+  });
+
+  benchShared("getElementsByClassName mixed tokens", shared, ({ window }) => {
+    for (let index = 0; index < 200; index++) {
+      consume(
+        window.document.getElementsByClassName(index % 2 === 0 ? "item selected" : "item").length
+      );
+    }
+  });
+
+  benchShared("matches closest contains compareDocumentPosition", shared, ({ window }) => {
+    const button = byId(window, "m200");
+    const app = byId(window, "app");
+    for (let index = 0; index < 200; index++) {
+      consume(button.matches("main > ul li.item button") ? 1 : 0);
+      consume(button.closest("main") === app ? 1 : 0);
+      consume(app.contains(button) ? 1 : 0);
+      consume(button.compareDocumentPosition(app) & window.Node.DOCUMENT_POSITION_PRECEDING);
+    }
+  });
+}

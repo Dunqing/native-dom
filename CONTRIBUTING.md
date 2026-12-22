@@ -160,7 +160,7 @@ pnpm --filter @native-dom/bench screen -- --sides=base=/path/to/base,head=$PWD -
 
 A row is CHANGED when the sides' ranges don't overlap and the change exceeds twice the larger side's spread and 1%. With `--fail-on-changed`, the run fails on a counter row CHANGED by more than `--threshold` percent, 2 by default, at `--runs=3`. Time rows are printed and never block, because they vary 15-130% between processes. A counter that flakes on the runners goes in `--ignore`, rather than a higher threshold for every counter. A change that moves a counter on purpose says so in its commit message.
 
-CodSpeed (`codspeed.yml`) runs the microbenchmarks under simulation and compares instruction counts with the base itself.
+CodSpeed (`codspeed.yml`) runs the CodSpeed suite under simulation and compares instruction counts with the base itself. What the suite covers and what it measures are in the bench package's [README](packages/bench/README.md#codspeed).
 
 ### Tier 2: the setup budget
 

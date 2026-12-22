@@ -28,7 +28,22 @@ pnpm --filter @native-dom/bench bench:codspeed:release
 
 ## CodSpeed
 
-`src/native-dom.codspeed.bench.ts` holds native-dom-only Vitest benchmarks of DOM hot paths that are stable in CI, from parsing and selectors to `insertAdjacentHTML` and delegated events. Run it locally with `bench:codspeed`. The `codspeed.yml` workflow builds the native core and runs this suite through `CodSpeedHQ/action`.
+`src/native-dom.codspeed.bench.ts` is the CodSpeed suite: native-dom-only benchmarks of the runtime's hot paths, grouped by area in `src/codspeed/`. They cover window creation, parsing, serialization and tree building, selectors, attributes, inline and computed style, layout geometry, the CSSOM, event dispatch, listeners, typing into an input, a React mount and update, and a Testing Library role query. Run the suite locally with `bench:codspeed`. The `codspeed.yml` workflow builds the native core and runs it through `CodSpeedHQ/action` in simulation mode, which counts instructions under valgrind.
+
+In simulation, `@codspeed/vitest-plugin` calls a benchmark's function 7 times to warm it up, then counts the instructions of one more call. The `beforeEach`, `afterEach`, `beforeAll` and `afterAll` options of `bench()` run outside the count. So a benchmark builds its window and fixture there and measures only the path it names. `benchEach` rebuilds the state before every call, for benchmarks that change the document. `benchShared` builds it once, for benchmarks that leave the document as they found it. When the suite counted its setup, a Window took 60-67% of the instructions of the selector benchmarks, and a slowdown in `querySelectorAll` showed as +2.3% instead of +9.4% (t864).
+
+The suite is one file. Vitest runs bench files one at a time, and each file is a worker that imports the runtime again, about 30 s under valgrind. A new benchmark starts a new CodSpeed baseline, and so does a renamed one, whether the file, a `describe` or the name changed.
+
+To count instructions locally, run the suite under callgrind with the CodSpeed environment set:
+
+```sh
+cd packages/bench
+CODSPEED_ENV=1 CODSPEED_RUNNER_MODE=simulation valgrind --tool=callgrind --trace-children=yes \
+  --dump-before=instrument_hooks_start_benchmark --dump-before=instrument_hooks_stop_benchmark \
+  node node_modules/vitest/vitest.mjs bench --run --config vitest.codspeed.config.ts
+```
+
+Each dump taken before `instrument_hooks_stop_benchmark` holds one benchmark's count, and the next dump names it. Give valgrind the `node` binary itself: it doesn't follow a shell shim.
 
 ## Real-world suites and browser-mode projects
 
@@ -45,3 +60,8 @@ WPT and happy-dom upstream:
 - Edit `tests/compat/wpt/pass-counts.json` with Node, not Python: it holds lone surrogates, which Python's `json` breaks.
 - A killed or traced WPT run can leave a stopped `git sparse-checkout` holding `.cache/wpt/.git/index.lock`: kill the orphaned git process before removing the lock.
 - The happy-dom upstream comparison needs a real copy of its `.cache` in each worktree; a symlinked `.cache` breaks it.
+
+CodSpeed:
+
+- Outside CodSpeed, `bench:codspeed` runs the suite through Vitest's own benchmark provider, which keeps every sample for at least `time` (100 ms). A function that takes nanoseconds keeps millions of samples and runs out of memory.
+- Under a plain valgrind, the CodSpeed hooks don't switch counting on: with `--instr-atstart=no` or `--collect-atstart=no`, the dumps they write read 0. Use the `--dump-before` options above.
