@@ -39,5 +39,6 @@
   "Locally without CodSpeed, Vitest's tinybench provider keeps every sample for time=100 ms: a nanosecond-scale fn OOMs the container (16 GB).",
   "The plugin passes callgrindAddObjSkip(process.execPath) to CodSpeed's valgrind; local standard callgrind counts node-binary instructions too, so local totals are not CodSpeed's numbers, only comparable to each other.",
   "Runtime Window has layout off by default; getBoundingClientRect needs new Window({ html, layout: true })."
- ]
+ ],
+ "landing_note": "Landed 896d90e on main at ~03:58 UTC without the coordinator's scheduling: the coordinator's message replacing the landing rule (push to wip, write blocked, don't touch main) was queued 03:05 but reached this session only ~03:45 and was read after the push. Main's freeze had lifted at 03:51 per t877's brief. t877 pushed t857 on top (b02410a), which cancelled 896d90e's own runs; CI and CodSpeed on b02410a passed. Not reverted: say if it should be."
 }
