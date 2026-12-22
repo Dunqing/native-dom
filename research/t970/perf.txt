@@ -1,0 +1,22 @@
+release main fc34b60e
+release head 88e34a9e
+dist main 465516e2
+dist head 1bc6fe75
+node file native_dom_native_core.linux-x64-gnu.node
+release1 main plain 615,112,763 ==31260== I   refs:      1,177,314,511
+release1 head plain 616,737,203 ==31279== I   refs:      1,177,712,687
+release1 main floats 606,892,730 ==31296== I   refs:      1,170,612,308
+release1 head floats 608,990,206 ==31313== I   refs:      1,170,549,196
+release2 main plain 614,612,718 ==31328== I   refs:      1,183,205,716
+release2 head plain 616,724,424 ==31344== I   refs:      1,178,714,109
+release2 main floats 607,558,137 ==31360== I   refs:      1,171,763,667
+release2 head floats 609,024,243 ==31376== I   refs:      1,175,627,855
+dist1 main plain 603,786,679 ==31394== I   refs:      1,155,812,134
+dist1 head plain 606,460,184 ==31409== I   refs:      1,154,114,679
+dist1 main floats 596,531,618 ==31425== I   refs:      1,146,046,247
+dist1 head floats 599,792,226 ==31441== I   refs:      1,147,718,204
+dist2 main plain 603,807,790 ==31456== I   refs:      1,153,095,539
+dist2 head plain 606,468,952 ==31472== I   refs:      1,160,571,394
+dist2 main floats 596,521,211 ==31487== I   refs:      1,145,423,380
+dist2 head floats 599,791,734 ==31503== I   refs:      1,150,497,272
+done

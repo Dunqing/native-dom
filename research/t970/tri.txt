@@ -1,0 +1,3 @@
+main fc34b60e   [native-dom] run 1: exit=0 3300/3337 passed, 1 failed, 36 skipped wall=113.7s log=/home/user/monitor-native-dom/tmp/browser-mode/trilium-ckeditor5-native-dom-1.log
+head 88e34a9e   [native-dom] run 1: exit=0 3300/3337 passed, 1 failed, 36 skipped wall=105.0s log=/home/user/monitor-native-dom/tmp/browser-mode/trilium-ckeditor5-native-dom-1.log
+done
