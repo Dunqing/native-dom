@@ -1,0 +1,2 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } legend, fieldset { margin: 0; padding: 0 } fieldset { border: 2px solid } p { margin: 0 }
+<div style='width:80px'><div id=s style='float:left'><img id=m style='display:block;max-width:100%' width=170 height=10></div></div>

@@ -1,0 +1,13 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } legend, fieldset { margin: 0; padding: 0 } fieldset { border: 2px solid } p { margin: 0 }
+<div style='width:80px'><div id=s style='float:left'><img id=m style='display:block;max-width:100%' width=170 height=10></div></div>
+<div style='width:80px'><div id=s style='display:inline-block'><img id=m style='max-width:100%' width=170 height=10></div></div>
+<div style='width:80px'><table id=s><tr><td><img id=m style='max-width:100%' width=170 height=10></td></tr></table></div>
+<div style='width:80px'><div id=s style='display:flex'><div><img id=m style='display:block;max-width:100%' width=170 height=10></div></div></div>
+<div style='width:80px'><div id=s style='width:min-content'><img id=m style='display:block;max-width:100%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='width:min-content'><img id=m style='display:block;width:50%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><img id=m style='display:block;max-width:100%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='width:fit-content'><img id=m style='display:block;max-width:100%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='float:left'><canvas id=m style='display:block;max-width:100%' width=170 height=10></canvas></div></div>
+<div style='width:80px'><div id=s style='width:min-content'><input id=m style='display:block;max-width:100%;width:150px'><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><span><img id=m style='max-width:100%' width=170 height=10></span> <i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><div><img id=m style='max-width:100%' width=170 height=10></div><i></i></div></div>
