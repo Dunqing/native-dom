@@ -215,17 +215,34 @@ impl Column {
     }
 }
 
+/// What a cell's inline constraint ([`Cell::of`]) reads from its style, read before its
+/// content is measured, so that the table's layout needn't keep the style.
+pub(super) struct CellStyle {
+    sizes: InlineSizes,
+    content_box: bool,
+}
+
+impl CellStyle {
+    /// For a cell with `style` and border plus padding `border_padding`.
+    pub(super) fn of(style: &ComputedValues, border_padding: f32) -> Self {
+        CellStyle {
+            sizes: InlineSizes::of(style, border_padding),
+            content_box: style.get_position().box_sizing == BoxSizing::ContentBox,
+        }
+    }
+}
+
 impl Cell {
-    /// A cell with `style` and border plus padding `border_padding` (Chromium's
-    /// `CreateCellInlineConstraint`); `content` gives its min- and max-content widths and
-    /// runs only when needed.
+    /// A cell with style `style` ([`CellStyle::of`]) and border plus padding
+    /// `border_padding` (Chromium's `CreateCellInlineConstraint`); `content` gives its min-
+    /// and max-content widths and runs only when needed.
     pub(super) fn of(
-        style: &ComputedValues,
+        style: &CellStyle,
         border_padding: f32,
         fixed_table: bool,
         content: impl FnOnce() -> (f32, f32),
     ) -> Self {
-        let sizes = InlineSizes::of(style, border_padding);
+        let sizes = &style.sizes;
         let mut content = Some(content);
         let mut measured = None;
         let mut measure = || *measured.get_or_insert_with(|| (content.take().unwrap())());
@@ -239,9 +256,7 @@ impl Cell {
             content_max = content_max.min(max);
             min = min.min(max);
         }
-        let percent_border_padding = if fixed_table
-            && sizes.percent.is_some()
-            && style.get_position().box_sizing == BoxSizing::ContentBox
+        let percent_border_padding = if fixed_table && sizes.percent.is_some() && style.content_box
         {
             border_padding
         } else {
