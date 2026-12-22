@@ -1,0 +1,43 @@
+{
+ "task": "t864",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "896d90e",
+ "research_sha": "fead496",
+ "wip_branch": "wip/perf-2-t864",
+ "gate": "pnpm -w check, pnpm -w typecheck, pnpm -w fmt, pnpm -w docs:links, @native-dom/bench tests (88/88) pass, before and after rebasing on b90a068 (v0.0.14). /code-review medium: no important findings. Main after landing (b02410a, t857 landed on top and cancelled 896d90e's own runs): CI success (run 50967522366), CodSpeed success (run 50967522298), all 27 benchmarks measured.",
+ "summary": [
+  "Landed 896d90e on main after both v0.0.14 tags existed. The CodSpeed suite moves from 13 to 27 benchmarks, still in one bench file (packages/bench/src/native-dom.codspeed.bench.ts) with the benchmarks in src/codspeed/{tree,query,style,events,frameworks}.ts.",
+  "Verified in @codspeed/vitest-plugin 6.1.1 (dist/v5/provider.mjs) and by a callgrind count: in simulation it runs the fn 7 times (optimizeFunctionSync), then beforeEach, gc(), and measures exactly one call; bench() fnOpts beforeEach/afterEach/beforeAll/afterAll run outside the count; the bench .run() options are ignored. Probe: an empty fn after a 250-row Window built in beforeEach counted 684 instructions, the same Window built inside the fn 3.7M.",
+  "Setup is out of the measured call: benchEach (beforeEach/afterEach, fresh state per call, for benchmarks that change the document) and benchShared (beforeAll/afterAll). Window creation is its own benchmark (empty, and from the 250-row HTML).",
+  "Added, by evidence (performance.md hot paths and measured-and-not-done items, earlier results: restyle 6.9% of DOM CPU / Vuetify browser 14.3%, layoutBoxInto 16.3% Vuetify browser, insertRule for CSS-in-JS, getAttribute/setAttribute, listener add/remove t683, element.style Mantine): attributes, element.style, getComputedStyle after a class change, getBoundingClientRect after a width change (layout: true), CSSOM insertRule, cloneNode, MutationObserver records, listener add/remove, typing 22 chars into an input, React mount and update of a 250-row table, Testing Library getByRole by name. Not added: DOMParser XML, custom elements, popovertarget/commandfor click (a dispatched click already runs button activation, which t857's path is part of). t859 hasn't landed, so its profile wasn't used.",
+  "Merges: the two 250-node append benchmarks no longer overlap (fragment one measures only appending the built fragment; gives up a separate measure of building into a fragment rather than a detached ul). 'parse and serialize body' split into Window-from-HTML and innerHTML serialize. 'innerHTML set' (25 body replacements) became one replace of the list's 250 rows; 'querySelectorAll after class mutation' 100 -> 20 rounds, delegated click 500 -> 100 dispatches (same per-op path, cheaper).",
+  "Repeatability (3 full callgrind runs, Node 22.24.0, release binding 0fe7f0f8 on be9a13d): 26 of 27 within 0.24%, 'create a Window from 250-row HTML' 0.99%.",
+  "Sensitivity (temporary slowdowns, never committed; per-call cost calibrated): Element.setAttribute +3,367/call -> setAttribute bench +1.70M (expected 1.68M, +14.4%); Document.querySelectorAll +1,478/call -> 'querySelectorAll class, warm' +150k (expected 148k, +9.4%; the old benchmark showed the same cost as +2.3%); EventTarget.dispatchEvent +8,973/call -> delegated click +861k (expected 897k, +7.6%), typing +827k (expected 799k, +10.4%).",
+  "Cost: local estimate cold, Node 24.24.0: uninstrumented valgrind old 42 s -> new 73 s, full callgrind 132 -> 169 s; against CI's ~90 s that gave ~2-2.6 min. Measured on CI (run 50967522298): Run benchmarks step 118 s (previous main runs 63 s and 88 s)."
+ ],
+ "names_removed": [
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::parse and serialize body::parse and serialize body",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::querySelectorAll warm::querySelectorAll warm",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::querySelectorAll after class mutation::querySelectorAll after class mutation",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::querySelector button first match::querySelector button first match",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::getElementsByClassName mixed tokens::getElementsByClassName mixed tokens",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::matches closest contains relations::matches closest contains relations",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::append 250 li nodes::append 250 li nodes",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::append fragment with 250 li nodes::append fragment with 250 li nodes",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::insertAdjacentHTML beforeend 250 rows::insertAdjacentHTML beforeend 250 rows",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::outerHTML replace 100 times::outerHTML replace 100 times",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::innerHTML set::innerHTML set",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::textContent read after text mutation::textContent read after text mutation",
+  "packages/bench/src/native-dom.codspeed.bench.ts::native-dom core paths::delegated click dispatch::delegated click dispatch"
+ ],
+ "names_note": "All 13 old benchmarks disappear (archive them in the CodSpeed dashboard); the 27 new ones are under packages/bench/src/native-dom.codspeed.bench.ts::<tree|query|style|events|frameworks>::<name>::<name>.",
+ "gotchas": [
+  "Vitest runs bench files one at a time and each file is a worker that re-imports the runtime: 5 files took 6 min under callgrind vs ~2.2 min for one file. Keep one bench file (recorded in packages/bench/README.md).",
+  "Plain valgrind: the CodSpeed hooks don't switch counting on (--instr-atstart=no or --collect-atstart=no give 0 in their dumps). Use --dump-before=instrument_hooks_start_benchmark --dump-before=instrument_hooks_stop_benchmark (README has the command; scripts in research/t864 on the wip branch).",
+  "Vitest 5 keeps a persistent module cache in node_modules/.vitest-cache; delete it to time a cold run as CI does (cold vs warm differed by ~50 s under callgrind).",
+  "Locally without CodSpeed, Vitest's tinybench provider keeps every sample for time=100 ms: a nanosecond-scale fn OOMs the container (16 GB).",
+  "The plugin passes callgrindAddObjSkip(process.execPath) to CodSpeed's valgrind; local standard callgrind counts node-binary instructions too, so local totals are not CodSpeed's numbers, only comparable to each other.",
+  "Runtime Window has layout off by default; getBoundingClientRect needs new Window({ html, layout: true })."
+ ]
+}
