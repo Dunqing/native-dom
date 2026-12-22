@@ -9,11 +9,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main f2332c2 and 1e2c5c6 (wip/perf-2-t861: t860's change and the review's fix, on 1e67b41; results/t861-a1.json). If the review has a must-fix finding that isn't fixed there, or advises against landing, don't land: report `blocked`. With it, update the two docs t860 lists as stale (packages/vitest/README.md 'Checking Linux transparent huge pages', and the MIMALLOC_ALLOW_THP=0 note in docs/diagnostics.md), deslopped. Rebase on the latest main, run the full gate and the native-core commands, push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.",
  "model": null,
  "effort": "medium",
- "status": "todo",
+ "status": "cancel",
  "session": null,
  "attempts": 0,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
- "archived": false
+ "archived": true,
+ "note": "folded into t897 (one landing for t882, t869, t860), r22 pass 36."
 }
