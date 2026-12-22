@@ -1,0 +1,24 @@
+{
+ "task": "t884",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "18b724b",
+ "wip_branch": "wip/perf-2-t884",
+ "commits": {
+  "t873 rebased onto main f1567aa (clean)": "8c25a3b, f6c91c1, 6f2c277, d8aba9d, 6c4fb25",
+  "fix: Node 24/26 test": "02fbbeb test(runtime): remove WebAssembly without --no-expose-wasm",
+  "fix: CodSpeed teardown": "18b724b test(bench): flush React's passive work before the framework benchmarks unregister"
+ },
+ "gate": "On 6c4fb25: pnpm -w check, typecheck, docs:links, runtime build + test (1400) passed. On 02fbbeb: check, typecheck, runtime test (1400) passed, plus runtime-compile-cache.test.ts on Node 22/24/26. On 18b724b: check, typecheck, bench test (88), local CodSpeed bench run. CI, WPT and CodSpeed are all green on main 18b724b (runs 50980481382, 50980481298, 50980481243).",
+ "summary": [
+  "6c4fb25 turned main red: (1) Node 24 and 26 reject --no-expose-wasm as a bad option, which 4e58821's new test used. Fixed in 02fbbeb: a preloaded --import data: module deletes globalThis.WebAssembly (Node 22 prints a warning on stderr under --jitless). Verified on Node 22/24/26 and reproduced the failure on 24 without the fix.",
+  "(2) Screen: dist runtime:index-closure went from 15.3k to 16.4k, +7.1%. That move is intended and stated in f6c91c1's message. Also import-runtime retainedBytes -1.6%, externalBytes -1.5%. The screen is green on 02fbbeb and 18b724b because the base moved past it.",
+  "(3) CodSpeed: 'window is not defined' comes from React's passive-effects flush, which the scheduler queues on setImmediate after the last unmount, after afterAll has already unregistered. This is a benchmark race, not the runtime commits. It didn't reproduce in 3 local runs, and CodSpeed passed on 02fbbeb without the fix: 1 failure in the last 13 main runs (f1567aa and the earlier ones passed). Fixed in 18b724b: afterAll awaits one setImmediate before unregister(). t885 told.",
+  "WPT green on 6c4fb25, 02fbbeb and 18b724b."
+ ],
+ "gotchas": [
+  "Node 24+ dropped the V8 flag --no-expose-wasm, and Node 22 warns on stderr under --jitless; delete the global through --import instead.",
+  "vp isn't on PATH in a fresh container until setup-repo runs; run setup-repo <checkout> before vp install.",
+  "The bench package's WPT worker tests need the built Vitest package (pnpm --filter @native-dom/vitest build) when run on their own."
+ ]
+}
