@@ -33,6 +33,54 @@ pub(crate) fn release_freed_memory() {
     }
 }
 
+#[cfg(all(
+    not(any(test, feature = "alloc-counter")),
+    target_os = "linux",
+    not(target_arch = "arm")
+))]
+mod mimalloc_options {
+    /// Stops mimalloc from asking for transparent huge pages. By default it `madvise`s its
+    /// segments with `MADV_HUGEPAGE`, so under the common `madvise` THP policy the first
+    /// write to a segment commits a whole 2 MiB page: an idle process kept about 6 MB
+    /// resident for 0.4 MB live (t859's profile of `be9a13d`). `MIMALLOC_ALLOW_THP=0` also
+    /// runs `prctl(PR_SET_THP_DISABLE)` when mimalloc starts, which turns THP off for the
+    /// whole process: V8's heap, and Rolldown's own mimalloc in Vitest's main process when
+    /// the pool uses threads. Starting mimalloc first and setting the option after keeps
+    /// that `prctl` from running, so only native-dom's allocator changes. An explicit
+    /// `MIMALLOC_ALLOW_THP` wins.
+    ///
+    /// It must run before native-dom's first allocation: the segment mimalloc maps then is
+    /// 32 MiB and served everything a small test process allocates, so setting the option
+    /// later (from a `#[napi_derive::module_init]` constructor, which runs in link order
+    /// after napi's registration constructors have allocated) changed nothing. Priority 101
+    /// runs it before every constructor without a priority, mimalloc's own included (the
+    /// `cc` build uses GCC, which gives mimalloc's constructor none), and after Rust's
+    /// argument setup at 99.
+    #[used]
+    #[link_section = ".init_array.00101"]
+    static DISABLE_HUGE_PAGES: extern "C" fn() = disable_huge_pages;
+
+    extern "C" fn disable_huge_pages() {
+        if std::env::var_os("MIMALLOC_ALLOW_THP").is_some() {
+            return;
+        }
+        unsafe extern "C" {
+            fn mi_process_init();
+            fn mi_option_set(option: std::ffi::c_int, value: std::ffi::c_long);
+        }
+        // `mi_option_allow_thp` in mimalloc 2.x's `mi_option_t` (libmimalloc-sys2's
+        // `extended.rs`). mimalloc 3 numbers it differently.
+        const MI_OPTION_ALLOW_THP: std::ffi::c_int = 37;
+        // SAFETY: both take no pointers. `mi_process_init` is idempotent, and it is what
+        // mimalloc runs itself when a constructor allocates before its own: it reads the
+        // option for the `prctl` while it is still on.
+        unsafe {
+            mi_process_init();
+            mi_option_set(MI_OPTION_ALLOW_THP, 0);
+        }
+    }
+}
+
 #[cfg(all(feature = "alloc-counter", not(test)))]
 mod alloc_counter;
 mod document;
