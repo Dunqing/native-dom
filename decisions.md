@@ -1305,3 +1305,9 @@ The ownHappyDom version mismatch (suites run happy-dom 20.9 but report 21.0.4): 
 trilium-ckeditor5 waits for t890 on native-dom main; the coordinator then messages that session.
 
 Candidates from t921, unverified, not queued: (1) style.height "0.000123456789px" reads back 0.000123457px (Chromium 0.0001234px); (2) DOMParser's parsererror document for image/svg+xml lacks the xhtml xmlns on <html>.
+
+## 2026-12-22 ~08:58 UTC (r22 pass 56): caret line move queued, two candidates
+
+Coordinator's decision, under the user's "start the ckeditor follow-ups now that v0.0.14 is out": queue the caret line move fix from t890's question (t932, review t933), after t890 is on main.
+
+Candidates from t902/t903, recorded and not queued: (1) reflected booleans such as details.open are true after setAttributeNS('urn:x','open',''), Chromium false; (2) WPT html/semantics/interactive-elements isn't in the manifest, so wpt.yml can't run it.

@@ -3,7 +3,8 @@
  "title": "Land t890 after its review",
  "depends_on": [
   "t929",
-  "t927"
+  "t927",
+  "t931"
  ],
  "files": [
   "packages/native-core/",
@@ -18,5 +19,6 @@
  "wip_branch": null,
  "blocked_by": null,
  "archived": false,
- "status": "todo"
+ "status": "todo",
+ "note": "r22 pass 56: after t931. Landings go one at a time: don't start t928 and t930 together."
 }

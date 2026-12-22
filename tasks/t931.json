@@ -1,15 +1,16 @@
 {
  "id": "t931",
- "title": "Land t902 after its review t903",
+ "title": "Land t902 and t903",
  "depends_on": [
-  "t903",
   "t927"
  ],
  "files": [
   "packages/runtime/",
-  "docs/"
+  "docs/",
+  "packages/vitest/src/browser/input/pointer.ts",
+  "tests/compat/happy-dom/"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t902-a1.json and t903-a1.json; take 9275a37 and t903's commits (wip/perf-2-t903). A must-fix finding left unfixed: write `blocked`, don't land. Rebase on latest main, run the AGENTS.md gate for the combined diff, one push, then watch CI, WPT and CodSpeed to the end. Landings go one at a time.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand reviewed work on main. Read results/t902-a1.json and t903-a1.json. Take 9275a37, c668850 and a9c83f6 (wip/perf-2-t903). Add the one sentence t903 names to the Details section of docs/design/dialog-popover.md: a details that is a disconnected tree's root is not in its descendants' groups, and an inserted node's nested open members close the outer one (check the wording against details-groups.ts's comments). t903 has no unfixed must-fix finding. Rebase on the latest main, run the AGENTS.md gate for the combined diff and pnpm -w compat:happy-dom:upstream, one push, then watch CI, WPT and CodSpeed on the pushed SHA to the end. Landings go one at a time. No separate review task.",
  "effort": "medium",
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "model": null,
@@ -18,5 +19,6 @@
  "wip_branch": null,
  "blocked_by": null,
  "archived": false,
- "status": "todo"
+ "status": "todo",
+ "note": "r22 pass 56: first in the landing order; start only once t927 is finished and main is green. On landing, set t902 and t903 landed."
 }

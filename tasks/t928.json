@@ -3,13 +3,14 @@
  "title": "Land t913 (edge-child restyle) after its review",
  "depends_on": [
   "t914",
-  "t927"
+  "t927",
+  "t931"
  ],
  "files": [
   "packages/native-core/src/stylo/",
   "docs/design/incremental-restyle.md"
  ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand t913 on main. Read results/t913-a1.json and results/t914-a*.json. Take af68db9 (wip/perf-2-t913; not the research commit 4e757f2) plus the fix commits t914 names (wip/perf-2-t914). If t914 reports an unfixed must-fix finding, write status `blocked` with it and don't land. Rebase on the latest main, run the AGENTS.md gate and native-core commands for the diff, push to main, then check CI, WPT and CodSpeed on the pushed SHA. You are the one landing at this time; t927 has landed before you. No separate review task.",
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand t913 on main. Read results/t913-a1.json and results/t914-a*.json. Take af68db9 (wip/perf-2-t913; not the research commit 4e757f2) plus the fix commits t914 names (wip/perf-2-t914). If t914 reports an unfixed must-fix finding, write status `blocked` with it and don't land. Rebase on the latest main, run the AGENTS.md gate and native-core commands for the diff, push to main, then check CI, WPT and CodSpeed on the pushed SHA. You are the one landing at this time; t927 and t931 have landed before you. No separate review task.",
  "model": null,
  "effort": "medium",
  "status": "todo",
@@ -18,5 +19,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "note": "r22 pass 56: after t931. Landings go one at a time: don't start t928 and t930 together."
 }

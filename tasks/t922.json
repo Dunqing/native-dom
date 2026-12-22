@@ -14,6 +14,6 @@
  "wip_branch": "wip/perf-2-t922",
  "approval": "User (2026-12-22, r22): \"yes, start those two drafts\" (drafts only; nothing posted without approval of the exact text)",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 50: drafts on wip/perf-2-t922 (5573e5a). @testing-library/dom bug already filed by the user as vitest-dev/vitest#12182, open; proposal draft waits for the user's reading; nothing posted."
 }
