@@ -1,0 +1,35 @@
+{
+ "task": "t895",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Plan: land d78a3be on main (wip/perf-2-t895, six commits rebased on main 1e67b41: t894's three, now 550003c, d418dde, 51fbf8d, then this review's fixes 3a6f894, 1515c4b, d78a3be). Per the LANDING RULE this worker didn't push to main. Before the rebase the fixes sat on 287588c as 9463666, 62f6371, 872c294.",
+ "sha": {
+  "reviewed": "287588c (wip/perf-2-t894: 312262d, 2960cc6, 287588c on 18b724b)",
+  "fixes": [
+   "3a6f894 fix(vitest): keep a drag selection in a shadow tree's editor",
+   "1515c4b fix(vitest): end a drag into an editor at its near edge",
+   "d78a3be fix(vitest): clamp a drag past a shadow editor's host to its end"
+  ],
+  "wip": "d78a3be (wip/perf-2-t895, rebased on main 1e67b41)"
+ },
+ "gate": "Code in two packages, no Rust. After rebasing on 1e67b41 (touches native-core) with a fresh release binding: pnpm -w check, pnpm -w typecheck pass; runtime 1402 passed, vitest 221 passed / 2 skipped (browser-fixture files run in process, including the new drag-select cases). /code-review medium on 18b724b..9463666: 3 findings (2 fixed in 1515c4b, 1 a known gap); review of the fix diff 287588c..62f6371: 2 findings (1 fixed in d78a3be, 1 a known gap). No WPT: the fixes are in the browser-mode shim only (t894's WPT dom/nodes run covers 312262d). Screen not rerun: the fixes add about 50 lines to pointer.ts, so browser dist byte counters grow a little more than t894's +3.8%, which its commit messages already state.",
+ "summary": [
+  "Reproduced against Chromium 159.0.8154.112 (Playwright): before 312262d (main 18b724b element.ts) setAttributeNS(null,'OPEN') opens a details (attrs open,OPEN, toggle closed>open), removeAttributeNS(null,'OPEN') closes an open one, setAttributeNode(createAttributeNS(null,'OPEN')) opens, TYPE gives checkbox and POPOVER 'auto'. After 312262d all match Chromium (open false, attr OPEN only, no toggle; type text; popover null). t896 findings 1 and 2 (null-namespace parts) are fixed, with a regression test in attributes.test.ts (OPEN set/remove, TYPE, POPOVER, DISABLED, HIDDEN, toggle count).",
+  "Still open from t896 finding 1, pre-existing (needs a fix task): a non-null namespace attribute with local name open/type/popover drives the state: setAttributeNS('urn:x','open','') makes details.open true, setAttributeNS('urn:x','type','checkbox') gives type checkbox, setAttributeNS('urn:x','popover','') gives popover 'auto'; Chromium: false, text, null. The IDL getters read by qualified name, not the null-namespace attribute.",
+  "Finding A (regression from 2960cc6, fixed in 3a6f894): a held left-button drag in a contenteditable inside a shadow root collapsed the selection to (body, 0), before the shadow host, out of the editor (before 2960cc6 the caret stayed in the editor). caretPositionFromPoint() retargets shadow positions unless given the roots; the press and moves now pass the press's shadow roots. Chromium: a#text 0 to b#text 16, also when dragging out to text after the host; test added.",
+  "Finding B (2960cc6, fixed in 1515c4b): a drag from non-editable text into a contenteditable ended at the mouse inside the editor; Chromium 159 ends at the editor's near edge, (ed, 0) forward and (ed, childNodes.length) backward. Test added with Chromium's values. Same commit: a press position directly in a ShadowRoot anchored the drag at offset 0 (the offset clamp read Text.length, NaN on a ShadowRoot).",
+  "Finding C (fix diff, fixed in d78a3be): from a shadow-tree editor, a point right after the shadow host compared equal to the host and selected back to the editor's start; it now counts as after.",
+  "vi.mock commit 287588c: no bug found. callFunctionMock calls the instance's resolveFunctionMock, so the wrapper applies; a successful mock is cached in node.exports and not re-read."
+ ],
+ "known_gaps": [
+  "Shift with a left press then a drag starts from the press point; Chromium extends from the existing selection's anchor. The press itself doesn't extend with Shift either (pre-existing).",
+  "A press on shadow content of a host that slots an editor, dragged into the slotted editor, always clamps to the editor's start: compareToContents() compares the shadow host, not the slot's place in composed order.",
+  "The press-time caret is still at the end of the pressed text (Chromium: the press point), as t894 listed; the shadow-tree test only checks the selection after the drag.",
+  "From t894's review: the factory is called again on the import after a getter throws (Chromium's module map keeps the failed module and doesn't rerun it)."
+ ],
+ "gotchas": [
+  "The global playwright package isn't resolvable from an ESM import in a scratch dir; use createRequire(import.meta.url)('playwright').",
+  "To probe a browser-mode case in native-dom, drop a temporary file in packages/vitest/test/browser-fixture and run `vp test run src/browser/index.test.ts -t \"runs browser-mode tests in process\"` (runtime and vitest dist built first); throw an Error with the values to see them, since the test only lists failure messages."
+ ],
+ "wip_branch": "wip/perf-2-t895 (d78a3be)"
+}
