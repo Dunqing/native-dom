@@ -1,0 +1,191 @@
+{
+  "task": "t859",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "research": "3d00f76 (wip/perf-2-t859: research/t859/FINDINGS.md, data/, scripts/, patches/live-bytes.diff)"
+  },
+  "measured_at_main": "be9a13d; release binding md5 0fe7f0f8 (19.3 MB), live-bytes measurement binding md5 2f9e86ba, native-profiler binding md5 c2f0efcd; monitor-native-dom 4544c97; Node 22.24.0; 4 vCPU / 15 GiB cloud container, THP madvise",
+  "summary": [
+    "Memory: native-core's own heap is small at peak (0.2-0.7 MB per tanstack/tldraw process) except Mantine's largest Jest workers (54-68 MB) and antd's heavy file (45-49 MB). The allocator is the main native overhead: mimalloc keeps ~6 MB resident for 0.4 MB live, and turning THP off cut tree peak PSS by 37 MB (tanstack) and 56 MB (tldraw) with wall time inside noise.",
+    "realmPool's gap is V8 heap of realms (86% of worker PSS). Windows after teardown keep ~40 B (one WeakRef); an env setup/teardown cycle keeps ~6.6 KB (JIT code); an idle window costs 28 KB JS + 12.5 KB Rust.",
+    "CPU: antd's new top frame is styloComputedStyleFor (3.0 s self, 17.7% of test own cost); Path2D loading skia at import costs 0.63 s per antd run; code-cache CRC costs 1.08 s per Chatwoot run. Chatwoot shows no new frame above 2%.",
+    "Known leads: span/empty boxes ~600 B Rust beyond style but suites' Rust live is small; listener flags ~24 B negligible; animation tick 0.22 s and sheet-owner walk small on antd/Chatwoot."
+  ],
+  "finding": "positive",
+  "ranked": [
+    {
+      "rank": 1,
+      "cost": "mimalloc transparent huge pages and fixed slack (6 MB resident for 0.4 MB live in an idle process)",
+      "size": "-37 MB tree peak PSS tanstack-react-query forks, -56 MB tldraw-editor threads (5 interleaved pairs, MIMALLOC_ALLOW_THP=0, A/A within +13/+3 MB); about -10 MB per process",
+      "side": "native",
+      "costs_time": "unclear: wall +3.0% and -3.4% in 5 pairs, inside noise (ranges \u00b19%); diagnostics.md's earlier single pair +6% -> needs a proper timed A/B",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 sections 1 and 5; data/thp/",
+      "files": [
+        "packages/native-core/src/lib.rs",
+        "docs/design/memory.md"
+      ],
+      "risk": "env var also turns THP off for Rolldown's mimalloc in Vitest's main process; an in-binding mi_option measures native-dom alone"
+    },
+    {
+      "rank": 2,
+      "cost": "Rust of finished files' documents kept until V8 collects their wrappers",
+      "size": "Mantine largest Jest worker 54-68 MB Rust with 13-42 contexts alive (median worker 2.8 MB); antd 45-49 MB at its peak, 5-9 MB after",
+      "side": "native + JS",
+      "costs_time": "no, if freed at teardown",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 1; data/mem/",
+      "files": [
+        "packages/vitest (t855's area)",
+        "packages/jest-environment",
+        "packages/native-core/src"
+      ],
+      "risk": "freeing native state while wrappers stay reachable needs every entry point to handle a dead document"
+    },
+    {
+      "rank": 3,
+      "cost": "getComputedStyle reads on antd (styloComputedStyleFor)",
+      "size": "3.0 s self / 3.8 s inclusive per antd run, 17.7% of test-time own cost (earlier profiles <=5.6%); callers getScrollBarSize 1.18 s, rc-trigger collectScroller 1.09 s, toHaveStyle 0.54 s, cssinjs prepare 0.46 s",
+      "side": "JS + native",
+      "costs_time": "saves time",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 4; data/prof/agg.txt, data/nprof/",
+      "files": [
+        "packages/runtime/src/layout/rendering.ts",
+        "packages/native-core/src/stylo/"
+      ],
+      "risk": "per-property fast path or a cache valid until the next mutation must not return stale values; native profile: traversal 57%, stylist rebuild 16%"
+    },
+    {
+      "rank": 4,
+      "cost": "Stylo mirror per styled element (Entry + boxed StyNode duplicating children and attribute strings)",
+      "size": "322 B Rust per styled element; about 100-150 B removable",
+      "side": "native",
+      "costs_time": "neutral or faster",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2; data/objmem*.jsonl",
+      "files": [
+        "packages/native-core/src/stylo/dom.rs"
+      ],
+      "risk": "PSS gain mostly on antd and Mantine; Rust live <1 MB on most suites"
+    },
+    {
+      "rank": 5,
+      "cost": "CSSStyleDeclaration on first el.style read",
+      "size": "346 B JS per element; after one write +539 B JS +530 B Rust",
+      "side": "JS + native",
+      "costs_time": "neutral",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2",
+      "files": [
+        "packages/runtime/src (style declaration, outside dom/)"
+      ],
+      "risk": "low"
+    },
+    {
+      "rank": 6,
+      "cost": "classList per element",
+      "size": "298 B JS empty, 483 B with 2 tokens (DOMTokenList + Proxy + WeakMap entry + 7 private fields)",
+      "side": "JS",
+      "costs_time": "neutral",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2",
+      "files": [
+        "packages/runtime/src/attributes.ts"
+      ],
+      "risk": "t443 reported 148 B; recheck its method before sizing"
+    },
+    {
+      "rank": 7,
+      "cost": "new Path2D() loads skia (rc-component/qrcode feature check at import)",
+      "size": "0.63 s per antd run plus skia pages (5.1 MB in a threads process)",
+      "side": "JS",
+      "costs_time": "saves time",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 4",
+      "files": [
+        "packages/runtime/src/html/canvas.ts:90",
+        "packages/runtime/src/html/canvas-backend.ts"
+      ],
+      "risk": "keep the path lazy until drawn or hit-tested"
+    },
+    {
+      "rank": 8,
+      "cost": "harness installs a release binding (19.3 MB) instead of the published dist build (9.8 MB)",
+      "size": "binding/code pages 7.1 MB PSS per fork worker, 42.5 MB in tldraw's threads process; dist should roughly halve the binding share",
+      "side": "native, harness",
+      "costs_time": "no",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 1",
+      "files": [
+        "monitor-native-dom scripts/build-native-dom.sh (not product code)"
+      ],
+      "risk": "monitor comparisons across the switch need a note"
+    },
+    {
+      "rank": 9,
+      "cost": "code-cache CRC-32 computed in JS for every file",
+      "size": "~1.5 ms per file: 1.08 s per Chatwoot run, 0.25 s per antd run",
+      "side": "JS",
+      "costs_time": "saves time",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 4",
+      "files": [
+        "packages/runtime/build/code-cache-loader.js"
+      ],
+      "risk": "zlib.crc32 0.29 ms but zlib load 1.8 ms; a cheaper check must still reject stale caches"
+    },
+    {
+      "rank": 10,
+      "cost": "external memory reported to V8 ~2.5x Rust live (469 B vs 126-190 B per node)",
+      "size": "moves GC timing, not memory; unmeasured time effect",
+      "side": "JS + native",
+      "costs_time": "may save GC time",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2",
+      "files": [
+        "packages/native-core/src",
+        "docs/design/memory.md"
+      ],
+      "risk": "lower estimate delays GC; screen and time it"
+    },
+    {
+      "rank": 11,
+      "cost": "window named-property accessor per connected id",
+      "size": "316 B JS per unique id",
+      "side": "JS",
+      "costs_time": "neutral",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2",
+      "files": [
+        "packages/runtime/src/dom/document.ts:3824 (t857's area)"
+      ],
+      "risk": "spec behavior; would need a lazy lookup"
+    },
+    {
+      "rank": 12,
+      "cost": "a34424f text value cache and efe6156 name code",
+      "size": "+32 B per read short text (+224 B for a 200-char text, value held twice); +4 B per node",
+      "side": "JS, native",
+      "costs_time": "no",
+      "evidence": "research/t859/FINDINGS.md on wip/perf-2-t859 section 2",
+      "files": [
+        "packages/runtime/src/dom/ (t857's area)"
+      ],
+      "risk": "small"
+    }
+  ],
+  "known_leads": {
+    "span_boxes_t445_M3": "empty span 921 B Rust, div 879 B (~560-600 B layout beyond 322 B style); small PSS effect outside antd/Mantine",
+    "inline_content_empty_elements_M5": "part of the same box cost; Rust live <1 MB on tanstack/tldraw",
+    "listener_flags_t443": "~24 B per listener; first listener 192 B JS; negligible",
+    "sheet_owner_walk_and_animation_tick_t664": "runAnimationTick 0.22 s per antd run; stylo_sheet_owner_changes 6 native samples; small"
+  },
+  "not_native_dom": [
+    "realmPool V8 heap of retained realms (realm-gc work)",
+    "Jest keeping 13-42 contexts per worker (Mantine)",
+    "Rolldown's mimalloc and Vite transform memory in Vitest's main process (22-46 MB mimalloc-shaped mappings)",
+    "Vitest module loading in environment load",
+    "apps' own getComputedStyle call counts"
+  ],
+  "gotchas": [
+    "Measuring native live bytes needs the measurement-only live-bytes patch (research/t859/patches/live-bytes.diff): a counting GlobalAlloc over mimalloc; reverted after use, not for main.",
+    "monitor-native-dom builds the binding with --release (19.3 MB), not the published dist profile (9.8 MB), so code/binding pages in harness PSS are about twice users'.",
+    "mimalloc-shaped mappings (32 MiB/1 GiB) in Vitest's main process belong to Rolldown, and MIMALLOC_* env vars change it too.",
+    "Loading the binding from a different path loads a second copy with its own allocator counters; use the path the runtime loads.",
+    "Background Bash commands stop at the 30-minute default; pass a longer timeout for antd/Mantine memory runs.",
+    "bench:real:install wipes per-suite code caches, and --own-cost runs use their own cache keys (execArgv), so the first run after either is cold.",
+    "Below ~50,000 objects, per-object RSS is inflated by fixed young-generation and allocator slack."
+  ],
+  "wip_branch": "wip/perf-2-t859"
+}
