@@ -77,6 +77,15 @@ impl LayoutPass<'_> {
             .any(|&child| self.is_ratio_only_item(child))
     }
 
+    fn clear_ratio_only_caches(&mut self, node: NodeId) {
+        for i in 0..self.lbox(node).children.len() {
+            let child = self.lbox(node).children[i];
+            if self.is_ratio_only_item(child) {
+                taffy::CacheTree::cache_clear(self, NodeId::from(child as usize));
+            }
+        }
+    }
+
     fn is_ratio_only_item(&self, child: u32) -> bool {
         let b = &self.engine.boxes[child as usize];
         !b.out_of_flow
@@ -236,13 +245,9 @@ impl LayoutPass<'_> {
                     if let Some(row) = self.flex_rows.last_mut() {
                         row.2 = Some(width - pb);
                     }
-                    // Their cached sizes were measured without the width.
-                    for i in 0..self.lbox(node).children.len() {
-                        let child = self.lbox(node).children[i];
-                        if self.is_ratio_only_item(child) {
-                            taffy::CacheTree::cache_clear(self, NodeId::from(child as usize));
-                        }
-                    }
+                    // Their cached sizes were measured without the width, and the ones
+                    // measured with it must not answer a later first pass.
+                    self.clear_ratio_only_caches(node);
                     let known_dimensions = taffy::Size {
                         width: Some(width),
                         ..inputs.known_dimensions
@@ -255,6 +260,7 @@ impl LayoutPass<'_> {
                             ..inputs
                         },
                     );
+                    self.clear_ratio_only_caches(node);
                 }
                 if row {
                     self.flex_rows.pop();
