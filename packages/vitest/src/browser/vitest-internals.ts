@@ -1,6 +1,6 @@
-// Every private part of Vitest browser mode this package depends on, in one
-// place. Vitest has no public API for running its browser client outside a
-// browser, so these remain:
+// Every private part of Vitest this package depends on, in one place; the code
+// for most is in this file, and the others name theirs. Vitest has no public API
+// for running its browser client outside a browser, so these remain:
 //
 // - The runner globals @vitest/browser's client reads
 //   (window.__vitest_browser_runner__, window.__vitest_worker__), faked by
@@ -18,7 +18,10 @@
 // - The deadline Vitest's runner keeps on itself while a test or hook runs (`_deadline`,
 //   set by its withTimeout), which @vitest/browser's client reads from its runner to give an
 //   action the test's remaining time; followRunnerDeadline() hands it the worker's runner's.
-// - The worker state's rpc (its fetch, resolve and fetchWarmModules calls), wrapped by
+// - The `__vitest_*` command names and argument shapes the client sends through
+//   triggerCommand (`builtins` in commands.ts).
+// - The worker state's ctx.files, read by refreshWarmModulesAfterEntry(), and its rpc
+//   (its fetch, resolve and fetchWarmModules calls), wrapped by
 //   refreshWarmModulesAfterEntry(), the way Vite's SSR transform writes a module's static
 //   imports (`__vite_ssr_import__("<id>"`), which it reads to fetch them ahead, and the format of the module files Vitest's
 //   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
@@ -30,7 +33,18 @@
 //   wrapped by readFactoryExportsAtImport().
 // - A test specification's `_docblock`, where Vitest's main process keeps the
 //   environment and tags it reads from a file's docblock (getSpecificationDocblock),
-//   overridden by keepProjectEnvironment().
+//   overridden by keepProjectEnvironment() and read by docblockOnly() (../config.ts).
+// - The order of configureVitest hooks: Vitest 5.1.2 calls every project's in one
+//   synchronous pass (Vitest._attachProjectServers) before awaiting them, which
+//   nativeDom()'s hook relies on (../config.ts).
+// - The realm's __vitest_vm_context__.externalModulesExecutor (cjs.requireEsm,
+//   esm.requireEsModuleSync, getModuleInformation), behind installRequireEsmFacade()
+//   (../node/realm.ts).
+// - Vitest's internal Vite environment, project.vite.environments.__vitest__, in
+//   resolveEnvironmentId(), and Vitest.reporters, not in Vitest's types, in
+//   otherDomFiles() (../node/realm-pool.ts).
+// - __vitest_worker__.filepath and .config.root in a realm, read for the leak warning
+//   (../node/realm-leak-warning.ts).
 //
 // Everything else uses public exports: @vitest/browser/locators' Locator and
 // selectorEngine, and the `vitest/browser` API. They are checked against the

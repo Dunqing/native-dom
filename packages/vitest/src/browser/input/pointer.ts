@@ -252,8 +252,9 @@ export function deepElementFromPoint(doc: any, x: number, y: number): Element | 
 // a handler removed or replaced it, what is hit there now (without layout, or outside the
 // viewport, its nearest connected ancestor). Chromium hit-tests every input event, but
 // Playwright clicks only once the target's box is stable, which actions here don't wait
-// for (docs/design/vitest-integration.md): hit-testing a connected target again would send the
-// release of a click on a popup that is still being positioned elsewhere.
+// for (docs/design/vitest-browser-mode.md#behavior-details): hit-testing a connected
+// target again would send the release of a click on a popup that is still being positioned
+// elsewhere.
 function hitAgain(target: Element, point: Point): Element {
   if (target.isConnected) return target;
   const doc = w.document;

@@ -144,7 +144,7 @@ From `browser/context.ts`, `browser/commands.ts` and `browser/commands/`:
 
 ## Private parts of Vitest it uses
 
-Vitest has no public API for running its browser client outside a browser. The header of `browser/vitest-internals.ts` lists the private parts the package uses, and the code for each is in that file. When one changes in a Vitest release:
+Vitest has no public API for running its browser client outside a browser. The header of `browser/vitest-internals.ts` lists the private parts the package uses and where each is used. When one changes in a Vitest release:
 
 - **Runner globals** (`__vitest_browser_runner__`, `__vitest_worker__` on the window). A field the client reads that the fake lacks breaks `page`, actions or `expect.element`, at import or at the first call.
 - **Client modules outside the exports** (`@vitest/browser/dist/context.js`, `expect-element.js`, `locators.js`, `@vitest/browser-playwright/dist/locators.js`). A renamed or moved file fails to resolve, and every test file fails to load.
@@ -155,19 +155,16 @@ Vitest has no public API for running its browser client outside a browser. The h
 - **`providedOptions`.** The realm pool can't tell the user's worker settings from Vitest's defaults.
 - **The module mocker's `resolveFunctionMock()`.** A `vi.mock` factory's throwing getter no longer rejects the import, as it does in Chromium mode. The wrapper does nothing when the method is gone.
 - **A specification's `_docblock`.** Files with a `@vitest-environment` comment run in that environment.
-
-Some private uses are outside that file and missing from the header:
-
-- **The `__vitest_*` command names and their arguments** (`builtins` in `browser/commands.ts`). A renamed command throws `NeedsBrowserError` for every action that sends it.
-- **The worker state's `ctx.files`**, read by `refreshWarmModulesAfterEntry()`. Without it the warm-modules refresh doesn't run.
-- **`__vitest_vm_context__.externalModulesExecutor`** in a realm (`node/realm.ts`, `installRequireEsmFacade()`). Without it the `require(esm)` facade isn't installed.
-- **The `__vitest__` Vite environment** (`node/realm-pool.ts`, `resolveEnvironmentId()`). Without it each file resolves its environment again.
-- **`Vitest.reporters`** (`node/realm-pool.ts`, `otherDomFiles()`). Without it there is no warning for files that select happy-dom or jsdom.
+- **The `__vitest_*` command names and their arguments.** A renamed command throws `NeedsBrowserError` for every action that sends it.
+- **The worker state's `ctx.files`.** The warm-modules refresh doesn't run.
+- **`__vitest_vm_context__.externalModulesExecutor`.** The `require(esm)` facade isn't installed.
+- **The `__vitest__` Vite environment.** Each file resolves its environment again.
+- **`Vitest.reporters`.** No warning for files that select happy-dom or jsdom.
 
 `checkVitestVersions()` refuses any Vitest major but the supported one, so a new major fails with a message naming the package rather than in one of these ways.
 
 ## What Vitest could make public
 
-A draft proposal for Vitest is on `wip/perf-2-t922` (`research/t922/browser-client-api-proposal.md`). It is not posted. It asks for one experimental entry, for example `createTester()` in `@vitest/browser/tester`, that returns `page`, `userEvent`, `cdp`, `locators`, `utils`, `commands` and `server`. The caller passes the provider whose locators it uses, a `triggerCommand(name, args, context)` callback and, optionally, a CDP session. Vitest would build the runner state from the worker's config and runner, install `expect.element`, and treat the iframe scale as 1.
+A public entry point would replace most of the private parts above. One possible shape is an experimental entry, for example `createTester()` in `@vitest/browser/tester`, that returns `page`, `userEvent`, `cdp`, `locators`, `utils`, `commands` and `server`. The caller passes the provider whose locators it uses, a `triggerCommand(name, args, context)` callback and, optionally, a CDP session. Vitest would build the runner state from the worker's config and runner, install `expect.element`, and treat the iframe scale as 1.
 
-That would remove the `dist/` paths, the fake runner state, the `_deadline` accessor, the `locators.ts` stand-in and `currentTestPath()`. The rest stays: the faster `stringify` in `internal-browser.ts`, the `page.viewport()` and `page.screenshot()` replacements, the RPC wrapper, `providedOptions`, and the version check until the entry is stable. The mocker wrapper and `_docblock` would go only with a later step the draft leaves out: a provider that runs the tester in the Node pool with `browser.enabled` on.
+That would remove the `dist/` paths, the fake runner state, the `_deadline` accessor, the `locators.ts` stand-in and `currentTestPath()`. The rest stays: the faster `stringify` in `internal-browser.ts`, the `page.viewport()` and `page.screenshot()` replacements, the RPC wrapper, `providedOptions`, and the version check until the entry is stable. The mocker wrapper and `_docblock` would go only with a later step: a provider that runs the tester in the Node pool with `browser.enabled` on.
