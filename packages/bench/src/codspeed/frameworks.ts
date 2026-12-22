@@ -72,7 +72,10 @@ export function frameworkBenchmarks(): void {
     ({ createRoot } = await import("react-dom/client"));
     ({ getByRole } = await import("@testing-library/dom"));
   });
-  afterAll(() => {
+  afterAll(async () => {
+    // A commit with passive work schedules its flush on React's scheduler (setImmediate in
+    // Node), which reads `window.event`: let it run before the globals go.
+    await new Promise((resolve) => setImmediate(resolve));
     unregister();
   });
 
