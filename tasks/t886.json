@@ -11,7 +11,7 @@
   "model": null,
   "effort": "high",
   "status": "running",
-  "session": null,
+  "session": "session_018ogydb4Ff7dSh66uRKMoGb",
   "attempts": 1,
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
