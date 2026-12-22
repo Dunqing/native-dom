@@ -399,6 +399,56 @@ impl StyleEngine {
         builder.build()
     }
 
+    /// `style` laid out in the collapsing border model (`layout/table/collapse.rs`): with
+    /// the border widths `[top, right, bottom, left]` in px, `solid` where it had no border
+    /// style and gets a width, and without padding when `no_padding` (a table's).
+    pub fn with_collapsed_borders(
+        &self,
+        style: &ComputedValues,
+        widths: [f32; 4],
+        no_padding: bool,
+    ) -> Arc<ComputedValues> {
+        use style::values::computed::{BorderSideWidth, BorderStyle};
+        let mut builder = style::properties::StyleBuilder::for_derived_style(
+            self.stylist.device(),
+            Some(&self.stylist),
+            style,
+            None,
+        );
+        let border = style.get_border();
+        let width = |px: f32| BorderSideWidth(app_units::Au::from_f32_px(px));
+        let visible = |old: BorderStyle, px: f32| {
+            if px > 0.0 && old.none_or_hidden() {
+                BorderStyle::Solid
+            } else {
+                old
+            }
+        };
+        let [top, right, bottom, left] = widths;
+        builder.set_border_top_width(width(top));
+        builder.set_border_right_width(width(right));
+        builder.set_border_bottom_width(width(bottom));
+        builder.set_border_left_width(width(left));
+        builder.set_border_top_style(visible(border.border_top_style, top));
+        builder.set_border_right_style(visible(border.border_right_style, right));
+        builder.set_border_bottom_style(visible(border.border_bottom_style, bottom));
+        builder.set_border_left_style(visible(border.border_left_style, left));
+        if no_padding {
+            let zero = || {
+                style::values::generics::NonNegative(
+                    style::values::computed::LengthPercentage::new_length(
+                        style::values::computed::Length::new(0.0),
+                    ),
+                )
+            };
+            builder.set_padding_top(zero());
+            builder.set_padding_right(zero());
+            builder.set_padding_bottom(zero());
+            builder.set_padding_left(zero());
+        }
+        builder.build()
+    }
+
     /// The resolved value of `property` for an element synced by the last flush, or
     /// `None` when the element is not in the styled tree.
     pub fn value(&self, store: &DocumentStore, id: NodeId, property: &str) -> Option<String> {
