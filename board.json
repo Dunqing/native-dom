@@ -566,8 +566,7 @@
   "t829: approve the one-PR-after-#12322 plan, or fold it into #12322.",
   "After the release: t842 follow-ups <col> widths and verify the 23 unverified ckeditor failures. (\"SVG size in inline-flex\" is queued as t849, review t850.)",
   "t835 session: OK to archive (its question was answered by t844)?",
-  "2026-12-22 (r22): lift the hold on landing before v0.0.14 is tagged, or keep it (coordinator's precaution). Waiting on it: t857's e984503 (reviewed by t858, ready to land after the tag).",
-  "2026-12-22 (r22), OPEN QUESTION, no task until answered: CodSpeed benchmark rework. The user asked \"shall we consolidate our codspeed benchmark make it cover more?\"; the coordinator's proposal: take Window setup out of the measured part and give it its own benchmark (60-67% of the instructions in the matches, querySelectorAll and getElementsByClassName benchmarks were setup, measured on npm 0.0.13 under seabed-valgrind with one run per case), merge overlapping benchmarks, add missing areas informed by t859, keep the benchmark step under about 3 minutes, land after v0.0.14."
+  "2026-12-22 (r22): lift the hold on landing before v0.0.14 is tagged, or keep it (coordinator's precaution). Waiting on it: t857's e984503 (reviewed by t858, ready to land after the tag)."
  ],
  "handoff": "HANDOFF-r22.md on wip/perf-2-handoff-r22",
  "coordinator": "session_018ogydb1gd3Wk4qpWW2aKqq",
