@@ -1,0 +1,21 @@
+{
+ "id": "t967",
+ "title": "Table fix: collapsed border on cells in a non-table-row",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/layout/",
+  "packages/native-core/src/stylo/engine/animation.rs",
+  "docs/design/layout-precision.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix the must-fix t964 found in the second table task. The user: \"fix the table bug too\"; it ships in v0.0.15. Read results/t964-a1.json, t962-a1.json, t966-a1.json, t937-a1.json and t936-a1.json. Probes: wip/perf-2-t964-data f6c66d8 (research/t964-probe/: generator, minimizers, cases). Start from 48ba911 (wip/perf-2-t962, on main 1950207; on a later main, say which). Push to wip/perf-2-t967, data and probes to wip/perf-2-t967-data.\n\n(a) The bug: a cell in a display:block row of a collapsing table is given a collapsed border by the table's grid pass, and collapse::apply's scan drops it on a later relayout, so incremental differs from a full layout and from Chromium 159. The likely cause in t964's result is unverified. Fix the cause: decide in one place which cells take part in a table's collapsed borders and alignment, and have the build, the scan, reuse::carry_over and the full layout all use it, instead of adding another special case. Values follow Chromium 159. Add a regression test that fails before.\n(b) Before handing over, run t964's random generator for at least 2,000 sequences of 8 steps over several seeds, plus the existing 300 (seed 1), after extending it with border-collapse toggles, rowspan/colspan and vertical-align changes, row and cell display changes, attribute-only changes inside cells, and moves between tables. Required: zero incremental-against-full differences that main 1950207 doesn't also have (t966 lists the old ones), and none on layouts main gets right. Run with NATIVE_DOM_LAYOUT_VERIFY=1 and compare release-like geometry too (see t964's gotchas). Fix what you find that has the same cause. A separate cause that needs a new mechanism: don't fix it; report `blocked` with its evidence and a question. Report seeds and counts.\n(c) table::compute and LayoutEngine::update instructions at or below 48ba911's (callgrind, release bindings, the plain 1,000-row table relayout as in t962-a1.json, same base).\n\nDone when (a)-(c) hold and the full AGENTS.md gate plus the native-core commands and release:packages:pack pass. t963 is changing float/block layout in parallel: keep your changes to the table and reuse code. Report `blocked` with the plan \"land <sha> on main\".\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): don't push to main; t968 reviews and t943 lands. No issues or PRs anywhere.",
+ "status": "running",
+ "note": "r22 pass 92: from t964's must-fix; before v0.0.15",
+ "model": null,
+ "effort": "high",
+ "attempts": 1,
+ "session": null,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"Wait for both fixes\". Then User (2026-12-22, r22): \"fix the table bug too\"",
+ "blocked_by": null,
+ "archived": false
+}

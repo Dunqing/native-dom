@@ -1389,3 +1389,9 @@ Closes both open questions (pass 83, the second table task; pass 86, pre-release
 So v0.0.15 waits for the float fix (t935) and the second table task (t936); t944-t946 start only after both land. The caret change (t941) and the getAnimations() change (t952) stay after v0.0.15.
 
 Coordinator's instruction (not a user quote): t962 fixes t961's findings and t963 fixes t953's cost; each gets one review (t964, t965) by a session that wrote none of its code, then its landing (t943, t954), one at a time, the second rebased on the first with its gate rerun. A must-fix in a review goes to the coordinator; no reviewer writes more than a few lines.
+
+## 2026-12-22 ~17:05 UTC (r22 pass 92): DECIDED, fix the second table task's must-fix
+
+Closes the question from pass 90 (t964: fix the display:block-row collapsed-border must-fix, or leave the second table task, t936/t962/t964, out of v0.0.15). The user: "fix the table bug too". The second table task stays in v0.0.15.
+
+Coordinator's instruction (not a user quote): t967 fixes it on 48ba911 by deciding in one place which cells take part in collapsed borders and alignment; t968, one independent review of the whole task, then t943 lands. A separate cause needing a new mechanism, or a must-fix in t968, comes back to the coordinator.
