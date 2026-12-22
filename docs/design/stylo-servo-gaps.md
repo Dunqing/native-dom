@@ -213,7 +213,7 @@ Limits:
 
 The engine moves CSS animations along the timeline and fires their events (`stylo/engine/animation.rs`). Gaps and how native-dom handles them:
 
-- An ended animation is kept, paused at its end, until `animation-name` or `display: none` drops it, so `animation-fill-mode: forwards` holds and `getAnimations()` lists it. Stylo alone would drop it at the next restyle. Shown again after `display: none`, the element starts its animations over, as in Chromium.
+- An ended animation is kept, paused at its end, until `animation-name` or `display: none` drops it, so `animation-fill-mode: forwards` holds and `getAnimations()` lists it. Stylo alone would drop it at the next restyle. Shown again after `display: none`, the element and its `::before` and `::after` start their animations over, as in Chromium. Stylo keeps the pseudo-elements' styles of a `display: none` element and would find them unchanged, so a [local patch](../../vendor/stylo-0.25.0/matching.rs) (`process_animations_for_pseudo`) gives them no old style when their element is shown.
 - `maybe_start_animations` stops at the first `animation-name` it already runs, so a name added after it doesn't start (before it does). Not fixed: needs a patched Stylo.
 - Animations of an element that is or sits inside `display: none` are canceled after the first traversal pass; ones just created there fire no events.
 - Style sharing also checks animated `::before`/`::after` and Web Animations effects (`stylo/dom.rs`), which Servo's `has_animations` misses ([Incremental restyle](incremental-restyle.md#decisions)).

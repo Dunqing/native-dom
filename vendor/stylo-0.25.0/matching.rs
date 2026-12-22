@@ -638,7 +638,20 @@ trait PrivateMatchMethods: TElement {
             },
         };
 
-        let old_style = old_styles.pseudos.get(&pseudo_element).cloned();
+        // native-dom: an element that was display: none had no pseudo-elements, though it
+        // kept their styles, so showing it creates them anew and starts their animations
+        // over, as in Chromium.
+        let was_display_none = old_styles
+            .primary
+            .as_ref()
+            .is_some_and(|style| style.get_display().is_none());
+        let old_style = if was_display_none
+            && !new_resolved_styles.primary_style().get_display().is_none()
+        {
+            None
+        } else {
+            old_styles.pseudos.get(&pseudo_element).cloned()
+        };
         self.process_animations_for_style(
             context,
             &old_style,

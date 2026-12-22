@@ -1181,6 +1181,50 @@ mod tests {
     }
 
     #[test]
+    fn display_none_host_restarts_pseudo_animations() {
+        let mut doc = Doc::new(
+            "<section id=p><div id=a></div></section>",
+            "#a::before { content: 'x'; display: block; animation: h 1s linear forwards } \
+             #a::after { content: 'y'; display: block; animation: w 1s linear } \
+             .hide { display: none } .hide.red { color: red }",
+        );
+        doc.at(2.0);
+        assert_eq!(
+            doc.events(),
+            [
+                "animationstart:h:0",
+                "animationstart:w:0",
+                "animationend:h:1",
+                "animationend:w:1"
+            ]
+        );
+        // Hiding the host drops the ended animations of its pseudo-elements, and a
+        // restyle while it stays hidden starts none.
+        doc.set("a", "class", "hide");
+        doc.set("a", "class", "hide red");
+        assert!(doc.events().is_empty());
+        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        // Shown again, both start over, as in Chromium: Stylo kept the pseudo-elements'
+        // styles while the host was hidden, so they looked unchanged.
+        doc.set("a", "class", "");
+        assert_eq!(doc.events(), ["animationstart:h:0", "animationstart:w:0"]);
+        assert_eq!(doc.engine.css_animations(&doc.store).len(), 2);
+        let a = doc.id("a");
+        let value = |pseudo, property| doc.engine.pseudo_value(&doc.store, a, pseudo, property);
+        assert_eq!(value("::before", "height").unwrap(), "0px");
+        assert_eq!(value("::after", "width").unwrap(), "0px");
+        // Running ones are canceled and start over too.
+        doc.at(2.5);
+        doc.set("a", "class", "hide");
+        assert_eq!(
+            doc.events(),
+            ["animationcancel:h:0.5", "animationcancel:w:0.5"]
+        );
+        doc.set("a", "class", "");
+        assert_eq!(doc.events(), ["animationstart:h:0", "animationstart:w:0"]);
+    }
+
+    #[test]
     fn events_have_their_elapsed_times() {
         let mut doc = Doc::new(
             "<div id=a></div><div id=b></div><div id=t></div>",
