@@ -774,6 +774,13 @@ function extendSelection(doc: Document, point: Point) {
   if (from.node.ownerDocument !== doc || !from.node.isConnected) return;
   let to = caretAt(doc, point, from.roots);
   if (!to) return;
+  // A handler may have shortened the press's node since.
+  const type = from.node.nodeType;
+  const length =
+    type === 3 || type === 4 || type === 7 || type === 8
+      ? (from.node as CharacterData).length
+      : from.node.childNodes.length;
+  const fromOffset = Math.min(from.offset, length);
   // A handler may have moved the pressed text into another editing host since.
   const host = from.host?.isConnected ? from.host : editingHost(from.node);
   if (host && !host.contains(to.node)) {
@@ -786,20 +793,12 @@ function extendSelection(doc: Document, point: Point) {
       : { node: host, offset: after ? host.childNodes.length : 0 };
   } else if (!host) {
     const toHost = editingHost(to.node);
-    const side = toHost ? compareToContents(toHost, from.node, from.offset) : 0;
+    const side = toHost ? compareToContents(toHost, from.node, fromOffset) : 0;
     if (toHost && side !== 0) {
       to = { node: toHost, offset: side < 0 ? 0 : toHost.childNodes.length };
     }
   }
-  // A handler may have shortened the press's node since.
-  const type = from.node.nodeType;
-  const length =
-    type === 3 || type === 4 || type === 7 || type === 8
-      ? (from.node as CharacterData).length
-      : from.node.childNodes.length;
-  doc
-    .getSelection?.()
-    ?.setBaseAndExtent(from.node, Math.min(from.offset, length), to.node, to.offset);
+  doc.getSelection?.()?.setBaseAndExtent(from.node, fromOffset, to.node, to.offset);
 }
 
 // With `keep` (keepsPressSelection), a text control keeps its selection. The page's selection

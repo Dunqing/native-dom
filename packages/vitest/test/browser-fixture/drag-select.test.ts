@@ -130,3 +130,53 @@ test("a drag in an editor in a shadow tree selects in it and stays in its editin
   }
   expect(results).toEqual(["a#text 0 b#text 16", "a#text 0 b#text 16"]);
 });
+
+test("a drag from a shadow tree's editor to the right of its host ends at the editor's end", async () => {
+  document.body.innerHTML = `<div id=wrap style="font:16px Arial"><div id=host
+    style="display:inline-block;width:200px;vertical-align:top"></div></div>`;
+  const host = document.getElementById("host")!;
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = `<div contenteditable style="font:16px Arial"><p id=a style="margin:0">Wide
+    first para</p><p id=b style="margin:0">second para text</p></div>`;
+  const a = root.getElementById("a")!.getBoundingClientRect();
+  const h = host.getBoundingClientRect();
+  const press = { x: a.left + 2, y: a.top + a.height / 2 };
+  const end = { x: h.right + 100, y: h.top + h.height / 2 };
+  getSelection()!.removeAllRanges();
+  await send({ type: "mouseMoved", ...press });
+  await send({ type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...press });
+  await send({ type: "mouseMoved", button: "left", buttons: 1, ...end });
+  await send({ type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...end });
+  const range = getSelection()!.getComposedRanges({ shadowRoots: [root] })[0];
+  expect(
+    `${name(range.startContainer)} ${range.startOffset} ${name(range.endContainer)} ${range.endOffset}`
+  ).toBe("a#text 0 b#text 16");
+});
+
+test("a drag into an editor after a handler shortened the pressed text doesn't throw", async () => {
+  const font = `style="margin:0;font:16px Arial"`;
+  document.body.innerHTML = `<p id=a ${font}>Wide first para</p><div contenteditable id=ed
+    ${font}><p id=b ${font}>second para text</p></div>`;
+  getSelection()!.removeAllRanges();
+  const text = document.getElementById("a")!.firstChild as Text;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const a = range.getBoundingClientRect();
+  const b = document.getElementById("b")!.getBoundingClientRect();
+  const press = { x: a.right - 2, y: a.top + a.height / 2 };
+  const end = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  await send({ type: "mouseMoved", ...press });
+  await send({ type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...press });
+  const shorten = () => {
+    text.data = "W";
+  };
+  document.addEventListener("mousemove", shorten);
+  try {
+    await send({ type: "mouseMoved", button: "left", buttons: 1, ...end });
+  } finally {
+    document.removeEventListener("mousemove", shorten);
+    await send({ type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...end });
+  }
+  // Chromium 159 drops the drag here and collapses the selection at the mouse (b#text 16).
+  expect(getSelection()!.focusNode).not.toBeNull();
+});
