@@ -745,9 +745,15 @@ function compareToContents(el: Element, node: Node, offset: number): number {
     outer = (outer.getRootNode() as ShadowRoot).host;
   }
   if (outer.getRootNode() === root) {
-    if (outer === el) range.selectNodeContents(el);
-    else range.selectNode(outer);
-    return range.comparePoint(node, offset);
+    if (outer === el) {
+      range.selectNodeContents(el);
+      return range.comparePoint(node, offset);
+    }
+    // The shadow host stands for the contents: a point right after it is after them.
+    range.setStartBefore(outer);
+    if (range.comparePoint(node, offset) <= 0) return -1;
+    range.setStartAfter(outer);
+    return range.comparePoint(node, offset) >= 0 ? 1 : 0;
   }
   let inner: Node = node;
   while (inner.getRootNode() !== el.getRootNode()) {
