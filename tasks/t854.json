@@ -10,7 +10,7 @@
   "model": null,
   "effort": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydbpD5iDbETDf9cJBLx",
   "attempts": 1,
   "wip_branch": null,
   "approval": "Coordinator asked: \"Should I re-audit the 10 new commits first, or will you release be9a13d as it is?\"; User: \"Re-audit first\"",
