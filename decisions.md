@@ -1335,3 +1335,9 @@ Coordinator's pass instruction (not a user quote): the performance round ends on
 Coordinator's pass instruction (not a user quote): f58785e's one-line text_geometry.rs change, outside t911's files, is accepted because it fixes a regression the stretch would cause. t912 reviews 22476aa and f58785e; t939 lands them after it, one landing at a time.
 
 Candidates, recorded and not queued: (1) ::before/::after boxes and line boxes beside floats; (2) quirks-mode scrollingElement; (3) resource timing entries; (4) drag from selected text; (5) view-timeline, container queries, max-width: stretch and anchor positioning (19 tests); (6) image-input alt text that doesn't wrap in a narrow grid.
+
+## r22 pass 65: table candidates and a monitor note
+
+Candidates from t917 (results/t917-a1.json), recorded and not queued: max-width/min-width keywords on tables resolve as none (5 Trilium ckeditor5 known failures); a width: min-content table in a column flex container gets the wrong height (104x14 vs 104x24); an abspos box's static position in an RTL inline formatting context ignores direction (x 0 vs Chromium 74).
+
+Once t917 is on main, monitor-native-dom's known-failure entry for "a table whose width depends on its content" can go. Don't message t921's session about it yet.

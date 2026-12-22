@@ -1,25 +1,26 @@
 {
- "id": "t936",
- "title": "Table follow-ups 2: fixed-layout cells, borders, spans",
- "depends_on": [
-  "t917"
- ],
- "files": [
-  "packages/native-core/src/document.rs",
-  "packages/native-core/src/layout/",
-  "packages/runtime/src/layout/layout.ts",
-  "docs/design/layout-precision.md",
-  "docs/compatibility.md"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nStart from the head of wip/perf-2-t917 (results/t917-a1.json; it edits table.rs too), or from main if it has landed. Fix these table bugs, matching Chromium (measure it first; add a regression test for each). (1), (2) are follow_ups in results/t880-a1.json: (1) add \"span\" to layout_reads_attribute in document.rs, tested by changing a col's span after layout (Chromium 258 px table, native keeps 168); (2) table.rs push_row ignores rowspan when placing later rows' cells. (6) collapsed table borders are off by half a border. (b) (rerun) fixed layout: a cell narrower than its padding or borders overflows its column (10 px column, padding 8px: native 16 px cell, Chromium 10; RTL too). Then a 4 px cell with 5 px borders reports clientWidth -6, Chromium 0; suggestion: floor at 0 in cssomClientSize (packages/runtime/src/layout/layout.ts), because clamping in Rust breaks scrollWidth. (c) (rerun, nit) a table with columns but no rows puts the columns 2 px too low. Items marked (rerun) come from a rerun of the t880 review (session_018ogydZjqMjTh7rthidtnLM), measured on a75d98a against Chromium 159 at 800x600: re-measure each on current main first. Reproductions of the Trilium gaps with Chromium's values: monitor-native-dom branch wip/trilium-ckeditor5-layout c5502bc (read-only for you; add_repo if needed), research/trilium-ckeditor5-layout/ (values in its README.md).\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t936 and report `blocked` with the plan \"land <sha> on main\".",
- "model": null,
- "effort": "high",
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
- "blocked_by": null,
- "archived": false,
- "note": "r22 pass 59: split from t917. Start once t917 has pushed its wip head (blocked only on landing counts)."
+  "id": "t936",
+  "title": "Table follow-ups 2: fixed-layout cells, borders, spans",
+  "depends_on": [
+    "t917",
+    "t918"
+  ],
+  "files": [
+    "packages/native-core/src/document.rs",
+    "packages/native-core/src/layout/",
+    "packages/runtime/src/layout/layout.ts",
+    "docs/design/layout-precision.md",
+    "docs/compatibility.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nStart from the head of wip/perf-2-t917 (results/t917-a1.json; it edits table.rs too), or from main if it has landed. Fix these table bugs, matching Chromium (measure it first; add a regression test for each). (1), (2) are follow_ups in results/t880-a1.json: (1) add \"span\" to layout_reads_attribute in document.rs, tested by changing a col's span after layout (Chromium 258 px table, native keeps 168); (2) table.rs push_row ignores rowspan when placing later rows' cells. (6) collapsed table borders are off by half a border. (b) (rerun) fixed layout: a cell narrower than its padding or borders overflows its column (10 px column, padding 8px: native 16 px cell, Chromium 10; RTL too). Then a 4 px cell with 5 px borders reports clientWidth -6, Chromium 0; suggestion: floor at 0 in cssomClientSize (packages/runtime/src/layout/layout.ts), because clamping in Rust breaks scrollWidth. (c) (rerun, nit) a table with columns but no rows puts the columns 2 px too low. Items marked (rerun) come from a rerun of the t880 review (session_018ogydZjqMjTh7rthidtnLM), measured on a75d98a against Chromium 159 at 800x600: re-measure each on current main first. Reproductions of the Trilium gaps with Chromium's values: monitor-native-dom branch wip/trilium-ckeditor5-layout c5502bc (read-only for you; add_repo if needed), research/trilium-ckeditor5-layout/ (values in its README.md).\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t936 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 65: also from t917's follow-ups (results/t917-a1.json): cells have no baseline alignment (content in a shorter cell sits at the top, 2px off next to a padded cell); an empty row group sits at the first column's origin with no width (Chromium: content box, full width). Read results/t918-a*.json too.",
+  "model": null,
+  "effort": "high",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+  "blocked_by": null,
+  "archived": false,
+  "note": "r22 pass 59: split from t917. Start once t917 has pushed its wip head (blocked only on landing counts). r22 pass 65: waits for t918; base on wip/perf-2-t917 only if it finds nothing structural, else keep waiting."
 }
