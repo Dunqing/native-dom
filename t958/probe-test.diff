@@ -1,0 +1,63 @@
+diff --git a/packages/native-core/src/layout/tests.rs b/packages/native-core/src/layout/tests.rs
+index 9494e2d..71c4311 100644
+--- a/packages/native-core/src/layout/tests.rs
++++ b/packages/native-core/src/layout/tests.rs
+@@ -3936,3 +3936,58 @@ fn a_box_a_positioned_row_contains_reaches_the_scrollable_overflow() {
+     let g = doc.layout.geometry(doc.id("s")).unwrap();
+     assert_eq!((g.scroll_width, g.scroll_height), (259.0, 326.0));
+ }
++
++#[test]
++fn t958_probe_stale_ratio_only() {
++    let svg = "<svg id=s viewBox='0 0 40 20'></svg>";
++    let item = "<div style='width:100px;min-width:0'></div>";
++    let cases: Vec<(String, Vec<(&str, &str, &str)>)> = vec![
++        // nested rows
++        (format!("<div style='display:flex'><div style='width:50px;min-width:0'></div><div style='display:flex;flex:1;min-width:0'>{item}{svg}</div></div>"), vec![]),
++        (format!("<div style='display:flex'><div style='display:flex;min-width:0'><div style='display:flex;flex:1;min-width:0'>{item}{svg}</div></div></div>"), vec![]),
++        (format!("<div style='display:inline-flex'><div style='display:inline-flex'>{item}{svg}</div></div>"), vec![]),
++        // display: contents wrapper
++        (format!("<div style='display:flex'>{item}<span id=c style='display:contents'>{svg}</span></div>"), vec![("c", "style", "display:block")]),
++        (format!("<div style='display:flex'>{item}<span id=c style='display:block'>{svg}</span></div>"), vec![("c", "style", "display:contents")]),
++        // column turning into a row and back
++        (format!("<div id=r style='display:flex;flex-direction:column'>{item}{svg}</div>"), vec![("r", "style", "display:flex"), ("r", "style", "display:flex;flex-direction:column"), ("r", "style", "display:flex")]),
++        (format!("<div id=r style='display:block'>{item}{svg}</div>"), vec![("r", "style", "display:flex"), ("r", "style", "display:grid;grid-auto-flow:column")]),
++        // losing and regaining the ratio
++        (format!("<div style='display:flex'>{item}{svg}</div>"), vec![("s", "viewBox", ""), ("s", "viewBox", "0 0 40 20"), ("s", "width", "30"), ("s", "width", "")]),
++        // svg width auto <-> fixed
++        (format!("<div style='display:flex'>{item}{svg}</div>"), vec![("s", "style", "width:50px"), ("s", "style", "")]),
++        // inline-flex with % min-width
++        (format!("<div style='display:inline-flex;min-width:50%'>{item}{svg}</div>"), vec![]),
++        // stretch/column parent of the row
++        (format!("<div style='display:flex;flex-direction:column'><div style='display:flex'>{item}{svg}</div></div>"), vec![]),
++        (format!("<div style='display:grid;grid-template-columns:1fr 2fr'><div></div><div style='display:flex'>{item}{svg}</div></div>"), vec![]),
++        (format!("<div style='display:flex'>{item}<svg id=s viewBox='0 0 40 20' style='padding:0 5%;margin:0 2%'></svg>{item}</div>"), vec![]),
++        (format!("<div style='display:flex;flex-wrap:wrap'>{item}{svg}{item}</div>"), vec![]),
++    ];
++    for (i, (html, muts)) in cases.iter().enumerate() {
++        let mut doc = layout(
++            &format!("<!DOCTYPE html><div id=wrap style='width:400px'>{html}</div>"),
++            "body { margin: 0 }",
++        );
++        let mut v = 2.0;
++        let mut out = vec![];
++        let wrap = doc.id("wrap");
++        let widths = [260, 500, 260, 400];
++        let mut steps: Vec<(String, String, String)> = widths.iter().map(|w| ("wrap".to_string(), "style".to_string(), format!("width:{w}px"))).collect();
++        for (id, a, val) in muts {
++            steps.push((id.to_string(), a.to_string(), val.to_string()));
++            steps.push(("wrap".into(), "style".into(), "width:300px".into()));
++            steps.push(("wrap".into(), "style".into(), "width:400px".into()));
++        }
++        let _ = wrap;
++        out.push(doc.rect("s"));
++        for (id, a, val) in steps {
++            let n = doc.id(&id);
++            if val.is_empty() { let _ = doc.store.remove_attribute(n, &a); } else { doc.store.set_attribute(n, &a, &val).unwrap(); }
++            doc.relayout(v);
++            v += 1.0;
++            out.push(doc.rect("s"));
++        }
++        eprintln!("case {i}: {out:?}");
++    }
++}
