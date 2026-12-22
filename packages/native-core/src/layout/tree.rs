@@ -615,14 +615,19 @@ impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
             );
         let position = self.lbox(child).layout_style().get_position();
         use style::values::generics::length::GenericSize as S;
-        let content_min = if row {
-            matches!(position.min_width, S::MinContent)
-        } else {
-            matches!(
-                position.min_height,
-                S::MinContent | S::MaxContent | S::FitContent
-            )
-        };
+        // Only a scroll container's automatic minimum is 0; an item that clips without
+        // scrolling keeps its own overflow.
+        let overflow = taffy::CoreStyle::overflow(&style);
+        let scrolls = overflow.x.is_scroll_container() || overflow.y.is_scroll_container();
+        let content_min = scrolls
+            && if row {
+                matches!(position.min_width, S::MinContent)
+            } else {
+                matches!(
+                    position.min_height,
+                    S::MinContent | S::MaxContent | S::FitContent
+                )
+            };
         FlexItemStyle {
             style,
             content_min: content_min.then_some(row),
@@ -716,7 +721,12 @@ impl taffy::CoreStyle for FlexItemStyle<'_> {
         self.style.border()
     }
     fn contain(&self) -> taffy::Contain {
-        self.style.contain()
+        // Taffy adds a visible item's overflow to its container's scrollable overflow.
+        // Paint containment keeps a column item's content out of it, as its scrolling does.
+        match self.content_min {
+            Some(false) => self.style.contain() | taffy::Contain::PAINT,
+            _ => self.style.contain(),
+        }
     }
 }
 
