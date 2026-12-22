@@ -59,6 +59,7 @@ stylo_taffy = { version = "=0.3.0-beta.7", default-features = false, features = 
 # and other targets keep the system allocator. `skip_collect_on_exit` leaves cleanup at
 # process exit to the OS. On Linux the addon is loaded with dlopen, so mimalloc must use
 # dynamic TLS, and `no_opt_arch` keeps aarch64 builds compatible with ARMv8.0 CPUs.
+# `extended` exposes the option bindings `lib.rs` uses to turn huge pages off.
 [target.'cfg(unix)'.dependencies]
 pprof = { version = "0.15", optional = true, default-features = false, features = ["cpp"] }
 
@@ -66,13 +67,18 @@ pprof = { version = "0.15", optional = true, default-features = false, features 
 mimalloc-safe = { version = "0.2.1", features = ["skip_collect_on_exit"] }
 
 [target.'cfg(all(target_os = "linux", not(target_arch = "arm"), not(target_arch = "aarch64")))'.dependencies]
-mimalloc-safe = { version = "0.2.1", features = ["skip_collect_on_exit", "local_dynamic_tls"] }
+mimalloc-safe = { version = "0.2.1", features = [
+  "skip_collect_on_exit",
+  "local_dynamic_tls",
+  "extended"
+] }
 
 [target.'cfg(all(target_os = "linux", target_arch = "aarch64"))'.dependencies]
 mimalloc-safe = { version = "0.2.1", features = [
   "skip_collect_on_exit",
   "local_dynamic_tls",
-  "no_opt_arch"
+  "no_opt_arch",
+  "extended"
 ] }
 
 [features]
