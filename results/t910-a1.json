@@ -1,0 +1,23 @@
+{
+  "task": "t910",
+  "attempt": 1,
+  "status": "blocked",
+  "question": "Plan: land df4e4ac on main (wip/perf-2-t910, seven commits on main 1e67b41: 50bc11f, b03ba59, 35c6dc5 = t894's bcd6626 stack; e63fe0e, c632bcc, a757971 = t895's three drag-select fixes; df4e4ac = this review's fix). Per the LANDING RULE this worker didn't push to main.",
+  "sha": "df4e4ac (wip/perf-2-t910, on main 1e67b41)",
+  "gate": "Code in two packages, no Rust changed. On df4e4ac: cargo fmt --check, pnpm -w check, pnpm -w typecheck, pnpm -w docs:links pass; runtime 1402 passed; vitest 221 passed / 2 skipped (the in-process browser-fixture run includes drag-select.test.ts). /code-review medium on 50bc11f and 35c6dc5..a757971: 1 finding (important), fixed in df4e4ac with a test. No WPT: element.ts is unchanged from bcd6626 (WPT dom/nodes run 50982943287 green on it) and the new fix is in the browser-mode shim only. Screen not rerun: df4e4ac moves 6 lines in pointer.ts.",
+  "summary": [
+    "Branch: the cherry-pick SHAs (3a6f894, 1515c4b, d78a3be) weren't fetchable, so I rebased bcd6626 onto main 1e67b41 and cherry-picked wip/perf-2-t895's 63f34c1..a047a65 (the same fixes rebased). range-diff against wip/perf-2-t895 is identical and the trees match a047a65; nothing comes from the 287588c line.",
+    "(1) 17e3461 (50bc11f here): the *NS exact-name capture, char-code prefilters, blur-name handling and docs/compatibility.md entry are sound. The flag is read once before any branch reads an attribute, and a lowercase exact name still takes its branch. No findings.",
+    "(2) A, B and C, reproduced against Chromium 159.0.8154.112 (Playwright CDP) and native-dom: on 35c6dc5 (before) A gives 'body 0 body 0', B forward ends at b#text 16, and C (drag from a shadow editor to the right of its inline-block host) gives 'wrap 0 wrap 1'. After the fixes all match Chromium: A 'a#text 0 b#text 16' twice, B 'a#text 0 ed 0' and 'ed 1', C 'a#text 0 b#text 16'. C had no test, so df4e4ac adds one. It fails on c632bcc ('a#text 0 a#text 0') and passes after a757971.",
+    "Must-fix found and fixed (df4e4ac, from c632bcc): a drag from outside an editor into one passed the unclamped press offset to Range.comparePoint. If a pointermove/mousemove handler shortened the pressed text, the move threw IndexSizeError ('Offset out of bound') out of userEvent/cdp(). The offset is now clamped first. The regression test fails on a757971 and passes on df4e4ac."
+  ],
+  "known_gaps": [
+    "In that shortened-text case Chromium 159 drops the drag and collapses the selection at the mouse (b#text 16); native-dom still selects from the clamped press point to the editor's near edge (a#text 1 to ed 0). The test checks only that nothing throws.",
+    "compareToContents() treats a point inside the shadow host's own light-DOM children (between before-host and after-host) as inside the editor, so the drag clamps to the editor's start. This is the slotted case t895 listed."
+  ],
+  "gotchas": [
+    "The fixture tests run against packages/vitest/dist, so rebuild vitest (pnpm build in packages/vitest) after every pointer.ts change before rerunning 'runs browser-mode tests in process'. Otherwise the before/after comparison tests the stale dist.",
+    "vp isn't on PATH in a fresh container: use pnpm exec vp (or run setup-repo first)."
+  ],
+  "wip_branch": "wip/perf-2-t910 (df4e4ac)"
+}
