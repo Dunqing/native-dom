@@ -1,0 +1,30 @@
+{
+ "task": "t863",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land a650ff7 (wip/perf-2-t863: t862's 74a7477 and 08f5b5d plus one fix commit, on main be9a13d) on main after v0.0.14",
+ "sha": "a650ff7",
+ "reviewed_sha": "08f5b5d",
+ "wip_branch": "wip/perf-2-t863",
+ "gate": "full AGENTS.md gate pass on a650ff7 (Node 22): cargo fmt --check, pnpm -w check (0 errors, 50 warnings as on main), docs:links, typecheck, test (runtime 96 files 1396/1396), build, pack:js:check, test:consumer. compat:happy-dom:upstream not rerun (t862 ran it; the fix only touches withHostBody).",
+ "summary": [
+  "Both t862 bugs reproduce on be9a13d's window-options.ts: a mock gets a Proxy, not the caller's init (toBe fails), and a frozen init with a pre-link FormData throws the Proxy get-invariant TypeError. Both pass on 08f5b5d. 9b60e45's wrapper multipart test and xml-parser's repeated-parse tests still pass. Edge probes pass: sealed, non-extensible and read-only (non-configurable) inits, and Request with a frozen init (signal still linked, multipart content-type).",
+  "DOMParser: agree with t862. 9b60e45 records no reason for parsing on first sight, and its element.ts change (type prefilter only in text/html documents) is independent of the cache. A probe gives the same query, matches and getElementsByTagName results for a direct first parse and later copies. Restoring f037c61's 'null the first time' follows f037c61's stated reason (CKEditor re-parses a few dozen icon strings, 1,319 parses). t847's Trilium figures (0.61 -> 0.46 s) were measured with this logic, so the 'parsed exactly twice' trade is f037c61's original one, not a new regression. Timings not rerun.",
+  "/code-review medium on be9a13d...08f5b5d: 1 important finding, t862's known gap 1 (a frozen class-instance init whose getter reads a private field threw on the copy). Fixed in a650ff7: the frozen path returns a Proxy over a configurable copy, so the Proxy has no invariants, and getters get the init as receiver. Review of that fix: writes by a wrapper fetch (a new body, a new duplex member) were lost on both paths (t862's writable-path Proxy returned the captured Blob). Fixed: reads see writes. Final review round: a wrapper setting another pre-link FormData got it unconverted. Fixed on both paths. Tests for each fail before and pass after (host-fetch.test.ts)."
+ ],
+ "known_gaps": [
+  "A setter on a frozen class-instance init that writes a private field throws when a wrapper fetch assigns through it: the set goes to the Proxy (no set trap). Requires a frozen class instance with private-backed setters, a pre-link FormData body and a wrapper that writes to it.",
+  "On the frozen path, members the caller's init had stay read-only on the copy, as on the frozen init itself. Only body and new members can be written.",
+  "On the writable path, a wrapper that freezes the init it gets and then reads a converted body hits the Proxy get invariant (pre-existing in t862).",
+  "A getter or inherited body still gets its init wrapped in a Proxy, so a mock's toBe(init) fails for those (documented in withHostBody's comment).",
+  "The review rounds kept finding narrower edge cases in withHostBody's Proxy (each now covered by a test). Further rounds would probably go on finding contrived ones."
+ ],
+ "other_findings": [
+  "Pre-existing, outside t862/t863 files (dom/ selector matching), a fix task is needed: type selectors match case-insensitively where Chromium is case-sensitive. In an application/xml document, querySelectorAll('item') and ('ITEM') match <Item>. In an HTML document, querySelectorAll('lineargradient') and ('LINEARGRADIENT') match an inline SVG <linearGradient>; Chromium gives 0 for both. Seen on be9a13d's binding with t862's runtime (no selector change there)."
+ ],
+ "gotchas": [
+  "Editing files while a background gate runs invalidates it; stop the gate first. Killing `pnpm -w check` mid-run leaves .napi-rs-* temp files and a stray napi build process that need cleaning up.",
+  "Window FormData made after the first fetch or Request in a test file is linked to Node's and passes through unconverted, so tests of the conversion must make every FormData before the first fetch."
+ ],
+ "upstream_findings": []
+}
