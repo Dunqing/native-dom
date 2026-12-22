@@ -1,0 +1,41 @@
+{
+ "task": "t968",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Two must-fixes in the reviewed head 0b0b4b8 (details below): M1 is wrong after a relayout (head-only, present since 48ba911); M2 makes one box worse than main (an out-of-flow box in a baseline cell) while the row gets closer to Chromium. Fix round for M1 (and M2), or hold the table task back? If M2 is accepted as a known gap, M1 alone blocks landing.",
+ "sha": "0b0b4b8",
+ "base": "1950207",
+ "wip_branch": "wip/perf-2-t968",
+ "data": "wip/perf-2-t968-data 228c43b, research/t968-probe/ (README, gen968.py, harness, cases, minimized repros, outputs per side, instrumentation diffs)",
+ "gate": "Passed on 0b0b4b8 (main still 1950207, no rebase needed): cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test (484 passed), build, typecheck:dts, pack --dry-run, release:packages:pack. /code-review high on 1950207..0b0b4b8: 3 findings (F1-F3 below).",
+ "must_fix": [
+  {
+   "id": "M1",
+   "summary": "A collapsing table that the outer collapsing table's grid takes as a cell (a direct child of its row, or the child of a td/th moved directly into its row group) loses its own collapsed border on a later relayout that reruns the outer table's pass. Repro (mfw.txt case 0): CSS td{padding:1px}. <table style='border-collapse:collapse'><tbody><tr id=r><td><span id=s>n</span></td></tr></tbody></table><div><table id=i style='border-collapse:collapse'><tbody><tr><td style='border:1px solid'></td></tr></tbody></table></div>; relayout 1: r.appendChild(i); relayout 2: s.textContent=''. Head: incremental html height 3 vs full 4, debug verify panics; main consistent. Also e12 th variant (mf.txt): html 5 vs 6; width change of the sibling cell: outer table 35 vs 36 wide. Not a separate-borders inner table, not a div. Same on 48ba911 (from t936/t937/t962's commits, not t967's).",
+   "likely_cause": "Unverified: collapse.rs ~424-436, apply's grid loop sets collapsed_border None for a grid 'cell' that isn't a cell ('A moved box may have been a cell'); when that box is a collapsing table, this erases the border its own table pass set. A full layout lays the inner table out after and restores it; an incremental one with the inner table cached doesn't."
+  },
+  {
+   "id": "M2",
+   "summary": "Code review F3, refined against Chromium 159: a baseline-aligned cell whose only content is out of flow moves that box's static position down by the cell's baseline shift. rf.txt case 9 (<tr style='vertical-align:baseline'><td><div id=ab style='position:absolute'>x</div></td><td style='padding-bottom:30px'>text</td></tr>): ab y 15 on head, 3 on main and Chromium. Chromium still counts the cell for the row height (rf4 case 0: row 56; head 54, main 32), so the review's proposed fix (no baseline for such cells) would be wrong. With middle/bottom alignment head matches Chromium and main doesn't. Related: an abspos block before text in a middle cell (rf3 case 4) is at 33.5 on head, 17.5 Chromium, 19 main: the pre-existing static position below the line, now also shifted with the cell."
+  }
+ ],
+ "summary": [
+  "(1) Own generator gen968.py (tree model; captions, cols, thead/tfoot, spans incl. 0, presentational attributes, nested tables, fixed-height/overflow/flex blocks, canvases, wrappers; style/attribute/move/insertBefore/remove/reinsert/text ops batched 1-3 per relayout), seeds 1-6 x 400 x 8 = 2,400 sequences, debug verify and fresh-engine geometry: head 82 failing cases, main 83; head-only 3, all M1's family; main-only 4.",
+  "(2) laid_out_baseline: nested baseline tables in fixed-height blocks, depth 1-12, 4 layouts each: linear on both sides (depth 12 computes 314 vs main 290; %-width 456 vs 408; flex blocks 608 vs 512; overflow:hidden 504 vs 504), 2-4 extra layouts per level. Restore: reached 16 times in 120 targeted wrapper cases and 1,809 times in the whole sweep; with it disabled every output is identical (verify and fresh), so nothing observes it (no test possible from these).",
+  "(3) Chromium 159, 39 baseline and collapsed-border cases (bc.txt, incl. 3 mutation sequences): head matches 36, main 9; head never further from Chromium than main; no verify panic.",
+  "(4) Screen main vs head, runs=3, twice: no counter CHANGED (run 1 flagged one time row, parse gcMsPerKop, gone in run 2).",
+  "(5) No-table page (time.mjs notable 3, callgrind, release bindings): LayoutEngine::update 370,444,642 -> 373,148,755 (+0.73%): set_unrounded_layout's per-box table check +1.84M, compute_child_layout (shift_cell_content) +0.89M, inline::compute +0.67M.",
+  "(6) /code-review high: F1 (fractional table width not in layout units) refuted: head gives 333.328125 as Chromium. F2 (abspos/end-aligned table widened but placed by its narrow width): reproduces (right:0 table x 290 vs Chromium 226.6) but main has the same x with width 10, cells identical: not worse, known gap. F3: M2.",
+  "(7) monitor-native-dom 76cb650, release bindings: antd --layout 1893/2011 on both with the same 85 failing tests; Trilium ckeditor5 browser mode head 3301/3337 0 failed, main 3300/3337 with the accepted flaky scrollable-bar failure."
+ ],
+ "known_gaps": [
+  "F2: a table widened to its columns keeps the position Taffy's absolute/grid layout computed from its narrower width (right:0, justify-self:center/end, auto margins); same position on main.",
+  "+0.73% layout instructions on a page without tables (5); no few-line correction without a per-box flag.",
+  "laid_out_baseline's restore has no observable effect in any probe (1,825 hits).",
+  "bc.txt gaps: nested table in a baseline cell (8px off, main 15), nested table in a fixed-height block (15px, same as main), float in a baseline cell (4.45px, main 12)."
+ ],
+ "gotchas": [
+  "Running a fresh LayoutEngine over every element after every relayout costs about 1 s per case in a debug build: 2,400 cases x 2 modes x 2 sides took ~80 min on 4 cores.",
+  "SIGSTOP/SIGCONT on the sweep's xargs and test processes keeps a long sweep from making real-world runs flaky."
+ ]
+}
