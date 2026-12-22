@@ -3511,3 +3511,77 @@ fn gives_each_replacing_transition_a_new_id() {
     assert_eq!(third[0].2, CssAnimationState::Running);
     assert_eq!(list(&mut engine, &store), third);
 }
+
+/// Type selectors match the name as created outside HTML documents, and `:nth-of-type()`
+/// counts <Item> and <item> apart (Chromium). The HTML document side is tested in the
+/// runtime (`runtime-query.test.ts`).
+#[test]
+fn type_selectors_match_created_names_in_xml_documents() {
+    use crate::node::ElementNamespace;
+    let mut store = parse_html_document("<div></div>").unwrap();
+    store.is_html_document = false;
+    let host = elements(&store)
+        .into_iter()
+        .find(|id| store.is_element_named(*id, "div"))
+        .unwrap();
+    let create = |store: &mut DocumentStore, name: &str, namespace: ElementNamespace| {
+        let id = store.create_element(name);
+        if namespace != ElementNamespace::Html {
+            store.set_element_namespace(id, namespace).unwrap();
+        }
+        store.set_element_name(id, name);
+        store.append_child(host, id).unwrap();
+        id
+    };
+    let upper = create(&mut store, "Item", ElementNamespace::Html);
+    let lower = create(&mut store, "item", ElementNamespace::Html);
+    let svg = create(&mut store, "svg", ElementNamespace::Svg);
+    let camel = create(&mut store, "linearGradient", ElementNamespace::Svg);
+    let flat = create(&mut store, "lineargradient", ElementNamespace::Svg);
+    let foreign = create(&mut store, "foreignObject", ElementNamespace::Svg);
+    for id in [camel, flat, foreign] {
+        store.remove_child(host, id).unwrap();
+        store.append_child(svg, id).unwrap();
+    }
+    store.set_attribute(foreign, "width", "10").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "Item { margin-top: 1px } item { margin-right: 1px } item:nth-of-type(1) { padding-top: 1px }\
+         linearGradient { margin-bottom: 1px } lineargradient { margin-left: 1px }\
+         svg > linearGradient { padding-bottom: 1px }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let set = |store: &DocumentStore, engine: &mut StyleEngine, id| {
+        [
+            "margin-top",
+            "margin-right",
+            "margin-bottom",
+            "margin-left",
+            "padding-top",
+            "padding-bottom",
+        ]
+        .into_iter()
+        .filter(|property| engine.value(store, id, property).as_deref() == Some("1px"))
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(set(&store, &mut engine, upper), ["margin-top"]);
+    assert_eq!(
+        set(&store, &mut engine, lower),
+        ["margin-right", "padding-top"]
+    );
+    assert_eq!(
+        set(&store, &mut engine, camel),
+        ["margin-bottom", "padding-bottom"]
+    );
+    assert_eq!(set(&store, &mut engine, flat), ["margin-left"]);
+    // Presentational hints go by the stored name, the UA sheet by the created one.
+    assert_eq!(
+        engine.value(&store, foreign, "width").as_deref(),
+        Some("10px")
+    );
+    assert_eq!(
+        engine.value(&store, foreign, "display").as_deref(),
+        Some("block")
+    );
+}

@@ -20,6 +20,7 @@ use stylo_dom::ElementState;
 #[inline]
 pub(super) fn apply_attrs(
     sty: &mut StyNode,
+    local: &LocalName,
     attrs: Vec<(LocalName, String)>,
     cache: &mut HintCache,
     lock: &SharedRwLock,
@@ -27,16 +28,18 @@ pub(super) fn apply_attrs(
     quirks: QuirksMode,
 ) {
     sty.attrs = attrs;
-    derive_from_attrs(sty, None, cache, lock, url, quirks);
+    derive_from_attrs(sty, local, None, cache, lock, url, quirks);
 }
 
 /// Recomputes what the engine derives from the synced attributes when `changed` names
 /// them (all of them for `None`): the presentational hints, the id, the classes and the
 /// parsed `style` attribute. Returns whether the element's own hint block and the block a
-/// table gives its cells changed.
+/// table gives its cells changed. `local` is the store's name for the element, which
+/// presentational hints go by (see `SN::html_local_name`).
 #[inline]
 pub(super) fn derive_from_attrs(
     sty: &mut StyNode,
+    local: &LocalName,
     changed: Option<&[style::LocalName]>,
     cache: &mut HintCache,
     lock: &SharedRwLock,
@@ -46,8 +49,8 @@ pub(super) fn derive_from_attrs(
     let redo = |name: LocalName| changed.is_none_or(|c| c.iter().any(|n| n.0 == name));
     let svg = sty.ns == ns!(svg);
     let mut blocks_changed = (false, false);
-    if changed.is_none_or(|c| c.iter().any(|n| hints::is_hint_attr(&sty.local, svg, &n.0))) {
-        let (hints, cell_style) = cache.blocks(&sty.local, &sty.ns, &sty.attrs, lock, url);
+    if changed.is_none_or(|c| c.iter().any(|n| hints::is_hint_attr(local, svg, &n.0))) {
+        let (hints, cell_style) = cache.blocks(local, &sty.ns, &sty.attrs, lock, url);
         let differs = |old: &Option<Arc<_>>, new: &Option<Arc<_>>| match (old, new) {
             (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
             (old, new) => old.is_some() != new.is_some(),

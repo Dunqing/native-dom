@@ -306,6 +306,52 @@ describe("element name case", () => {
     ]);
     expect(html.matches("ABC")).toBe(false);
   });
+
+  // Expected styles are Chromium 159's.
+  it("styles by type selectors with the same case rules", () => {
+    const window = new Window();
+    const { document } = window;
+    const style = document.createElement("style");
+    // Each rule sets a different property that doesn't inherit, named by its letter.
+    const properties = {
+      a: "margin-top",
+      b: "margin-right",
+      c: "margin-bottom",
+      d: "margin-left",
+      e: "padding-top",
+      f: "padding-right",
+      g: "padding-bottom"
+    };
+    style.textContent =
+      "linearGradient { margin-top: 1px } lineargradient { margin-right: 1px }" +
+      " ABC { margin-bottom: 1px } abc { margin-left: 1px } linearGradient > stop { padding-top: 1px }" +
+      " abc > i { padding-right: 1px } x:nth-of-type(2) { padding-bottom: 1px }";
+    document.head.append(style);
+    document.body.innerHTML = "<svg><linearGradient><stop></stop></linearGradient></svg>";
+    const html = (name: string) => document.createElementNS("http://www.w3.org/1999/xhtml", name);
+    const svg = (name: string) => document.createElementNS("http://www.w3.org/2000/svg", name);
+    const upper = html("ABC");
+    const lower = html("abc");
+    upper.append(document.createElement("i"));
+    lower.append(document.createElement("i"));
+    const box = html("div");
+    box.append(html("X"), html("x"), html("x"));
+    document.body.append(upper, lower, svg("LinearGradient"), box);
+    const show = (element: Element) =>
+      Object.entries(properties)
+        .filter(
+          ([, property]) => window.getComputedStyle(element).getPropertyValue(property) === "1px"
+        )
+        .map(([key]) => key)
+        .join("");
+    const [gradient, stop] = document.querySelectorAll("linearGradient, stop");
+    expect([gradient, stop, upper, lower].map(show)).toEqual(["ab", "e", "", "cd"]);
+    expect([upper.firstChild, lower.firstChild].map((i) => show(i as Element))).toEqual(["", "f"]);
+    // Created as LinearGradient, outside the HTML namespace: matches ignoring case.
+    expect(show(document.body.children[3]!)).toBe("ab");
+    // <X> and <x> are different types, so the second <x> is the third child.
+    expect([...box.children].map(show)).toEqual(["", "", "g"]);
+  });
 });
 
 describe("querySelectorAll result storage", () => {

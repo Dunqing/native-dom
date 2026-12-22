@@ -60,14 +60,14 @@ pre[dir="auto" i] {
   unicode-bidi: plaintext;
 }
 
-/* https://svgwg.org/svg2-draft/styling.html#UAStyleSheet; the store keeps SVG names in
- * lowercase. */
+/* https://svgwg.org/svg2-draft/styling.html#UAStyleSheet. SVG names are spelled as
+ * created: an XML document matches them exactly, an HTML document ignoring case. */
 svg|svg:not(:root),
 svg|symbol,
 svg|image,
 svg|marker,
 svg|pattern,
-svg|foreignobject {
+svg|foreignObject {
   overflow: hidden;
 }
 
@@ -78,7 +78,7 @@ svg|svg {
 }
 
 svg|text,
-svg|foreignobject {
+svg|foreignObject {
   display: block;
 }
 
