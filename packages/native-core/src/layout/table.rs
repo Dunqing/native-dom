@@ -21,7 +21,9 @@ use taffy::{
 use stylo_taffy::CopyStyleGetters as _;
 
 use super::tree::{resolve_calc, LayoutPass};
+use super::LBox;
 
+pub(super) mod collapse;
 mod columns;
 mod rows;
 
@@ -43,19 +45,19 @@ struct Cell {
 
 /// Places the cells of a row group's rows `rows` in columns, after the cells of earlier rows
 /// that span down into them (Chromium's `ColspanCellTabulator`), and appends the rows.
-fn place_section(pass: &LayoutPass<'_>, rows: &[u32], group: Option<u32>, out: &mut Vec<Row>) {
+fn place_section(boxes: &[LBox], rows: &[u32], group: Option<u32>, out: &mut Vec<Row>) {
     // The columns cells of earlier rows still cover: (first column, span, rows left).
     let mut covered: Vec<(usize, usize, usize)> = Vec::new();
     for (i, &row) in rows.iter().enumerate() {
         let mut col = 0;
         let mut cells = Vec::new();
-        for &cell in &pass.lbox(node(row)).children {
+        for &cell in &boxes[row as usize].children {
             for &(start, span, _) in &covered {
                 if start <= col && col < start + span {
                     col = start + span;
                 }
             }
-            let b = pass.lbox(node(cell));
+            let b = &boxes[cell as usize];
             let span = b.col_span().max(1) as usize;
             let row_span = b.row_span();
             let left = rows.len() - i;
@@ -88,66 +90,76 @@ fn node(index: u32) -> NodeId {
     NodeId::from(index as usize)
 }
 
+/// A table's rows and row groups. Rows directly in the table form row groups between the
+/// others, and each row group starts at row `sections[i]`.
+pub(super) struct Grid {
+    rows: Vec<Row>,
+    groups: Vec<u32>,
+    sections: Vec<usize>,
+}
+
+impl Grid {
+    /// The grid of the table with children `children`, its sections in table order: the
+    /// first `<thead>`, the bodies and rows, then the first `<tfoot>` (Chromium's section
+    /// order).
+    fn of(boxes: &[LBox], children: &[u32]) -> Self {
+        let display = |c: u32| boxes[c as usize].style.clone_display();
+        let first = |d| children.iter().copied().find(|&c| display(c) == d);
+        let (header, footer) = (
+            first(Display::TableHeaderGroup),
+            first(Display::TableFooterGroup),
+        );
+        let in_order = header
+            .into_iter()
+            .chain(
+                children
+                    .iter()
+                    .copied()
+                    .filter(|&c| Some(c) != header && Some(c) != footer),
+            )
+            .chain(footer);
+        let mut grid = Grid {
+            rows: Vec::new(),
+            groups: Vec::new(),
+            sections: Vec::new(),
+        };
+        let mut loose = Vec::new();
+        let flush = |loose: &mut Vec<u32>, grid: &mut Grid| {
+            if !loose.is_empty() {
+                grid.sections.push(grid.rows.len());
+                place_section(boxes, loose, None, &mut grid.rows);
+                loose.clear();
+            }
+        };
+        for child in in_order {
+            match display(child) {
+                Display::TableRow => loose.push(child),
+                Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup => {
+                    flush(&mut loose, &mut grid);
+                    grid.groups.push(child);
+                    grid.sections.push(grid.rows.len());
+                    let rows = &boxes[child as usize].children;
+                    place_section(boxes, rows, Some(child), &mut grid.rows);
+                }
+                _ => {}
+            }
+        }
+        flush(&mut loose, &mut grid);
+        grid
+    }
+}
+
 pub(crate) fn compute(
     pass: &mut LayoutPass<'_>,
     table: NodeId,
     inputs: LayoutInput,
 ) -> LayoutOutput {
-    // Table structure: rows directly in the table or in row groups, cells in rows. Rows
-    // directly in the table form row groups between the others, and each row group starts
-    // at index `sections[i]` of `rows`.
-    let mut rows: Vec<Row> = Vec::new();
-    let mut groups: Vec<u32> = Vec::new();
-    let mut sections: Vec<usize> = Vec::new();
     let children = pass.lbox(table).children.clone();
-    // Sections in table order: the first `<thead>`, the bodies and rows, then the first
-    // `<tfoot>` (Chromium's section order).
-    let first = |display| {
-        children
-            .iter()
-            .copied()
-            .find(|&c| pass.lbox(node(c)).style.clone_display() == display)
-    };
-    let (header, footer) = (
-        first(Display::TableHeaderGroup),
-        first(Display::TableFooterGroup),
-    );
-    let sections_in_order = header
-        .into_iter()
-        .chain(
-            children
-                .iter()
-                .copied()
-                .filter(|&c| Some(c) != header && Some(c) != footer),
-        )
-        .chain(footer);
-    let mut loose_rows = Vec::new();
-    let flush = |pass: &LayoutPass<'_>,
-                 loose: &mut Vec<u32>,
-                 rows: &mut Vec<Row>,
-                 sections: &mut Vec<usize>| {
-        if !loose.is_empty() {
-            sections.push(rows.len());
-            place_section(pass, loose, None, rows);
-            loose.clear();
-        }
-    };
-    for child in sections_in_order {
-        let display = pass.lbox(node(child)).style.clone_display();
-        if display == Display::TableRow {
-            loose_rows.push(child);
-        } else if matches!(
-            display,
-            Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup
-        ) {
-            flush(pass, &mut loose_rows, &mut rows, &mut sections);
-            groups.push(child);
-            sections.push(rows.len());
-            let group_rows = pass.lbox(node(child)).children.clone();
-            place_section(pass, &group_rows, Some(child), &mut rows);
-        }
-    }
-    flush(pass, &mut loose_rows, &mut rows, &mut sections);
+    let Grid {
+        rows,
+        groups,
+        sections,
+    } = Grid::of(&pass.engine.boxes, &children);
     let captions = Captions::of(pass, &children);
     if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
         return anonymous_cell(pass, table, inputs, &captions);
