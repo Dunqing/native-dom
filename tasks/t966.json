@@ -1,0 +1,17 @@
+{
+  "id": "t966",
+  "title": "Verify failures on main: regressions since v0.0.14?",
+  "depends_on": [],
+  "files": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nInvestigation only: no product code, no fix, nothing on main, no issues or PRs. v0.0.15 is about to ship from main; find out whether main 1950207 lays anything out wrong that v0.0.14 (tag packages-v0.0.14) lays out right.\n\nBackground: in t964's review, 300 random table mutation sequences x 8 steps (gen.py seed 1) under debug layout verify panicked in 9 cases on main 1950207 as well as on the table branch. Read results/t964-a1.json. Data: wip/perf-2-t964-data f6c66d8, research/t964-probe/ (generator, minimizers, cases, verify panics per side, Chromium 159 output). Gotchas from t964: the probe's mutation format is parent then '>child' (appendChild); debug verify only runs on a relayout with clean or moved boxes, so a wrong first relayout shows at the next one; compare release-like geometry (PROBE_NOVERIFY=1) with a fresh load to place it.\n\n1. Run those 9 cases on v0.0.14 and on main 1950207. Minimize them, group them by cause, and name the commit that introduced each cause (bisect packages-v0.0.14..1950207, or say it predates v0.0.14).\n2. For each cause, compare release-like incremental geometry with a fresh layout and with Chromium 159, on both versions. A debug-verify panic alone is not a user-visible bug: say which causes change geometry.\n3. Anything v0.0.14 lays out right and main lays out wrong is a regression v0.0.15 would ship: report it with a minimal reproduction (HTML plus mutation steps, the three geometries, the commit).\n4. Then run 300 more random cases with other seeds on v0.0.14 and main, looking for regressions only, and report seeds and counts.\n\nPush data and notes to wip/perf-2-t966-data under research/t966-probe/. The collapsed-border must-fix in the table branch is the user's open question: don't investigate or fix it.\n\nDone when the 9 cases are grouped and attributed, the 300 new cases are run on both, and the result says plainly which regressions v0.0.15 would ship (or none). Status `landed` with the data SHA; `\"finding\": \"negative\"` if there is no regression. A found regression is also `landed`: give its reproduction in the summary and say a fix task is needed. Keep your result short.",
+  "model": null,
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "note": "r22 pass 90: from t964's 9 cases that also fail on main; investigation only"
+}
