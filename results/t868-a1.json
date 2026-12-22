@@ -1,0 +1,23 @@
+{
+ "task": "t868",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "0a5d740",
+ "reviewed": "b90a068..0a5d740 (wip/perf-2-t867, one commit on main b90a068; no rebase needed)",
+ "wip_branch": null,
+ "gate": "Review only, no code change. On 0a5d740 (release binding): cargo test -p native_dom_native_core --lib query 55 passed; runtime src/runtime-query.test.ts 39 passed. /code-review medium on b90a068..0a5d740: no important findings.",
+ "summary": [
+  "Approve 0a5d740 as is. Every claimed bug reproduces on b90a068 and is fixed on 0a5d740, checked against Chromium 159 (Playwright) with 70 querySelectorAll/matches/closest cases: XML type selectors ignoring case (item/ITEM matched <Item>), createElement in XMLDocument (foo/FOO matched Foo), :nth-of-type/:only-of-type merging <Item> and <item>, and createElementNS(html, 'ABC'/'DIV') matching abc/div in an HTML document.",
+  "New-bug hunt, all matching Chromium on 0a5d740: XML nodes adopted into an HTML document (null-namespace <Item> matches item/ITEM/Item; XHTML <DIV> matches neither div nor DIV; <Item>/<item> stay separate of-types), HTML nodes adopted into an XML document (div, SVG linearGradient, x-Foo), an HTML document whose element_names is non-empty (parsed <div>/<foo> plus createElement('FOO'/'Div') still match and group by type), and :is/:not/*|Item/combinators. element_names is copied on adoption (document/mutation.rs), so the per-store is_html_document check holds per node.",
+  "Tag-name index: query.rs and servo.rs use it only for candidate slices keyed by the lowercased name, and every candidate is matched afterwards through matches_tag/has_local_name, so the index stays a superset and needs no change. Stylesheet matching (stylo/dom.rs has_local_name) is untouched by the diff; its mirror gap is t875."
+ ],
+ "known_gaps": [
+  "Minor perf, code reading only: ServoFallback::applies returns true for any fallback in quirks mode, so in a quirks-mode HTML document a selector whose type has uppercase letters but no class or id (e.g. `DIV`, `linearGradient`) now matches with Servo instead of the chains. Results are the same; it costs the slower matcher on such selectors in quirks documents only. Fix if wanted: keep a has_class_or_id flag and apply in quirks mode only when it is set.",
+  "Minor memory: a mixed-case type selector now keeps a boxed ServoFallback (source copy) in HTML documents, where it is never used.",
+  "Pre-existing, unchanged (t867 lists it): createElementNS(svg, 's:rect') keeps 's:rect' as its local name, so `rect` doesn't match it (Chromium matches 2 of 2 in the test, native 1)."
+ ],
+ "gotchas": [
+  "Switching a checkout between commits needs a binding rebuild (napi build --release, about 30 s) and a runtime build before rerunning a repro; the .node file isn't per commit.",
+  "Playwright page.evaluate treats a string that starts with `function` as a function, so prepend a comment line when evaluating a file that declares one."
+ ]
+}
