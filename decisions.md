@@ -1341,3 +1341,9 @@ Candidates, recorded and not queued: (1) ::before/::after boxes and line boxes b
 Candidates from t917 (results/t917-a1.json), recorded and not queued: max-width/min-width keywords on tables resolve as none (5 Trilium ckeditor5 known failures); a width: min-content table in a column flex container gets the wrong height (104x14 vs 104x24); an abspos box's static position in an RTL inline formatting context ignores direction (x 0 vs Chromium 74).
 
 Once t917 is on main, monitor-native-dom's known-failure entry for "a table whose width depends on its content" can go. Don't message t921's session about it yet.
+
+## 2026-12-22 ~11:50 UTC (r22 pass 69): scope frozen for v0.0.15
+
+Coordinator's proposal (not a user quote): finish the running fixes (t940; t941 caret; t942 animations; t938 slowdown; t936, its review and landing; t935 float, its review and landing), then run the real-world suites once on the final commit so v0.0.15 is ready for the user to release. The user answered: "Go ahead".
+
+So: scope is frozen to those tasks (with the landing t943 and fixes their reviews require). Other candidates stay unqueued until after v0.0.15. The go covers queueing the test run only (t944, t945, t946): no release, tag, publish, version bump or workflow dispatch. The user starts the release.

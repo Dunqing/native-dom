@@ -17,6 +17,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
- "note": "r22 pass 59: t917 only; t936 and t935 are reviewed by t937. Start once t917 has pushed its wip head. r22 pass 65: started while t917 is blocked only on landing (depends_on was [t917]).; r22 pass 66: nothing must-fix or structural; 2e222dd lands as is"
+ "archived": true,
+ "note": "r22 pass 59: t917 only; t936 and t935 are reviewed by t937. Start once t917 has pushed its wip head. r22 pass 65: started while t917 is blocked only on landing (depends_on was [t917]).; r22 pass 66: nothing must-fix or structural; 2e222dd lands as is; r22 pass 69: archived"
 }

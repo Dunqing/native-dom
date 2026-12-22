@@ -1,23 +1,23 @@
 {
-  "id": "t932",
-  "title": "Caret line move skips contenteditable=false content",
-  "depends_on": [
-    "t930"
-  ],
-  "files": [
-    "packages/native-core/src/layout/caret.rs",
-    "docs/design/layout-precision.md",
-    "docs/compatibility.md"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix the caret line move question in results/t890-a1.json (also read results/t929-a*.json): line_move in packages/native-core/src/layout/caret.rs enters contenteditable=false content; Chromium skips to editable positions. It is the last of t890's 16 tests (Trilium inline_widget_caret.spec.ts, 'enters a wrapped widget on its last line, and leaves it from its first'). Measure Chromium first, add a regression test, run the AGENTS.md gate and native-core commands, and the WPT folders the change can reach. Trilium and ckeditor are read-only: nothing posted outside this repository's branches.\n\nAlso (added r22 pass 64): Trilium's \"InlineWidgetCaret > real key presses > enters a wrapped widget on its last line, and leaves it from its first\" still fails at b61b71d: ArrowDown into a three-line widget at the start of a paragraph puts the caret at offset 0 instead of 1. Cover it if it has the same cause; otherwise report it as a known gap.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t932 and report `blocked` with the plan \"land <sha> on main\".",
-  "model": null,
-  "effort": "high",
-  "status": "blocked",
-  "session": "session_018ogydYE9daXVbx6UHWMj8D",
-  "attempts": 1,
-  "wip_branch": "wip/perf-2-t932",
-  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
-  "blocked_by": "landing only: t941",
-  "archived": false,
-  "note": "r22 pass 56, coordinator's decision under the user's ckeditor follow-ups request; r22 pass 67: ready at 7ae88d3 (3 commits on f58785e), files outside the brief accepted"
+ "id": "t932",
+ "title": "Caret line move skips contenteditable=false content",
+ "depends_on": [
+  "t930"
+ ],
+ "files": [
+  "packages/native-core/src/layout/caret.rs",
+  "docs/design/layout-precision.md",
+  "docs/compatibility.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix the caret line move question in results/t890-a1.json (also read results/t929-a*.json): line_move in packages/native-core/src/layout/caret.rs enters contenteditable=false content; Chromium skips to editable positions. It is the last of t890's 16 tests (Trilium inline_widget_caret.spec.ts, 'enters a wrapped widget on its last line, and leaves it from its first'). Measure Chromium first, add a regression test, run the AGENTS.md gate and native-core commands, and the WPT folders the change can reach. Trilium and ckeditor are read-only: nothing posted outside this repository's branches.\n\nAlso (added r22 pass 64): Trilium's \"InlineWidgetCaret > real key presses > enters a wrapped widget on its last line, and leaves it from its first\" still fails at b61b71d: ArrowDown into a three-line widget at the start of a paragraph puts the caret at offset 0 instead of 1. Cover it if it has the same cause; otherwise report it as a known gap.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t932 and report `blocked` with the plan \"land <sha> on main\".",
+ "model": null,
+ "effort": "high",
+ "status": "blocked",
+ "session": "session_018ogydYE9daXVbx6UHWMj8D",
+ "attempts": 1,
+ "wip_branch": "wip/perf-2-t932",
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": "landing only: t941",
+ "archived": true,
+ "note": "r22 pass 56, coordinator's decision under the user's ckeditor follow-ups request; r22 pass 67: ready at 7ae88d3 (3 commits on f58785e), files outside the brief accepted; r22 pass 69: archived"
 }
