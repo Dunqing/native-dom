@@ -3841,3 +3841,44 @@ fn has_anchor_restyles_for_a_type_only_compound_insertion() {
         assert_eq!(engine.value(&store, anchor, "order").as_deref(), Some("0"));
     }
 }
+
+/// `:empty + b` and `:empty ~ b` among a shadow root's children follow an earlier
+/// sibling's emptiness. Stylo keeps no selector flags for a parent that isn't an
+/// element, so the later siblings were left with their old styles (t914).
+#[test]
+fn empty_sibling_rules_restyle_shadow_root_children() {
+    let mut store = parse_html_document("<div id=host></div>").unwrap();
+    let host = by_id(&store, "host");
+    let root = store.create_document_fragment();
+    let p = store.create_element("p");
+    let i = store.create_element("i");
+    let b = store.create_element("b");
+    let x = store.create_text("x");
+    store.append_child(i, x).unwrap();
+    for c in [p, i, b] {
+        store.append_child(root, c).unwrap();
+    }
+    store.attach_shadow_root(host, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_shadow_sheets(
+        root,
+        vec![":empty + * { order: 1 } :empty ~ b { flex-grow: 2 }".to_owned()],
+    );
+    engine.flush(&mut store, 0.0);
+    let values = |engine: &StyleEngine, store: &DocumentStore| {
+        [(i, "order"), (b, "order"), (b, "flex-grow")]
+            .map(|(id, prop)| engine.value(store, id, prop).unwrap_or_default())
+    };
+    // Values from Chromium 159.
+    assert_eq!(values(&engine, &store), ["1", "0", "2"]);
+    let text = store.create_text("t");
+    store.append_child(p, text).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(values(&engine, &store), ["0", "0", "0"], "p gets text");
+    store.set_node_value(text, "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(values(&engine, &store), ["1", "0", "2"], "p's text emptied");
+    store.set_node_value(text, "t").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(values(&engine, &store), ["0", "0", "0"], "p's text filled");
+}
