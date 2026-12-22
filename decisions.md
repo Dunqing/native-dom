@@ -1227,3 +1227,5 @@ Decision (2026-12-22, r22 pass 12, CodSpeed): the user said, quoted: "start the 
 Decision (2026-12-22, r22, release run): the coordinator asked: "Want me to cancel the outdated release run 50957826963 on native-dom?" The user answered: "yes". The coordinator cancelled it at about 03:10 UTC (the run reads completed/cancelled at 03:09:37, head 4d84deb). This covers that run only; no other release workflow is to be cancelled, re-run or dispatched, and nothing published or tagged.
 
 2026-12-22 03:51 UTC (r22 pass 16): the landing hold's condition is met (release runs 50958284719 and 50965653443 succeeded, all 13 packages at 0.0.14). Landings on main are scheduled one at a time by the pass (t877, then t878).
+
+Decision (2026-12-22 ~04:05 UTC, r22 pass 17, ckeditor follow-ups): the user said, quoted: "start the ckeditor follow-ups now that v0.0.14 is out". It covers the two ckeditor items left from t842: <col>/<colgroup> widths (t879, review t880) and verifying the 23 unverified failures (t881). The t850 layout gaps (SVG with only a viewBox or width, input type=image) were not asked for and stay unqueued.
