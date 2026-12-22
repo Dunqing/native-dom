@@ -3872,3 +3872,17 @@ fn absolutely_positioned_boxes_in_table_cells_and_captions() {
         }
     }
 }
+
+/// A box that a positioned row contains reaches the scrollable overflow of the table's
+/// scroll container (Chromium 159: 259x326).
+#[test]
+fn a_box_a_positioned_row_contains_reaches_the_scrollable_overflow() {
+    let doc = layout(
+        "<!DOCTYPE html><div id=s style='overflow:auto;height:50px;width:200px;position:relative'>\
+         <table style='border-spacing:4px;border:3px solid'><tr><td><i></i></td></tr>\
+         <tr style='position:relative'><td><i></i><div style='position:absolute;top:5px;left:2px;height:300px;width:250px'></div></td></tr></table></div>",
+        TABLE_WIDTH_CSS,
+    );
+    let g = doc.layout.geometry(doc.id("s")).unwrap();
+    assert_eq!((g.scroll_width, g.scroll_height), (259.0, 326.0));
+}

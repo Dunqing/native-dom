@@ -15,7 +15,7 @@ use taffy::{
     compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout,
     LayoutContainingBlock as _, LayoutInput, LayoutOutput, LayoutPartialTree as _, MaybeMath as _,
     MaybeResolve as _, NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis,
-    ResolveOrZero as _, RunMode, Size, SizingMode,
+    ResolveOrZero as _, RunMode, ScrollableOverflow, Size, SizingMode,
 };
 
 use stylo_taffy::CopyStyleGetters as _;
@@ -359,6 +359,9 @@ pub(crate) fn compute(
     // Absolutely positioned boxes in the cells and captions whose containing block is the
     // table or an ancestor, from the table's border box.
     let mut oof_candidates = OofCandidates::new();
+    // The scrollable overflow of those that rows and row groups contain, from the table's
+    // padding box.
+    let mut claimed_overflow = None;
     if inputs.run_mode == RunMode::PerformLayout {
         let origin = Point {
             x: pb.left + spacing_x,
@@ -434,7 +437,17 @@ pub(crate) fn compute(
                 size,
                 ..Layout::new()
             };
-            let mut unclaimed = claim_oof(pass, node(row.row), row_candidates, size);
+            let at = Point {
+                x: origin.x - border.left,
+                y: origin.y + y - border.top,
+            };
+            let mut unclaimed = claim_oof(
+                pass,
+                node(row.row),
+                row_candidates,
+                size,
+                (at, &mut claimed_overflow),
+            );
             unclaimed.translate(location);
             match row.group {
                 Some(g) => match group_candidates.iter_mut().find(|e| e.0 == g) {
@@ -461,7 +474,17 @@ pub(crate) fn compute(
             };
             if let Some(i) = group_candidates.iter().position(|e| e.0 == group) {
                 let candidates = group_candidates.swap_remove(i).1;
-                let mut unclaimed = claim_oof(pass, node(group), candidates, size);
+                let at = Point {
+                    x: location.x - border.left,
+                    y: location.y - border.top,
+                };
+                let mut unclaimed = claim_oof(
+                    pass,
+                    node(group),
+                    candidates,
+                    size,
+                    (at, &mut claimed_overflow),
+                );
                 unclaimed.translate(location);
                 oof_candidates.append(&mut unclaimed);
             }
@@ -507,8 +530,11 @@ pub(crate) fn compute(
         width: size.width.max(pb.horizontal_axis_sum()),
         height: size.height.max(pb.vertical_axis_sum()),
     };
+    let overflow = claimed_overflow.map_or(ScrollableOverflow::ZERO, |rect| {
+        ScrollableOverflow::new(taffy::Rect::ZERO.union(rect), Point { x: false, y: false })
+    });
     with_oof(
-        LayoutOutput::from_outer_size(size),
+        LayoutOutput::from_sizes(size, overflow),
         inputs,
         border,
         oof_candidates,
@@ -518,12 +544,14 @@ pub(crate) fn compute(
 /// Lays out the absolutely positioned boxes from the cells of a row or row group `size`
 /// big that it is the containing block of, as Chromium does for a positioned row, and
 /// returns the others. Rows and row groups have no layout pass of their own, so this
-/// replaces `compute_oof_layout` for them.
+/// replaces `compute_oof_layout` for them; the scrollable overflow of the boxes it lays out
+/// joins `overflow`, moved by `at`.
 fn claim_oof(
     pass: &mut LayoutPass<'_>,
     part: NodeId,
     candidates: OofCandidates,
     size: Size<f32>,
+    (at, overflow): (Point<f32>, &mut Option<taffy::Rect<f32>>),
 ) -> OofCandidates {
     pass.clear_hoisted_children(part);
     if candidates.is_empty() {
@@ -545,6 +573,16 @@ fn claim_oof(
         direction,
         claims,
     );
+    if !result.hoisted.is_empty() {
+        let r = result.scrollable_overflow_rect;
+        let r = taffy::Rect {
+            left: r.left + at.x,
+            right: r.right + at.x,
+            top: r.top + at.y,
+            bottom: r.bottom + at.y,
+        };
+        *overflow = Some(overflow.map_or(r, |o: taffy::Rect<f32>| o.union(r)));
+    }
     pass.add_hoisted_children(part, &result.hoisted);
     result.unclaimed
 }
