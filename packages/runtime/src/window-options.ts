@@ -330,17 +330,18 @@ export function createRequestConstructor(location: { href: string }): typeof glo
       let source = requestSignals.get(input as Request);
       // Observe the signal during Web IDL conversion without evaluating a
       // getter twice, changing its receiver or changing dictionary read order.
+      // A FormData made before the link (form-data.ts) is converted by withHostBody.
+      const hostInit = withHostBody(init);
       const options =
-        init && typeof init === "object"
-          ? new Proxy(init, {
+        hostInit && typeof hostInit === "object"
+          ? new Proxy(hostInit, {
               get(target, key) {
                 const value = Reflect.get(target, key, target);
                 if (key === "signal" && value !== undefined) source = value;
-                // A FormData made before the link (form-data.ts).
-                return key === "body" ? hostFetchBody(value) : value;
+                return value;
               }
             })
-          : init;
+          : hostInit;
       super(resolveRequestInput(input, location.href), options);
       if (source instanceof HostSignal) linkDependentSignal(this, source);
     }
@@ -381,7 +382,10 @@ export function createFetchFunction(
 ): typeof globalThis.fetch {
   // Test environments can install this wrapper as globalThis.fetch after setup.
   const hostFetch = globalThis.fetch;
-  // A replaced fetch (a mock) gets the caller's init, FormData body included (withHostBody).
+  // A replaced fetch (a mock) gets the caller's init unless its body is a FormData made
+  // before the link: then it gets a copy with the multipart Blob (withHostBody). A mock and
+  // a wrapper that calls Node's fetch look the same from here, and the wrapper must send
+  // multipart, so a mock can't get the FormData itself (9b60e45).
   if (hostFetch !== nodeFetch) {
     return (input, init) =>
       inRealm(
@@ -442,20 +446,56 @@ function rethrowInRealm(error: unknown): never {
  * undici, so linking the window's FormData to Node's adds no load here. A FormData that
  * Node's constructor didn't make, because it was made before the link, or because a test
  * environment installed the window's FormData on the global and left nothing to link, is
- * read through and replaced by its multipart encoding, once, during undici's dictionary
- * conversion.
+ * replaced by its multipart encoding. Any other init comes back as it is, so a replaced
+ * fetch (a mock) gets the caller's object, as in v0.0.13.
  */
 function withHostBody(init: RequestInit | undefined): RequestInit | undefined {
   linkGlobalHostFormData();
   if (init === null || typeof init !== "object") {
     return init;
   }
-  return new Proxy(init, {
-    get(target, key) {
-      const value = Reflect.get(target, key, target);
-      return key === "body" ? hostFetchBody(value) : value;
+  const own = Object.getOwnPropertyDescriptor(init, "body");
+  if (own === undefined || !("value" in own)) {
+    if (own === undefined && !("body" in init)) {
+      return init;
     }
-  });
+    // A getter or an inherited body is read once, during undici's dictionary conversion.
+    // A Proxy's get may return another value here: the target has no read-only own body.
+    return new Proxy(init, {
+      get(target, key) {
+        const value = Reflect.get(target, key, target);
+        return key === "body" ? hostFetchBody(value) : value;
+      }
+    });
+  }
+  const body = hostFetchBody(own.value);
+  if (body === own.value) {
+    return init;
+  }
+  if (own.writable || own.configurable) {
+    // The init's own getters keep it as their receiver. A wrapper that copies the init by
+    // its descriptors gets the Blob too.
+    return new Proxy(init, {
+      get(target, key) {
+        return key === "body" ? body : Reflect.get(target, key, target);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        return key === "body"
+          ? { ...own, value: body }
+          : Reflect.getOwnPropertyDescriptor(target, key);
+      }
+    });
+  }
+  // A Proxy over a frozen init must return its FormData, so the host gets a copy, whose
+  // getters run with the copy as receiver.
+  const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(init);
+  descriptors.body = {
+    value: body,
+    writable: true,
+    enumerable: own.enumerable,
+    configurable: true
+  };
+  return Object.create(Object.getPrototypeOf(init) as object | null, descriptors) as RequestInit;
 }
 
 /** The caller's init, read through, with the host dispatcher unless it names one. */
