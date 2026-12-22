@@ -1,0 +1,18 @@
+median head  median-of-processes   181.07 us  sd  15.40  min  155.11
+median base  median-of-processes   187.56 us  sd  11.66  min  158.80
+median head2 median-of-processes   185.09 us  sd  12.88  min  158.36
+   head/base       mean ratio  -2.57%  95% CI [ -7.07%,  +2.08%]  median  -2.69%
+   A/A head2/head  mean ratio  +1.46%  95% CI [ -2.11%,  +4.99%]  median  +1.57%
+   head2/base      mean ratio  -1.62%  95% CI [ -5.62%,  +2.32%]  median  -0.47%
+p10    head  median-of-processes   118.76 us  sd   5.82  min  112.51
+p10    base  median-of-processes   119.61 us  sd   5.40  min  113.04
+p10    head2 median-of-processes   119.47 us  sd   8.55  min  114.08
+   head/base       mean ratio  -0.69%  95% CI [ -3.19%,  +1.92%]  median  +0.27%
+   A/A head2/head  mean ratio  +1.01%  95% CI [ -1.95%,  +5.33%]  median  -0.10%
+   head2/base      mean ratio  -0.05%  95% CI [ -2.05%,  +2.26%]  median  -0.54%
+mean   head  median-of-processes   191.05 us  sd  18.96  min  164.20
+mean   base  median-of-processes   198.73 us  sd  10.67  min  171.29
+mean   head2 median-of-processes   197.63 us  sd  14.10  min  168.38
+   head/base       mean ratio  -2.07%  95% CI [ -6.75%,  +2.72%]  median  -4.21%
+   A/A head2/head  mean ratio  +1.13%  95% CI [ -2.62%,  +4.77%]  median  +1.51%
+   head2/base      mean ratio  -1.59%  95% CI [ -5.01%,  +1.62%]  median  +0.31%

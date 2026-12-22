@@ -17,3 +17,32 @@
 ==9629== Command: /opt/node24/bin/node --experimental-import-meta-resolve --require /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/suppress-warnings.cjs --conditions node --conditions development --interpreted-frames-native-stack --allow-natives-syntax --hash-seed=1 --random-seed=1 --no-opt --always-sparkplug --predictable --predictable-gc-schedule --expose-gc --no-concurrent-sweeping --max-old-space-size=4096 --no-minor-gc-task --no-maglev /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/dist/workers/forks.js
 ==9629== 
 ==9629== For interactive control, run 'callgrind_control -h'.
+==9629== brk segment overflow in thread #1: can't grow to 0x7443000
+==9629== (see section Limitations in user manual)
+==9629== NOTE: further instances of this message will not be shown
+==9629== Warning: unknown callgrind client request code 43540006
+==9629== 
+==9629== Process terminating with default action of signal 15 (SIGTERM)
+==9629==    at 0x7914DB0: epoll_pwait (epoll_pwait.c:40)
+==9629==    by 0x1A4E793: uv__io_poll (linux.c:1451)
+==9629==    by 0x1A38DD6: uv_run (core.c:460)
+==9629==    by 0x9EEAD4: node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Start()::{lambda(void*)#1}::_FUN(void*) (in /opt/node24/bin/node)
+==9629==    by 0x7887873: start_thread (pthread_create.c:447)
+==9629==    by 0x7914903: clone (clone.S:100)
+==9629== 
+==9629== Events    : Ir
+==9629== Collected : 2900268137
+==9629== 
+==9629== I   refs:      2,900,268,137
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 31 skipped (32)
+   Start at  21:57:38
+   Duration  150.46s (transform 59%, tests 25%, import 15%)
+
+[CodSpeed] @codspeed/vitest-plugin v6.1.1 - teardown
+==9577== 
+==9577== Events    : Ir
+==9577== Collected : 10755751655
+==9577== 
+==9577== I   refs:      10,755,751,655

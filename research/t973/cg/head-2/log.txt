@@ -1,0 +1,40 @@
+==9990== Callgrind, a call-graph generating cache profiler
+==9990== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==9990== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==9990== Command: /opt/node24/bin/node node_modules/vitest/vitest.mjs bench --run --config vitest.codspeed.config.ts -t type\ 22\ characters\ into\ an\ input
+==9990== 
+==9990== For interactive control, run 'callgrind_control -h'.
+==9990== brk segment overflow in thread #1: can't grow to 0x7450000
+==9990== (see section Limitations in user manual)
+==9990== NOTE: further instances of this message will not be shown
+
+ RUN  v5.1.2 /home/user/native-dom/packages/bench
+
+[CodSpeed] @codspeed/vitest-plugin v6.1.1 - setup
+==10019== Callgrind, a call-graph generating cache profiler
+==10019== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==10019== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==10019== Command: /opt/node24/bin/node --experimental-import-meta-resolve --require /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/suppress-warnings.cjs --conditions node --conditions development --interpreted-frames-native-stack --allow-natives-syntax --hash-seed=1 --random-seed=1 --no-opt --always-sparkplug --predictable --predictable-gc-schedule --expose-gc --no-concurrent-sweeping --max-old-space-size=4096 --no-minor-gc-task --no-maglev /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/dist/workers/forks.js
+==10019== 
+==10019== For interactive control, run 'callgrind_control -h'.
+==10019== brk segment overflow in thread #1: can't grow to 0x743d000
+==10019== (see section Limitations in user manual)
+==10019== NOTE: further instances of this message will not be shown
+==10019== Warning: unknown callgrind client request code 43540006
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 31 skipped (32)
+   Start at  22:02:38
+   Duration  86.11s (tests 55%, import 33%, transform 11%, worker 1%)
+
+[CodSpeed] @codspeed/vitest-plugin v6.1.1 - teardown
+==10019== 
+==10019== Events    : Ir
+==10019== Collected : 2849856197
+==10019== 
+==10019== I   refs:      2,849,856,197
+==9990== 
+==9990== Events    : Ir
+==9990== Collected : 2516729907
+==9990== 
+==9990== I   refs:      2,516,729,907
