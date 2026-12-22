@@ -1,0 +1,32 @@
+{
+ "task": "t897",
+ "attempt": 2,
+ "status": "landed",
+ "sha": "2d317fd",
+ "commits": {
+  "t882 (svg/image sizes)": [
+   "785828b",
+   "f24fd28",
+   "06609a3"
+  ],
+  "t869+t870 (closed window frees trees)": [
+   "980d1ac",
+   "260a876",
+   "1e2a6e9",
+   "5db65ca",
+   "ab773b8"
+  ],
+  "t860+t861 (no mimalloc huge pages)": [
+   "42e2450",
+   "2f40a78"
+  ],
+  "t860 stale docs": [
+   "2d317fd docs: describe huge pages now that the binding keeps its heap out of them (packages/vitest/README.md, docs/diagnostics.md)"
+  ]
+ },
+ "base": "a75d98a (main moved from 1e67b41 during the gate)",
+ "gate": "Full gate + native-core commands + release:packages:pack passed on 9a86beb (on 1e67b41) and again on 2d317fd after rebasing onto a75d98a (rebase conflicted in layout/tests.rs and a75d98a touches native-core layout). On 2d317fd: CI success (run 50991420716), WPT full manifest success (50991420799), CodSpeed success (50991420823).",
+ "summary": "Landed the three reviewed changes as separate commits with their messages kept. range-diff against the reviewed branches shows every commit unchanged, except 785828b, whose only change is a mechanical conflict: a75d98a (table columns) and t882 both appended tests at the end of layout/tests.rs, and both are kept. The two docs t860 called stale now point to the design note and describe MIMALLOC_ALLOW_THP=0 only for V8 and other native tools.",
+ "gotchas": "main moved to a75d98a (table column layout, also in layout/build.rs and tests.rs) during the first gate run, so the gate ran twice. Unfixed findings stay with t911 (image-input fallback stretching) and t870's known release_wrappers gap.",
+ "wip_branch": "wip/perf-2-t897"
+}
