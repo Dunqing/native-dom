@@ -1,0 +1,26 @@
+{
+ "task": "t875",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land a681ecc on main (wip/perf-2-t875, one commit on main 6c4fb25)",
+ "sha": "a681ecc",
+ "wip_branch": "wip/perf-2-t875",
+ "gate": "Full AGENTS.md gate plus native-core commands on 0862c82 (Node 22): cargo fmt --check, pnpm -w check, docs:links, fmt, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack. check and fmt first failed on a long line in the new test; after vp fmt (folded into the commit) check passes (0 errors, 50 warnings as on main) and fmt passes. Rebased on main 6c4fb25: incoming commits touch none of the change's files, native-core, Cargo or workspace configuration, so per the rebase rule reran typecheck, native-core test (437 pass) and runtime test (1401 pass) on a681ecc. /code-review medium on the commit: 2 important findings, both fixed (UA sheets spelled svg|foreignobject so XML-document <foreignObject> lost display:block/overflow:hidden; link/slot/body/table-cell checks would have followed the created name instead of the store's). Fix-round review: no important findings. WPT css/selectors,css/cssom,dom/nodes,html/semantics/forms on 0862c82 (same native code as a681ecc): https://github.com/Dunqing/native-dom/actions/runs/50975512368 success, 19530/24027 subtests, 0 unexpected failures; its only gains (xml-capitalization 'Child combinator', CharacterData-surrogates) are t867's and pre-existing.",
+ "summary": [
+  "Chromium 159 (Playwright) confirms the brief: in an HTML document linearGradient{}/lineargradient{}/LINEARGRADIENT{} all style an SVG <linearGradient> (native-dom: only the lowercase one), and ABC{}/abc{} don't style an HTML element created as ABC (native-dom: both did). In an XHTML document type selectors compare exactly (native-dom ignored case).",
+  "Cause: besides has_local_name, the vendored Stylo treats an all-lowercase type selector found in the element's local_name() bucket as matched without calling has_local_name (BucketMatches::Full), and the sharing cache and Bloom filter key by local_name(). So StyNode::local now keeps the name Chromium matches by (LocalNameForSelectorMatching): the created name (t867's created_local_name), lowercased for non-HTML elements in an HTML document. It equals the stored name unless the document is XML or the store records a created name. has_local_name ignores case only for non-HTML elements in HTML documents; is_same_type compares created names (:nth-of-type tells <Item>/<item> apart). Presentational hints, form states and the link/slot/body/table-cell/legend checks keep the store's name (SN::html_local_name). UA sheets spell svg|foreignObject.",
+  "Perf: screen 9ed4319 (main+t867) vs e6fa3ae (final code but a comment): no row CHANGED. Microbenchmark (full restyle of 3,000 elements under 400 type-selector rules, both alloc-counter release bindings loaded in one process, 300 alternating restyles, 6 runs with load order swapped): the first version was +2-4% (has_local_name's added branch); with the ignore-case path split out #[cold] and has_local_name #[inline], ratio 0.99-1.01 (median 1.005) vs an A/A pair of two builds of 9ed4319 at 0.989-1.011. Recorded at the site per the optimization-comment rule.",
+  "Tests: runtime-query.test.ts 'styles by type selectors with the same case rules' (HTML document, expectations checked in Chromium 159); stylo/tests.rs type_selectors_match_created_names_in_xml_documents (fails without the fix, and without the UA foreignObject change). docs/design/selector-engine.md records the decision."
+ ],
+ "known_gaps": [
+  "Vendored style_adjuster compares parent.local_name() with atom foreignObject; in an HTML document the synced name is lowercase, so an <svg> inside <foreignObject> isn't treated as topmost (pre-existing, vendor code, unchanged).",
+  "Prefixed HTML elements (createElementNS(html, 'p:div')): stylesheets now style them as div (Chromium matches the local name), while querySelector('div') still doesn't match them (t867's known gap on the query side).",
+  "HTML elements created with uppercase (createElementNS(html, 'A' | 'SLOT' | 'INPUT')) keep link, slot, form and hint behavior by the store's lowercased name; Chromium makes them HTMLUnknownElement (pre-existing, kept on purpose so Stylo and the store agree).",
+  "No upstream (vitest) findings."
+ ],
+ "gotchas": [
+  "Stylo's BucketMatches::Full means has_local_name alone can't change type-selector matching: TElement::local_name must be the exact matching name, or an all-lowercase rule in its bucket matches without a check.",
+  "Restyle timings are bimodal per process (about 2.6 vs 4.2 ms modes on both sides), so cross-process medians misled (head/base 1.49 on 8 rounds); loading both sides' runtimes and bindings in one process and alternating gave A/A within +-1%. Script: /tmp scratch match2.mjs pattern (import each worktree's packages/runtime/dist/index.js).",
+  "vp isn't on PATH in a fresh container; setup-repo installs the workspace dependencies."
+ ]
+}
