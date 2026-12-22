@@ -2350,8 +2350,8 @@ describe("loaded images as in Chromium", () => {
     expect([(get("a") as unknown as { naturalWidth: number }).naturalWidth, ...size("a")]).toEqual([
       0, 0, 0
     ]);
-    // A size beyond what layout can hold counts as none rather than infinity, and one
-    // beyond a double is no size.
+    // A size beyond what layout can hold, even beyond a double, is its maximum rather
+    // than infinity (Chromium 159 reports 33554428).
     const huge = get("b") as unknown as { decode(): Promise<void>; src: string };
     get("b").removeAttribute("width");
     get("b").setAttribute("height", "100");
@@ -2360,7 +2360,8 @@ describe("loaded images as in Chromium", () => {
     expect(size("b").every(Number.isFinite)).toBe(true);
     huge.src = svg(40).replace("width='40'", `width='${"9".repeat(400)}'`);
     await huge.decode();
-    expect((huge as unknown as { naturalWidth: number }).naturalWidth).toBe(0);
+    expect((huge as unknown as { naturalWidth: number }).naturalWidth).toBe(33554428);
+    expect(size("b").every(Number.isFinite)).toBe(true);
     window.close();
   });
 });
