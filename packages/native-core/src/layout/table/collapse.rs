@@ -94,11 +94,7 @@ impl Edges {
         if desired <= self.per_row {
             return;
         }
-        let rows = if self.per_row == 0 {
-            1
-        } else {
-            self.edges.len() / self.per_row
-        };
+        let rows = self.edges.len().checked_div(self.per_row).unwrap_or(1);
         let mut edges = vec![Slot::default(); rows * desired];
         for row in 0..rows {
             for i in 0..self.per_row {
