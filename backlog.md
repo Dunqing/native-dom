@@ -712,3 +712,9 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t919, 2026-12-22 (recorded, not queued)
 
 - A CSS animation restarted while still in its delay (run id 0 until its start is delivered) reuses the old CSSAnimation object; Chromium makes a new one. Pre-existing; assigning run ids at creation would fix it.
+
+## From t933, 2026-12-22 (recorded, not queued; scope frozen)
+
+- Caret line move from a nested editing host (contenteditable inside contenteditable=false inside a host): Chromium leaves for the outer host's lines; native clamps to the inner host. Pre-existing.
+- A document boundary end before a trailing placeholder: Chromium puts the end of `<p>bc<br></p>` at ('bc',2), of `a<br><br>` between the brs, of `<pre>a\nb\n</pre>` at 3, of `<p><br></p>` at (p,0); native goes after the last br or newline. Pre-existing.
+- A table followed by empty blocks, or nested in a div: the document boundary end is (host, childCount), not right after the table; a start before a leading table goes into its first cell (Chromium: (host, 0)); Down from a table's last row goes to the next cell's text (Chromium: after the table). Pre-existing.
