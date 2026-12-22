@@ -338,7 +338,8 @@ impl NativeDocument {
     /// iterations ("Infinity" for infinite), direction, fill, state ("running",
     /// "paused" or "finished"), paused local time, transition id, ...]`, times in milliseconds. Their
     /// events wait for the next `styloTickAnimations()`. Ended animations that don't
-    /// fill forwards are listed only for the elements in `ended_targets`.
+    /// fill forwards are listed only for the elements in `ended_targets`
+    /// (`styloGoneCssAnimationRuns()` checks the others the runtime holds).
     #[napi]
     pub fn stylo_css_animations(&mut self, ended_targets: Option<Vec<i64>>) -> Result<Vec<String>> {
         let ended_targets = ended_targets
@@ -397,6 +398,17 @@ impl NativeDocument {
             out.push(item.transition_id.to_string());
         }
         Ok(out)
+    }
+
+    /// Of `runs`, CSS animations' runs as `styloCssAnimations()` listed them (their
+    /// transition ids), the ones that are gone as of the last listing: their objects
+    /// go idle.
+    #[napi]
+    pub fn stylo_gone_css_animation_runs(&self, runs: Vec<u32>) -> Vec<u32> {
+        match self.stylo.as_ref() {
+            Some(engine) => engine.gone_css_animation_runs(runs),
+            None => runs,
+        }
     }
 
     /// Finishes (`finish` true) or cancels a CSS animation of `element_id` (by name)

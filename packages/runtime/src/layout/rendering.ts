@@ -147,6 +147,8 @@ export interface StyloBinding {
   // Ended animations that don't fill forwards are listed only for the elements whose
   // ids are in `endedTargets`.
   styloCssAnimations(endedTargets: number[] | null): string[];
+  // Of the listed CSS animations' runs (transition ids), the ones that are gone.
+  styloGoneCssAnimationRuns(runs: number[]): number[];
   // finish() (`finish` true) or cancel() of one of them.
   styloControlCssAnimation(
     id: number,
@@ -2556,6 +2558,11 @@ setCssAnimationHost({
   animationIndex(target, pseudo, name) {
     const style = computedStyleFor(target as Element, pseudo ?? undefined);
     return computedList(style.getPropertyValue("animation-name")).indexOf(name);
+  },
+  goneRuns(document, runs) {
+    const root = (document as Document).documentElement as Element | null;
+    const binding = root ? styloBindingFor(root) : null;
+    return binding ? binding.styloGoneCssAnimationRuns(runs) : runs;
   },
   control(animation, finish) {
     const native = animation._native;

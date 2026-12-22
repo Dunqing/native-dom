@@ -3,7 +3,7 @@
 //! `finish()` and `cancel()` reach the animations Stylo runs. See
 //! docs/design/stylo-servo-gaps.md, "Web Animations".
 
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use style::animation::{AnimationSetKey, AnimationState, KeyframesIterationState};
 use style::dom::OpaqueNode;
 use style::selector_parser::PseudoElement;
@@ -164,11 +164,11 @@ impl StyleEngine {
                 };
                 // An ended animation is listed while it fills, as getAnimations() lists
                 // the animations in effect. The runtime asks for the others of the
-                // elements it holds their objects for: it cancels one when
-                // `animation-name`, `display: none` or the element's removal drops its
-                // animation, as Chromium does. Only those elements: listing every ended
-                // animation took element.getAnimations() with 1,000 of them from 20 us
-                // to 1.8 ms (release, t920).
+                // elements with live objects script got, to see which ended since the
+                // last listing; it checks objects already held ended by their runs
+                // (`gone_css_animation_runs`). Listing every ended animation took
+                // element.getAnimations() with 1,000 of them from 20 us to 1.8 ms
+                // (release, t920).
                 let over = self.animation_ended(key, &animation.name);
                 if over && !fills_forwards(animation) && !ended(target) {
                     continue;
@@ -232,6 +232,24 @@ impl StyleEngine {
     ) -> bool {
         let key = AnimationSetKey::new(OpaqueNode(target.index() + 1), pseudo);
         run == 0 || self.marks.run(&key, &Atom::from(name)) == run
+    }
+
+    /// Of `runs`, CSS animations' runs as listed (`CssAnimationInfo::transition_id`),
+    /// the ones no animation has any longer: `animation-name`, `display: none` or the
+    /// element's removal dropped them, or a restart replaced them.
+    pub fn gone_css_animation_runs(&self, mut runs: Vec<u32>) -> Vec<u32> {
+        if runs.is_empty() {
+            return runs;
+        }
+        // Sized by the runs asked about, not by the document's animations.
+        let mut gone: FxHashSet<u32> = runs.iter().copied().collect();
+        for run in self.marks.runs() {
+            if gone.remove(&run) && gone.is_empty() {
+                break;
+            }
+        }
+        runs.retain(|run| gone.contains(run));
+        runs
     }
 
     /// Finishes or cancels a CSS animation (by name) or transition (by property, with

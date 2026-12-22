@@ -2469,6 +2469,11 @@ export interface CssAnimationHost {
     document: object,
     endedTargets: ReadonlySet<AnimationTarget> | null
   ): NativeCssAnimation[] | null;
+  /**
+   * Of `runs`, CSS animations' runs (`transitionId`) as listed, the ones that are gone
+   * as of the last listing.
+   */
+  goneRuns(document: object, runs: number[]): number[];
   /** The transition's easing: its transition-timing-function. */
   transitionEasing(target: AnimationTarget, pseudo: string | null, property: string): string;
   /** The animation's position in the animation-name list, -1 when it isn't in it. */
@@ -2883,19 +2888,13 @@ export function syncCssAnimations(
   }
   const creating = live !== undefined || !frame;
 
-  // Ended animations that don't fill are listed only for the elements of CSSAnimation
-  // objects script got, so that an object that ended, or loses its fill, stays listed
-  // until its animation is dropped. Listing them for the whole document, or keeping
-  // every object a listing made, took element.getAnimations() with 1,000 of them from
-  // 20 us to 1.8-2.5 ms (release bindings, t920, t950); per element, the cost follows
-  // the objects script got.
+  // Ended animations that don't fill are listed only for the elements of live
+  // CSSAnimation objects script got, so that one that ended since the last listing is
+  // seen. The objects already held ended are checked by their runs (`goneRuns`).
+  // Listing them for the whole document, keeping every object a listing made, or
+  // listing the held ones took element.getAnimations() with 1,000 of them from 20 us
+  // to 1.8-2.4 ms (release bindings, t920, t950, t951).
   let held: Set<AnimationTarget> | null = null;
-  if (ended) {
-    held = new Set();
-    for (const animation of ended.values()) {
-      held.add(animation._native.target);
-    }
-  }
   if (live) {
     for (const animation of live.values()) {
       if (animation instanceof CSSAnimation && animation._exposed) {
@@ -2939,11 +2938,24 @@ export function syncCssAnimations(
     }
     live.delete(key);
   }
-  if (ended) {
+  if (ended && ended.size > 0) {
+    const runs: number[] = [];
     for (const [key, animation] of ended) {
-      if (!seen.has(key)) {
-        cancelCssAnimation(animation);
+      if (animation._native.transitionId === 0) {
+        // No run to check it by: left finished, as before objects were held.
         ended.delete(key);
+      } else {
+        runs.push(animation._native.transitionId);
+      }
+    }
+    const gone = runs.length > 0 ? host.goneRuns(document, runs) : [];
+    if (gone.length > 0) {
+      const goneRuns = new Set(gone);
+      for (const [key, animation] of ended) {
+        if (goneRuns.has(animation._native.transitionId)) {
+          cancelCssAnimation(animation);
+          ended.delete(key);
+        }
       }
     }
   }

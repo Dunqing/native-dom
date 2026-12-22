@@ -63,6 +63,11 @@ impl AnimationMarks {
         self.get(key, name).map_or(0, |mark| mark.run)
     }
 
+    /// The runs of every animation whose start was delivered.
+    pub(in crate::stylo) fn runs(&self) -> impl Iterator<Item = u32> + '_ {
+        self.0.values().flatten().map(|mark| mark.run)
+    }
+
     pub(in crate::stylo) fn ended(&self, key: &AnimationSetKey, name: &Atom) -> Option<f64> {
         self.get(key, name)?.ended
     }
@@ -1219,6 +1224,11 @@ mod tests {
         assert!(!doc.engine.is_css_animation_run(f, None, "h", first));
         assert!(doc.engine.is_css_animation_run(f, None, "h", second));
         assert!(doc.engine.is_css_animation_run(f, None, "h", 0));
+        // The runtime finds the old run gone, so its held object goes idle.
+        assert_eq!(
+            doc.engine.gone_css_animation_runs(vec![first, second]),
+            [first]
+        );
         doc.at(4.0);
         assert_eq!(doc.events(), ["animationend:h:1"]);
         // So does hiding an ancestor, for both.
