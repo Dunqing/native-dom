@@ -1,0 +1,28 @@
+{
+ "task": "t866",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "a650ff7",
+ "reviewed_sha": "a650ff7",
+ "reviewed_diff": "08f5b5d..a650ff7 (wip/perf-2-t863)",
+ "finding": "no must-fix findings",
+ "gate": "not rerun (brief: only if a result is in doubt). host-fetch.test.ts passes on a650ff7 (debug binding, Node 22); t863's full-gate pass stands. main has moved be9a13d -> b90a068 by the two v0.0.14 release commits only, which touch none of t863's files.",
+ "summary": [
+  "All three bugs a650ff7 claims to fix reproduce on 08f5b5d's window-options.ts and pass on a650ff7: (1) a frozen class-instance init whose getter reads a private field throws 'Cannot read private member'; (2) a wrapper's write to body is lost; (3) a wrapper that sets another FormData made before the link gets it unencoded, on both paths. Correction to t863's claim: (2) only happens on the writable path. 08f5b5d's frozen path returned a plain copy, which kept writes.",
+  "Extra probes pass on a650ff7: Node's own Request built from the init the host gets (plain, sealed, frozen with a signal, frozen class instance) has the right method, a multipart content-type and the encoded parts; descriptors and spread give the Blob; a sealed init accepts a wrapper's write with no Proxy invariant error; a mock reading the original body twice gets the same Blob; an init that needs no encoding still reaches the mock as the caller's object.",
+  "/code-review medium on 08f5b5d..a650ff7: two findings, both minor (listed as known gaps). Each needs a wrapper that assigns a second FormData made before the link to the init it gets, the contrived case t863's last round added.",
+  "Proxy design: it has grown past what it's worth (two Proxies, a descriptor copy, five review rounds of edge cases), but it isn't wrong, so this is a follow-up and doesn't block landing. A clearly smaller design: when the body needs encoding (own data, getter or inherited), return a plain object that reads each RequestInit dictionary member (method, headers, body, referrer, referrerPolicy, mode, credentials, cache, redirect, integrity, keepalive, signal, window, duplex, priority, dispatcher) plus the init's own enumerable keys once through init[key], so getters keep the init as receiver, with body replaced by the Blob. This is what undici's WebIDL conversion reads anyway. It covers frozen, sealed and class-instance inits, getter and inherited bodies, and a wrapper's writes (it's an ordinary object), in about 10 lines and with no Proxy invariants. It drops only the encoding of a FormData a wrapper assigns later, which no design covers for an init the wrapper builds itself, and custom members on the prototype chain. A mock already can't see the caller's object when the body needs encoding."
+ ],
+ "known_gaps": [
+  "A wrapper that assigns another FormData made before the link and then reads body more than once gets a different Blob each time, with a different boundary: hostFetchBody isn't cached for values other than the original body (window-options.ts:480, :489, :513). Each read also re-encodes, File parts included.",
+  "On the frozen path the Proxy has no getOwnPropertyDescriptor trap. A wrapper that assigns another FormData made before the link and then copies the init by descriptors gets the raw FormData, which undici sends as text/plain '[object FormData]'. The writable path encodes it.",
+  "t863's listed known gaps are settled and not re-reviewed."
+ ],
+ "other_findings": [],
+ "gotchas": [
+  "The main checkout had no native binding at start: run `pnpm --filter @native-dom/native-core build:native:debug` (about 90 s) before running runtime tests.",
+  "Run runtime tests with `pnpm exec vp test run <file>` from packages/runtime. `pnpm exec vitest run` fails with 'Vitest failed to find the current suite', because the tests import vite-plus/test."
+ ],
+ "upstream_findings": [],
+ "wip_branch": null
+}
