@@ -1,0 +1,23 @@
+{
+ "task": "t867",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 0a5d740 (wip/perf-2-t867, one commit on main b90a068) on main after v0.0.14 is tagged, in landing order after t857",
+ "sha": "0a5d740",
+ "wip_branch": "wip/perf-2-t867",
+ "gate": "full AGENTS.md gate plus native-core commands pass on 0a5d740 (Node 22): cargo fmt --check, pnpm -w check (0 errors, 50 warnings as on main), docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, pnpm -w fmt. /code-review medium on b90a068...0a5d740: no important findings. WPT dom/nodes,css/selectors on 07401dd (same native code; 0a5d740 only fixed a test type annotation): https://github.com/Dunqing/native-dom/actions/runs/50960508065 success, 13808/16855 subtests, 0 unexpected failures, gained ParentNode-querySelector-xml-capitalization.window.js 'Child combinator'.",
+ "summary": [
+  "Chromium 159 (Playwright) corrects the brief: in an HTML document Chromium matches SVG elements ignoring case (lineargradient, LINEARGRADIENT and linearGradient all match <linearGradient>), so native-dom was already right there. The real bugs: in XML documents type selectors matched ignoring case (item/ITEM matched <Item>), an HTML element created as createElementNS(html, 'ABC') matched abc/ABC in an HTML document (Chromium: neither), and :nth-of-type treated <Item> and <item> as one type.",
+  "Fix (query.rs, query/servo.rs, query/parser.rs): both matchers compare the name the element was created with (element_names, else default_tag_name) unless the element is outside the HTML namespace in an HTML document. The chains add only `is_html_document && element_names.is_empty()` after the existing name compare. A type selector with uppercase letters keeps a Servo fallback (QuirksFallback renamed ServoFallback) used in non-HTML documents. docs/design/selector-engine.md records it.",
+  "Perf: screen base b90a068 vs head 0a5d740: no counter CHANGED (only two time rows, both faster, noise). Native microbenchmark (querySelectorAllInto over 2000-row doc, alloc-counter release bindings from screen:side, 6 interleaved rounds): div 139.9 vs 137.7 us, span 214 vs 210.4 us median, ranges overlap (about +1-2%, at noise); other selectors and matchesSelectorCompiled equal within noise."
+ ],
+ "known_gaps": [
+  "Stylesheet matching (stylo/dom.rs has_local_name, outside this task's files) has the mirror gap: in an HTML document `linearGradient{}` doesn't style an SVG <linearGradient> (Chromium does) and `ABC{}` styles an HTML element created as ABC (Chromium doesn't). Needs a follow-up task in stylo/.",
+  "Prefixed created elements (createElementNS(ns, 'p:div')) store the whole qualified name as local name, so `div` doesn't match them in either engine (pre-existing, unchanged).",
+  "pass-counts.json not updated for the gained WPT subtest (file outside this task); the same run also reported 6 gained in dom/nodes/CharacterData-surrogates.html, unrelated to this change."
+ ],
+ "gotchas": [
+  "The runtime caches querySelectorAll results, so timing query matching through document.querySelectorAll measures cache hits; time the native binding (compileSelector + querySelectorAllInto) instead.",
+  "WPT dispatch sat queued ~1h behind main's CI/WPT and the native-core release run."
+ ]
+}
