@@ -374,7 +374,25 @@ impl Builder<'_> {
         let is_button = self.store.is_html_element_named(id, "button");
         let inside = style.clone_display().inside();
         let mut b = LBox::new(Some(id), Kind::Element, style, parent);
-        if replaced.is_some() {
+        // An image input's alt fallback isn't replaced content in Chromium: as a grid or
+        // flex item, or positioned with insets, it stretches (400x16 in a 400px grid). In
+        // block flow its auto width still fits its content, as the replaced box's does,
+        // and an empty alt text, which shows nothing, stays 0x0. Stylo restyles an item
+        // whose parent becomes or stops being a flex or grid container, so its box is
+        // rebuilt with the right flag.
+        let stretches = matches!(
+            replaced,
+            Some(replaced::Replaced::ImageAlt {
+                text_width: Some(_)
+            })
+        ) && (is_out_of_flow(&b.style)
+            || self.engine.boxes.get(parent as usize).is_some_and(|p| {
+                matches!(
+                    p.style.clone_display().inside(),
+                    DisplayInside::Flex | DisplayInside::Grid
+                )
+            }));
+        if replaced.is_some() && !stretches {
             b.flags |= StyleFlags::IS_REPLACED;
         }
         if is_button {

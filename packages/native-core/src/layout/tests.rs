@@ -3091,6 +3091,87 @@ fn an_image_input_without_an_image_shows_its_alt_text() {
     assert_eq!(doc.rect("title").2, 0.0);
 }
 
+/// An image input's alt fallback isn't a replaced box: grid alignment, a flex column and
+/// abspos insets stretch it, while an empty alt text still lays out at 0x0. Expected rects:
+/// Chromium 159 (Playwright), the same markup and styles with a doctype, rounded to 1/4 px.
+#[test]
+fn an_image_input_alt_fallback_stretches() {
+    let rel = "position:relative;width:400px;height:100px";
+    let cases: &[(String, (f32, f32, f32, f32))] = &[
+        (
+            "<div style='display:grid;width:400px'><input id=i type=image alt=Go></div>".into(),
+            (0.0, 0.0, 400.0, 16.0),
+        ),
+        (
+            "<div style='display:grid;width:400px;height:100px'><input id=i type=image alt=Go></div>".into(),
+            (0.0, 0.0, 400.0, 100.0),
+        ),
+        (
+            "<div style='display:grid;width:400px'><input id=i type=image alt=' '></div>".into(),
+            (0.0, 0.0, 400.0, 16.0),
+        ),
+        (
+            "<div style='display:grid;width:400px'><input id=i type=image></div>".into(),
+            (0.0, 0.0, 400.0, 16.0),
+        ),
+        (
+            "<div style='display:grid;width:400px'><input id=i type=image alt=''></div>".into(),
+            (0.0, 0.0, 0.0, 0.0),
+        ),
+        (
+            "<div style='display:grid;width:400px;justify-items:start'><input id=i type=image alt=Go></div>".into(),
+            (0.0, 0.0, 33.75, 16.0),
+        ),
+        (
+            "<div style='display:grid;width:400px'><input id=i type=image alt=Go width=100></div>".into(),
+            (0.0, 0.0, 100.0, 16.0),
+        ),
+        (
+            format!("<div style='{rel}'><input id=i type=image alt=Go style='position:absolute;left:0;right:0'></div>"),
+            (0.0, 0.0, 400.0, 16.0),
+        ),
+        (
+            format!("<div style='{rel}'><input id=i type=image alt=Go style='position:absolute;top:0;bottom:0'></div>"),
+            (0.0, 0.0, 33.75, 100.0),
+        ),
+        (
+            format!("<div style='{rel}'><input id=i type=image alt='' style='position:absolute;left:0;right:0'></div>"),
+            (0.0, 0.0, 0.0, 0.0),
+        ),
+        (
+            "<div style='display:flex;width:400px;height:100px'><input id=i type=image alt=Go></div>".into(),
+            (0.0, 0.0, 33.75, 100.0),
+        ),
+        (
+            "<div style='display:flex;flex-direction:column;width:400px'><input id=i type=image alt=Go></div>".into(),
+            (0.0, 0.0, 400.0, 16.0),
+        ),
+        // A block-level one still shrinks to fit.
+        (
+            "<div style='width:400px'><input id=i type=image alt=Go style='display:block;margin:0 auto'></div>".into(),
+            (183.0, 0.0, 33.75, 16.0),
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(html, "body { margin: 0; font: 16px/20px Arial }");
+        let q = |v: f32| (v * 4.0).round() / 4.0;
+        let (x, y, w, h) = doc.rect("i");
+        assert_eq!((q(x), q(y), q(w), q(h)), *expected, "{html}");
+    }
+
+    // A grid container that becomes a block container shrinks its block-level input to fit.
+    let mut doc = layout(
+        "<div id=g style='display:grid;width:400px'><input id=i type=image alt=Go style='display:block'></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("i").2, 400.0);
+    let g = doc.id("g");
+    doc.store.set_attribute(g, "style", "width:400px").unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    assert_eq!((doc.rect("i").2 * 4.0).round() / 4.0, 33.75);
+}
+
 // Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
 #[test]
 fn cell_height_adds_percentage_padding_of_the_table_width() {
