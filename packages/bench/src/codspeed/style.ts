@@ -20,6 +20,57 @@ const rules = Array.from(
   { length: 200 },
   (_, index) => `.css-${index} { color: rgb(${index}, 0, 0); margin: ${index}px; }`
 );
+// CSS-in-JS rules in the shape antd's cssinjs inserts: one <style> per component, selectors
+// scoped by a hash class in :where(), and values read from custom properties a theme root sets.
+// In antd's suite about 93% of restyles are first styles of newly rendered elements (t871). No
+// :first-child rules: with one, each insertion here also restyles the earlier components (t885).
+const themeTokens = 120;
+const themeCss = `.theme { ${Array.from(
+  { length: themeTokens },
+  (_, index) => `--token-${index}: rgb(${index}, ${(index * 7) % 256}, 200);`
+).join(" ")} --token-size: 14px; --token-radius: 6px; --token-padding: 4px 15px; }`;
+const componentParts = ["root", "icon", "label", "addon", "suffix", "content", "extra", "footer"];
+const componentSheets = Array.from({ length: 30 }, (_, component) => {
+  const scope = `:where(.css-h${component})`;
+  const base = `${scope}.c${component}`;
+  let sheet = `${base}-root { display: inline-flex; box-sizing: border-box; color: var(--token-${component}); font-size: var(--token-size); border-radius: var(--token-radius); padding: var(--token-padding); transition: all 0.2s; }`;
+  sheet += `${base}-root:hover { color: var(--token-${component + 1}); }`;
+  sheet += `${base}-root[disabled], ${base}-root.c${component}-disabled { opacity: 0.5; cursor: not-allowed; }`;
+  sheet += `${base}-root.c${component}-lg { font-size: calc(var(--token-size) + 2px); }`;
+  for (const [index, part] of componentParts.entries()) {
+    sheet += `${base}-${part} { margin-inline-start: ${index}px; color: var(--token-${(component + index) % themeTokens}); background: var(--token-${(component * 3 + index) % themeTokens}, transparent); }`;
+  }
+  return sheet;
+});
+const renderedComponents = 20;
+
+function cssInJsPage() {
+  const window = new NativeWindow('<div class="theme"><main id="app"></main></div>');
+  const document = window.document;
+  for (const sheet of [themeCss, ...componentSheets]) {
+    const style = document.createElement("style");
+    style.textContent = sheet;
+    document.head.appendChild(style);
+  }
+  // Built detached, so the measured call appends and styles them for the first time.
+  const components = Array.from({ length: renderedComponents }, (_, index) => {
+    const component = index % componentSheets.length;
+    const root = document.createElement("div");
+    root.className = `css-h${component} c${component}-root${index % 4 === 0 ? ` c${component}-lg` : ""}`;
+    for (const part of componentParts) {
+      const child = document.createElement("span");
+      child.className = `css-h${component} c${component}-${part}`;
+      child.textContent = part;
+      root.appendChild(child);
+    }
+    return root;
+  });
+  const app = document.getElementById("app")!;
+  // Builds the cascade data for the sheets, so the measured call styles only the new elements.
+  consume(window.getComputedStyle(app).getPropertyValue("color").length);
+  return { window, app, components };
+}
+
 const widths = Array.from({ length: 250 }, (_, index) => `${index}px`);
 const mainWidths = Array.from({ length: 25 }, (_, index) => `${600 - index * 8}px`);
 
@@ -108,6 +159,22 @@ export function styleBenchmarks(): void {
         sheet.insertRule(rule, sheet.cssRules.length);
       }
       consume(sheet.cssRules.length);
+    }
+  );
+}
+
+export function cssInJsBenchmarks(): void {
+  // A component renders, then a test reads its computed style, which styles the new subtree.
+  benchEach(
+    "getComputedStyle first styles under CSS-in-JS rules with custom properties",
+    { setup: cssInJsPage, teardown: closeWindow },
+    ({ window, app, components }) => {
+      for (const component of components) {
+        app.appendChild(component);
+        // The last part: styling it needs its ancestors' styles too.
+        const footer = component.lastElementChild!;
+        consume(window.getComputedStyle(footer).getPropertyValue("color").length);
+      }
     }
   );
 }
