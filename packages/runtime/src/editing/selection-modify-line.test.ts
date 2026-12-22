@@ -21,6 +21,8 @@ const CSS = `body { margin: 8px; font: 16px/20px "Courier New"; } p { margin: 10
 // host. The widget cases were recorded in Chromium 159 the same way.
 const WIDGET_LINES = "lorem ".repeat(14);
 const WIDGET_TWO_LINES = "lorem ".repeat(8);
+// A two-by-two table, for hosts that end with one. Those cases were recorded in Chromium 159.
+const TABLE = "<table><tr><td>c1</td><td>c2</td></tr><tr><td>d1</td><td>d2</td></tr></table>";
 const CASES: Case[] = [
   {
     name: "wraps",
@@ -668,6 +670,61 @@ const CASES: Case[] = [
     html: '<div contenteditable style="width: 300px">x<br><span style="display:inline-block">ab <span contenteditable=false>w</span></span>cd</div>',
     start: [[0, 2, 0], 1],
     steps: [["move forward", [[0, 3], 2], [[0, 3], 2]]]
+  },
+  {
+    // Past the last line of a table that ends the host: the host's end, after the table,
+    // whatever follows the host.
+    name: "table-host-end",
+    html: `<div contenteditable><p>ab</p>${TABLE}</div>`,
+    start: [[0, 1, 0, 1, 1, 0], 1],
+    steps: [["move forward", [[0], 2], [[0], 2]]]
+  },
+  {
+    name: "table-host-end-text-after",
+    html: `<div contenteditable><p>ab</p>${TABLE}</div><p>out</p>`,
+    start: [[0, 1, 0, 1, 1, 0], 1],
+    steps: [
+      ["move forward", [[0], 2], [[0], 2]],
+      ["move forward", [[0], 2], [[0], 2]]
+    ]
+  },
+  {
+    name: "table-host-end-host-after",
+    html: `<div contenteditable><p>ab</p>${TABLE}</div><div contenteditable><p>xy</p></div>`,
+    start: [[0, 1, 0, 1, 1, 0], 1],
+    steps: [["move forward", [[0], 2], [[0], 2]]]
+  },
+  {
+    // From the last row's first cell.
+    name: "table-host-end-first-cell",
+    html: `<div contenteditable><p>ab</p>${TABLE}</div><p>out</p>`,
+    start: [[0, 1, 0, 1, 0, 0], 1],
+    steps: [
+      ["move forward", [[0, 1, 0, 1, 1, 0], 0], [[0, 1, 0, 1, 1, 0], 0]],
+      ["move forward", [[0], 2], [[0], 2]]
+    ]
+  },
+  {
+    name: "table-host-end-extend",
+    html: `<div contenteditable><p>ab</p>${TABLE}</div><p>out</p>`,
+    start: [[0, 1, 0, 1, 1, 0], 1],
+    steps: [["extend forward", [[0, 1, 0, 1, 1, 0], 1], [[0], 2]]]
+  },
+  {
+    name: "table-host-end-multiline-cell",
+    html: "<div contenteditable><table><tr><td>a<br>b</td></tr></table></div><p>out</p>",
+    start: [[0, 0, 0, 0, 0, 0], 0],
+    steps: [
+      ["move forward", [[0, 0, 0, 0, 0, 2], 0], [[0, 0, 0, 0, 0, 2], 0]],
+      ["move forward", [[0], 1], [[0], 1]],
+      ["move forward", [[0], 1], [[0], 1]]
+    ]
+  },
+  {
+    name: "table-host-end-nested",
+    html: "<div contenteditable><p>ab</p><table><tr><td><table><tr><td>in</td></tr></table></td></tr></table></div><p>out</p>",
+    start: [[0, 1, 0, 0, 0, 0, 0, 0, 0, 0], 1],
+    steps: [["move forward", [[0], 2], [[0], 2]]]
   }
 ];
 
@@ -737,6 +794,18 @@ describe("Selection.modify() by line with layout", () => {
     expect(selection.focusOffset).toBe(1);
     selection.modify("move", "forward", "line");
     expect([selection.focusNode, selection.focusOffset]).toEqual([last, 1]);
+  });
+
+  it("goes past a table that ends the body under designMode, as Chromium 159 does", () => {
+    const window = new Window({ width: 800, height: 600, layout: true });
+    const { document } = window;
+    document.head.innerHTML = `<style>${CSS}</style>`;
+    document.body.innerHTML = `<p>ab</p>${TABLE}`;
+    document.designMode = "on";
+    const selection = window.getSelection()!;
+    selection.collapse(document.querySelectorAll("td")[3]!.firstChild!, 1);
+    selection.modify("move", "forward", "line");
+    expect([selection.focusNode, selection.focusOffset]).toEqual([document.body, 2]);
   });
 });
 

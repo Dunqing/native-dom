@@ -391,7 +391,8 @@ export function caretLine(
  * or when the caret is on no line. As in Chromium, past the last line in the editing host
  * (or the body) the caret goes to the end of its line, and before the first to its start;
  * when that line's position is outside the host (an inline host), or the next (previous)
- * line has no position as editable as the caret, to the host's end (start).
+ * line has no position as editable as the caret, to the host's end (start). Past the last
+ * line from a caret in a table, to the host's end too.
  */
 export function moveByLine(
   document: Document,
@@ -423,6 +424,15 @@ export function moveByLine(
       ? { point: { node: target, offset: moved.offset }, x: moved.x }
       : toScopeEdge();
   }
+  // No line after the caret's in the editing host, from an editable caret in a <table>
+  // (which then ends the host): Chromium goes to the host's end, after the table.
+  if (
+    forward &&
+    (editing[1] || designModeDocuments.has(document)) &&
+    inTable(scope, node)
+  ) {
+    return toScopeEdge();
+  }
   // No line after (before) the caret's: the end (start) of its own line.
   if (moved.edgeNode !== 0) {
     const edge = wrap(moved.edgeNode);
@@ -439,6 +449,16 @@ export function moveByLine(
   // Otherwise the caret's line has no position at its far x: its line boundary.
   const end = moveCaret(document, node, offset, forward, "lineboundary");
   return end ? { point: end, x: moved.x } : null;
+}
+
+// Whether `node` is in a <table> element inside `scope`.
+function inTable(scope: Element, node: Node): boolean {
+  for (let n: Node | null = node; n && n !== scope; n = n.parentNode) {
+    if (n.nodeType === ELEMENT_NODE && (n as Element).localName === "table") {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Whether a table in the scope ends after unit `index`, past the scope's last rendered
