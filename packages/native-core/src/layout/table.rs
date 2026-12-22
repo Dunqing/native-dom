@@ -102,10 +102,12 @@ pub(super) struct Grid {
 }
 
 impl Grid {
-    /// The grid of the table with children `children`, its sections in table order: the
-    /// first `<thead>`, the bodies and rows, then the first `<tfoot>` (Chromium's section
-    /// order).
-    fn of(boxes: &[LBox], children: &[u32]) -> Self {
+    /// The grid of table box `table`, with children `children`, its sections in table
+    /// order: the first `<thead>`, the bodies and rows, then the first `<tfoot>`
+    /// (Chromium's section order). Its rows are the table's `table-row` children and every
+    /// child of its row groups ([`collapse::is_row_group`]), and its cells their children,
+    /// as [`collapse::table_of`] finds them.
+    fn of(boxes: &[LBox], table: u32, children: &[u32]) -> Self {
         let display = |c: u32| boxes[c as usize].style.clone_display();
         let first = |d| children.iter().copied().find(|&c| display(c) == d);
         let (header, footer) = (
@@ -137,7 +139,7 @@ impl Grid {
         for child in in_order {
             match display(child) {
                 Display::TableRow => loose.push(child),
-                Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup => {
+                d if collapse::is_row_group(d) => {
                     flush(&mut loose, &mut grid);
                     grid.groups.push((child, grid.rows.len()));
                     grid.sections.push(grid.rows.len());
@@ -148,6 +150,13 @@ impl Grid {
             }
         }
         flush(&mut loose, &mut grid);
+        debug_assert!(
+            grid.rows
+                .iter()
+                .flat_map(|r| &r.cells)
+                .all(|c| collapse::table_of(boxes, c.cell as usize) == Some(table as usize)),
+            "a cell of table {table} that `table_of` doesn't place in it"
+        );
         grid
     }
 }
@@ -162,7 +171,7 @@ pub(crate) fn compute(
         rows,
         groups,
         sections,
-    } = Grid::of(&pass.engine.boxes, &children);
+    } = Grid::of(&pass.engine.boxes, usize::from(table) as u32, &children);
     let captions = Captions::of(pass, &children);
     if rows.is_empty() && groups.is_empty() && has_anonymous_cell(&pass.engine.boxes, &children) {
         return anonymous_cell(pass, table, inputs, &captions);

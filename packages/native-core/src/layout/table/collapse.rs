@@ -316,7 +316,7 @@ pub(crate) fn apply(
         }
         any = true;
         let children = boxes[table as usize].children.clone();
-        let grid = Grid::of(boxes, &children);
+        let grid = Grid::of(boxes, table, &children);
         let table_style = boxes[table as usize].style.clone();
         let fixed = table_style.get_table().table_layout == TableLayout::Fixed
             && !matches!(
@@ -469,21 +469,35 @@ fn collapses(b: &LBox) -> bool {
     b.style.get_inherited_table().border_collapse == BorderCollapse::Collapse
 }
 
-/// The table box `child`, a child of a row, is in: directly in the row's table or in a row
-/// group of it. `None` when its parent isn't a row of a table (it was moved out of one).
+/// Whether a table's child with display `display` is a row group, each of whose children
+/// is a row of the table whatever its display ([`super::Grid::of`]).
+pub(super) fn is_row_group(display: Display) -> bool {
+    matches!(
+        display,
+        Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup
+    )
+}
+
+/// The table whose grid places box `child` as a cell ([`super::Grid::of`]): the one rule for
+/// which boxes take part in a table's collapsed borders (with [`apply`]'s
+/// `is_cell`) and alignment, which the table's layout (through its grid),
+/// [`apply`], [`super::cell_shift`] and `reuse::carry_over` all follow, so that an
+/// incremental layout keeps what a full one gives. Its parent is a row: a `table-row`
+/// child of the table, or any child of one of the table's row groups. `None` when it isn't
+/// in a row of a table (it was moved out of one, or its row or the table stopped being
+/// one).
 pub(in crate::layout) fn table_of(boxes: &[LBox], child: usize) -> Option<usize> {
     let parent = |i: usize| {
         let p = boxes[i].parent as usize;
         (p < boxes.len()).then_some(p)
     };
     let display = |i: usize| boxes[i].style.get_box().display;
-    let row = parent(child).filter(|&r| display(r) == Display::TableRow)?;
+    let row = parent(child)?;
     let mut table = parent(row)?;
-    if matches!(
-        display(table),
-        Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup
-    ) {
+    if is_row_group(display(table)) {
         table = parent(table)?;
+    } else if display(row) != Display::TableRow {
+        return None;
     }
     (is_table(&boxes[table]) && boxes[table].replaced().is_none()).then_some(table)
 }

@@ -4268,6 +4268,53 @@ fn cells_leaving_and_entering_a_table_match_a_full_layout() {
 }
 
 #[test]
+fn cells_of_a_block_row_in_a_row_group_keep_collapsed_borders() {
+    // A row group's child is a row whatever its display, so the cells of a display:block
+    // row take part in their table's collapsed borders: Chromium 159 gives cell `a` (3,3)
+    // 17.64x24 and the table a height of 30. Later relayouts, in the same batch or after
+    // it, keep them as a full layout does.
+    let css = "body { margin: 0; font: 16px/1 monospace } td { padding: 1px }";
+    let html = "<!DOCTYPE html><table id=t style='border-collapse:collapse'><tbody id=g>\
+                <tr id=r><td id=a style='border:6px solid'><span id=s>x</span></td>\
+                <td id=b style='border:2px solid'>y</td></tr></tbody></table><div id=d></div>\
+                <table><tbody id=g2></tbody></table>";
+    for (later, batched) in [
+        (("d", "width:5px"), false),
+        (("d", "color:red"), false),
+        (("d", "width:5px"), true),
+        (("g2", "display:block"), false),
+        (("s", "color:red"), false),
+    ] {
+        let mut doc = layout(html, css);
+        let mut version = 2.0;
+        let mut edits = vec![vec![("r", "display:block")], vec![later]];
+        if batched {
+            edits = vec![vec![("r", "display:block"), later]];
+        }
+        for edit in edits {
+            for (id, style) in edit {
+                let node = doc.id(id);
+                doc.store.set_attribute(node, "style", style).unwrap();
+            }
+            doc.relayout(version);
+            let mut fresh = LayoutEngine::new();
+            fresh.update(&doc.store, &doc.styles, version, (800, 600));
+            version += 1.0;
+            for id in ["t", "g", "r", "a", "s", "b", "d", "g2"] {
+                let node = doc.id(id);
+                let rect = |layout: &LayoutEngine| {
+                    layout.geometry(node).map(|g| (g.x, g.y, g.width, g.height))
+                };
+                assert_eq!(rect(&doc.layout), rect(&fresh), "#{id} after {later:?}");
+            }
+            let (x, y, _, height) = doc.rect("a");
+            assert_eq!((x, y, height), (3.0, 3.0, 24.0), "after {later:?}");
+            assert_eq!(doc.rect("t").3, 30.0, "after {later:?}");
+        }
+    }
+}
+
+#[test]
 fn table_columns_and_row_groups_without_rows() {
     // Measured in Chromium 159. A fixed table's cell keeps its column's width below its
     // padding and borders, in either direction.
