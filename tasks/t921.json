@@ -12,6 +12,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"yes, add both trilium suites, start a session in monitor-native-dom.\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 58: happy-dom fix on monitor-native-dom main at da65207. trilium-ckeditor5 drafted (native-dom 24547c2: 3288/3337; Chromium 3337/3337), waits for the t890 landing (t930) on native-dom main; then the coordinator messages this session.; r22 pass 64: landed on monitor-native-dom main: 588a1cf (trilium-client), da65207 (happy-dom versions), 76cb650 (trilium-ckeditor5; %an/%cn Dunqing, Void Build success). As t921 reported: at native-dom b61b71d the same 36 tests fail in 3 of 3 runs plus one flaky; 109-115 s, 1.64-1.87 GB; Chromium 78-89 s, 2.54 GB."
 }

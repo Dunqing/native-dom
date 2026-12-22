@@ -1,22 +1,22 @@
 {
-  "id": "t918",
-  "title": "Review of t917",
-  "depends_on": [],
-  "files": [
-    "packages/native-core/src/document.rs",
-    "packages/native-core/src/layout/",
-    "docs/design/layout-precision.md",
-    "docs/compatibility.md"
-  ],
-  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t917 in a fresh session. Read results/t917-a1.json for the SHAs on wip/perf-2-t917 (review them before they land). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t918 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 65: review c29ed91..2e222dd (wip/perf-2-t917). Compare with Chromium 159, including nested tables, tables in flex and grid items, percentage widths, RTL, and absolutely positioned boxes in cells. Run the measurement screen (pnpm --filter @native-dom/bench screen, runs>=3) against c29ed91, and check that intrinsic measuring stays linear for nested tables (time or count at several depths). Say in your result whether any finding is structural (changes the design t936 would build on table.rs). Landing t917 is t940's job.",
-  "model": null,
-  "effort": "high",
-  "status": "running",
-  "session": null,
-  "attempts": 1,
-  "wip_branch": null,
-  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
-  "blocked_by": null,
-  "archived": false,
-  "note": "r22 pass 59: t917 only; t936 and t935 are reviewed by t937. Start once t917 has pushed its wip head. r22 pass 65: started while t917 is blocked only on landing (depends_on was [t917])."
+ "id": "t918",
+ "title": "Review of t917",
+ "depends_on": [],
+ "files": [
+  "packages/native-core/src/document.rs",
+  "packages/native-core/src/layout/",
+  "docs/design/layout-precision.md",
+  "docs/compatibility.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nReview t917 in a fresh session. Read results/t917-a1.json for the SHAs on wip/perf-2-t917 (review them before they land). Reproduce each bug it claims to fix (before and after, against Chromium), run /code-review on its diff, and look for new bugs it brought in. Each finding comes back in your result as a fix to make; fix here only under the \"Where to fix\" rule. No issues or PRs anywhere.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. Push the gated commits, rebased on main, to your wip branch wip/perf-2-t918 and report `blocked` with the plan \"land <sha> on main\".\n\nr22 pass 65: review c29ed91..2e222dd (wip/perf-2-t917). Compare with Chromium 159, including nested tables, tables in flex and grid items, percentage widths, RTL, and absolutely positioned boxes in cells. Run the measurement screen (pnpm --filter @native-dom/bench screen, runs>=3) against c29ed91, and check that intrinsic measuring stays linear for nested tables (time or count at several depths). Say in your result whether any finding is structural (changes the design t936 would build on table.rs). Landing t917 is t940's job.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": "session_018ogydYX5NhZmwZdM6sPeRu",
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 59: t917 only; t936 and t935 are reviewed by t937. Start once t917 has pushed its wip head. r22 pass 65: started while t917 is blocked only on landing (depends_on was [t917])."
 }
