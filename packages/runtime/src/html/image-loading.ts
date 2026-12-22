@@ -212,7 +212,7 @@ export function inputImageSourceChanged(input: Element, name: string, isImage: b
  * The element's request, started if the parser created the element and nothing has yet,
  * and fetched if it is a deferred lazy image that may load now.
  */
-function ensureImageRequest(element: Element): ImageRequest | null {
+export function ensureImageRequest(element: Element): ImageRequest | null {
   if (!loadsImages(element)) {
     return null;
   }
