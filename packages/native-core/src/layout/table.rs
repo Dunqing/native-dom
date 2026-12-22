@@ -1,9 +1,9 @@
 //! A simplified table layout: column widths as Chromium computes them ([`columns`]), from
 //! `<col>` and `<colgroup>` widths, the cells' widths and min- and max-content widths, and
 //! `colspan`, for automatic and fixed `table-layout`; separated borders with
-//! `border-spacing`, rows as tall as their tallest cell, and captions above or below the
-//! grid ([`Captions`]). `rowspan` and collapsed borders are approximated. A table without
-//! rows holds its other children in one anonymous cell ([`anonymous_cell`]).
+//! `border-spacing` or collapsed ones ([`collapse`]), rows as tall as their tallest cell,
+//! with `rowspan` ([`rows`]), and captions above or below the grid ([`Captions`]). A table
+//! without rows holds its other children in one anonymous cell ([`anonymous_cell`]).
 
 use style::computed_values::border_collapse::T as BorderCollapse;
 use style::computed_values::direction::T as Direction;
@@ -91,10 +91,11 @@ fn node(index: u32) -> NodeId {
 }
 
 /// A table's rows and row groups. Rows directly in the table form row groups between the
-/// others, and each row group starts at row `sections[i]`.
+/// others, and each row group starts at row `sections[i]`. `groups` are the row group
+/// boxes, each with its first row.
 pub(super) struct Grid {
     rows: Vec<Row>,
-    groups: Vec<u32>,
+    groups: Vec<(u32, usize)>,
     sections: Vec<usize>,
 }
 
@@ -136,7 +137,7 @@ impl Grid {
                 Display::TableRow => loose.push(child),
                 Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup => {
                     flush(&mut loose, &mut grid);
-                    grid.groups.push(child);
+                    grid.groups.push((child, grid.rows.len()));
                     grid.sections.push(grid.rows.len());
                     let rows = &boxes[child as usize].children;
                     place_section(boxes, rows, Some(child), &mut grid.rows);
@@ -572,7 +573,13 @@ pub(crate) fn compute(
                 let b = pass.lbox_mut(node(cell));
                 b.layout = Layout {
                     location: Point { x, y: 0.0 },
-                    size: out.size,
+                    // A cell is as wide as its columns even when that is narrower than its
+                    // padding and borders (a fixed table's), which Taffy's layout grows
+                    // it to, as Chromium.
+                    size: Size {
+                        width,
+                        height: out.size.height,
+                    },
                     scrollable_overflow_rect: out.scrollable_overflow_rect,
                     padding,
                     border,
@@ -660,37 +667,54 @@ pub(crate) fn compute(
                 oof_candidates.append(&mut unclaimed);
             }
         }
-        // Empty row groups.
-        for g in groups {
-            if pass.lbox(node(g)).layout.size == Size::ZERO {
-                pass.lbox_mut(node(g)).layout.location = origin;
+        // An empty row group sits where the rows before it end, before the spacing, as wide
+        // as the rows (Chromium).
+        let (x, width) = if columns == 0 {
+            (pb.left, content_width)
+        } else {
+            (origin.x, row_width)
+        };
+        for &(g, start) in &groups {
+            if rows.get(start).is_none_or(|r| r.group != Some(g)) {
+                let y = match start {
+                    0 => top + pb.top,
+                    _ => origin.y + row_y[start - 1] + heights[start - 1],
+                };
+                pass.lbox_mut(node(g)).layout = Layout {
+                    location: Point { x, y },
+                    size: Size { width, height: 0.0 },
+                    ..Layout::new()
+                };
             }
         }
         // A column or column group covers its columns from the first row's top to the
-        // last row's bottom.
+        // last row's bottom. As in Chromium, without rows it sits at the table's top, and
+        // one past the last column (a trailing mergeable `<col>`) is empty, at the grid's
+        // top left, or the table's without rows.
         let grid_height = (y - spacing_y).max(0.0);
+        let top = if rows.is_empty() { 0.0 } else { origin.y };
         let mut placed = Vec::with_capacity(column_boxes.len());
         for column in &column_boxes {
-            let start = column.start.min(columns);
+            let start = column.start;
             let end = (column.start + column.span).min(columns);
-            let (x, width) = if end > start {
-                let x = cell_x(start);
-                (x, cell_x(end - 1) + widths[end - 1] - x)
+            let (at, size) = if start >= columns {
+                let at = if rows.is_empty() { Point::ZERO } else { origin };
+                (at, Size::ZERO)
             } else {
-                (cell_x(start), 0.0)
+                let x = cell_x(start);
+                let width = cell_x(end - 1) + widths[end - 1] - x;
+                let x = origin.x + if rtl { row_width - x - width } else { x };
+                let height = if rows.is_empty() { 0.0 } else { grid_height };
+                (Point { x, y: top }, Size { width, height })
             };
-            let x = origin.x + if rtl { row_width - x - width } else { x };
-            placed.push(Point { x, y: origin.y });
+            placed.push(at);
             let parent = column.group.map_or(Point::ZERO, |g| placed[g]);
             pass.lbox_mut(node(column.element)).layout = Layout {
                 location: Point {
-                    x: x - parent.x,
-                    y: origin.y - parent.y,
+                    x: at.x - parent.x,
+                    y: at.y - parent.y,
                 },
-                size: Size {
-                    width,
-                    height: if rows.is_empty() { 0.0 } else { grid_height },
-                },
+                size,
                 ..Layout::new()
             };
         }

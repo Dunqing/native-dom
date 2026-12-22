@@ -482,7 +482,19 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn set_unrounded_layout(&mut self, node: NodeId, layout: &Layout) {
-        self.lbox_mut(node).layout = layout_units(layout);
+        let mut layout = layout_units(layout);
+        // A table is as wide as its layout made it, never narrower than its columns, where
+        // Taffy's grid and absolute layout give a box the width they computed for it
+        // (clamped by `max-width`), as Chromium.
+        let b = self.lbox(node);
+        if b.style.get_box().display.inside()
+            == style::values::specified::box_::DisplayInside::Table
+        {
+            if let Some(size) = b.cache.layout_size() {
+                layout.size.width = layout.size.width.max(size.width);
+            }
+        }
+        self.lbox_mut(node).layout = layout;
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
