@@ -59,9 +59,15 @@ let buttonsDown = 0;
 // A cancelled pointerdown: Chromium sends no mousemove or mouseup until the release.
 let mouseHeldBack = false;
 let modifierState: Modifiers = {};
-// Where the left press that started a selection was, and the editing host it was in: a
-// move with the button held selects from there to the mouse (extendSelection()).
-let selectionDrag: { node: Node; offset: number; host: Element | null } | null = null;
+// Where the left press that started a selection was, the editing host it was in and the
+// shadow roots around it: a move with the button held selects from there to the mouse
+// (extendSelection()).
+let selectionDrag: {
+  node: Node;
+  offset: number;
+  host: Element | null;
+  roots: ShadowRoot[];
+} | null = null;
 // Where the last move went, which the next move's movementX/Y count from. Chromium's
 // mouse stays where it was across tests and documents, so resetPointer keeps it.
 let lastMove: Point | null = null;
@@ -681,9 +687,24 @@ export function dragSource(target: Element): Element | null {
   return null;
 }
 
-// The selection position under `point`, before a text control rather than in its value.
-function caretAt(doc: Document, point: Point): { node: Node; offset: number } | null {
-  const position = (doc as any).caretPositionFromPoint?.(point.x, point.y);
+// The shadow roots `node` is in, innermost first.
+function shadowRootsOf(node: Node): ShadowRoot[] {
+  const roots: ShadowRoot[] = [];
+  for (let root = node.getRootNode() as ShadowRoot; root.host; ) {
+    roots.push(root);
+    root = root.host.getRootNode() as ShadowRoot;
+  }
+  return roots;
+}
+
+// The selection position under `point`, before a text control rather than in its value. A
+// position in one of `roots` stays there; one in another shadow tree is before its host.
+function caretAt(
+  doc: Document,
+  point: Point,
+  roots: ShadowRoot[]
+): { node: Node; offset: number } | null {
+  const position = (doc as any).caretPositionFromPoint?.(point.x, point.y, { shadowRoots: roots });
   const node: Node | undefined = position?.offsetNode;
   if (!node) return null;
   if (node.nodeType === 1 && isTextControl(node as Element) && node.parentNode) {
@@ -720,15 +741,25 @@ function firstText(root: Node): Text | null {
 function extendSelection(doc: Document, point: Point) {
   const from = selectionDrag!;
   if (from.node.ownerDocument !== doc || !from.node.isConnected) return;
-  let to = caretAt(doc, point);
+  let to = caretAt(doc, point, from.roots);
   if (!to) return;
   // A handler may have moved the pressed text into another editing host since.
   const host = from.host?.isConnected ? from.host : editingHost(from.node);
   if (host && !host.contains(to.node)) {
+    // Over a tree around the host's (the host is in a shadow tree), compare with the shadow
+    // host it is in there.
+    const root = to.node.getRootNode();
+    let outer: Node = host;
+    while (outer.getRootNode() !== root) {
+      const shadowHost = (outer.getRootNode() as ShadowRoot).host;
+      if (!shadowHost) return;
+      outer = shadowHost;
+    }
     // By boundary point: an ancestor of the host, as over blank space below it, comes before
     // it in tree order.
     const contents = doc.createRange();
-    contents.selectNodeContents(host);
+    if (outer === host) contents.selectNodeContents(host);
+    else contents.selectNode(outer);
     const after = contents.comparePoint(to.node, to.offset) > 0;
     const text = after ? lastText(host) : firstText(host);
     to = text
@@ -782,8 +813,9 @@ function placeCaret(target: Element, pressCount: number, keep: boolean, point?: 
     return;
   }
   if (point && clickCount % 3 === 1 && !dragSource(target) && hasLayout(target.ownerDocument)) {
-    const at = caretAt(target.ownerDocument, point);
-    if (at) selectionDrag = { ...at, host: editingHost(at.node) };
+    const roots = shadowRootsOf(target);
+    const at = caretAt(target.ownerDocument, point, roots);
+    if (at) selectionDrag = { ...at, host: editingHost(at.node), roots };
   }
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
