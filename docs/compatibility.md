@@ -209,7 +209,7 @@ These earlier whole-project runs compare `nativeDomBrowser()` at `2ea2d75` with 
 | Vuetify       |  1491 | 1432-1433          | 1461             |
 | VueUse        |   766 | 749                | 759              |
 
-Actions resolve role names from `::before` and `::after` content as Playwright does in Chromium mode, reading alternative text, while `expect.element` keeps Vitest's own rule ([Locator names in actions](design/vitest-integration.md#browser-mode)).
+Actions resolve role names from `::before` and `::after` content as Playwright does in Chromium mode, reading alternative text, while `expect.element` keeps Vitest's own rule ([Locator names in actions](design/vitest-browser-mode.md#behavior-details)).
 
 ### Other projects
 

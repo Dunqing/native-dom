@@ -10,7 +10,8 @@
 
 ## Test runners
 
-- [Vitest integration](vitest-integration.md): what native-dom sets, recommends and leaves to Vitest or Node, browser mode, and running files in one worker.
+- [Vitest integration](vitest-integration.md): what native-dom sets, recommends and leaves to Vitest or Node, and running files in one worker.
+- [Vitest browser mode](vitest-browser-mode.md): how browser-mode tests run in Node, what replaces the browser, one action's path, API support and the private Vitest parts used.
 - [Realm mode](realm-mode.md): file isolation, worker reuse, memory limits and V8 hints.
 - [Browser profiles](browser-profiles.md): the `browser` option, its phases, and keeping Chromium-specific behavior labeled.
 
